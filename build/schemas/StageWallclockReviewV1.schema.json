@@ -23,7 +23,8 @@
     "profile": {"type": "object", "additionalProperties": false, "required": ["path", "summary", "status"], "properties": {"path": {"type": ["string", "null"]}, "status": {"enum": ["complete", "missing", "malformed"]}, "summary": {"type": "object", "additionalProperties": false, "required": ["samples", "topSelf", "topInclusive"], "properties": {"samples": {"type": "integer", "minimum": 0}, "topSelf": {"$ref": "#/$defs/frames"}, "topInclusive": {"$ref": "#/$defs/frames"}}}}},
     "history": {"type": "object", "additionalProperties": false, "required": ["completedRuns", "medianMs", "bestMs"], "properties": {"completedRuns": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"], "minimum": 0}, "bestMs": {"type": ["number", "null"], "minimum": 0}}},
     "budgetMs": {"type": "integer", "minimum": 1},
-    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "CPU_BOUND_HOTSPOT"]},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "CPU_BOUND_HOTSPOT", "REUSE_DEFECT"]},
+    "reuseAudit": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["classification", "component", "defect"], "properties": {"classification": {"type": "string"}, "component": {"type": "string"}, "defect": {"type": "boolean"}}}},
     "reviewPath": {"type": "string"},
     "workItemPath": {"type": ["string", "null"]}
   },

@@ -3335,6 +3335,17 @@
       ]
     },
     {
+      "id": "reuse-audit-hard",
+      "statement": "Every executed reuse unit has one declared cause; overbroad identities, incomplete traces and undeclared branches are visible defects with queued repair work.",
+      "source": "plan/orders/W541/W541-ORDER.md: W541 Reuse audit: every re-run must be explained by a declared input change, or it is a hard REUSE_REGRESSION",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/reuse_audit.mjs", "symbol": "classifyReuseAudit"},
+        {"kind": "guard", "file": "build/tools/lib/ship_wallclock_review.mjs", "symbol": "auditPreshipExecutions"},
+        {"kind": "test", "file": "build/tools/test_reuse_audit.mjs", "symbol": "reuse audit classifies every declared branch"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "qualification-lineage-once-per-channel",
       "statement": "A channel has exactly one provider-qualification lineage, rooted by one user-approved migration root; later episodes of the channel inherit it without a new approval and a second root for the channel is refused.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Lineage (user 2026-10-09): generation-zero migration root once per channel with a user approval of the exact manifest; later episodes of the same channel inherit it with no new approval.",

@@ -38,7 +38,7 @@ function install(root, dir) {
     process.env.TQP_TEST_TRACE_GENERATED_DIRS = JSON.stringify([...generatedKeys]);
   };
   const observed = new Map();
-  const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set()};
+  const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
   function classify(value) {
     const raw = toPath(value);
@@ -50,14 +50,16 @@ function install(root, dir) {
     return {kind: "outside", absolute};
   }
   let flushed = false;
-  const file = path.join(dir, `${process.pid}-${crypto.randomUUID()}.json`);
+  const traceName = `${process.pid}-${crypto.randomUUID()}.json`;
+  const parentDirs = JSON.parse(process.env.TQP_TEST_TRACE_PARENT_DIRS || "[]");
   function flush() {
     try {
       original.mkdirSync(dir, {recursive: true});
       const sorted = set => [...set].sort();
-      original.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
+      const body = JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
         lists: sorted(state.lists), trees: sorted(state.trees), tools: [...state.tools.values()].sort((a, b) => a.name.localeCompare(b.name)),
-        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren)}));
+        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands)});
+      for (const destination of [dir, ...parentDirs]) { original.mkdirSync(destination, {recursive: true}); original.writeFileSync(path.join(destination, traceName), body); }
     } catch {}
   }
   let observing = false;
@@ -66,7 +68,7 @@ function install(root, dir) {
     observing = true;
     try {
       const current = digest ?? testInputDigest(root, input);
-      if (observed.has(input) && observed.get(input) !== current) state.reasons.add("input-changed-during-test");
+      if (observed.has(input) && observed.get(input) !== current) { state.reasons.add("input-changed-during-test"); state.reasons.add(`input-changed-during-test:${input}`); }
       observed.set(input, current);
     } catch { state.reasons.add("input-unreadable"); }
     finally { observing = false; }
@@ -118,7 +120,11 @@ function install(root, dir) {
   const isNode = command => { const text = String(command); const base = path.basename(text).toLowerCase(); return text === process.execPath || base === "node" || base === "node.exe"; };
   function childEnv(env) {
     const source = env || process.env;
-    if (source[TRACE_DIR_ENV] && path.resolve(source[TRACE_DIR_ENV]) !== dir) { state.reasons.add("nested-trace"); return {env: source, traced: false}; }
+    // P-stage code identity (paths-only) treats nested tracing as unsafe (p_engine_rebind UNSAFE_TRACE_REASONS); keep that guard there.
+    if (source[TRACE_DIR_ENV] && path.resolve(source[TRACE_DIR_ENV]) !== dir && pathsOnly) { state.reasons.add("nested-trace"); return {env: source, traced: false}; }
+    if (source[TRACE_DIR_ENV] && path.resolve(source[TRACE_DIR_ENV]) !== dir) {
+      return {env: {...source, TQP_TEST_TRACE_PARENT_DIRS: JSON.stringify([...new Set([dir, ...parentDirs])])}, traced: true};
+    }
     const options = String(source.NODE_OPTIONS || "");
     return {env: {...source, [TRACE_ROOT_ENV]: root, [TRACE_DIR_ENV]: dir, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify([...generatedKeys]), NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
   }
@@ -128,6 +134,88 @@ function install(root, dir) {
     if (path.isAbsolute(text) || /[\\/]/.test(text)) { const absolute = path.resolve(cwd, text); return isFile(absolute) ? {resolved: absolute, via: "absolute"} : null; }
     const resolved = resolveTraceTool(text, env || process.env, cwd);
     return resolved ? {resolved, via: "path"} : null;
+  }
+  function localToolInput(raw, cwd, name) {
+    if (typeof raw !== "string" || !raw || /^(?:[a-z][a-z0-9+.-]*:)(?![\\/])/i.test(raw)) { state.reasons.add(`tool-unresolved-input:${name}`); return; }
+    let value = raw;
+    if (value.startsWith("file://")) { try { value = fileURLToPath(value); } catch { state.reasons.add(`tool-unresolved-input:${name}`); return; } }
+    const absolute = path.resolve(cwd, value), found = classify(absolute);
+    if (found.kind === "ignore") {
+      if ([...generatedKeys].some(base => under(key(absolute), base))) return;
+      state.reasons.add(`tool-unresolved-input:${name}`); return;
+    }
+    if (found.kind === "root" && !found.rel) { state.reasons.add(`tool-unresolved-input:${name}`); return; }
+    try {
+      const info = original.statSync(absolute);
+      if (info.isDirectory()) note("tree", absolute);
+      else if (info.isFile()) note("read", absolute);
+      else state.reasons.add(`tool-unresolved-input:${name}`);
+    } catch (error) {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR") note("probe", absolute);
+      else state.reasons.add(`tool-unresolved-input:${name}`);
+    }
+  }
+  function filterInputs(value, cwd, name) {
+    const refs = [...value.matchAll(/(?:^|[,;:])(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=(?:'([^']+)'|"([^"]+)"|([^,;:]+))/g)];
+    for (const ref of refs) {
+      const raw = ref[1] || ref[2] || ref[3];
+      const nested = /^(?:file|filename)=(.+)$/.exec(raw);
+      if (raw.includes("=") && !nested) { state.reasons.add("tool-unresolved-filter-reference"); continue; }
+      localToolInput(nested ? nested[1] : raw, cwd, name);
+    }
+    if (/\b(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=/.test(value) && !refs.length) state.reasons.add("tool-unresolved-filter-reference");
+    // Only these built-in filters are known to operate on the supplied streams without opening implicit files.
+    const safe = new Set(["scale", "crop", "trim", "atrim", "setpts", "asetpts", "format", "fps", "pad", "concat", "overlay", "amix", "volume", "aresample", "null", "anull", "movie", "amovie", "subtitles", "ass", "lut3d", "lut", "drawtext"]);
+    for (const part of value.split(/[,;]/)) {
+      const filter = part.replace(/^\[[^\]]+\]/, "").split(/[=:]/)[0];
+      if (filter && !safe.has(filter)) state.reasons.add(`tool-unresolved-filter:${filter}`);
+    }
+    if (/\b(?:textfile|fontfile|filename|file|movie|amovie|subtitles|ass|lut3d|lut)=/.test(value) && refs.length === 0) state.reasons.add("tool-unresolved-filter-reference");
+  }
+  function mediaInputs(name, args, cwd) {
+    const valueFlags = new Set(["-i", "-f", "-v", "-loglevel", "-of", "-print_format", "-show_entries", "-select_streams", "-map", "-c", "-c:v", "-c:a", "-codec", "-codec:v", "-codec:a", "-pix_fmt", "-s", "-r", "-ss", "-t", "-to", "-frames:v", "-frames:a", "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter_script:v", "-filter_script:a", "-metadata", "-safe", "-protocol_whitelist", "-out_time_ms", "-loop", "-stream_loop", "-threads", "-preset", "-crf", "-b:v", "-b:a", "-ac", "-ar", "-movflags", "-profile:v", "-level", "-q:v", "-q:a"]);
+    const switches = new Set(["-hide_banner", "-nostdin", "-y", "-n", "-show_format", "-show_streams", "-show_packets", "-show_frames", "-show_error", "-show_chapters", "-count_frames", "-count_packets", "-vn", "-an", "-sn", "-dn", "-shortest", "-copyts"]);
+    let format = "", inputs = 0;
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === "-i") {
+        const source = args[++i]; if (!source) { state.reasons.add(`tool-unresolved-input:${name}`); break; }
+        localToolInput(source, cwd, name); inputs++;
+        if (format === "concat") {
+          try {
+            const listPath = path.resolve(cwd, source), body = fs.readFileSync(listPath, "utf8");
+            for (const line of body.split(/\r?\n/)) {
+              const trimmed = line.trim(); if (!trimmed || trimmed.startsWith("#")) continue;
+              const match = /^file\s+(['"]?)(.*?)\1$/.exec(trimmed);
+              if (!match || !match[2]) { if (!/^(?:duration|inpoint|outpoint)\s+/.test(trimmed)) state.reasons.add("tool-unresolved-concat-reference"); continue; }
+              localToolInput(path.resolve(path.dirname(listPath), match[2]), cwd, name);
+            }
+          } catch { state.reasons.add("tool-unresolved-concat-reference"); }
+        }
+        continue;
+      }
+      if (switches.has(arg)) continue;
+      if (valueFlags.has(arg)) {
+        const value = args[++i]; if (value == null) { state.reasons.add(`tool-unresolved-input:${name}`); break; }
+        if (arg === "-f") format = value;
+        if (/^-?(?:vf|af|filter_complex|filter_complex_script|filter_script:)/.test(arg)) {
+          if (arg.includes("script")) {
+            localToolInput(value, cwd, name);
+            try { filterInputs(fs.readFileSync(path.resolve(cwd, value), "utf8"), cwd, name); }
+            catch { state.reasons.add("tool-unresolved-filter-reference"); }
+          }
+          else {
+            filterInputs(value, cwd, name);
+          }
+        }
+        continue;
+      }
+      if (arg.startsWith("-")) { state.reasons.add(`tool-unrecognized-option:${name}`); continue; }
+      if (name === "ffprobe") { localToolInput(arg, cwd, name); inputs++; }
+      // ffmpeg positional arguments are outputs; their prior existence can affect an interactive overwrite refusal.
+      if (name === "ffmpeg" && !args.includes("-y")) note("probe", path.resolve(cwd, arg));
+    }
+    if (!inputs && name === "ffprobe") state.reasons.add(`tool-unresolved-input:${name}`);
   }
   function prepare(command, args, options, {shell = false, fork = false} = {}) {
     const opts = options && typeof options === "object" ? {...options} : {};
@@ -147,6 +235,7 @@ function install(root, dir) {
       return {opts, node: prepared.traced};
     }
     const name = path.basename(String(command)).toLowerCase().replace(/\.(?:exe|cmd|bat|com)$/, "");
+    if (name === "git") state.commands.add(JSON.stringify({command: "git", args: isTraceableGitQuery(args) ? args : ["<unsupported>"], cwd: classify(cwd).kind === "root" ? classify(cwd).rel || "." : "<outside>"}));
     const tool = resolveTool(command, opts.env, cwd);
     if (!tool) {
       if (path.isAbsolute(String(command)) || /[\\/]/.test(String(command))) {
@@ -164,12 +253,37 @@ function install(root, dir) {
     const cwdClass = classify(cwd);
     const gitQuery = name === "git" && cwdClass.kind === "root" && isTraceableGitQuery(args) && !opts.input && !opts.env
       ? {cwd: cwdClass.rel || ".", args} : null;
-    if (cwdClass.kind === "root" && !versionOnly && !gitQuery) state.reasons.add(`tool-cwd-in-root:${name}`);
+    const media = ["ffmpeg", "ffprobe"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env;
+    const python = ["python", "python3", "py"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env &&
+      args.length > 0 && typeof args[0] === "string" && !args[0].startsWith("-") && /\.py$/i.test(args[0]);
+    const chrome = name === "chrome-headless-shell" && cwdClass.kind === "root" && !opts.input && !opts.env;
+    // P-stage code identity consumes path sets, not @git/@tool observations.
+    // Keep its historical conservative guard until that consumer binds query digests.
+    if (cwdClass.kind === "root" && !versionOnly && (pathsOnly || (!gitQuery && !media && !python && !chrome))) state.reasons.add(`tool-cwd-in-root:${name}`);
     if (cwdClass.kind === "outside" && !versionOnly) state.reasons.add(`tool-cwd-outside:${name}`);
     if (gitQuery) observe(`@git/${encodeTraceInput(gitQuery)}`);
+    if (media) mediaInputs(name, args, cwd);
+    if (python) {
+      const script = path.resolve(cwd, args[0]), found = classify(script);
+      if (found.kind === "root" && found.rel && original.existsSync(script)) {
+        note("read", script);
+        note("tree", path.dirname(script));
+      } else state.reasons.add(`tool-unresolved-input:${name}`);
+      // Python can open paths that do not appear in argv. A script/package tree
+      // alone does not prove those runtime reads; retain the guard until audited.
+      state.reasons.add("tool-python-untraced-reads");
+    }
+    if (chrome) {
+      for (const arg of args) {
+        if (/^file:\/\//.test(arg)) { localToolInput(arg, cwd, name); state.reasons.add("tool-unresolved-chrome-content"); }
+        else if (/^(?:https?:|chrome:)/.test(arg)) state.reasons.add("tool-unresolved-chrome-url");
+        else if (!arg.startsWith("-") && !/^(?:about:blank|data:)/.test(arg)) { localToolInput(arg, cwd, name); state.reasons.add("tool-unresolved-chrome-content"); }
+        else if (/^--(?:user-data-dir|load-extension|proxy-pac-url|host-resolver-rules)=/.test(arg)) state.reasons.add("tool-unresolved-chrome-option");
+      }
+    }
     if (where.kind === "root") observe(where.rel);
     else observe(tool.via === "path" ? `@tool/${String(command)}` : `@toolpath/${tool.resolved.replaceAll("\\", "/").replace(/^\/+/, "")}`);
-    for (const arg of args) {
+    for (const arg of (media || chrome ? [] : args)) {
       if (typeof arg !== "string" || !arg || arg.startsWith("-")) continue;
       const absolute = path.resolve(cwd, arg), found = classify(absolute);
       if (found.kind === "root" && found.rel === "") state.reasons.add(`tool-root-arg:${name}`);

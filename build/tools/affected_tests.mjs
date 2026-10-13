@@ -427,28 +427,39 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
   const observed = new Map();
   const reasons = new Set(), sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set();
   const rootKey = value => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
-  try {
-    for (const name of fs.readdirSync(traceDir).filter(entry => entry.endsWith(".json"))) {
+  const visited = new Set();
+  function visit(directory) {
+    const key = rootKey(directory);
+    if (visited.has(key)) return;
+    visited.add(key);
+    try {
+    const nested = [];
+    for (const name of fs.readdirSync(directory).filter(entry => entry.endsWith(".json"))) {
       let body;
-      try { body = JSON.parse(fs.readFileSync(path.join(traceDir, name), "utf8")); } catch { reasons.add("trace-unreadable"); continue; }
+      try { body = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")); } catch { reasons.add("trace-unreadable"); continue; }
       if (body?.schemaVersion !== 1 || typeof body.root !== "string" || rootKey(body.root) !== rootKey(root)) { reasons.add("trace-foreign"); continue; }
       pids.add(body.pid); ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
+      for (const childDirectory of body.nestedTraceDirs || []) nested.push(childDirectory);
       for (const field of Object.keys(sets)) for (const item of body[field] || []) sets[field].add(item);
       for (const tool of body.tools || []) tools.set(`${tool.via}:${tool.name}:${tool.resolved}`, tool);
       for (const reason of body.reasons || []) reasons.add(reason);
       for (const [input, digest] of Object.entries(body.observed || {})) {
-        if (observed.has(input) && observed.get(input) !== digest) reasons.add("input-changed-during-test");
+        if (observed.has(input) && observed.get(input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); }
         observed.set(input, digest);
       }
       if (body.outsideCount > 0) reasons.add("outside-read");
     }
-  } catch { reasons.add("trace-missing"); }
+    if (nested.length && !fs.readdirSync(directory).some(entry => entry.endsWith(".json"))) reasons.add("nested-trace-missing-parent");
+    for (const childDirectory of nested) visit(childDirectory);
+    } catch { reasons.add("trace-missing"); }
+  }
+  visit(traceDir);
   if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
   for (const child of children) if (!pids.has(child)) reasons.add("trace-missing-child");
   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
   for (const [input, digest] of observed) {
-    try { if (tracedInputDigest(root, input) !== digest) reasons.add("input-changed-during-test"); }
+    try { if (tracedInputDigest(root, input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); } }
     catch { reasons.add("input-unreadable"); }
   }
   if (reasons.size) return {complete: false, reasons: [...reasons].sort()};

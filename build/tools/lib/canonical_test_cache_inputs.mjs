@@ -96,8 +96,14 @@ export function validateCanonicalTestInputManifest(plan) {
 export function isTraceableGitQuery(args) {
   if (!Array.isArray(args) || args.some(arg => typeof arg !== "string" || /[\r\n\0]/.test(arg))) return false;
   const [verb, ...rest] = args;
-  if (verb === "rev-parse") return rest.length > 0 && rest.every(arg => /^(?:--(?:show-toplevel|show-prefix|show-object-format|git-dir|git-common-dir|verify|quiet)|HEAD(?:\^\{(?:commit|tree)\})?|[a-f0-9]{40,64}|refs\/[A-Za-z0-9_./-]+)$/.test(arg));
-  if (verb === "ls-files") return rest.every(arg => ["-z", "--cached", "--others", "--exclude-standard", "-c", "-o", "-co"].includes(arg));
+  if (verb === "rev-parse") return rest.length > 0 && rest.every(arg => /^(?:--(?:show-toplevel|show-prefix|show-object-format|is-inside-work-tree|git-dir|git-common-dir|verify|quiet)|HEAD(?:\^\{(?:commit|tree)\})?|[a-f0-9]{40,64}|refs\/[A-Za-z0-9_./-]+)$/.test(arg));
+  const safePath = arg => /^(?!-)(?!\/)(?![A-Za-z]:)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+$/.test(arg);
+  if (verb === "ls-files") return rest.every(arg => ["-z", "--cached", "--others", "--exclude-standard", "-c", "-o", "-co", "--"].includes(arg) || safePath(arg));
+  if (verb === "status") return rest.length > 0 && rest.every(arg => ["--porcelain", "--porcelain=v1", "--untracked-files=all", "--untracked-files=normal", "-z"].includes(arg));
+  if (verb === "diff") return rest.includes("--name-only") && rest.every(arg => ["--name-only", "--cached", "--staged", "-z", "HEAD", "--"].includes(arg) || safePath(arg));
+  if (verb === "log") return rest.length > 0 && rest.every(arg => ["-1", "--oneline", "--format=%H", "--format=%s", "HEAD"].includes(arg));
+  if (verb === "show") return rest.length === 1 && /^HEAD:[^:\\]+$/.test(rest[0]) && !rest[0].split(":")[1].split("/").includes("..");
+  if (verb === "cat-file") return rest.length === 2 && ["-p", "-s", "-t", "--batch-check"].includes(rest[0]) && /^(?:HEAD(?::[^:\\]+)?|[a-f0-9]{40,64})$/.test(rest[1]);
   return false;
 }
 

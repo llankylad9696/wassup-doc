@@ -31,6 +31,7 @@ import {validatePMediaObservationCoverage} from "./p_media_observation_packets.m
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {buildTreatmentFitCatalog,essentialRuleFitErrors} from "./treatment_ranking.mjs";
 import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256,compareReuseComponents} from "./reuse_ledger.mjs";
+import {classifyReuseAudit,stageDeclaredReadSet,changedStageInputs,queueStageReuseDefect} from "./reuse_audit.mjs";
 import {stableReuseProjection} from "./reuse_identity.mjs";
 import {fileURLToPath} from "node:url";
 import {appendStageTimingEvents} from "./stage_timing.mjs";
@@ -293,6 +294,14 @@ export function recordPStageReuseBoundary({root=process.cwd(),receipt,previousRe
   const changed=prior?compareReuseComponents(prior.componentDigests,identity.componentDigests):[];
   if(prior&&identity.complete&&((prior.identitySha256===identity.identitySha256)!==(changed.length===0))){const error=new Error(`REUSE_REGRESSION: ${receipt.stageId} stable identity and component digests disagree`);error.code="REUSE_REGRESSION";throw error;}
   const missReason=resolved==="miss"?(changed[0]||"identity-changed"):null;
+  if(resolved==="miss"||resolved==="ran"){
+    const shortCircuit=rows.slice(prior?rows.lastIndexOf(prior)+1:0).findLast(row=>row.step==="p-stage-short-circuit"&&row.unitId===unitId&&row.outcome==="miss");
+    const declared=stageDeclaredReadSet({root,episode:receipt.episodeId,stageId:unitId,receipt,identity});
+    const detailed=shortCircuit?.missReason?.startsWith("identity-changed:")?[shortCircuit.missReason.slice("identity-changed:".length)]:[];
+    const audit=classifyReuseAudit({outcome:resolved,reason:shortCircuit?.missReason||missReason,previous:prior?{outcome:"ran"}:null,changedComponents:detailed.length?detailed:changed.map(name=>name.slice("identity-changed:".length)),declaredReadSet:declared.reads,traceComplete:declared.traceComplete,traceReason:declared.traceReason});
+    console.log(`REUSE_AUDIT ${unitId} ${audit.classification} ${audit.component}`);
+    queueStageReuseDefect({root,episode:receipt.episodeId,stageId:unitId,audit});
+  }
   appendReuseLedgerRow({ledgerPath,row:{step,unitId,identitySha256:identity.identitySha256,outcome:resolved,missReason,componentDigests:identity.componentDigests}});
   const summary=summarizeReuseLedger(readReuseLedger({ledgerPath})).steps[step];
   console.log(`P_REUSE ${receipt.stageId} hit=${summary.hit} miss=${summary.miss} fresh=${summary.ran+summary.miss} refused=${summary.refused}`);
@@ -310,12 +319,21 @@ function recordPStageShortCircuit(context,identity,outcome,reason=null) {
 
 export async function tryReusePStageReceipt({context,validateReceipt=validatePStageReceipt}={}) {
   const stageId=context.stageId,receiptFile=path.join(context.paths.receipts,`${stageId}.json`);
-  const reject=(reason,identity=null)=>{recordPStageShortCircuit(context,identity,"miss",reason);return {receipt:null,reason};};
+  const reject=(reason,identity=null,priorReceipt=null)=>{
+    recordPStageShortCircuit(context,identity,"miss",reason);
+    const previous=readPStageReuseBoundary({root:context.root,episode:context.episode,stageId});
+    const changed=priorReceipt?changedStageInputs(priorReceipt,{inputHashes:context.runConfig?.inputHashes||{}}):[];
+    const declared=stageDeclaredReadSet({root:context.root,episode:context.episode,stageId,receipt:priorReceipt,identity});
+    const audit=classifyReuseAudit({outcome:"miss",reason,previous:previous?{outcome:"ran"}:null,changedComponents:changed.length?changed:reason.startsWith("identity-changed:")?[reason.slice("identity-changed:".length)]:[],declaredReadSet:declared.reads,traceComplete:declared.traceComplete,traceReason:declared.traceReason});
+    console.log(`REUSE_AUDIT ${stageId} ${audit.classification} ${audit.component}`);
+    queueStageReuseDefect({root:context.root,episode:context.episode,stageId,audit});
+    return {receipt:null,reason};
+  };
   if(P_NON_REUSABLE_STAGES.has(stageId))return reject("non-reusable-stage");
   if(!fs.existsSync(receiptFile))return reject("receipt-missing");
   let receipt;
   try{receipt=json(receiptFile);}catch{return reject("receipt-malformed");}
-  if(receipt?.episodeId!==context.episode||receipt?.jobId!==context.jobId||receipt?.runId!==context.runId||receipt?.stageId!==stageId)return reject("receipt-owner-changed");
+  if(receipt?.episodeId!==context.episode||receipt?.jobId!==context.jobId||receipt?.runId!==context.runId||receipt?.stageId!==stageId)return reject("receipt-owner-changed",null,receipt);
   const lastFailure=context.retryStore?.readStageAttempt?.({episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash});
   if(lastFailure&&!(Date.parse(receipt.completedAt||"")>Date.parse(lastFailure.lastAttemptAt||"")))return reject("retry-after-failure");
   for(const row of receipt.outputs||[]){
@@ -340,7 +358,8 @@ export async function tryReusePStageReceipt({context,validateReceipt=validatePSt
   if(!identity.complete)return reject("identity-incomplete",identity);
   if(identity.identitySha256!==prior.identitySha256){
     const changed=compareReuseComponents(prior.componentDigests,identity.componentDigests);
-    return reject(changed[0]||"identity-changed",identity);
+    const changedInputs=changedStageInputs(receipt,currentReceipt);
+    return reject(changedInputs.length?`identity-changed:${changedInputs[0]}`:changed[0]||"identity-changed",identity,receipt);
   }
   let check;
   try{check=await validateReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId,receipt,phase:"resume"});}

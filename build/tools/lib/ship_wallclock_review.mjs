@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import {validate} from "./schema_check.mjs";
+import {auditPreshipExecutions} from "./reuse_audit.mjs";
 
 const safeId = value => /^[a-zA-Z0-9._-]+$/.test(String(value || ""));
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
@@ -64,6 +65,10 @@ export function writeShipWallclockReview({root = process.cwd(), channelRoot = nu
   const logs = [readShipLog(preshipLog || path.join(root, ".tmp/preship.log"), start), readShipLog(releaseLog || path.join(root, ".tmp/release.log"), start)];
   const preshipPhases = [...logs[0].matchAll(/^PRESHIP_PHASE ([a-zA-Z0-9_-]+) seconds=(\d+)/gm)].map(match => ({phase: match[1], durationMs: Number(match[2]) * 1000}));
   const tests = logs.map(parseSummary).reduce((sum, row) => ({executed: sum.executed + row.executed, reused: sum.reused + row.reused}), {executed: 0, reused: 0});
+  const ledgerPath = path.join(path.dirname(cacheFile || commonCacheFile(root)), "reuse_ledger.jsonl");
+  const reuseAudit = auditPreshipExecutions({log: logs.join("\n"), ledgerPath, executedCount: tests.executed});
+  console.log(`SHIP_REUSE_AUDIT executed=${reuseAudit.executed} explained=${reuseAudit.explained} defects=${reuseAudit.defects}`);
+  for (const row of reuseAudit.audits.filter(row => row.defect)) console.log(`SHIP_REUSE_DEFECT ${row.test} ${row.classification} ${row.component}`);
   const reasonCounts = new Map();
   for (const log of logs) for (const match of log.matchAll(/^RERUN_REASON [^\s]+ ([^\r\n]+)/gm)) reasonCounts.set(match[1], (reasonCounts.get(match[1]) || 0) + 1);
   const rerunReasons = [...reasonCounts].map(([reason, count]) => ({reason, count})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)).slice(0, 10);
@@ -76,19 +81,20 @@ export function writeShipWallclockReview({root = process.cwd(), channelRoot = nu
   const history = historyFromSteps(allSteps, start, releaseId);
   const overTargetSteps = steps.filter(row => row.budgetMs && row.durationMs > row.budgetMs).map(row => row.step);
   const wallMs = end - start;
-  const verdict = rerunReasons.some(row => row.reason === "unchanged-identity-cache-miss") ? "REUSE_MISS"
+  const verdict = reuseAudit.defects > 0 ? "REUSE_DEFECT"
+    : rerunReasons.some(row => row.reason === "unchanged-identity-cache-miss") ? "REUSE_MISS"
     : overTargetSteps.length ? "OVER_TARGET"
     : history.medianMs !== null && wallMs > history.medianMs * 1.2 ? "SLOWER_THAN_HISTORY" : "OK";
   const reviewPath = `build/runtime/ship_wallclock_reviews/${shipId}.json`;
-  const topReason = rerunReasons[0]?.reason || overTargetSteps[0] || "ship-total";
+  const topReason = reuseAudit.audits.find(row => row.defect)?.component || rerunReasons[0]?.reason || overTargetSteps[0] || "ship-total";
   const key = crypto.createHash("sha256").update(topReason).digest("hex").slice(0, 16);
   const workItemPath = verdict === "OK" ? null : `plan/orders/auto/ship-wallclock-${key}.json`;
-  const record = {schemaVersion: "ShipWallclockReviewV1", episode, shipId, releaseId, status, startedAt: new Date(start).toISOString(), endedAt: new Date(end).toISOString(), wallMs, steps, preshipPhases, tests, rerunReasons, criticalPathTests, history, budgets: {overTargetSteps}, verdict, reviewPath, workItemPath};
+  const record = {schemaVersion: "ShipWallclockReviewV1", episode, shipId, releaseId, status, startedAt: new Date(start).toISOString(), endedAt: new Date(end).toISOString(), wallMs, steps, preshipPhases, tests, rerunReasons, reuseAudit, criticalPathTests, history, budgets: {overTargetSteps}, verdict, reviewPath, workItemPath};
   const errors = validate(record, schema); if (errors.length) throw new Error(`ship review invalid: ${errors.join("; ")}`);
   const file = contained(root, reviewPath); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
   if (workItemPath) {
     const item = contained(root, workItemPath); fs.mkdirSync(path.dirname(item), {recursive: true});
-    fs.writeFileSync(item, `${JSON.stringify({schemaVersion: 1, kind: "ship-speed-up", hotspot: topReason, latestReview: reviewPath, verdict, wallMs, tests, steps}, null, 2)}\n`);
+    fs.writeFileSync(item, `${JSON.stringify({schemaVersion: 1, kind: "ship-speed-up", hotspot: topReason, latestReview: reviewPath, verdict, wallMs, tests, steps, reuseDefects: reuseAudit.audits.filter(row => row.defect)}, null, 2)}\n`);
   }
   return record;
 }

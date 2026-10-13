@@ -5,6 +5,7 @@ import {execFile} from "node:child_process";
 import {validate} from "./schema_check.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {readStageReuseAudits} from "./reuse_audit.mjs";
 
 const STAGE=/^P(?:0\d|1[0-3])$/;
 const EPISODE=/^EP\d{3}$/;
@@ -163,6 +164,9 @@ export function writeStageWallclockReview({root=process.cwd(),episode,stage,runI
   const reviewPath=`build/runtime/stage_wallclock_reviews/${episode}/${stage}/${runId}.json`;
   const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null};
   record.verdict=reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
+  // W541: a reuse defect in this run (over-broad identity, untraceable input, undeclared path) outranks the timing verdict.
+  record.reuseAudit=readStageReuseAudits({root,episode,stageId:stage,since:startedAt}).map(({classification,component,defect})=>({classification,component,defect}));
+  if(record.reuseAudit.some(row=>row.defect))record.verdict="REUSE_DEFECT";
   if(record.verdict!=="OK"){
     const top=record.profile.summary.topSelf[0]?.location||"stage-total";
     const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);

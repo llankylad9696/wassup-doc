@@ -127,3 +127,40 @@ export function planHardeningSuite(root, suite, {includeLive = false} = {}) {
   const discovered = discoverHardeningTests(root);
   return includeLive ? discovered : discovered.filter(name => !liveTest(name));
 }
+
+// Preship executes this union once. Keep each suite's original order for the
+// hash-bound receipts, even though the resource pool schedules the union.
+export function planPreshipPool(affected, all) {
+  const canonical = name => String(name).replaceAll("\\", "/").includes("/")
+    ? String(name).replaceAll("\\", "/") : `build/tools/${name}`;
+  const affectedTests = [...new Set(affected.map(canonical))];
+  const allTests = [...new Set(all.map(canonical))];
+  if (!affectedTests.length || !allTests.length) throw new Error("preship suites must be nonempty");
+  return {affectedTests, allTests, poolTests: [...new Set([...affectedTests, ...allTests])]};
+}
+
+// Reconstruct worker chains from start/end timestamps. A chain is the sequence
+// handled by one worker; the longest chain is the observed pool floor.
+export function preshipCriticalPath(rows, workersByResource) {
+  const executed = rows.filter(row => !row.reused && Number.isFinite(Date.parse(row.startedAt)) && Number.isFinite(Date.parse(row.endedAt)))
+    .map(row => ({...row, start: Date.parse(row.startedAt), end: Date.parse(row.endedAt), resource: hardeningTestResource(row.test)}));
+  if (!executed.length) return {seconds: 0, chain: [], utilisation: 0, executions: 0};
+  const start = Math.min(...executed.map(row => row.start)), end = Math.max(...executed.map(row => row.end));
+  const byResource = Map.groupBy ? Map.groupBy(executed, row => row.resource) : new Map([...new Set(executed.map(row => row.resource))].map(resource => [resource, executed.filter(row => row.resource === resource)]));
+  let longest = {duration: 0, tests: []}, capacityMs = 0, busyMs = 0;
+  for (const [resource, tests] of byResource) {
+    const count = Math.min(workersByResource(resource), tests.length);
+    capacityMs += count * (end - start);
+    const chains = Array.from({length: count}, () => ({end: -Infinity, duration: 0, tests: []}));
+    for (const row of [...tests].sort((a, b) => a.start - b.start || a.end - b.end)) {
+      const available = chains.filter(chain => chain.end <= row.start + 2);
+      const chain = (available.length ? available : chains).sort((a, b) => b.end - a.end)[0];
+      const duration = Math.max(0, row.end - row.start);
+      chain.end = row.end; chain.duration += duration; chain.tests.push(row.test); busyMs += duration;
+    }
+    for (const chain of chains) if (chain.duration > longest.duration) longest = chain;
+  }
+  return {seconds: Math.round(longest.duration / 1000 * 100) / 100, chain: longest.tests,
+    utilisation: capacityMs ? Math.round(busyMs / capacityMs * 1000) / 10 : 0, executions: executed.length,
+    wallSeconds: Math.round((end - start) / 1000 * 100) / 100};
+}

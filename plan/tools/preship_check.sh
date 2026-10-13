@@ -67,15 +67,15 @@ node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
 echo "PRESHIP_PHASE bootstrap seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
-phase_name=affected_tests
-node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
-echo "PRESHIP_PHASE affected_tests seconds=$((SECONDS-phase_started))"
-# Run the full suite once before engine:release so its hash-bound canonical results are reused there.
-# Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
-phase_started=$SECONDS
-phase_name=full_hardening
-node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
-echo "PRESHIP_PHASE full_hardening seconds=$((SECONDS-phase_started))"
+phase_name=test_pool
+# Affected and all-suite tests share one scheduled pool. Every successful child
+# is cached even when another child fails, so a retry executes only misses.
+# Critical is covered by all. Stress remains a multi-round engine:release gate.
+node build/tools/verify_project_hardening.mjs --preship-pool --base "$base"; rc=$?
+ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
+ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
+[ "$rc" -eq 0 ] || exit "$rc"
+echo "PRESHIP_PHASE test_pool seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
 phase_name=validation_recorded
 node --input-type=module - "$root" <<'NODE'

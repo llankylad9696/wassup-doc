@@ -49,7 +49,8 @@ try {
   fs.writeFileSync(cache, JSON.stringify({records: [{test: "build/tools/test_one.mjs", durationMs: 2300, recordedAt: at(500)}]}));
   const input = {root, channelRoot: channel, episode: "EP042", releaseId: "current", startedMs: started, endedMs: started + 8000, preshipLog: log, cacheFile: cache};
   const failed = writeShipWallclockReview({...input, shipId: "ship-fail", status: "failed"});
-  assert.equal(failed.verdict, "REUSE_MISS");
+  assert.equal(failed.verdict, "REUSE_DEFECT");
+  assert.equal(failed.reuseAudit.defects, 1);
   assert.equal(failed.steps[0].durationMs, 7000);
   assert.equal(failed.criticalPathTests[0].seconds, 2.3);
   assert.equal(failed.preshipPhases[0].durationMs, 2000);

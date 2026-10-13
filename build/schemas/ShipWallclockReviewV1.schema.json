@@ -3,7 +3,7 @@
   "$id": "ShipWallclockReviewV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "episode", "shipId", "releaseId", "status", "startedAt", "endedAt", "wallMs", "steps", "preshipPhases", "tests", "rerunReasons", "criticalPathTests", "history", "budgets", "verdict", "reviewPath", "workItemPath"],
+  "required": ["schemaVersion", "episode", "shipId", "releaseId", "status", "startedAt", "endedAt", "wallMs", "steps", "preshipPhases", "tests", "rerunReasons", "reuseAudit", "criticalPathTests", "history", "budgets", "verdict", "reviewPath", "workItemPath"],
   "properties": {
     "schemaVersion": {"const": "ShipWallclockReviewV1"},
     "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
@@ -17,10 +17,23 @@
     "preshipPhases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
     "tests": {"type": "object", "additionalProperties": false, "required": ["executed", "reused"], "properties": {"executed": {"type": "integer", "minimum": 0}, "reused": {"type": "integer", "minimum": 0}}},
     "rerunReasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["reason", "count"], "properties": {"reason": {"type": "string"}, "count": {"type": "integer", "minimum": 1}}}},
+    "reuseAudit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["executed", "explained", "defects", "audits"],
+      "properties": {
+        "executed": {"type": "integer", "minimum": 0},
+        "explained": {"type": "integer", "minimum": 0},
+        "defects": {"type": "integer", "minimum": 0},
+        "audits": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["test", "reason", "classification", "component", "defect"],
+          "properties": {"test": {"type": "string"}, "reason": {"type": "string"}, "classification": {"enum": ["CHANGED_DECLARED_INPUT", "FAILED_PREVIOUSLY", "NO_PRIOR_PASS", "OVERBROAD_IDENTITY", "UNTRACEABLE", "UNDECLARED_PATH"]}, "component": {"type": "string"}, "defect": {"type": "boolean"}}
+        }}
+      }
+    },
     "criticalPathTests": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["test", "seconds"], "properties": {"test": {"type": "string"}, "seconds": {"type": "number", "minimum": 0}}}},
     "history": {"type": "object", "additionalProperties": false, "required": ["ships", "medianMs", "bestMs", "basis"], "properties": {"ships": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"]}, "bestMs": {"type": ["number", "null"]}, "basis": {"const": "release-step-boundary"}}},
     "budgets": {"type": "object", "additionalProperties": false, "required": ["overTargetSteps"], "properties": {"overTargetSteps": {"type": "array", "items": {"type": "string"}}}},
-    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "REUSE_MISS"]},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "REUSE_MISS", "REUSE_DEFECT"]},
     "reviewPath": {"type": "string"},
     "workItemPath": {"type": ["string", "null"]}
   }

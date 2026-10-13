@@ -5,9 +5,9 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, planPreshipPool, preshipCriticalPath, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -319,6 +319,37 @@ ${batchStatus}`);
   return rows;
 }
 
+if (args.includes("--preship-pool")) {
+  if (args.includes("--stress") || args.includes("--critical") || includeLive) throw new Error("preship pool accepts only the offline all suite");
+  const baseIndex = args.indexOf("--base"), base = baseIndex < 0 ? "HEAD" : args[baseIndex + 1];
+  if (!base || base.startsWith("--")) throw new Error("preship pool requires a valid --base");
+  const suites = planPreshipPool(selectPreshipTests(ROOT, {base, head: "HEAD"}), planHardeningSuite(ROOT, "all"));
+  assertPresent(suites.poolTests);
+  process.env.TQP_QUIET = "1";
+  const poolStarted = performance.now();
+  const results = runAffectedTests(ROOT, suites.poolTests, {continueOnFailure: true, stdio: "pipe", concurrency: ALL_CONCURRENCY});
+  const poolSeconds = (performance.now() - poolStarted) / 1000;
+  const byTest = new Map(results.map(row => [row.test, row]));
+  const evidence = (unitId, names) => {
+    const rows = names.map(test => { const row = byTest.get(test); if (!row) throw new Error(`preship pool omitted ${test}`); return row; });
+    console.log(`PRESHIP_SUITE_INPUTS ${unitId} ${JSON.stringify(recordCanonicalSuiteReuse(ROOT, unitId, names, rows, {candidateTreeHash: CANDIDATE_TREE_HASH}))}`);
+    return rows;
+  };
+  const failures = results.filter(row => row.status !== "passed");
+  for (const row of failures) {
+    console.error(`FAIL ${row.test} exit=${row.exitCode ?? "null"}${row.error ? ` error=${row.error}` : ""}`);
+    if (row.output) process.stderr.write(`${row.output}\n`);
+  }
+  const affectedRows = evidence("affected-tests", suites.affectedTests);
+  const allRows = evidence("full-hardening", suites.allTests);
+  for (const row of results.filter(row => row.status === "passed")) console.log(`${row.reused ? "REUSED " : ""}PASS ${row.test} outputBytes=${row.outputBytes ?? 0}`);
+  const countFresh = rows => rows.filter(row => !row.reused).length;
+  console.log(`AFFECTED_TESTS_SUMMARY passed=${affectedRows.filter(row => row.status === "passed").length} failed=${affectedRows.filter(row => row.status !== "passed").length}`);
+  console.log(`HARDENING_SUMMARY mode=all executions=${countFresh(allRows)} reused=${allRows.length - countFresh(allRows)} total=${allRows.length} passed=${allRows.filter(row => row.status === "passed").length} failed=${allRows.filter(row => row.status !== "passed").length}`);
+  const critical = preshipCriticalPath(results, resource => resource === "general" ? ALL_CONCURRENCY : resourceLaneWorkers(resource));
+  console.log(`PRESHIP_CRITICAL_PATH seconds=${critical.seconds} wallSeconds=${critical.wallSeconds || 0} utilisation=${critical.utilisation}% executions=${critical.executions} chain=${critical.chain.join(",") || "none"} poolSeconds=${poolSeconds.toFixed(2)}`);
+  if (failures.length) { console.error(`FAILED_TESTS=${failures.map(row => row.test).join(",")}`); process.exitCode = 1; }
+} else {
 let plan;
 let skippedLive = [];
 if (mode === "all") {
@@ -385,4 +416,5 @@ if (mode !== "stress") {
 if (failures.length) {
   console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}${row.mutation ? ":SOURCE_MUTATION" : ""}`).join(",")}`);
   process.exit(1);
+}
 }
