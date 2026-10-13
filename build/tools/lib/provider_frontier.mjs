@@ -14,10 +14,18 @@ import {credential, loadEnv} from "./env.mjs";
 import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider_cache.mjs";
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency, mediaProviderLimit, parseRetryAfter} from "./provider_rate_limits.mjs";
 import {reserveMediaProviderToken, drainMediaProviderBucket} from "./host_rate_limiter.mjs";
+import {faceBatchCount} from "./face_check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const QUERY_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/QueryLedgerV2.schema.json"), "utf8"));
-const CANDIDATE_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateLedgerV2.schema.json"), "utf8"));
+function freezeSchema(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezeSchema(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+const QUERY_SCHEMA = freezeSchema(JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/QueryLedgerV2.schema.json"), "utf8")));
+const CANDIDATE_SCHEMA = freezeSchema(JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateLedgerV2.schema.json"), "utf8")));
 const HASH = /^[a-f0-9]{64}$/i;
 const PAGE_PREFIX = "page-v1-";
 const CANDIDATE_PREFIX = "candidate-v1-";
@@ -153,8 +161,20 @@ function providerAdapter(providerId, providers) {
 }
 
 function loadFrontierContract(frontier, providerId) {
-  const root = fs.existsSync(path.join(frontier.root, "build", "config", "provider_contracts.json")) ? frontier.root : undefined;
-  return loadProviderContract(root, providerId);
+  const file = path.join(frontier.root, "build", "config", "provider_contracts.json");
+  const root = fs.existsSync(file) ? frontier.root : undefined;
+  const signature = root ? fs.statSync(file) : null;
+  const key = `${providerId}:${signature?.size ?? "default"}:${signature?.mtimeMs ?? "default"}:${signature?.ctimeMs ?? "default"}:${signature?.ino ?? "default"}`;
+  const hit = frontier.contractMemo.get(key);
+  if (hit) return hit;
+  const contract = loadProviderContract(root, providerId);
+  frontier.contractMemo.set(key, contract);
+  return contract;
+}
+function frontierContractHash(frontier, contract) {
+  let hash = frontier.contractHashes.get(contract);
+  if (!hash) { hash = providerContractHash(contract); frontier.contractHashes.set(contract, hash); }
+  return hash;
 }
 
 // Frontier rows carry resolvedRequest beside the strict QueryVariantV1 keys; admission and adapters get the variant alone.
@@ -192,6 +212,7 @@ function protectedAdmissionIdentity(frontier,query){
 function pageIdentity(frontier, query, cursor, adapter) {
   const requirement = frontier.requirements.get(query.requirementId);
   const contract = loadFrontierContract(frontier, query.providerId);
+  const contractDigest = frontierContractHash(frontier, contract);
   const credentialFingerprint = providerCredentialIdentity(frontier, query.providerId, adapter.configured);
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
     ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
@@ -204,12 +225,12 @@ function pageIdentity(frontier, query, cursor, adapter) {
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
     ...(query.resolvedRequest?.requestKey ? {transportRequest: `sha256:${sha256(query.resolvedRequest.requestKey)}`} : {}),
-    providerContract: `sha256:${providerContractHash(contract)}`,
+    providerContract: `sha256:${contractDigest}`,
     cursor: hashPrefixed(cursor),
     filters: hashPrefixed(query.filters || {}),
     ...(protectedTextQuery(query)?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
   };
-  const pageKey = providerPageReuseKey({requirementId:query.requirementId,providerId:query.providerId,query:query.canonicalKey,filters:query.filters||{},cursor,contractHash:providerContractHash(contract),credentialFingerprint,inputHashes});
+  const pageKey = providerPageReuseKey({requirementId:query.requirementId,providerId:query.providerId,query:query.canonicalKey,filters:query.filters||{},cursor,contractHash:contractDigest,credentialFingerprint,inputHashes});
   const workUnitId = computeWorkUnitKey({
     runId: frontier.runId,
     stageId: "P04",
@@ -225,8 +246,8 @@ function pageCachePolicy(frontier,work){
   if(!providerSearchIsCacheable(work.query.providerId,{requestJson:work.adapter.configured?.requestJson||work.query.resolvedRequest?.requestJson}))return null;
   if(work.adapter.corpusFingerprint===CORPUS_STATE_UNKNOWN)return null;
   try{
-    const policy=JSON.parse(fs.readFileSync(path.join(frontier.root,"build/config/maintenance_policy.json"),"utf8")).domains?.providerSearchCache;
-    const registry=JSON.parse(fs.readFileSync(path.join(frontier.root,"build/config/provider_registry.json"),"utf8"));
+    const policy=readFrontierConfig(frontier,"maintenance_policy.json").domains?.providerSearchCache;
+    const registry=readFrontierConfig(frontier,"provider_registry.json");
     if(!policy||policy.rightsVolatileProviders?.includes(work.query.providerId))return null;
     const provider=Array.isArray(registry.providers)?registry.providers.find(row=>row.id===work.query.providerId):registry.providers?.[work.query.providerId];
     const tier=String(provider?.tier||"");
@@ -236,6 +257,15 @@ function pageCachePolicy(frontier,work){
     return Number.isFinite(ttlMs)&&ttlMs>0&&Number.isSafeInteger(maxBytes)&&maxBytes>0?{ttlMs,maxBytes,
       sharedEnabled:policy.sharedRepositoryCache?.metadataOnly===true&&policy.sharedRepositoryCache?.directory==="git-common-dir/tqp-cache/provider_search"}:null;
   }catch{return null;}
+}
+function readFrontierConfig(frontier, name) {
+  const file = path.join(frontier.root, "build/config", name), stat = fs.statSync(file);
+  const key = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+  const hit = frontier.configMemo.get(file);
+  if (hit?.key === key) return hit.value;
+  const value = JSON.parse(fs.readFileSync(file, "utf8"));
+  frontier.configMemo.set(file, {key, value});
+  return value;
 }
 function pageCacheFile(frontier,work){return path.join(frontier.root,"build/runtime/provider_pages",`${work.pageKey}.json`);}
 function sharedCacheOptions(frontier, work) {
@@ -291,6 +321,8 @@ export function providerPageReuseKey({requirementId,providerId,query,filters={},
 
 function providerCredentialIdentity(frontier, providerId, configured) {
   if (typeof configured?.credentialFingerprint === "string" && HASH.test(configured.credentialFingerprint)) return configured.credentialFingerprint.toLowerCase();
+  const cached = frontier.credentialMemo.get(providerId);
+  if (cached) return cached;
   let keys = [];
   try {
     const file = path.join(frontier.root, "build/config/provider_registry.json");
@@ -300,7 +332,9 @@ function providerCredentialIdentity(frontier, providerId, configured) {
   } catch { /* missing registry fails closed through an empty credential identity */ }
   const env = frontierEnv(frontier);
   const values = Object.fromEntries(keys.map(key => [String(key), crypto.createHash("sha256").update(String(credential(env, String(key)) || "")).digest("hex")]));
-  return sha256({providerId, keys: [...keys].sort(), values});
+  const identity = sha256({providerId, keys: [...keys].sort(), values});
+  frontier.credentialMemo.set(providerId, identity);
+  return identity;
 }
 
 // The credentials the page identity is bound to are the ones the adapter call receives (channel envFile, then process env).
@@ -581,12 +615,20 @@ export function openProviderFrontier(config = {}) {
     requirements: requirementMap,
     queries: queryRows,
     providers: providerRows,
-    checkpointStore: checkpointStore || openCheckpointStore({root, runId}),
+    // P-stage runtime supplies its own ordinary store. Use a run-owned batching view over the
+    // same durable files for the P04 frontier; preserve custom injected stores in diagnostics.
+    checkpointStore: checkpointStore?.isCheckpointStore && !checkpointStore.batchWrites
+      ? openCheckpointStore({root, runId, stageId: checkpointStore.stageId, batchWrites: true})
+      : checkpointStore || openCheckpointStore({root, runId, batchWrites: true}),
     reuseIdentity: identity,
     unknownCorpusNonce: crypto.randomUUID(),
     now: typeof now === "function" ? now : () => Date.now(),
     pagesPerQuery: Number.isSafeInteger(pagesPerQuery) && pagesPerQuery > 0 ? pagesPerQuery : Infinity,
     sharedCacheDir,
+    contractMemo: new Map(),
+    contractHashes: new WeakMap(),
+    credentialMemo: new Map(),
+    configMemo: new Map(),
   };
   frontier.queriesByProvider = new Map();
   frontier.transportGroups = new Map();
@@ -886,6 +928,7 @@ export function recordCandidate(frontier, work, candidateValue, {deferPageWrite 
     if (allRecorded) {
       const manifestHash = `sha256:${sha256({pageEntry, candidateRows, candidateRecords: current.pageResponse.candidates || []})}`;
       frontier.checkpointStore.completeCheckpoint(work.workUnitId, manifestHash);
+      frontier.checkpointStore.flush?.();
     }
   }
   return row;
@@ -916,6 +959,7 @@ function recordPageCandidates(frontier, work, candidates) {
   const manifestHash = `sha256:${sha256({pageEntry, candidateRows: rows, candidateRecords: current.pageResponse.candidates})}`;
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, status: "completed", retryClass: "none", pageEntry,
     candidateRows: rows, recordedCandidateIds: [...seen], ...(quarantined.length ? {quarantinedCandidateIds: quarantined.sort()} : {}), outputManifestHash: manifestHash, completedAt: new Date(Number(frontier.now())).toISOString()});
+  frontier.checkpointStore.flush?.();
 }
 
 /** Record a typed page failure without losing unrelated provider/query work. */
@@ -1178,7 +1222,9 @@ function providerConcurrentLimit(root, providerId) {
 
 /** Run each provider up to its documented limit; page and candidate checkpoints survive a restart. */
 export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil} = {}) {
+  const startingFaceBatches = faceBatchCount();
   const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+  try {
   const policy = fs.existsSync(path.join(frontier.root, "build/config/provider_rate_limits.json")) ? mediaSearchConcurrencyPolicy(frontier.root) : null;
   const deadline = Number(frontier.now()) + Number(runDeadlineMs ?? policy?.timeBudget.runDeadlineMs ?? 0);
   const rateStateDir = path.join(frontier.root, "build/runtime/media-provider-limiter");
@@ -1323,6 +1369,11 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     nextEligibleAt: queriesOut.filter(row => row.status === "deferred").map(row => row.errors.at(-1)?.nextEligibleAt).filter(Boolean).sort()[0] || null,
     counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, refused: refused.length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
   };
+  } finally {
+    frontier.checkpointStore.flush?.();
+    const hot = frontier.checkpointStore.metrics || {reads: 0, memoHits: 0, writes: 0};
+    console.log(`P04_HOTPATH reads=${hot.reads} memoHits=${hot.memoHits} writes=${hot.writes} faceBatches=${faceBatchCount() - startingFaceBatches}`);
+  }
 }
 
 export {QUERY_SCHEMA as QUERY_LEDGER_V2_SCHEMA, CANDIDATE_SCHEMA as CANDIDATE_LEDGER_V2_SCHEMA};

@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DETECT_SCRIPT = path.join(__dirname, "detect_faces.py");
+let faceBatches = 0;
+export const faceBatchCount = () => faceBatches;
 const POLICY_FILE = path.resolve(__dirname, "..", "..", "config", "youtube_transformative_policy.json");
 
 // The accept/reject line lives in ONE place: youtube_transformative_policy.json's
@@ -39,6 +41,7 @@ function runPython(args) {
 export function checkFaces(imagePaths) {
   const paths = Array.isArray(imagePaths) ? imagePaths : [imagePaths];
   if (paths.length === 0) return new Map();
+  faceBatches++;
   const result = runPython([DETECT_SCRIPT, ...paths]);
   if (result.status !== 0) {
     throw new Error(`face_check: detect_faces.py failed (status=${result.status}): ${result.stderr || result.error?.message || "unknown error"}`);

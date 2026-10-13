@@ -30,6 +30,17 @@ const SUPPORTED_KEYWORDS = new Set([
   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
   "$schema", "$id", "title", "description",
 ]);
+const inspectedSchemas = new WeakMap();
+const patternCache = new WeakMap();
+function compiledPatterns(schema) {
+  if (!Object.isFrozen(schema)) return Object.entries(schema.patternProperties || {}).map(([pattern, child]) => [new RegExp(pattern, "u"), child]);
+  let entries = patternCache.get(schema);
+  if (!entries) {
+    entries = Object.entries(schema.patternProperties || {}).map(([pattern, child]) => [new RegExp(pattern, "u"), child]);
+    patternCache.set(schema, entries);
+  }
+  return entries;
+}
 
 const typeOf = (value) => {
   if (value === null) return "null";
@@ -119,7 +130,12 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   }
   // A collection may embed a reusable schema with its own local $defs.
   const effectiveRoot = schema.$id && schema.$defs ? schema : rootSchema;
-  if (!pointer) errors.push(...inspectSchema(schema, at));
+  if (!pointer) {
+    if (Object.isFrozen(schema)) {
+      if (!inspectedSchemas.has(schema)) inspectedSchemas.set(schema, inspectSchema(schema, at));
+      errors.push(...inspectedSchemas.get(schema));
+    } else errors.push(...inspectSchema(schema, at));
+  }
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
 
   if (schema.$ref !== undefined) {
@@ -207,7 +223,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
       if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
     }
-    const patternEntries = Object.entries(schema.patternProperties || {}).map(([pattern, subSchema]) => [new RegExp(pattern, "u"), subSchema]);
+    const patternEntries = compiledPatterns(schema);
     const matchesPattern = key => patternEntries.some(([re]) => re.test(key));
     for (const key of Object.keys(value)) {
       for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));

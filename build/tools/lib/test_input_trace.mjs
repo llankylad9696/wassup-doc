@@ -40,6 +40,7 @@ function install(root, dir) {
     try { original.mkdirSync(dir, {recursive: true}); original.writeFileSync(path.join(dir, `.generated-${process.pid}.json`), JSON.stringify([...generatedKeys])); } catch {}
   };
   const observed = new Map();
+  const seenPathOnly = new Set();
   const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
   function classify(value) {
@@ -77,6 +78,19 @@ function install(root, dir) {
   }
   function note(kind, value) {
     if (observing) return;
+    // P-stage rebind identity excludes transient checkpoint and page-cache bytes. Avoid classifying
+    // and allocating trace entries for their high-volume read/probe traffic.
+    if (pathsOnly) {
+      const raw = toPath(value);
+      if (raw) {
+        const absolute = key(path.resolve(raw));
+        const identity = `${kind}\0${absolute}`;
+        if (seenPathOnly.has(identity)) return;
+        seenPathOnly.add(identity);
+        const base = key(root + path.sep + "build" + path.sep + "runtime" + path.sep);
+        if (absolute.startsWith(base + "checkpoints" + path.sep) || absolute.startsWith(base + "provider_pages" + path.sep)) return;
+      }
+    }
     const found = classify(value);
     if (found.kind === "ignore") return;
     if (found.kind === "outside") {

@@ -4,8 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildQueryVariant, loadProviderContract} from "./lib/provider_contracts.mjs";
+import {buildQueryVariant, loadProviderContract, contractHash as canonicalContractHash, sha256} from "./lib/provider_contracts.mjs";
 import {runDiscoveryFrontier} from "./p04_discovery.mjs";
+import {providerPageReuseKey} from "./lib/provider_frontier.mjs";
+import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -59,12 +61,26 @@ try {
   const result = await runDiscoveryFrontier({
     root: testRoot,
     runId,
+    checkpointStore: openCheckpointStore({root: testRoot, runId, stageId: "P04"}),
     reuseIdentity,
     requirements: [{requirementId: "requirement-1", purpose: "fixture"}],
     queries: [query("requirement-1")],
     providers: {"fixture-local": provider},
   });
   assert.equal(result.status, "completed");
+  assert.equal(result.frontier.checkpointStore.batchWrites, true, "production supplied stores use a batching P04 view");
+  // Reconstruct the pre-memo page identity from its frozen fixture inputs. Both pageKey and
+  // input hashes must remain byte-identical so an existing checkpoint still reuses.
+  const firstQuery = query("requirement-1"), expectedContractHash = canonicalContractHash(contract);
+  const credentialFingerprint = sha256({providerId: "fixture-local", keys: [], values: {}});
+  const expectedHashes = {requirement: `sha256:${sha256({requirementId: "requirement-1", purpose: "fixture"})}`,
+    query: `sha256:${sha256(firstQuery.canonicalKey)}`, providerAdapter: `sha256:${adapterFingerprint}`,
+    credential: `sha256:${credentialFingerprint}`, providerCorpus: `sha256:${sha256(corpusFingerprint)}`,
+    s12Reuse: `sha256:${reuseIdentity}`, providerContract: `sha256:${expectedContractHash}`,
+    cursor: `sha256:${sha256(null)}`, filters: `sha256:${sha256(firstQuery.filters || {})}`};
+  const expectedPageKey = providerPageReuseKey({requirementId: "requirement-1", providerId: "fixture-local", query: firstQuery.canonicalKey,
+    filters: firstQuery.filters || {}, cursor: null, contractHash: expectedContractHash, credentialFingerprint, inputHashes: expectedHashes});
+  assert.equal(result.queryLedger[0].pageKey, expectedPageKey, "page identity matches the old uncached formula");
   assert.equal(result.queryLedger.length, 2, "each cursor page is represented independently");
   assert.equal(result.candidateLedger.length, 3, "the repeated source on a later page preserves a distinct occurrence edge");
   assert.deepEqual(result.queryLedger.map(row => row.cursor), [null, "page-two"]);

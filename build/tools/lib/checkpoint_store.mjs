@@ -9,6 +9,17 @@ const STATUSES = new Set(["pending", "running", "completed", "deferred", "termin
 const RETRY_CLASSES = new Set(["none", "transport", "render", "rate-limit", "quota", "terminal"]);
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const liveBatches = new Set();
+let exitHooksInstalled = false;
+function installExitHooks() {
+  if (exitHooksInstalled) return;
+  exitHooksInstalled = true;
+  const flushAll = () => { for (const store of liveBatches) store.flush(); };
+  process.on("exit", flushAll);
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) process.on(signal, () => {
+    try { flushAll(); } finally { process.exit(code); }
+  });
+}
 
 function storePath(root, runId) {
   if (typeof root !== "string" || !root.trim()) throw new TypeError("checkpoint root must be a non-empty path");
@@ -55,24 +66,42 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
-export function openCheckpointStore({root, runId, stageId = null} = {}) {
+export function openCheckpointStore({root, runId, stageId = null, batchWrites = false, flushIntervalMs = 1000} = {}) {
   const directory = storePath(root, runId);
   if (stageId !== null && (typeof stageId !== "string" || !/^P(?:0\d|1[0-3])$/.test(stageId))) throw new TypeError("checkpoint stageId is invalid");
   fs.mkdirSync(directory, {recursive: true});
+  const memo = new Map(), dirty = new Set();
+  const metrics = {reads: 0, memoHits: 0, writes: 0};
   const fileFor = id => {
     if (!isWorkUnitKey(id)) throw new TypeError("checkpoint workUnitId is invalid");
     return path.join(directory, `${id}.json`);
   };
   function readCheckpoint(workUnitId) {
     const file = fileFor(workUnitId);
-    if (!fs.existsSync(file)) return null;
+    if (batchWrites && memo.has(workUnitId)) { metrics.memoHits++; return memo.get(workUnitId); }
+    if (!fs.existsSync(file)) { if (batchWrites) memo.set(workUnitId, null); return null; }
     let record;
-    try { record = JSON.parse(fs.readFileSync(file, "utf8")); }
+    try { record = JSON.parse(fs.readFileSync(file, "utf8")); metrics.reads++; }
     catch (error) { throw new Error(`checkpoint is malformed: ${error.message}`); }
     validateRecord(record, runId);
     if (stageId && record.stageId && record.stageId !== stageId) throw new Error("STALE_CHECKPOINT: stored checkpoint stage differs");
     if (record.workUnitId !== workUnitId) throw new Error("STALE_CHECKPOINT: stored work unit identity differs");
+    if (batchWrites) memo.set(workUnitId, record);
     return record;
+  }
+  function persist(workUnitId, record, locked = false) {
+    const file = fileFor(workUnitId), lockPath = `${file}.lock`, lockFd = locked ? null : acquire(lockPath);
+    try {
+      const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+      const fd = fs.openSync(temp, "wx");
+      try { fs.writeFileSync(fd, `${JSON.stringify(record, null, 2)}\n`); fs.fsyncSync(fd); }
+      finally { fs.closeSync(fd); }
+      renameWithRetry(temp, file, {removeSourceOnFailure: true});
+      metrics.writes++;
+    } finally { if (!locked) { try { fs.closeSync(lockFd); } finally { fs.rmSync(lockPath, {force: true}); } } }
+  }
+  function flush() {
+    for (const id of [...dirty]) { persist(id, memo.get(id)); dirty.delete(id); }
   }
   function writeCheckpoint(workUnitId, record) {
     if (stageId) {
@@ -81,7 +110,7 @@ export function openCheckpointStore({root, runId, stageId = null} = {}) {
     }
     validateRecord(record, runId);
     if (record.workUnitId !== workUnitId) throw new Error("STALE_CHECKPOINT: record does not match workUnitId");
-    const file = fileFor(workUnitId), lockPath = `${file}.lock`, lockFd = acquire(lockPath);
+    const lockPath = `${fileFor(workUnitId)}.lock`, lockFd = batchWrites ? null : acquire(lockPath);
     try {
       const prior = readCheckpoint(workUnitId);
       if (prior?.status === "completed") {
@@ -90,14 +119,10 @@ export function openCheckpointStore({root, runId, stageId = null} = {}) {
       }
       if (prior && canonical(prior.inputHashes) !== canonical(record.inputHashes)) throw new Error("STALE_CHECKPOINT: work unit key was reused with different input hashes");
       if (prior && record.attempt < prior.attempt) throw new Error("STALE_CHECKPOINT: attempt regressed");
-      const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-      const fd = fs.openSync(temp, "wx");
-      try { fs.writeFileSync(fd, `${JSON.stringify(record, null, 2)}\n`); fs.fsyncSync(fd); }
-      finally { fs.closeSync(fd); }
-      // Windows reports transient EPERM/EBUSY when a scanner holds the target (P04 scale test, stage journal 2026-10-13).
-      renameWithRetry(temp, file, {removeSourceOnFailure: true});
+      if (batchWrites) { memo.set(workUnitId, record); dirty.add(workUnitId); }
+      else persist(workUnitId, record, true);
       return record;
-    } finally { try { fs.closeSync(lockFd); } finally { fs.rmSync(lockPath, {force: true}); } }
+    } finally { if (!batchWrites) { try { fs.closeSync(lockFd); } finally { fs.rmSync(lockPath, {force: true}); } } }
   }
   function completeCheckpoint(workUnitId, outputManifestHash) {
     if (typeof outputManifestHash !== "string" || !HASH.test(outputManifestHash)) throw new TypeError("outputManifestHash must be a sha256 hash");
@@ -121,7 +146,12 @@ export function openCheckpointStore({root, runId, stageId = null} = {}) {
     const reopened = writeCheckpoint(workUnitId, {...current, status: "pending", attempt: current.attempt + 1});
     return {status: "pending", action: "RETRY", checkpoint: reopened};
   }
-  return Object.freeze({runId, root: path.resolve(root), readCheckpoint, writeCheckpoint, completeCheckpoint, recoverCheckpoint});
+  const store = Object.freeze({runId, root: path.resolve(root), stageId, batchWrites, isCheckpointStore: true, readCheckpoint, writeCheckpoint, completeCheckpoint, recoverCheckpoint, flush, metrics});
+  if (batchWrites) {
+    liveBatches.add(store); installExitHooks();
+    const timer = setInterval(flush, flushIntervalMs); timer.unref();
+  }
+  return store;
 }
 
 export const CHECKPOINT_MAX_ATTEMPTS = MAX_ATTEMPTS;
