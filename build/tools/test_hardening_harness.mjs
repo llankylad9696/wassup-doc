@@ -78,10 +78,10 @@ assert.match(hardeningCatalog, /test_channel_init_portability\.mjs[\s\S]{0,80}gi
 assert.match(hardeningCatalog, /test_p_supervisor\.mjs/);
 runEngineOnly(root, "test_hardening_harness.mjs preship wiring assertions", () => {
   const preship = fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8");
-  assert.match(preship, /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
-  assert.match(preship, /verify_project_hardening\.mjs --all/, "preship must establish hash-bound all-suite results for release reuse");
+  // W539: affected + all-suite tests run as one canonical pool; every pass is kept when one test fails.
+  assert.match(preship, /verify_project_hardening\.mjs --preship-pool --base/, "preship must run the affected and all-suite inventory as one pool");
   assert.doesNotMatch(preship, /verify_project_hardening\.mjs --(?:critical|stress)/, "release-only critical and multi-round stress gates must not be duplicated in preship");
-  assert.match(preship, /affected_tests\.mjs --preship[^\n]*\|\| exit/, "an affected-test failure must stop preship before the all suite");
+  assert.match(preship, /--preship-pool[^\n]*; rc=\$\?[\s\S]*?\[ "\$rc" -eq 0 \] \|\| exit "\$rc"[\s\S]*?validation_recorded/, "a pool failure must stop preship before validation is recorded");
   assert.match(preship, /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
 });
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");

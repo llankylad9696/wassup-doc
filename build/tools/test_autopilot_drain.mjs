@@ -36,7 +36,7 @@ try {
 
   runEngineOnly(process.cwd(), "test_autopilot_drain.mjs preship suite assertions", () => {
     const preship = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
-    assert.match(preship, /verify_project_hardening\.mjs --all(?: \|\| exit \$\?|; rc=\$\?;[^\n]*\[ "\$rc" -eq 0 \] \|\| exit "\$rc")/, "preship fails when its all-suite validation fails");
+    assert.match(preship, /verify_project_hardening\.mjs --preship-pool[^\n]*; rc=\$\?[\s\S]*?\[ "\$rc" -eq 0 \] \|\| exit "\$rc"/, "preship fails when its single-pool validation fails (W539)");
     assert.doesNotMatch(preship, /verify_project_hardening\.mjs --critical/, "preship relies on all-suite coverage for critical tests");
     assert.doesNotMatch(preship, /verify_project_hardening\.mjs --stress/, "the multi-round stress gate runs once in engine:release");
   });

@@ -19,19 +19,25 @@ fs.writeFileSync(path.join(root, "overlay.txt"), "overlay");
 fs.mkdirSync(path.join(root, "package"));
 fs.writeFileSync(path.join(root, "package", "main.py"), "import helper\n");
 fs.writeFileSync(path.join(root, "package", "helper.py"), "value = 1\n");
-process.env.TQP_TEST_TRACE_ROOT = root;
-process.env.TQP_TEST_TRACE_DIR = traceDir;
 const pathsOnly = process.argv.includes("--paths-only");
-if (pathsOnly) process.env.TQP_TEST_TRACE_PATHS_ONLY = "1";
-await import("./lib/test_input_trace.mjs");
-// Execution may be denied by a sandbox. prepare() still has to bind inputs
-// before child_process returns the denial.
+// The traced work runs in its own child: under preship this process is already traced by the outer tracer, which
+// installs once per process, so an in-process import would leave .trace empty (ship 98, 2026-10-13).
+fs.writeFileSync(path.join(root, "child.mjs"), `import childProcess from "node:child_process";
+import path from "node:path";
+const root = process.cwd();
+// Execution may be denied by a sandbox. prepare() still has to bind inputs before child_process returns the denial.
 childProcess.spawnSync(path.join(root, "ffprobe.exe"), ["-v", "error", "-show_format", "input.txt"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-f", "concat", "-i", "list.txt", "-filter_complex", "movie=overlay.txt,scale=320:240", "output.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "mystery=foo", "output.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "python.exe"), ["package/main.py"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "chrome-headless-shell.exe"), ["file:///outside.html"], {cwd: root, shell: false});
-
+`);
+const tracer = new URL("./lib/test_input_trace.mjs", import.meta.url).href;
+const childEnv = {...process.env, TQP_TEST_TRACE_ROOT: root, TQP_TEST_TRACE_DIR: traceDir, NODE_OPTIONS: `--import=${tracer}`};
+delete childEnv.TQP_TEST_TRACE_PARENT_DIRS; delete childEnv.TQP_TEST_TRACE_GENERATED_DIRS;
+if (pathsOnly) childEnv.TQP_TEST_TRACE_PATHS_ONLY = "1"; else delete childEnv.TQP_TEST_TRACE_PATHS_ONLY;
+const child = childProcess.spawnSync(process.execPath, ["child.mjs"], {cwd: root, env: childEnv, shell: false, encoding: "utf8"});
+assert.equal(child.status, 0, child.stderr);
 process.on("exit", () => {
   try {
     const records = fs.readdirSync(traceDir).filter(name => name.endsWith(".json"));
