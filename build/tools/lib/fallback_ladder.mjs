@@ -160,8 +160,8 @@ export async function walkFallbackLadder({gap, requirementId, frontier, policy, 
           const candidates = checkpoint.pageResponse.candidates || [];
           for (const candidate of candidates) frontier.recordCandidate(work, candidate);
           const final = frontier.checkpointStore?.readCheckpoint(work.workUnitId) || checkpoint;
-          if (final.status === "deferred" || final.pageEntry?.status === "deferred") throw fail("TRANSPORT_FAILURE", "ladder provider page is deferred");
-          if (final.status === "running" || final.pageEntry?.status === "running") throw fail("TRANSPORT_FAILURE", "ladder provider page is incomplete");
+          if (final.status === "deferred" || final.pageEntry?.status === "deferred") throw Object.assign(fail("TRANSPORT_FAILURE", "ladder provider page is deferred"), {derivedDeferral: true});
+          if (final.status === "running" || final.pageEntry?.status === "running") throw Object.assign(fail("TRANSPORT_FAILURE", "ladder provider page is incomplete"), {derivedDeferral: true});
           completed.push(variant);
           attempt.candidates = candidates.length;
           stage = "checker";

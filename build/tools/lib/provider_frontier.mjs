@@ -608,7 +608,7 @@ export function openProviderFrontier(config = {}) {
   frontier.recordPage = (work, response) => recordPage(frontier, work, response);
   frontier.recordCandidate = (work, candidate) => recordCandidate(frontier, work, candidate);
   frontier.resumeFrontier = options => resumeFrontier(frontier, options);
-  frontier.deferFrontier = (work, error) => deferFrontier(frontier, work, error);
+  frontier.deferFrontier = (work, error) => deferFrontier(frontier, work, error, true, {source: error?.derivedDeferral === true ? "ladder-derived" : "request"});
   return frontier;
 }
 
@@ -919,13 +919,34 @@ function recordPageCandidates(frontier, work, candidates) {
 }
 
 /** Record a typed page failure without losing unrelated provider/query work. */
-export function deferFrontier(frontier, work, error, providerCascade = true) {
+// Closed table of deferral sources (W541). Only a provider's own response to a request it actually received moves its
+// circuit. 2026-10-13 EP001 P04: cascade siblings, pacing-bucket waits, ladder-derived deferrals and every page of a shared
+// (fanned-out) request each bumped the circuit and pushed nextEligibleAt 80 s out, so wikimedia, commons-agency, pexels and
+// smithsonian never sent another request (1,400+ "failures" each, none from the provider).
+export const DEFERRAL_SOURCES = Object.freeze({
+  request: {countsAgainstProvider: true},
+  "shared-request": {countsAgainstProvider: false},
+  cascade: {countsAgainstProvider: false},
+  pacing: {countsAgainstProvider: false},
+  "ladder-derived": {countsAgainstProvider: false},
+  "record-error": {countsAgainstProvider: false},
+});
+const CIRCUIT_OBSERVATION_LIMIT = 100;
+export function deferFrontier(frontier, work, error, providerCascade = true, {source = "request"} = {}) {
   if (!work?.query || !work.workUnitId) throw new TypeError("page work is invalid");
+  if (!Object.hasOwn(DEFERRAL_SOURCES, source)) throw errorWithCode("UNDECLARED_PATH", `undeclared deferral source: ${source}`);
   const nowValue = frontier.now();
   const nowMs = nowValue instanceof Date ? nowValue.getTime() : Number(nowValue);
   if (!Number.isFinite(nowMs)) throw new TypeError("frontier clock must return a date or finite timestamp");
   const failure = makeFailure(error, nowMs);
-  if (["RATE_LIMIT", "TRANSPORT_FAILURE", "QUOTA_EXHAUSTED", "AUTH_UNAVAILABLE"].includes(failure.code)) {
+  if (!DEFERRAL_SOURCES[source].countsAgainstProvider && ["RATE_LIMIT", "TRANSPORT_FAILURE", "QUOTA_EXHAUSTED", "AUTH_UNAVAILABLE"].includes(failure.code)) {
+    // Not the provider's answer: wait for whatever the circuit already says (or the stated refill), never extend it.
+    const circuit = readProviderCircuit(frontier, work.query.providerId);
+    const candidates = [failure.nextEligibleAt, circuit?.nextEligibleAt].map(value => Date.parse(value || "")).filter(Number.isFinite);
+    const nextEligibleAt = candidates.length ? new Date(Math.max(...candidates)).toISOString() : new Date(nowMs).toISOString();
+    failure.nextEligibleAt = nextEligibleAt;
+    failure.retryAfterMs = Math.max(0, Date.parse(nextEligibleAt) - nowMs);
+  } else if (["RATE_LIMIT", "TRANSPORT_FAILURE", "QUOTA_EXHAUSTED", "AUTH_UNAVAILABLE"].includes(failure.code)) {
     const previous = readProviderCircuit(frontier, work.query.providerId);
     const attempts = Number(previous?.attempts || 0) + 1;
     const policy = (() => { try { return JSON.parse(fs.readFileSync(path.join(frontier.root, "build/config/provider_rate_limits.json"), "utf8")); } catch { return {}; } })();
@@ -934,7 +955,7 @@ export function deferFrontier(frontier, work, error, providerCascade = true) {
     const nextEligibleAt = failure.code === "AUTH_UNAVAILABLE" ? null : failure.nextEligibleAt || new Date(nowMs + fallbackMs).toISOString();
     if (failure.retryAfterMs == null && failure.code !== "AUTH_UNAVAILABLE") failure.retryAfterMs = Math.max(0, Date.parse(nextEligibleAt) - nowMs);
     const circuitId = circuitWorkUnit(frontier, work.query.providerId);
-    frontier.checkpointStore.writeCheckpoint(circuitId, {runId: frontier.runId, workUnitId: circuitId, inputHashes: {provider: `sha256:${sha256({runId: frontier.runId, providerId: work.query.providerId})}`}, status: "pending", attempt: 1, retryClass: "none", schemaVersion: 1, providerId: work.query.providerId, attempts, failureCode: failure.code, nextEligibleAt, externalHold: failure.code === "AUTH_UNAVAILABLE", observations: [...(previous?.observations || []), {code: failure.code, observedAt: new Date(nowMs).toISOString(), eligibleAt: nextEligibleAt}], reservations: previous?.reservations || [], identity: {projectHash: sha256(frontier.root), providerHash: sha256(work.query.providerId), modelHash: sha256(work.query.resolvedRequest?.model || work.query.providerId), endpointHash: sha256(work.query.resolvedRequest?.endpoint || work.query.providerId)}});
+    frontier.checkpointStore.writeCheckpoint(circuitId, {runId: frontier.runId, workUnitId: circuitId, inputHashes: {provider: `sha256:${sha256({runId: frontier.runId, providerId: work.query.providerId})}`}, status: "pending", attempt: 1, retryClass: "none", schemaVersion: 1, providerId: work.query.providerId, attempts, failureCode: failure.code, nextEligibleAt, externalHold: failure.code === "AUTH_UNAVAILABLE", observationCount: Number(previous?.observationCount ?? previous?.observations?.length ?? 0) + 1, observations: [...(previous?.observations || []), {code: failure.code, source, message: String(error?.message || "").slice(0, 200), status: Number(error?.status ?? error?.statusCode ?? 0) || null, observedAt: new Date(nowMs).toISOString(), eligibleAt: nextEligibleAt}].slice(-CIRCUIT_OBSERVATION_LIMIT), reservations: previous?.reservations || [], identity: {projectHash: sha256(frontier.root), providerHash: sha256(work.query.providerId), modelHash: sha256(work.query.resolvedRequest?.model || work.query.providerId), endpointHash: sha256(work.query.resolvedRequest?.endpoint || work.query.providerId)}});
     failure.nextEligibleAt = nextEligibleAt;
   }
   const prior = frontier.checkpointStore.readCheckpoint(work.workUnitId);
@@ -988,7 +1009,7 @@ export function deferFrontier(frontier, work, error, providerCascade = true) {
         if (pending.checkpoint?.pageResponse) break;
         if (pending.checkpoint?.status !== "deferred") {
           const sibling = {query, cursor, adapter, ...pending, attempt: pending.checkpoint?.attempt || 1};
-          deferFrontier(frontier, sibling, Object.assign(new Error("provider-wide cooldown after transport failure"), {code: failure.code, retryAfterMs: failure.retryAfterMs, retryAfterAt: failure.nextEligibleAt}), false);
+          deferFrontier(frontier, sibling, Object.assign(new Error("provider-wide cooldown after transport failure"), {code: failure.code, retryAfterMs: failure.retryAfterMs, retryAfterAt: failure.nextEligibleAt}), false, {source: "cascade"});
         }
         break;
       }
@@ -1216,10 +1237,13 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
         const until = Date.parse(failure.nextEligibleAt || "");
         if (Number.isFinite(until)) await drainMediaProviderBucket({providerId, stateDir: rateStateDir, now: frontier.now(), until});
       }
+      // One request failed once: only the first deferred page records it against the provider.
+      let counted = false;
       for (const target of fanout) {
         const checkpoint = frontier.checkpointStore.readCheckpoint(target.workUnitId);
         if (checkpoint?.status === "deferred") continue;
-        deferFrontier(frontier, {...target, plannedAt: work.plannedAt, dispatchedAt: work.dispatchedAt, dispatchedAtMs: work.dispatchedAtMs}, error);
+        deferFrontier(frontier, {...target, plannedAt: work.plannedAt, dispatchedAt: work.dispatchedAt, dispatchedAtMs: work.dispatchedAtMs}, error, true, {source: counted ? "shared-request" : "request"});
+        counted = true;
       }
       continue;
     }
@@ -1228,7 +1252,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       writeSharedPage(frontier, work, {...response, queryVariant: undefined});
     }
     catch (error) {
-      for (const target of fanout) if (!frontier.checkpointStore.readCheckpoint(target.workUnitId)?.pageResponse) deferFrontier(frontier, target, error);
+      for (const target of fanout) if (!frontier.checkpointStore.readCheckpoint(target.workUnitId)?.pageResponse) deferFrontier(frontier, target, error, true, {source: "record-error"});
       continue;
     }
     for (let index = 0; index < checkpoints.length; index++) if (checkpoints[index].status === "running") {
@@ -1254,7 +1278,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       for (const [providerId, at] of waiting) {
         const work = nextPageWork(frontier, {providerId});
         if (!isWorkReady(work)) continue;
-        deferFrontier(frontier, work, Object.assign(new Error("provider bucket refill pending"), {code: "QUOTA_EXHAUSTED", retryAfterAt: new Date(at).toISOString()}), false);
+        deferFrontier(frontier, work, Object.assign(new Error("provider bucket refill pending"), {code: "QUOTA_EXHAUSTED", retryAfterAt: new Date(at).toISOString()}), false, {source: "pacing"});
         const current = frontier.checkpointStore.readCheckpoint(work.workUnitId);
         frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, ratePaced: true});
       }
