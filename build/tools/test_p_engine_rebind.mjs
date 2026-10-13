@@ -362,6 +362,19 @@ test("every declared frozen identity key has a decision row and retry identity s
   }finally{cleanup(fixture);}
 });
 
+test("every file the real P00 freeze hashes has a rebind decision row", () => {
+  // Ship 111: W554 froze channel_target_locks.json and media_review_policy.json without decision rows, so the first P00
+  // after adoption hard failed REBIND_UNDECLARED_COMPONENT. Scan the producer and the P00 validator, not a fixture.
+  const runtime=fs.readFileSync(path.join(REPO_ROOT,"build/tools/lib/p_stage_runtime.mjs"),"utf8");
+  const hashed=[...runtime.matchAll(/addHash\("([^"]+)"/g)].map(match=>match[1]);
+  assert.ok(hashed.includes("build/config/channel_target_locks.json"),"the scan finds the P00 freeze literals");
+  for(const name of hashed)assert.ok(frozenComponentDecision(`inputHashes.${name}`),`P00 freezes ${name} without a rebind decision row`);
+  const validator=fs.readFileSync(path.join(REPO_ROOT,"build/tools/lib/p00_context.mjs"),"utf8");
+  const required=[...validator.matchAll(/for \(const relative of \[([^\]]+)\]\)/g)].flatMap(match=>[...match[1].matchAll(/"([^"]+)"/g)].map(row=>row[1]));
+  assert.ok(required.includes("build/config/treatment_categories.json"),"the scan finds the P00 validator's frozen inputs");
+  for(const name of required)assert.ok(hashed.includes(name),`P00 validates ${name} but the freeze never hashes it`);
+});
+
 test("an unlisted P gate is bound by its file content", () => {
   const fixture=makeFixture();
   try{
