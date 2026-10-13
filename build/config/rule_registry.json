@@ -181,6 +181,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/treatment_categories.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/media_toolchain.json",
       "tier": "HARDCODED"
     },
@@ -378,6 +382,18 @@
       "enforcement": [
         {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},
         {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage","assertion":"assert.equal(tiers, 1, `${file} must appear in exactly one gate-integrity tier`);"}
+      ],
+      "status":"enforced",
+      "configTier":"HARDCODED"
+    },
+    {
+      "id": "config-governance-treatment-categories",
+      "statement": "build/config/treatment_categories.json declares the W554 visual-mix category of every registered treatment, stays in the HARDCODED integrity tier, and is frozen at P00 so capability floors cannot drift.",
+      "source": "build/config/treatment_categories.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},
+        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage","assertion":"assert.equal(tiers, 1, `${file} must appear in exactly one gate-integrity tier`);"},
+        {"kind":"test","file":"build/tools/test_channel_visual_targets.mjs","symbol":"treatment_categories.json","assertion":"assert(registry.treatments.every(row=>typeof categories[row.id]?.category===\"string\"),\"every registered treatment declares a category in treatment_categories.json\");"}
       ],
       "status":"enforced",
       "configTier":"HARDCODED"
