@@ -348,6 +348,7 @@ else
   sync_check_rc=$?
   [ "$sync_check_rc" -eq 3 ] || exit "$sync_check_rc"
   echo "SHIP_PHASE_REQUIRED channel_sync $tag"
+  pre_sync_head="$(git -C "$channel" rev-parse HEAD)"
   if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
     record_release_step sync "$step_started_ms" "$step_started_at" completed
   else
@@ -374,6 +375,10 @@ else
   printf '%s\n' "$adopt_output" | tail -1
   record_release_step adopt "$step_started_ms" "$step_started_at" failed
   say "adopt FAILED (exit $adopt_status)"
+  # A synced-but-unadopted channel carries the new release's qualification projection while its lineage still ends at the
+  # last adoption, so every later ship refused at the snapshot export (ship 114, 2026-10-14). Return to the adopted commit.
+  if [ -n "${pre_sync_head:-}" ] && git -C "$channel" reset --keep "$pre_sync_head"; then say "channel returned to last adopted commit ${pre_sync_head:0:7}"
+  elif [ -n "${pre_sync_head:-}" ]; then say "channel could NOT return to ${pre_sync_head:0:7}; fix before the next ship"; fi
   exit 1
 fi
 # The manifest references its validation evidence by hash; an uncommitted evidence file failed the next preflight.
