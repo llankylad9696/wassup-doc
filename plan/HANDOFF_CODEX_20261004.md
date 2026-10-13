@@ -3512,3 +3512,27 @@ no unnecessary waits, stay within rate limits.
 - Next: review + integrate each lane (focused tests on main), then ONE ship with all of them; never run probes/lane tests
   during that preship. After W543: add registry rows + enforcement for every MEMORY_ONLY/DIRECTOR_BEHAVIOUR rule. After W542:
   harden the silent+untested decision branches. Continue P05-P13 meanwhile (bridge watcher needed before P07).
+
+## UPDATE 307 (2026-10-13 19:20 SAST)
+- EP001: P04 ran 6.2 h on the old engine (circuit lockout: wikimedia/pexels/smithsonian sent nothing after 12:08). User
+  approved interrupting it; killed at 18:17 (pause-checkpoint; pages persist in channel build/runtime/provider_pages).
+  Ship 107 adopted engine 66311bc (circuit fix ea4d5ed + all fixes below) at 19:16; supervisor restarted 19:16:35 and
+  P04 retries with page reuse. Next: measure P04 per-provider yield + projected finish (budget 2 h), then P05-P13
+  (bridge watcher `node plan/tools/claude_bridge.mjs watch` before P07).
+- Ships 99-107 today. Fixes committed: 02c4367 (W544 regressions: journal receipt + heartbeat skip restored as declared,
+  lazy sourcing vocabulary, declared fixture provider profiles, registry plan/tools scope, carry-forward registry row,
+  director_guard repo: pointers, SessionStart guard), test_timeouts pool_runner 8-min bound, b9c3ade (POOL_SOURCE_MUTATION
+  fail-fast instead of silent serial re-run; w248b temp), 3f488ec (tracer: ffmpeg -f lavfi inputs are filtergraphs).
+  Channel commit cff5b72 restored gate evidence 23d3c04 removed by a pending-adoption rollback.
+- Defects found, NOT yet fixed (next work, in order):
+  1. pending_adoption restartWatcher opens autopilot_watch.stdout.log, which the cmd.exe-started watcher holds -> EBUSY ->
+     rollback of a completed adoption. Fix: ship_release.sh start_autopilot launches via node (startWatcher), no cmd redirect.
+     Rollback must also cover the delegation approval it appended (approval 139 kept a reference to rolled-back evidence).
+  2. Adoption replay re-runs verify_project_hardening --critical from scratch in %TEMP% (26 min); must reuse preship evidence.
+  3. Preship reuse verification ~14 min serial before any fresh test (ship 101/107). W550 lane (.worktrees/W550, report
+     plan/orders/W550/W550.report.md) cuts it 14.7 s -> 6.4 s on fixture + phase receipts + includes W547; needs host tests.
+  4. W549 (.worktrees/W549) tracer completeness: needs host tests; release-train split (914 s critical path) not done.
+  5. W547 (f8160ae, in W550) storage/runner-owned temp/preflight reuse: merge with W550.
+  6. build/tools/lib/ship_quiet.mjs (untracked): refuse tests outside ENG-rel during a ship; needs ship_release.sh to write
+     .tmp/ship_release.active.winpid; wire into test runners.
+- Rule: never run tests/probes during a preship (CPU contention). Quota at 19:18: 5-hour 21%, weekly 53%.
