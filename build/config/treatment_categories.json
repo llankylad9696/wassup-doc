@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "description": "W554 visual-mix categories per treatment, kept outside treatment_registry.json so treatment identity and qualification hashes are unchanged.",
+  "treatments": {
+    "still-motion": {
+      "category": "other",
+      "varietyExempt": true
+    },
+    "video": {
+      "category": "other",
+      "varietyExempt": true
+    },
+    "designed-scene": {
+      "category": "designed",
+      "varietyExempt": true
+    },
+    "evidence-card": {
+      "category": "designed",
+      "varietyExempt": true
+    },
+    "callout": {
+      "category": "data"
+    },
+    "chart": {
+      "category": "data"
+    },
+    "stat-callout": {
+      "category": "data"
+    },
+    "comparison": {
+      "category": "data"
+    },
+    "diagram": {
+      "category": "designed"
+    },
+    "map-locator": {
+      "category": "maps"
+    },
+    "map-route": {
+      "category": "maps"
+    },
+    "map-choropleth": {
+      "category": "maps"
+    },
+    "globe-corridor": {
+      "category": "maps"
+    },
+    "atmosphere": {
+      "category": "other",
+      "varietyExempt": true
+    },
+    "tracked-annotation": {
+      "category": "annotationOverRealMedia"
+    },
+    "object-3d": {
+      "category": "threeDimensional"
+    },
+    "hw-arrow": {
+      "category": "annotationOverRealMedia"
+    },
+    "hw-box-label": {
+      "category": "annotationOverRealMedia"
+    },
+    "hw-callout-circle": {
+      "category": "annotationOverRealMedia"
+    },
+    "outline-draw": {
+      "category": "annotationOverRealMedia"
+    },
+    "vox-annotate": {
+      "category": "annotationOverRealMedia"
+    },
+    "hw-path-text": {
+      "category": "annotationOverRealMedia"
+    },
+    "yt-circle-pointer": {
+      "category": "annotationOverRealMedia"
+    },
+    "freeze-frame-dressing": {
+      "category": "annotationOverRealMedia"
+    },
+    "camera-rig-depth-stack": {
+      "category": "threeDimensional"
+    },
+    "parallax-zoom": {
+      "category": "other"
+    },
+    "parallax-unzoom": {
+      "category": "other"
+    },
+    "push-in": {
+      "category": "other"
+    },
+    "pull-back-reveal": {
+      "category": "other"
+    },
+    "rack-focus": {
+      "category": "other"
+    },
+    "camera-dolly-zoom": {
+      "category": "other"
+    },
+    "decline-chart": {
+      "category": "data"
+    },
+    "count-up": {
+      "category": "data"
+    },
+    "number-wheel": {
+      "category": "data"
+    },
+    "split-flap-board": {
+      "category": "other"
+    },
+    "mk-line-graph": {
+      "category": "data"
+    },
+    "animated-bar-chart": {
+      "category": "data"
+    },
+    "nyt-graph": {
+      "category": "data"
+    },
+    "bar-chart-race": {
+      "category": "data"
+    },
+    "comparison-split": {
+      "category": "data"
+    },
+    "before-after-wipe": {
+      "category": "other"
+    },
+    "us-map-flow": {
+      "category": "maps"
+    },
+    "us-map": {
+      "category": "maps"
+    },
+    "marker-highlight": {
+      "category": "other"
+    },
+    "strikethrough-replace": {
+      "category": "other"
+    },
+    "grain-overlay": {
+      "category": "other"
+    },
+    "warm-grain": {
+      "category": "other"
+    },
+    "vignette": {
+      "category": "other"
+    },
+    "grade-split-reveal": {
+      "category": "other"
+    },
+    "pan-stations": {
+      "category": "other"
+    },
+    "scroll-camera-story": {
+      "category": "other"
+    },
+    "titlecard-calm": {
+      "category": "other"
+    },
+    "vignelli": {
+      "category": "other"
+    },
+    "swiss-grid": {
+      "category": "other"
+    },
+    "lt-side-rule": {
+      "category": "other"
+    },
+    "lt-accent-underline": {
+      "category": "other"
+    },
+    "cut-the-curve": {
+      "category": "other"
+    },
+    "match-cut": {
+      "category": "other"
+    },
+    "text-match-cut": {
+      "category": "other"
+    },
+    "directional-wipe": {
+      "category": "other"
+    },
+    "fade-through": {
+      "category": "other"
+    },
+    "light-sweep-pass": {
+      "category": "other"
+    }
+  }
+}

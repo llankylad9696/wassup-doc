@@ -350,7 +350,7 @@ async function runFreshProcessProbe(){
 
 async function runRealP04Regression(){
   const {mock}=await import("node:test");
-  mock.module(new URL("../lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"real-p04-fixture-context",inputHashes:{},runConfig:{runId}}}),resolveApprovedProfile:()=>null,loadBoundP00Context:()=>null}});
+  mock.module(new URL("../lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"real-p04-fixture-context",inputHashes:{},runConfig:{runId}}}),resolveApprovedProfile:()=>null,loadBoundP00Context:()=>null,loadChannelTargetLock:()=>({targets:null})}});
   const [resolverModule,mapModule,artifactModule,runtimeModule,gateModule,fingerprintModule,fixtureModule]=await Promise.all([
     import("../lib/p_recovery_resolver.mjs"),import("../execution_map.mjs"),import("../lib/artifact_manifest.mjs"),import("../lib/p_stage_runtime.mjs"),import("../lib/p_stage_gates/P04.mjs"),import("../lib/stage_input_fingerprint.mjs"),import("../lib/fixture_episode.mjs"),
   ]);

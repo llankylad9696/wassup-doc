@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const script = fileURLToPath(import.meta.url);
-assert.throws(() => removeTempDirSafe(process.cwd()), /outside os\.tmpdir/, "cleanup refuses paths outside the OS temp directory");
+assert.throws(() => removeTempDirSafe(process.cwd()), /refusing to remove a test temp directory outside /, "cleanup refuses paths outside the OS temp directory");
 const parent = makeTestTempDir("test-temp-safety-");
 const outside = path.join(parent, "outside");
 fs.mkdirSync(outside);
@@ -33,4 +33,12 @@ if (process.argv[2] === "--child") {
   assert.equal(fs.existsSync(childDir), false, "registered temp directories are removed when the process exits");
   removeTempDirSafe(parent);
   process.stdout.write("test temp cleanup safety: ok\n");
+}
+
+// Ship 108: the tracer records lowercase paths on Windows; a case-only difference is not a link and must still remove.
+if (process.platform === "win32") {
+  const cased = makeTestTempDir("tqp-case-fold-");
+  fs.writeFileSync(path.join(cased, "file.txt"), "x");
+  removeTempDirSafe(cased.toLowerCase());
+  assert.equal(fs.existsSync(cased), false, "a lowercase path to a test temp dir is removed, not refused as a link");
 }

@@ -79,6 +79,7 @@ try {
     "build/config/provider_contracts.json", "build/config/provider_registry.json",
     "build/config/provider_rate_limits.json", "build/config/llm_routing.json",
     "build/config/worker_orchestration.json", "build/config/treatment_qa_profiles.json",
+    "build/config/media_review_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json",
     "build/gate_manifest.json", "build/tools/render_treatment_fixture.mjs",
     "build/tools/render_catalog_adopted_fixture.mjs", "build/tools/lib/treatment_qa_review.mjs",
     "build/tools/lib/treatment_registry.mjs", "hyperframes.lock.json", "package-lock.json",
@@ -132,7 +133,7 @@ try {
 
   const runInputHashes = {};
   const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
-  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/media_review_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
   runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
   const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
   const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true,relevanceRubric:{...P05_RELEVANCE_RUBRIC}};

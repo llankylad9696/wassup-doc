@@ -385,10 +385,22 @@ export function assessVisualMix(rows = [], targets = {}) {
   return {total, counts, shares, capabilityCounts, treatmentCounts:Object.fromEntries(treatmentCounts), targets, violations, warnings, status: warnings.length || violations.length ? "warning" : "within-targets", dominantCause: causes[0]?.[0] ? causes[0][1] : "no dominant cause"};
 }
 
-/** Project selected P07/P08 slots using registry category declarations, then apply one gate at P07 and P12. */
-export function assessAllocationVisualMix({allocation, candidates = [], overlays = [], registry, targets} = {}) {
+/** Visual-mix categories live in build/config/treatment_categories.json, not in treatment_registry.json: adding fields to
+ * registry rows changes every treatment's identity and voids its qualification receipts (W554 integration, 2026-10-13). */
+export function loadTreatmentCategories(root = process.cwd()) {
+  const file = path.join(root, "build/config/treatment_categories.json");
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw Object.assign(new Error(`treatment categories cannot be read: ${error.message}`), {code: "TREATMENT_CATEGORIES_INVALID"}); }
+  if (doc?.schemaVersion !== 1 || !doc.treatments || typeof doc.treatments !== "object") throw Object.assign(new Error("treatment categories are malformed"), {code: "TREATMENT_CATEGORIES_INVALID"});
+  return doc.treatments;
+}
+
+/** Project selected P07/P08 slots using declared treatment categories, then apply one gate at P07 and P12. */
+export function assessAllocationVisualMix({allocation, candidates = [], overlays = [], registry, targets, categories = null, root = process.cwd()} = {}) {
   if (!Array.isArray(allocation?.beats) || !allocation.beats.length || !Array.isArray(registry?.treatments)) throw new Error("visual mix requires a complete allocation and treatment registry");
-  const treatments = new Map(registry.treatments.map(row => [row.id, row]));
+  const declared = registry.treatments.every(row => typeof row.category === "string") ? {} : (categories || loadTreatmentCategories(root));
+  const treatments = new Map(registry.treatments.map(row => [row.id, typeof row.category === "string" ? row : {...row, ...(declared[row.id] || {})}]));
   const sources = new Map(candidates.map(row => [row.candidateId, row]));
   const selectedOverlays = Array.isArray(overlays?.overlays) ? overlays.overlays : Array.isArray(overlays) ? overlays : [];
   const rows = [...allocation.beats].sort((a,b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId))).map(beat => {

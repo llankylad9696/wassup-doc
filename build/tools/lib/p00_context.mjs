@@ -149,7 +149,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
   if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
   loadChannelTargetLock({root,profile:selected.profile});
-  for (const relative of ["build/config/media_review_policy.json","build/config/channel_target_locks.json"])
+  for (const relative of ["build/config/media_review_policy.json","build/config/channel_target_locks.json","build/config/treatment_categories.json"])
     if (inputHashes[relative] !== retainedFileHash(path.join(root,relative))) fail("CHANNEL_TARGETS_LOCK_MISMATCH",`P00 channel target input is not frozen: ${relative}`);
   if((policy.audioPolicyRef===undefined)!==(policy.audioPolicyHash===undefined))fail("SCHEMA_MISMATCH","P00 audio policy reference and hash are not paired");
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}

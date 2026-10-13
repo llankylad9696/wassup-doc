@@ -13,7 +13,11 @@ function assertInsideOsTemp(dir, allowedRoot = os.tmpdir()) {
     throw new Error(`refusing to remove a test temp directory outside ${tempRoot}: ${resolved}`);
   }
   const parent = path.dirname(resolved);
-  if (fs.existsSync(parent) && !fs.realpathSync(parent).startsWith(`${tempRoot}${path.sep}`) && fs.realpathSync(parent) !== tempRoot)
+  // Windows paths are case-insensitive and realpathSync keeps the caller's casing (the tracer records lowercase paths): compare
+  // case-folded there, or every traced temp dir looks like a link (ship 108: 65 passing tests reported TEMP_CLEANUP_FAILED).
+  const fold = value => process.platform === "win32" ? value.toLowerCase() : value;
+  const realParent = fs.existsSync(parent) ? fold(fs.realpathSync(parent)) : null, foldedRoot = fold(tempRoot);
+  if (realParent !== null && !realParent.startsWith(`${foldedRoot}${path.sep}`) && realParent !== foldedRoot)
     throw new Error(`refusing to remove a test temp directory through a link: ${resolved}`);
   return resolved;
 }
@@ -84,6 +88,13 @@ export function makeTestTempDir(prefix) {
         try {
           removeTempDirSafe(registeredDir, {allowedRoot: registeredRoot});
         } catch (error) {
+          // A Windows lock at exit (this process's own handles are released only after exit) is deferred, not a test failure:
+          // the runner removes its per-test root after the child exits and the storage sweep removes stale dirs (W547).
+          // Safety refusals (outside the root, through a link) still fail the test.
+          if (!/refusing/.test(error.message) && /\b(EPERM|EBUSY|ENOTEMPTY|EACCES)\b/.test(error.message)) {
+            process.stderr.write(`TEMP_CLEANUP_DEFERRED ${registeredDir} ${error.message.match(/\b(EPERM|EBUSY|ENOTEMPTY|EACCES)\b/)[1]}\n`);
+            continue;
+          }
           process.stderr.write(`test temp cleanup failed: ${error.message}\n`);
           process.exitCode = 1;
         }

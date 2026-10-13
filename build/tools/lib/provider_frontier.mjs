@@ -839,6 +839,9 @@ export function recordPage(frontier, work, response) {
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
   const circuitId = circuitWorkUnit(frontier, work.query.providerId);
   frontier.checkpointStore.writeCheckpoint(circuitId, {runId: frontier.runId, workUnitId: circuitId, inputHashes: {provider: `sha256:${sha256({runId: frontier.runId, providerId: work.query.providerId})}`}, status: "pending", attempt: 1, retryClass: "none", schemaVersion: 1, providerId: work.query.providerId, attempts: 0, failureCode: null, nextEligibleAt: null, externalHold: false, observations: [], reservations: [], identity: {projectHash: sha256(frontier.root), providerHash: sha256(work.query.providerId), modelHash: sha256(work.query.resolvedRequest?.model || work.query.providerId), endpointHash: sha256(work.query.resolvedRequest?.endpoint || work.query.providerId)}});
+  // A provider page response is durable before its candidate checkpoints (test_page_resume): flush it now even with
+  // W551 batched writes, so a crash here resumes from the stored response instead of asking the provider again.
+  frontier.checkpointStore.flush?.();
   return frontier.checkpointStore.readCheckpoint(work.workUnitId);
 }
 

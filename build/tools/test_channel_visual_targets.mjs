@@ -52,5 +52,7 @@ for(const code of ["VISUAL_MIX_TARGET_MISSED","CHANNEL_TARGETS_LOCK_MISMATCH"]){
 const graph={nodes:[{nodeId:"rendered-base",kind:"visual",beatId:"b0",assetId:"a0",treatmentId:"custom-map",wordStartMs:0,wordEndMs:1000,treatmentParameters:{}}]};
 const rendered=assessRenderGraphVisualMix({graph,assetManifest:{assets:[{assetId:"a0",candidateId:"c0",kind:"data"}]},candidates,registry:{treatments:arbitrary},targets:target,expectedAllocation:{beats:[beats[0]]}});
 assert(rendered.violations.some(row=>row.key==="minimumRealVisualShare"),"P12 evaluates the compiled graph cut rather than an earlier allocation treatment");
-assert(registry.treatments.every(row=>typeof row.category==="string"),"every registered treatment declares a category");
+{const categories=JSON.parse(fs.readFileSync(path.join(root,"build/config/treatment_categories.json"),"utf8")).treatments;
+assert(registry.treatments.every(row=>typeof categories[row.id]?.category==="string"),"every registered treatment declares a category in treatment_categories.json");
+assert(registry.treatments.every(row=>!("category" in row)&&!("varietyExempt" in row)),"categories stay outside treatment rows so treatment identity and qualification hashes are unchanged");}
 console.log("test_channel_visual_targets: locked target, drift, registry categories, typed floor, and default fallback passed");

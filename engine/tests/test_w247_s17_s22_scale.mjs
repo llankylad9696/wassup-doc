@@ -40,7 +40,7 @@ function fixture(slotCount) {
       allocationIds: linked.map((item) => item.allocationId), beatIds: linked.map((item) => item.beatId),
     };
   });
-  const plan = { stageId: 'S09', status: 'succeeded', plan: { durationMs, channelId: 'titanic-works', formatId: 'documentary', items, coverageEntities }, outputHash: sha('a') };
+  const plan = { stageId: 'S09', status: 'succeeded', plan: { durationMs, channelId: 'fixture-scale-channel', formatId: 'documentary', items, coverageEntities }, outputHash: sha('a') };
   const manifest = {
     stageId: 'S16', status: 'succeeded', manifestHash: sha('b'), outputHash: sha('c'),
     manifest: { selections: items.map((item) => ({ allocationId: item.allocationId, mediaType: 'image', tier: 'historical-api', sourceProvider: 'nara', sourceMixClass: 'archivalActualSubjectAndEra', outcome: 'selected' })) },
