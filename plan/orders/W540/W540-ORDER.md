@@ -35,6 +35,13 @@ Do:
 3. Capability snapshot: compare per-treatment entries; changed entries reopen only the stages that use them.
 4. Log every rebind/refreeze decision with its reason and the differing components (a REBIND_DECISION line in the supervisor
    log + the engine_rebinds.jsonl row), so the next diagnosis is a grep.
+4b. HARDWIRED, NO SILENT ALTERNATE PATH (user 2026-10-13, DECISIONS row W541): the rebind/refreeze decision is a closed
+   table in code: each frozen component -> {consumingStage, action}. Every outcome names the table row that produced it.
+   A difference in a component that has no table row, or any catch/unverifiable branch, is a HARD failure
+   (REBIND_UNDECLARED_COMPONENT / REBIND_UNVERIFIABLE with the component and reason) that stops the episode and queues a
+   director work item. It never quietly falls back to a refreeze. The legitimate refreeze rows are explicit table entries.
+   A test enumerates the frozen identity keys and fails if any key lacks a table row (so a new frozen input cannot ship
+   without declaring who consumes it).
 5. Soundness tests (fixtures): gate manifest re-pin with identical gate content -> rebind, nothing reopened; provider config
    change -> rebind, reopen from P04, P00-P03 reuse (short-circuit hit); channel profile change -> refreeze; script change ->
    refreeze; capability entry change for a P07 treatment -> reopen from P07.

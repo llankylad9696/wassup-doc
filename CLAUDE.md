@@ -11,6 +11,12 @@ frozen exact Luna orders (up to six parallel, disjoint write sets), full layered
 then EP001. Resume from the last numbered UPDATE in plan/HANDOFF_CODEX_20261004.md. Disk hygiene and safe-deletion
 rules are in that mandate; never delete outside the repo, never follow a link while deleting.
 
+## Hard rules live in code (user rule W541, 2026-10-13)
+
+Every account and lane: the hard project rules are build/config/rule_registry.json (each row names its enforcing test;
+test_rule_registry.mjs) and plan/ONE_SHOT_BUILD/DECISIONS.md. Director memory is only a pointer; a rule found only in memory
+is a defect, so add its registry row + enforcement. No decision code may take an undeclared or silent alternate path.
+
 ## Quota-aware clean handoff (user rule 2026-10-08)
 
 The user switches Claude accounts between turns. Every session must therefore be handoff-ready at all times:

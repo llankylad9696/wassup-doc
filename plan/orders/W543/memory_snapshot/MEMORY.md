@@ -1,0 +1,83 @@
+**Current decisions live in the repo: plan/ONE_SHOT_BUILD/DECISIONS.md wins over any memory below.**
+
+# Memory Index
+
+- [Provider routing + storage decisions](project_provider_routing_storage.md) — 2026-09-23: Opus+Astra scripts, Gemini per-key free pools, Qwen/DeepSeek deprecated, Suno ambience, zero local media, daily auto-updates.
+- [Agent.Space lanes](reference_agent_space_fallback.md) — SUPERSEDED (Agent.Space empty; Codex A/B distinct accounts; see plan/ONE_SHOT_BUILD/DECISIONS.md) — dispatch Codex lanes ONLY via plan/tools/lane.sh (Codex app update wiped its config 2026-09-23); model IDs.
+- [Luna workers, Opus director](feedback_luna_workers_opus_director.md) — build lanes via Codex; Opus directs/reviews/integrates; visually verify renders.
+- [Opus fast-track Build-1](feedback_opus_fast_track_build1.md) — Opus is authority; local commits OK; don't stop or ask; hard limits stay.
+- [Product vision](project_product_vision.md) — general unattended S01-S30 engine for any channel + premium treatments; roadmap plan/ROADMAP_BUILD1_OPUS.md.
+- [Legacy standing rules](feedback_legacy_rules_reconstructed.md) — older rules (autonomy, no hardcoding, reapprove-gates format, commit before re-pin, periodic checks) rebuilt after the 2026-09-23 profile reset.
+- [2026-09-23 wipe + no cleanup outside repo](feedback_never_recycle_links.md) — unexplained selective wipe of apps/AppData/dot-dirs; never delete outside repo; scan links before any delete.
+- [Lane governance](reference_lane_governance.md) — what Luna 6 lanes check before working (packet identity hook, work-order registration, user authority amendments, worktree isolation).
+- [Conserve Opus quota](feedback_conserve_opus_quota.md) — SUPERSEDED (Opus unlimited; see plan/ONE_SHOT_BUILD/DECISIONS.md) — no Claude subagents for research/bulk work; route to Luna 6 lanes; Opus only for hard decisions/reviews.
+- [Voice is the user's choice](feedback_voice_user_choice.md) — user always gives the AI33 voice id; never pick or auto-select a voice.
+- [Channel 1: Titanic Works](project_channel1_titanic_works.md) — engineering-megaprojects, Video 1 Hoover Dam + Lake Mead, Grocery Verdict retired (archive/grocery-verdict).
+- [Numbers as words (HARD RULE)](feedback_numbers_as_words.md) — narration never contains digits/symbols; write every number/date/unit/% out as spoken words.
+- [Channel launch playbook](reference_channel_launch_playbook.md) — every channel/episode follows docs/CHANNEL_LAUNCH_PLAYBOOK.md; append each lesson.
+- [Improve as we go — HARD RULE](feedback_improve_as_we_go.md) — root-cause fixes + upgrades + proactively redesign slow processes (never repeat a slow cycle >2x); main-architect duty
+- [Architecture permission](feedback_architecture_permission.md) — change/remove stages, fix + upgrade, Agent.Space when Codex quota ends
+- [Final script standards](feedback_final_script_standards.md) — after any insert/cut, whole script must pass all standards, read coherently, keep niche retention methods
+- [Ship release workflow](feedback_ship_release_workflow.md) — ship_release.sh usage, never edit it mid-run, dry-run sync/doctor before 10-17 min releases
+- [Phase architecture](project_phase_architecture.md) — SUPERSEDED (S-era; see plan/ONE_SHOT_BUILD/DECISIONS.md) — 30 prototype stages → 10 phases (W90, 2026-09-26); stage ids live on as steps; audio parallel next
+- [Fix the class, not the instance](feedback_fix_the_class.md) — repeated stale-tree/path failures = design flaw; fix structurally + one-time sweep (overlay sync, preship gate)
+- [Overnight mandate 2026-09-26](project_overnight_mandate.md) — SUPERSEDED (old plan; see plan/ONE_SHOT_BUILD/DECISIONS.md) — full videos by Mon 2026-09-28, set-and-forget; plan in plan/OVERNIGHT_20260926.md; morning report
+- [Parallel + clean](feedback_parallel_and_clean.md) — HARD RULE: every independent ready item runs in parallel now (never park it as backlog); single stale-state sweeper
+- [Lean Opus HARD RULE](feedback_lean_opus_hard_rule.md) — every Opus call (dev + production) lean/cache-friendly via claude_local_client; ~48k->2.6k overhead; guard test
+- [No local media library HARD RULE](feedback_no_local_media_library.md) — fetch per episode, delete at episode close; only small files (SFX) persist; metadata/re-fetch recipes only
+- [Rules must be enforced](feedback_rules_must_be_enforced.md) — every hard rule needs code enforcement + test (rule registry); shadow-run real state ahead of live job; minimise wall clock/bloat
+- [Premium mandate](feedback_premium_mandate.md) — proactively find/fix quality gaps user hasn't named; verify premium features are actually invoked in production
+- [Packaging copies proven winners](feedback_packaging_proven_winners.md) — thumbnails/titles/metadata strictly from competitor outlier patterns; cite the pattern; no invention
+- [Opus main scripter](feedback_opus_main_scripter.md) — from 2026-09-27 Opus writes/edits/finalises every script; Astra review optional; no Sol for scripts only (Agent.Space: Astra/Sol/Luna ok; Codex: Luna only)
+- [Overnight 2026-09-27](project_overnight_mandate_20260927.md) — SUPERSEDED (old plan; see plan/ONE_SHOT_BUILD/DECISIONS.md) — 2nd overnight: plan/OVERNIGHT_20260927.md; finish Video 1, premium lanes, EP2 with Opus scripter; morning report
+- [Never idle director](feedback_never_idle_director.md) — never end a turn in an unattended run without a background task that re-invokes me; 45-min stall 2026-09-28
+- [Wall-clock watchdog HARD RULE](feedback_wall_clock_watchdog.md) — I must catch and cut any slow step myself (profile immediately); budgets enforced in code (W142)
+- [Opus quota budget (Pro, Wed reset)](feedback_opus_quota_budget.md) — SUPERSEDED 2026-10-07 — check get_usage at checkpoints; director+production share quota; delegate diagnosis to lanes; defer EP2 Opus at >=85%
+- [Audit before proceeding](feedback_audit_before_proceeding.md) — dry-run ALL remaining gates before resume/ship; fix in one batch; time-passing must never break resume
+- [Standing approval 2026-09-28](project_standing_approval_20260928.md) — Gemini review all channels + 'everything approved' going forward; hard safety limits still need explicit naming
+- [Gemini review routing](feedback_gemini_review_routing.md) — Gemma (14.4K RPD/key) for strips, Flash Lite (500 RPD) for video, no 20-RPD Flash in bulk, consider unlimited Live; rotate all keys
+- [Visual fill priority HARD RULE](feedback_visual_fill_priority.md) — real footage > real still+motion > catalog chart/map/3D > generated; no repetitive cards; all videos incl. pool-first
+- [Fresh worktrees](feedback_fresh_worktrees.md) — lanes on fresh HEAD worktrees only; retire each lane worktree right after integration
+- [Source credits HARD RULE](feedback_no_onscreen_credits.md) — lower-left CREDIT label on every excerpt, source audio stripped, sources credited in metadata + credits doc
+- [Video 1 on pool-first](project_video1_pool_first.md) — SUPERSEDED (S-era; see plan/ONE_SHOT_BUILD/DECISIONS.md) — 2026-09-30: Video 1 reruns S09-S30 on final sourcing-first engine as end-to-end proof (W189)
+- [Overnight 2026-09-30](project_overnight_20260930.md) — SUPERSEDED (old plan; see plan/ONE_SHOT_BUILD/DECISIONS.md) — user left me in charge; goal Video 1 S01-S30 on pool-first; read plan/OVERNIGHT_20260930.md after compaction
+- [Reuse identity HARD RULE](feedback_reuse_identity.md) — stale = wrong identity; every reuse path bound to engine/route/config/inputs via one helper (W195/W197)
+- [No false blockers HARD RULE](feedback_no_false_blockers.md) — checks read the blueprint resolver; no duplicated literals/over-wide hashes (W199)
+- [Ask before integrating](feedback_ask_before_integrating.md) — show inventory/proposal, user picks; OmniRoute free-tier only; no .env edits unasked
+- [Fast lane orders](feedback_fast_lane_orders.md) — narrow pre-diagnosed orders, effort high, focused tests only; preship runs full suite
+- [Post-Video-1 backlog](project_post_video1_backlog.md) — all deferred work in plan/POST_VIDEO1_BACKLOG.md; read after compaction
+- [Review-gated sourcing + streaming](feedback_review_gated_sourcing.md) — tiered review-first search; per-allocation accept/deny/widen loops in parallel; stages stream per unit (W210/W211)
+- [Overnight 2026-10-02](project_overnight_20261002.md) — SUPERSEDED (old plan; see plan/ONE_SHOT_BUILD/DECISIONS.md) — user away overnight: finish Video 1, optimise speed, no loops; state at 02:00 handover
+- [Verify watchers](feedback_verify_watchers.md) — 2026-10-02 1.5 h S12 loss: watcher printed blanks; use plan/tools/watch_job.sh, read first sample, verify "not blocking" claims in code
+- [Astra for decisions](feedback_astra_for_decisions.md) — SUPERSEDED (Agent.Space empty; see plan/ONE_SHOT_BUILD/DECISIONS.md) — Agent.Space 16% (2026-10-03): Astra only for specific necessary calls; Luna round-robins Codex A/B; diagnose_fix.sh for hard failures only
+- [Fix providers, never remove](feedback_fix_providers_not_remove.md) — 2026-10-02: low-yield provider = audit adapter vs current docs + live probe + fix; routing may reorder, never removes
+- [Readiness pass 2026-10-02](project_readiness_20261002.md) — SUPERSEDED (replaced by one-shot build; see plan/ONE_SHOT_BUILD/DECISIONS.md) — EP001 stopped for full end-to-end readiness with real tests; plan/READINESS_20261002.md; lanes W255-W266; restart EP001 at S09 only after Astra go
+- [Sourcing-first architecture](feedback_sourcing_first_architecture.md) — 2026-10-02 user target: inventory -> real-allocation storyboard -> gap fill; concurrent artifact DAG; deterministic contracts; spec W267
+- [Luna makes no decisions](feedback_luna_no_decisions.md) — 2026-10-02: Luna = facts/implementation only; Astra designs + reviews lane design choices before merge; user approves stage plan
+- [Effort medium/high only](feedback_effort_medium_high.md) — 2026-10-02: Astra/lanes medium or high, never xhigh/max; enforced in lane.sh (rc 67) + ask_astra --effort
+- [Production = Opus 5.5 + Luna only](feedback_production_opus_luna_only.md) — SUPERSEDED (P07-P09 Opus/Astra/Sol; Luna no decisions; see plan/ONE_SHOT_BUILD/DECISIONS.md) — 2026-10-02: no Astra/Sol in production routes (test-enforced); Astra build-time only; Codex A/B Luna workers
+- [Overnight 2026-10-02](project_overnight_20261002.md) — SUPERSEDED (old plan; see plan/ONE_SHOT_BUILD/DECISIONS.md) — superseded by plan/OVERNIGHT_20261002.md loop (W307 schematics -> Luna waves -> merge); Agent.Space 57% at 21:50
+- [Replace, don't edit](feedback_replace_not_edit.md) — final-build cleanup: rewrite docs fresh, delete S-only code wholesale, guard test enforces zero legacy refs
+- [Luna exact scope](feedback_luna_exact_scope.md) — 2026-10-04: lanes change only schematic Files:, run all Acceptance: lines; enforced in lane_build.sh
+- [Carry forward proven behaviour](feedback_carry_forward_proven_behaviour.md) — rebuilds must port what the old system proved at runtime and run on real state before shipping
+- [Opus unlimited + architect](feedback_opus_unlimited_architect.md) — 2026-10-07: no quota limits; Opus = architect like Sol/Astra; user switches Claude accounts, keep handoff UPDATEs committed
+- [EP001 one-shot 2026-10-07](project_ep001_oneshot_20261007.md) — current mission + where state lives; read latest UPDATE in plan/HANDOFF_CODEX_20261004.md
+- [One-shot build mandate](project_one_shot_mandate.md) — 2026-10-07: inspect all -> gap map -> frozen Luna orders -> full validation -> EP001; safe disk hygiene always; plan/ONE_SHOT_BUILD/MANDATE.md
+- [Thumbnails auto via Codex image](feedback_thumbnails_auto_codex.md) — 2026-10-08: 3 A/B thumbnails auto-generated from measured outlier patterns via Codex GPT image route; no NanoBanana prompts/hand-off
+- [Quota clean handoff](feedback_quota_clean_handoff.md) — get_usage at checkpoints; work up to 98% (5h) / 99% (weekly), then commit + handoff UPDATE + end turn
+- [Adaptive sourcing HARD RULE](feedback_adaptive_sourcing.md) — every stage picks from all sources relevant to the need/beat/channel; registries by capability; coordinates Wikidata first
+- [Validate once](feedback_validate_once.md) — 2026-10-09: reuse passed checks until identity change/failure (7-day ceiling); optional providers never block; lineage approval once per channel (W450)
+- [Reuse everywhere HARD RULE](feedback_reuse_everywhere.md) — 2026-10-09: reuse every pass with unchanged input identity at every stage; redo only changed/failed work (W454)
+- [Agent.Space back until ~10-11](project_agent_space_back_20261009.md) — quota 14% (10-10); Sol on Codex = gpt-6-sol (lane.sh default); web_search disabled for lanes
+- [Model tiering](feedback_model_tiering.md) — 2026-10-09: Opus 5.5 designs + leads; lanes Astra(while up)/Sol 6.1 for complex+diagnosis, Luna implements; after Agent.Space only Sol+Luna
+- [Omnirush checked](reference_omnirush.md) — 2026-10-09: free Astra/Sol 5M/day but Terms forbid lane/script/API use; uploads whole repo+history for training
+- [Python CRLF on Windows](feedback_python_crlf.md) — python text-mode writes CRLF into LF repo files; use Edit or newline=""; check git diff --stat
+- [No rehearsal when cause clear](feedback_no_rehearsal_when_clear.md) — live fixes: fix+focused test+ship+resume; rehearse only unknown causes
+- [Read history before dispatch](feedback_read_history_before_dispatch.md) — read recent UPDATEs + order reports before any lane order; add a START FROM line (W472 nearly redid W465)
+- [Motion distill after EP001](project_motion_distill_after_ep001.md) — approved: LottieFiles motion-design + gsap timeline/perf -> engine rules + checks, after EP001
+- [Haiku cheap band](feedback_haiku_cheap_band.md) — Haiku 5.5 subagents OK for small tasks; every request <100k input tokens (5x price above), all accounts
+- [YouTube research after EP001](project_youtube_research_after_ep001.md) — approved 2026-10-11: Data API v3 outlier/snapshot provider + Analytics OAuth; spec in POST_VIDEO1_BACKLOG
+- [Stage wall-clock review HARD RULE](feedback_stage_wallclock_review.md) — 2026-10-12: after every P stage check wall clock, find + implement speed-ups (W528 enforces)
+- [Ship wall-clock HARD RULE](feedback_ship_wallclock_review.md) — 2026-10-12: every ship fastest possible; reuse passed parts, re-run only new/changed/failed; review after each ship (W530)
+- [Claude local routing](feedback_claude_local_routing.md) — 2026-10-13: Claude calls use local desktop account via bridge (W531); Sol only non-creative; overnight continue after 5h reset
+- [Per-provider query profiles HARD RULE](feedback_per_provider_query_profiles.md) — 2026-10-13: no global provider query rules; each provider's own probe-derived profile (W535)
