@@ -46,4 +46,5 @@ assert.equal(misclassifiedTransientTerminal(terminal("provider response did not 
 assert.equal(misclassifiedTransientTerminal(terminal("provider response did not satisfy its declared shape: provider request deadline exhausted after 30000ms: This operation was aborted")), true);
 assert.equal(misclassifiedTransientTerminal(terminal("provider response did not satisfy its declared shape: missing items array")), false, "real shape errors stay terminal");
 assert.equal(misclassifiedTransientTerminal({...terminal("deadline exhausted"), admissionRefused: true}), false);
+assert.equal(misclassifiedTransientTerminal(terminal("provider response did not satisfy its declared shape: yt-dlp failed (status=1): ERROR: [youtube] zUYv5UJ8O2Q: This video is not available")), true, "W534: per-item unavailable youtube pages reopen");
 console.log("test_p04_transient_classification: PASS");
