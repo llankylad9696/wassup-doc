@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {TRACE_ROOT_ENV, TRACE_DIR_ENV, traceImportFlag} from "./test_input_trace.mjs";
+import {TRACE_ROOT_ENV, TRACE_DIR_ENV, TRACE_PATHS_ONLY_ENV, traceImportFlag} from "./test_input_trace.mjs";
 import {isEngineOwnedPath, computeEngineTreeHash} from "./engine_tree.mjs";
 import {assessP00Currency} from "./p00_context.mjs";
 import {buildP00FreezeIdentity} from "./p_stage_runtime.mjs";
@@ -186,6 +186,7 @@ export function pStageTraceLaunch({root} = {}) {
   const env = {
     [TRACE_ROOT_ENV]: path.resolve(root),
     [TRACE_DIR_ENV]: traceDir,
+    [TRACE_PATHS_ONLY_ENV]: "1",
     NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} ${traceImportFlag()}`.trim(),
   };
   return {traceDir, env};

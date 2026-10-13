@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import {pStageTraceLaunch} from "./lib/p_engine_rebind.mjs";
+import {TRACE_PATHS_ONLY_ENV} from "./lib/test_input_trace.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+
+// 2026-10-13 live profile: production P04 ran under the P-stage tracer, which hashed every read/stat (~29% of CPU over tens of
+// thousands of checkpoint/page files). P-stage code identity needs only path sets, so P-stage tracing is paths-only.
+const root = makeTestTempDir("p-stage-trace-");
+try {
+  fs.mkdirSync(path.join(root, "build/tools"), {recursive: true});
+  fs.writeFileSync(path.join(root, "build/tools/data.json"), "{\"x\":1}\n");
+  const script = "import fs from \"node:fs\"; fs.readFileSync(\"build/tools/data.json\", \"utf8\"); fs.statSync(\"build/tools/data.json\");";
+  const run = env => {
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
+    assert.equal(result.status, 0, result.stderr);
+    const files = fs.readdirSync(env.TQP_TEST_TRACE_DIR).filter(name => name.endsWith(".json"));
+    return files.map(name => JSON.parse(fs.readFileSync(path.join(env.TQP_TEST_TRACE_DIR, name), "utf8"))).find(body => body.reads.includes("build/tools/data.json"));
+  };
+  const launch = pStageTraceLaunch({root});
+  assert.equal(launch.env[TRACE_PATHS_ONLY_ENV], "1", "P-stage tracing is paths-only");
+  const pathsOnly = run(launch.env);
+  assert.ok(pathsOnly, "paths are still recorded for stage code identity");
+  assert.deepEqual(pathsOnly.observed, {}, "no per-read digests in paths-only mode");
+  const full = run({...launch.env, [TRACE_PATHS_ONLY_ENV]: "0", TQP_TEST_TRACE_DIR: fs.mkdtempSync(path.join(root, "trace-full-"))});
+  assert.ok(Object.keys(full.observed).includes("build/tools/data.json"), "test tracing still digests inputs");
+  fs.rmSync(launch.traceDir, {recursive: true, force: true});
+  console.log("test_p_stage_trace_paths_only: PASS");
+} finally { removeTempDirSafe(root); }

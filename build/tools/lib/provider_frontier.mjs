@@ -935,8 +935,14 @@ export function deferFrontier(frontier, work, error, providerCascade = true) {
   });
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
   if (providerCascade && failure.status === "deferred") {
-    for (const query of frontier.queries) {
-      if (query.providerId !== work.query.providerId) continue;
+    // Only this provider's unsettled queries from its scheduling position: walking every query's finished page chain on each
+    // deferral was O(queries x pages) and made a rate-limited P04 CPU-bound (38% of CPU, 2026-10-13 live profile).
+    const settled = frontier.settledQueries || (frontier.settledQueries = new WeakSet());
+    const providerQueries = frontier.queriesByProvider?.get(work.query.providerId) || frontier.queries;
+    const start = frontier.queriesByProvider?.has(work.query.providerId) ? frontier.providerPositions?.get(work.query.providerId) || 0 : 0;
+    for (let index = start; index < providerQueries.length; index++) {
+      const query = providerQueries[index];
+      if (query.providerId !== work.query.providerId || (settled.has(query) && query !== work.query)) continue;
       if (frontier.inFlightQueries?.has(query) && query !== work.query) continue;
       const adapter = providerAdapter(query.providerId, frontier.providers);
       let cursor = query.cursor ?? null;

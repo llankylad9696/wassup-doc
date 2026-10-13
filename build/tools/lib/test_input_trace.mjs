@@ -10,6 +10,7 @@ import {encodeTraceInput, isTraceableGitQuery, resolveTraceTool, testInputDigest
 
 export const TRACE_ROOT_ENV = "TQP_TEST_TRACE_ROOT";
 export const TRACE_DIR_ENV = "TQP_TEST_TRACE_DIR";
+export const TRACE_PATHS_ONLY_ENV = "TQP_TEST_TRACE_PATHS_ONLY";
 export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 // Moved here from affected_tests.mjs so the runner and the tracer share one definition.
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
@@ -19,6 +20,7 @@ if (process.env[TRACE_ROOT_ENV] && process.env[TRACE_DIR_ENV] && !globalThis.__t
 
 function install(root, dir) {
   globalThis.__tqpTestInputTrace = true;
+  const pathsOnly = process.env[TRACE_PATHS_ONLY_ENV] === "1";
   const original = {statSync: fs.statSync, existsSync: fs.existsSync, realpathSync: fs.realpathSync, mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync};
   const win = process.platform === "win32";
   const key = value => (win ? value.toLowerCase() : value);
@@ -84,7 +86,9 @@ function install(root, dir) {
     else {
       const relative = found.rel || ".";
       ({read: state.reads, probe: state.probes, list: state.lists, tree: state.trees})[kind].add(relative);
-      observe(kind === "read" ? relative : `@${kind === "probe" ? "probe" : kind}/${relative}`);
+      // P-stage code identity (lib/p_engine_rebind.mjs) uses only the path sets. Hashing every read/stat made a production
+      // P04 spend ~29% of its CPU here across tens of thousands of checkpoint and page files (2026-10-13).
+      if (!pathsOnly) observe(kind === "read" ? relative : `@${kind === "probe" ? "probe" : kind}/${relative}`);
     }
     if (flushed) flush();
   }
