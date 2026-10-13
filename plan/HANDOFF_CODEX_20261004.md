@@ -3393,3 +3393,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W534 evidence: europeana/IA NO_COVERAGE are real empty searches from over-anchored queries (up to six terms + YEAR + rights);
   lane proposes a two-term subject anchor first pass. NOT changed: conflicts with W495 protected-anchor rule; needs a decision.
 - Ship 89 in preship (cd381f9 yield fix). Ship 90 next with W534 + e7dabf9.
+
+## UPDATE 301 (2026-10-13 06:20 SAST)
+- Ship 90 OK, full sync/adopt (60b1c32): P04 had ended - NONRETRYABLE after 1 h 34 min: "duplicate provider source identity
+  has conflicting rights or content". Fixed: quarantine only that candidate (test_p04_candidate_conflict fails on old code).
+- Ship 91 running (bg) with that fix. Then check the resume audit: P04 must re-run from its checkpoints (reopened transient
+  pages included). Quota weekly 90% at 05:40.
