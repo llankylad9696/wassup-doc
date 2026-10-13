@@ -134,3 +134,21 @@ test("ship uses a short drain wait and queues only on timeout", () => runEngineO
 }));
 
 test.after(() => { for (const dir of dirs) fs.rmSync(dir, {recursive: true, force: true}); });
+
+test("boundary sync exempts only the calling supervisor's own stage, and failures keep their message (2026-10-13 live apply)", async () => {
+  const {exemptCallingSupervisor} = await import("./lib/channel_runtime_state.mjs");
+  const owners = () => new Map([["sup-1", {stage: "production-autopilot"}], ["p04-1", {stage: "P04"}]]);
+  assert.deepEqual([...exemptCallingSupervisor(owners(), {TQP_SYNC_EXEMPT_RUN_ID: "sup-1"}).keys()], ["p04-1"], "a live stage still blocks");
+  assert.deepEqual([...exemptCallingSupervisor(owners(), {TQP_SYNC_EXEMPT_RUN_ID: "p04-1"}).keys()], ["sup-1", "p04-1"], "only a production-autopilot owner can be exempted");
+  assert.deepEqual([...exemptCallingSupervisor(owners(), {}).keys()], ["sup-1", "p04-1"]);
+  const f = fixture(); f.queue("ship-6", 600);
+  const seen = [];
+  const execute = (_command, args, _cwd, env) => { seen.push(env?.TQP_SYNC_EXEMPT_RUN_ID); throw new Error("channel_sync.mjs failed (1): synthetic refusal"); };
+  const previous = process.env.STAGE_RUN_ID; process.env.STAGE_RUN_ID = "sup-run";
+  try {
+    const result = applyPendingAdoption({...f.options, execute});
+    assert.equal(result.status, "pending-adoption-failed");
+    assert.equal(seen[0], "sup-run", "the sync is told which supervisor stage is its caller");
+    assert.match(readPendingAdoption(f.root).failure.message, /synthetic refusal/);
+  } finally { if (previous === undefined) delete process.env.STAGE_RUN_ID; else process.env.STAGE_RUN_ID = previous; }
+});

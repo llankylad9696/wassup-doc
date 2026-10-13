@@ -21,7 +21,7 @@ function write(file, value) {
 }
 function run(command, args, cwd, env = process.env) {
   const child = spawnSync(command, args, {cwd, env, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
-  if (child.error || child.status !== 0) throw new Error(`${path.basename(command)} failed (${child.error?.code || child.status || "unknown"})`);
+  if (child.error || child.status !== 0) throw new Error(`${path.basename(command)} ${path.basename(String(args?.[0] || ""))} failed (${child.error?.code || child.status || "unknown"}): ${String(child.stderr || child.stdout || "").trim().slice(-400)}`);
   return String(child.stdout || "").trim();
 }
 const git = (root, ...args) => run("git", args, root);
@@ -208,7 +208,7 @@ export function applyPendingAdoption({root, engineRoot, processId = process.pid,
     saved = snapshot(files);
     changed = true;
     execute(process.execPath, [path.join(engineRoot, "build/tools/channel_sync.mjs"), "--channel", row.slug,
-      "--engine-root", engineRoot, "--release", row.releaseTag], engineRoot);
+      "--engine-root", engineRoot, "--release", row.releaseTag], engineRoot, {...process.env, TQP_SYNC_EXEMPT_RUN_ID: process.env.STAGE_RUN_ID || ""});
     if (channelHash(root) !== row.engineTreeHash) throw new Error("synced channel tree differs from queued release");
     execute(process.execPath, [path.join(root, "build/tools/production_mode.mjs"), "--adopt-release", "--episode", row.episode], root,
       {...process.env, PRODUCTION_AGENT: "agent"});
@@ -236,7 +236,7 @@ export function applyPendingAdoption({root, engineRoot, processId = process.pid,
       }
       catch { rollback = "ROLLBACK_FAILED"; }
     }
-    const failed = {...row, status: "failed", failure: {code: rollback || "PENDING_ADOPTION_APPLY_FAILED", at: new Date().toISOString()}};
+    const failed = {...row, status: "failed", failure: {code: rollback || "PENDING_ADOPTION_APPLY_FAILED", message: String(error?.message || error).slice(0, 600), at: new Date().toISOString()}};
     const latest = readPendingAdoption(root);
     if (latest && latest.shipId !== row.shipId) return {status: "pending-adoption-superseded", shipId: row.shipId};
     write(fileFor(root), failed);

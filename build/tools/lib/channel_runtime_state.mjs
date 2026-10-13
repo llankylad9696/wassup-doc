@@ -131,6 +131,15 @@ function acquireRuntimeSyncLock(root) {
   };
 }
 
+// A supervisor applying a queued adoption at a stage boundary runs channel_sync from inside its own production-autopilot
+// stage. Exempt exactly that stage (named by run id through TQP_SYNC_EXEMPT_RUN_ID); every other live owner still blocks.
+// Without this every boundary adoption failed (2026-10-13, first live W527 apply).
+export const SYNC_EXEMPT_RUN_ID_ENV = "TQP_SYNC_EXEMPT_RUN_ID";
+export function exemptCallingSupervisor(active, env = process.env) {
+  const id = env[SYNC_EXEMPT_RUN_ID_ENV];
+  if (id && active.get(id)?.stage === "production-autopilot") active.delete(id);
+  return active;
+}
 function readLiveStageOwners(journalFile) {
   let journal;
   try { journal = JSON.parse(fs.readFileSync(journalFile, "utf8")); }
@@ -189,6 +198,7 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
   const journalFile = safeRuntimePath(root, "build/stage_journal.json");
   if (fs.existsSync(journalFile)) {
     const active = readLiveStageOwners(journalFile);
+    exemptCallingSupervisor(active);
     if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
   }
   const releaseLock = acquireRuntimeSyncLock(root);
@@ -214,6 +224,7 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
   // fail immediately so its completion writer can still acquire the lock and record its terminal event.
   if (fs.existsSync(journalFile)) {
     const active = readLiveStageOwners(journalFile);
+    exemptCallingSupervisor(active);
     if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
   }
   const jobsRoot = safeRuntimePath(root, "production/jobs");
