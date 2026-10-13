@@ -15,7 +15,11 @@ const LOCK = "build/runtime/automatic_repair_runner.lock";
 const nowIso = now => now.toISOString();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const normalize = value => String(value || "").replaceAll("\\", "/");
-function readJson(file, fallback = null) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } }
+export function readJson(file, fallback = null, {missingAllowed = false} = {}) { // W541 DECISIONS: missing/malformed repair state cannot become an absent/default decision.
+  if (!fs.existsSync(file)) { if (missingAllowed) return fallback; const error = new Error(`automatic repair JSON input missing: ${file}`); error.code = "AUTO_REPAIR_JSON_MISSING"; throw error; }
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (cause) { const error = new Error(`automatic repair JSON input invalid: ${file}: ${cause?.message || cause}`); error.code = "AUTO_REPAIR_JSON_INVALID"; throw error; }
+}
 function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -47,7 +51,7 @@ function tryLock(root, token, now) {
     return {file, token};
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    const owner = readJson(path.join(file, "owner.json"));
+    const owner = readJson(path.join(file, "owner.json"), null, {missingAllowed:true});
     if (!owner || !Number.isInteger(owner.pid) || owner.pid <= 0) return {ok: false, status: "locked", reason: "existing repair lock has no valid owner record"};
     let alive = true;
     try { process.kill(owner.pid, 0); } catch (probe) { alive = probe?.code !== "ESRCH"; }
@@ -57,7 +61,7 @@ function tryLock(root, token, now) {
 }
 function releaseLock(lock) {
   if (!lock?.file) return;
-  const owner = readJson(path.join(lock.file, "owner.json"));
+  const owner = readJson(path.join(lock.file, "owner.json"), null, {missingAllowed:true});
   if (owner?.token !== lock.token) return;
   try { fs.unlinkSync(path.join(lock.file, "owner.json")); } catch {}
   try { fs.rmdirSync(lock.file); } catch {}
@@ -88,11 +92,15 @@ function validEngineChangePath(root, relative, {mustExist = true} = {}) {
   let cursor = absolute;
   while (cursor !== path.resolve(root) && cursor.startsWith(`${path.resolve(root)}${path.sep}`)) {
     try { if (fs.lstatSync(cursor).isSymbolicLink()) return false; }
-    catch (error) { if (error?.code !== "ENOENT") return false; }
+    catch (error) { // W541-declared: DECISIONS row Hardwired behaviour; unverifiable path is ineligible.
+      if (error?.code !== "ENOENT") return false;
+    }
     cursor = path.dirname(cursor);
   }
   if (!mustExist) return true;
-  try { return fs.statSync(absolute).isFile(); } catch { return false; }
+  try { return fs.statSync(absolute).isFile(); } catch { // W541-declared: DECISIONS row Hardwired behaviour; unverifiable path is ineligible.
+    return false;
+  }
 }
 function validateLaneResult(root, queue, dispatched, {nowMs = Date.now(), route} = {}) {
   const laneRoot = typeof dispatched.isolatedWorktree === "string" ? path.resolve(dispatched.isolatedWorktree) : null;

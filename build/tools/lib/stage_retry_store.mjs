@@ -51,10 +51,41 @@ export async function reuseOrCreateWorkUnit({store,workUnitId,inputIdentityHash,
 }
 
 export function stageInputIdentity(inputHashes){return digest(inputHashes||{});}
+// Gate attribution changes on every release. Only a stage's pinned gate content is an input.
+export function stageGateContentHash(root,stageId){
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,"build","gate_manifest.json"),"utf8"));
+  if(!manifest?.files||typeof manifest.files!=="object"||Array.isArray(manifest.files))throw new Error("gate manifest files are malformed");
+  const gate=`build/tools/lib/p_stage_gates/${stageId}.mjs`;
+  const entries=Object.entries(manifest.files).filter(([name])=>name.replaceAll("\\","/")===gate);
+  if(entries.length>1)throw new Error(`duplicate gate manifest entry: ${gate}`);
+  if(entries.length){
+    const value=entries[0][1];
+    if(typeof value!=="string"||!(/^[0-9a-f]{64}$/i).test(value))throw new Error(`malformed gate manifest content hash: ${gate}`);
+    const actual=digest(fs.readFileSync(path.join(root,...gate.split("/"))));
+    if(actual!==`sha256:${value.toLowerCase()}`)throw new Error(`gate manifest content differs from gate file: ${gate}`);
+    return `sha256:${value.toLowerCase()}`;
+  }
+  // Older manifests do not list P gates. Their actual file bytes still bind the stage.
+  return digest(fs.readFileSync(path.join(root,...gate.split("/"))));
+}
 export function computePStageInputIdentity({root=process.cwd(),episodeId,stageId,job,jobDir=null}={}){
   const base=path.resolve(root),hashes={};const add=rel=>{const file=path.resolve(base,rel);if(file.startsWith(`${base}${path.sep}`)){try{const stat=fs.statSync(file);if(stat.isFile())hashes[rel.replaceAll("\\","/")]=digest(fs.readFileSync(file));}catch{hashes[rel.replaceAll("\\","/")]=null;}}};
-  for(const rel of ["production/EXECUTION_MAP.json","build/channel_project.json","build/config/channel_profiles.json","build/config/treatment_registry.json","build/config/delivery_profiles.json","build/config/provider_contracts.json","build/config/provider_registry.json","build/config/provider_rate_limits.json","build/config/llm_routing.json","build/config/worker_orchestration.json","production/SUPERVISOR_POLICY.json","build/gate_manifest.json","assets/TH_Converted.mp3",`production/reservations/${episodeId}/reservation.json`,`build/intake/${episodeId}.json`,`build/intake/current_input_binding.json`,`videos/${episodeId}/build/transcript/audio.json`,"build/config/narration_profile.json"])add(rel);
-  for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add(`scripts/${episodeId}/${name}`);
+  const stageNumber=Number(stageId.slice(1));
+  const common=["build/channel_project.json","build/config/channel_profiles.json",`production/reservations/${episodeId}/reservation.json`,`build/intake/${episodeId}.json`,`build/intake/current_input_binding.json`];
+  const byStage={
+    P00:["production/EXECUTION_MAP.json","build/config/delivery_profiles.json","build/config/llm_routing.json","build/config/worker_orchestration.json","production/SUPERVISOR_POLICY.json","build/config/narration_profile.json"],
+    P02:["assets/TH_Converted.mp3",`videos/${episodeId}/build/transcript/audio.json`,"build/config/narration_profile.json"],
+    P03:["build/config/treatment_registry.json"],
+    P04:["build/config/provider_contracts.json","build/config/provider_registry.json","build/config/provider_rate_limits.json","build/config/provider_query_profiles.json"],
+    P07:["build/config/treatment_registry.json"],
+    P09:["build/config/narration_profile.json"],
+    P10:["build/config/treatment_registry.json"],
+    P12:["build/config/delivery_profiles.json"],
+  };
+  for(const rel of [...(stageId==="P00"?common:[]),...(byStage[stageId]||[])])add(rel);
+  if(stageNumber<=3)for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add(`scripts/${episodeId}/${name}`);
+  try{hashes[`build/gate_manifest/${stageId}`]=stageGateContentHash(base,stageId);}
+  catch(error){if(error?.code!=="ENOENT")throw error;hashes[`build/gate_manifest/${stageId}`]=null;}
   // Bind the previous stage by output content, not receipt bytes: a P00 rerun with identical outputs wrote a new receipt
   // (attempt ids, timestamps), changed P01's identity inside run d33b7287 and left P01/P02 blocked on STALE_CHECKPOINT
   // (2026-10-11). An unreadable/output-less receipt falls back to its raw bytes (fail closed).

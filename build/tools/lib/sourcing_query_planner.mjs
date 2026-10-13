@@ -28,8 +28,8 @@ export function providerFitsContentClass(providerId, item = {}) {
   const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
   const profiles = loadMediaProviderProfiles();
   const profile = profiles[providerId];
-  // Providers without a capability profile (new or fixture providers) keep the pre-profile permissive routing.
-  if (!profile) return true;
+  // W535 DECISIONS: every provider needs its own capability profile.
+  if (!profile) { const error = new Error(`provider capability profile is missing: ${providerId}`); error.code = "PROVIDER_CAPABILITY_PROFILE_MISSING"; throw error; }
   if (item.mediaType && Array.isArray(profile.mediaTypes) && !profile.mediaTypes.includes(item.mediaType)) return false;
   if (BRAND_PROVIDERS.has(providerId)) {
     if (providerId === "brandfetch") return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || item.brandDomain || "").trim());
@@ -51,11 +51,12 @@ function loadMediaProviderProfiles(root = process.cwd()) {
   try {
     const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_capabilities.json"), "utf8"));
     const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_registry.json"), "utf8"));
-    cachedMediaProfiles = Object.fromEntries(Object.entries(config.mediaProviders?.profiles || {}).map(([id, profile]) => {
+    if (!config.mediaProviders?.profiles || !Array.isArray(registry.providers)) throw new Error("provider capabilities or registry is malformed");
+    cachedMediaProfiles = Object.fromEntries(Object.entries(config.mediaProviders.profiles).map(([id, profile]) => {
       const provider = registry.providers.find(row => row.id === id);
       return [id, {...profile, tier: provider?.tier || ""}];
     }));
-  } catch { cachedMediaProfiles = {}; }
+  } catch (cause) { const error = new Error(`provider capability/registry input cannot be read: ${cause?.message || cause}`); error.code = "PROVIDER_CAPABILITY_CONFIG_INVALID"; throw error; }
   return cachedMediaProfiles;
 }
 
@@ -232,7 +233,7 @@ function fileSignature(file) {
   try {
     const stat = fs.statSync(file);
     return `${stat.dev}|${stat.ino}|${stat.size}|${stat.mtimeMs}|${stat.ctimeMs}`;
-  } catch (error) {
+  } catch (error) { // W541-declared: DECISIONS row W535; signature invalidates the cached plan before the owning profile route decides.
     return `missing:${error?.code || "unknown"}`;
   }
 }
@@ -243,14 +244,24 @@ export function loadDomainProviderQueryPlan(root=process.cwd()) {
   const profileFile = path.join(absoluteRoot,"build/intelligence/channel_profile.json");
   const signature = `${fileSignature(configFile)}\n${fileSignature(profileFile)}`;
   if (domainProviderQueryPlanCache?.root === absoluteRoot && domainProviderQueryPlanCache.signature === signature) return domainProviderQueryPlanCache.value;
-  let value = {};
+  let value;
   try {
     const config=JSON.parse(fs.readFileSync(configFile,"utf8"));
     const profile=JSON.parse(fs.readFileSync(profileFile,"utf8"));
     const requested=String(profile.domain_strategy||profile.niche_id||config.defaultStrategy||"generic").trim().toLowerCase();
     const strategy=config.strategies?.[config.aliases?.[requested]||requested];
-    value = strategy?.sourcing?.providerQueryPlan||{};
-  } catch {}
+    if (!strategy?.sourcing) throw new Error(`domain sourcing strategy missing: ${requested}`);
+    value = strategy.sourcing.providerQueryPlan;
+    if (value === undefined) {
+      // W535 DECISIONS: provider-specific query profiles remain the owner when the optional domain overlay is absent.
+      const event = {event:"optional-domain-query-plan-absent", reason:"per-provider-profiles-own-query-shape", domain:requested};
+      const evidenceFile = path.join(absoluteRoot,"build/runtime/sourcing_query_plan_events.jsonl");
+      fs.mkdirSync(path.dirname(evidenceFile),{recursive:true});
+      fs.appendFileSync(evidenceFile,`${JSON.stringify({schemaVersion:1,...event})}\n`);
+      value = {decisionEvent:event};
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`domain provider query plan malformed: ${requested}`);
+  } catch (cause) { throw Object.assign(new Error(`domain provider query plan cannot be verified: ${cause?.message || cause}`), {code:"DOMAIN_PROVIDER_QUERY_PLAN_INVALID",cause}); }
   domainProviderQueryPlanCache = {root: absoluteRoot, signature, value};
   return value;
 }

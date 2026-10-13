@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity} from "./lib/p_engine_rebind.mjs";
+import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
+import {stageGateContentHash,computePStageInputIdentity} from "./lib/stage_retry_store.mjs";
+import {recordPStageReuseBoundary,tryReusePStageReceipt} from "./lib/p_stage_runtime.mjs";
 import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -32,9 +34,14 @@ function makeFixture({completed = ["P01", "P02", "P03", "P04", "P05"], workUnits
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-rebind-fixture-"));
   const episodeId = episode(), runId = "run-v1-fixture", baseEngineCommit = "a".repeat(40), head = "b".repeat(40);
   const baseTree = "1".repeat(64), adoptedTree = "2".repeat(64), frozenCapability = {engineCommit: baseEngineCommit, profileId: "fixture-profile", treatments: []};
-  const identity = {episodeId, channelId: "fixture-channel", engineCommit: baseEngineCommit, adoptedEngineTreeHash: baseTree, profileHash: "sha256:profile", policyHash: "sha256:policy", capabilitySnapshotHash: "sha256:capability", deliveryProfileHash: "sha256:delivery", providerContractHashes: {contracts: "sha256:contracts"}, inputHashes: {fixture: "sha256:input"}, reasoningEffort: "medium"};
+  const identity = {episodeId, channelId: "fixture-channel", engineCommit: baseEngineCommit, adoptedEngineTreeHash: baseTree, profileHash: "sha256:profile", policyHash: "sha256:policy", capabilitySnapshotHash: "sha256:capability", deliveryProfileHash: "sha256:delivery", providerContractHashes: {contracts: "sha256:contracts"}, inputHashes: {"job-input-descriptor": "sha256:input"}, reasoningEffort: "medium"};
   const runConfig = {schemaVersion: "RunConfigV1", runId, ...identity};
   writeJson(root, "package.json", {scripts: {p01: "node build/tools/stage_runner.mjs P01 --evidence receipts/P01.json -- node build/tools/p01_script_evidence.mjs"}});
+  for(let number=0;number<=13;number++){
+    const stage=`P${String(number).padStart(2,"0")}`;
+    writeText(root,`build/tools/lib/p_stage_gates/${stage}.mjs`,`export const stage = "${stage}";\n`);
+  }
+  writeJson(root,"build/gate_manifest.json",{files:{}});
   writeText(root, "build/tools/new_engine_file.mjs", "export const fixture = true;\n");
   writeJson(root, `build/runtime/pipeline/${episodeId}/current.json`, {runId});
   writeJson(root, `build/runtime/pipeline/${episodeId}/runs/${runId}/run_config.json`, runConfig);
@@ -213,21 +220,21 @@ test("any P00 freeze difference or unverifiable base re-freezes as before", () =
   const freezeFixture = makeFixture();
   try {
     const plan = freezeFixture.plan({freezeNow: () => ({identity: {...freezeFixture.identity, policyHash: "sha256:different"}, capabilitySnapshot: {...freezeFixture.frozenCapability, engineCommit: freezeFixture.head}})});
-    assert.equal(plan.action, "refreeze");
+    assert.equal(plan.action, "refreeze", JSON.stringify(plan));
     const before = fs.readFileSync(path.join(freezeFixture.root, `build/runtime/pipeline/${freezeFixture.episodeId}/receipts/P01.json`));
     applyPEngineRebind({root: freezeFixture.root, episode: freezeFixture.episodeId, job: null, plan});
-    assert.equal(latestPEngineRebind({root: freezeFixture.root, episode: freezeFixture.episodeId, runId: freezeFixture.runId}), null);
+    assert.equal(latestPEngineRebind({root: freezeFixture.root, episode: freezeFixture.episodeId, runId: freezeFixture.runId}).action, "refreeze");
     assert.deepEqual(fs.readFileSync(path.join(freezeFixture.root, `build/runtime/pipeline/${freezeFixture.episodeId}/receipts/P01.json`)), before);
   } finally { cleanup(freezeFixture); }
   const capabilityFixture = makeFixture();
   try {
     const plan = capabilityFixture.plan({freezeNow: () => ({identity: {...capabilityFixture.identity, engineCommit: capabilityFixture.head}, capabilitySnapshot: {...capabilityFixture.frozenCapability, engineCommit: capabilityFixture.head, treatments: [{id: "different"}]}})});
-    assert.equal(plan.action, "refreeze");
+    assert.equal(plan.action, "rebind", JSON.stringify(plan));
   } finally { cleanup(capabilityFixture); }
   const treeFixture = makeFixture();
   try {
     const plan = treeFixture.plan({treeHash: (_root, ref) => ({hash: ref === "HEAD" ? treeFixture.adoptedTree : "3".repeat(64)})});
-    assert.equal(plan.action, "refreeze");
+    assert.equal(plan.action, "hard-failure", JSON.stringify(plan));
   } finally { cleanup(treeFixture); }
 });
 
@@ -283,4 +290,110 @@ test("recordPStageCodeIdentity ignores the npm launcher and keeps only engine-ow
     assert.ok(partial.record.unsafeReasons.includes("node-child-without-trace"));
     assert.ok(partial.record.unsafeReasons.includes("trace-stage-script-missing"));
   } finally { try { fs.rmSync(root, {recursive: true, force: true}); } catch {} }
+});
+
+test("gate manifest attribution re-pin keeps the run and reopens no stage", () => {
+  const fixture=makeFixture({changedPaths:["build/gate_manifest.json"]});
+  try{
+    const gateEntries=Object.fromEntries(Array.from({length:14},(_,number)=>{const stage=`P${String(number).padStart(2,"0")}`,gate=`build/tools/lib/p_stage_gates/${stage}.mjs`;return [gate,digest(fs.readFileSync(path.join(fixture.root,...gate.split("/")))).slice(7)];}));
+    const oldManifest={pinnedAt:"before",pinnedBy:"director",files:gateEntries};
+    const newManifest={...oldManifest,pinnedAt:"after",pinnedBy:"ship"};
+    writeJson(fixture.root,"build/gate_manifest.json",newManifest);
+    const oldIdentity={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,"build/gate_manifest.json":digest(Buffer.from(JSON.stringify(oldManifest)))}};
+    writeJson(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/run_config.json`,{schemaVersion:"RunConfigV1",runId:fixture.runId,...oldIdentity});
+    const gateHashes=Object.fromEntries(Array.from({length:14},(_,number)=>{const stage=`P${String(number).padStart(2,"0")}`;return [`build/tools/lib/p_stage_gates/${stage}.mjs`,stageGateContentHash(fixture.root,stage)];}));
+    const nowIdentity={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,...gateHashes,"build/gate_manifest.json":gateHashes["build/tools/lib/p_stage_gates/P00.mjs"]}};
+    const git=(_root,args)=>args[0]==="rev-parse"?`${fixture.head}\n`:args[0]==="show"?JSON.stringify(oldManifest):"build/gate_manifest.json\0";
+    const plan=fixture.plan({git,freezeNow:()=>({identity:{...nowIdentity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}})});
+    assert.equal(plan.action,"rebind",JSON.stringify(plan));assert.equal(plan.firstReopened,null);assert.deepEqual(plan.reopenedStages,[]);
+  }finally{cleanup(fixture);}
+});
+
+test("provider config changes reopen P04 and preserve P00-P03 receipts", () => {
+  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/provider_contracts.json"]});
+  try{
+    writeIdentity(fixture,"P01",{reads:["build/config/provider_contracts.json"]});
+    const changed={...fixture.identity,providerContractHashes:{contracts:"sha256:new"},inputHashes:{...fixture.identity.inputHashes,"build/config/provider_contracts.json":"sha256:new"}};
+    const plan=fixture.plan({freezeNow:()=>({identity:{...changed,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}})});
+    assert.equal(plan.action,"rebind",JSON.stringify(plan));assert.equal(plan.firstReopened,"P04");
+    applyPEngineRebind({root:fixture.root,episode:fixture.episodeId,plan});
+    for(const stage of ["P00","P01","P02","P03"])assert.ok(fs.existsSync(path.join(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/receipts/${stage}.json`)),stage);
+    assert.equal(latestPEngineRebind({root:fixture.root,episode:fixture.episodeId,runId:fixture.runId}).frozenIdentity.inputHashes["build/config/provider_contracts.json"],"sha256:new");
+  }finally{cleanup(fixture);}
+});
+
+test("only P00 consumers refreeze, P07 treatments rebind, and undeclared inputs hard fail", () => {
+  const fixture=makeFixture({completed:Array.from({length:8},(_,n)=>`P${String(n+1).padStart(2,"0")}`)});
+  try{
+    const freeze=identity=>fixture.plan({freezeNow:()=>({identity:{...identity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}})});
+    assert.equal(freeze({...fixture.identity,profileHash:"sha256:changed"}).action,"refreeze");
+    assert.equal(freeze({...fixture.identity,inputHashes:{...fixture.identity.inputHashes,[`scripts/${fixture.episodeId}/script.md`]:"sha256:changed"}}).action,"refreeze");
+    const treatment=fixture.plan({freezeNow:()=>({identity:{...fixture.identity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree,capabilitySnapshotHash:"sha256:new"},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head,treatments:[{id:"P07-chart",status:"qualified"}]}})});
+    assert.equal(treatment.action,"rebind",JSON.stringify(treatment));assert.equal(treatment.firstReopened,"P07");
+    const unknown=freeze({...fixture.identity,newFrozenField:"sha256:unknown"});
+    assert.equal(unknown.code,"REBIND_UNDECLARED_COMPONENT");assert.equal(unknown.component,"newFrozenField");
+    applyPEngineRebind({root:fixture.root,episode:fixture.episodeId,plan:unknown});
+    const marker=JSON.parse(fs.readFileSync(path.join(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_hard_failure.json`),"utf8"));
+    assert.equal(marker.code,"REBIND_UNDECLARED_COMPONENT");
+    const director=JSON.parse(fs.readFileSync(path.join(fixture.root,marker.directorWorkItemPath),"utf8"));
+    assert.equal(director.status,"queued");assert.equal(director.component,"newFrozenField");
+    assert.equal(latestPEngineRebind({root:fixture.root,episode:fixture.episodeId,runId:fixture.runId}).action,"hard-failure");
+    assert.equal(fixture.plan().code,"REBIND_UNDECLARED_COMPONENT","a repeat probe keeps the original hard failure classification");
+  }finally{cleanup(fixture);}
+});
+
+test("every declared frozen identity key has a decision row and retry identity scopes provider inputs", () => {
+  const fixture=makeFixture();
+  try{
+    const runSchema=JSON.parse(fs.readFileSync(path.join(REPO_ROOT,"build/schemas/RunConfigV1.schema.json"),"utf8"));
+    for(const key of Object.keys(runSchema.properties).filter(key=>!["schemaVersion","runId","engineCommit","adoptedEngineTreeHash"].includes(key)))assert.ok(frozenComponentDecision(key),`RunConfigV1.${key}`);
+    for(const key of Object.keys(fixture.identity).filter(key=>!["engineCommit","adoptedEngineTreeHash"].includes(key)))assert.ok(frozenComponentDecision(key),key);
+    for(const key of Object.keys(fixture.identity.inputHashes))assert.ok(frozenComponentDecision(`inputHashes.${key}`),key);
+    assert.ok(frozenComponentDecision("providerContractHashes.contracts"));
+    const gateHash=digest(fs.readFileSync(path.join(fixture.root,"build/tools/lib/p_stage_gates/P04.mjs"))).slice(7);
+    writeJson(fixture.root,"build/gate_manifest.json",{pinnedAt:"first",files:{"build/tools/lib/p_stage_gates/P04.mjs":gateHash}});
+    writeJson(fixture.root,"build/config/provider_contracts.json",{version:1});
+    const args={root:fixture.root,episodeId:fixture.episodeId,job:{jobId:"fixture",episode:fixture.episodeId},jobDir:null};
+    const p01=computePStageInputIdentity({...args,stageId:"P01"}),p04=computePStageInputIdentity({...args,stageId:"P04"});
+    writeJson(fixture.root,"build/gate_manifest.json",{pinnedAt:"second",files:{"build/tools/lib/p_stage_gates/P04.mjs":gateHash}});
+    writeJson(fixture.root,"build/config/provider_contracts.json",{version:2});
+    assert.equal(computePStageInputIdentity({...args,stageId:"P01"}),p01);
+    assert.notEqual(computePStageInputIdentity({...args,stageId:"P04"}),p04);
+  }finally{cleanup(fixture);}
+});
+
+test("an unlisted P gate is bound by its file content", () => {
+  const fixture=makeFixture();
+  try{
+    const before=stageGateContentHash(fixture.root,"P07");
+    writeText(fixture.root,"build/tools/lib/p_stage_gates/P07.mjs","export const stage = 'P07 changed';\n");
+    assert.notEqual(stageGateContentHash(fixture.root,"P07"),before);
+    assert.equal(stageGateContentHash(fixture.root,"P06"),digest(Buffer.from('export const stage = "P06";\n')));
+  }finally{cleanup(fixture);}
+});
+
+test("a P04 provider rebind gives an unchanged P01 receipt a short-circuit hit", async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"tqp-p04-rebind-reuse-"));
+  const episodeId=episode(),runId="run-v1-fixture",jobId="fixture-job";
+  try{
+    const artifact=(stage,role,payload)=>{
+      const relative=`build/runtime/pipeline/${episodeId}/runs/${runId}/${stage}-${role}.json`;
+      const bytes=`${JSON.stringify(payload)}\n`;
+      writeText(root,relative,bytes);writeText(root,`${relative}.manifest.json`,"manifest");
+      return {role,path:relative,sha256:digest(bytes),payloadSchema:"FixtureV1",manifestPath:`${relative}.manifest.json`,manifestHash:digest("manifest")};
+    };
+    writeText(root,"build/tools/p01_script_evidence.mjs","fixture implementation\n");
+    const oldInputs={"build/config/provider_contracts.json":digest("old")};
+    const newInputs={"build/config/provider_contracts.json":digest("new")};
+    const previous={episodeId,jobId,runId,stageId:"P00",outputs:[artifact("P00","run-config",{value:"upstream"})]};
+    const receipt={episodeId,jobId,runId,stageId:"P01",stageRunId:"stage-run-one",inputHashes:oldInputs,dependencies:[{contentIdentity:digest("dependency")}],outputs:[artifact("P01","script-package",{value:"retained"})]};
+    writeJson(root,`build/runtime/pipeline/${episodeId}/runs/${runId}/run_config.json`,{inputHashes:oldInputs});
+    writeJson(root,`build/runtime/pipeline/${episodeId}/receipts/P00.json`,previous);
+    writeJson(root,`build/runtime/pipeline/${episodeId}/receipts/P01.json`,receipt);
+    recordPStageReuseBoundary({root,receipt,previousReceipt:previous});
+    appendPEngineRebind({root,episode:episodeId,runId,row:{action:"rebind",engineCommit:"b".repeat(40),adoptedEngineTreeHash:"2".repeat(64),firstReopened:"P04",frozenIdentity:{inputHashes:newInputs}}});
+    const context={root,episode:episodeId,jobId,runId,stageId:"P01",runConfig:{inputHashes:newInputs},paths:{receipts:path.join(root,`build/runtime/pipeline/${episodeId}/receipts`)}};
+    const result=await tryReusePStageReceipt({context,validateReceipt:async()=>({ok:true,errors:[]})});
+    assert.equal(result.reason,"hit",JSON.stringify(result));
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

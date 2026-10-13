@@ -424,14 +424,15 @@ function loadMap(root, snapshot) {
 function contextFor({root, supervisor, snapshot}) {
   let current = snapshot || null;
   if (!current && typeof supervisor?.inspectBoundary === "function") {
-    try { current = supervisor.inspectBoundary(); } catch { current = null; }
+    // W541 DECISIONS: an unverifiable stage boundary is a typed failure, not an inapplicable cursor.
+    try { current = supervisor.inspectBoundary(); } catch (cause) { const error = new Error(`workflow resume cursor boundary inspection failed: ${cause?.message || cause}`); error.code = "WORKFLOW_BOUNDARY_INSPECTION_FAILED"; throw error; }
   }
   const job = current?.job;
   const episode = text(job?.episode).toUpperCase();
   const jobId = text(job?.jobId);
   if (!/^EP\d{3}$/i.test(episode) || !/^[A-Za-z0-9._-]+$/.test(jobId)) return null;
   const map = loadMap(root, current);
-  if (!map?.stages) return null;
+  if (!map?.stages) { const error = new Error("workflow resume cursor execution map is missing or malformed"); error.code = "WORKFLOW_EXECUTION_MAP_INVALID"; throw error; }
   const storeFile = jobWorkOrderFile(root, jobId);
   return {job, episode, jobId, map, storeFile, lockFile: `${storeFile}.lock`};
 }
@@ -460,7 +461,8 @@ function atomicWrite(file, value) {
 
 export function reconcileWorkflowResumeCursor({root = process.cwd(), supervisor = null, snapshot = null, mutate = true} = {}) {
   const context = contextFor({root, supervisor, snapshot});
-  if (!context || !fs.existsSync(context.storeFile)) {
+  if (context && !fs.existsSync(context.storeFile)) { const error = new Error(`workflow resume cursor work-order store is missing: ${context.storeFile}`); error.code = "WORKFLOW_WORK_ORDER_STORE_MISSING"; throw error; }
+  if (!context) {
     return {status: "workflow-resume-cursor-not-applicable", checked: 0, valid: 0, adopted: [], invalidated: [], cascaded: [], changed: false};
   }
   const run = () => {

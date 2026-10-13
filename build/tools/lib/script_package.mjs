@@ -127,6 +127,8 @@ export function validateScriptPackage(value, context = {}) {
   const entityIds = new Set(ids(value.entities, "entityId", "id"));
   for (const [index, alias] of array(value.aliases).entries()) if (!entityIds.has(alias.entityId)) errors.push(fail("MISSING_FIELD", `$.aliases[${index}].entityId`, `alias references unknown entity ${alias.entityId}`));
   const claimIds = new Set(ids(value.claims, "claimId", "id"));
+  if (context.requireStandards === true) for (const [index, claim] of array(value.claims).entries())
+    if (!array(claim.sourceRefIds || claim.sourceIds).length) errors.push(fail("MISSING_FIELD", `$.claims[${index}].sourceRefIds`, "final script claim requires source evidence"));
   for (const [index, claim] of array(value.claims).entries()) for (const id of array(claim.sourceRefIds || claim.sourceIds)) if (!refMap.get("sourceRefIds").has(id)) errors.push(fail("MISSING_FIELD", `$.claims[${index}].sourceRefIds`, `claim references unknown source ${id}`));
   const contextRecords = [...array(value.entities), ...array(value.dates), ...array(value.places), ...array(value.actions), ...array(value.negativeContext)];
   const knownContext = new Set(contextRecords.map(row => idOf(row, "entityId", "dateId", "placeId", "actionId", "negativeContextId", "id")));
@@ -141,7 +143,7 @@ export function validateScriptPackage(value, context = {}) {
   for (const [index, pronunciation] of array(value.pronunciations).entries()) if (pronunciation.entityId && !entityIds.has(pronunciation.entityId)) errors.push(fail("MISSING_FIELD", `$.pronunciations[${index}].entityId`, `pronunciation references unknown entity ${pronunciation.entityId}`));
   if (!["PASS", "FAIL", "PENDING", "BLOCKED"].includes(value.standardsStatus)) errors.push(fail("SCHEMA_MISMATCH", "$.standardsStatus", "standardsStatus must be PASS, FAIL, PENDING, or BLOCKED"));
   if (value.standardsStatus !== "BLOCKED" && !nonEmpty(value.standardsStatus)) errors.push(fail("MISSING_FIELD", "$.standardsStatus", "standards status is required"));
-  if (value.standardsStatus === "BLOCKED" && context.requireStandards === true) errors.push(fail("MISSING_FIELD", "$.standardsStatus", "standards are BLOCKED"));
+  if (context.requireStandards === true && value.standardsStatus !== "PASS") errors.push(fail("MISSING_FIELD", "$.standardsStatus", "final script requires PASS channel standards evidence"));
   return {valid: errors.length === 0, errors};
 }
 

@@ -37,7 +37,19 @@ const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
 const safeLaneId = value => String(value || "").replace(/[^a-z0-9._:/-]+/gi, "_").slice(0, 180);
 
 function readJson(file, fallback = null) {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+  // W541 and W450 DECISIONS: absence of optional provider evidence is declared; malformed evidence fails typed.
+  if (!fs.existsSync(file)) return fallback;
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (cause) { const error = new Error(`review provider decision input is unreadable or malformed: ${file}: ${cause?.message || cause}`); error.code = "REVIEW_PROVIDER_INPUT_INVALID"; throw error; }
+}
+
+function recordOptionalProviderSkip(root, event) {
+  // W450 DECISIONS row Provider availability: optional input absence is a durable, named skip.
+  const file = path.join(root, "build", "runtime", "review_gateway_decisions.jsonl");
+  try {
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.appendFileSync(file, `${JSON.stringify({schemaVersion:1, at:nowIso(), ...event})}\n`);
+  } catch (cause) { throw Object.assign(new Error(`optional review provider skip cannot be recorded: ${cause?.message || cause}`), {code:"REVIEW_PROVIDER_SKIP_EVIDENCE_FAILED",cause}); }
 }
 
 function atomicWrite(file, value) {
@@ -74,7 +86,7 @@ function withLock(file, fn) {
     try {
       const ownerFile = path.join(lock, "owner.json"), current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
       if (current.pid === owner.pid && current.lockId === owner.lockId) { fs.unlinkSync(ownerFile); fs.rmdirSync(lock); }
-    } catch { /* preserve a lock whose ownership cannot be proven */ }
+    } catch { /* W541-declared: DECISIONS row Hardwired behaviour; preserve a lock whose ownership cannot be proven. */ }
   }
 }
 
@@ -119,7 +131,8 @@ function emptyLane(laneId) {
 
 export function loadReviewGatewayHealth(root = process.cwd()) {
   const value = readJson(healthFile(root), null);
-  if (!value || value.schemaVersion !== HEALTH_SCHEMA_VERSION || !value.lanes || typeof value.lanes !== "object") return emptyHealth();
+  if (!value) return {...emptyHealth(), stateResolution:{event:"optional-review-health-absent", reason:"no-persisted-health"}}; // W541-declared: DECISIONS row Provider availability.
+  if (value.schemaVersion !== HEALTH_SCHEMA_VERSION || !value.lanes || typeof value.lanes !== "object") { const error = new Error("review gateway health input is malformed"); error.code = "REVIEW_PROVIDER_HEALTH_INVALID"; throw error; }
   return value;
 }
 
@@ -163,6 +176,7 @@ export function gatewayQualificationStatus(root = process.cwd(), gatewayId, {
 } = {}) {
   const row = capabilities?.gateways?.[gatewayId];
   const reasons = [];
+  if (!capabilities) recordOptionalProviderSkip(root, {event:"optional-review-provider-skip", gatewayId, reason:"qualification-input-absent"});
   if (!row) reasons.push("qualification-state-missing");
   if (row && row.credentialPresent !== true) reasons.push("credential-not-present");
   if (row && !ACTIVE_ROUTE_STATES.includes(String(row.routeState || ""))) reasons.push(`route-state-${row.routeState || "unknown"}`);
@@ -174,7 +188,9 @@ export function gatewayQualificationStatus(root = process.cwd(), gatewayId, {
   if (row && row.checks?.benchmark !== true) reasons.push("benchmark-check-not-passed");
   if (row && requireCurrentEvidence) {
     let current = false;
-    try { current = benchmarkEvidenceIsCurrent(row.benchmarkEvidence, {root, gatewayId, model: row.selectedModel}); } catch { current = false; }
+    try { current = benchmarkEvidenceIsCurrent(row.benchmarkEvidence, {root, gatewayId, model: row.selectedModel}); } catch { // W541-declared: DECISIONS row Hardwired behaviour; unverified qualification is rejected below.
+      current = false;
+    }
     if (!current) reasons.push("qualification-evidence-stale");
   }
   return {qualified: reasons.length === 0, gatewayId, row: row || null, reasons};
@@ -195,7 +211,9 @@ export function eligibleOmniRouteFreeImageLanes(root = process.cwd(), {
   contract = "s15-image-semantic-v1",
 } = {}) {
   const inventory = readJson(path.join(root, OMNIROUTE_FREE_INVENTORY_FILE), null);
-  if (!inventory || inventory.schemaVersion !== 2 || inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy") return [];
+  if (!inventory) { recordOptionalProviderSkip(root, {event:"optional-review-provider-skip", gatewayId:"omniroute", reason:"free-inventory-absent"}); return []; } // W541-declared: DECISIONS row Provider availability.
+  if (inventory.schemaVersion !== 2 || !Array.isArray(inventory.freeCandidates)) { const error = new Error("OmniRoute free inventory is malformed"); error.code = "REVIEW_PROVIDER_INVENTORY_INVALID"; throw error; }
+  if (inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy") return [];
   const selectedModel = String(gatewayStatus?.row?.selectedModel || "").trim();
   if (!selectedModel) return [];
   return (Array.isArray(inventory.freeCandidates) ? inventory.freeCandidates : [])
@@ -282,7 +300,7 @@ function appendMetric(root, row) {
     const file = metricsFile(root);
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.appendFileSync(file, `${JSON.stringify({schemaVersion: 1, at: nowIso(), ...row})}\n`, {encoding: "utf8"});
-  } catch { /* metrics never grant authority and never stop evidence production */ }
+  } catch { /* W541-declared: DECISIONS row Provider availability; metrics never grant authority and never stop evidence production. */ }
 }
 
 function updateHealth(root, laneId, updater) {
@@ -499,7 +517,9 @@ function rawJsonObject(text) {
   try {
     const value = JSON.parse(String(text || ""));
     return Boolean(value && typeof value === "object" && !Array.isArray(value));
-  } catch { return false; }
+  } catch { // W541-declared: DECISIONS row Hardwired behaviour; malformed provider output is rejected by this predicate.
+    return false;
+  }
 }
 
 export async function dispatchReviewGatewayLane({

@@ -52,6 +52,18 @@ const noStandards = convertRetainedScript({scriptText, beats, ...records});
 assert.equal(noStandards.standardsStatus, "BLOCKED");
 assert.equal(validateScriptPackage(noStandards).valid, true);
 assert(validateScriptPackage(noStandards, {requireStandards: true}).errors.some(error => error.code === "MISSING_FIELD"));
+const editedWithoutStandards = structuredClone(pkg);
+editedWithoutStandards.standardsStatus = "BLOCKED";
+assert.equal(validateScriptPackage(editedWithoutStandards, {requireStandards:true}).valid, false,
+  "W545 final script revalidation refuses an edit lacking channel standards approval");
+for(const status of ["FAIL","PENDING"]){
+  const edited=structuredClone(pkg);edited.standardsStatus=status;
+  assert.equal(validateScriptPackage(edited,{requireStandards:true}).valid,false,
+    `W545 final script refuses ${status} standards even when an evidence field exists`);
+}
+const unsupportedClaim=structuredClone(pkg);unsupportedClaim.claims[0].sourceRefIds=[];
+assert.equal(validateScriptPackage(unsupportedClaim,{requireStandards:true}).valid,false,
+  "W545 final script refuses a claim without bound source evidence");
 
 const missing = structuredClone(pkg);
 delete missing.sourceRefs;

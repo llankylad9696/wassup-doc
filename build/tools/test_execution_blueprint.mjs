@@ -50,4 +50,9 @@ assert.match(pkg.scripts["pipeline:migrate"],/^node build\/tools\/stage_runner\.
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,"build/audit/production_readiness_registry.json"),"utf8")).pipeline.expectedStageIds,map.stages.map(stage=>stage.id),"readiness inventory must bind the current P graph");
 const altered=structuredClone(map);altered.stages[4].requires=["S12"];
 assert.equal(validateExecutionMap(altered).valid,false,"legacy stage dependency must be rejected");
+for (const stageId of ["P05","P06","P07"]) {
+  const premature=structuredClone(map), stage=premature.stages.find(row=>row.id===stageId);
+  stage.requires=[];
+  assert.equal(validateExecutionMap(premature).valid,false,`W545 ${stageId} cannot bypass required preceding source evidence`);
+}
 process.stdout.write("production blueprint: PASS (P00-P13 map, gates, registry and package routes)\n");

@@ -14,6 +14,24 @@ import {fileURLToPath} from "node:url";
 import {parseDetectorRunSpans} from "./lib/render_oracle.mjs";
 
 const require = createRequire(import.meta.url);
+// W541 DECISIONS: every tool alternate is named and versioned in gate evidence.
+export function resolveFinalAuditBinary({envName, packageName, fallback, env = process.env, requireModule = require, spawn = spawnSync, exists = fs.existsSync, realpath = fs.realpathSync, platform = process.platform, failureCode = "FINAL_MEDIA_BINARY_UNAVAILABLE"}) {
+  let selected = env[envName], source = "environment", reason = "explicit-path";
+  if (!selected) {
+    reason = "package-binary-unavailable";
+    try { const value = requireModule(packageName); const candidate = typeof value === "string" ? value : value?.path; if (candidate && exists(candidate)) { selected = candidate; source = "package"; reason = "package-binary-present"; } }
+    catch { /* W541-declared: DECISIONS row Hardwired behaviour; PATH use and its reason are recorded below. */ }
+  }
+  if (!selected) { selected = fallback; source = "PATH"; }
+  try {
+    const lookup = source === "PATH" ? spawn(platform === "win32" ? "where.exe" : "which", [selected], {encoding:"utf8",shell:false,windowsHide:true}) : null;
+    const resolvedPath = source === "PATH" && lookup?.status === 0 ? String(lookup.stdout || "").split(/\r?\n/).find(Boolean)?.trim() : source === "PATH" ? null : path.resolve(selected);
+    const versionResult = resolvedPath ? spawn(resolvedPath, ["-version"], {encoding:"utf8",shell:false,windowsHide:true}) : null;
+    const version = String(versionResult?.stdout || "").split(/\r?\n/)[0].trim();
+    if (!resolvedPath || versionResult?.error || versionResult?.status !== 0 || !version) throw new Error("resolution or version probe failed");
+    return {path:realpath(resolvedPath), source, reason, version};
+  } catch (cause) { throw Object.assign(new Error(`${envName} binary cannot be resolved or versioned: ${cause?.message || cause}`), {code:failureCode, cause}); }
+}
 export function auditFinalMedia({root = process.cwd(), episode, env = process.env, log = null} = {}) {
 const ep = String(episode || "").toUpperCase();
 if (!/^EP\d{3}$/.test(ep)) throw new Error("final media audit requires explicit episode identity");
@@ -26,13 +44,10 @@ const finalSha256 = sha256File(finalFile), basePass = readJson(mediaPassFile), a
 if (basePass.episode !== ep || basePass.final !== finalRelative || basePass.finalSha256 !== finalSha256 || !basePass.runId) throw new Error("S25 final media pass is stale or not bound to the current assembled master");
 if (audioMix.episode !== ep || audioMix.runId !== basePass.runId || audioMix.outputSha256 !== finalSha256 || audioMix.deliveryProfile?.sha256 !== profileEntry.sha256) throw new Error("audio mix attestation is stale or does not record the current delivery profile");
 const watchthrough = validateFinalWatchthroughBundle({root, episode: ep, finalSha256});
+if (!["ffprobe","ffmpeg"].every(name => typeof watchthrough.pass?.binaryProvenance?.[name]?.path === "string" && typeof watchthrough.pass.binaryProvenance[name].version === "string")) { const error = new Error("final watch-through binary path/version evidence is missing"); error.code = "FINAL_WATCH_BINARY_EVIDENCE_MISSING"; throw error; } // W541 DECISIONS row Hardwired behaviour.
 const manifestPath = `build/concat_manifest_${ep}.json`, manifest = readJson(safeProjectFile(root, manifestPath, "concat manifest"));
-const requirePackageBinary = (packageName, fallback) => {
-  try { const value = require(packageName); const binary = typeof value === "string" ? value : value?.path; return binary && fs.existsSync(binary) ? binary : fallback; }
-  catch { return fallback; }
-};
-const ffmpeg = env.FFMPEG_PATH || requirePackageBinary("ffmpeg-static", "ffmpeg");
-const ffprobe = env.FFPROBE_PATH || requirePackageBinary("ffprobe-static", "ffprobe");
+const ffmpegBinary = resolveFinalAuditBinary({envName:"FFMPEG_PATH",packageName:"ffmpeg-static",fallback:"ffmpeg",env}), ffprobeBinary = resolveFinalAuditBinary({envName:"FFPROBE_PATH",packageName:"ffprobe-static",fallback:"ffprobe",env});
+const ffmpeg = ffmpegBinary.path, ffprobe = ffprobeBinary.path;
 const run = (binary, args, label, timeout = 3600000) => {
   const result = spawnSync(binary, args, {encoding: "utf8", shell: false, windowsHide: true, timeout, maxBuffer: 24 * 1024 * 1024});
   if (result.error || result.status !== 0) throw new Error(`${label} failed: ${String(result.stderr || result.error?.message || `exit ${result.status}`).slice(-1800)}`);
@@ -87,7 +102,7 @@ const updated = {
   deliveryProfile: {id: profileEntry.id, path: profileEntry.path, sha256: profileEntry.sha256, conformedAt: new Date().toISOString()},
   finalFileQa: {
     schemaVersion: 1, status: "PASS", finalSha256, profileSha256: profileEntry.sha256, checkedAt: new Date().toISOString(),
-    metrics: finalQa, assetClosure: {manifest: closure.manifestPath, manifestSha256: closure.manifestSha256, chapterCount: closure.chapterCount, expectedDurationSeconds: closure.expectedDurationSeconds, chapters: closure.chapters},
+    metrics: finalQa, binaryProvenance: {ffmpeg:ffmpegBinary, ffprobe:ffprobeBinary}, assetClosure: {manifest: closure.manifestPath, manifestSha256: closure.manifestSha256, chapterCount: closure.chapterCount, expectedDurationSeconds: closure.expectedDurationSeconds, chapters: closure.chapters},
     finalWatchthrough: {path: FINAL_WATCHTHROUGH_PASS, sha256: watchthrough.passSha256, reviewSheet: {path: watchthrough.sheetRelative, sha256: watchthrough.sheetSha256}, review: {path: "build/final_watchthrough_review.json", sha256: watchthrough.reviewSha256}, sampleCount: watchthrough.pass.sampleCount},
   },
   uploadMaster,

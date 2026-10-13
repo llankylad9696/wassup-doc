@@ -18,6 +18,14 @@ trap 'rm -f "$LANE_SNAPSHOT"' EXIT
 order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
 root="${LANE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n LANE_ROOT LANE_SNAPSHOT 2>/dev/null || true
+# Director dispatch evidence is part of the order, before any worktree or provider action.
+# This checks the citation's presence; it cannot prove the director actually read it.
+if [ ! -f "$order" ] || ! grep -qiE '^START FROM:[[:space:]]*[^[:space:]]' "$order" ||
+   ! grep -qiE '^HISTORY:[[:space:]]*[^[:space:]]' "$order" ||
+   ! grep -qiE '^Acceptance([[:space:]]|:|$)' "$order"; then
+  echo "lane refused: order needs START FROM:, HISTORY:, and Acceptance evidence before dispatch" >&2
+  exit 69
+fi
 # Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
 # a missing worktree is created fresh from HEAD. LANE_WORKTREE overrides the path (still never the main checkout).

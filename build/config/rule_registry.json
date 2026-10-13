@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sourcesAudited": [
     "AGENTS.md",
     "CLAUDE.md",
@@ -28,7 +28,10 @@
     "videos/CLAUDE.md"
   ],
   "configCoverage": [
-    {"file":"build/config/provider_qualification_policy.json","tier":"HARDCODED"},
+    {
+      "file": "build/config/provider_qualification_policy.json",
+      "tier": "HARDCODED"
+    },
     {
       "file": "build/config/affected_tests.json",
       "tier": "HARDCODED"
@@ -41,9 +44,18 @@
       "file": "build/config/audio_event_policy.json",
       "tier": "HARDCODED"
     },
-    { "file": "build/config/audio_source_classes.json", "tier": "HARDCODED" },
-    { "file": "build/config/narration_reread_authority.json", "tier": "HARDCODED" },
-    { "file": "build/config/titanic_works_audio_policy.json", "tier": "HARDCODED" },
+    {
+      "file": "build/config/audio_source_classes.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/narration_reread_authority.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/titanic_works_audio_policy.json",
+      "tier": "HARDCODED"
+    },
     {
       "file": "build/config/autonomous_recovery.json",
       "tier": "HARDCODED"
@@ -64,7 +76,10 @@
       "file": "build/config/credited_excerpt_policy.json",
       "tier": "HARDCODED"
     },
-    {"file": "build/config/data_source_registry.json", "tier": "HARDCODED"},
+    {
+      "file": "build/config/data_source_registry.json",
+      "tier": "HARDCODED"
+    },
     {
       "file": "build/config/delivery_profiles.json",
       "tier": "HARDCODED"
@@ -269,7 +284,10 @@
       "file": "build/config/channel_profiles.json",
       "tier": "HARDCODED"
     },
-    {"file": "build/config/treatment_fit_policy.json", "tier": "HARDCODED"},
+    {
+      "file": "build/config/treatment_fit_policy.json",
+      "tier": "HARDCODED"
+    },
     {
       "file": "build/config/staleness_reconciliation.json",
       "tier": "HARDCODED"
@@ -337,9 +355,22 @@
       "statement": "P07a allocates only current enumerated candidate and qualified treatment IDs, covers every mandatory signature opportunity, binds aligned word timing and policy-validated P07-P09 editorial route evidence, and pauses only after configured options are capacity exhausted.",
       "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: equal configured P07-P09 editorial model options; shared contract index: StoryboardAllocationV1 and BeatAllocationV1.",
       "enforcement": [
-        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export async function allocateBaseAndSignature"},
-        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export function validateStoryboardAllocation"},
-        {"kind": "test", "file": "build/tools/test_p07_base_allocation.mjs", "symbol": "mandatory signature coverage"}
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_base_allocation.mjs",
+          "symbol": "export async function allocateBaseAndSignature"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_base_allocation.mjs",
+          "symbol": "export function validateStoryboardAllocation"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p07_base_allocation.mjs",
+          "symbol": "mandatory signature coverage",
+          "assertion": "mandatory signature opportunity op-signature is uncovered"
+        }
       ],
       "status": "enforced"
     },
@@ -348,12 +379,30 @@
       "statement": "Only the four exact P07-P09 editorial author tasks may use the configured Opus, Astra, or Sol option group; typed capacity exhaustion may advance in order, and every receipt binds the frozen policy, actual route, run/unit identity, transport, and output hash.",
       "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: W363 equal configured editorial model options.",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/p_editorial_options.mjs","symbol":"validateEditorialModelOptions"},
-        {"kind":"validator","file":"build/tools/lib/p_editorial_options.mjs","symbol":"validateEditorialReceipt"},
-        {"kind":"test","file":"build/tools/test_p_editorial_options.mjs","symbol":"editorial options"},
-        {"kind":"test","file":"build/tools/test_production_model_routes.mjs","symbol":"W363 editorial option group"}
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_editorial_options.mjs",
+          "symbol": "validateEditorialModelOptions"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_editorial_options.mjs",
+          "symbol": "validateEditorialReceipt"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_editorial_options.mjs",
+          "symbol": "editorial options",
+          "assertion": "test(\"editorial options dispatcher progresses only on typed capacity exhaustion, persists identity and reuses completion\",async()=>{"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_production_model_routes.mjs",
+          "symbol": "W363 editorial option group",
+          "assertion": "assert.equal(validateEditorialModelOptions(routeSources[\"build/config/llm_routing.json\"]).ok,true,\"the exact W363 editorial option group is "
+        }
       ],
-      "status":"enforced"
+      "status": "enforced"
     },
     {
       "id": "token-lean-opus",
@@ -368,7 +417,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_architecture_regressions.mjs",
-          "symbol": "--strict-mcp-config"
+          "symbol": "--strict-mcp-config",
+          "assertion": "for(const flag of [\"--tools\",\"--strict-mcp-config\",\"--setting-sources\",\"--system-prompt\"])assert.ok(client.includes(`\"${flag}\"`),`claude_loc"
         }
       ],
       "status": "enforced"
@@ -386,7 +436,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_spoken_text.mjs",
-          "symbol": "validateSpokenText"
+          "symbol": "validateSpokenText",
+          "assertion": "assert(validateSpokenText(`Narration ${notation}.`).length > 0, `${notation} must be rejected in spoken narration`);"
         }
       ],
       "status": "enforced"
@@ -404,7 +455,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "spokenNotationAndUserVoiceCases"
+          "symbol": "spokenNotationAndUserVoiceCases",
+          "assertion": "for (const notation of [\"2026-09-27\", \"12 km\", \"18.5%\", \"£4.25\"]) assert(validateSpokenText(notation).length > 0, `${notation} must fail spo"
         }
       ],
       "status": "enforced"
@@ -422,7 +474,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_codex_image_route.mjs",
-          "symbol": "assertApprovedImageRoute"
+          "symbol": "assertApprovedImageRoute",
+          "assertion": "const root=makeTestTempDir(\"codex-image-\"),file=path.join(root,\"x.png\"),episode=[\"EP\",\"002\"].join(\"\");fs.writeFileSync(file,Buffer.concat([B"
         }
       ],
       "status": "enforced"
@@ -475,7 +528,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "secretRedactionCases"
+          "symbol": "secretRedactionCases",
+          "assertion": "assert.equal(assertNoExternalPublication(\"node.exe\", [\"build/tools/llm_client.mjs\"]), true, \"recorded model-review transmission follows its "
         }
       ],
       "status": "enforced"
@@ -498,7 +552,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "externalPublicationGuardCases"
+          "symbol": "externalPublicationGuardCases",
+          "assertion": "assert.throws(() => assertNoExternalPublication(\"git.exe\", [\"push\", \"origin\", \"HEAD\"]), /git push is not authorized/);"
         }
       ],
       "status": "enforced"
@@ -521,7 +576,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_p_supervisor.mjs",
-          "symbol": "G11c quota interruption and transport classification"
+          "symbol": "G11c quota interruption and transport classification",
+          "assertion": "await test(\"G11c quota interruption and transport classification\", () => {"
         }
       ],
       "status": "enforced"
@@ -539,7 +595,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_treatment_hyperframes_binaries.mjs",
-          "symbol": "--gpu"
+          "symbol": "--gpu",
+          "assertion": "assert.match(chapter, /runHyperFrames\\(chDir,\\s*\\[\"render\"[\\s\\S]*?\"--gpu\"[\\s\\S]*?withHyperframesSpawnOptions\\(/, \"chapter render keeps --gpu"
         }
       ],
       "status": "enforced"
@@ -557,7 +614,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_architecture_regressions.mjs",
-          "symbol": "plan/tools"
+          "symbol": "plan/tools",
+          "assertion": "runEngineOnly(ROOT,\"test_architecture_regressions.mjs director gate target assertion\",()=>assert(GATE_FILES_HARDCODED.includes(\"plan/tools/p"
         }
       ],
       "status": "enforced"
@@ -575,7 +633,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_execution_blueprint.mjs",
-          "symbol": "loadProductionStageRegistry"
+          "symbol": "loadProductionStageRegistry",
+          "assertion": "assert.deepEqual(map.concurrency,{maxActiveJobs:1,maxActiveStagesPerJob:1,maxActiveProviderUnits:1,sideStages:[]});"
         }
       ],
       "status": "enforced"
@@ -593,7 +652,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "independentReviewSourceGuard"
+          "symbol": "independentReviewSourceGuard",
+          "assertion": "assert(review.includes(\"runId === sheet.producerRunId\"), \"media verification refuses producer self-review\");"
         }
       ],
       "status": "enforced"
@@ -611,7 +671,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_architecture_regressions.mjs",
-          "symbol": "No usable candidate batch was committed"
+          "symbol": "No usable candidate batch was committed",
+          "assertion": "assert(/if \\(hardFailures\\)/.test(history)&&/candidate_failure\\.json/.test(history)&&/No usable candidate batch was committed/.test(history)"
         }
       ],
       "status": "enforced"
@@ -629,7 +690,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_architecture_regressions.mjs",
-          "symbol": "SHELL_TRUE_AUDITED"
+          "symbol": "SHELL_TRUE_AUDITED",
+          "assertion": "const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())wa"
         }
       ],
       "status": "enforced"
@@ -647,7 +709,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_build_delegation.mjs",
-          "symbol": "exact user statement"
+          "symbol": "exact user statement",
+          "assertion": "assert.equal(state.userStatement,userStatement,\"authority records preserve the exact user statement without paraphrase\");"
         }
       ],
       "status": "enforced"
@@ -670,12 +733,14 @@
         {
           "kind": "test",
           "file": "build/tools/test_no_local_media_retention.mjs",
-          "symbol": "purgeEpisodeMedia"
+          "symbol": "purgeEpisodeMedia",
+          "assertion": "assert.match(supervisorSource, /purgeEpisodeMedia\\(\\{root: this\\.root, episode: job\\.episode\\}\\)/, \"the normal S30 supervisor close purges e"
         },
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "noLocalMediaLibraryEnforcement"
+          "symbol": "noLocalMediaLibraryEnforcement",
+          "assertion": "assert(rule, \"the no-local-media-library hard rule must be registered\");"
         }
       ],
       "status": "enforced"
@@ -698,7 +763,8 @@
         {
           "kind": "test",
           "file": "engine/tests/metadata_library_rights.test.mjs",
-          "symbol": "assertMetadataLibraryRightsContract"
+          "symbol": "assertMetadataLibraryRightsContract",
+          "assertion": "assert.throws(() => library.findMatches({tags: [\"hoover dam\"], mediaType: \"video\"}), /schema is unsupported/);"
         }
       ],
       "status": "enforced"
@@ -716,7 +782,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -739,7 +806,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_p_supervisor.mjs",
-          "symbol": "AutopilotSupervisor"
+          "symbol": "AutopilotSupervisor",
+          "assertion": "{const r=proofRoot(),dir=path.join(r,\"production/jobs\",\"malformed-release\");fs.mkdirSync(path.join(dir,\".supervisor-lease\"),{recursive:true}"
         }
       ],
       "status": "enforced"
@@ -762,7 +830,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -780,7 +849,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -798,7 +868,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -816,7 +887,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_adaptive_contract.mjs",
-          "symbol": "resolveAdaptiveContract"
+          "symbol": "resolveAdaptiveContract",
+          "assertion": "assert.equal(measured.competitor.used, true);"
         }
       ],
       "status": "enforced"
@@ -834,7 +906,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -857,7 +930,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_sot_phase_a.mjs",
-          "symbol": "validateSotBeat"
+          "symbol": "validateSotBeat",
+          "assertion": "assert.equal(genericBeat.ok, true);"
         }
       ],
       "status": "enforced"
@@ -875,7 +949,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_retention_feedback.mjs",
-          "symbol": "advisory"
+          "symbol": "advisory",
+          "assertion": "assert(learnedReport.suggestions.some(row => row.severity === \"advisory\"));"
         }
       ],
       "status": "enforced"
@@ -893,7 +968,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -911,7 +987,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_treatment_hyperframes_binaries.mjs",
-          "symbol": "--gpu"
+          "symbol": "--gpu",
+          "assertion": "assert.match(chapter, /runHyperFrames\\(chDir,\\s*\\[\"render\"[\\s\\S]*?\"--gpu\"[\\s\\S]*?withHyperframesSpawnOptions\\(/, \"chapter render keeps --gpu"
         }
       ],
       "status": "enforced"
@@ -929,7 +1006,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_render_output_contract.mjs",
-          "symbol": "render_provenance"
+          "symbol": "render_provenance",
+          "assertion": "assert.match(render, /path\\.join\\(chDir,\"render_provenance\\.json\"\\)/, \"renderer provenance must sit beside canonical render.mp4\");"
         }
       ],
       "status": "enforced"
@@ -947,7 +1025,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_zero_touch_delivery.mjs",
-          "symbol": "validateDeliveryInputs"
+          "symbol": "validateDeliveryInputs",
+          "assertion": "fixture(); assert.doesNotThrow(() => validateDeliveryInputs(tmp, ep), \"complete current S28 fixture passes\");"
         }
       ],
       "status": "enforced"
@@ -965,7 +1044,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_p_supervisor.mjs",
-          "symbol": "G11c quota interruption and transport classification"
+          "symbol": "G11c quota interruption and transport classification",
+          "assertion": "await test(\"G11c quota interruption and transport classification\", () => {"
         }
       ],
       "status": "enforced"
@@ -983,7 +1063,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -1006,7 +1087,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_llm_output_budget.mjs",
-          "symbol": "classifyPreDispatchFailure"
+          "symbol": "classifyPreDispatchFailure",
+          "assertion": "assert.equal(classifyPreDispatchFailure(typedFailure({errorClass: \"output-budget-rejected\", completionStatus: \"rejected-before-dispatch\"})),"
         }
       ],
       "status": "enforced"
@@ -1024,7 +1106,14 @@
         {
           "kind": "test",
           "file": "build/tools/test_s15_evidence_repair.mjs",
-          "symbol": "frontier"
+          "symbol": "frontier",
+          "assertion": "assert.equal(plan.kind, \"s15-verifier-selected-winner-repair\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 sufficient first-choice candidates do not widen acquisition without a solver gap",
+          "assertion": "W545 sufficient first-choice candidates do not widen acquisition without a solver gap"
         }
       ],
       "status": "enforced"
@@ -1047,7 +1136,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_codex_image_route.mjs",
-          "symbol": "assertApprovedImageRoute"
+          "symbol": "assertApprovedImageRoute",
+          "assertion": "const root=makeTestTempDir(\"codex-image-\"),file=path.join(root,\"x.png\"),episode=[\"EP\",\"002\"].join(\"\");fs.writeFileSync(file,Buffer.concat([B"
         }
       ],
       "status": "enforced"
@@ -1070,7 +1160,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_zero_touch_delivery.mjs",
-          "symbol": "validateDeliveryInputs"
+          "symbol": "validateDeliveryInputs",
+          "assertion": "fixture(); assert.doesNotThrow(() => validateDeliveryInputs(tmp, ep), \"complete current S28 fixture passes\");"
         }
       ],
       "status": "enforced"
@@ -1088,7 +1179,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_architecture_regressions.mjs",
-          "symbol": "stage_runner.mjs"
+          "symbol": "stage_runner.mjs",
+          "assertion": "assert(/import\\s*\\{[^}]*\\breadJson\\b[^}]*\\}\\s*from\\s*[\"']\\.\\/lib\\/files\\.mjs/.test(read(\"build/tools/stage_runner.mjs\")), \"stage_runner reco"
         }
       ],
       "status": "enforced"
@@ -1106,7 +1198,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1125,7 +1218,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1149,7 +1243,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1173,14 +1268,68 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
     },
-    {"id":"config-governance-audio-source-classes","statement":"build/config/audio_source_classes.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.","source":"build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/audio_source_classes.json: \"schemaVersion\": \"AudioSourceClassRegistryV1\",","enforcement":[{"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},{"kind":"validator","file":"build/tools/lib/audio_source_classes.mjs","symbol":"audio_source_classes.json"},{"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage"}],"status":"enforced","configTier":"HARDCODED"},
-    {"id":"config-policy-titanic-works-audio-policy","statement":"build/config/titanic_works_audio_policy.json is the user-approved titanic-works P09 audio policy; it is byte-bound by the approved profile audioPolicyRef, protected by the HARDCODED tier and its registration is regression-tested.","source":"build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/titanic_works_audio_policy.json: \"schemaVersion\": \"PAudioPolicyV1\",","enforcement":[{"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},{"kind":"validator","file":"build/tools/p00_bind_qualify.mjs","symbol":"bindApprovedAudioPolicy"},{"kind":"validator","file":"build/config/channel_profiles.json","symbol":"build/config/titanic_works_audio_policy.json"},{"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertPolicyConfigIsRegistered"}],"status":"enforced","configTier":"HARDCODED"},
+    {
+      "id": "config-governance-audio-source-classes",
+      "statement": "build/config/audio_source_classes.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/audio_source_classes.json: \"schemaVersion\": \"AudioSourceClassRegistryV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/audio_source_classes.mjs",
+          "symbol": "audio_source_classes.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-titanic-works-audio-policy",
+      "statement": "build/config/titanic_works_audio_policy.json is the user-approved titanic-works P09 audio policy; it is byte-bound by the approved profile audioPolicyRef, protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/titanic_works_audio_policy.json: \"schemaVersion\": \"PAudioPolicyV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p00_bind_qualify.mjs",
+          "symbol": "bindApprovedAudioPolicy"
+        },
+        {
+          "kind": "validator",
+          "file": "build/config/channel_profiles.json",
+          "symbol": "build/config/titanic_works_audio_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
     {
       "id": "config-governance-autonomous-recovery",
       "statement": "build/config/autonomous_recovery.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
@@ -1194,7 +1343,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1213,7 +1363,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1232,7 +1383,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1251,7 +1403,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1275,7 +1428,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1294,7 +1448,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1313,7 +1468,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1337,7 +1493,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1356,7 +1513,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1380,7 +1538,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1404,7 +1563,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1428,7 +1588,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1452,12 +1613,14 @@
         {
           "kind": "test",
           "file": "build/tools/test_stage_timing.mjs",
-          "symbol": "heartbeat storm must not append stage journal history rows"
+          "symbol": "heartbeat storm must not append stage journal history rows",
+          "assertion": "assert.deepEqual(stageEvents.map(row => row.event), [\"started\", \"completed\"], \"heartbeat storm must not append stage journal history rows\");"
         },
         {
           "kind": "test",
           "file": "build/tools/test_p_supervisor.mjs",
-          "symbol": "600 heartbeats leave stage event history unchanged"
+          "symbol": "600 heartbeats leave stage event history unchanged",
+          "assertion": "{const prior=fixture({historyCount:499}),next=advance(prior,600);assert.equal(next.history.length,499,\"600 heartbeats leave stage event hist"
         }
       ],
       "status": "enforced"
@@ -1480,7 +1643,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1504,7 +1668,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1528,7 +1693,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1547,7 +1713,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1566,7 +1733,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1585,7 +1753,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1604,7 +1773,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1628,7 +1798,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1647,7 +1818,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1666,7 +1838,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1677,8 +1850,17 @@
       "statement": "P08 may widen only current affected gaps through enumerated protected-context-preserving query steps; configured editorial options select only listed provider results or qualified residuals, and non-capacity failures defer without fabricating evidence or action.",
       "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: P08 bounded widening and typed editorial option exhaustion.",
       "enforcement": [
-        {"kind": "validator", "file": "build/tools/p08_gap_resolution.mjs", "symbol": "resolveGaps"},
-        {"kind": "test", "file": "build/tools/test_p08_gap_resolution.mjs", "symbol": "P08 bounded gap resolution tests passed"}
+        {
+          "kind": "validator",
+          "file": "build/tools/p08_gap_resolution.mjs",
+          "symbol": "resolveGaps"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p08_gap_resolution.mjs",
+          "symbol": "P08 bounded gap resolution tests passed",
+          "assertion": "const p08Source=fs.readFileSync(\"build/tools/p08_gap_resolution.mjs\",\"utf8\");assert.doesNotMatch(p08Source,/requires a separately reviewed a"
+        }
       ],
       "status": "enforced"
     },
@@ -1700,7 +1882,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1724,7 +1907,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1748,7 +1932,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1767,7 +1952,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1791,7 +1977,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1810,7 +1997,8 @@
         {
           "kind": "test",
           "file": "engine/tests/media_flow_selection.test.mjs",
-          "symbol": "Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current"
+          "symbol": "Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current",
+          "assertion": "test(\"Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current\", () => {"
         }
       ],
       "status": "enforced",
@@ -1844,17 +2032,20 @@
         {
           "kind": "test",
           "file": "build/tools/test_review_scoring.mjs",
-          "symbol": "beat visual roles use configured floors"
+          "symbol": "beat visual roles use configured floors",
+          "assertion": "assert.deepEqual(policy.treatmentLadder, [\"bounded-widening\", \"narrative-broll\", \"still-motion\", \"designed-registry\", \"generated-illustrativ"
         },
         {
           "kind": "test",
           "file": "build/tools/test_terminal_review_recovery.mjs",
-          "symbol": "first successful configured treatment rung"
+          "symbol": "first successful configured treatment rung",
+          "assertion": "assert.equal(illustrativeResidualEligibility({visualRole: \"narrative-broll\", evidenceBearing: false, actionRequirement: {mode: \"required\"}})"
         },
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1873,7 +2064,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1897,7 +2089,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1916,7 +2109,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1935,7 +2129,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1954,7 +2149,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1973,7 +2169,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -1992,7 +2189,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2011,7 +2209,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2030,7 +2229,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2049,7 +2249,14 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_profiles.mjs",
+          "symbol": "W545 providers retain distinct native wire query shapes",
+          "assertion": "W545 providers retain distinct native wire query shapes"
         }
       ],
       "status": "enforced",
@@ -2068,7 +2275,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2087,7 +2295,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2106,7 +2315,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2125,13 +2335,38 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
     },
-    {"id": "config-governance-data-source-registry", "statement": "build/config/data_source_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.", "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/data_source_registry.json: \"schemaVersion\": \"DataSourceRegistryV1\",", "enforcement": [{"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"}, {"kind": "validator", "file": "build/tools/lib/data_source_router.mjs", "symbol": "data_source_registry.json"}, {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertConfigTierCoverage"}], "status": "enforced", "configTier": "HARDCODED"},
+    {
+      "id": "config-governance-data-source-registry",
+      "statement": "build/config/data_source_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/data_source_registry.json: \"schemaVersion\": \"DataSourceRegistryV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/data_source_router.mjs",
+          "symbol": "data_source_registry.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
     {
       "id": "config-policy-retention-policy",
       "statement": "build/config/retention_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
@@ -2150,7 +2385,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2174,7 +2410,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2183,7 +2420,7 @@
     {
       "id": "config-governance-rule-registry",
       "statement": "build/config/rule_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
-      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/rule_registry.json: \"schemaVersion\": 1,",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/rule_registry.json: \"schemaVersion\": 2,",
       "enforcement": [
         {
           "kind": "gate",
@@ -2193,7 +2430,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2212,7 +2450,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2236,7 +2475,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2255,7 +2495,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2274,7 +2515,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2298,7 +2540,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2317,7 +2560,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2341,7 +2585,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2352,24 +2597,51 @@
       "statement": "build/config/provider_qualification_policy.json fixes W287 qualification parity, complete replacement, four-hour original-observation expiry and fixture exclusion.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},
-        {"kind":"validator","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"provider_qualification_policy.json"},
-        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "provider_qualification_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
       ],
-      "status":"enforced",
-      "configTier":"HARDCODED"
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "config-policy-provider-qualification-policy",
       "statement": "Provider qualification policy preserves the complete W287 validation boundary, full-inventory replacement, original-observation expiry (4 h for receipts without identity, 7-day identity-bound ceiling) and fixture exclusion.",
       "source": "build/config/provider_qualification_policy.json: \"maximumAgeSeconds\": 14400,",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"provider_qualification_policy.json"},
-        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertPolicyConfigIsRegistered"},
-        {"kind":"test","file":"build/tools/test_provider_qualification_release.mjs","symbol":"qualification expiry"}
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "provider_qualification_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_qualification_release.mjs",
+          "symbol": "qualification expiry",
+          "assertion": "test(\"qualification expiry is fixed to the original observation and fails closed at the boundary\",()=>{"
+        }
       ],
-      "status":"enforced",
-      "configTier":"HARDCODED"
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "config-governance-supervisor-side-lane",
@@ -2389,7 +2661,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2413,15 +2686,98 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
     },
-    {"id": "config-governance-treatment-fit-policy", "statement": "build/config/treatment_fit_policy.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.", "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",", "enforcement": [{"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"}, {"kind": "validator", "file": "build/tools/lib/treatment_ranking.mjs", "symbol": "treatment_fit_policy.json"}, {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertConfigTierCoverage"}], "status": "enforced", "configTier": "HARDCODED"},
-    {"id": "config-policy-treatment-fit-policy", "statement": "build/config/treatment_fit_policy.json is executable static fit, scoring, novelty, and exploration policy; its consumer is protected by the HARDCODED tier and its registration is regression-tested.", "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",", "enforcement": [{"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"}, {"kind": "validator", "file": "build/tools/lib/treatment_ranking.mjs", "symbol": "treatment_fit_policy.json"}, {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertPolicyConfigIsRegistered"}], "status": "enforced", "configTier": "HARDCODED"},
-    {"id": "adaptive-treatments", "statement": "Every qualified treatment that fits an opportunity's data and context is a candidate derived from capability metadata; candidates are ranked per beat by fit, channel style weights, within- and cross-episode novelty and a seeded exploration share; profiles carry preferences and bans only; a fallback is used only after every ranked option fails and is recorded with its reason.", "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Adaptive treatments (HARD RULE), user 2026-10-08, order W439\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",", "enforcement": [{"kind": "validator", "file": "build/tools/lib/treatment_ranking.mjs", "symbol": "deriveCandidateTreatmentIds"}, {"kind": "gate", "file": "build/tools/lib/p_stage_gates/P07.mjs", "symbol": "rankEpisodeTreatments"}, {"kind": "validator", "file": "build/tools/lib/treatment_fallback.mjs", "symbol": "resolveTreatmentFallbacks"}, {"kind": "test", "file": "build/tools/test_treatment_ranking.mjs", "symbol": "not a fixed list"}, {"kind": "test", "file": "build/tools/test_treatment_fallback.mjs", "symbol": "every ranked treatment failed"}], "status": "enforced"},
+    {
+      "id": "config-governance-treatment-fit-policy",
+      "statement": "build/config/treatment_fit_policy.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_ranking.mjs",
+          "symbol": "treatment_fit_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-treatment-fit-policy",
+      "statement": "build/config/treatment_fit_policy.json is executable static fit, scoring, novelty, and exploration policy; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_ranking.mjs",
+          "symbol": "treatment_fit_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "adaptive-treatments",
+      "statement": "Every qualified treatment that fits an opportunity's data and context is a candidate derived from capability metadata; candidates are ranked per beat by fit, channel style weights, within- and cross-episode novelty and a seeded exploration share; profiles carry preferences and bans only; a fallback is used only after every ranked option fails and is recorded with its reason.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Adaptive treatments (HARD RULE), user 2026-10-08, order W439\nbuild/config/treatment_fit_policy.json: \"schemaVersion\": \"TreatmentFitPolicyV1\",",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_ranking.mjs",
+          "symbol": "deriveCandidateTreatmentIds"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_stage_gates/P07.mjs",
+          "symbol": "rankEpisodeTreatments"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_fallback.mjs",
+          "symbol": "resolveTreatmentFallbacks"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_ranking.mjs",
+          "symbol": "not a fixed list",
+          "assertion": "test(\"map rules derive every fitting qualified map treatment, not a fixed list\",()=>{"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_fallback.mjs",
+          "symbol": "every ranked treatment failed",
+          "assertion": "assert.throws(()=>resolve({treatmentId:\"push-in\",fallbackChain:[{treatmentId:\"parallax-zoom\",candidateId:\"cand-1\"}]},{opportunities:[{opport"
+        }
+      ],
+      "status": "enforced"
+    },
     {
       "id": "config-governance-staleness-reconciliation",
       "statement": "build/config/staleness_reconciliation.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
@@ -2435,7 +2791,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2454,7 +2811,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2473,7 +2831,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2497,7 +2856,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2516,7 +2876,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2540,12 +2901,14 @@
         {
           "kind": "test",
           "file": "build/tools/test_treatment_qa_profiles.mjs",
-          "symbol": "references missing QA profile"
+          "symbol": "references missing QA profile",
+          "assertion": "assert.ok(profile, `${treatment.id} references missing QA profile ${treatment.qaProfile}`);"
         },
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2564,7 +2927,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2583,7 +2947,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2602,7 +2967,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2626,7 +2992,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2645,7 +3012,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2664,7 +3032,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2688,7 +3057,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertPolicyConfigIsRegistered"
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2712,7 +3082,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_audio_timeline.mjs",
-          "symbol": "validateAmbienceBeds"
+          "symbol": "validateAmbienceBeds",
+          "assertion": "const ambienceManifest={schemaVersion:1,episode,roomToneBed:true,beds:[{id:\"room-tone\",roomTone:true,startSec:0,endSec:10,durationSec:8,cros"
         }
       ],
       "status": "enforced"
@@ -2735,7 +3106,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_channel_standards.mjs",
-          "symbol": "evaluateVisualStandards"
+          "symbol": "evaluateVisualStandards",
+          "assertion": "assert.equal(evaluateVisualStandards({standards:broad,storyboard:lockedStoryboard,phase:\"lock\",beatsDoc:canonicalPayoffDoc}).ok,true,\"script"
         }
       ],
       "status": "enforced"
@@ -2758,7 +3130,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_delivery_quality.mjs",
-          "symbol": "validateFinalMediaDiagnostics"
+          "symbol": "validateFinalMediaDiagnostics",
+          "assertion": "assert.equal(validateFinalMediaDiagnostics({profile, probe: probeFor(), blackRuns: [0.1], freezeRuns: [], vfrFraction: 0,"
         }
       ],
       "status": "enforced"
@@ -2781,12 +3154,20 @@
         {
           "kind": "test",
           "file": "build/tools/test_youtube_packaging.mjs",
-          "symbol": "validatePatternBoundTitles"
+          "symbol": "validatePatternBoundTitles",
+          "assertion": "assert.equal(validatePatternBoundTitles(titleVariants, packagingPatterns).length, 5);"
         },
         {
           "kind": "test",
           "file": "build/tools/test_zero_touch_delivery.mjs",
-          "symbol": "validateDeliveryInputs"
+          "symbol": "validateDeliveryInputs",
+          "assertion": "fixture(); assert.doesNotThrow(() => validateDeliveryInputs(tmp, ep), \"complete current S28 fixture passes\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_youtube_packaging.mjs",
+          "symbol": "W545 packaging refuses patterns without current measured research bindings",
+          "assertion": "W545 packaging refuses patterns without current measured research bindings"
         }
       ],
       "status": "enforced"
@@ -2809,7 +3190,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage"
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
@@ -2828,7 +3210,8 @@
         {
           "kind": "test",
           "file": "engine/tests/coverage_entities.test.mjs",
-          "symbol": "validateCoverageEntityProjection"
+          "symbol": "validateCoverageEntityProjection",
+          "assertion": "assert.equal(validateCoverageEntityProjection(projection, allocations).valid, true);"
         }
       ],
       "status": "enforced"
@@ -2861,12 +3244,14 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_batch_identity.test.mjs",
-          "symbol": "legacy-and-pool-identity"
+          "symbol": "legacy-and-pool-identity",
+          "assertion": "test(\"legacy-and-pool-identity preserves the pre-W104A default identities\", () => {"
         },
         {
           "kind": "test",
           "file": "engine/tests/pool_harvest.test.mjs",
-          "symbol": "legacy default preserves captured S12 identity"
+          "symbol": "legacy default preserves captured S12 identity",
+          "assertion": "test(\"legacy default preserves captured S12 identity, artifact bytes, fingerprint, and journal details\", async () => {"
         }
       ],
       "status": "enforced"
@@ -2899,7 +3284,8 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_harvest.test.mjs",
-          "symbol": "entity-first S12 builds a complete, ordered provider/pass matrix"
+          "symbol": "entity-first S12 builds a complete, ordered provider/pass matrix",
+          "assertion": "test(\"entity-first S12 builds a complete, ordered provider/pass matrix with reusable allocation lineage\", async () => {"
         }
       ],
       "status": "enforced"
@@ -2937,7 +3323,8 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_index_shortlist.test.mjs",
-          "symbol": "legacy default preserves captured S13/S14 hashes and journal bytes"
+          "symbol": "legacy default preserves captured S13/S14 hashes and journal bytes",
+          "assertion": "test(\"legacy default preserves captured S13/S14 hashes and journal bytes\", () => {"
         }
       ],
       "status": "enforced"
@@ -2975,7 +3362,8 @@
         {
           "kind": "test",
           "file": "engine/tests/placement_advisory.test.mjs",
-          "symbol": "legacy S13-S15 identities, fingerprints, journal bindings, and artifact bytes match pre-W106 baselines"
+          "symbol": "legacy S13-S15 identities, fingerprints, journal bindings, and artifact bytes match pre-W106 baselines",
+          "assertion": "test(\"legacy S13-S15 identities, fingerprints, journal bindings, and artifact bytes match pre-W106 baselines\", () => {"
         }
       ],
       "status": "enforced"
@@ -3003,7 +3391,8 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_provider_preflight.test.mjs",
-          "symbol": "legacyFlowPreflightIdentity"
+          "symbol": "legacyFlowPreflightIdentity",
+          "assertion": "test(\"legacyFlowPreflightIdentity matches the pre-W104B fixture bytes and hashes\", () => {"
         }
       ],
       "status": "enforced"
@@ -3026,7 +3415,8 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_shadow_telemetry.test.mjs",
-          "symbol": "legacy flow hashes"
+          "symbol": "legacy flow hashes",
+          "assertion": "test(\"legacy flow hashes, journal binding, stage fingerprint, and fixture bytes match the pre-change snapshot\", () => {"
         }
       ],
       "status": "enforced"
@@ -3036,10 +3426,27 @@
       "statement": "The local production board derives every value from files the pipeline already writes, binds 127.0.0.1 only, serves only referenced media files, and never writes files, mutates run state, spawns processes or calls providers or models.",
       "source": "plan/research/EXTERNAL_REPOS_20261009.md: Read-only live production board modelled on Backlot (write our own; AGPL) ... Zero pipeline coupling - derived only from files we already write, so it can never drift. Approvals stay where they are",
       "enforcement": [
-        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "build/tools/board/board_server.mjs"},
-        {"kind": "guard", "file": "build/tools/board/board_server.mjs", "symbol": "READ_ONLY_METHODS"},
-        {"kind": "validator", "file": "build/tools/board/board_state.mjs", "symbol": "resolveMediaFile"},
-        {"kind": "test", "file": "build/tools/test_board.mjs", "symbol": "read-only guarantee"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "build/tools/board/board_server.mjs"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/board/board_server.mjs",
+          "symbol": "READ_ONLY_METHODS"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/board/board_state.mjs",
+          "symbol": "resolveMediaFile"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_board.mjs",
+          "symbol": "read-only guarantee",
+          "assertion": "test(\"read-only guarantee\",testOpts,async t=>{"
+        }
       ],
       "status": "enforced"
     },
@@ -3071,7 +3478,8 @@
         {
           "kind": "test",
           "file": "engine/tests/pool_catalog_adapters.test.mjs",
-          "symbol": "typed unavailable and defer outcomes"
+          "symbol": "typed unavailable and defer outcomes",
+          "assertion": "test(\"typed unavailable and defer outcomes contain no candidates or partial response\", async () => {"
         }
       ],
       "status": "enforced"
@@ -3094,7 +3502,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -3117,7 +3526,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -3140,7 +3550,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         }
       ],
       "status": "enforced"
@@ -3168,12 +3579,20 @@
         {
           "kind": "test",
           "file": "build/tools/test_visual_fill_priority.mjs",
-          "symbol": "plain evidence cards"
+          "symbol": "plain evidence cards",
+          "assertion": "assert.ok(noBandStrategyId, \"fixture selects a registered strategy with no sourcing band to exercise the configured generic fallback\");"
         },
         {
           "kind": "test",
           "file": "engine/tests/test_w07_c_media_planning.mjs",
-          "symbol": "cardCensus"
+          "symbol": "cardCensus",
+          "assertion": "assert.equal(cardCensus.status, \"blocked\", \"S18 rejects a plain card above the per-episode allocation cap\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_visual_fill_priority.mjs",
+          "symbol": "W545 visual fill chooses ${rung} before lower rungs",
+          "assertion": "W545 visual fill chooses ${rung} before lower rungs"
         }
       ],
       "status": "enforced"
@@ -3211,22 +3630,26 @@
         {
           "kind": "test",
           "file": "build/tools/test_clip_credit_binding.mjs",
-          "symbol": "render QA detects lower-left source-credit/callout collisions"
+          "symbol": "render QA detects lower-left source-credit/callout collisions",
+          "assertion": "assert.equal(sourceCreditCollisionErrors([renderedCredit,{id:\"data-callout\",sourceCredit:false,start:3,dur:2,l:190,t:890,w:200,h:60}]).lengt"
         },
         {
           "kind": "test",
           "file": "build/tools/test_clip_credit_binding.mjs",
-          "symbol": "render QA detects lower-left source-credit/callout collisions"
+          "symbol": "render QA detects lower-left source-credit/callout collisions",
+          "assertion": "assert.equal(sourceCreditCollisionErrors([renderedCredit,{id:\"data-callout\",sourceCredit:false,start:3,dur:2,l:190,t:890,w:200,h:60}]).lengt"
         },
         {
           "kind": "test",
           "file": "build/tools/test_clip_credits.mjs",
-          "symbol": "credits.docx is a zipped OOXML document"
+          "symbol": "credits.docx is a zipped OOXML document",
+          "assertion": "assert.equal(credits.docx.subarray(0,2).toString(),\"PK\",\"credits.docx is a zipped OOXML document\");"
         },
         {
           "kind": "test",
           "file": "build/tools/test_clip_use_decision.mjs",
-          "symbol": "source audio is stripped"
+          "symbol": "source audio is stripped",
+          "assertion": "assert.equal(fairUse.decision, \"use-muted\", \"source audio is stripped even when assessment permits the video\");"
         },
         {
           "kind": "gate",
@@ -3236,7 +3659,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_fair_use_fallback.mjs",
-          "symbol": "P10 binds a lower-left CREDIT to every third-party video"
+          "symbol": "P10 binds a lower-left CREDIT to every third-party video",
+          "assertion": "test(\"P10 binds a lower-left CREDIT to every third-party video\",()=>{"
         }
       ],
       "status": "enforced"
@@ -3246,14 +3670,48 @@
       "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
       "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",
       "enforcement": [
-        {"kind": "validator", "file": "build/tools/lib/fair_use_fallback.mjs", "symbol": "buildFairUseAdmission"},
-        {"kind": "validator", "file": "build/tools/lib/rights_licenses.mjs", "symbol": "validateFairUseAdmission"},
-        {"kind": "gate", "file": "build/tools/p06_inventory_gate.mjs", "symbol": "applyFairUseFallbackFilter"},
-        {"kind": "gate", "file": "build/tools/p10_lock_compile.mjs", "symbol": "enforceFairUseCaps"},
-        {"kind": "validator", "file": "build/tools/lib/fair_use_fallback.mjs", "symbol": "validateFairUseExcerptWindow"},
-        {"kind": "gate", "file": "build/tools/p10_lock_compile.mjs", "symbol": "excerptWindowsForGraph"},
-        {"kind": "test", "file": "build/tools/test_fair_use_fallback.mjs", "symbol": "fair-use fallback is denied when an open-licence candidate covers the requirement"},
-        {"kind": "test", "file": "build/tools/test_fair_use_fallback.mjs", "symbol": "excerpt window is chosen by the fixed rule, not at 0"}
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/fair_use_fallback.mjs",
+          "symbol": "buildFairUseAdmission"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/rights_licenses.mjs",
+          "symbol": "validateFairUseAdmission"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/p06_inventory_gate.mjs",
+          "symbol": "applyFairUseFallbackFilter"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/p10_lock_compile.mjs",
+          "symbol": "enforceFairUseCaps"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/fair_use_fallback.mjs",
+          "symbol": "validateFairUseExcerptWindow"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/p10_lock_compile.mjs",
+          "symbol": "excerptWindowsForGraph"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_fair_use_fallback.mjs",
+          "symbol": "fair-use fallback is denied when an open-licence candidate covers the requirement",
+          "assertion": "test(\"fair-use fallback is denied when an open-licence candidate covers the requirement\",()=>{"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_fair_use_fallback.mjs",
+          "symbol": "excerpt window is chosen by the fixed rule, not at 0",
+          "assertion": "test(\"excerpt window is chosen by the fixed rule, not at 0\",()=>{"
+        }
       ],
       "status": "enforced"
     },
@@ -3275,12 +3733,20 @@
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
         },
         {
           "kind": "test",
           "file": "build/tools/test_production_routing.mjs",
-          "symbol": "P00-P13"
+          "symbol": "P00-P13",
+          "assertion": "assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,\"production routing selects only the ordered P00-P13 graph\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_visual_fill_priority.mjs",
+          "symbol": "W545 channel resolver changes the consumer target without a duplicated literal",
+          "assertion": "W545 channel resolver changes the consumer target without a duplicated literal"
         }
       ],
       "status": "enforced"
@@ -3303,7 +3769,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_cloud_render_scheduler.mjs",
-          "symbol": "workspace ceiling refuses dispatch and uses local provider"
+          "symbol": "workspace ceiling refuses dispatch and uses local provider",
+          "assertion": "test(\"workspace ceiling refuses dispatch and uses local provider\", async () => {"
         }
       ],
       "status": "enforced",
@@ -3322,7 +3789,8 @@
         {
           "symbol": "reuseIdentityGuard",
           "file": "build/tools/test_reuse_identity.mjs",
-          "kind": "test"
+          "kind": "test",
+          "assertion": "assert.match(checkpoints, /isWorkUnitKey\\(/, \"W273 checkpoint records use validated shared work-unit keys\");"
         }
       ],
       "status": "enforced",
@@ -3339,9 +3807,22 @@
       "statement": "Every executed reuse unit has one declared cause; overbroad identities, incomplete traces and undeclared branches are visible defects with queued repair work.",
       "source": "plan/orders/W541/W541-ORDER.md: W541 Reuse audit: every re-run must be explained by a declared input change, or it is a hard REUSE_REGRESSION",
       "enforcement": [
-        {"kind": "guard", "file": "build/tools/lib/reuse_audit.mjs", "symbol": "classifyReuseAudit"},
-        {"kind": "guard", "file": "build/tools/lib/ship_wallclock_review.mjs", "symbol": "auditPreshipExecutions"},
-        {"kind": "test", "file": "build/tools/test_reuse_audit.mjs", "symbol": "reuse audit classifies every declared branch"}
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/reuse_audit.mjs",
+          "symbol": "classifyReuseAudit"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/ship_wallclock_review.mjs",
+          "symbol": "auditPreshipExecutions"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_reuse_audit.mjs",
+          "symbol": "reuse audit classifies every declared branch",
+          "assertion": "test(\"reuse audit classifies every declared branch\", () => {"
+        }
       ],
       "status": "enforced"
     },
@@ -3350,9 +3831,22 @@
       "statement": "A channel has exactly one provider-qualification lineage, rooted by one user-approved migration root; later episodes of the channel inherit it without a new approval and a second root for the channel is refused.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Lineage (user 2026-10-09): generation-zero migration root once per channel with a user approval of the exact manifest; later episodes of the same channel inherit it with no new approval.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"resolveQualificationLineageLocation"},
-        {"kind":"gate","file":"build/tools/lib/provider_qualification_migration_root.mjs","symbol":"later episodes inherit it without a new migration root"},
-        {"kind":"test","file":"build/tools/test_provider_qualification_genesis.mjs","symbol":"later episodes inherit the channel lineage without a new migration root"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "resolveQualificationLineageLocation"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_qualification_migration_root.mjs",
+          "symbol": "later episodes inherit it without a new migration root"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_qualification_genesis.mjs",
+          "symbol": "later episodes inherit the channel lineage without a new migration root",
+          "assertion": "test(\"later episodes inherit the channel lineage without a new migration root\", {timeout: 120000}, () => {"
+        }
       ],
       "status": "enforced"
     },
@@ -3361,12 +3855,39 @@
       "statement": "Provider qualification, receipt reuse and preship passes stay valid while their identity is unchanged, up to a 7-day hard ceiling; there is no clock-based re-verification inside an episode, and only a changed identity or a failure re-checks the affected provider or check.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation (user 2026-10-09): validate once, reuse until inputs change or something fails; hard ceiling 7 days.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"VALIDATE_ONCE_CEILING_MS"},
-        {"kind":"gate","file":"build/tools/export_provider_qualification.mjs","symbol":"receiptReuseWindow("},
-        {"kind":"gate","file":"plan/tools/ship_validation_record.mjs","symbol":"checkValidation"},
-        {"kind":"test","file":"build/tools/test_validate_once_lineage.mjs","symbol":"snapshot validation applies the identity-bound ceiling only to fingerprinted rows"},
-        {"kind":"test","file":"plan/tools/test_ship_validate_once.mjs","symbol":"preship pass is reused only while its identity and ceiling hold"},
-        {"kind":"test","file":"build/tools/test_provider_revalidation.mjs","symbol":"exporter reuses identity-current receipts for seven days and refuses changed credentials"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "VALIDATE_ONCE_CEILING_MS"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/export_provider_qualification.mjs",
+          "symbol": "receiptReuseWindow("
+        },
+        {
+          "kind": "gate",
+          "file": "plan/tools/ship_validation_record.mjs",
+          "symbol": "checkValidation"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_validate_once_lineage.mjs",
+          "symbol": "snapshot validation applies the identity-bound ceiling only to fingerprinted rows",
+          "assertion": "test(\"snapshot validation applies the identity-bound ceiling only to fingerprinted rows\", () => {"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_ship_validate_once.mjs",
+          "symbol": "preship pass is reused only while its identity and ceiling hold",
+          "assertion": "test(\"preship pass is reused only while its identity and ceiling hold\", () => {"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_revalidation.mjs",
+          "symbol": "exporter reuses identity-current receipts for seven days and refuses changed credentials",
+          "assertion": "test(\"exporter reuses identity-current receipts for seven days and refuses changed credentials\",()=>{"
+        }
       ],
       "status": "enforced"
     },
@@ -3375,8 +3896,17 @@
       "statement": "Provider credential identity is persisted only as a domain-separated SHA-256 digest of per-key value digests; no credential value or per-key digest is printed or persisted.",
       "source": "AGENTS.md: HARD RULE: Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"providerCredentialFingerprint"},
-        {"kind":"test","file":"build/tools/test_validate_once_lineage.mjs","symbol":"credential fingerprint is a non-reversible digest of every named key"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "providerCredentialFingerprint"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_validate_once_lineage.mjs",
+          "symbol": "credential fingerprint is a non-reversible digest of every named key",
+          "assertion": "test(\"credential fingerprint is a non-reversible digest of every named key\", () => {"
+        }
       ],
       "status": "enforced"
     },
@@ -3385,10 +3915,27 @@
       "statement": "A provider page deferred for a non-essential requirement, or for a requirement another capable source already covered, degrades routing and stays recorded in the query ledger; only an essential requirement without a usable alternative waits or blocks.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Provider availability (user 2026-10-09): a provider that is not essential for the beat/stage being unavailable never blocks; only an essential capability with no capable alternative blocks.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/p_provider_requests.mjs","symbol":"classifyDeferredDiscovery"},
-        {"kind":"gate","file":"build/tools/p04_discovery.mjs","symbol":"resolveDeferredFrontier"},
-        {"kind":"gate","file":"build/tools/lib/p_stage_gates.mjs","symbol":"p04DeferredPageErrors"},
-        {"kind":"test","file":"build/tools/test_p04_provider_degrade.mjs","symbol":"the P04 gate re-derives degradation and refuses unsafe deferrals"}
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_provider_requests.mjs",
+          "symbol": "classifyDeferredDiscovery"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/p04_discovery.mjs",
+          "symbol": "resolveDeferredFrontier"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_stage_gates.mjs",
+          "symbol": "p04DeferredPageErrors"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_provider_degrade.mjs",
+          "symbol": "the P04 gate re-derives degradation and refuses unsafe deferrals",
+          "assertion": "test(\"the P04 gate re-derives degradation and refuses unsafe deferrals\",()=>{"
+        }
       ],
       "status": "enforced"
     },
@@ -3397,9 +3944,22 @@
       "statement": "The ship supervisor probe classifies jobs as claimable, completed, waiting on typed eligibility or idle and reports the qualification lineage state; only idle jobs stop a ship and no operator flag overrides it.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Ship probes (director 2026-10-09, user delegated): the probe recognises a fresh-lineage state as ready; no blanket SHIP_ALLOW_IDLE.",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/supervisor_probe.mjs","symbol":"classifyProbeRow"},
-        {"kind":"guard","file":"plan/tools/ship_release.sh","symbol":"grep -Fq \"would stay idle\"; then"},
-        {"kind":"test","file":"plan/tools/test_ship_validate_once.mjs","symbol":"ship release reuses preship, records passes and has no idle escape"}
+        {
+          "kind": "gate",
+          "file": "build/tools/supervisor_probe.mjs",
+          "symbol": "classifyProbeRow"
+        },
+        {
+          "kind": "guard",
+          "file": "plan/tools/ship_release.sh",
+          "symbol": "grep -Fq \"would stay idle\"; then"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_ship_validate_once.mjs",
+          "symbol": "ship release reuses preship, records passes and has no idle escape",
+          "assertion": "test(\"ship release reuses preship, records passes and has no idle escape\", (t) => {"
+        }
       ],
       "status": "enforced"
     },
@@ -3408,18 +3968,1237 @@
       "statement": "A freeze run beyond the frozen delivery-profile limit is exempt only while every visible render-graph node over the run belongs to a treatment the treatment registry declares intentionally static (staticHold), bound to the P00-frozen registry bytes; exempt runs are recorded in the oracle report and the final-media audit, and an unevaluable mapping exempts nothing.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): P11 black >0.05 s / freeze >1 s limits kept, with treatments declared intentionally static exempt",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/render_oracle.mjs","symbol":"classifyStaticFreezeRun"},
-        {"kind":"guard","file":"build/tools/lib/render_oracle.mjs","symbol":"treatment registry differs from the P00-frozen registry"},
-        {"kind":"guard","file":"build/tools/lib/final_media_audit.mjs","symbol":"exemptFreezeRuns"},
-        {"kind":"test","file":"build/tools/test_render_oracle_static.mjs","symbol":"exempt only when every visible node is declared static and covers the run"}
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/render_oracle.mjs",
+          "symbol": "classifyStaticFreezeRun"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/render_oracle.mjs",
+          "symbol": "treatment registry differs from the P00-frozen registry"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/final_media_audit.mjs",
+          "symbol": "exemptFreezeRuns"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_render_oracle_static.mjs",
+          "symbol": "exempt only when every visible node is declared static and covers the run",
+          "assertion": "test(\"exempt only when every visible node is declared static and covers the run\",{timeout:120000},()=>{"
+        }
       ],
       "status": "enforced"
     },
-    {"id":"config-governance-narration-reread-authority","statement":"build/config/narration_reread_authority.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.","source":"build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_reread_authority.json: \"kind\": \"NarrationRereadAuthorityV1\",","enforcement":[{"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},{"kind":"validator","file":"build/tools/lib/narration_reread.mjs","symbol":"narration_reread_authority.json"},{"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage"}],"status":"enforced","configTier":"HARDCODED"},
-    {"id":"render-freeze-static-exemption-capped","statement":"A freeze longer than the P11 limit is exempt only while every visible node across it is a treatment whose staticHold declaration states a reason and a maxHoldSeconds cap and each node holds still no longer than its cap; anything else fails RENDER_ORACLE_FREEZE.","source":"plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): P11 black >0.05 s / freeze >1 s limits kept, with treatments declared intentionally static exempt; row W451 follow-ups (user statement) (a) and W451C item 7","enforcement":[{"kind":"validator","file":"build/tools/lib/render_oracle.mjs","symbol":"staticHoldDeclarations"},{"kind":"gate","file":"build/tools/lib/render_oracle.mjs","symbol":"capExceeded:true"},{"kind":"test","file":"build/tools/test_render_oracle_static.mjs","symbol":"static hold caps fail an exempt freeze that holds longer than declared"}],"status":"enforced"},
-    {"id":"narration-auto-reread","statement":"When P02 finds narration/script mismatches, it re-reads only the affected script paragraphs through the AI33 route in the channel's locked user-selected voice (engine narration with a matching manifest, or supplied narration under the recorded user authority), loudness-matches each part to the narration, splices it, re-verifies the whole narration with an independent AssemblyAI transcript and the same strict beat diff for at most two attempts per run and two adopted automatic revisions per job, and publishes a verified result as the next job input revision; every other case keeps the block.","source":"plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): narration/script mismatch -> automatic per-paragraph AI33 re-read (user's chosen voice id only), still verified by the independent transcript diff; row W451 follow-ups (user statement) (b)","enforcement":[{"kind":"validator","file":"build/tools/lib/narration_reread.mjs","symbol":"resolveRereadEligibility"},{"kind":"validator","file":"build/tools/lib/narration_reread.mjs","symbol":"loadNarrationRereadAuthority"},{"kind":"guard","file":"build/tools/lib/narration_reread.mjs","symbol":"reread-voice-mismatch"},{"kind":"guard","file":"build/tools/lib/narration_reread.mjs","symbol":"automatic-revision-limit"},{"kind":"guard","file":"build/tools/lib/narration_reread.mjs","symbol":"loudness-match-failed"},{"kind":"guard","file":"build/tools/p02_narration_alignment.mjs","symbol":"rereadMismatchedParagraphs"},{"kind":"test","file":"build/tools/test_narration_reread.mjs","symbol":"bounded attempts then block"},{"kind":"test","file":"build/tools/test_narration_reread.mjs","symbol":"supplied narration re-reads only with the locked voice and recorded authority"},{"kind":"test","file":"build/tools/test_narration_reread.mjs","symbol":"re-read parts are loudness matched to the narration"}],"status":"enforced"},
-    {"id":"p-input-revision-adoption","statement":"The P supervisor adopts a published job input revision before selecting a stage, only through a validated P retained-input binding that changes the narration audio and its transcript (never the script, structure or SOT), invalidates P00 onward so P00 re-freezes a new run, and P01 reuses completed content-addressed chapter checkpoints instead of new model calls.","source":"plan/ONE_SHOT_BUILD/DECISIONS.md row W451 follow-ups (user statement) (d): P pipeline adopts published input revisions (W451C)","enforcement":[{"kind":"gate","file":"build/tools/lib/p_input_revision.mjs","symbol":"inspectPAudioRevisionState"},{"kind":"guard","file":"build/tools/lib/autopilot_supervisor.mjs","symbol":"inspectPAudioRevisionState({root:this.root,jobDir:dir,job,pending})"},{"kind":"guard","file":"build/tools/autopilot.mjs","symbol":"bindPAudioRevision({root,jobDir,job,revision})"},{"kind":"guard","file":"build/tools/lib/p_retained_adapters.mjs","symbol":"findCarriedP01Checkpoint"},{"kind":"test","file":"build/tools/test_p_input_revision.mjs","symbol":"script, structure or SOT changes are refused"},{"kind":"test","file":"build/tools/test_p_input_revision.mjs","symbol":"P supervisor adopts published revisions before selecting a stage"}],"status":"enforced"},
-    {"id":"provider-use-qualification-validate-once","statement":"A provider outside the media qualification inventory (AI33) is used only after an identity-bound use qualification (registry row, contract, channel and process credential fingerprint, subject such as the locked voice) that is reused up to the 7-day ceiling and re-probed only when the identity changes, the ceiling passes or a use fails; the record holds digests only.","source":"plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation (user 2026-10-09): validate once, reuse until inputs change or something fails; hard ceiling 7 days; row W451 follow-ups (user statement) (c) and (d)","enforcement":[{"kind":"gate","file":"build/tools/lib/provider_use_qualification.mjs","symbol":"requireProviderUseQualification"},{"kind":"guard","file":"build/tools/tts_ai33.mjs","symbol":"requireProviderUseQualification({root:ROOT,providerId:\"ai33\""},{"kind":"test","file":"build/tools/test_provider_use_qualification.mjs","symbol":"AI33 use qualification is validated once per identity"}],"status":"enforced"},
-    {"id":"ai33-locked-profile-single-loader","statement":"Every AI33 narration consumer loads the channel's locked user-selected voice through one loader that accepts the recorded legacy selectedBy user field exactly as P00 does and never picks or changes a voice.","source":"AGENTS.md: HARD RULE: AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.","enforcement":[{"kind":"validator","file":"build/tools/lib/narration_profile.mjs","symbol":"loadLockedAi33NarrationProfile"},{"kind":"guard","file":"build/tools/tts_ai33.mjs","symbol":"loadLockedAi33NarrationProfile(ROOT)"},{"kind":"test","file":"build/tools/test_narration_reread.mjs","symbol":"legacy user-selected narration profiles load like P00"}],"status":"enforced"}
-  ]
+    {
+      "id": "config-governance-narration-reread-authority",
+      "statement": "build/config/narration_reread_authority.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_reread_authority.json: \"kind\": \"NarrationRereadAuthorityV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "narration_reread_authority.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "render-freeze-static-exemption-capped",
+      "statement": "A freeze longer than the P11 limit is exempt only while every visible node across it is a treatment whose staticHold declaration states a reason and a maxHoldSeconds cap and each node holds still no longer than its cap; anything else fails RENDER_ORACLE_FREEZE.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): P11 black >0.05 s / freeze >1 s limits kept, with treatments declared intentionally static exempt; row W451 follow-ups (user statement) (a) and W451C item 7",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/render_oracle.mjs",
+          "symbol": "staticHoldDeclarations"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/render_oracle.mjs",
+          "symbol": "capExceeded:true"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_render_oracle_static.mjs",
+          "symbol": "static hold caps fail an exempt freeze that holds longer than declared",
+          "assertion": "test(\"static hold caps fail an exempt freeze that holds longer than declared\",{timeout:120000},()=>{"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "narration-auto-reread",
+      "statement": "When P02 finds narration/script mismatches, it re-reads only the affected script paragraphs through the AI33 route in the channel's locked user-selected voice (engine narration with a matching manifest, or supplied narration under the recorded user authority), loudness-matches each part to the narration, splices it, re-verifies the whole narration with an independent AssemblyAI transcript and the same strict beat diff for at most two attempts per run and two adopted automatic revisions per job, and publishes a verified result as the next job input revision; every other case keeps the block.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): narration/script mismatch -> automatic per-paragraph AI33 re-read (user's chosen voice id only), still verified by the independent transcript diff; row W451 follow-ups (user statement) (b)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "resolveRereadEligibility"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "loadNarrationRereadAuthority"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "reread-voice-mismatch"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "automatic-revision-limit"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/narration_reread.mjs",
+          "symbol": "loudness-match-failed"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/p02_narration_alignment.mjs",
+          "symbol": "rereadMismatchedParagraphs"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_narration_reread.mjs",
+          "symbol": "bounded attempts then block",
+          "assertion": "test(\"bounded attempts then block\", {timeout:120000}, async () => {"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_narration_reread.mjs",
+          "symbol": "supplied narration re-reads only with the locked voice and recorded authority",
+          "assertion": "test(\"supplied narration re-reads only with the locked voice and recorded authority\", {timeout:120000}, () => {"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_narration_reread.mjs",
+          "symbol": "re-read parts are loudness matched to the narration",
+          "assertion": "test(\"re-read parts are loudness matched to the narration\", {timeout:120000}, t => {"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p-input-revision-adoption",
+      "statement": "The P supervisor adopts a published job input revision before selecting a stage, only through a validated P retained-input binding that changes the narration audio and its transcript (never the script, structure or SOT), invalidates P00 onward so P00 re-freezes a new run, and P01 reuses completed content-addressed chapter checkpoints instead of new model calls.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row W451 follow-ups (user statement) (d): P pipeline adopts published input revisions (W451C)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_input_revision.mjs",
+          "symbol": "inspectPAudioRevisionState"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/autopilot_supervisor.mjs",
+          "symbol": "inspectPAudioRevisionState({root:this.root,jobDir:dir,job,pending})"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/autopilot.mjs",
+          "symbol": "bindPAudioRevision({root,jobDir,job,revision})"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p_retained_adapters.mjs",
+          "symbol": "findCarriedP01Checkpoint"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_input_revision.mjs",
+          "symbol": "script, structure or SOT changes are refused",
+          "assertion": "test(\"script, structure or SOT changes are refused\",()=>{const f=fixture();try{const files=[f.audioRel,`videos/${EP}/build/transcript/audio."
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_input_revision.mjs",
+          "symbol": "P supervisor adopts published revisions before selecting a stage",
+          "assertion": "test(\"P supervisor adopts published revisions before selecting a stage\",()=>{const auto=fs.readFileSync(new URL(\"./autopilot.mjs\",import.met"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "provider-use-qualification-validate-once",
+      "statement": "A provider outside the media qualification inventory (AI33) is used only after an identity-bound use qualification (registry row, contract, channel and process credential fingerprint, subject such as the locked voice) that is reused up to the 7-day ceiling and re-probed only when the identity changes, the ceiling passes or a use fails; the record holds digests only.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation (user 2026-10-09): validate once, reuse until inputs change or something fails; hard ceiling 7 days; row W451 follow-ups (user statement) (c) and (d)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_use_qualification.mjs",
+          "symbol": "requireProviderUseQualification"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "requireProviderUseQualification({root:ROOT,providerId:\"ai33\""
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_use_qualification.mjs",
+          "symbol": "AI33 use qualification is validated once per identity",
+          "assertion": "test(\"AI33 use qualification is validated once per identity\",async()=>{"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "ai33-locked-profile-single-loader",
+      "statement": "Every AI33 narration consumer loads the channel's locked user-selected voice through one loader that accepts the recorded legacy selectedBy user field exactly as P00 does and never picks or changes a voice.",
+      "source": "AGENTS.md: HARD RULE: AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/narration_profile.mjs",
+          "symbol": "loadLockedAi33NarrationProfile"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "loadLockedAi33NarrationProfile(ROOT)"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_narration_reread.mjs",
+          "symbol": "legacy user-selected narration profiles load like P00",
+          "assertion": "test(\"legacy user-selected narration profiles load like P00\", {timeout:120000}, () => {"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "no-silent-alternate-path",
+      "statement": "Decision modules take only declared and recorded optional outcomes or typed failures; a new catch returning an unrecorded default fails the guard.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Hardwired behaviour, no silent alternate paths; rules live in code, not memory (W541)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/workflow_resume_cursor.mjs",
+          "symbol": "WORKFLOW_BOUNDARY_INSPECTION_FAILED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_no_silent_alternate_paths.mjs",
+          "symbol": "silentCatchDefaults",
+          "assertion": "has an undeclared catch default at"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-architecture-permission",
+      "statement": "Proxy: lane dispatch requires a bounded Kind and approved tier; architecture merit still needs director judgement.",
+      "source": "plan/orders/W543/W543.report.md: feedback_architecture_permission.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "case \"$kind\" in"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-ask-before-integrating",
+      "statement": "Proxy: model route and network selection are explicit at lane dispatch; provider approval remains a separate authorization decision.",
+      "source": "plan/orders/W543/W543.report.md: feedback_ask_before_integrating.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "model=\"${4:-gpt-6-luna}\""
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-astra-for-decisions",
+      "statement": "Current route proxy: complex lane kinds require Astra or Sol; superseded quota preference is not reinstated.",
+      "source": "plan/orders/W543/W543.report.md: feedback_astra_for_decisions.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "Kind '$kind' is complex work"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-audit-before-proceeding",
+      "statement": "Proxy: a lane order must cite its starting revision and related history before dispatch; this does not prove the audit quality.",
+      "source": "plan/orders/W543/W543.report.md: feedback_audit_before_proceeding.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "START FROM:"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-claude-local-routing",
+      "statement": "Proxy: director guard validates account-independent memory pointers; actual Claude transport remains governed by token-lean-opus.",
+      "source": "plan/orders/W543/W543.report.md: feedback_claude_local_routing.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkMemory"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "memory requires valid registry",
+          "assertion": "memory requires valid registry"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-fast-lane-orders",
+      "statement": "Proxy: dispatch refuses orders without an Acceptance section and historical starting point; it does not time-box work.",
+      "source": "plan/orders/W543/W543.report.md: feedback_fast_lane_orders.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "Acceptance"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-fix-the-class",
+      "statement": "Proxy: director_guard workitems reports unconsumed repair orders older than 24 hours; structural adequacy remains a review decision.",
+      "source": "plan/orders/W543/W543.report.md: feedback_fix_the_class.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-fresh-worktrees",
+      "statement": "Lane dispatch selects a distinct per-order worktree and refuses the main checkout.",
+      "source": "plan/orders/W543/W543.report.md: feedback_fresh_worktrees.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "a lane may not run in the main checkout"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-haiku-cheap-band",
+      "statement": "Proxy: lane.sh limits its selectable lane models; Haiku subagent input size is outside this dispatch guard.",
+      "source": "plan/orders/W543/W543.report.md: feedback_haiku_cheap_band.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "gpt-6-astra|gpt-6.1-sol"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-improve-as-we-go",
+      "statement": "Proxy: stale automatic work items require linked director orders; the quality of improvements requires review.",
+      "source": "plan/orders/W543/W543.report.md: feedback_improve_as_we_go.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-luna-exact-scope",
+      "statement": "Lane dispatch binds the order path and selected worktree; Luna exact write scope is checked by lane_build.sh.",
+      "source": "plan/orders/W543/W543.report.md: feedback_luna_exact_scope.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "order path must be plan/orders"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-never-idle-director",
+      "statement": "Proxy: handoff freshness is checked when lanes are running; independent dispatch choice remains director judgement.",
+      "source": "plan/orders/W543/W543.report.md: feedback_never_idle_director.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkHandoff"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "handoff requires the last",
+          "assertion": "handoff requires the last"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-opus-fast-track-build1",
+      "statement": "Proxy: order evidence and director handoff checks preserve a trace of authority; authority itself is governed separately.",
+      "source": "plan/orders/W543/W543.report.md: feedback_opus_fast_track_build1.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "## Authority"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-premium-mandate",
+      "statement": "Proxy: old review work items without linked orders fail director_guard workitems; premium quality remains editorial judgement.",
+      "source": "plan/orders/W543/W543.report.md: feedback_premium_mandate.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-python-crlf",
+      "statement": "Staged files whose HEAD bytes used LF without CRLF must not acquire CRLF.",
+      "source": "plan/orders/W543/W543.report.md: feedback_python_crlf.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkCrlf"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "crlf rejects staged CRLF",
+          "assertion": "crlf rejects staged CRLF"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-quota-clean-handoff",
+      "statement": "When lanes are running, the latest numbered handoff UPDATE must postdate the latest build or plan/tools commit; quota checking remains manual.",
+      "source": "plan/orders/W543/W543.report.md: feedback_quota_clean_handoff.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkHandoff"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "handoff requires the last",
+          "assertion": "handoff requires the last"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-read-history-before-dispatch",
+      "statement": "Lane dispatch refuses orders missing START FROM, HISTORY, or Acceptance evidence with exit 69; citation presence does not prove reading.",
+      "source": "plan/orders/W543/W543.report.md: feedback_read_history_before_dispatch.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "exit 69"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-replace-not-edit",
+      "statement": "Proxy: unlinked stale work items are surfaced for director review; artifact replacement semantics remain with their own validators.",
+      "source": "plan/orders/W543/W543.report.md: feedback_replace_not_edit.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-verify-watchers",
+      "statement": "The watcher guard reselects the current job, uses watch_p_job classification, and requires the log to surface blocked or failed status.",
+      "source": "plan/orders/W543/W543.report.md: feedback_verify_watchers.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWatch"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "watch reuses selected job",
+          "assertion": "watch reuses selected job"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-effort-medium-high",
+      "statement": "Proxy: lane.sh rejects xhigh/max effort with exit 67; low remains allowed by existing lane policy.",
+      "source": "plan/orders/W543/W543.report.md: feedback_effort_medium_high.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "exit 67"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-luna-no-decisions",
+      "statement": "Luna may take facts or mechanical work and implementation only with an Astra design spec; lane.sh rejects other decision kinds.",
+      "source": "plan/orders/W543/W543.report.md: feedback_luna_no_decisions.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "Luna implementation order needs"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-luna-workers-opus-director",
+      "statement": "Proxy: lane.sh freezes director order text into dispatch and binds worker kind; policy authorship is an authority judgement.",
+      "source": "plan/orders/W543/W543.report.md: feedback_luna_workers_opus_director.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "cat \"$order\""
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-never-recycle-links",
+      "statement": "Proxy: lane worktree identity is confined to a separate checkout; this check does not validate recursive cleanup links.",
+      "source": "plan/orders/W543/W543.report.md: feedback_never_recycle_links.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "a lane may not run in the main checkout"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "lane order evidence guard",
+          "assertion": "lane order evidence guard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-no-rehearsal-when-clear",
+      "statement": "Proxy: stale repair work items require linked orders; the smallest validation set remains a director choice.",
+      "source": "plan/orders/W543/W543.report.md: feedback_no_rehearsal_when_clear.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-opus-unlimited-architect",
+      "statement": "Director handoff retains a numbered current UPDATE after code changes while lanes run; no quota rationing is imposed.",
+      "source": "plan/orders/W543/W543.report.md: feedback_opus_unlimited_architect.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkHandoff"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "handoff requires the last",
+          "assertion": "handoff requires the last"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w546-parallel-and-clean",
+      "statement": "Proxy: old unlinked work items and stale handoffs are surfaced; concurrency and cleanup safety require their own runtime checks.",
+      "source": "plan/orders/W543/W543.report.md: feedback_parallel_and_clean.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_guard.mjs",
+          "symbol": "checkWorkitems"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_guard.mjs",
+          "symbol": "workitems proxy catches",
+          "assertion": "workitems proxy catches"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-adaptive-sourcing",
+      "statement": "Each media requirement queries all relevant capable registered providers and excludes irrelevant sources.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-adaptive-sourcing",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/sourcing_policy.mjs",
+          "symbol": "relevantProviders"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_profiles.mjs",
+          "symbol": "W545 every capable provider receives a native query job",
+          "assertion": "W545 every capable provider receives a native query job"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-final-script-channel-standards",
+      "statement": "Final script validation refuses a changed package without current channel standards approval.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-final-script-channel-standards",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/script_package.mjs",
+          "symbol": "validateScriptPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_script_package.mjs",
+          "symbol": "W545 final script revalidation refuses an edit lacking channel standards approval",
+          "assertion": "W545 final script revalidation refuses an edit lacking channel standards approval"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_script_package.mjs",
+          "symbol": "W545 final script refuses ${status} standards even when an evidence field exists",
+          "assertion": "W545 final script refuses ${status} standards even when an evidence field exists"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_script_package.mjs",
+          "symbol": "W545 final script refuses a claim without bound source evidence",
+          "assertion": "W545 final script refuses a claim without bound source evidence"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-standing-review-scope",
+      "statement": "Standing Gemini review authority admits every media-review purpose (user 2026-09-28 standing approval) and refuses publication, upload or paid spend, which remain hard safety limits needing explicit user naming.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-standing-review-scope",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/build_delegation.mjs",
+          "symbol": "standingMediaReviewAuthority"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 recorded standing review scope refuses publication",
+          "assertion": "W545 recorded standing review scope refuses publication"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 recorded standing review scope refuses unrelated paid spend",
+          "assertion": "W545 recorded standing review scope refuses unrelated paid spend"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-titanic-pool-flow",
+      "statement": "Titanic Works selects pool-first at every episode ordinal while another channel keeps the legacy default and a failed W103 gate blocks pool-first.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-titanic-pool-flow",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/media_flow_identity.mjs",
+          "symbol": "resolveEpisodeMediaFlow"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 Titanic Works pool-first fails closed when W103 gate is missing",
+          "assertion": "W545 Titanic Works pool-first fails closed when W103 gate is missing"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-script-author-route",
+      "statement": "Only the configured creative author route may author a final script; the Sol review route is refused.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-script-author-route",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "isCreativeAuthorRouteAllowed"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 Sol review route cannot author final scripts",
+          "assertion": "W545 Sol review route cannot author final scripts"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-thumbnail-variant-count",
+      "statement": "Delivery packaging requires exactly three distinct thumbnail concepts bound to measured patterns.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-thumbnail-variant-count",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/youtube_packaging.mjs",
+          "symbol": "validatePatternBoundThumbnailConcepts"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_youtube_packaging.mjs",
+          "symbol": "W545 thumbnail package refuses more than three variants",
+          "assertion": "W545 thumbnail package refuses more than three variants"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-review-before-expansion",
+      "statement": "Candidate review expands only for a proven solver binding beat and stops at the bounded frontier.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-review-before-expansion",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/review_frontier.mjs",
+          "symbol": "planExpansion"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 sufficient first-choice candidates do not widen acquisition without a solver gap",
+          "assertion": "W545 sufficient first-choice candidates do not widen acquisition without a solver gap"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-bounded-link-safe-cleanup",
+      "statement": "P13 cleanup accepts only declared run-owned paths and refuses traversals and links before deleting bytes.",
+      "source": "plan/orders/W543/W543.report.md: feedback_never_recycle_links.md proposed enforcement",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/episode_media_retention.mjs",
+          "symbol": "purgeP13RunMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_cleanup.mjs",
+          "symbol": "W545 P13 cleanup refuses a link to bytes outside the run scope",
+          "assertion": "W545 P13 cleanup refuses a link to bytes outside the run scope"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-gemini-review-routing",
+      "statement": "Gemini review selects a model for the task and refuses per-model key RPM overflow while allowing another qualified key.",
+      "source": "plan/orders/W543/W543.report.md: feedback_gemini_review_routing.md proposed enforcement",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/gemini_review_scheduler.mjs",
+          "symbol": "selectGeminiObserverModels"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gemini_admission.mjs",
+          "symbol": "createGeminiAdmission"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 Gemini review refuses a key above its model RPM limit",
+          "assertion": "W545 Gemini review refuses a key above its model RPM limit"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 Gemini review model selection follows the task kind",
+          "assertion": "W545 Gemini review model selection follows the task kind"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-ship-wallclock-review",
+      "statement": "Every ship writes a wall-clock review artifact and records reuse defects.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-ship-wallclock-review",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/ship_wallclock_review.mjs",
+          "symbol": "writeShipWallclockReview"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_ship_wallclock_review.mjs",
+          "symbol": "W545 every ship writes a review artifact with elapsed step evidence",
+          "assertion": "W545 every ship writes a review artifact with elapsed step evidence"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-reuse-only-affected-check",
+      "statement": "A changed test input invalidates the affected check and preserves another unchanged passed check identity.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-reuse-only-affected-check",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/affected_tests.mjs",
+          "symbol": "canonicalTestInputIdentity"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_ship_wallclock_review.mjs",
+          "symbol": "W545 a changed unit invalidates only its own passed check",
+          "assertion": "W545 a changed unit invalidates only its own passed check"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-independent-ready-check-concurrency",
+      "statement": "Independent ready checks retain configured concurrent worker slots.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-independent-ready-check-concurrency",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/affected_tests.mjs",
+          "symbol": "poolLanePlan"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_ship_wallclock_review.mjs",
+          "symbol": "W545 independent ready checks retain three concurrent worker slots",
+          "assertion": "W545 independent ready checks retain three concurrent worker slots"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-sourcing-before-allocation",
+      "statement": "P05, P06, and P07 reject a map that bypasses their required preceding sourcing evidence.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-sourcing-before-allocation",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/execution_map.mjs",
+          "symbol": "validateExecutionMap"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_execution_blueprint.mjs",
+          "symbol": "W545 ${stageId} cannot bypass required preceding source evidence",
+          "assertion": "W545 ${stageId} cannot bypass required preceding source evidence"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-tested-release-adoption",
+      "statement": "Release adoption refuses a mismatched tested engine hash and follows sync then adopt at a safe stage boundary.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-tested-release-adoption",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/pending_adoption.mjs",
+          "symbol": "queuePendingAdoption"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_pending_adoption.mjs",
+          "symbol": "W545 adoption refuses a release tag whose tested engine hash does not match",
+          "assertion": "W545 adoption refuses a release tag whose tested engine hash does not match"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-untested-release-receipt",
+      "statement": "An engine release cannot reuse preship validation without a current identity-bound receipt.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-untested-release-receipt",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/engine_release.mjs",
+          "symbol": "preshipIdentityDigests"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_engine_release_identity_table.mjs",
+          "symbol": "W545 an untested release hash cannot borrow a preship validation receipt",
+          "assertion": "W545 an untested release hash cannot borrow a preship validation receipt"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-thumbnail-codex-route",
+      "statement": "When a thumbnail needs a generated background, the registered Codex image route produces its transient source with approved model provenance.",
+      "source": "plan/orders/W543/W543.report.md: feedback_thumbnails_auto_codex.md proposed enforcement",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/package_thumbnails.mjs",
+          "symbol": "generateThumbnailBackground"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w545_engine_rules.mjs",
+          "symbol": "W545 optional generated thumbnail uses the registered Codex image route",
+          "assertion": "W545 optional generated thumbnail uses the registered Codex image route"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-stage-wallclock-review",
+      "statement": "Every P-stage terminal writes a wall-clock review and an overrun opens an owned speed-up item.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-stage-wallclock-review",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/stage_wallclock_review.mjs",
+          "symbol": "writeStageWallclockReview"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_wallclock_review.mjs",
+          "symbol": "W545 a P-stage timing overrun opens an owned speed-up review item",
+          "assertion": "W545 a P-stage timing overrun opens an owned speed-up review item"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "emitWallclockReview(code,true)"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_wallclock_review.mjs",
+          "symbol": "W545 P-stage closure cannot claim a complete wall-clock review without its current budget",
+          "assertion": "W545 P-stage closure cannot claim a complete wall-clock review without its current budget"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-stage-wallclock-failure-review",
+      "statement": "A failed P stage also persists a wall-clock review artifact for diagnosis.",
+      "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-stage-wallclock-failure-review",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/stage_wallclock_review.mjs",
+          "symbol": "writeStageWallclockReview"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_wallclock_review.mjs",
+          "symbol": "W545 a failed P stage also writes its wall-clock review",
+          "assertion": "W545 a failed P stage also writes its wall-clock review"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-low-yield-provider-retention",
+      "statement": "A low-yield source remains enabled for later channels; a query adapter defect does not authorize disabling the provider.",
+      "source": "plan/orders/W543/memory_snapshot/feedback_fix_providers_not_remove.md",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/config/provider_registry.json",
+          "symbol": "commons-agency"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_profiles.mjs",
+          "symbol": "W545 low-yield removal fixture fails the provider retention assertion",
+          "assertion": "W545 low-yield removal fixture fails the provider retention assertion"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "w545-memory-rule-coverage",
+      "statement": "Every W543 active engine memory rule maps to a registered enforced code point and assertion; director rules have an explicit W546 owner.",
+      "source": "plan/orders/W543/W543.report.md",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/config/rule_registry.json",
+          "symbol": "memoryCoverage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "W545 W543 engine memory rule maps to an enforced assertion",
+          "assertion": "W545 W543 engine memory rule maps to an enforced assertion"
+        }
+      ],
+      "status": "enforced"
+    }
+  ],
+  "memoryCoverage": {
+    "feedback_ship_wallclock_review.md": [
+      "w545-ship-wallclock-review"
+    ],
+    "feedback_stage_wallclock_review.md": [
+      "w545-stage-wallclock-review"
+    ],
+    "feedback_wall_clock_watchdog.md": [
+      "w545-stage-wallclock-review"
+    ],
+    "feedback_adaptive_sourcing.md": [
+      "w545-adaptive-sourcing"
+    ],
+    "feedback_effort_medium_high.md": "W546: lane dispatch effort",
+    "feedback_final_script_standards.md": [
+      "w545-final-script-channel-standards"
+    ],
+    "feedback_fix_providers_not_remove.md": [
+      "w545-low-yield-provider-retention"
+    ],
+    "feedback_gemini_review_routing.md": [
+      "w545-gemini-review-routing"
+    ],
+    "feedback_luna_no_decisions.md": "W546: lane role decisions",
+    "feedback_luna_workers_opus_director.md": "W546: director and lane authority",
+    "feedback_never_recycle_links.md": [
+      "w545-bounded-link-safe-cleanup"
+    ],
+    "feedback_no_false_blockers.md": [
+      "checks-use-resolved-blueprint-expectations"
+    ],
+    "feedback_no_rehearsal_when_clear.md": "W546: director repair workflow",
+    "feedback_opus_main_scripter.md": [
+      "w545-script-author-route"
+    ],
+    "feedback_opus_unlimited_architect.md": "W546: director handoff and quota",
+    "feedback_packaging_proven_winners.md": [
+      "delivery-packaging-binds-measured-winners"
+    ],
+    "feedback_parallel_and_clean.md": [
+      "w545-independent-ready-check-concurrency",
+      "w545-bounded-link-safe-cleanup"
+    ],
+    "feedback_per_provider_query_profiles.md": [
+      "config-governance-provider-query-profiles"
+    ],
+    "feedback_reuse_everywhere.md": [
+      "w545-reuse-only-affected-check"
+    ],
+    "feedback_review_gated_sourcing.md": [
+      "w545-review-before-expansion"
+    ],
+    "feedback_rules_must_be_enforced.md": [
+      "w545-memory-rule-coverage"
+    ],
+    "feedback_ship_release_workflow.md": [
+      "w545-tested-release-adoption",
+      "w545-untested-release-receipt"
+    ],
+    "feedback_sourcing_first_architecture.md": [
+      "w545-sourcing-before-allocation"
+    ],
+    "feedback_thumbnails_auto_codex.md": [
+      "w545-thumbnail-variant-count",
+      "w545-thumbnail-codex-route"
+    ],
+    "feedback_visual_fill_priority.md": [
+      "visual-fill-priority-is-gated-at-census"
+    ],
+    "project_provider_routing_storage.md": [
+      "configured-task-routes-only",
+      "no-local-media-library",
+      "w545-gemini-review-routing",
+      "w545-bounded-link-safe-cleanup"
+    ],
+    "project_standing_approval_20260928.md": [
+      "w545-standing-review-scope"
+    ],
+    "project_video1_pool_first.md": [
+      "w545-titanic-pool-flow"
+    ]
+  }
 }

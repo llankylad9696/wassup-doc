@@ -10,6 +10,7 @@ import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
+import {stageGateContentHash} from "./stage_retry_store.mjs";
 import {sha256File} from "./files.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -76,8 +77,8 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if (typeof runId !== "string" || !runId.trim()) fail("MISSING_FIELD", "runId is required");
   const base = `build/runtime/pipeline/${episode}/runs/${runId}`;
   const load = (name, label) => readJson(safeFile(root, `${base}/${name}`), label);
-  const runConfig = load("run_config.json", "P00 RunConfigV1");
-  const capabilitySnapshot = load("capability_snapshot.json", "P00 CapabilitySnapshotV1");
+  let runConfig = load("run_config.json", "P00 RunConfigV1");
+  let capabilitySnapshot = load("capability_snapshot.json", "P00 CapabilitySnapshotV1");
   const policy = load("policy.json", "P00 PipelinePolicyV1");
   const retainedBoundary = load("retained_boundary.json", "P00 RetainedBoundaryV1");
   const channel = readJson(path.join(root,"build","channel_project.json"),"channel project");
@@ -94,6 +95,14 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
     const artifactFile=safeFile(root,row.path),manifestFile=safeFile(root,row.manifestPath),manifest=readJson(manifestFile,`P00 ${role} manifest`);
     if(`sha256:${sha256(fs.readFileSync(artifactFile))}`!==row.sha256||`sha256:${sha256(fs.readFileSync(manifestFile))}`!==row.manifestHash||!validateArtifactManifest(manifest).ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||canonicalJson(readJson(artifactFile,`P00 ${role}`))!==canonicalJson(value))fail("STALE_CHECKPOINT",`P00 receipt does not bind current ${role}`);
   }
+  const rebind=latestPEngineRebind({root,episode,runId});
+  if(rebind?.action){
+    if(rebind.action==="refreeze")fail("STALE_CHECKPOINT",`explicit P00 refreeze: ${rebind.reason}`);
+    if(rebind.action==="hard-failure")fail(rebind.code||"REBIND_UNVERIFIABLE",`${rebind.component}: ${rebind.reason}`);
+    if(rebind.action!=="rebind"||!isObject(rebind.frozenIdentity)||!isObject(rebind.capabilitySnapshot))fail("REBIND_UNVERIFIABLE","latest engine rebind identity is incomplete");
+    runConfig={...runConfig,...rebind.frozenIdentity,runId,schemaVersion:"RunConfigV1"};
+    capabilitySnapshot=rebind.capabilitySnapshot;
+  }
   const selected = resolveApprovedProfile({root, profileId: channel.profileId});
   if (selected.profile.profileId !== capabilitySnapshot.profileId || selected.profile.profileId !== inputSet.profileId) fail("STALE_CHECKPOINT", "P00 profile selector differs across bound inputs");
   if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 approved profile hash changed");
@@ -101,6 +110,14 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   const inputHashes = runConfig.inputHashes;
   if (!isObject(inputHashes)) fail("SCHEMA_MISMATCH", "RunConfigV1 inputHashes is malformed");
   for (const [relative, expected] of Object.entries(inputHashes)) {
+    if(relative==="build/gate_manifest.json"&&Object.hasOwn(inputHashes,"build/tools/lib/p_stage_gates/P00.mjs")){
+      if(stageGateContentHash(root,"P00")!==expected)fail("STALE_CHECKPOINT","P00 gate content changed");
+      continue;
+    }
+    if(/^build\/tools\/lib\/p_stage_gates\/P(?:0[0-9]|1[0-3])\.mjs$/.test(relative)){
+      if(stageGateContentHash(root,relative.slice(-7,-4))!==expected)fail("STALE_CHECKPOINT",`P00 stage gate content changed: ${relative}`);
+      continue;
+    }
     if (relative === "job-input-descriptor") {
       const jobDir=jobDirectoryForEpisode(root,episode,retainedBoundary.sourceJobId,{requireMatch:true});
       const job=readJson(path.join(jobDir,"job.json"),"P00 job manifest");

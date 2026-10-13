@@ -252,8 +252,10 @@ const stop=signal=>{
 };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
 let settled=false;
-function emitWallclockReview(code){
+let wallclockReviewEmitted=false;
+function emitWallclockReview(code,required=false){
   if(!isPStage)return;
+  if(wallclockReviewEmitted)return;
   const resources=resourceSampler?.stop()||{};
   try{
     const episode=String(runnerEpisode).toUpperCase(),runsRoot=path.join(process.cwd(),"build/runtime/pipeline",episode,"runs");
@@ -265,10 +267,12 @@ function emitWallclockReview(code){
     const ownCpuMs=metrics?.processCpuMs??resources.rootCpuMs??null;
     // A root-only CPU value must not be labelled as process-tree CPU when OS sampling was denied.
     const processCpuMs=ownCpuMs==null||!resources.cpuTreeObserved?null:ownCpuMs+(resources.childCpuMs||0);
-    const status=process.exitCode===0?"completed":code===REVIEW_YIELD_EXIT_CODE?"parked":["DEFERRED","BACKOFF"].includes(resultStatus)||code===75?"deferred":"failed";
+    const status=required||process.exitCode===0?"completed":code===REVIEW_YIELD_EXIT_CODE?"parked":["DEFERRED","BACKOFF"].includes(resultStatus)||code===75?"deferred":"failed";
     const record=writeStageWallclockReview({root:process.cwd(),episode,stage,runId:tracker.runId,status,startedAt:wallclockStartedAt,endedAt:new Date().toISOString(),processCpuMs,peakRssBytes:Math.max(metrics?.peakRssBytes||0,resources.peakRssBytes||0)||null,workUnits:metrics?.workUnits,provider:metrics?.provider,modelCalls:metrics?.modelCalls});
+    wallclockReviewEmitted=true;
     console.log(`STAGE_WALLCLOCK_REVIEW ${stage} ${record.verdict} ${record.wallMs}ms ${record.processCpuMs??"unknown"}ms ${record.profile.summary.topSelf[0]?.location||"unknown"}`);
-  }catch(error){console.error(`STAGE_WALLCLOCK_REVIEW ${stage} unavailable: ${redactSecretText(String(error?.message||error),{env:childEnv})}`);}
+    return record;
+  }catch(error){console.error(`STAGE_WALLCLOCK_REVIEW ${stage} unavailable: ${redactSecretText(String(error?.message||error),{env:childEnv})}`);if(required)throw error;}
 }
 child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; emitWallclockReview(null); });
 child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); try{ const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
@@ -295,6 +299,7 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
         if(receiptHash!==pResult.receiptHash)throw new Error("P stage result receipt hash is stale");
         const verified=await validatePStageReceipt({root,episode,jobId:pJobId,runId:pResult.runId,stageId:stage,receipt,phase:"resume"});
         if(!verified.ok)throw new Error(`P post-stage gate failed: ${verified.errors.join("; ")}`);
+        emitWallclockReview(code,true);
         tracker.complete({evidence:[path.relative(root,receiptFile).replaceAll("\\","/")],summary:`${stage} receipt and gate passed`,details:{pipelineId:pMap.pipelineId,runId:pResult.runId,receiptHash:pResult.receiptHash,gate:receipt.gate}});
         process.exitCode=0;return;
       }

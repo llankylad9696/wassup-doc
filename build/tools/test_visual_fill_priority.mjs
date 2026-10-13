@@ -8,6 +8,7 @@ import {planTreatment} from "./lib/treatment_planner.mjs";
 import {sceneVarietyScore} from "./lib/scene_router.mjs";
 import {semanticPassGraph, assignGlobally, assignPartial} from "./lib/selection_graph.mjs";
 import {youtubeSourceVarietyErrors} from "./lib/youtube_source_variety.mjs";
+import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 
 // The S18 census rule covers plain evidence cards as a capped last resort.
 
@@ -87,6 +88,30 @@ const chosen = chooseVisualFill([
   {treatmentId: "still-motion", mediaType: "image", contentMatchScore: 1},
 ], {history: []});
 assert.equal(chosen.treatmentId, "video", "footage is preferred at the same or better rung");
+const fillLadder = [
+  {treatmentId:"video",mediaType:"video",contentMatchScore:0.1},
+  {treatmentId:"still-motion",mediaType:"image",contentMatchScore:0.9},
+  {treatmentId:"chart",outcome:"designed-selected",contentMatchScore:1},
+  {treatmentId:"generated",outcome:"generated-selected",contentMatchScore:1},
+  {treatmentId:"evidence-card",selectedMediaType:"evidence-card",contentMatchScore:1},
+];
+for (const [index, rung] of ["real-footage","reviewed-still","catalog-treatment","generated-illustration","evidence-card"].entries()) {
+  const selected = chooseVisualFill(fillLadder.slice(index));
+  assert.equal(selected?.fillRung, rung, `W545 visual fill chooses ${rung} before lower rungs`);
+}
+const policyShift = {visualMixTargets:{defaults:{minimumRealVisualShare:0.4,minimumMovingFootageShare:0.2,maximumDesignedShare:0.5,maximumGeneratedShare:0.1}},visualFillPriority:{maxEvidenceCardShare:0.05}};
+assert.equal(resolveVisualMixTargets(policyShift).minimumRealVisualShare,0.4,"W545 check reads the current resolved default visual target");
+policyShift.visualMixTargets.byChannel = {fixture:{minimumRealVisualShare:0.8}};
+assert.equal(resolveVisualMixTargets(policyShift,{channel_id:"fixture"}).minimumRealVisualShare,0.8,"W545 channel resolver changes the consumer target without a duplicated literal");
+const mixedVisuals = rows(Array.from({length:10}, (_, index) => index<6?{selectedMediaType:"video"}:{outcome:"generated-selected"}));
+const relaxed = validateVisualFillPriority({allocations:mixedVisuals,policy:{...policyShift,visualFillPriority:{...policyShift.visualFillPriority,maxConsecutiveHeavy:3}},profile:{channel_id:"other"},sourcingMixBands:genericMix});
+const strict = validateVisualFillPriority({allocations:mixedVisuals,policy:{...policyShift,visualFillPriority:{...policyShift.visualFillPriority,maxConsecutiveHeavy:3}},profile:{channel_id:"fixture"},sourcingMixBands:genericMix});
+assert.equal(relaxed.warnings.some(message => /real footage and reviewed stills/.test(message)),false,
+  "W545 consumer accepts visual mix under the resolved default target");
+assert.equal(strict.targets.minimumRealVisualShare,0.8,
+  "W545 consumer reads the channel resolver target");
+assert.equal(strict.warnings.some(message => /real footage and reviewed stills/.test(message)),true,
+  "W545 consumer changes its verdict when the resolved channel target changes");
 assert.equal(chooseVisualFill([{treatmentId: "chart", outcome: "designed-selected"}], {history: [{treatmentId: "chart"}]}), null,
   "a fill treatment cannot repeat on adjacent beats");
 assert.equal(chooseVisualFill([{treatmentId: "video", mediaType: "video"}], {history: [{treatmentId: "video"}]}).mediaType, "video",

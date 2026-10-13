@@ -96,6 +96,8 @@ function currentAdoptedTree(root, treeHash) {
 function codeIdentityFile(episode, stageId) { return `build/runtime/pipeline/${episode}/code_identity/${stageId}.json`; }
 function receiptFile(episode, stageId) { return `build/runtime/pipeline/${episode}/receipts/${stageId}.json`; }
 function runConfigFile(episode, runId) { return `build/runtime/pipeline/${episode}/runs/${runId}/run_config.json`; }
+function hardFailureFile(episode, runId) { return `build/runtime/pipeline/${episode}/runs/${runId}/rebind_hard_failure.json`; }
+function directorWorkItemFile(episode, runId) { return `build/runtime/pipeline/${episode}/runs/${runId}/rebind_director_work_item.json`; }
 function currentPointerFile(episode) { return `build/runtime/pipeline/${episode}/current.json`; }
 function identityUnsafeReasons(record) {
   if (!record || record.schemaVersion !== "PStageCodeIdentityV1" || !Array.isArray(record.unsafeReasons) ||
@@ -121,6 +123,91 @@ function recordAffected(record, changedPaths) {
 }
 function refreeze(reason, base = null, head = null, changedPaths = []) {
   return {required: true, action: "refreeze", reason, base, head, changedPaths, firstReopened: null, reopenedStages: [], archiveCheckpoints: false};
+}
+const componentRow = (consumingStage, action = "rebind") => Object.freeze({consumingStage, action});
+// Every frozen component has one declared consumer. Unknown components fail closed.
+export const FROZEN_COMPONENT_DECISIONS = Object.freeze({
+  episodeId: componentRow("P00", "refreeze"), channelId: componentRow("P00", "refreeze"),
+  profileHash: componentRow("P00", "refreeze"), policyHash: componentRow("P00", "refreeze"),
+  deliveryProfileHash: componentRow("P00", "refreeze"), reasoningEffort: componentRow("P00", "refreeze"),
+  capabilitySnapshotHash: componentRow("P07"), providerContractHashes: componentRow("P04"),
+  inputHashes: componentRow("P00"),
+});
+const INPUT_ROWS = Object.freeze({
+  "job-input-descriptor": componentRow("P00", "refreeze"),
+  "build/channel_project.json": componentRow("P00", "refreeze"),
+  "build/config/channel_profiles.json": componentRow("P00", "refreeze"),
+  "build/config/delivery_profiles.json": componentRow("P00", "refreeze"),
+  "build/config/llm_routing.json": componentRow("P00", "refreeze"),
+  "build/config/worker_orchestration.json": componentRow("P00", "refreeze"),
+  "production/SUPERVISOR_POLICY.json": componentRow("P00", "refreeze"),
+  "production/EXECUTION_MAP.json": componentRow("P00", "refreeze"),
+  "build/intelligence/channel_profile.json": componentRow("P00", "refreeze"),
+  "build/config/narration_profile.json": componentRow("P00", "refreeze"),
+  "build/config/treatment_registry.json": componentRow("P07"),
+  "build/config/provider_contracts.json": componentRow("P04"),
+  "build/config/provider_registry.json": componentRow("P04"),
+  "build/config/provider_rate_limits.json": componentRow("P04"),
+  "build/config/provider_query_profiles.json": componentRow("P04"),
+  "build/gate_manifest.json": componentRow("P00", "refreeze"),
+  "assets/TH_Converted.mp3": componentRow("P00", "refreeze"),
+  "build/intake/current_input_binding.json": componentRow("P00", "refreeze"),
+});
+export function frozenComponentDecision(component) {
+  if (FROZEN_COMPONENT_DECISIONS[component]) return FROZEN_COMPONENT_DECISIONS[component];
+  if (component === "providerContractHashes.contracts") return componentRow("P04");
+  if (component.startsWith("capabilitySnapshot.treatments." ) || component === "capabilitySnapshot.registryHash") return componentRow("P07");
+  if (component === "capabilitySnapshot.engineCommit") return componentRow(null);
+  if (["capabilitySnapshot.schemaVersion", "capabilitySnapshot.profileId"].includes(component)) return componentRow("P00", "refreeze");
+  if (!component.startsWith("inputHashes.")) return null;
+  const name = component.slice("inputHashes.".length);
+  if (INPUT_ROWS[name]) return INPUT_ROWS[name];
+  if (/^build\/tools\/lib\/p_stage_gates\/P(?:0[0-9]|1[0-3])\.mjs$/.test(name)) {
+    const stage = name.slice(-7,-4); return componentRow(stage, stage === "P00" ? "refreeze" : "rebind");
+  }
+  if (/^production\/reservations\/EP\d{3}\/reservation\.json$|^build\/intake\/EP\d{3}\.json$|^videos\/EP\d{3}\/build\/transcript\/audio\.json$/.test(name)) return componentRow("P00", "refreeze");
+  if (/^scripts\/EP\d{3}\/(?:script\.md|structure\.json|narration\.txt|beats\.json|sources\.json|pronunciations\.json|authoring_manifest\.json|standards_preflight\.json)$/.test(name)) return componentRow("P00", "refreeze");
+  if (/^research\/EP\d{3}\/evidence_(?:queries|research)\.json$|^research\/episodes\/EP\d{3}\/(?:claims|sources)\.json$|^research\/channels\/[^/]+\/channel_standards\.json$/.test(name)) return componentRow("P00", "refreeze");
+  if (/^build\/config\/[a-z0-9_-]+_audio_policy\.json$/.test(name)) return componentRow("P00", "refreeze");
+  return null;
+}
+const rebindFailure = (code, component, reason, base = null, head = null, changedPaths = []) =>
+  ({required:true, action:"hard-failure", code, component, reason, base, head, changedPaths, differingComponents:[{component, reason, tableRow:null}], firstReopened:null, reopenedStages:[], archiveCheckpoints:false});
+const diffFields = (before, after, prefix = "") => [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].sort(lexical)
+  .filter(key => stable(Object.hasOwn(before || {}, key) ? before[key] : null) !== stable(Object.hasOwn(after || {}, key) ? after[key] : null)).map(key => `${prefix}${key}`);
+function decisionFromDifferences(frozen, now, frozenCapability, nowCapability) {
+  const differences = [];
+  for (const component of diffFields(frozen, now)) {
+    if (component === "capabilitySnapshotHash") continue; // Compared entry by entry below; engineCommit alone is attribution.
+    if (component === "inputHashes" || component === "providerContractHashes") {
+      for (const nested of diffFields(frozen[component], now[component], `${component}.`)) differences.push(nested);
+    } else differences.push(component);
+  }
+  const oldCapability = {...frozenCapability}, newCapability = {...nowCapability};
+  delete oldCapability.engineCommit; delete newCapability.engineCommit;
+  for (const component of diffFields(oldCapability, newCapability, "capabilitySnapshot.")) {
+    if (component === "capabilitySnapshot.treatments") {
+      const oldEntries = Object.fromEntries((oldCapability.treatments || []).map(row => [row.id, row]));
+      const newEntries = Object.fromEntries((newCapability.treatments || []).map(row => [row.id, row]));
+      differences.push(...diffFields(oldEntries, newEntries, "capabilitySnapshot.treatments."));
+    } else differences.push(component);
+  }
+  return differences.map(component => ({component, tableRow: frozenComponentDecision(component)}));
+}
+function stageGateHashesFromManifest(manifest, {root, commit, git}) {
+  if (!manifest?.files || typeof manifest.files !== "object" || Array.isArray(manifest.files)) throw new Error("gate manifest files are malformed");
+  return Object.fromEntries(CHECKPOINT_STAGES.map(stage => {
+    const gate = `build/tools/lib/p_stage_gates/${stage}.mjs`;
+    const entries = Object.entries(manifest.files).filter(([name]) => normalizeRelative(name) === gate);
+    if (entries.length > 1) throw new Error(`duplicate frozen gate entry: ${gate}`);
+    if (entries.length) {
+      const value = entries[0][1];
+      if (typeof value !== "string" || !/^[0-9a-f]{64}$/i.test(value)) throw new Error(`malformed frozen gate entry: ${gate}`);
+      return [gate, `sha256:${value.toLowerCase()}`];
+    }
+    // Before P gates were pinned, the committed gate file itself was the content source.
+    return [gate, shaBytes(Buffer.from(String(git(root, ["show", `${commit}:${gate}`]))))];
+  }));
 }
 function receiptIsCurrent(root, episode, stageId, runId) {
   try {
@@ -244,36 +331,62 @@ export function recordPStageCodeIdentity({root, episode, stageId, traceDir, laun
 
 export function planPEngineRebind({root, episode, job, assessCurrency = assessP00Currency, freezeNow = buildP00FreezeIdentity, git = runGit, treeHash = computeEngineTreeHash} = {}) {
   let assessment;
+  let pointerState;
+  try { pointerState = lstatContained(root, currentPointerFile(episode)); }
+  catch (error) { return rebindFailure("REBIND_UNVERIFIABLE", "currentPointer", String(error?.message || error)); }
+  if (!pointerState.exists) return {required: false}; // No bound P run yet.
   try { assessment = assessCurrency({root, episode, runId: readJson(root, currentPointerFile(episode)).runId}); }
-  catch { return {required: false}; }
-  if (assessment?.code !== "ENGINE_REBIND_REQUIRED") return {required: false};
+  catch (error) { return rebindFailure("REBIND_UNVERIFIABLE", "currentPointer", String(error?.message || error)); }
+  if (assessment?.ok) return {required: false};
   let base = null, head = null, changedPaths = [];
   try {
     const pointer = readJson(root, currentPointerFile(episode)), runId = pointer?.runId;
-    if (typeof runId !== "string" || !runId) return refreeze("current P run identity is unavailable");
+    if (typeof runId !== "string" || !runId) return rebindFailure("REBIND_UNVERIFIABLE", "runId", "current P run identity is unavailable");
     const runConfig = readJson(root, runConfigFile(episode, runId));
     lstatContained(root, `build/runtime/pipeline/${episode}/runs/${runId}/engine_rebinds.jsonl`);
     const latest = latestPEngineRebind({root, episode, runId});
+    if (lstatContained(root, `build/runtime/pipeline/${episode}/runs/${runId}/engine_rebinds.jsonl`).exists && !latest && fs.readFileSync(rebindLedgerFile(root, episode, runId), "utf8").trim())
+      return rebindFailure("REBIND_UNVERIFIABLE", "engineRebindLedger", "engine rebind ledger is malformed");
     base = latest || {engineCommit: runConfig.engineCommit, adoptedEngineTreeHash: runConfig.adoptedEngineTreeHash};
     head = String(git(root, ["rev-parse", "HEAD"])).trim();
-    if (!/^[0-9a-f]{40}$/i.test(head) || !/^[0-9a-f]{40}$/i.test(String(base.engineCommit || "")) || !/^[0-9a-f]{64}$/i.test(String(base.adoptedEngineTreeHash || ""))) return refreeze("frozen engine base is unverifiable", base, head);
+    if (latest?.action === "hard-failure" && latest.engineCommit === head)
+      return {...rebindFailure(latest.code || "REBIND_UNVERIFIABLE", latest.component || "rebindEvidence", latest.reason || "prior hard failure remains current", base, head), differingComponents:latest.differingComponents || []};
+    if (!/^[0-9a-f]{40}$/i.test(head) || !/^[0-9a-f]{40}$/i.test(String(base.engineCommit || "")) || !/^[0-9a-f]{64}$/i.test(String(base.adoptedEngineTreeHash || ""))) return rebindFailure("REBIND_UNVERIFIABLE", "engineBase", "frozen engine base is unverifiable", base, head);
     const adopted = currentAdoptedTree(root, treeHash);
-    if (!/^[0-9a-f]{64}$/i.test(String(adopted || "")) || treeHash(root, "HEAD").hash !== adopted || treeHash(root, base.engineCommit).hash !== base.adoptedEngineTreeHash) return refreeze("adopted engine tree or frozen base cannot be verified", base, head);
+    if (!/^[0-9a-f]{64}$/i.test(String(adopted || "")) || treeHash(root, "HEAD").hash !== adopted || treeHash(root, base.engineCommit).hash !== base.adoptedEngineTreeHash) return rebindFailure("REBIND_UNVERIFIABLE", "engineBase", "adopted engine tree or frozen base cannot be verified", base, head);
     const rawDiff = String(git(root, ["diff", "--name-only", "-z", `${base.engineCommit}..${head}`]));
     changedPaths = [...new Set(rawDiff.split("\0").filter(Boolean).map(normalizeRelative).filter(relative => isEngineOwnedPath(relative, root)))].sort(lexical);
     let now;
     try { now = freezeNow({root, episode, job}); }
-    catch { return refreeze("current P00 freeze cannot be verified", base, head, changedPaths); }
+    catch (error) { return rebindFailure("REBIND_UNVERIFIABLE", "currentFreeze", String(error?.message || error), base, head, changedPaths); }
     const frozenCapabilityRow = readJson(root, receiptFile(episode, "P00")).outputs?.find(row => row.role === "capability-snapshot");
-    if (!frozenCapabilityRow?.path) return refreeze("frozen P00 capability snapshot is unavailable", base, head, changedPaths);
-    const frozenCapability = readJson(root, frozenCapabilityRow.path);
+    if (!frozenCapabilityRow?.path) return rebindFailure("REBIND_UNVERIFIABLE", "capabilitySnapshot", "frozen P00 capability snapshot is unavailable", base, head, changedPaths);
+    const frozenCapability = latest?.action === "rebind" ? latest.capabilitySnapshot : readJson(root, frozenCapabilityRow.path);
     const nowIdentity = {...now.identity};
     delete nowIdentity.engineCommit; delete nowIdentity.adoptedEngineTreeHash;
-    const frozenIdentity = {...runConfig};
+    const frozenIdentity = {...(latest?.action === "rebind" ? latest.frozenIdentity : runConfig)};
     for (const key of ["schemaVersion", "runId", "engineCommit", "adoptedEngineTreeHash"]) delete frozenIdentity[key];
-    if (stable(nowIdentity) !== stable(frozenIdentity)) return refreeze("current P00 freeze identity differs from the frozen run", base, head, changedPaths);
-    const comparableCapability = {...now.capabilitySnapshot, engineCommit: frozenCapability.engineCommit};
-    if (stable(comparableCapability) !== stable(frozenCapability)) return refreeze("current capability snapshot differs from the frozen run", base, head, changedPaths);
+    if (Object.hasOwn(frozenIdentity.inputHashes || {}, "build/gate_manifest.json") && !Object.hasOwn(frozenIdentity.inputHashes || {}, "build/tools/lib/p_stage_gates/P00.mjs")) {
+      const oldManifest = JSON.parse(String(git(root, ["show", `${runConfig.engineCommit}:build/gate_manifest.json`])));
+      frozenIdentity.inputHashes = {...frozenIdentity.inputHashes};
+      Object.assign(frozenIdentity.inputHashes, stageGateHashesFromManifest(oldManifest, {root, commit:runConfig.engineCommit, git}));
+      frozenIdentity.inputHashes["build/gate_manifest.json"] = frozenIdentity.inputHashes["build/tools/lib/p_stage_gates/P00.mjs"];
+    }
+    if (Object.hasOwn(nowIdentity.inputHashes || {}, "build/config/provider_query_profiles.json") && !Object.hasOwn(frozenIdentity.inputHashes || {}, "build/config/provider_query_profiles.json")) {
+      frozenIdentity.inputHashes = {...frozenIdentity.inputHashes};
+      try { frozenIdentity.inputHashes["build/config/provider_query_profiles.json"] = shaBytes(Buffer.from(String(git(root,["show",`${runConfig.engineCommit}:build/config/provider_query_profiles.json`])))); }
+      catch { /* A newly introduced profile is a P04 input change. */ }
+    }
+    const differences = decisionFromDifferences(frozenIdentity, nowIdentity, frozenCapability, now.capabilitySnapshot);
+    if (head === base.engineCommit && adopted === base.adoptedEngineTreeHash && differences.length === 0 && changedPaths.length === 0)
+      return rebindFailure("REBIND_UNVERIFIABLE", "P00Currency", `P00 is stale without a declared frozen or engine change: ${assessment?.code || "unknown"}`, base, head, changedPaths);
+    const undeclared = differences.find(row => !row.tableRow);
+    if (undeclared) return {...rebindFailure("REBIND_UNDECLARED_COMPONENT", undeclared.component, "frozen component has no decision table row", base, head, changedPaths), differingComponents:differences};
+    const refreezeRow = differences.find(row => row.tableRow.action === "refreeze");
+    if (refreezeRow) return {...refreeze(`frozen ${refreezeRow.component} changed: P00 consumes it`, base, head, changedPaths), differingComponents:differences, decisionRow:refreezeRow.component};
+    const firstFrozenStage = differences.map(row => row.tableRow.consumingStage).filter(Boolean).sort(lexical)[0] || null;
+    const semanticPaths = new Set(differences.filter(row => row.component.startsWith("inputHashes.")).map(row => row.component.slice("inputHashes.".length)));
+    const codeChangedPaths = changedPaths.filter(relative => relative !== "build/gate_manifest.json" && !semanticPaths.has(relative));
     const completed = new Map();
     for (const stageId of STAGES) {
       const current = receiptIsCurrent(root, episode, stageId, runId);
@@ -284,15 +397,17 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
       const current = completed.get(stageId);
       if (!current) continue;
       const record = safeIdentityRecord(root, episode, stageId);
-      if (!validIdentityForReceipt(record, runId, current.hash) || recordAffected(record, changedPaths)) { firstCompletedAffected = stageId; break; }
+      if (!validIdentityForReceipt(record, runId, current.hash) || recordAffected(record, codeChangedPaths)) { firstCompletedAffected = stageId; break; }
     }
     const firstNotCompleted = STAGES.find(stageId => !completed.has(stageId)) || null;
     let inProgressAffected = false;
     if (firstNotCompleted) {
       const record = safeIdentityRecord(root, episode, firstNotCompleted);
-      inProgressAffected = !record || record.runId !== runId || identityUnsafeReasons(record).length > 0 || recordAffected(record, changedPaths);
+      const pendingUnits = workUnitsForStages(root, runId, [firstNotCompleted]).rows;
+      inProgressAffected = Boolean(record || Object.keys(pendingUnits).length) &&
+        (!record || record.runId !== runId || identityUnsafeReasons(record).length > 0 || recordAffected(record, codeChangedPaths));
     }
-    const firstReopened = firstCompletedAffected || (inProgressAffected ? firstNotCompleted : null);
+    const firstReopened = [firstFrozenStage, firstCompletedAffected, inProgressAffected ? firstNotCompleted : null].filter(Boolean).sort(lexical)[0] || null;
     const eligibleStages = firstReopened ? STAGES.slice(STAGES.indexOf(firstReopened)) : [];
     const {rows} = workUnitsForStages(root, runId, eligibleStages);
     const reopenedStages = eligibleStages.filter(stageId => lstatContained(root, receiptFile(episode, stageId)).exists || Object.keys(rows).some(key => key.startsWith(`${runId}:${stageId}:`)));
@@ -300,9 +415,10 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
       required: true, action: "rebind",
       reason: `rebind eligible: ${changedPaths.length} engine paths changed; ${firstReopened ? `reopen from ${firstReopened}` : "no P stage needs reopening"}`,
       base, head, changedPaths, firstReopened, reopenedStages, archiveCheckpoints: firstReopened !== null,
+      differingComponents:differences, decisionRow:differences[0]?.component || "engineCodeReadSet", frozenIdentity:now.identity, capabilitySnapshot:now.capabilitySnapshot,
     };
-  } catch {
-    return refreeze("engine rebind evidence is incomplete", base, head, changedPaths);
+  } catch (error) {
+    return rebindFailure("REBIND_UNVERIFIABLE", "rebindEvidence", String(error?.message || error), base, head, changedPaths);
   }
 }
 
@@ -400,7 +516,29 @@ function archiveStageState({rootPath, episode, runId, archive, reopenedStages, f
 }
 
 export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind({root, episode, job})} = {}) {
-  if (!plan?.required || plan.action !== "rebind") return plan;
+  if (!plan?.required) return plan;
+  console.log(`REBIND_DECISION ${JSON.stringify({action:plan.action,reason:plan.reason,code:plan.code||null,component:plan.component||null,decisionRow:plan.decisionRow||null,differingComponents:plan.differingComponents||[],firstReopened:plan.firstReopened||null})}`);
+  if (plan.action !== "rebind") {
+    try {
+      const pointer=readJson(root,currentPointerFile(episode)),runId=pointer?.runId;
+      if(runId){
+        if(plan.action==="hard-failure"){
+          const at=new Date().toISOString(),workItemPath=directorWorkItemFile(episode,runId);
+          atomicJson(root,hardFailureFile(episode,runId),{schemaVersion:"PEngineRebindHardFailureV1",code:plan.code,component:plan.component,reason:plan.reason,head:plan.head,differingComponents:plan.differingComponents,directorWorkItemPath:workItemPath,at});
+          atomicJson(root,workItemPath,{schemaVersion:"PEngineRebindDirectorWorkItemV1",status:"queued",episodeId:episode,runId,code:plan.code,component:plan.component,reason:plan.reason,head:plan.head,differingComponents:plan.differingComponents,at});
+        }
+        const previous=latestPEngineRebind({root,episode,runId});
+        if(previous?.action===plan.action&&previous?.reason===plan.reason&&previous?.engineCommit===plan.head)return plan;
+        const config=readJson(root,runConfigFile(episode,runId));
+        appendPEngineRebind({root,episode,runId,row:{action:plan.action,reason:plan.reason,code:plan.code||null,component:plan.component||null,
+          decisionRow:plan.decisionRow||null,differingComponents:plan.differingComponents||[],firstReopened:null,reopenedStages:[],
+          fromEngineCommit:plan.base?.engineCommit||config.engineCommit,fromAdoptedEngineTreeHash:plan.base?.adoptedEngineTreeHash||config.adoptedEngineTreeHash,
+          engineCommit:/^[0-9a-f]{40}$/.test(String(plan.head||""))?plan.head:config.engineCommit,
+          adoptedEngineTreeHash:(()=>{try{const hash=currentAdoptedTree(root,computeEngineTreeHash);return /^[0-9a-f]{64}$/.test(String(hash))?hash:config.adoptedEngineTreeHash;}catch{return config.adoptedEngineTreeHash;}})(),at:new Date().toISOString()}});
+      }
+    }catch(error){console.error(`REBIND_DECISION_LEDGER_ERROR ${String(error?.message||error)}`);}
+    return plan;
+  }
   const rootPath = path.resolve(root), pointer = readJson(rootPath, currentPointerFile(episode)), runId = pointer?.runId;
   if (typeof runId !== "string" || !runId) throw new Error("current P run identity is unavailable");
   validateCurrentJob(rootPath, episode, job);
@@ -415,6 +553,8 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
     engineCommit: plan.head, adoptedEngineTreeHash: currentAdoptedTree(rootPath, computeEngineTreeHash),
     changedPathCount: plan.changedPaths.length, changedPathsSha256: sha256Hex(canonicalizeForHash(plan.changedPaths)),
     firstReopened: plan.firstReopened, reopenedStages: plan.reopenedStages, archivedCheckpoints, archive, at: new Date().toISOString(),
+    action:plan.action, reason:plan.reason, decisionRow:plan.decisionRow, differingComponents:plan.differingComponents,
+    frozenIdentity:plan.frozenIdentity, capabilitySnapshot:plan.capabilitySnapshot,
   }});
   return {...plan, applied: true, row};
 }

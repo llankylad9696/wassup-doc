@@ -25,7 +25,9 @@ export function installedDependencySfxLibrary(root = ROOT) {
   const base = path.join(root, "node_modules", "hyperframes", "dist", "skills", "media-use", "audio", "assets", "sfx");
   const manifestFile = path.join(root, ".agents", "skills", "media-use", "audio", "assets", "sfx", "manifest.json");
   if (!fs.existsSync(base) || !fs.existsSync(manifestFile)) return { source: "installed-dependency", status: "absent", cues: [] };
-  let manifest; try { manifest = read(manifestFile, "installed SFX manifest"); } catch { return { source: "installed-dependency", status: "invalid-manifest", cues: [] }; }
+  let manifest; try { manifest = read(manifestFile, "installed SFX manifest"); } catch { // W541-declared: DECISIONS row Audio/P09; optional installed kit miss names invalid-manifest.
+    return { source: "installed-dependency", status: "invalid-manifest", cues: [] };
+  }
   const cues = [];
   for (const [name, row] of Object.entries(manifest || {})) {
     const file = path.join(base, String(row.file || ""));
@@ -105,7 +107,11 @@ function transcriptFrom(root, input, explicit, episode) {
   return loadNarrationTimingSource({root, episodeId: episode});
 }
 
-function optionalJson(file) { try { return read(file, path.basename(file)); } catch { return null; } }
+function optionalJson(file) { // W541-declared: DECISIONS row Audio/P09; absent optional context is a recorded input event.
+  if (!fs.existsSync(file)) return null;
+  try { return read(file, path.basename(file)); }
+  catch (cause) { const error = new Error(`optional SFX context is malformed: ${file}: ${cause?.message || cause}`); error.code = "SFX_OPTIONAL_CONTEXT_INVALID"; throw error; }
+}
 
 export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, storyboard = null, transcript = null, look = null, library = null, outFile = path.join(root, "build", "sfx_autoplace_plan.json"), sfxEnabled = undefined, options = {} } = {}) {
   const input = typeof renderInput === "string" ? read(inside(renderInput), "render input") : (renderInput && typeof renderInput === "object" ? renderInput : (storyboard && typeof storyboard === "object" ? storyboard : {}));
@@ -113,8 +119,13 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
   const resolvedEpisode = text(episode || input.episode).toUpperCase();
   if (!/^EP\d{3}$/.test(resolvedEpisode)) throw new Error("SFX autoplace requires a resolved EP### episode");
   const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
-  const profile = fs.existsSync(profileFile) ? read(profileFile, "channel profile") : {};
-  const resolvedLook = look || (() => { try { return resolveLookProfile(root, profile); } catch { return { sfxPalette: [] }; } })();
+  // W541 and DECISIONS Audio/P09: an unreadable or missing profile cannot silently disable cues.
+  if (!look && !fs.existsSync(profileFile)) { const error = new Error(`SFX channel profile is missing: ${profileFile}`); error.code = "SFX_CHANNEL_PROFILE_MISSING"; throw error; }
+  let profile = null;
+  if (!look) { try { profile = read(profileFile, "channel profile"); } catch (cause) { const error = new Error(`SFX channel profile cannot be read: ${cause?.message || cause}`); error.code = "SFX_CHANNEL_PROFILE_INVALID"; throw error; } }
+  let resolvedLook;
+  try { resolvedLook = look || resolveLookProfile(root, profile); }
+  catch (cause) { const error = new Error(`SFX look profile cannot be resolved: ${cause?.message || cause}`); error.code = "SFX_LOOK_PROFILE_INVALID"; throw error; }
   const sfxDisabled = sfxEnabled === false || resolvedLook.sfxEnabled === false || (Array.isArray(resolvedLook.sfxPalette) && resolvedLook.sfxPalette.length === 0);
   const libraryDoc = library || (sfxDisabled ? { cues: [], review: { reviewedCueNames: [] } } : read(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "owned SFX library"));
   const verifiedLibrary = verifiedApprovedLibrary(root, libraryDoc);
@@ -140,6 +151,7 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
   });
   plan.schemaVersion = 1;
   plan.source = { renderInput: input.renderInputFile || null, storyboardLock: input.storyboardLockFile || null, library: "production/OWNED_SFX_LIBRARY.json", sectionSoundPolicy: "build/config/section_sound_policy.json", audioEventPolicy: "build/config/audio_event_policy.json", sotMixDirective: "beat.mixDirective.narrationGap (leadInMs/leadOutMs)" };
+  plan.optionalInputEvents = ["build/music_plan.json", "build/config/section_sound_policy.json", "build/config/audio_event_policy.json"].filter(relative => !fs.existsSync(path.join(root, relative))).map(relative => ({event:"optional-audio-context-absent", path:relative, reason:"file-not-present"})); // W541-declared: DECISIONS row Audio/P09.
   plan.libraryBindings = plan.cues.map(cue => ({ name: cue.name, libraryCueName: cue.libraryCueName, file: cue.file, fileSha256: cue.fileSha256 }));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const temp = `${outFile}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); renameWithRetry(temp, outFile, {removeSourceOnFailure: true});

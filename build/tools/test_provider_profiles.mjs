@@ -5,6 +5,18 @@ import {providerQueryJobs, relevantProviders} from "./lib/sourcing_policy.mjs";
 
 const config = JSON.parse(fs.readFileSync("build/config/provider_capabilities.json", "utf8"));
 const registry = JSON.parse(fs.readFileSync("build/config/provider_registry.json", "utf8"));
+// A zero-yield run must keep these source adapters available for later channels.
+// Removing or disabling one is a policy change, not a sourcing optimization.
+const retainedAfterLowYield = ["commons-agency", "dpla", "nasa", "polyhaven"];
+function assertLowYieldProvidersRetained(value) {
+  for (const id of retainedAfterLowYield) assert.equal(value.providers.find(row => row.id === id)?.enabled, true,
+    `W545 low-yield provider ${id} cannot be disabled without an authorized policy change`);
+}
+assertLowYieldProvidersRetained(registry);
+const disabledForLowYield = structuredClone(registry);
+disabledForLowYield.providers.find(row => row.id === "dpla").enabled = false;
+assert.throws(() => assertLowYieldProvidersRetained(disabledForLowYield), /cannot be disabled/,
+  "W545 low-yield removal fixture fails the provider retention assertion");
 const profiles = config.mediaProviders.profiles;
 const NON_MEDIA_TIERS = new Set(["generated-last", "deprecated", "fixture", "authoring"]);
 const mediaProviders = registry.providers.filter(provider => provider.enabled && !NON_MEDIA_TIERS.has(provider.tier));
@@ -35,6 +47,12 @@ assert.ok(archival.length, "historical item must retain a fitting archive route"
 const stock = relevantProviders({visualRole:"narrative-broll",mediaType:"video",visualIntent:"water in a present day reservoir",queryContext:{era:"present day"}}, registry).map(provider => provider.id);
 assert.ok(stock.length, "modern generic item must have at least one fitting route");
 assert.ok(!stock.includes("nara"), "NARA unexpectedly enters modern generic work");
+const modernItem = {visualRole:"narrative-broll",mediaType:"video",visualIntent:"water in a present day reservoir",queryContext:{era:"present day"}};
+const capableStock = relevantProviders(modernItem, registry).filter(provider => ["pexels", "pixabay"].includes(provider.id));
+assert.equal(capableStock.length, 2, "W545 adaptive sourcing keeps both capable stock video providers");
+for (const provider of capableStock) assert(providerQueryJobs(provider, modernItem, [{pass:1,role:"literal-subject",queries:["water reservoir"]}]).length > 0,
+  "W545 every capable provider receives a native query job");
+assert(!relevantProviders(modernItem, registry).some(provider => provider.id === "nara"), "W545 irrelevant archive route stays excluded");
 assert.equal(providerTierRankFor("pexels",{mediaType:"video",visualIntent:"water in a present day reservoir",queryContext:{era:"present day"}}),1);
 assert.equal(providerTierRankFor("wikimedia",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),2);
 assert.equal(providerTierRankFor("openverse",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),2);
@@ -42,6 +60,8 @@ assert.equal(providerTierRankFor("openverse",{mediaType:"image",entityName:"Eiff
 const example = providerQueryJobs(registry.providers.find(provider => provider.id === "pixabay"), {visualRole:"narrative-broll",mediaType:"video",visualIntent:"water in reservoir today",queryContext:{category:"nature"}}, [{pass:1,role:"literal-subject",queries:["water reservoir"]}]);
 assert.equal(example[0].nativeQuery.endpoint, "/api/videos/");
 assert.equal(example[0].nativeQuery.params.category, "nature");
+const pexelsJob = providerQueryJobs(registry.providers.find(provider => provider.id === "pexels"), modernItem, [{pass:1,role:"literal-subject",queries:["water reservoir"]}])[0];
+assert.notDeepEqual(pexelsJob.nativeQuery, example[0].nativeQuery, "W545 providers retain distinct native wire query shapes");
 
 const successes = JSON.parse(fs.readFileSync("build/tools/fixtures/provider-probes/W213.json", "utf8").replace(/^\uFEFF/, "")).results;
 for (const result of successes) {

@@ -23,7 +23,8 @@ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {execFileSync} from "node:child_process";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {readEngineGateMode} from "./engine_gate.mjs";
-import {openStageRetryStore,stageInputIdentity,stageRouteHealthHash,computePStageInputIdentity,reuseOrCreateWorkUnit} from "./stage_retry_store.mjs";
+import {openStageRetryStore,stageInputIdentity,stageRouteHealthHash,computePStageInputIdentity,reuseOrCreateWorkUnit,stageGateContentHash} from "./stage_retry_store.mjs";
+import {latestPEngineRebind,rebindLedgerFile} from "./p_engine_rebind_ledger.mjs";
 import {writePreRunStageResult} from "./p_pre_run_result.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./p_luna_routes.mjs";
 import {buildPipelinePolicy} from "./p_pipeline_policy.mjs";
@@ -53,6 +54,18 @@ export function validatePStageResult(value){const errors=validateSchema(value,sc
 function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
 function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
 export function buildP00FreezeIdentity({root,episode,job}={}) {
+    // A typed undeclared/unverifiable rebind decision must never become a fresh P00 run.
+    const pointerFile=contained(root,`build/runtime/pipeline/${episode}/current.json`);
+    if(fs.existsSync(pointerFile)){
+      let pointer;try{pointer=json(pointerFile);}catch(error){throw Object.assign(new Error(`REBIND_UNVERIFIABLE: current pointer is malformed: ${error.message}`),{code:"REBIND_UNVERIFIABLE",action:"BLOCK_RUN",retryable:false});}
+      if(typeof pointer?.runId!=="string"||!pointer.runId)throw Object.assign(new Error("REBIND_UNVERIFIABLE: current run identity is unavailable"),{code:"REBIND_UNVERIFIABLE",action:"BLOCK_RUN",retryable:false});
+      const decision=latestPEngineRebind({root,episode,runId:pointer.runId});
+      const markerFile=contained(root,`build/runtime/pipeline/${episode}/runs/${pointer.runId}/rebind_hard_failure.json`);
+      let marker=null;if(fs.existsSync(markerFile)){try{marker=json(markerFile);}catch{throw Object.assign(new Error("REBIND_UNVERIFIABLE: hard failure marker is malformed"),{code:"REBIND_UNVERIFIABLE",action:"BLOCK_RUN",retryable:false});}}
+      const currentHead=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();
+      if(marker&&marker.head===currentHead||decision?.action==="hard-failure"&&decision.engineCommit===currentHead){const blocked=marker||decision;
+        throw Object.assign(new Error(`${blocked.code}: ${blocked.component}: ${blocked.reason}`),{code:blocked.code,action:"BLOCK_RUN",retryable:false});}
+    }
     const channel=json(contained(root,"build/channel_project.json")), profileId=String(channel.profileId||channel.channelProfileId||"").trim();if(!profileId)throw new Error("channel project must explicitly select profileId");
     const selected=resolveApprovedProfile({root,profileId}),profile=selected.profile;
     let engineCommit="";try{engineCommit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{throw new Error("current engine commit could not be resolved");}
@@ -60,8 +73,9 @@ export function buildP00FreezeIdentity({root,episode,job}={}) {
     {const fitErrors=essentialRuleFitErrors({profile,catalog:buildTreatmentFitCatalog({root,capabilitySnapshot})});if(fitErrors.length)throw new Error(fitErrors[0]);}
     const delivery=loadDeliveryProfile(root,channel.deliveryProfileId||null);
     const authoring=scriptAuthoringPaths({root,episode}),inputHashes={};const addHash=(name,file)=>{if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw new Error(`required P00 input is missing: ${name}`);inputHashes[name]=hashFile(file);};
-    const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));{/* P12 packaging reads channel standards only through these P00-frozen hashes. */const intelligence=contained(root,"build/intelligence/channel_profile.json");if(fs.existsSync(intelligence)){addHash("build/intelligence/channel_profile.json",intelligence);const channelProfile=JSON.parse(fs.readFileSync(intelligence,"utf8")),standardsFile=channelProfile?.channel_id||channelProfile?.channel_standards_file||channelProfile?.channelStandardsFile?resolveChannelStandardsPath(root,channelProfile):null;if(standardsFile&&fs.existsSync(standardsFile))addHash(path.relative(root,standardsFile).replaceAll("\\","/"),standardsFile);}}addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));addHash("build/gate_manifest.json",contained(root,"build/gate_manifest.json"));
+    const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));{/* P12 packaging reads channel standards only through these P00-frozen hashes. */const intelligence=contained(root,"build/intelligence/channel_profile.json");if(fs.existsSync(intelligence)){addHash("build/intelligence/channel_profile.json",intelligence);const channelProfile=JSON.parse(fs.readFileSync(intelligence,"utf8")),standardsFile=channelProfile?.channel_id||channelProfile?.channel_standards_file||channelProfile?.channelStandardsFile?resolveChannelStandardsPath(root,channelProfile):null;if(standardsFile&&fs.existsSync(standardsFile))addHash(path.relative(root,standardsFile).replaceAll("\\","/"),standardsFile);}}addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));for(let number=0;number<=13;number++){const stage=`P${String(number).padStart(2,"0")}`;inputHashes[`build/tools/lib/p_stage_gates/${stage}.mjs`]=stageGateContentHash(root,stage);}inputHashes["build/gate_manifest.json"]=inputHashes["build/tools/lib/p_stage_gates/P00.mjs"];
     for(const rel of authoring.inputs){/* P02 produces narration_alignment.v1.json: freezing a prior run's copy made every later run's P02 find P00 stale (2026-10-11). */if(path.basename(rel)==="narration_alignment.v1.json")continue;addHash(rel,contained(root,rel));}for(const rel of ["assets/TH_Converted.mp3",`videos/${episode}/build/transcript/audio.json`,"build/config/narration_profile.json",`build/intake/${episode}.json`,`build/intake/current_input_binding.json`,...(["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`))])addHash(rel,contained(root,rel));
+    addHash("build/config/provider_query_profiles.json",contained(root,"build/config/provider_query_profiles.json"));
     const editorialRouting=json(contained(root,"build/config/llm_routing.json"));
     const audioPolicyRef=profile.audioPolicyRef;
     if(audioPolicyRef){const file=contained(root,audioPolicyRef.path);if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw Object.assign(new Error("approved audio policy file is unavailable"),{code:"MISSING_FIELD"});inputHashes[audioPolicyRef.path]=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;}
@@ -287,6 +301,24 @@ export function pStageReuseIdentity({root=process.cwd(),receipt,previousReceipt=
   try{const components=pReuseComponents({root,receipt,previousReceipt}),componentDigests=reuseComponentDigests(components);return {complete:true,components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests),errors:[]};}
   catch(error){return {complete:false,components:{},componentDigests:{},identitySha256:reuseIdentitySha256({incomplete:crypto.createHash("sha256").update(String(receipt?.stageId||"unknown")).digest("hex")}),errors:[String(error.message||error)]};}
 }
+// A kept receipt may retain an earlier run input set after a signed rebind. Its
+// gate and P00 currency still validate the current effective inputs separately.
+function keptRebindInputSet({root,episode,runId,stageId,receiptInputs,currentInputs}){
+  if(!receiptInputs||typeof receiptInputs!=="object"||Array.isArray(receiptInputs)||!currentInputs||typeof currentInputs!=="object"||Array.isArray(currentInputs))return null;
+  if(canonicalizeForHash(receiptInputs)===canonicalizeForHash(currentInputs))return currentInputs;
+  const latest=latestPEngineRebind({root,episode,runId});
+  if(!latest||!["rebind",undefined].includes(latest.action))return null;
+  try{
+    const original=json(contained(root,`build/runtime/pipeline/${episode}/runs/${runId}/run_config.json`)).inputHashes;
+    const rows=fs.readFileSync(rebindLedgerFile(root,episode,runId),"utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
+    const candidates=[original,...rows.map(row=>row.frozenIdentity?.inputHashes||null)];
+    for(let index=0;index<candidates.length;index++){
+      if(!candidates[index]||canonicalizeForHash(candidates[index])!==canonicalizeForHash(receiptInputs))continue;
+      if(rows.slice(index).every(row=>["rebind",undefined].includes(row.action)&&(!row.firstReopened||stageId<row.firstReopened)))return receiptInputs;
+    }
+  }catch{}
+  return null;
+}
 export function recordPStageReuseBoundary({root=process.cwd(),receipt,previousReceipt=null,outcome=null}={}) {
   const identity=pStageReuseIdentity({root,receipt,previousReceipt}),ledgerPath=pReuseLedgerPath(root,receipt.episodeId),step="p-stage-receipt",unitId=receipt.stageId;
   const rows=readReuseLedger({ledgerPath}),prior=[...rows].reverse().find(row=>row.step===step&&row.unitId===unitId);
@@ -353,7 +385,9 @@ export async function tryReusePStageReceipt({context,validateReceipt=validatePSt
   // The existing ledger identity binds the output content, upstream content,
   // implementation/read-set code, frozen inputs, config, and policy. Substitute
   // the current frozen input set so a stale receipt cannot supply its own truth.
-  const currentReceipt={...receipt,inputHashes:context.runConfig.inputHashes};
+  const keptInputs=keptRebindInputSet({root:context.root,episode:context.episode,runId:context.runId,stageId,receiptInputs:receipt.inputHashes,currentInputs:context.runConfig.inputHashes});
+  if(!keptInputs)return reject("frozen-input-changed");
+  const currentReceipt={...receipt,inputHashes:keptInputs};
   const identity=pStageReuseIdentity({root:context.root,receipt:currentReceipt,previousReceipt});
   if(!identity.complete)return reject("identity-incomplete",identity);
   if(identity.identitySha256!==prior.identitySha256){
@@ -484,7 +518,7 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
   if(!handler) errors.push(`no current gate handler for ${stageId}`);
   else if(gateOutputs.length===(receipt?.outputs||[]).length){
     let context;try{context=buildPGateContext({root,episode,jobId,runId,stageId,stageRunId:receipt.stageRunId,receipt,phase,outputs:gateOutputs});}catch(error){errors.push(String(error.message||error));}
-    if(context&&JSON.stringify(receipt?.inputHashes)!==JSON.stringify(context.inputHashes))errors.push("receipt frozen input hashes differ from the current P00 RunConfigV1");
+    if(context&&!keptRebindInputSet({root,episode,runId,stageId,receiptInputs:receipt?.inputHashes,currentInputs:context.inputHashes}))errors.push("receipt frozen input hashes differ from the current P00 RunConfigV1");
     const runConfig=gateOutputs.find(row=>row.role==="run-config")?.payload,capability=gateOutputs.find(row=>row.role==="capability-snapshot")?.payload;
     if(context&&runConfig&&stageId==="P00")context.runConfig=runConfig;if(context&&capability&&stageId==="P00")context.capabilitySnapshot=capability;
     if(!context)return {ok:false,errors,phase};

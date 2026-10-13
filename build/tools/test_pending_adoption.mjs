@@ -35,6 +35,9 @@ function fixture() {
 
 test("ship queues the released tag and newer ships supersede older pending work", () => {
   const f = fixture();
+  assert.throws(()=>queuePendingAdoption({root:f.root,engineRoot:f.engineRoot,releaseTag:tag,engineTreeHash:"0".repeat(64),
+    shipId:"unvalidated",shipStartedAt:1,slug:"fixture",episode:["EP","123"].join(""),lookupChannel:()=>({root:f.root})}),/malformed/,
+    "W545 adoption refuses a release tag whose tested engine hash does not match");
   f.queue("ship-1", 100);
   f.queue("ship-2", 200);
   f.queue("ship-1", 100);

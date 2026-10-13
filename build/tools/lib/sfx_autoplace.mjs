@@ -16,6 +16,7 @@ import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, deriveSemanticCues
 export const DEFAULT_SFX_POLICY = Object.freeze({
   minGapSec: 0.6,
   maxPerMinute: 5,
+  highEnergyMaxPerMinute: 8,
   minTransientGapSec: 0.4,
   narrationStressSec: 0.15,
   narrationShiftSec: 0.12,
@@ -349,13 +350,18 @@ function generatedRow(cue, beat, query, duckDb) {
 /** Build a validator-compatible deterministic S20 plan from beat-relative cues. */
 export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, sectionEmotionPlan = null, sectionSoundPolicy = null, audioEventPolicy = null, adaptiveContract = null, ...options } = {}) {
   const rows = Array.isArray(beats) ? beats : [];
-  const resolvedLibrary = library || ownedLibrary || (() => { try { return readJson(path.join(root, "production", "OWNED_SFX_LIBRARY.json")); } catch { return null; } })();
+  // W541 and DECISIONS Audio/P09: unavailable owned-library evidence is a typed input failure.
+  let resolvedLibrary = library || ownedLibrary;
+  if (!resolvedLibrary) { try { resolvedLibrary = readJson(path.join(root, "production", "OWNED_SFX_LIBRARY.json")); } catch (cause) { const error = new Error(`owned SFX library cannot be read: ${cause?.message || cause}`); error.code = "SFX_OWNED_LIBRARY_INVALID"; throw error; } }
   const soundPolicy = sectionSoundPolicy || {}, eventPolicy = audioEventPolicy || {}, ceilings = eventPolicy.ceilings || {}, quietRules = soundPolicy.sfxRules || {};
   const sfxEnabled = options.sfxEnabled !== false && look?.sfxEnabled !== false && !(Array.isArray(look?.sfxPalette) && look.sfxPalette.length === 0);
-  const highEnergyMax = Number(ceilings.totalEventsPerMinuteHighEnergyMax ?? 8);
+  // W541 and DECISIONS Audio/P09: numerical decision limits come from declared policy or caller options.
+  const highEnergySource = ceilings.totalEventsPerMinuteHighEnergyMax !== undefined ? "audio-event-policy" : options.maxPerMinute !== undefined ? "caller-policy" : "DEFAULT_SFX_POLICY";
+  const highEnergyMax = Number(ceilings.totalEventsPerMinuteHighEnergyMax ?? options.maxPerMinute ?? DEFAULT_SFX_POLICY.highEnergyMaxPerMinute);
+  if (!Number.isFinite(highEnergyMax) || highEnergyMax < 0) { const error = new Error("SFX high-energy event ceiling is missing or malformed"); error.code = "SFX_EVENT_CEILING_INVALID"; throw error; }
   const configuredMax = Math.min(maxPerMinuteFrom(look, { ...options, maxPerMinute: options.maxPerMinute ?? highEnergyMax }), highEnergyMax);
   const densityOptions = { ...options, maxPerMinute: configuredMax };
-  if (!sfxEnabled) return { schemaVersion: 3, episode: text(episode).toUpperCase(), durationSec: round(durationOf(rows, durationSec)), policy: { minGapSec: Number(options.minGapSec ?? DEFAULT_SFX_POLICY.minGapSec), maxPerMinute: maxPerMinuteFrom(look, densityOptions), narrationStressSec: Number(options.narrationStressSec ?? DEFAULT_SFX_POLICY.narrationStressSec), narrationShiftSec: Number(options.narrationShiftSec ?? DEFAULT_SFX_POLICY.narrationShiftSec) }, cues: [], dropped: [], disabled: true };
+  if (!sfxEnabled) return { schemaVersion: 3, episode: text(episode).toUpperCase(), durationSec: round(durationOf(rows, durationSec)), policy: { minGapSec: Number(options.minGapSec ?? DEFAULT_SFX_POLICY.minGapSec), maxPerMinute: maxPerMinuteFrom(look, densityOptions), highEnergySource, narrationStressSec: Number(options.narrationStressSec ?? DEFAULT_SFX_POLICY.narrationStressSec), narrationShiftSec: Number(options.narrationShiftSec ?? DEFAULT_SFX_POLICY.narrationShiftSec) }, cues: [], dropped: [], disabled: true };
   const total = durationOf(rows, durationSec), policy = { ...DEFAULT_SFX_POLICY, ...options }, intervals = intervalsFor(readTranscript(transcript || narration, root, episode), policy), candidates = [];
   const contract = adaptiveContract || loadPersistedAdaptiveContract(root);
   const sectionRows = Array.isArray(sectionEmotionPlan) ? sectionEmotionPlan : sectionEmotionPlan?.sections || [];
@@ -451,7 +457,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     schemaVersion: 3,
     episode: text(episode).toUpperCase(),
     durationSec: round(total),
-    policy: { minGapSec: Number(policy.minGapSec), maxPerMinute, maxImpactsPerMinute: Number(ceilings.impactsPerMinuteMax ?? 1), maxRisersPerFiveMinutes: Number(ceilings.risersPerFiveMinutesMax ?? 2), sameCueMinimumSeparationSec: Number(ceilings.sameCueMinimumSeparationSec ?? 12), underNarrationGainDb: contract ? -Math.max(...Object.values(contract.values.sections).map(section => Number(section.audio.voDominanceMarginDb))) : policyDuckDb, narrationStressSec: Number(policy.narrationStressSec), narrationShiftSec: Number(policy.narrationShiftSec), quietArousalMax: Number(quietRules.quietArousalMax ?? eventPolicy.editorialCues?.quietArousalThreshold ?? 3), adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries },
+    policy: { minGapSec: Number(policy.minGapSec), maxPerMinute, highEnergySource, maxImpactsPerMinute: Number(ceilings.impactsPerMinuteMax ?? 1), maxRisersPerFiveMinutes: Number(ceilings.risersPerFiveMinutesMax ?? 2), sameCueMinimumSeparationSec: Number(ceilings.sameCueMinimumSeparationSec ?? 12), underNarrationGainDb: contract ? -Math.max(...Object.values(contract.values.sections).map(section => Number(section.audio.voDominanceMarginDb))) : policyDuckDb, narrationStressSec: Number(policy.narrationStressSec), narrationShiftSec: Number(policy.narrationShiftSec), quietArousalMax: Number(quietRules.quietArousalMax ?? eventPolicy.editorialCues?.quietArousalThreshold ?? 3), adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries },
     cues,
     sotMixBoundaries,
     ...(dropped.length ? { dropped } : {}),

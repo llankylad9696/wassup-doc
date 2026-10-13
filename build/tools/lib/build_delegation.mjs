@@ -276,6 +276,9 @@ export function standingMediaReviewAuthority(root = process.cwd(), {purpose, pro
   try { config = JSON.parse(fs.readFileSync(path.join(root, STANDING_USER_AUTHORIZATIONS_FILE), "utf8")); } catch { return null; }
   const normalizedPurpose = String(purpose || "").trim().toLowerCase();
   const normalizedProvider = String(provider || "").trim().toLowerCase();
+  // Standing approval (2026-09-28) covers every media-review purpose, but hard safety limits still need the user's explicit
+  // naming: a wildcard grant never turns review transmission into publication, upload or paid spend.
+  if (/(?:^|[-_ ])(?:publish|publication|upload|post|paid|spend|purchase|billing)(?:$|[-_ ])/.test(normalizedPurpose)) return null;
   if (!normalizedPurpose || !normalizedProvider || providerIsDeprecated(root, normalizedProvider)) return null;
   for (const grant of config?.mediaReviewTransmission || []) {
     if (grant?.enabled !== true || grant.authorizedBy !== "user") continue;

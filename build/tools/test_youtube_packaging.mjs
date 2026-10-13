@@ -89,6 +89,12 @@ assert.throws(() => validatePatternBoundTitles(titleVariants.map((row, index) =>
 const thumbnailVariants = packagingPatterns.patterns.map((pattern, index) => ({ variantId: `v${index + 1}`, concept: pattern.thumbnailAnatomy.composition, path: `${index + 1}.jpg`, sha256: String(index + 1), patternId: pattern.id, sourceVideoIds: [pattern.sourceVideos[0].videoId], patternAnatomy: pattern.thumbnailAnatomy }));
 const conceptRows=packagingPatterns.patterns.map((pattern,index)=>({concept:pattern.thumbnailAnatomy.composition,patternId:pattern.id,sourceVideoIds:[pattern.sourceVideos[0].videoId],heroAsset:`hero-${index}.png`,thumbnailCopy:"River gate"}));
 assert.equal(validatePatternBoundThumbnailConcepts(conceptRows,packagingPatterns).length,3);
+assert.throws(()=>validatePackagingPatterns({...packagingPatterns,researchEvidence:{sourceFiles:[]}}),/hash-bound competitor/,
+  "W545 packaging refuses patterns without current measured research bindings");
+assert.throws(()=>validatePatternBoundThumbnailConcepts(conceptRows.slice(0,2),packagingPatterns),/three distinct/,
+  "W545 thumbnail package refuses fewer than three measured variants");
+assert.throws(()=>validatePatternBoundThumbnailConcepts([...conceptRows,conceptRows[0]],packagingPatterns),/three distinct/,
+  "W545 thumbnail package refuses more than three variants");
 assert.throws(()=>validatePatternBoundThumbnailConcepts(conceptRows.map((row,index)=>index?row:{...row,concept:"text-led-curiosity-unproven"}),packagingPatterns),/proven anatomy/);
 const metadata = buildYouTubeMetadata({
   episode,

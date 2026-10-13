@@ -1367,7 +1367,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const preservedAttempts = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound)
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
-    const providerRouting = [...providerMap.values()].filter(provider => provider.tier !== "generated-last").map(provider => {
+    const providerRouting = [...providerMap.values()].filter(provider => !["generated-last", "authoring", "deprecated"].includes(provider.tier)) /* W541: only media providers have capability profiles */.map(provider => {
       const selected = providers.some(entry => entry.provider.id === provider.id && !entry.fallbackMediaType);
       const hasRegistryMedia = provider.capabilities?.some(capability => [item.mediaType, ...(item.capabilities || [])].includes(capability));
       const hasProfileMedia = providerProfileSupportsMediaType(provider.id, item.mediaType);

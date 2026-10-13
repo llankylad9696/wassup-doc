@@ -29,8 +29,16 @@ try{
   assert.deepEqual(first.phases,[{phase:"produce-commit",durationMs:700},{phase:"unknown",durationMs:10}]);
   assert(fs.existsSync(path.join(root,first.workItemPath)));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,first.reviewPath),"utf8")),first);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,first.workItemPath),"utf8")).latestReview,first.reviewPath,
+    "W545 a P-stage timing overrun opens an owned speed-up review item");
   const second=writeStageWallclockReview({...base,runId:"failure",status:"failed",endedAt:"2026-10-12T12:00:01.000Z",profile:{path:null,status:"missing",summary:{samples:0,topSelf:[],topInclusive:[]}}});
   assert.equal(second.verdict,"OVER_TARGET");
+  assert(fs.existsSync(path.join(root,second.reviewPath)),"W545 a failed P stage also writes its wall-clock review");
+  const budgetFile=path.join(root,"build/config/duration_budgets.json"),savedBudgets=fs.readFileSync(budgetFile);
+  fs.writeFileSync(budgetFile,"{}\n");
+  assert.throws(()=>writeStageWallclockReview({...base,runId:"missing-budget",status:"completed",endedAt:"2026-10-12T10:00:02.000Z"}),/duration budget missing/,
+    "W545 P-stage closure cannot claim a complete wall-clock review without its current budget");
+  fs.writeFileSync(budgetFile,savedBudgets);
   assert.equal(second.history.completedRuns,1);
   assert.equal(second.history.medianMs,1000);
   const third=writeStageWallclockReview({...base,runId:"success2",status:"completed",endedAt:"2026-10-12T10:00:02.000Z",profile:extracted});

@@ -38,30 +38,16 @@ export const MIN_QUERIES_PER_PASS = 2;
 
 const PLACEHOLDER = /(?:contextual\s+visual\s+evidence|query\s*family|family\s*\d+|placeholder|\btbd\b|\btodo\b|<[^>]+>|\[insert|(?:^|\s)item\d+[_-])/i;
 const INTERNAL_WORKFLOW_TOKEN = /(?:\b(?:ep|doc)\d{3,4}\b|\bitem\d+\b|\b(?:v|version)\d+\b|\b(?:api|selected|candidate|allocation|rung|tier|provider)\b)/i;
-// PORTABILITY (2026-08-06): these two vocabularies are subtractive -- every word in them is
-// REMOVED from provider queries, and QUERY_STOPWORDS additionally gates query-quality validation.
-// Several entries are this channel's SUBJECT matter, not universal noise: strip "food" and
-// "kitchen" and the query "food review" collapses to one term and is rejected by
-// validateSearchPasses' two-term floor, while a true-crime channel's "kitchen evidence" is
-// mutilated the same way. They now default to the lists below (this channel unchanged) and can be
-// replaced per channel via build/config/documentary_sourcing_policy.json's queryStopwords /
-// queryFiller. Malformed = hard throw: silently falling back to another niche's stopword list is
-// precisely the failure this override exists to prevent.
-const DEFAULT_QUERY_STOPWORDS = [
-  "about", "after", "again", "against", "before", "between", "close", "context", "contextual",
-  "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen",
-  "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock",
-  "that", "their", "these", "this", "those", "video", "videos", "visual", "with",
-];
-const DEFAULT_QUERY_FILLER = [
-  "and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing",
-  "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful",
-  "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category",
-];
-function configuredVocabulary(key, fallback) {
-  // Domain strategy is the owning layer for query vocabulary. The documentary policy remains a
-  // compatibility fallback for older isolated roots, but an active strategy always wins so a
-  // channel cannot inherit another domain?s terms merely because this module is shared.
+// W535 DECISIONS: query vocabulary is loaded from the active domain or documentary policy.
+function configuredVocabulary(key) {
+  // W535 DECISIONS: query vocabulary must be selected by a declared provider/domain input.
+  // Domain strategy is the owning layer; documentary_sourcing_policy.json remains a required
+  // registered policy input (rule_registry config-policy-documentary-sourcing-policy).
+  try {
+    const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "documentary_sourcing_policy.json"), "utf8"));
+    const configured = policy?.[key];
+    if (!Array.isArray(configured) || !configured.length || configured.some(word => typeof word !== "string" || !word.trim())) throw new Error(`documentary sourcing policy ${key} is missing or malformed`);
+  } catch (cause) { throw Object.assign(new Error(`documentary sourcing policy ${key} cannot be verified: ${cause?.message || cause}`), {code:"SOURCING_POLICY_VOCABULARY_INVALID",cause}); }
   try {
     const strategyConfig = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "domain_strategies.json"), "utf8"));
     const profile = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "intelligence", "channel_profile.json"), "utf8"));
@@ -69,26 +55,12 @@ function configuredVocabulary(key, fallback) {
     const requested = String(profile.domain_strategy || profile.niche_id || strategyConfig.defaultStrategy || "generic").trim().toLowerCase();
     const strategy = strategyConfig.strategies?.[aliases[requested] || requested];
     const domainValue = strategy?.sourcing?.[key];
-    if (domainValue !== undefined) {
-      if (!Array.isArray(domainValue) || !domainValue.length || domainValue.some(word => typeof word !== "string" || !word.trim())) {
-        throw new Error(`domain strategy sourcing.${key} must be a non-empty array of non-empty strings`);
-      }
-      return new Set(domainValue.map(word => word.toLowerCase()));
-    }
-  } catch (error) {
-    if (error?.message?.includes("domain strategy sourcing")) throw error;
-  }
-  let policy = null;
-  try { policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "documentary_sourcing_policy.json"), "utf8")); }
-  catch { return new Set(fallback); } // absent/unreadable policy file is handled by its own gates
-  const configured = policy?.[key];
-  if (configured === undefined) return new Set(fallback);
-  if (!Array.isArray(configured) || !configured.length || configured.some(word => typeof word !== "string" || !word.trim())) {
-    throw new Error(`documentary_sourcing_policy.json ${key} must be a non-empty array of non-empty strings`);
-  }
-  return new Set(configured.map(word => word.toLowerCase()));
+    if (domainValue === undefined) throw Object.assign(new Error(`domain strategy sourcing.${key} is missing`), {code:"SOURCING_DOMAIN_VOCABULARY_MISSING"});
+    if (!Array.isArray(domainValue) || !domainValue.length || domainValue.some(word => typeof word !== "string" || !word.trim())) throw Object.assign(new Error(`domain strategy sourcing.${key} must be a non-empty array of non-empty strings`), {code:"SOURCING_DOMAIN_VOCABULARY_INVALID"});
+    return new Set(domainValue.map(word => word.toLowerCase()));
+  } catch (cause) { if (cause?.code === "SOURCING_DOMAIN_VOCABULARY_MISSING" || cause?.code === "SOURCING_DOMAIN_VOCABULARY_INVALID") throw cause; const error = new Error(`domain strategy vocabulary ${key} cannot be read: ${cause?.message || cause}`); error.code = "SOURCING_DOMAIN_VOCABULARY_INVALID"; throw error; }
 }
-const QUERY_STOPWORDS = configuredVocabulary("queryStopwords", DEFAULT_QUERY_STOPWORDS);
+const QUERY_STOPWORDS = configuredVocabulary("queryStopwords");
 
 function meaningfulTerms(value, minLen = 4) {
   return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= minLen && !QUERY_STOPWORDS.has(term)))];
@@ -99,7 +71,7 @@ function meaningfulTerms(value, minLen = 4) {
 // on. Kept separate from QUERY_STOPWORDS because that set also gates query-quality VALIDATION
 // (validateSearchPasses below); conflating the two would let a query pass validation with fewer
 // real terms than intended.
-const QUERY_FILLER = configuredVocabulary("queryFiller", DEFAULT_QUERY_FILLER);
+const QUERY_FILLER = configuredVocabulary("queryFiller");
 
 // Condense a long narrative/descriptive phrase (authored for narration or mustShow context, e.g.
 // "researcher comparing two archival records at a museum table") into a
@@ -153,7 +125,7 @@ export function relevantProviders(item, registry) {
     : providerQueryPlan.subjectProviderOrder || ["youtube", "internet-archive", "nara", "loc", "commons-agency", "wikimedia", "europeana", "dpla", "trove"];
   const subjectOrder = id => { const index = orderedSubjectProviders.indexOf(id); return index < 0 ? 999 : index; };
   const matches = registry.providers
-    .filter(provider => provider.enabled && provider.tier !== "generated-last" && intersects(provider.capabilities || [], capabilities) && providerFitsContentClass(provider.id, item))
+    .filter(provider => provider.enabled && !["generated-last", "authoring", "deprecated"].includes(provider.tier) && intersects(provider.capabilities || [], capabilities) && providerFitsContentClass(provider.id, item))
     .sort((a, b) => {
       const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
       if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
@@ -404,7 +376,9 @@ function validateSupervisorTerminalProof(miss = {}, label, {root, episode, curre
   }
   let attestation;
   try { attestation = JSON.parse(fs.readFileSync(absolute, "utf8")); }
-  catch { return {valid: false, errors: [`${label}: supervisor terminal proof is unreadable`]}; }
+  catch { // W541-declared: DECISIONS row Hardwired behaviour; unreadable proof is an explicit invalid gate result.
+    return {valid: false, errors: [`${label}: supervisor terminal proof is unreadable`]};
+  }
   const sha256 = crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex");
   if (sha256 !== ref.attestationSha256) errors.push(`${label}: supervisor terminal proof hash changed`);
   const attestedNames = (Array.isArray(attestation?.gaps) ? attestation.gaps : []).map(row => String(row?.name || "")).filter(Boolean);

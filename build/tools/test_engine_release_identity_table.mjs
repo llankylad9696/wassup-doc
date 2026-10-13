@@ -18,6 +18,8 @@ try {
     results: [{test: relative, status: "passed", inputIdentity: {inputPaths: [relative]}}]};
   const receipt = {identityTable: {...body, sha256: sha256(body)}};
   assert.equal(preshipIdentityDigests(root, receipt, tree)?.get(relative), inputHash, "same bytes reuse the preship digest");
+  assert.equal(preshipIdentityDigests(root, {}, tree), null,
+    "W545 an untested release hash cannot borrow a preship validation receipt");
   fs.writeFileSync(file, 'console.log("changed");\n');
   assert.equal(preshipIdentityDigests(root, receipt, tree), null, "changed bytes invalidate the handoff");
   assert.equal(preshipIdentityDigests(root, receipt, "b".repeat(64)), null, "a different engine tree invalidates the handoff");

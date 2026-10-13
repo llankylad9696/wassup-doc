@@ -13,13 +13,11 @@ export function resolveReviewVocabulary(root = process.cwd()) {
     const aliases = config.aliases || {};
     const requested = String(profile.domain_strategy || profile.niche_id || config.defaultStrategy || "generic").trim().toLowerCase();
     const strategy = config.strategies?.[aliases[requested] || requested];
-    if (strategy?.review) return structuredClone(strategy.review);
-  } catch { /* callers still receive the stable neutral defaults below */ }
-  return {
-    contextEvidenceRule: "Contextual media must be visibly related to the beat and may not impersonate a named subject.",
-    namedEvidenceTerms: ["document", "report", "record", "study", "paper", "archive", "map", "chart", "source", "citation"],
-    treatmentRules: { contextual: "review visible subject relationship", evidence: "review legibility and attribution" },
-  };
+    if (!strategy?.review || !String(strategy.review.contextEvidenceRule || "").trim() || !Array.isArray(strategy.review.namedEvidenceTerms) || !strategy.review.namedEvidenceTerms.length || strategy.review.namedEvidenceTerms.some(term => typeof term !== "string" || !term.trim()) || !["contextual","evidence"].every(kind => typeof strategy.review.treatmentRules?.[kind] === "string" && strategy.review.treatmentRules[kind].trim())) throw new Error(`domain strategy review vocabulary is missing or malformed: ${requested}`);
+    return structuredClone(strategy.review);
+  } catch (cause) { // W541 DECISIONS: review criteria cannot silently switch on unreadable strategy input.
+    const error = new Error(`review vocabulary input invalid: ${cause?.message || cause}`); error.code = "REVIEW_VOCABULARY_INVALID"; throw error;
+  }
 }
 
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];

@@ -11,6 +11,8 @@ const changedTests = new Set(["build/tools/test_changed.mjs"]);
 assert.deepEqual(orderSerialLaneTests(process.cwd(), tests, {durations, changedTests}),
   ["build/tools/test_changed.mjs", "build/tools/test_slow.mjs", "build/tools/test_fast.mjs"]);
 assert.deepEqual(poolLanePlan(process.cwd(), tests, 3, {durations, changedTests})[0].queue, [2, 1, 0]);
+assert.equal(poolLanePlan(process.cwd(), tests, 3, {durations, changedTests})[0].workers,3,
+  "W545 independent ready checks retain three concurrent worker slots");
 const records = [{test: "build/tools/test_prior.mjs", cacheScope: "traced", traceSetSha256: "trace-a", sourceEngineTreeHash: "old", identitySha256: "old", status: "passed"},
   ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_other.mjs", cacheScope: "candidate", sourceEngineTreeHash: "new", identitySha256: String(index), status: "passed"}))];
 assert.ok(retainCanonicalTestRecords(records).includes(records[0]), "a reusable PASS survives the recent-record cap");
@@ -32,6 +34,8 @@ try {
     "the dependent test changes identity after a one-file change");
   assert.equal(canonicalTestInputIdentity(root, "build/tools/test_b.mjs").identitySha256, beforeB,
     "the independent test keeps its reusable identity");
+  const affected = ["a","b"].filter(name => canonicalTestInputIdentity(root, `build/tools/test_${name}.mjs`).identitySha256 !== ({a:beforeA,b:beforeB})[name]);
+  assert.deepEqual(affected,["a"],"W545 a changed unit invalidates only its own passed check");
   fs.writeFileSync(path.join(traceDir, "child.json"), JSON.stringify({schemaVersion: 1, pid: 101, ppid: 100, root, reads: [], probes: [], lists: [], trees: [], tools: [], observed: {}, outsideCount: 0, reasons: [], nodeChildren: []}));
   assert.equal(collectTestTrace(root, "build/tools/tests/test_child.test.mjs", {traceDir, pid: 100}).complete, false,
     "a missing runner-process trace stays an input gap (fail closed)");
@@ -49,6 +53,7 @@ try {
   fs.writeFileSync(cache, JSON.stringify({records: [{test: "build/tools/test_one.mjs", durationMs: 2300, recordedAt: at(500)}]}));
   const input = {root, channelRoot: channel, episode: "EP042", releaseId: "current", startedMs: started, endedMs: started + 8000, preshipLog: log, cacheFile: cache};
   const failed = writeShipWallclockReview({...input, shipId: "ship-fail", status: "failed"});
+  assert.ok(fs.existsSync(path.join(root,failed.reviewPath)),"W545 every ship writes a review artifact with elapsed step evidence");
   assert.equal(failed.verdict, "REUSE_DEFECT");
   assert.equal(failed.reuseAudit.defects, 1);
   assert.equal(failed.steps[0].durationMs, 7000);

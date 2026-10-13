@@ -101,15 +101,19 @@ export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSo
     const contextKey = [section.chapterId, section.chapter, section.chapterTitle, section.title].map(norm).filter(Boolean).join("|");
     const previousContextKey = previous?.contextKey || "";
     const contextChanged = Boolean(previous && contextKey !== previousContextKey && (contextKey || previousContextKey));
-    const margin = Number(policy.hysteresis?.scoreMargin ?? 4);
+    // W541 and DECISIONS Audio/P09: hysteresis values and fallback role are policy inputs.
+    if (!Number.isFinite(Number(policy.hysteresis?.scoreMargin)) || !Number.isFinite(Number(policy.hysteresis?.minimumSectionSpanSec))) { const error = new Error("section sound policy hysteresis values are missing or invalid"); error.code = "MUSIC_HYSTERESIS_POLICY_INVALID"; throw error; }
+    const margin = Number(policy.hysteresis.scoreMargin);
     const candidateHasEvidence = candidate.evidence.length > 0;
     const previousHasEvidence = Boolean(previous?.hasEvidence);
-    const fallbackRole = policy.hysteresis?.noEvidenceFallbackRole || "setup-context";
+    const fallbackRole = policy.hysteresis?.noEvidenceFallbackRole;
+    if (!fallbackRole || !policy.roleProfiles?.[fallbackRole]) { const error = new Error(`section sound policy no-evidence role is missing or unconfigured: ${fallbackRole || "<missing>"}`); error.code = "MUSIC_FALLBACK_ROLE_INVALID"; throw error; }
     let role = candidateHasEvidence ? candidate.role : fallbackRole, decision = candidateHasEvidence ? "highest-evidence-score" : "no-evidence-neutral-fallback";
     if (candidateHasEvidence && previousHasEvidence && previous && adjacent && !contextChanged && candidate.role !== previous.role && candidate.score < previousScore + margin && (previous.endSec - previous.startSec) < Number(policy.hysteresis?.minimumSectionSpanSec ?? 4)) { role = previous.role; decision = "hysteresis-minimum-section-span"; }
     else if (candidateHasEvidence && previousHasEvidence && previous && adjacent && !contextChanged && candidate.role !== previous.role && candidate.score < previousScore + margin) { role = previous.role; decision = "hysteresis-score-margin"; }
     else if (previous && contextChanged && candidate.role !== previous.role) decision = "chapter-context-change";
-    const profile = policy.roleProfiles[role] || policy.roleProfiles.explanation;
+    const profile = policy.roleProfiles?.[role];
+    if (!profile) { const error = new Error(`section sound policy role profile is missing: ${role}`); error.code = "MUSIC_ROLE_PROFILE_MISSING"; throw error; }
     const sectionName = sectionNameFor(section, timing.startSec, boundaries) || "body";
     const contractSection = adaptiveContract?.values?.sections?.[sectionName];
     const audioContract = contractSection?.audio;
