@@ -889,9 +889,19 @@ export function recordCandidate(frontier, work, candidateValue, {deferPageWrite 
 function recordPageCandidates(frontier, work, candidates) {
   const current = frontier.checkpointStore.readCheckpoint(work.workUnitId);
   if (!current?.pageResponse || current.status === "completed") return;
-  const rows = [], seen = new Set();
+  const rows = [], seen = new Set(), quarantined = [];
   for (const candidate of candidates) {
-    const row = recordCandidate(frontier, work, candidate, {deferPageWrite: true});
+    let row;
+    try { row = recordCandidate(frontier, work, candidate, {deferPageWrite: true}); }
+    catch (error) {
+      // A source seen before with different rights/content is quarantined on its own; it failed the whole of EP001 P04
+      // (nonretryable) after 1 h 34 min on 2026-10-13. Every other candidate on the page is kept.
+      if (error?.code !== "PROVIDER_SHAPE_ERROR" || !/duplicate provider source identity has conflicting/.test(String(error.message))) throw error;
+      const id = typeof candidate === "string" ? candidate : candidate?.candidateV2?.candidateId || candidate?.candidateId;
+      if (typeof id !== "string" || !current.pageResponse.candidateIds.includes(id)) throw error;
+      if (!seen.has(id)) { seen.add(id); quarantined.push(id); }
+      continue;
+    }
     const id = row.candidateIds[0];
     if (!seen.has(id)) { seen.add(id); rows.push(row); }
   }
@@ -900,7 +910,7 @@ function recordPageCandidates(frontier, work, candidates) {
   const pageEntry = {...current.pageEntry, status: "completed"};
   const manifestHash = `sha256:${sha256({pageEntry, candidateRows: rows, candidateRecords: current.pageResponse.candidates})}`;
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, status: "completed", retryClass: "none", pageEntry,
-    candidateRows: rows, recordedCandidateIds: [...seen], outputManifestHash: manifestHash, completedAt: new Date(Number(frontier.now())).toISOString()});
+    candidateRows: rows, recordedCandidateIds: [...seen], ...(quarantined.length ? {quarantinedCandidateIds: quarantined.sort()} : {}), outputManifestHash: manifestHash, completedAt: new Date(Number(frontier.now())).toISOString()});
 }
 
 /** Record a typed page failure without losing unrelated provider/query work. */
