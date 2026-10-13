@@ -9,6 +9,7 @@ import {createPRouteClients} from "./p_route_clients.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
 import {sha256Hex} from "./stage_input_fingerprint.mjs";
+import {stageGateContentHash} from "./stage_retry_store.mjs";
 
 const hash=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
 const safe=(root,file)=>{const rel=path.relative(root,file);if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.lstatSync(file).isFile())throw new Error("retained artifact must be a contained regular file");return rel.replaceAll("\\","/");};
@@ -43,6 +44,9 @@ export const adaptP00Readiness=({context,retained}={})=>{
   const root=path.resolve(context.root);
   for(const [key,expected] of Object.entries(context.runConfig?.inputHashes||{})){
     if(!key.includes("/"))continue;
+    // W540 freezes the gate manifest as P00's pinned gate content (attribution changes on every release re-pin), so compare
+    // the same projection; raw manifest bytes made every fresh P00 fail ENGINE_GATE_STALE after an adoption (2026-10-14).
+    if(key==="build/gate_manifest.json"){let current=null;try{current=stageGateContentHash(path.resolve(context.root),"P00");}catch{current=null;}if(current!==expected)reasonsByCheck["config-inputs"].push("ENGINE_GATE_STALE");continue;}
     const normalized=key.replaceAll("\\","/");
     if(normalized.startsWith("/")||normalized.split("/").some(part=>!part||part==="."||part==="..")){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
     const file=path.resolve(root,normalized);
