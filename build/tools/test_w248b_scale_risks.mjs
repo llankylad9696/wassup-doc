@@ -8,12 +8,11 @@ import {performance} from "node:perf_hooks";
 import {fileURLToPath} from "node:url";
 import {nearDuplicateThumbPairs} from "./lib/near_duplicate_audit.mjs";
 import {createStepOutputCapture} from "./lib/step_output_capture.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const OUTPUT_CHUNK_BYTES = 64 * 1024;
-const TEST_ROOT = path.join(process.cwd(), "build", ".tmp");
-const TEST_ROOT_CREATED = !fs.existsSync(TEST_ROOT);
-fs.mkdirSync(TEST_ROOT, {recursive:true});
-const TEST_DIR = fs.mkdtempSync(path.join(TEST_ROOT, "w248b-scale-"));
+// Runner-owned test temp, never inside the source tree (build/.tmp leaked into ship 102 and broke its reuse).
+const TEST_DIR = makeTestTempDir("w248b-scale-");
 
 async function runOutputCase(megabytes) {
   const byteCount = megabytes * 1024 * 1024;
@@ -154,7 +153,6 @@ if (process.argv[2] === "--emit") {
     console.log(`S25 childOutputMiB=${measurement.childOutputMiB} retainedBytes=${measurement.retainedBytes} sha256=${measurement.sha256} elapsedMs=${measurement.elapsedMs} rssPeakGrowthMiB=${measurement.rssPeakGrowthMiB} tailBytes=${measurement.tailBytes}`);
   }
   fs.rmSync(TEST_DIR, {recursive:true, force:true});
-  if (TEST_ROOT_CREATED && fs.existsSync(TEST_ROOT) && fs.readdirSync(TEST_ROOT).length === 0) fs.rmdirSync(TEST_ROOT);
 }
 
 async function hashFile(file) {

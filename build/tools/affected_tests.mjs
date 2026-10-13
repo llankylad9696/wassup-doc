@@ -909,7 +909,13 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
-  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false, earlyTests});
+  const after = status(root);
+  if (after !== before) {
+    // W541: no silent serial re-run of the whole pool (ship 102 lost ~35 min that way after one test wrote build/.tmp).
+    // A test that writes into the source tree is a defect: name the new status lines and fail now.
+    const prior = new Set(before.split("\n")), added = after.split("\n").filter(line => line && !prior.has(line));
+    throw Object.assign(new Error(`POOL_SOURCE_MUTATION tests changed the worktree during the pool: ${added.slice(0, 20).join(" | ") || "(status lines removed)"}`), {code: "POOL_SOURCE_MUTATION"});
+  }
   // A pool kill on timeout is load, not a verdict (2026-10-09: three passing tests were killed in preship under pool
   // load and cost a 45-minute bootstrap cycle). Re-run each timed-out test once, alone, with its full timeout.
   // Same for assertion failures (preship 51: a deadline assertion failed only under pool load and cost a 54-min cycle):
