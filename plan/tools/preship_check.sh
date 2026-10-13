@@ -28,12 +28,25 @@ NODE
 if [ "$(git rev-parse --git-dir)" = "$(git rev-parse --git-common-dir)" ]; then
   echo "preship: refusing to run in the main checkout; ship_release.sh runs it in its release worktree" >&2; exit 64
 fi
+node build/tools/storage_preflight.mjs --root "$root" --sweep --before-ms "$(date +%s%3N)" || exit $?
 base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')}"
 [ -n "$base" ] || { echo "preship: no prior release found; using HEAD as the comparison base"; base=HEAD; }
 node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
 # A clean preship checkout must be provisioned from the repository lockfile. The E2E pipeline
 # fixture resolves HyperFrames from this worktree, so verify the exact pinned package before tests.
 npm_version="$(npm --version 2>/dev/null || true)"
+bootstrap_reused=0
+if [ -n "$npm_version" ]; then
+  if bootstrap_result="$(node "$root/build/tools/lib/ship_phase_reuse.mjs" bootstrap-check "$root" "$root" "$base" "$npm_version")"; then
+    bootstrap_reused=1
+  else
+    bootstrap_check_rc=$?
+    [ "$bootstrap_check_rc" -eq 3 ] || exit "$bootstrap_check_rc"
+  fi
+  printf '%s\n' "$bootstrap_result"
+  bootstrap_source_identity="${bootstrap_result##*source=}"
+fi
+if [ "$bootstrap_reused" -eq 0 ]; then
 if [ -n "$npm_version" ] && node plan/tools/preship_install_identity.mjs check --root "$root" --npm-version "$npm_version"; then
   echo "preship: npm ci reused (install identity unchanged)"
 else
@@ -65,6 +78,8 @@ NODE
 status=$?; [ "$status" -eq 0 ] || exit "$status"
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
+[ -z "$npm_version" ] || node "$root/build/tools/lib/ship_phase_reuse.mjs" bootstrap-record "$root" "$root" "$base" "$npm_version" "$bootstrap_source_identity" || exit $?
+fi
 echo "PRESHIP_PHASE bootstrap seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
 phase_name=test_pool

@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, planPreshipPool, preshipCriticalPath, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, finishTestLaunch, terminateTestTree, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -185,25 +185,26 @@ function runOne(name, round = null) {
     stdio: "pipe",
     timeout: timeoutFor(name),
     killSignal: "SIGTERM",
-  }); } catch (error) { launch.finish(false); throw error; }
+  }); } catch (error) { launch.finish(); throw error; }
   const seconds = (performance.now() - started) / 1000;
   const endedAt = new Date().toISOString();
   let trace;
   try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: result.pid}); }
-  finally { launch.finish(!result.error && result.status === 0); }
+  finally { var cleanupError = finishTestLaunch(ROOT, launch, trace); }
   const label = round == null ? name : `${name}#${round}`;
   const afterStatus = repositoryStatus();
   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
-  const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
+  const status = mutation || cleanupError ? 1 : Number.isInteger(result.status) ? result.status : 1;
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
   if (output) process.stdout.write(indentChildOutput(output));
   const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
   const timedOut = result.error?.code === "ETIMEDOUT";
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
+  if (cleanupError) console.error(cleanupError);
   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
     status: "passed", outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
-  recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: result.error?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
+  recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: cleanupError || result.error?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
   return {
     name,
     round,
@@ -211,7 +212,7 @@ function runOne(name, round = null) {
     status,
     timedOut,
     signal: result.signal || null,
-    error: mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null,
+    error: cleanupError || (mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null),
     mutation,
     outputSha256,
     output: output.slice(-6000),
@@ -247,23 +248,25 @@ function runOneAsync(name) {
     const startedAt = new Date().toISOString();
     let child;
     try { child = spawn(command[0], command.slice(1), {cwd: ROOT, env: launch.env, windowsHide: true, shell: false}); }
-    catch (error) { launch.finish(false); throw error; }
+    catch (error) { launch.finish(); throw error; }
+    launch.setChildPid(child.pid);
     let output = "", timedOut = false, childError = null;
     child.stdout.on("data", chunk => { output += chunk; });
     child.stderr.on("data", chunk => { output += chunk; });
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutFor(name));
+    const timer = setTimeout(() => { timedOut = true; terminateTestTree(child); }, timeoutFor(name));
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       let trace;
       try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid}); }
-      finally { launch.finish(!childError && !timedOut && code === 0); }
-      const seconds = (performance.now() - started) / 1000, status = timedOut || childError ? 1 : Number.isInteger(code) ? code : 1;
+      finally { var cleanupError = finishTestLaunch(ROOT, launch, trace); }
+      const seconds = (performance.now() - started) / 1000, status = timedOut || childError || cleanupError ? 1 : Number.isInteger(code) ? code : 1;
       const endedAt = new Date().toISOString();
       process.stdout.write(indentChildOutput(output));
+      if (cleanupError) console.error(cleanupError);
       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
-      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: childError?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
-      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: childError?.message || (timedOut ? "timeout" : null), mutation: null, outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), startedAt, endedAt, trace});
+      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: cleanupError || childError?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
+      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: cleanupError || childError?.message || (timedOut ? "timeout" : null), mutation: null, outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), startedAt, endedAt, trace});
     });
     child.on("error", error => { childError = error; });
   });
@@ -300,7 +303,7 @@ ${batchStatus}`);
   // Assertion failures get the same single solo rerun (preship 51: a deadline assertion failed only under load); a
   // solo pass is logged FLAKY_UNDER_LOAD for a test fix, a solo failure still fails.
   for (let index = 0; index < rows.length; index += 1) {
-    if (rows[index].status === 0 || rows[index].mutation) continue;
+    if (rows[index].status === 0 || rows[index].mutation || String(rows[index].error || "").startsWith("TEMP_CLEANUP_FAILED")) continue;
     const timedOut = rows[index].timedOut;
     console.log(`${timedOut ? "HARDENING_TIMEOUT_RERUN" : "HARDENING_FAILURE_RERUN"} ${rows[index].name}`);
     const rerun = runOne(rows[index].name);

@@ -4,7 +4,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, staleCanonicalTests, tracedTestEnvironment} from "./affected_tests.mjs";
+import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, createCanonicalProofContext, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, staleCanonicalTests, tracedTestEnvironment} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {encodeTraceInput, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -88,6 +88,21 @@ test("unchanged-closure test reused after an unrelated commit", () => {
     const {planSha256: _old, ...body} = tampered.testPlan; tampered.testPlan.planSha256 = sha256(body);
     assert.throws(() => validateProtectedValidationEvidence(tampered, {engineTreeHash: hash(2)}), /not bound to a prior annotated release/);
   } finally { restoreCandidate(); }
+});
+
+test("suite proof memo hashes a shared file once and detects a same-run change", () => {
+  const input = "build/tools/proof_unique.txt";
+  write(input, "first\n");
+  const proof = createCanonicalProofContext(root);
+  const first = proof.digest(input, process.env);
+  assert.equal(proof.digest(input, process.env), first);
+  assert.equal(proof.metrics.hashedFiles, 1);
+  const file = path.join(root, input);
+  try {
+    fs.writeFileSync(file, "second with different length\n");
+    assert.notEqual(proof.digest(input, process.env), first);
+    assert.equal(proof.metrics.hashedFiles, 2);
+  } finally { fs.rmSync(file, {force: true}); }
 });
 
 test("changed dependency or mapped path forces rerun", () => {

@@ -709,6 +709,7 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
       if(complete){
         appendReuseLedgerRow({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
         appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused"});
+        console.log(`RELEASE_SUITE_REUSED ${mode} identity=${suiteIdentity}`);
         return {...complete,execution:"reused"};
       }
     }
@@ -717,6 +718,7 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
   if (recorded) {
     appendReuseLedgerRow({ledgerPath: path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
     appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
+    console.log(`RELEASE_SUITE_REUSED ${mode} identity=${suiteIdentity} source=preship`);
     return recorded;
   }
   recordedSuiteProofs.clear();

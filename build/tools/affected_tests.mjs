@@ -5,6 +5,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import {createTestRuntime} from "./lib/contained_temp.mjs";
+import {removeTempDirSafe} from "./lib/test_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
@@ -372,10 +373,33 @@ function harnessContractSha256(test) {
 }
 function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
 export function createCanonicalProofContext(root, verifiedDigests = null) {
-  const digests = new Map(verifiedDigests || []);
-  return {root: path.resolve(root), digest(inputPath, environment) {
-    if (!digests.has(inputPath)) digests.set(inputPath, testInputDigest(root, inputPath, environment));
-    return digests.get(inputPath);
+  const resolvedRoot = path.resolve(root), digests = new Map(), verified = new Map(verifiedDigests || []);
+  const recordsByTest = new Map();
+  for (const row of readTestCache(root).records) {
+    const rows = recordsByTest.get(row.test) || [];
+    rows.push(row); recordsByTest.set(row.test, rows);
+  }
+  const metrics = {tests: 0, hashedFiles: 0};
+  return {root: resolvedRoot, recordsByTest, metrics, digest(inputPath, environment) {
+    // A proof is shared across the suite, but a file may change while the proof
+    // is being assembled. Reuse only a digest tied to its current stat identity.
+    const ordinary = !inputPath.startsWith("@") && inputPath !== "node_modules/.package-lock.json";
+    let key = inputPath;
+    if (ordinary) {
+      try {
+        const info = fs.statSync(path.join(resolvedRoot, inputPath));
+        key += `\0${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
+      } catch (error) {
+        if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") throw error;
+        key += "\0absent";
+      }
+    }
+    if (!digests.has(key)) {
+      const digest = verified.has(inputPath) ? verified.get(inputPath) : testInputDigest(root, inputPath, environment, {onHash: () => { metrics.hashedFiles++; }});
+      digests.set(key, digest);
+      verified.delete(inputPath);
+    }
+    return digests.get(key);
   }};
 }
 export function tracedTestIdentity(root, test, inputPaths, {proof = null} = {}) {
@@ -418,14 +442,39 @@ export function tracedTestLaunch(root, baseEnv, testName = "test") {
   fs.mkdirSync(traceDir);
   const options = String(baseEnv.NODE_OPTIONS || "");
   const generated = [...JSON.parse(baseEnv.TQP_TEST_TRACE_GENERATED_DIRS || "[]"), runtime.directory];
-  return {traceDir, finish: passed => runtime.finish(passed), env: {
+  return {traceDir, setChildPid: pid => { if (Number.isInteger(pid)) fs.writeFileSync(path.join(path.dirname(runtime.directory), ".child-pid"), String(pid)); }, finish: () => runtime.finish(), env: {
     ...quietTestEnvironment(baseEnv, runtime), [TRACE_ROOT_ENV]: path.resolve(root), [TRACE_DIR_ENV]: traceDir,
-    TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify(generated), NODE_OPTIONS: options.includes(traceImportFlag()) ? options : `${options} ${traceImportFlag()}`.trim(),
+    TQP_TEST_TEMP_ROOT: runtime.directory, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify(generated), NODE_OPTIONS: options.includes(traceImportFlag()) ? options : `${options} ${traceImportFlag()}`.trim(),
   }};
+}
+export function finishTestLaunch(root, launch, trace) {
+  const errors = [], repository = fs.realpathSync(root);
+  for (const dir of [...new Set(trace?.generatedDirs || [])].sort((a, b) => b.length - a.length)) {
+    const absolute = path.resolve(dir), relative = path.relative(repository, absolute);
+    if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) continue;
+    const inTestRoot = path.relative(launch.env.TQP_TEST_TEMP_ROOT, absolute);
+    if (!inTestRoot || (inTestRoot !== ".." && !inTestRoot.startsWith(`..${path.sep}`) && !path.isAbsolute(inTestRoot))) continue;
+    try { removeTempDirSafe(absolute, {allowedRoot: repository}); }
+    catch (error) { errors.push(error.message); }
+  }
+  try { launch.finish(); }
+  catch {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    try { launch.finish(); } catch (error) { errors.push(error.message); }
+  }
+  return errors.length ? errors.join("; ") : null;
+}
+export function terminateTestTree(child) {
+  if (!child?.pid) return;
+  if (process.platform === "win32") {
+    const result = spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {windowsHide: true, shell: false});
+    if (result.status === 0) return;
+  }
+  child.kill("SIGTERM");
 }
 export function collectTestTrace(root, test, {traceDir, pid}) {
   const observed = new Map();
-  const reasons = new Set(), sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set();
+  const reasons = new Set(), generatedDirs = new Set(), sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set();
   const rootKey = value => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
   const visited = new Set();
   function visit(directory) {
@@ -434,13 +483,18 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     visited.add(key);
     try {
     const nested = [];
-    for (const name of fs.readdirSync(directory).filter(entry => entry.endsWith(".json"))) {
+    for (const name of fs.readdirSync(directory).filter(entry => /^\.generated-\d+\.json$/.test(entry))) {
+      try { for (const item of JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"))) generatedDirs.add(item); }
+      catch { reasons.add("generated-dirs-unreadable"); }
+    }
+    for (const name of fs.readdirSync(directory).filter(entry => entry.endsWith(".json") && !entry.startsWith(".generated-"))) {
       let body;
       try { body = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")); } catch { reasons.add("trace-unreadable"); continue; }
       if (body?.schemaVersion !== 1 || typeof body.root !== "string" || rootKey(body.root) !== rootKey(root)) { reasons.add("trace-foreign"); continue; }
       pids.add(body.pid); ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
       for (const childDirectory of body.nestedTraceDirs || []) nested.push(childDirectory);
+      for (const item of body.generatedDirs || []) generatedDirs.add(item);
       for (const field of Object.keys(sets)) for (const item of body[field] || []) sets[field].add(item);
       for (const tool of body.tools || []) tools.set(`${tool.via}:${tool.name}:${tool.resolved}`, tool);
       for (const reason of body.reasons || []) reasons.add(reason);
@@ -451,6 +505,7 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
       if (body.outsideCount > 0) reasons.add("outside-read");
     }
     if (nested.length && !fs.readdirSync(directory).some(entry => entry.endsWith(".json"))) reasons.add("nested-trace-missing-parent");
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) if (entry.isDirectory() && !entry.isSymbolicLink()) nested.push(path.join(directory, entry.name));
     for (const childDirectory of nested) visit(childDirectory);
     } catch { reasons.add("trace-missing"); }
   }
@@ -462,9 +517,9 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     try { if (tracedInputDigest(root, input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); } }
     catch { reasons.add("input-unreadable"); }
   }
-  if (reasons.size) return {complete: false, reasons: [...reasons].sort()};
+  if (reasons.size) return {complete: false, reasons: [...reasons].sort(), generatedDirs: [...generatedDirs]};
   let mapped;
-  try { mapped = mappedInputPaths(root, test); } catch { return {complete: false, reasons: ["mapped-paths-unavailable"]}; }
+  try { mapped = mappedInputPaths(root, test); } catch { return {complete: false, reasons: ["mapped-paths-unavailable"], generatedDirs: [...generatedDirs]}; }
   const inputPaths = new Set([normalize(test), ...TRACE_HARNESS_INPUTS, ...mapped, ...sets.reads, ...observed.keys()]);
   for (const probe of sets.probes) if (!sets.reads.has(probe)) inputPaths.add(`@probe/${probe}`);
   for (const listed of sets.lists) inputPaths.add(`@list/${listed}`);
@@ -472,9 +527,9 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
   for (const tool of tools.values()) inputPaths.add(tool.via === "path" ? `@tool/${tool.name}` : `@toolpath/${tool.resolved.replaceAll("\\", "/").replace(/^\/+/, "")}`);
   const ordered = [...inputPaths].sort((a, b) => a.localeCompare(b));
   try {
-    return {complete: true, reasons: [], inputPaths: ordered,
+    return {complete: true, reasons: [], generatedDirs: [...generatedDirs], inputPaths: ordered,
       inputHashes: Object.fromEntries(ordered.map(input => [input, observed.get(input) ?? tracedInputDigest(root, input)]))};
-  } catch { return {complete: false, reasons: ["input-unreadable"]}; }
+  } catch { return {complete: false, reasons: ["input-unreadable"], generatedDirs: [...generatedDirs]}; }
 }
 export function summarizeTestCacheScopes(rows) {
   const count = {}, reused = {};
@@ -488,9 +543,9 @@ export function summarizeTestCacheScopes(rows) {
 // stale, failed or non-cacheable member prevents whole-suite reuse.
 export function canonicalSuiteIdentity(root, tests, {candidateTreeHash, allowCrossTree = true} = {}) {
   if (!Array.isArray(tests) || !tests.length || new Set(tests).size !== tests.length) return null;
-  const members = [];
+  const members = [], proof = createCanonicalProofContext(root);
   for (const test of tests) {
-    const record = getCanonicalTestCache(root, test, {candidateTreeHash, allowCrossTree});
+    const record = getCanonicalTestCache(root, test, {candidateTreeHash, allowCrossTree, proof});
     if (!record) return null;
     members.push({test: normalize(test), identitySha256: record.identitySha256});
   }
@@ -654,7 +709,8 @@ const FRESH_ONLY_SAME_CANDIDATE_MS = 24 * 60 * 60 * 1000;
 export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false, allowCrossTree = true, proof = null} = {}) {
   if (!candidateTreeHash || isLiveTestName(test)) return null;
   const name = normalize(test);
-  const passes = readTestCache(root).records.filter(row => row.test === name && row.status === "passed" && row.sourceIsolation === true);
+  const candidates = proof?.root === path.resolve(root) ? (proof.recordsByTest?.get(name) || []) : readTestCache(root).records.filter(row => row.test === name);
+  const passes = candidates.filter(row => row.status === "passed" && row.sourceIsolation === true);
   const rows = passes.filter(row => row.reuseDisabled !== true && (!row.traceFallback || row.traceFallback.every(reason => reason === "untraced")));
   for (const row of [...rows].reverse()) if (row.sourceEngineTreeHash === candidateTreeHash && recordMatches(root, row, candidateTreeHash, proof)) return {...row, reused: "same-candidate"};
   // Validate once (user rule 2026-10-09): an incomplete-trace PASS cannot travel to another tree, but for the exact
@@ -680,8 +736,9 @@ export function getCanonicalTestCache(root, test, {candidateTreeHash = null, all
   return null;
 }
 export function planCanonicalTestReuse(root, tests, {candidateTreeHash} = {}) {
+  const proof = createCanonicalProofContext(root);
   const results = tests.map(test => {
-    const hit = getCanonicalTestCache(root, test, {candidateTreeHash});
+    const hit = getCanonicalTestCache(root, test, {candidateTreeHash, proof});
     return {test, action: hit ? "reuse" : "execute", cacheScope: hit?.cacheScope || null};
   });
   return {executions: results.filter(row => row.action === "execute").length, reused: results.filter(row => row.action === "reuse").length, results};
@@ -1002,8 +1059,9 @@ async function poolMain(args) {
     const launch = tracedTestLaunch(root, testChildEnvironment(), test);
     let child;
     try { child = spawn(command[0], command.slice(1), {cwd: root, env: launch.env, windowsHide: true, shell: false}); }
-    catch (error) { launch.finish(false); throw error; }
-    const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
+    catch (error) { launch.finish(); throw error; }
+    launch.setChildPid(child.pid);
+    const timer = setTimeout(() => terminateTestTree(child), timeoutArg || testTimeoutMs(test));
     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
     let childError = null;
     child.on("error", error => { childError = error; });
@@ -1011,13 +1069,17 @@ async function poolMain(args) {
       clearTimeout(timer);
       const passed = code === 0 && !childError, output = Buffer.concat(chunks), endedAt = new Date();
       try {
+        const trace = collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid});
+        const cleanupError = finishTestLaunch(root, launch, trace);
         rows[index] = {test, status: passed ? "passed" : "failed", exitCode: code,
-          error: childError?.message || (code === null ? "timed out or killed" : null),
+          error: cleanupError || childError?.message || (code === null ? "timed out or killed" : null),
           outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000),
           durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(),
-          trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})};
-      } finally { launch.finish(passed); }
-      if (earlyTests.has(normalize(test))) process.stderr.write(`EARLY_${passed ? "PASS" : "FAIL"} ${test}${passed ? "" : " pool-attempt"}\n`);
+          trace};
+        if (cleanupError) rows[index].status = "failed";
+      } catch (error) { const cleanupError = finishTestLaunch(root, launch, null); rows[index] = {test, status: "failed", exitCode: code, error: cleanupError || `TEMP_CLEANUP_FAILED ${error.message}`}; }
+      const cleanPassed = rows[index].status === "passed";
+      if (earlyTests.has(normalize(test))) process.stderr.write(`EARLY_${cleanPassed ? "PASS" : "FAIL"} ${test}${cleanPassed ? "" : " pool-attempt"}\n`);
       resolve();
     });
   });
@@ -1041,12 +1103,15 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
     if (candidateTreeHash) {
+      const verifyStarted = performance.now();
       const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
       for (const test of tests) {
         const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof});
+        proof.metrics.tests++;
         if (hit) { hits.set(test, hit); if (earlyTests?.has(normalize(test))) console.log(`EARLY_PASS ${test}`); }
         else fresh.push(test);
       }
+      console.log(`PRESHIP_REUSE_VERIFY seconds=${((performance.now() - verifyStarted) / 1000).toFixed(3)} tests=${proof.metrics.tests} hashedFiles=${proof.metrics.hashedFiles}`);
       const freshResults = fresh.length
         ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false, earlyTests})
         : [];
@@ -1095,11 +1160,11 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       });
     } finally {
       try { trace = run === spawnSync ? collectTestTrace(root, test, {traceDir: launch.traceDir, pid: result?.pid}) : null; }
-      finally { launch.finish(!result?.error && result?.status === 0); }
+      finally { var cleanupError = finishTestLaunch(root, launch, trace); }
     }
     const after = status(root);
     if (before !== after) throw new Error(`affected test mutated repository state: ${test}`);
-    const passed = !result.error && result.status === 0;
+    const passed = !result.error && result.status === 0 && !cleanupError;
     const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
     const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
     const combinedOutput = `${stdout}${stderr}`;
@@ -1107,7 +1172,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       test,
       status: passed ? "passed" : "failed",
       exitCode: Number.isInteger(result.status) ? result.status : null,
-      error: result.error?.message || null,
+      error: cleanupError || result.error?.message || null,
       outputSha256: sha256(combinedOutput),
       outputBytes: Buffer.byteLength(combinedOutput),
       output: combinedOutput.slice(-6000),

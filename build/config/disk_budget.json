@@ -1,6 +1,7 @@
 {
   "schemaVersion": 2,
   "hardFloorBytes": 8589934592,
+  "repoTempFloorBytes": 32212254720,
   "defaultProjectedNeedBytes": 0,
   "estimators": {
     "reviewPreviewBytesPerCandidate": 12582912,

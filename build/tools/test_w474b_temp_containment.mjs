@@ -31,7 +31,7 @@ test("identity filtering preserves the full execution environment", () => {
   assert.deepEqual(fs.readdirSync(runtimeBase), []);
 });
 
-test("only the last three failed children remain; active children survive pruning", () => {
+test("failed children are removed immediately; active children survive", () => {
   const active = createTestRuntime(root, "active");
   const failures = [];
   try {
@@ -39,14 +39,11 @@ test("only the last three failed children remain; active children survive prunin
       const runtime = createTestRuntime(root, `failure-${index}`);
       fs.writeFileSync(path.join(runtime.directory, "diagnostic.txt"), "failure");
       runtime.finish(false);
-      // Distinct completion timestamps make retention order deterministic.
-      const run = path.dirname(runtime.directory);
-      fs.writeFileSync(path.join(run, "failure.json"), JSON.stringify({finishedAt: index * 1000}));
       failures.push(runtime.directory);
     }
     assert.equal(fs.existsSync(active.directory), true);
-    assert.equal(failures.filter(directory => fs.existsSync(directory)).length, 3);
-    assert.equal(fs.readdirSync(runtimeBase).length, 4);
+    assert.equal(failures.filter(directory => fs.existsSync(directory)).length, 0);
+    assert.equal(fs.readdirSync(runtimeBase).length, 1);
   } finally {
     active.finish(true);
     for (const entry of fs.readdirSync(runtimeBase)) removeContainedTemp(root, path.join(runtimeBase, entry));

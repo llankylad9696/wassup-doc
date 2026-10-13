@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 
 const inside = (base, target) => {
   const relative = path.relative(base, target);
@@ -67,6 +66,7 @@ export function createTestRuntime(root, testName) {
   // Short names: baseline checkouts nest a git worktree in here, and long Windows paths made git fail with
   // "'$GIT_DIR' too big" (2026-10-11), so every pre-existing failure looked NEW.
   const run = fs.mkdtempSync(path.join(base, "r"));
+  fs.writeFileSync(path.join(run, ".owner-pid"), String(process.pid));
   const name = (path.basename(String(testName)).replace(/.m?js$/, "").replace(/[^a-zA-Z0-9_.-]/g, "_") || "test").slice(0, 10);
   const directory = path.join(run, name);
   fs.mkdirSync(directory);
@@ -80,23 +80,10 @@ export function createTestRuntime(root, testName) {
       const env = Object.fromEntries(Object.entries(source).filter(([key]) => !/^(TEMP|TMP|TMPDIR|GIT_CEILING_DIRECTORIES)$/i.test(key)));
       return {...env, TEMP: directory, TMP: directory, TMPDIR: directory, GIT_CEILING_DIRECTORIES: base};
     },
-    finish(passed) {
+    finish() {
       if (finished) return;
-      finished = true;
-      if (passed) removeContainedTemp(root, run);
-      else fs.writeFileSync(path.join(run, "failure.json"), JSON.stringify({finishedAt: Date.now(), id: crypto.randomUUID(), test: name}));
-      const failures = [];
-      for (const entry of fs.readdirSync(base, {withFileTypes: true})) {
-        const candidate = path.join(base, entry.name);
-        if (entry.isSymbolicLink()) continue;
-        if (!entry.isDirectory()) continue;
-        const marker = path.join(candidate, "failure.json");
-        if (stat(marker)?.isSymbolicLink()) continue;
-        try { failures.push({directory: candidate, at: JSON.parse(fs.readFileSync(marker, "utf8")).finishedAt}); }
-        catch (error) { if (error.code !== "ENOENT") throw error; }
-      }
-      failures.sort((a, b) => b.at - a.at || b.directory.localeCompare(a.directory));
-      for (const failure of failures.slice(3)) removeContainedTemp(root, failure.directory);
+      try { removeContainedTemp(root, run); finished = true; }
+      catch (error) { throw new Error(`TEMP_CLEANUP_FAILED ${run} ${error.message}`); }
     },
   };
 }

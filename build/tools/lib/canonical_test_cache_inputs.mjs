@@ -8,11 +8,11 @@ import {spawnSync} from "node:child_process";
 const stat = fs.statSync, read = fs.readFileSync, list = fs.readdirSync, spawn = spawnSync;
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const hashes = new Map();
-function fileHash(file) {
+function fileHash(file, onHash = null) {
   const info = stat(file), key = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
   const previous = hashes.get(file);
   if (previous?.key === key) return previous.hash;
-  const digest = hash(read(file)); hashes.set(file, {key, hash: digest}); return digest;
+  const digest = hash(read(file)); hashes.set(file, {key, hash: digest}); onHash?.(file); return digest;
 }
 export const encodeTraceInput = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const decode = value => JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
@@ -158,7 +158,7 @@ export function installedDependencyDigest(root) {
   return digest;
 }
 
-export function testInputDigest(root, inputPath, env = process.env) {
+export function testInputDigest(root, inputPath, env = process.env, {onHash = null} = {}) {
   const match = /^@(probe|list|tree|tool|toolpath|external|git)\/(.*)$/.exec(inputPath);
   const kind = match?.[1] || "", rest = match?.[2] ?? inputPath;
   if (!kind && rest === "node_modules/.package-lock.json") return installedDependencyDigest(root);
@@ -168,7 +168,7 @@ export function testInputDigest(root, inputPath, env = process.env) {
       const resolved = kind === "tool" ? resolveTraceTool(rest, env, root) : (process.platform === "win32" ? rest : `/${rest}`);
       // Tool bytes, not timestamps: replacing a binary while preserving its
       // size and mtime must invalidate the result too.
-      return hash(JSON.stringify(resolved && stat(resolved).isFile() ? {resolved, sha256: fileHash(resolved)} : {absent: true}));
+      return hash(JSON.stringify(resolved && stat(resolved).isFile() ? {resolved, sha256: fileHash(resolved, onHash)} : {absent: true}));
     }
     const absolute = kind === "external" ? decode(rest) : path.resolve(root, rest);
     if (kind === "external" && (typeof absolute !== "string" || !path.isAbsolute(absolute))) throw Error("invalid external input");
@@ -179,11 +179,11 @@ export function testInputDigest(root, inputPath, env = process.env) {
       const visit = directory => list(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name)).map(entry => {
         const file = path.join(directory, entry.name);
         if (entry.isSymbolicLink()) throw Error("untraced tree symlink");
-        return [entry.name, entry.isDirectory() ? visit(file) : fileHash(file)];
+        return [entry.name, entry.isDirectory() ? visit(file) : fileHash(file, onHash)];
       });
       return hash(JSON.stringify(visit(absolute)));
     }
-    return info.isFile() ? fileHash(absolute) : hash(info.isDirectory() ? "dir" : "other");
+    return info.isFile() ? fileHash(absolute, onHash) : hash(info.isDirectory() ? "dir" : "other");
   } catch (error) {
     if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return hash("absent");
     throw error;

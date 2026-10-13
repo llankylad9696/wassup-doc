@@ -5,6 +5,7 @@ import {loadEngineTreePolicy} from "./lib/engine_tree.mjs";
 import {requireActiveBuildDelegation} from "./lib/build_delegation.mjs";
 import {inspectAutopilotStop} from "./lib/autopilot_drain.mjs";
 import {fileURLToPath} from "node:url";
+import crypto from "node:crypto";
 
 export const SHIP_PREFLIGHT_MAX_JSON_BYTES = 400 * 1024 * 1024;
 const ADOPT_READ_JSON = /^(?:build\/[^/]+\.json|build\/runtime\/[^/]+\.json|production\/jobs\/[^/]+\/job\.json)$/;
@@ -25,33 +26,50 @@ function channelJsonFiles(root) {
   return files.sort();
 }
 
-export function runShipPreflight({engineRoot, channelRoot, episode = null, maxJsonBytes = SHIP_PREFLIGHT_MAX_JSON_BYTES}) {
-  const engine = path.resolve(engineRoot), channel = path.resolve(channelRoot);
-  if (!fs.statSync(channel).isDirectory()) throw new Error(`channel directory does not exist: ${channel}`);
-
-  const incomingRuntimePatterns = loadEngineTreePolicy(engine).runtimeStatePaths;
-  const dirty = statusEntries(channel, {incomingRuntimePatterns}).filter(item => !item.runtime).map(item => item.path);
-  if (dirty.length)
-    throw new Error(`channel tree has dirty channel-owned/engine files; commit or review before syncing: ${[...new Set(dirty)].join(", ")}`);
-
+export function verifyChannelJsonWalk(channel, cacheFile, maxJsonBytes = SHIP_PREFLIGHT_MAX_JSON_BYTES) {
   const jsonFiles = channelJsonFiles(channel);
+  let cached = {}, verified = {};
+  try { const body = JSON.parse(fs.readFileSync(cacheFile, "utf8")); if (body.schemaVersion === 1 && body.channel === channel && body.maxJsonBytes === maxJsonBytes) cached = body.files || {}; } catch {}
+  let parsed = 0, reused = 0;
+  const identity = crypto.createHash("sha256");
   for (const file of jsonFiles) {
     const relative = path.relative(channel, file).replaceAll("\\", "/");
-    const size = fs.statSync(file).size;
+    const {size, mtimeMs} = fs.statSync(file);
+    identity.update(`${relative}\0${size}\0${mtimeMs}\n`);
     if (size >= maxJsonBytes) throw new Error(`channel JSON exceeds safe size limit (${size} bytes; limit ${maxJsonBytes}): ${relative}`);
     // Parse only the state sync/adopt/the supervisor load; episode media under build/runtime/episode-media
     // can carry provider bytes with a .json name (a JPEG blocked the 2026-10-02 ship).
     if (!ADOPT_READ_JSON.test(relative)) continue;
-    try { JSON.parse(fs.readFileSync(file, "utf8")); }
+    verified[relative] = {size, mtimeMs};
+    if (cached[relative]?.size === size && cached[relative]?.mtimeMs === mtimeMs) { reused++; continue; }
+    try { JSON.parse(fs.readFileSync(file, "utf8")); parsed++; }
     catch (error) { throw new Error(`channel JSON is unreadable: ${relative}: ${error.message}`); }
   }
 
+  return {jsonFilesChecked: jsonFiles.length, parsed, reused, identitySha256: identity.digest("hex"), commit() {
+    fs.mkdirSync(path.dirname(cacheFile), {recursive: true});
+    const temporary = `${cacheFile}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify({schemaVersion: 1, channel, maxJsonBytes, files: verified}));
+    fs.renameSync(temporary, cacheFile);
+  }};
+}
+
+export function runShipPreflight({engineRoot, channelRoot, episode = null, maxJsonBytes = SHIP_PREFLIGHT_MAX_JSON_BYTES}) {
+  const engine = path.resolve(engineRoot), channel = path.resolve(channelRoot);
+  if (!fs.statSync(channel).isDirectory()) throw new Error(`channel directory does not exist: ${channel}`);
+  const incomingRuntimePatterns = loadEngineTreePolicy(engine).runtimeStatePaths;
+  const dirty = statusEntries(channel, {incomingRuntimePatterns}).filter(item => !item.runtime).map(item => item.path);
+  if (dirty.length)
+    throw new Error(`channel tree has dirty channel-owned/engine files; commit or review before syncing: ${[...new Set(dirty)].join(", ")}`);
+  const cacheFile = path.join(engine, ".tmp", `ship_preflight_walk-${crypto.createHash("sha256").update(channel).digest("hex").slice(0, 16)}.json`);
+  const walk = verifyChannelJsonWalk(channel, cacheFile, maxJsonBytes);
   try { requireActiveBuildDelegation(channel, "agent", {capability: "protected-gate-repin", episode}); }
   catch (error) { throw new Error(`adopt-release authority unavailable: ${error.message}`); }
 
   const stop = inspectAutopilotStop(channel);
   if (!stop.feasible) throw new Error(stop.reason);
-  return {status: "ready", channelRoot: channel, jsonFilesChecked: jsonFiles.length, supervisorPid: stop.supervisorPid};
+  walk.commit();
+  return {status: "ready", channelRoot: channel, jsonFilesChecked: walk.jsonFilesChecked, parsed: walk.parsed, reused: walk.reused, identitySha256: walk.identitySha256, supervisorPid: stop.supervisorPid};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -59,6 +77,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
   try {
     const result = runShipPreflight({engineRoot: value("--engine-root"), channelRoot: value("--channel-root"), episode: value("--episode")});
+    console.log(`SHIP_PREFLIGHT_REUSE parsed=${result.parsed} reused=${result.reused}`);
+    if (result.parsed === 0) console.log(`SHIP_PHASE_REUSED preflight ${result.identitySha256}`);
     console.log(`ship preflight: READY (${result.jsonFilesChecked} channel JSON files checked)`);
   } catch (error) {
     console.error(`ship preflight: FAILED: ${error.message}`);

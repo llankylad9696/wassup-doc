@@ -143,6 +143,11 @@ NODE
 fi
 
 # Run every release-independent refusal before packet sync, ENG-rel preparation, publishing, or suites.
+if [ -d "$rel" ]; then
+  node "$root/build/tools/storage_preflight.mjs" --root "$root" --release-root "$rel"
+else
+  node "$root/build/tools/storage_preflight.mjs" --root "$root"
+fi
 say "ship preflight"
 node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
 
@@ -150,6 +155,7 @@ if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
 [ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
+node "$root/build/tools/storage_preflight.mjs" --root "$rel" --sweep --before-ms "$ship_started_at"
 rel_head="$(git -C "$rel" rev-parse HEAD 2>/dev/null || true)"
 rel_status="$(git -C "$rel" status --porcelain=v1 --untracked-files=all 2>/dev/null || true)"
 if [ "$rel_head" = "$head" ] && [ -z "$rel_status" ]; then
@@ -175,7 +181,13 @@ hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m
 # remain in the director checkout and are read only by the exporter.
 genesis_export=()
 if [ "$genesis" = 1 ]; then genesis_export=(--genesis); say "export generation-0 genesis qualification projection (zero qualified providers)"; else say "export W287 provider qualification snapshot"; fi
-(cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" ${genesis_export[@]+"${genesis_export[@]}"} --output build/audit/provider_qualification_release.json)
+snapshot_result="$(node "$root/build/tools/lib/ship_phase_reuse.mjs" check "$root" "$rel" "$channel" "$slug" "$episode" "$genesis")"
+printf '%s\n' "$snapshot_result"
+snapshot_identity="${snapshot_result##* }"
+if [[ "$snapshot_result" != SHIP_PHASE_REUSED* ]]; then
+  (cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" ${genesis_export[@]+"${genesis_export[@]}"} --output build/audit/provider_qualification_release.json)
+  node "$root/build/tools/lib/ship_phase_reuse.mjs" record "$root" "$rel" "$channel" "$slug" "$episode" "$genesis" "$snapshot_identity"
+fi
 exported_tree="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$exported_tree" = "$hash" ] || { say "qualification export changed engine identity unexpectedly"; exit 8; }
 projection_path="build/audit/provider_qualification_release.json"
@@ -196,6 +208,10 @@ step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3N
 if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
   record_release_step preship "$step_started_ms" "$step_started_at" not-required
   say "preship reused (validate-once identity unchanged): $preship_reuse"
+  preship_identity="${preship_reuse#*identity=}"
+  preship_identity="${preship_identity%% *}"
+  echo "SHIP_PHASE_REUSED bootstrap $preship_identity"
+  echo "SHIP_PHASE_REUSED test_pool $preship_identity"
 # Run preship from a private copy: bash reads incrementally, and a lane merge edited it mid-run (2026-10-09).
 elif preship_snap="$(mktemp "${TMPDIR:-/tmp}/preship_check.XXXXXX.sh")" && cp "$root/plan/tools/preship_check.sh" "$preship_snap" &&   PRESHIP_ROOT="$rel" bash "$preship_snap" > "$root/.tmp/preship.log" 2>&1; then
   rm -f "$preship_snap"
@@ -209,6 +225,7 @@ say "preship completed"
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   verify_release_tag "$tag"
   say "reusing existing release $tag"
+  echo "SHIP_PHASE_REUSED engine:release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
   step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
   for step in affected critical all stress; do record_release_step "$step" "$step_now" "$step_at" not-required; done
@@ -251,6 +268,30 @@ if [ "$genesis" = 1 ]; then
   echo "GENESIS_RELEASE_TAG=$tag"
   exit 0
 fi
+if [ "$rehearse" = 0 ] && [ -z "$invalidate_s12_reason" ]; then
+  if adopted_state="$(node --input-type=module - "$root" "$channel" "$hash" "$tag" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import {execFileSync} from "node:child_process";
+const [engineRoot, channelRoot, hash, tag] = process.argv.slice(2);
+const from = relative => pathToFileURL(path.join(engineRoot, relative));
+const [{adoptedEngineRelease}, {computeEngineTreeHash}, {readControlPacket}, {inspectAutopilotStop}] = await Promise.all([
+  import(from("build/tools/lib/automatic_repair.mjs")), import(from("build/tools/lib/engine_tree.mjs")),
+  import(from("build/tools/lib/control_packet.mjs")), import(from("build/tools/lib/autopilot_drain.mjs")),
+]);
+const adopted = adoptedEngineRelease(channelRoot), current = computeEngineTreeHash(channelRoot, "HEAD").hash;
+const packet = readControlPacket(channelRoot);
+const head = String(execFileSync("git", ["-C", channelRoot, "rev-parse", "HEAD"], {encoding: "utf8", shell: false})).trim();
+if (adopted?.engineTreeHash !== hash || adopted.tagName !== tag || current !== hash || packet.current_revision_sha !== head || packet.next_action?.exact_head !== head) process.exitCode = 3;
+else console.log(inspectAutopilotStop(channelRoot).supervisorPid ? "running" : "stopped");
+NODE
+  )"; then
+    echo "SHIP_PHASE_REUSED channel_sync $tag"
+    echo "SHIP_PHASE_REUSED adopt $tag"
+    if [ "$restart" = 1 ] && [ "$adopted_state" = stopped ]; then start_autopilot; fi
+    exit 0
+  fi
+fi
 say "stopping autopilot for $slug"
 if stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)"; then
   printf '%s\n' "$stop_output"
@@ -280,11 +321,39 @@ git -C "$rel" reset -q --hard ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
 say "sync $slug to $tag"
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
-  record_release_step sync "$step_started_ms" "$step_started_at" completed
+if sync_identity="$(node --input-type=module - "$root" "$channel" "$relcommit" "$release_path" "$hash" <<'NODE'
+import fs from "node:fs";
+import path from "node:path";
+import {execFileSync, spawnSync} from "node:child_process";
+import {pathToFileURL} from "node:url";
+const [engineRoot, channelRoot, releaseCommit, releasePath, expectedHash] = process.argv.slice(2);
+try {
+  const {computeEngineTreeHash} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/engine_tree.mjs")));
+  const ancestor = spawnSync("git", ["-C", channelRoot, "merge-base", "--is-ancestor", releaseCommit, "HEAD"], {shell: false});
+  if (ancestor.error || ![0, 1].includes(ancestor.status)) throw new Error("cannot verify channel release ancestry");
+  const currentHash = computeEngineTreeHash(channelRoot, "HEAD").hash;
+  if (ancestor.status !== 0 || currentHash !== expectedHash || !fs.existsSync(path.join(channelRoot, releasePath))) process.exitCode = 3;
+  else {
+    const expectedEvidence = execFileSync("git", ["-C", engineRoot, "show", `${releaseCommit}:${releasePath}`], {encoding: null, shell: false});
+    const actualEvidence = fs.readFileSync(path.join(channelRoot, releasePath));
+    if (!actualEvidence.equals(expectedEvidence)) process.exitCode = 3;
+    else console.log(expectedHash);
+  }
+} catch (error) { console.error(`SHIP_PHASE_FAILED channel_sync ${error.message}`); process.exitCode = 1; }
+NODE
+)"; then
+  echo "SHIP_PHASE_REUSED channel_sync $sync_identity"
+  record_release_step sync "$step_started_ms" "$step_started_at" not-required
 else
-  record_release_step sync "$step_started_ms" "$step_started_at" failed
-  exit 1
+  sync_check_rc=$?
+  [ "$sync_check_rc" -eq 3 ] || exit "$sync_check_rc"
+  echo "SHIP_PHASE_REQUIRED channel_sync $tag"
+  if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
+    record_release_step sync "$step_started_ms" "$step_started_at" completed
+  else
+    record_release_step sync "$step_started_ms" "$step_started_at" failed
+    exit 1
+  fi
 fi
 [ -z "$(git -C "$channel" diff --name-only --diff-filter=U)" ] || { say "merge conflicts in channel"; exit 4; }
 chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"

@@ -36,6 +36,8 @@ function install(root, dir) {
     const absolute = key(path.resolve(Buffer.isBuffer(value) ? value.toString("utf8") : value));
     if (![...generatedKeys].some(base => under(absolute, base))) generatedKeys.add(absolute);
     process.env.TQP_TEST_TRACE_GENERATED_DIRS = JSON.stringify([...generatedKeys]);
+    // Persist at creation time: a timeout kill does not run process exit hooks.
+    try { original.mkdirSync(dir, {recursive: true}); original.writeFileSync(path.join(dir, `.generated-${process.pid}.json`), JSON.stringify([...generatedKeys])); } catch {}
   };
   const observed = new Map();
   const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
@@ -58,7 +60,7 @@ function install(root, dir) {
       const sorted = set => [...set].sort();
       const body = JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
         lists: sorted(state.lists), trees: sorted(state.trees), tools: [...state.tools.values()].sort((a, b) => a.name.localeCompare(b.name)),
-        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands)});
+        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands), generatedDirs: sorted(generatedKeys)});
       for (const destination of [dir, ...parentDirs]) { original.mkdirSync(destination, {recursive: true}); original.writeFileSync(path.join(destination, traceName), body); }
     } catch {}
   }

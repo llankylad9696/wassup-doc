@@ -13,7 +13,7 @@ const channelRoot = path.join(temp, "channel");
 const fixtureEpisode = `EP${String((Date.now() % 999) + 1).padStart(3, "0")}`;
 const git = (...args) => {
   const result = spawnSync("git", args, {cwd: channelRoot, encoding: "utf8", windowsHide: true, shell: false});
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")} failed`);
+  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")} failed status=${result.status} error=${result.error?.message || "none"}`);
   return String(result.stdout || "").trim();
 };
 const write = (relative, value) => {
@@ -32,9 +32,22 @@ try {
   git("add", "."); git("commit", "-m", "channel fixture");
   activateBuildDelegation({root: channelRoot, actor: "agent", userStatement: "The user authorizes this bounded ship preflight fixture.", reason: "Fixture grants the gate capability to exercise the ship preflight.", episode: fixtureEpisode, capabilities: ["protected-gate-repin"]});
 
+  write("build/runtime/change.json", JSON.stringify({version: 1}));
+  const beforeStarted = performance.now();
   const ready = runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode});
+  const beforeMs = performance.now() - beforeStarted;
   assert.equal(ready.status, "ready");
   assert.ok(ready.jsonFilesChecked >= 3);
+  assert.ok(ready.parsed >= 1);
+  const afterStarted = performance.now();
+  const reuse = runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode});
+  const afterMs = performance.now() - afterStarted;
+  assert.equal(reuse.parsed, 0);
+  assert.equal(reuse.reused, ready.parsed);
+  write("build/runtime/change.json", JSON.stringify({version: 2, changed: true}));
+  const changed = runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode});
+  assert.equal(changed.parsed, 1);
+  console.log(`SHIP_PREFLIGHT_FIXTURE_TIMING before=${beforeMs.toFixed(1)}ms after=${afterMs.toFixed(1)}ms`);
 
   write("build/runtime/broken.json", "{");
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /channel JSON is unreadable: build\/runtime\/broken\.json/);
