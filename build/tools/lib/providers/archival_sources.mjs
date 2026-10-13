@@ -233,7 +233,10 @@ async function resolveDplaFullResolution(item, mediaType, request, {maxResolutio
   if (typeof manifest === "string" && /^https?:\/\//i.test(manifest)) {
     if (state && (state.requests >= maxResolutionRequests || state.totalRequests >= maxProviderRequests)) return {status: "pending", source: "pending", reason: "resolution-request-budget"};
     if (state) { state.requests++; state.totalRequests++; }
-    manifest = await json("dpla", manifest, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    // A partner host's failure or bot challenge leaves only this item pending; the rest of the DPLA page stands
+    // (live 2026-10-13: one partner's challenge failed 208 whole DPLA pages).
+    try { manifest = await json("dpla", manifest, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}}); }
+    catch { return {status: "pending", source: "iiif-manifest", reason: "manifest-request-failed"}; }
   }
   const fromManifest = iiifImageCandidates(manifest)[0];
   if (fromManifest) {

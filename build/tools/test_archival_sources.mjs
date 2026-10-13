@@ -287,6 +287,15 @@ const dplaRightsBoundary = await searchDpla("rights boundary", {limit: 1, env, r
 assert.deepEqual(dplaRightsBoundary.candidates.map(candidate => candidate.providerId), ["dpla-explicit-rights"], "DPLA rejects missing and unknown top-level rights while accepting explicit permitted rights");
 assert.equal(dplaRightsBoundary.diagnostics.rejectionReasons["rights-not-usable"], 2);
 assert.equal(dplaRightsBoundary.candidates[0].mediaResolutionSource, "dpla-mediaMaster", "DPLA reads the top-level mediaMaster asset");
+// One partner manifest host answering with a bot challenge leaves that item pending; the page still returns (2026-10-13).
+const dplaPartnerChallenge = await searchDpla("partner challenge", {limit: 2, env, requestJson: async url => {
+  if (String(url).includes("api.dp.la")) return {count: 2, start: 0, limit: 25, docs: [
+    {id: "dpla-challenged", object: "https://example.test/c.jpg", isShownAt: "https://example.test/c", iiifManifest: "https://partner.example/manifest", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", sourceResource: {type: "image"}},
+    {id: "dpla-direct", object: "https://example.test/d.jpg", isShownAt: "https://example.test/d", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", mediaMaster: "https://example.test/d-full.jpg", sourceResource: {type: "image"}},
+  ]};
+  throw new ProviderAdapterError("dpla", "provider-blocked-bot-challenge", "provider returned a bot-protection challenge", {url});
+}});
+assert.ok(dplaPartnerChallenge.candidates.some(candidate => candidate.providerId === "dpla-direct"), "a partner challenge does not fail the DPLA page");
 const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 3, env, requestJson: mockRequest});
 assert.equal(dplaIiif.diagnostics.returnedDocs, 4);
 assert.equal(dplaIiif.diagnostics.fullResolutionResolved, 2);
