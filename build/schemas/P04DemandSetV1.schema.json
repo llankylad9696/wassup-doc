@@ -36,7 +36,9 @@
           "accepted": {"type": "integer", "minimum": 0},
           "rejected": {"type": "integer", "minimum": 0},
           "have": {"type": "integer", "minimum": 0},
-          "met": {"type": "boolean"}
+          "met": {"type": "boolean"},
+          "requiredKind": {"type": ["string", "null"], "enum": ["footage", null]},
+          "counts": {"type": "object", "additionalProperties": false, "required": ["footage", "still", "designed", "generated", "evidenceCard"], "properties": {"footage": {"type": "integer", "minimum": 0}, "still": {"type": "integer", "minimum": 0}, "designed": {"type": "integer", "minimum": 0}, "generated": {"type": "integer", "minimum": 0}, "evidenceCard": {"type": "integer", "minimum": 0}}}
         }
       }
     },
@@ -44,14 +46,22 @@
       "type": "array",
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["code", "requirementId", "need", "have", "reason"],
+        "required": ["code", "reason"],
         "properties": {
-          "code": {"const": "P04_REQUIREMENT_GAP"},
+          "code": {"enum": ["P04_REQUIREMENT_GAP", "P04_MIX_GAP"]},
           "requirementId": {"type": "string", "minLength": 1},
           "need": {"type": "integer", "minimum": 1},
           "have": {"type": "integer", "minimum": 0},
+          "target": {"enum": ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "maxEvidenceCardShare"]},
+          "shortfall": {"type": "integer", "minimum": 1},
+          "actual": {"type": "number", "minimum": 0, "maximum": 1},
+          "required": {"type": "number", "minimum": 0, "maximum": 1},
           "reason": {"enum": ["wall-budget", "search-frontier-exhausted"]}
-        }
+        },
+        "allOf": [
+          {"if": {"properties": {"code": {"const": "P04_REQUIREMENT_GAP"}}}, "then": {"required": ["requirementId", "need", "have"]}},
+          {"if": {"properties": {"code": {"const": "P04_MIX_GAP"}}}, "then": {"required": ["target", "shortfall", "actual", "required"]}}
+        ]
       }
     },
     "notNeeded": {

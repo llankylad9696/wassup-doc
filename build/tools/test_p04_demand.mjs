@@ -4,11 +4,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {needForRequirement,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact} from "./lib/p04_demand.mjs";
+import {needForRequirement,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 import {runDiscoveryFrontier} from "./p04_discovery.mjs";
 import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.mjs";
 import {frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
+import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
@@ -29,6 +31,47 @@ test("P04 counts distinct reviewable assets and excludes rights or technical mis
   const row=demandSnapshot([one],frontier,{decisions:[]},config)[0];
   assert.equal(row.have,1);
   assert.equal(row.met,false);
+});
+
+test("P04 requires footage candidates for a footage slot even when stills fill the total",()=>{
+  const row={...requirement("footage"),mediaType:"video"};
+  const records=[candidate("still-a"),candidate("still-b")];
+  const frontier={candidateRecords:records,candidateLedger:[{status:"completed",requirementId:"footage",providerId:"fixture-local",candidateIds:records.map(item=>item.candidateId),pageKey:"one"}]};
+  const state=demandSnapshot([row],frontier,{decisions:[]},config)[0];
+  assert.equal(state.counts.footage,0);
+  assert.equal(state.counts.still,2);
+  assert.equal(state.have,2);
+  assert.equal(state.met,false);
+});
+
+test("P04 projects channel-specific mix and widens footage-capable work first",()=>{
+  const policy=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_review_policy.json"),"utf8"));
+  const rows=[{opportunityId:"one",kind:"base",contentClass:"modern-generic"},{opportunityId:"two",kind:"base",contentClass:"modern-generic"}];
+  const photo=candidate("photo"),video={...candidate("clip"),candidateId:"clip",providerItemId:"clip",mediaType:"video"};
+  const frontier={queryLedger:[{status:"completed",requirementId:"one",providerId:"fixture-local",queryVariantId:"v-one",pageKey:"one",nextCursor:null},{status:"completed",requirementId:"two",providerId:"fixture-local",queryVariantId:"v-two",pageKey:"two",nextCursor:null}],candidateLedger:[{status:"completed",requirementId:"one",providerId:"fixture-local",pageKey:"one",candidateIds:["photo"]},{status:"completed",requirementId:"two",providerId:"fixture-local",pageKey:"two",candidateIds:["clip"]}],candidateRecords:[photo,video]};
+  const locked=loadChannelTargetLock({root,profile:{channel_id:"titanic-works"}});
+  assert.ok(locked.lock,"Titanic Works P04 mix targets come from the protected channel lock");
+  const baseline=projectP04VisualMix(rows,frontier,locked.targets);
+  assert.match(baseline.targets.provenance.minimumMovingFootageShare.path,/byChannel\.titanic-works/);
+  assert.equal(baseline.met,true);
+  const higher=structuredClone(policy);higher.visualMixTargets.byChannel.fixture={minimumMovingFootageShare:1};
+  const mix=projectP04VisualMix(rows,frontier,resolveVisualMixTargets(higher,{channel_id:"fixture"}));
+  assert.equal(mix.shortfalls.minimumMovingFootageShare,1);
+  assert.equal(mix.met,false);
+  const state=demandSnapshot(rows,frontier,{decisions:[]},{...config,defaultAcceptRate:1})[0];
+  assert(mixPriority(rows[0],state,mix)>mixPriority(rows[1],state,mix));
+  const stages=[{tier:1,providerId:"still",page:1,variantIndex:0,queries:[{requirementId:"two",mediaType:"image"}]},{tier:2,providerId:"footage",page:1,variantIndex:0,queries:[{requirementId:"one",mediaType:"video"}]}];
+  assert.equal(orderMixDrivenStages(stages,rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"footage");
+  const handoff=demandHandoff({requirements:rows,snapshot:[state,{...state,requirementId:"two"}],frontier,queries:[],reason:"wall-budget",mix});
+  assert.deepEqual(handoff.gaps.filter(row=>row.code==="P04_MIX_GAP").map(row=>[row.target,row.shortfall]),[["minimumMovingFootageShare",1]]);
+  const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1}});
+  const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
+  assert.deepEqual(validateSchema(artifact,schema),[]);
+  const missing=structuredClone(policy);delete missing.visualMixTargets.defaults.minimumMovingFootageShare;
+  assert.throws(()=>resolveVisualMixTargets(missing,{channel_id:"fixture-unlocked"}),/missing valid numeric visual mix target minimumMovingFootageShare/);
+  const partial=structuredClone(policy);delete partial.visualMixTargets.byChannel["titanic-works"].minimumMovingFootageShare;
+  assert.throws(()=>resolveVisualMixTargets(partial,{channel_id:"titanic-works"}),/partial advanced visual mix targets for titanic-works/);
+  assert.throws(()=>projectP04VisualMix(rows,frontier,null),/needs the resolved channel targets/);
 });
 
 test("P04 widens query variant, then page, then provider tier",()=>{
@@ -70,7 +113,7 @@ test("P04 hands off a rate-exhausted provider as a typed gap",async()=>{
   const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-rate-"));
   try{
     fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
-    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
     fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify(config));
     const contract=loadProviderContract(root,"fixture-local"),query=buildQueryVariant({contract,query:"fixture media",requirementId:"one"});
     let calls=0;
@@ -87,7 +130,7 @@ test("P04 wall budget hands every unmet requirement off without a request",async
   const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-budget-"));
   try{
     fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
-    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
     fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify(config));
     const duration=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/duration_budgets.json"),"utf8"));
     duration.stages.P04.budgetMs=1;
@@ -96,7 +139,8 @@ test("P04 wall budget hands every unmet requirement off without a request",async
     let tick=0,calls=0;
     const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>{calls++;throw new Error("should not dispatch");}};
     const result=await runDiscoveryFrontier({root:temporary,runId:`run-v1-${"c".repeat(64)}`,reuseIdentity:hash("budget-fixture"),requirements:[requirement("one")],queries:[query],providers:{"fixture-local":provider},wallClock:()=>tick++*2});
-    assert.deepEqual(result.demand.gaps.map(row=>[row.code,row.requirementId,row.need,row.have,row.reason]),[["P04_REQUIREMENT_GAP","one",2,0,"wall-budget"]]);
+    assert.deepEqual(result.demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").map(row=>[row.code,row.requirementId,row.need,row.have,row.reason]),[["P04_REQUIREMENT_GAP","one",2,0,"wall-budget"]]);
+    assert(result.demand.gaps.some(row=>row.code==="P04_MIX_GAP"&&row.reason==="wall-budget"));
     assert.equal(calls,0);
   }finally{fs.rmSync(temporary,{recursive:true,force:true});}
 });
@@ -105,7 +149,10 @@ test("P04 closes from completed checkpoint pages without another request",async(
   const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-demand-"));
   try{
     fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
-    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    const policy=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/media_review_policy.json"),"utf8"));
+    policy.visualMixTargets.defaults.minimumMovingFootageShare=0;
+    fs.writeFileSync(path.join(temporary,"build/config/media_review_policy.json"),JSON.stringify(policy));
     fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify({...config,defaultAcceptRate:1}));
     const contract=loadProviderContract(root,"fixture-local"), contractHash=hash(JSON.stringify(contract)),runId=`run-v1-${"a".repeat(64)}`,reuseIdentity=hash("demand-fixture"),adapterFingerprint=hash("adapter"),corpusFingerprint=hash("corpus"),query=buildQueryVariant({contract,query:"fixture media",requirementId:"one"});
     let calls=0;

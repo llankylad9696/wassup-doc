@@ -3536,3 +3536,19 @@ no unnecessary waits, stay within rate limits.
   6. build/tools/lib/ship_quiet.mjs (untracked): refuse tests outside ENG-rel during a ship; needs ship_release.sh to write
      .tmp/ship_release.active.winpid; wire into test runners.
 - Rule: never run tests/probes during a preship (CPU contention). Quota at 19:18: 5-hour 21%, weekly 53%.
+
+## UPDATE 308 (2026-10-13 22:12 SAST)
+- Integrated on main: W550 (preship reuse verify 25 s for 493 tests), W551 (P04 hot path), W552 (demand-driven P04: stop at
+  "enough", 30-min hand-off, typed P04_REQUIREMENT_GAP), W554 (Titanic Works v2 targets hard-locked in
+  channel_target_locks.json, categories in build/config/treatment_categories.json, VISUAL_MIX_TARGET_MISSED at P07/P12).
+- Ship 108 (71 failures) fixed in 5c0e755. Ship 109 failed 1 test (treatment_categories.json lacked rule-registry coverage);
+  fixed in 67ac97c (+ order W556 committed). Ship 109 reran 356 tests because test_temp.mjs (harness) changed; legit.
+- RUNNING: ship 110 (`bash plan/tools/ship_release.sh titanic-works EP001`, log plan/orders/W449/ship110_runner.out).
+  On adoption P04 restarts on the demand-mode engine; measure P04_DEMAND met/unmet + wall clock vs 30-min budget.
+- W552B (per-channel mix-aware "enough": footage-required slots, projected primary mix vs channel targets, P04_MIX_GAP)
+  rebased onto 67ac97c in .worktrees/W552B2 (uncommitted), adapted to read targets via loadChannelTargetLock (locked
+  targets, hash re-checked at P04). Next: run test_p04_demand + frontier/scale/P04-P06/rule registry tests AFTER the ship,
+  commit, ship. Old lane worktree .worktrees/W552 can be retired.
+- Then: dispatch W556 (competitor watch evidence, outdo policy, per-channel/per-episode locks); W555 channel resolver.
+- Still open from UPDATE 307: pending_adoption EBUSY (start watcher via node), adoption replay reuse, ship_quiet wiring,
+  W549 host tests + release-train split, quickSignature memo. Quota 22:10: 5-hour 64% (reset 22:10), weekly 59%.

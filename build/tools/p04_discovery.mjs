@@ -13,7 +13,8 @@ import {resolvePDataValues} from "./lib/p_data_values.mjs";
 import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
-import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact} from "./lib/p04_demand.mjs";
+import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -44,12 +45,14 @@ export function deferredForUncovered({degraded = [], uncovered = []} = {}) {
 const deferralError = row => { const cause = row?.errors?.at(-1) || {}; return Object.assign(new Error(cause.message || "provider frontier has unfinished work"), {code: cause.code || "TRANSPORT_FAILURE", nextEligibleAt: cause.nextEligibleAt || undefined}); };
 
 /** Execute the resumable provider/query/page discovery frontier. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, wallClock = Date.now} = {}) {
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, wallClock = Date.now, channelProfile = {}} = {}) {
   if (!fs.existsSync(path.join(root, "build/config/p04_demand.json"))) {
     if (fs.existsSync(path.join(root,"build/channel_project.json"))) throw new TypeError("production P04 demand config is missing");
     return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
   }
   const config=loadP04DemandConfig(root), memory=readP04DemandMemory(root);
+  // W554: the mix projection uses the hard-locked channel targets (lock hash re-checked here, not only at P00).
+  const mixTargets=loadChannelTargetLock({root,profile:channelProfile}).targets;
   const wall=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04?.budgetMs;
   if (!Number.isSafeInteger(wall)||wall<1) throw new TypeError("P04 wall budget is missing");
   const started=wallClock(), base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true};
@@ -63,22 +66,26 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   };
   merge(initial);
   const current=()=>({runId:initial.runId,queryLedger:[...queryMap.values()],candidateLedger:[...candidateMap.values()],candidateRecords:[...recordMap.values()]});
-  let snapshot=demandSnapshot(requirements,current(),memory,config),requests=0;
+  let snapshot=demandSnapshot(requirements,current(),memory,config),mix=projectP04VisualMix(requirements,current(),mixTargets),requests=0;
   const capabilities=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_capabilities.json"),"utf8"));
   const stages=orderDemandQueries(requirements,queries,capabilities,config);
-  for(const stage of stages){
-    if(snapshot.every(row=>row.met)||wallClock()-started>=wall)break;
-    const unmet=new Set(snapshot.filter(row=>!row.met).map(row=>row.requirementId));
-    const batch=stage.queries.filter(value=>unmet.has((value.queryVariant||value).requirementId));
+  const pending=[...stages],reqById=new Map(requirements.map(row=>[row.opportunityId||row.requirementId||row.id,row]));
+  while(pending.length){
+    if((snapshot.every(row=>row.met)&&mix.met)||wallClock()-started>=wall)break;
+    const stage=orderMixDrivenStages(pending,requirements,snapshot,mix)[0];
+    pending.splice(pending.indexOf(stage),1);
+    const active=new Set(snapshot.filter(row=>!row.met||mixPriority(reqById.get(row.requirementId),row,mix)>0).map(row=>row.requirementId));
+    const batch=stage.queries.filter(value=>active.has((value.queryVariant||value).requirementId));
     if(!batch.length)continue;
     const before=new Set([...queryMap.values()].filter(row=>row.dispatchedAt).map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
-    const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>unmet.has(query.requirementId)});
+    const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>active.has(query.requirementId)});
     merge(result);
     requests += [...queryMap.values()].filter(row=>row.dispatchedAt&&!before.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)).length;
     snapshot=demandSnapshot(requirements,current(),memory,config);
+    mix=projectP04VisualMix(requirements,current(),mixTargets);
   }
   const reason=wallClock()-started>=wall?"wall-budget": "search-frontier-exhausted";
-  const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason});
+  const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason,mix});
   const ledger=current();
   // Deferred and running evidence is retained in the demand handoff; P04's source ledger contains
   // only pages with a final search result, so P05 can consume the bounded handoff immediately.

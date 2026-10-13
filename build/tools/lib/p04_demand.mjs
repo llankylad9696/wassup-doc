@@ -3,11 +3,22 @@ import path from "node:path";
 import {readChannelMediaMemory} from "./channel_media_memory.mjs";
 import {p03PlannerFields} from "./p_provider_requests.mjs";
 import {contentClassFor} from "./sourcing_query_planner.mjs";
+import {assessVisualMix} from "./media_role_policy.mjs";
+import {classifyVisualFill} from "./visual_fill_priority.mjs";
 
 const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const idOf = row => row?.opportunityId || row?.requirementId || row?.id;
 const mediaClass = row => row?.mediaType || row?.requestedMediaType || row?.inventoryQuery?.mediaKind || row?.context?.mediaType || "visual";
 const tierClass = row => contentClassFor({...p03PlannerFields(row),...row,visualRole:row?.visualRole||row?.visualPlan?.visualRole});
+const KINDS = Object.freeze(["footage","still","designed","generated","evidenceCard"]);
+const visualKind = candidate => {
+  const selectedMediaType=({"open-video":"video","open-photo":"image",still:"image",map:"image",document:"image",diagram:"image"})[candidate.mediaType]||candidate.mediaType;
+  const fill = classifyVisualFill({selectedMediaType,visualClass:candidate.visualClass,outcome:candidate.outcome,treatmentId:candidate.treatmentId});
+  return ({"real-footage":"footage","reviewed-still":"still","catalog-treatment":"designed","generated-illustration":"generated","evidence-card":"evidenceCard"})[fill];
+};
+const requiredKind = row => [row?.mediaType,row?.requestedMediaType,row?.inventoryQuery?.mediaKind,row?.context?.mediaType].some(value=>["video","open-video","footage"].includes(value)) ? "footage" : null;
+const emptyCounts = () => Object.fromEntries(KINDS.map(kind=>[kind,0]));
+const slotsFor = row => row.shotSlots ?? row.slotCount ?? row.shotCount ?? (Array.isArray(row.shots) ? row.shots.length : 1);
 
 export function loadP04DemandConfig(root) {
   const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/p04_demand.json"), "utf8"));
@@ -32,7 +43,7 @@ export function acceptRateForClass(memory, contentClass, config) {
 export function needForRequirement(requirement, memory, config) {
   const requirementId = idOf(requirement);
   if (!nonempty(requirementId)) throw new TypeError("P04 requirement has no identity");
-  const slots = requirement.shotSlots ?? requirement.slotCount ?? requirement.shotCount ?? (Array.isArray(requirement.shots) ? requirement.shots.length : 1);
+  const slots = slotsFor(requirement);
   if (!Number.isSafeInteger(slots) || slots < 1) throw new TypeError(`P04 requirement ${requirementId} has invalid shot slots`);
   const contentClass = mediaClass(requirement), history = acceptRateForClass(memory, contentClass, config);
   return {requirementId, contentClass, tierClass: tierClass(requirement), slots, need: Math.ceil(slots / history.rate) + config.spareCandidates, acceptRate: history.rate, acceptRateSource: history.source, accepted: history.accepted, rejected: history.rejected};
@@ -50,7 +61,8 @@ export function reviewableCandidate(candidate, requirement) {
   if (!nonempty(candidate.directUrl) && !nonempty(candidate.sourceUrl)) return false;
   const requested = mediaClass(requirement), actual = candidate.mediaType;
   const aliases = {still: "image", "open-photo": "image", "open-video": "video", map: "image", document: "image", diagram: "image"};
-  if (["image", "video", "audio"].includes(requested) && (aliases[actual] || actual) !== requested) return false;
+  const resolved=aliases[actual]||actual;
+  if(["image","video"].includes(requested)?!["image","video"].includes(resolved):requested==="audio"&&resolved!=="audio")return false;
   const tech = candidate.technical || {};
   for (const key of ["bytes", "width", "height", "durationMs"]) if (tech[key] != null && (!Number.isFinite(tech[key]) || tech[key] <= 0)) return false;
   return true;
@@ -61,7 +73,7 @@ export function demandSnapshot(requirements, frontier, memory, config) {
   if (byId.size !== requirements.length) throw new TypeError("P04 requirement identities are missing or duplicated");
   const records = new Map((frontier.candidateRecords || []).map(row => [`${row.providerId}\0${row.candidateId}`, row]));
   const completePages=Array.isArray(frontier.queryLedger)?new Set(frontier.queryLedger.filter(row=>row.status==="completed").map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)):null;
-  const identities = new Map([...byId.keys()].map(id => [id, new Set()]));
+  const identities = new Map([...byId.keys()].map(id => [id, new Map()]));
   for (const row of frontier.candidateLedger || []) {
     if (row.status !== "completed") continue;
     if (completePages && !completePages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)) continue;
@@ -70,13 +82,78 @@ export function demandSnapshot(requirements, frontier, memory, config) {
     for (const candidateId of row.candidateIds || []) {
       const candidate = records.get(`${row.providerId}\0${candidateId}`);
       if (!candidate) throw new TypeError(`P04 completed candidate ${candidateId} lacks its record`);
-      if (reviewableCandidate(candidate, requirement)) identities.get(row.requirementId).add(canonicalAssetIdentity(candidate));
+      if (reviewableCandidate(candidate, requirement)) identities.get(row.requirementId).set(canonicalAssetIdentity(candidate),candidate);
     }
   }
   return requirements.map(row => {
-    const need = needForRequirement(row, memory, config), have = identities.get(need.requirementId).size;
-    return {...need, have, met: have >= need.need};
+    const need = needForRequirement(row, memory, config), candidates=[...identities.get(need.requirementId).values()];
+    const counts=emptyCounts();for(const candidate of candidates)counts[visualKind(candidate)]++;
+    const kind=requiredKind(row),have=candidates.length;
+    return {...need,have,counts,requiredKind:kind,met:have>=need.need&&(!kind||counts[kind]>=need.slots)};
   });
+}
+
+/** Project one best reviewable visual per primary slot (shared S18 classification) against the locked channel targets. */
+export function projectP04VisualMix(requirements, frontier, targets) {
+  if(!targets||typeof targets!=="object")throw new TypeError("P04 visual mix needs the resolved channel targets");
+  const primary=requirements.some(row=>row.kind==="base")?requirements.filter(row=>row.kind==="base"):requirements;
+  const byId=new Map(primary.map(row=>[idOf(row),row]));
+  const records=new Map((frontier.candidateRecords||[]).map(row=>[`${row.providerId}\0${row.candidateId}`,row]));
+  const pages=new Set((frontier.queryLedger||[]).filter(row=>row.status==="completed").map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+  const options=new Map([...byId.keys()].map(id=>[id,new Map()]));
+  for(const row of frontier.candidateLedger||[]){
+    if(row.status!=="completed"||!byId.has(row.requirementId)||!pages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`))continue;
+    for(const candidateId of row.candidateIds||[]){
+      const candidate=records.get(`${row.providerId}\0${candidateId}`);
+      if(!candidate)throw new TypeError(`P04 completed candidate ${candidateId} lacks its record`);
+      if(reviewableCandidate(candidate,byId.get(row.requirementId)))options.get(row.requirementId).set(canonicalAssetIdentity(candidate),candidate);
+    }
+  }
+  const order={footage:0,still:1,designed:2,generated:3,evidenceCard:4};
+  const rows=[],slotKinds=new Map();
+  for(const requirement of primary){
+    const id=idOf(requirement),slots=slotsFor(requirement);
+    if(!Number.isSafeInteger(slots)||slots<1)throw new TypeError(`P04 requirement ${id} has invalid shot slots`);
+    const candidates=[...options.get(id).values()].filter(candidate=>!requiredKind(requirement)||visualKind(candidate)==="footage").sort((a,b)=>order[visualKind(a)]-order[visualKind(b)]||Number(b.relevance?.score||0)-Number(a.relevance?.score||0));
+    const kinds=[];
+    for(let slot=0;slot<slots;slot++){
+      const candidate=candidates[slot],kind=candidate?visualKind(candidate):"held";
+      kinds.push(kind);rows.push({visualClass:({footage:"footage",still:"still-motion",designed:"designed",generated:"generated",evidenceCard:"evidence-card",held:"held"})[kind]});
+    }
+    slotKinds.set(id,kinds);
+  }
+  const assessment=assessVisualMix(rows,targets);
+  const total=rows.length;
+  const shares={...assessment.shares,real:total?(assessment.counts.footage+assessment.counts.stillMotion)/total:0,evidenceCard:total?rows.filter(row=>row.visualClass==="evidence-card").length/total:0};
+  const shortfalls={
+    minimumRealVisualShare:Math.max(0,Math.ceil(targets.minimumRealVisualShare*total-1e-9)-assessment.counts.footage-assessment.counts.stillMotion),
+    minimumMovingFootageShare:Math.max(0,Math.ceil(targets.minimumMovingFootageShare*total-1e-9)-assessment.counts.footage),
+    maximumDesignedShare:Math.max(0,assessment.counts.designedTreatment-Math.floor(targets.maximumDesignedShare*total+1e-9)),
+    maximumGeneratedShare:Math.max(0,assessment.counts.generated-Math.floor(targets.maximumGeneratedShare*total+1e-9)),
+    maxEvidenceCardShare:Math.max(0,slotKinds.size?rows.filter(row=>row.visualClass==="evidence-card").length-Math.floor(targets.maxEvidenceCardShare*total+1e-9):0),
+  };
+  return {targets,shares,counts:assessment.counts,total,shortfalls,met:Object.values(shortfalls).every(value=>value===0),slotKinds};
+}
+
+export function mixPriority(requirement,snapshot,mix){
+  const id=idOf(requirement),kinds=mix.slotKinds.get(id)||[];
+  if(snapshot?.requiredKind==="footage"&&snapshot.counts.footage<snapshot.slots)return 3;
+  if(mix.shortfalls.minimumMovingFootageShare&&kinds.some(kind=>kind!=="footage"))return 2;
+  if(mix.shortfalls.minimumRealVisualShare&&kinds.some(kind=>!["footage","still"].includes(kind)))return 1;
+  if((mix.shortfalls.maximumDesignedShare||mix.shortfalls.maximumGeneratedShare||mix.shortfalls.maxEvidenceCardShare)&&kinds.some(kind=>!["footage","still"].includes(kind)))return 1;
+  return 0;
+}
+
+export function orderMixDrivenStages(stages,requirements,snapshot,mix){
+  const byId=new Map(requirements.map(row=>[idOf(row),row]));
+  const state=new Map(snapshot.map(row=>[row.requirementId,row]));
+  const priority=stage=>Math.max(0,...stage.queries.map(value=>{
+    const query=value.queryVariant||value,row=byId.get(query.requirementId),current=state.get(query.requirementId);
+    const need=row&&current?mixPriority(row,current,mix):0;
+    const requested=value.resolvedRequest?.mediaType||query.filters?.find?.(filter=>filter.name==="mediaType")?.value||query.mediaType;
+    return need>0&&["video","open-video"].includes(requested)?need+1:need;
+  }));
+  return [...stages].sort((a,b)=>priority(b)-priority(a)||a.tier-b.tier||a.providerId.localeCompare(b.providerId)||a.page-b.page||a.variantIndex-b.variantIndex);
 }
 
 export function orderDemandQueries(requirements, queries, capabilities, config) {
@@ -106,21 +183,25 @@ export function orderDemandQueries(requirements, queries, capabilities, config) 
   return [...stages.values()].sort((a, b) => a.tier - b.tier || a.providerId.localeCompare(b.providerId) || a.page - b.page || a.variantIndex - b.variantIndex);
 }
 
-export function demandHandoff({requirements, snapshot, frontier, queries, reason}) {
+export function demandHandoff({requirements, snapshot, frontier, queries, reason, mix = null}) {
   const met = new Set(snapshot.filter(row => row.met).map(row => row.requirementId));
+  const stillNeeded = new Set(mix ? requirements.filter(row=>{const state=snapshot.find(item=>item.requirementId===idOf(row));return state&&mixPriority(row,state,mix)>0;}).map(idOf) : []);
   const completed = new Set((frontier.queryLedger || []).filter(row => row.status === "completed").map(row => `${row.requirementId}\0${row.providerId}\0${row.queryVariantId}`));
-  const notNeeded = queries.map(value => value?.queryVariant || value).filter(row => met.has(row.requirementId) && !completed.has(`${row.requirementId}\0${row.providerId}\0${row.variantId}`)).map(row => ({requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.variantId, status: "not-needed", reason: "requirement-met"}));
-  for (const row of frontier.queryLedger || []) if (met.has(row.requirementId) && (["deferred", "running"].includes(row.status) || row.status === "completed" && row.nextCursor !== null))
+  const notNeeded = queries.map(value => value?.queryVariant || value).filter(row => met.has(row.requirementId) && !stillNeeded.has(row.requirementId) && !completed.has(`${row.requirementId}\0${row.providerId}\0${row.variantId}`)).map(row => ({requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.variantId, status: "not-needed", reason: "requirement-met"}));
+  for (const row of frontier.queryLedger || []) if (met.has(row.requirementId) && !stillNeeded.has(row.requirementId) && (["deferred", "running"].includes(row.status) || row.status === "completed" && row.nextCursor !== null))
     notNeeded.push({requirementId:row.requirementId,providerId:row.providerId,queryVariantId:row.queryVariantId,pageKey:row.pageKey,status:"not-needed",reason:"requirement-met",priorStatus:row.status});
   const gaps = snapshot.filter(row => !row.met).map(row => ({code: "P04_REQUIREMENT_GAP", requirementId: row.requirementId, need: row.need, have: row.have, reason}));
-  const deferred = (frontier.queryLedger || []).filter(row => !met.has(row.requirementId) && ["deferred", "running"].includes(row.status));
-  return {notNeeded, gaps, deferred, met: met.size, unmet: gaps.length};
+  if(mix)for(const [target,shortfall] of Object.entries(mix.shortfalls))if(shortfall>0)gaps.push({code:"P04_MIX_GAP",target,shortfall,actual:mix.shares[({minimumRealVisualShare:"real",minimumMovingFootageShare:"footage",maximumDesignedShare:"designed",maximumGeneratedShare:"generated",maxEvidenceCardShare:"evidenceCard"})[target]]??null,required:mix.targets[target],reason});
+  const deferred = (frontier.queryLedger || []).filter(row => (!met.has(row.requirementId)||stillNeeded.has(row.requirementId)) && ["deferred", "running"].includes(row.status));
+  return {notNeeded, gaps, deferred, met: met.size, unmet: snapshot.length-met.size,mix};
 }
 
 export function readP04DemandMemory(root) { return readChannelMediaMemory(root); }
 
 export function p04DemandArtifact({episodeId,runId,demand}) {
-  if (!nonempty(episodeId) || !nonempty(runId) || !demand || demand.snapshot.length !== demand.met + demand.unmet || demand.gaps.length !== demand.unmet) throw new TypeError("P04 demand handoff is incomplete");
+  const expectedMixGaps=demand?.mix?Object.entries(demand.mix.shortfalls).filter(([,value])=>value>0).map(([target])=>target):[];
+  const actualMixGaps=demand?.gaps?.filter(row=>row.code==="P04_MIX_GAP").map(row=>row.target)||[];
+  if (!nonempty(episodeId) || !nonempty(runId) || !demand || demand.snapshot.length !== demand.met + demand.unmet || demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").length !== demand.unmet || JSON.stringify(expectedMixGaps.sort())!==JSON.stringify(actualMixGaps.sort())) throw new TypeError("P04 demand handoff is incomplete");
   return {
     schemaVersion:"P04DemandSetV1",episodeId,runId,
     summary:{met:demand.met,unmet:demand.unmet,notNeeded:demand.notNeeded.length,requests:demand.requests,elapsedMs:demand.elapsedMs},

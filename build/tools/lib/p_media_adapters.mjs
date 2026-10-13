@@ -154,7 +154,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const reuseIdentity = p04DiscoveryReuseIdentity();
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   // P04 keeps 8 candidates per requirement and one page returns 10-50 per provider; deeper cursors only cost requests.
-  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1});
+  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1,channelProfile:{...context.profile,channel_id:context.profile?.channel_id||context.profile?.profileId}});
   return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
 }
 

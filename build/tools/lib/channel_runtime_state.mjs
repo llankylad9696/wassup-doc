@@ -6,7 +6,7 @@ import {loadEngineTreePolicy, isRuntimeStatePath, globPathMatches} from "./engin
 import {openStageJournalLock} from "./stage_journal.mjs";
 
 function git(root, args, options = {}) {
-  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024, ...options});
+  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024, ...options});
   if (result.error || result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
   return result;
 }
@@ -246,14 +246,24 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     }
   }
   const runtimeRoots = [...new Set([...loadEngineTreePolicy(root).runtimeStatePaths, ...incomingRuntimePatterns])].map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));
-  const ignoredUntracked = String(git(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ...runtimeRoots]).stdout).split("\0").filter(Boolean)
-    .map(relative => relative.replaceAll("\\", "/"))
-    .filter(relative => isRuntime(relative));
   const incomingRuntime = incomingRef
     ? String(git(root, ["ls-tree", "-r", "-z", "--name-only", incomingRef]).stdout).split("\0").filter(Boolean)
       .map(relative => relative.replaceAll("\\", "/")).filter(relative => isRuntime(relative))
     : null;
   const overlapsIncoming = relative => !incomingRuntime || incomingRuntime.some(candidate => pathTreesOverlap(relative, candidate));
+  const listIgnored = pathspecs => String(git(root, ["--literal-pathspecs", "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ...pathspecs]).stdout).split("\0").filter(Boolean);
+  // With an incoming release only runtime paths overlapping its tree can collide, so list exactly those (and any
+  // untracked file standing where the release puts a directory) instead of every runtime file: enumerating a
+  // channel's provider page cache overflowed spawnSync (ship 110 adoption, ENOBUFS) and cost minutes.
+  const ignoredRaw = [];
+  if (incomingRuntime === null) ignoredRaw.push(...String(git(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ...runtimeRoots]).stdout).split("\0").filter(Boolean));
+  else {
+    for (let index = 0; index < incomingRuntime.length; index += 200) ignoredRaw.push(...listIgnored(incomingRuntime.slice(index, index + 200)));
+    const ancestors = new Set(incomingRuntime.flatMap(relative => relative.split("/").slice(0, -1).map((_, depth, parts) => parts.slice(0, depth + 1).join("/"))));
+    const fileAncestors = [...ancestors].filter(relative => { try { return !fs.lstatSync(safeRuntimePath(root, relative)).isDirectory(); } catch { return false; } });
+    if (fileAncestors.length) ignoredRaw.push(...listIgnored(fileAncestors));
+  }
+  const ignoredUntracked = ignoredRaw.map(relative => relative.replaceAll("\\", "/")).filter(relative => isRuntime(relative));
   const changedUntracked = [...new Set([
     ...initialStatus.filter(item => item.runtime).map(item => item.path),
     ...ignoredUntracked,
