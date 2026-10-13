@@ -3386,3 +3386,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Open: youtube pages go terminal when yt-dlp hits one unavailable video ("This video is not available", 69 pages) - adapter
   should skip that item, not fail the page (fix-providers rule). Europeana/internet-archive mostly NO_COVERAGE (839/659): check
   query fit for those providers.
+
+## UPDATE 300 (2026-10-13 05:45 SAST)
+- W534 integrated 9c83ba8: youtube keeps good videos on per-item yt-dlp unavailability; internet-archive audio selection.
+  Reopen rule extended to those youtube terminal pages (e7dabf9; 284257a alone had a broken regex - fixed, tests green).
+- W534 evidence: europeana/IA NO_COVERAGE are real empty searches from over-anchored queries (up to six terms + YEAR + rights);
+  lane proposes a two-term subject anchor first pass. NOT changed: conflicts with W495 protected-anchor rule; needs a decision.
+- Ship 89 in preship (cd381f9 yield fix). Ship 90 next with W534 + e7dabf9.
