@@ -24,11 +24,12 @@ const SMALL_NUMBERS = Object.freeze({zero:0, one:1, two:2, three:3, four:4, five
 const ORDINALS = Object.freeze({first:1, second:2, third:3, fourth:4, fifth:5, sixth:6, seventh:7, eighth:8, ninth:9, tenth:10, eleventh:11, twelfth:12, thirteenth:13, fourteenth:14, fifteenth:15, sixteenth:16, seventeenth:17, eighteenth:18, nineteenth:19, twentieth:20, thirtieth:30});
 const NUMBER_WORD = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)(?:[- ](?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|thirties|forties|fifties|sixties|seventies|eighties|nineties))*\b/gi;
 
-export function providerFitsContentClass(providerId, item = {}) {
+export function providerFitsContentClass(providerId, item = {}, {declaredProfile = null} = {}) {
   const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
   const profiles = loadMediaProviderProfiles();
-  const profile = profiles[providerId];
-  // W535 DECISIONS: every provider needs its own capability profile.
+  // W535 DECISIONS: every provider needs its own capability profile - from provider_capabilities.json, or declared by the
+  // caller on the provider entry (capabilityProfile). Config wins; neither is a typed failure.
+  const profile = profiles[providerId] || declaredProfile;
   if (!profile) { const error = new Error(`provider capability profile is missing: ${providerId}`); error.code = "PROVIDER_CAPABILITY_PROFILE_MISSING"; throw error; }
   if (item.mediaType && Array.isArray(profile.mediaTypes) && !profile.mediaTypes.includes(item.mediaType)) return false;
   if (BRAND_PROVIDERS.has(providerId)) {
@@ -60,8 +61,8 @@ function loadMediaProviderProfiles(root = process.cwd()) {
   return cachedMediaProfiles;
 }
 
-export function providerTierRankFor(providerId, item = {}) {
-  const profile = loadMediaProviderProfiles()[providerId];
+export function providerTierRankFor(providerId, item = {}, {declaredProfile = null} = {}) {
+  const profile = loadMediaProviderProfiles()[providerId] || declaredProfile;
   const rank = Number(profile?.tierOrder?.[contentClassFor(item)]);
   return Number.isFinite(rank) && rank > 0 ? rank : 99;
 }

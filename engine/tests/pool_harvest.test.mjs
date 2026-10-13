@@ -786,7 +786,7 @@ test("sealed pool slices overlap sourcing, resume by seal hash, and stop the rev
 });
 
 test("resumed terminal tiers are promoted until work is dispatchable instead of idling", async () => {
-  const providers = [providerA, providerB, ...["w218-fixture-a", "w218-fixture-b", "w218-fixture-c", "w218-fixture-d"].map(id => ({id, capabilities: ["image"]}))];
+  const providers = [providerA, providerB, ...["w218-fixture-a", "w218-fixture-b", "w218-fixture-c", "w218-fixture-d"].map(id => ({id, capabilities: ["image"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}))];
   const {plan} = makePlan({slotCount: 1, providers});
   const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const args = harvestArgs(plan, providers, {queryJobsForSlot, search: async job => mockSearch()(job)});

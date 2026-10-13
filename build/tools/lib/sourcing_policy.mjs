@@ -60,10 +60,15 @@ function configuredVocabulary(key) {
     return new Set(domainValue.map(word => word.toLowerCase()));
   } catch (cause) { if (cause?.code === "SOURCING_DOMAIN_VOCABULARY_MISSING" || cause?.code === "SOURCING_DOMAIN_VOCABULARY_INVALID") throw cause; const error = new Error(`domain strategy vocabulary ${key} cannot be read: ${cause?.message || cause}`); error.code = "SOURCING_DOMAIN_VOCABULARY_INVALID"; throw error; }
 }
-const QUERY_STOPWORDS = configuredVocabulary("queryStopwords");
+// Loaded on first use, not at import: tools that import this module without querying (resume audit) must not need the
+// sourcing vocabulary; any caller that queries still fails closed when it is missing.
+const vocabularyCache = new Map();
+const vocabulary = key => { if (!vocabularyCache.has(key)) vocabularyCache.set(key, configuredVocabulary(key)); return vocabularyCache.get(key); };
+// Querying callers may verify both vocabularies up front (fail fast at stage start).
+export function assertSourcingVocabulary() { vocabulary("queryStopwords"); vocabulary("queryFiller"); return true; }
 
 function meaningfulTerms(value, minLen = 4) {
-  return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= minLen && !QUERY_STOPWORDS.has(term)))];
+  return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= minLen && !vocabulary("queryStopwords").has(term)))];
 }
 
 // Provider search terms that don't carry visual meaning -- these survive QUERY_STOPWORDS (each is
@@ -71,7 +76,7 @@ function meaningfulTerms(value, minLen = 4) {
 // on. Kept separate from QUERY_STOPWORDS because that set also gates query-quality VALIDATION
 // (validateSearchPasses below); conflating the two would let a query pass validation with fewer
 // real terms than intended.
-const QUERY_FILLER = configuredVocabulary("queryFiller");
+
 
 // Condense a long narrative/descriptive phrase (authored for narration or mustShow context, e.g.
 // "researcher comparing two archival records at a museum table") into a
@@ -86,7 +91,7 @@ const QUERY_FILLER = configuredVocabulary("queryFiller");
 // appeared first in the authored phrase) and capped short, matching how real stock queries read.
 export function shortQuery(text, maxTerms = 5) {
   const words = String(text || "").split(/[^a-zA-Z0-9]+/).filter(Boolean);
-  const kept = words.filter(word => word.length >= 3 && !QUERY_FILLER.has(word.toLowerCase()));
+  const kept = words.filter(word => word.length >= 3 && !vocabulary("queryFiller").has(word.toLowerCase()));
   return (kept.length ? kept : words).slice(0, maxTerms).join(" ");
 }
 

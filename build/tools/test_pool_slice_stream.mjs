@@ -877,7 +877,7 @@ test("disabled streaming widens S12 tiers within the scheduler budget", async ()
   let reviewerCalls = 0, higherTierStarts = 0;
   const reviewer = () => { reviewerCalls += 1; return new Promise(() => {}); };
   const providers = [{id: "pixabay", capabilities: ["image", "video", "map"]}, {id: "wikimedia", capabilities: ["image", "video", "map"]},
-    ...["disabled-stream-a", "disabled-stream-b", "disabled-stream-c"].map(id => ({id, capabilities: ["image"]}))];
+    ...["disabled-stream-a", "disabled-stream-b", "disabled-stream-c"].map(id => ({id, capabilities: ["image"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}))];
   const plan = makePlan(), started = performance.now();
   const promise = harvestPoolFirst({...harvestArgs(plan, poolSliceReviewCallback(policy, reviewer)),
     providersFor: () => providers,
@@ -1161,7 +1161,7 @@ function resumableCheckpoint(checkpoint, completedJobs, deferredJobs = {}) {
 
 test("resumed terminal tier one promotes waiting tier two", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}];
   const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job.plannerTier); return {candidates: []}; }});
   const tierOne = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => tiers.get(id) === 1));
@@ -1175,7 +1175,7 @@ test("resumed terminal tier one promotes waiting tier two", async () => {
 
 test("future deferred work gets an eligibility wake-up", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}];
   const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
   const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0];
@@ -1196,7 +1196,7 @@ test("future deferred work gets an eligibility wake-up", async () => {
 
 test("never-settling slice consumer cannot block harvest past run deadline", async () => {
   const plan = makePlan(), args = harvestArgs(plan), started = Date.now();
-  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}];
   const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const result = await harvestPoolFirst({...args, providersFor, queryJobsForSlot,
     timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 250, maxDeferAttempts: 2, perProviderMs: {}},
@@ -1208,7 +1208,7 @@ test("never-settling slice consumer cannot block harvest past run deadline", asy
 
 test("deadline returns deferred with the latest eligibility time", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"], capabilityProfile: {strengths: ["historical", "modern-generic", "maps-documents", "people-events", "scientific-space"], tier: "open-media-api"}}];
   const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
   const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0], job = tiers.get(target);

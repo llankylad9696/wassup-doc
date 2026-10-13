@@ -33,6 +33,16 @@ test("memory requires valid registry pointers or superseded markers",()=>fixture
   const lines=checkMemory(mem,reg).lines;assert.equal(lines.length,2);assert(lines.some(x=>x.includes("feedback_missing")));assert(lines.some(x=>x.includes("project_unknown")));
 }));
 
+test("project memory may point at an existing repo document; feedback memory may not",()=>fixture(root=>{
+  const reg=write(root,"registry.json",JSON.stringify({rules:[]}));const mem=path.join(root,"memory");
+  write(root,"memory/project_plan.md","---\nrepo: plan/tools/director_guard.mjs\n---\n");
+  write(root,"memory/project_gone.md","---\nrepo: plan/no_such_plan.md\n---\n");
+  write(root,"memory/project_escape.md","---\nrepo: ../outside.md\n---\n");
+  write(root,"memory/feedback_rule.md","---\nrepo: plan/tools/director_guard.mjs\n---\n");
+  const lines=checkMemory(mem,reg).lines;assert.equal(lines.length,3);
+  assert(lines.some(x=>x.includes("project_gone")&&x.includes("not an existing file")));assert(lines.some(x=>x.includes("project_escape")));assert(lines.some(x=>x.includes("feedback_rule")&&x.includes("missing registry")));
+}));
+
 test("workitems proxy catches old unlinked orders and accepts linked ones",()=>fixture(root=>{
   const file=write(root,"plan/orders/auto/old.md","# work item\n");const old=new Date(Date.now()-90000000);fs.utimesSync(file,old,old);
   assert.equal(checkWorkitems(root).lines.length,1);

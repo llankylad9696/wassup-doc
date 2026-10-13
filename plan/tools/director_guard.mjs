@@ -40,6 +40,13 @@ export function checkMemory(memoryDir,registryFile=path.join(repoRoot,"build/con
     const body=fs.readFileSync(file,"utf8"),front=body.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]||"";
     if(/^superseded:\s*true\s*$/im.test(front))continue;
     const id=front.match(/^registry:\s*([a-z0-9][a-z0-9-]*)\s*$/im)?.[1];
+    // A project memory (plan, not rule) may point at the repo document that holds it; a feedback memory is a rule and needs a registry row.
+    const doc=!id&&/^project_/i.test(path.basename(file))?front.match(/^repo:\s*(\S+)\s*$/im)?.[1]:null;
+    if(doc){
+      const target=path.resolve(repoRoot,doc),rel=path.relative(repoRoot,target);
+      if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.existsSync(target))bad.push(`${path.basename(file)}: repo: ${doc} is not an existing file in the repo`);
+      continue;
+    }
     if(!id)bad.push(`${path.basename(file)}: missing registry: <rule id> or superseded: true in frontmatter`);
     else if(!ids.has(id))bad.push(`${path.basename(file)}: unknown registry rule ${id}`);
   }

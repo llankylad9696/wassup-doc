@@ -5117,6 +5117,36 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "carry-forward-proven-behaviour",
+      "statement": "Rebuilt stages run against real channel state before shipping, and required external setup (qualifications, profile approval) is a readiness gate, not a manual step.",
+      "source": "feedback_carry_forward_proven_behaviour.md (user 2026-10-04); W541 rules-in-code 2026-10-13",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/ship_preflight.mjs",
+          "symbol": "runShipPreflight"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_readiness.mjs",
+          "symbol": "collectPReadiness"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_ship_preflight.mjs",
+          "symbol": "runShipPreflight",
+          "assertion": "channel JSON is unreadable: build"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_readiness.mjs",
+          "symbol": "stale retained bytes and qualifications fail",
+          "assertion": "stale retained bytes and qualifications fail"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

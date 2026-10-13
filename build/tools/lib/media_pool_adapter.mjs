@@ -224,7 +224,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
         const capabilities = provider.capabilities || [];
         if (capabilities.length && !capabilities.includes(mediaType)) continue;
         if (!mediaCompatible.has(providerId)) mediaCompatible.set(providerId, provider);
-        if (!slots.some(slot => providerFitsContentClass(providerId, {...slot, mediaType}))) continue;
+        if (!slots.some(slot => providerFitsContentClass(providerId, {...slot, mediaType}, {declaredProfile: provider.capabilityProfile || null}))) continue;
         if (providerMap.has(providerId)) continue;
         providerMap.set(providerId, provider);
       }
@@ -255,8 +255,8 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
             const slotForQueries = {...slot, __coverageEntityLabel: entity.normalizedLabel};
             const slotPass = slot.searchPasses.find(row => Number(row.pass) === pass.pass && row.role === pass.role);
             if (!slotPass) throw new Error(`pool-first pass aggregation lost ${pass.role} for ${slot.name || slot.allocationId}/${pass.pass}`);
-            const providerRank = providerTierRankFor(provider.id, slotForQueries);
-            const providerFits = providerFitsContentClass(provider.id, slotForQueries);
+            const providerRank = providerTierRankFor(provider.id, slotForQueries, {declaredProfile: provider.capabilityProfile || null});
+            const providerFits = providerFitsContentClass(provider.id, slotForQueries, {declaredProfile: provider.capabilityProfile || null});
             for (const query of sourceQueries(provider, slotForQueries, slotPass, queryJobsForSlot)) {
               const resultLimit = Number(query.resultLimit || itemLimit);
               const queryStage = Math.max(1, Number(query.queryStage ?? query.queryPass ?? pass.pass) || pass.pass);

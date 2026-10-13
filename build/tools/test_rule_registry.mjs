@@ -12,12 +12,18 @@ import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mj
 import {validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const root = process.cwd();
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 const registry = JSON.parse(read("build/config/rule_registry.json"));
 const rules = registry.rules;
 const ids = new Set();
+// Director-rule rows (W546) name tests under plan/tools, which exists only in the engine checkout.
+const testDirs = ["build/tools/", "engine/tests/"];
+runEngineOnly(root, "director rule rows may name director tooling tests", () => {
+  testDirs.push("plan/tools/");
+});
 assert.equal(registry.schemaVersion, 2, "rule registry schema version is explicit");
 assert(Array.isArray(rules) && rules.length > 0, "rule registry must contain rules");
 
@@ -46,7 +52,7 @@ for (const rule of rules) {
   assert(rule.enforcement.some(row => row.kind !== "test"), `${rule.id} needs a code enforcement point`);
   assert(rule.enforcement.some(row => row.kind === "test"), `${rule.id} needs a regression test`);
   for (const entry of rule.enforcement.filter(row => row.kind === "test")) {
-    assert(entry.file.startsWith("build/tools/") || entry.file.startsWith("engine/tests/") || entry.file.startsWith("plan/tools/"), `${rule.id} test is outside a test directory`);
+    assert(testDirs.some(dir => entry.file.startsWith(dir)), `${rule.id} test is outside a test directory`);
     assert(typeof entry.assertion === "string" && entry.assertion.trim().length >= 12, `${rule.id} needs a concrete assertion locator`);
     const source = read(entry.file);
     const lines = source.split(/\r?\n/);

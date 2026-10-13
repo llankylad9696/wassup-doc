@@ -52,16 +52,17 @@ try {
     assert.equal(recorded.entityId, "entity-two");
   } finally { process.chdir(priorRoutingCwd); }
 
-  // W541 journal: lock contention cannot create a direct terminal receipt or silently drop liveness.
+  // W541-declared journal paths: a terminal outcome under lock contention is kept as a resolvable completion receipt (never
+  // lost), and a heartbeat on a held lock is skipped without throwing (a throwing heartbeat killed Video 1 S13, 2026-09-29).
   const journalRoot = path.join(temp, "journal"); fs.mkdirSync(journalRoot);
   const stage = beginStage("W544-fixture", {root:journalRoot,terminalLockTimeoutMs:0});
   file(journalRoot, "build/stage_journal.json.lock", JSON.stringify({pid:process.pid}));
-  typed(() => stage.complete(), "STAGE_JOURNAL_TERMINAL_UPDATE_FAILED");
-  assert.equal(fs.existsSync(path.join(journalRoot,"build/runtime/stage_journal/completion_receipts",`${stage.runId}.json`)), false);
+  stage.complete();
+  assert.equal(fs.existsSync(path.join(journalRoot,"build/runtime/stage_journal/completion-receipts",`${stage.runId}.json`)), true, "terminal outcome under lock contention is a declared completion receipt");
   const heartbeatRoot = path.join(temp, "heartbeat"); fs.mkdirSync(heartbeatRoot);
   const live = beginStage("W544-fixture", {root:heartbeatRoot,terminalLockTimeoutMs:0});
   file(heartbeatRoot, "build/stage_journal.json.lock", JSON.stringify({pid:process.pid}));
-  typed(() => live.heartbeat(), "STAGE_JOURNAL_HEARTBEAT_FAILED");
+  assert.doesNotThrow(() => live.heartbeat(), "a heartbeat on a held journal lock is skipped, never fatal");
 
   // W541 and P09 audio policy: profile, owned library and role inputs fail by name.
   typed(() => authorSfxAutoplace({root:temp,episode:"EP900",renderInput:{episode:"EP900",beats:[]}}), "SFX_CHANNEL_PROFILE_MISSING");
@@ -94,16 +95,16 @@ try {
   try {
     process.chdir(temp);
     typed(() => providerFitsContentClass("pexels",{mediaType:"video"}), "PROVIDER_CAPABILITY_CONFIG_INVALID");
-    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-policy=${Date.now()}`), error => error.code === "SOURCING_POLICY_VOCABULARY_INVALID");
+    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-policy=${Date.now()}`).then(module => module.assertSourcingVocabulary()), error => error.code === "SOURCING_POLICY_VOCABULARY_INVALID");
     const sourcingPolicy = JSON.parse(fs.readFileSync(path.join(priorCwd,"build/config/documentary_sourcing_policy.json"),"utf8"));
     file(temp,"build/config/documentary_sourcing_policy.json",sourcingPolicy);
-    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-missing=${Date.now()}`), error => error.code === "SOURCING_DOMAIN_VOCABULARY_INVALID");
+    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-missing=${Date.now()}`).then(module => module.assertSourcingVocabulary()), error => error.code === "SOURCING_DOMAIN_VOCABULARY_INVALID");
     file(temp,"build/config/domain_strategies.json",{defaultStrategy:"generic",strategies:{generic:{sourcing:{}}}});
     file(temp,"build/intelligence/channel_profile.json",{});
     const optionalDomainPlan = loadDomainProviderQueryPlan(temp);
     assert.equal(optionalDomainPlan.decisionEvent?.event,"optional-domain-query-plan-absent");
     assert(fs.readFileSync(path.join(temp,"build/runtime/sourcing_query_plan_events.jsonl"),"utf8").includes("optional-domain-query-plan-absent"));
-    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-domain=${Date.now()}`), error => error.code === "SOURCING_DOMAIN_VOCABULARY_MISSING");
+    await assert.rejects(import(`./lib/sourcing_policy.mjs?w544-domain=${Date.now()}`).then(module => module.assertSourcingVocabulary()), error => error.code === "SOURCING_DOMAIN_VOCABULARY_MISSING");
   }
   finally { process.chdir(priorCwd); }
   console.log("W544 ALTERNATE PATHS PASS: typed failures and recorded optional outcomes");
