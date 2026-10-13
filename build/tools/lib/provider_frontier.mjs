@@ -413,6 +413,12 @@ function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(qu
   catch (error) { if (!admissionFailure(error)) throw error; return refusedPage(frontier, query, cursor, adapter, error); }
 }
 
+const MISCLASSIFIED_TRANSIENT = /provider-wide cooldown after transport failure|deadline exhausted|operation was aborted/i;
+export function misclassifiedTransientTerminal(checkpoint) {
+  if (checkpoint?.status !== "terminal" || checkpoint.admissionRefused || !checkpoint.pageEntry) return false;
+  const last = (checkpoint.pageEntry.errors || []).at(-1);
+  return last?.code === "PROVIDER_SHAPE_ERROR" && MISCLASSIFIED_TRANSIENT.test(String(last.message || ""));
+}
 function getPageCheckpointCore(frontier, query, cursor, adapter) {
   const identity = pageIdentity(frontier, query, cursor, adapter);
   // Validate the page variant before dispatch, even when no page checkpoint exists yet.
@@ -441,6 +447,12 @@ function getPageCheckpointCore(frontier, query, cursor, adapter) {
     if (checkpoint.status === "completed" && checkpoint.outputManifestHash !== `sha256:${sha256({pageEntry: checkpoint.pageEntry, candidateRows: checkpoint.candidateRows || [], candidateRecords: checkpoint.pageResponse?.candidates || []})}`)
       throw errorWithCode("STALE_CHECKPOINT", "completed page output hash does not match its ledger rows");
   }
+  if (misclassifiedTransientTerminal(checkpoint)) {
+    // Reopen as eligible-deferred (attempt advances on dispatch); the checkpoint store allows replacing a terminal record.
+    const reopened = {...checkpoint, status: "deferred", retryClass: "transient", nextEligibleAt: new Date(0).toISOString(),
+      pageEntry: {...checkpoint.pageEntry, status: "deferred"}, reopenedFrom: "misclassified-transient-terminal"};
+    return {...identity, checkpoint: reopened};
+  }
   return {...identity, checkpoint};
 }
 
@@ -452,7 +464,9 @@ function makeFailure(error, nowMs) {
     : rawCode === "QUOTA_EXHAUSTED" || /quota.?exhaust/i.test(text) ? "QUOTA_EXHAUSTED"
       : rawCode === "AUTH_UNAVAILABLE" || status === 401 || status === 403 ? "AUTH_UNAVAILABLE"
         : rawCode === "SCHEMA_MISMATCH" || rawCode === "MISSING_FIELD" || rawCode === "PROVIDER_SHAPE_ERROR" || rawCode === "NO_COVERAGE" || rawCode === "CAPABILITY_UNAVAILABLE" || rawCode === "STALE_CHECKPOINT" ? rawCode
-          : status >= 500 || /timeout|fetch failed|socket|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(text) ? "TRANSPORT_FAILURE"
+          // An explicit TRANSPORT_FAILURE (the provider-wide cooldown cascade) and aborted request deadlines are transient. Both fell
+          // through to PROVIDER_SHAPE_ERROR (terminal) and killed ~1,200 EP001 P04 queries unfetched (2026-10-13).
+          : rawCode === "TRANSPORT_FAILURE" || status >= 500 || /timeout|fetch failed|socket|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN|deadline exhausted|operation was aborted|AbortError/i.test(text) ? "TRANSPORT_FAILURE"
             : "PROVIDER_SHAPE_ERROR";
   const retryAfterMsValue = Number(error?.retryAfterMs);
   const retryAfterMs = Number.isFinite(retryAfterMsValue) && retryAfterMsValue >= 0 ? Math.ceil(retryAfterMsValue) : null;

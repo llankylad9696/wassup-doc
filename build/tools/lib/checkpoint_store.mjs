@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {isWorkUnitKey} from "./work_unit_key.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const MAX_ATTEMPTS = 3;
 const STATUSES = new Set(["pending", "running", "completed", "deferred", "terminal"]);
@@ -93,7 +94,8 @@ export function openCheckpointStore({root, runId, stageId = null} = {}) {
       const fd = fs.openSync(temp, "wx");
       try { fs.writeFileSync(fd, `${JSON.stringify(record, null, 2)}\n`); fs.fsyncSync(fd); }
       finally { fs.closeSync(fd); }
-      fs.renameSync(temp, file);
+      // Windows reports transient EPERM/EBUSY when a scanner holds the target (P04 scale test, stage journal 2026-10-13).
+      renameWithRetry(temp, file, {removeSourceOnFailure: true});
       return record;
     } finally { try { fs.closeSync(lockFd); } finally { fs.rmSync(lockPath, {force: true}); } }
   }
