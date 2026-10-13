@@ -545,7 +545,7 @@ async function loc(query, {limit, mediaType, nativeQuery}) {
   return providerResult(candidates,{totalAvailable:data.pagination?.total ?? candidates.length,next:data.pagination?.next || null,responseShape:"search results[] + pagination; per-item resources[]"});
 }
 
-async function europeana(query, {limit, mediaType, env, nativeQuery, qualificationProbe = false, requestJson: request = requestJson}) {
+async function europeana(query, {limit, mediaType, env, nativeQuery, cursor = null, qualificationProbe = false, requestJson: request = requestJson}) {
   const key = credential(env, "EUROPEANA_API_KEY");
   if (!key) throw new Error("EUROPEANA_API_KEY missing");
   // Europeana's free-text query requires every supplied term. Keep the named subject anchor and
@@ -553,7 +553,7 @@ async function europeana(query, {limit, mediaType, env, nativeQuery, qualificati
   // not turn a valid open-media search into a zero-result query.
   const searchQuery = compactProviderQuery(query, 2) || query;
   const data = await request(asUrl("https://api.europeana.eu/record/v2/search.json", {
-    query:nativeQuery?.params?.query || searchQuery, qf:nativeQuery?.params?.qf, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
+    query:nativeQuery?.params?.query || searchQuery, qf:nativeQuery?.params?.qf, rows:Math.min(limit, 100), cursor:cursor || nativeQuery?.params?.cursor || "*", profile:"rich", reusability:"open", media:"true"
   }), {headers:{"X-Api-Key":key,"accept":"application/json"}});
   if (data.success === false) throw new Error(`Europeana API error: ${data.error || "success=false"}`);
   const candidates = (data.items || []).flatMap(item => {
@@ -582,10 +582,10 @@ async function europeana(query, {limit, mediaType, env, nativeQuery, qualificati
   return providerResult(candidates,{totalAvailable:data.totalResults ?? candidates.length,next:data.nextCursor || null,responseShape:"items[] + totalResults + nextCursor"});
 }
 
-async function smithsonian(query, {limit, env, mediaType = "image", nativeQuery}) {
+async function smithsonian(query, {limit, env, mediaType = "image", nativeQuery, offset = 0, requestJson: request = requestJson}) {
   const key = credential(env, "DATA_GOV_API_KEY");
   if (!key) throw new Error("DATA_GOV_API_KEY missing");
-  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:nativeQuery?.params?.q||(mediaType === "image" ? `${query} AND online_media_type:"Images"` : query), rows:Math.min(limit, 100), api_key:key}));
+  const data = await request(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:nativeQuery?.params?.q||(mediaType === "image" ? `${query} AND online_media_type:"Images"` : query), rows:Math.min(limit, 100), start:offset, api_key:key}));
   const candidates = (data.response?.rows || []).flatMap(row => {
     if (mediaType === "model3d") {
       const model = mapSmithsonianModel3d(row, query);
@@ -647,11 +647,11 @@ async function internetArchive(query, {limit, mediaType, nativeQuery}) {
   return providerResult(output,{totalAvailable:search.response?.numFound ?? output.length,responseShape:"response.docs[] + response.numFound; per-item metadata.files[]"});
 }
 
-async function openverse(query, {limit, mediaType, nativeQuery}) {
+async function openverse(query, {limit, mediaType, nativeQuery, page = 1, requestJson: request = requestJson}) {
   if (mediaType === "video") return providerResult([],{totalAvailable:0,responseShape:"provider has no video search route"});
   const audio = ["audio","sfx","ambience","foley"].includes(mediaType);
   const route = audio ? "audio" : "images";
-  const data = await requestJson(asUrl(`https://api.openverse.org/v1/${route}/`, {q:nativeQuery?.params?.q || query, license:"by,by-sa,cc0,pdm", license_type:nativeQuery?.params?.license_type || "commercial", category:nativeQuery?.params?.category, page_size:Math.min(limit, 20)}));
+  const data = await request(asUrl(`https://api.openverse.org/v1/${route}/`, {q:nativeQuery?.params?.q || query, license:"by,by-sa,cc0,pdm", license_type:nativeQuery?.params?.license_type || "commercial", category:nativeQuery?.params?.category, page_size:Math.min(limit, 20), page}));
   const candidates = (data.results || []).flatMap(item => {
     const downloadUrl = item.url || item.original_url;
     if (!downloadUrl) return [];
@@ -725,12 +725,13 @@ async function trove(query,{limit,mediaType,env,nativeQuery}){
   return providerResult(candidates,{totalAvailable:total||records.length,next,responseShape:"category[].records.{work|article|record}[] + total + nextStart"});
 }
 
-async function pexels(query, {limit, mediaType, env, item, nativeQuery}) {
+async function pexels(query, {limit, mediaType, env, item, nativeQuery, page = 1, requestJson: request = requestJson}) {
   const key = credential(env, "PEXELS_API_KEY");
   if (!key) throw new Error("PEXELS_API_KEY missing");
   const video = mediaType === "video";
-  const data = await requestJson(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {
-    query,
+  const data = await request(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {
+    query:nativeQuery?.params?.query || query,
+    page,
     per_page:Math.min(limit, 80),
     orientation:nativeQuery?.params?.orientation || item?.orientation || "landscape",
     size:"medium",
@@ -764,15 +765,16 @@ export function pixabayRequestQuery(query, maxLength = 100) {
   return normalized;
 }
 
-async function pixabay(query, {limit, mediaType, env, nativeQuery}) {
+async function pixabay(query, {limit, mediaType, env, nativeQuery, page = 1, requestJson: request = requestJson}) {
   const key = credential(env, "PIXABAY_API_KEY");
   if (!key) throw new Error("PIXABAY_API_KEY missing");
   const video = mediaType === "video";
   const requestedLimit=Math.max(1,Math.floor(Number(limit)||1));
   const pageSize=Math.max(3,Math.min(200,50,requestedLimit));
-  const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
+  const data = await request(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
     key,
     q:pixabayRequestQuery(nativeQuery?.params?.q || query),
+    page,
     per_page:pageSize,
     safesearch:"true",
     order:"popular",
@@ -800,11 +802,11 @@ async function pixabay(query, {limit, mediaType, env, nativeQuery}) {
   return providerResult(candidates,{totalAvailable:data.totalHits ?? data.total ?? candidates.length,responseShape:"hits[] + total/totalHits"});
 }
 
-async function unsplash(query,{limit,mediaType,env,item,nativeQuery}){
+async function unsplash(query,{limit,mediaType,env,item,nativeQuery,page=1,requestJson:request=requestJson}){
   if(!["image","stock-photo","contemporary-broll"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports still images only"});
   const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing");
   const orientation=nativeQuery?.params?.orientation||item?.orientation||"landscape";
-  const data=await requestJson(asUrl("https://api.unsplash.com/search/photos",{query,page:1,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
+  const data=await request(asUrl("https://api.unsplash.com/search/photos",{query:nativeQuery?.params?.query||query,page,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
   if(!Array.isArray(data.results))throw new Error("Unsplash response is missing results[]");
   const candidates=data.results.flatMap(photo=>{const source=photo.urls?.raw||photo.urls?.full||photo.urls?.regular;const downloadUrl=resizedUnsplashUrl(source);if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:photo.width,height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
   return providerResult(candidates,{totalAvailable:data.total??candidates.length,next:data.total_pages>1?2:null,responseShape:"results[] + total + total_pages"});
@@ -926,9 +928,9 @@ function nasaSvsResolution(detail, assets) {
   return text || file?.match(/(?:uhd|4k|1080p|720p|hires|high[-_]?res)/i)?.[0] || "metadata-only";
 }
 
-async function nasaSvs(query, {limit, mediaType, nativeQuery, requestJson = requestJsonDefault}) {
+async function nasaSvs(query, {limit, mediaType, nativeQuery, offset = 0, requestJson = requestJsonDefault}) {
   if (!["image", "video"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"NASA SVS route supports image/video evidence only"});
-  const searchUrl = asUrl("https://svs.gsfc.nasa.gov/api/search/", {search:nativeQuery?.params?.search||query,limit:Math.min(Number(limit)||10,50,Number(nativeQuery?.params?.limit)||50),offset:Number(nativeQuery?.params?.offset)||0});
+  const searchUrl = asUrl("https://svs.gsfc.nasa.gov/api/search/", {search:nativeQuery?.params?.search||query,limit:Math.min(Number(limit)||10,50,Number(nativeQuery?.params?.limit)||50),offset:Number(offset)||Number(nativeQuery?.params?.offset)||0});
   const listing = await requestJson(searchUrl,{headers:{accept:"application/json"}});
   const items = Array.isArray(listing.results) ? listing.results.slice(0,Math.min(Number(limit)||10,50)) : [];
   const details = await Promise.all(items.map(async item => {
@@ -962,16 +964,17 @@ async function usgs3dep(query,{terrainOperation="profile",path=[],bbox=null,reso
   return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[geodataArtifact]});
 }
 
-async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request = requestJson, qualificationProbe = false, requestHeaders = null} = {}) {
+async function nasa(query, {limit, mediaType, nativeQuery, page = 1, requestJson: request = requestJson, qualificationProbe = false, requestHeaders = null} = {}) {
   if (!["image", "video"].includes(mediaType)) return providerResult([], {totalAvailable: 0, responseShape: "provider route supports image/video only"});
   const search = await request(asUrl("https://images-api.nasa.gov/search", {
     // NASA's catalog returns relevant subject records for concise keywords, but most S12
     // narrative-derived six-word strings overconstrain its keyword search to zero results.
-    q: compactProviderQuery(nativeQuery?.params?.q || query, 2) || query,
+    q: nativeQuery?.params?.q || compactProviderQuery(query, 2) || query,
     media_type: nativeQuery?.params?.media_type || mediaType,
     year_start: nativeQuery?.params?.year_start,
     year_end: nativeQuery?.params?.year_end,
     page_size: Math.min(limit, 100),
+    page,
   }));
   const items = (search.collection?.items || []).slice(0, Math.min(limit, 30));
   const resolved = await Promise.allSettled(items.map(async item => ({item, assets: await request(item.href)})));

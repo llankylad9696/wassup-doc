@@ -6,87 +6,128 @@
       "shapes": [
         "plan.location",
         "place",
-        "entity+place"
+        "entity+place",
+        "place.1word"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
           "entity+place": "12/12",
+          "entity.1word": "11/12",
           "plan.location": "11/12",
           "plan.era": "10/11",
-          "literal.2words": "9/12",
+          "place.1word": "8/8",
           "plan.literal": "8/12",
+          "entity.2words": "7/7",
           "entity": "7/12",
           "entity+year": "7/12",
-          "plan.generic": "4/12"
+          "literal.2words": "7/10",
+          "plan.action": "7/12",
+          "location.2words": "4/7",
+          "plan.generic": "4/12",
+          "commons.category": "0/12"
         }
       }
     },
     "dpla": {
       "shapes": [
-        "plan.literal",
+        "literal.2words",
         "entity",
-        "entity+place"
+        "place",
+        "entity.1word"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_dpla_pexels.json",
-        "probedAt": "2026-10-13T05:57:17.144Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
-          "entity": "9/12",
-          "entity+place": "8/12",
-          "place": "8/12",
-          "entity+year": "8/12",
-          "plan.literal": "7/12",
-          "plan.era": "6/11",
-          "literal.2words": "6/12",
-          "plan.location": "5/12",
-          "plan.generic": "3/12",
-          "entity+date": "3/12",
-          "entity+place+date": "3/12",
-          "place+date": "3/12",
-          "entity+year+date": "3/12",
-          "plan.literal+date": "2/12",
-          "plan.era+date": "2/11",
-          "literal.2words+date": "2/12",
-          "plan.location+date": "0/12",
-          "plan.generic+date": "0/12"
+          "entity": "5/12",
+          "entity+date": "5/12",
+          "place": "5/12",
+          "place+date": "5/12",
+          "entity.1word": "5/12",
+          "entity.1word+date": "5/12",
+          "entity+place": "5/12",
+          "entity+place+date": "5/12",
+          "place.1word": "4/8",
+          "place.1word+date": "4/8",
+          "dpla.subject": "2/12",
+          "dpla.subject+date": "2/12",
+          "entity.2words": "2/7",
+          "entity.2words+date": "2/7",
+          "literal.2words": "2/10",
+          "literal.2words+date": "2/10",
+          "plan.location": "2/12",
+          "plan.location+date": "2/12",
+          "entity+year": "2/12",
+          "entity+year+date": "2/12",
+          "plan.generic": "1/12",
+          "plan.generic+date": "1/12",
+          "plan.action": "1/12",
+          "plan.action+date": "1/12",
+          "plan.literal": "0/12",
+          "plan.literal+date": "0/12",
+          "plan.era": "0/11",
+          "plan.era+date": "0/11",
+          "dpla.spatial": "0/12",
+          "dpla.spatial+date": "0/12",
+          "location.2words": "0/7",
+          "location.2words+date": "0/7"
         }
       }
     },
     "europeana": {
       "shapes": [
-        "place"
+        "location.2words",
+        "entity.1word",
+        "place",
+        "entity.2words"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
+          "entity.1word": "11/12",
+          "entity.1word+date": "11/12",
           "place": "8/12",
-          "entity": "1/12",
+          "place+date": "8/12",
+          "location.2words": "2/7",
+          "location.2words+date": "2/7",
+          "entity": "2/12",
+          "entity+date": "2/12",
+          "place.1word": "2/8",
+          "place.1word+date": "2/8",
+          "literal.2words": "1/10",
+          "literal.2words+date": "1/10",
+          "entity.2words": "1/7",
+          "entity.2words+date": "1/7",
           "plan.era": "1/11",
+          "plan.era+date": "1/11",
           "plan.literal": "0/12",
           "plan.literal+date": "0/12",
           "plan.location": "0/12",
           "plan.location+date": "0/12",
-          "plan.era+date": "0/11",
           "plan.generic": "0/12",
           "plan.generic+date": "0/12",
-          "entity+date": "0/12",
+          "plan.action": "0/12",
+          "plan.action+date": "0/12",
           "entity+place": "0/12",
           "entity+place+date": "0/12",
-          "place+date": "0/12",
           "entity+year": "0/12",
           "entity+year+date": "0/12",
-          "literal.2words": "0/12",
-          "literal.2words+date": "0/12"
+          "europeana.who": "0/12",
+          "europeana.who+date": "0/12",
+          "europeana.what": "0/12",
+          "europeana.what+date": "0/12",
+          "europeana.where": "0/12",
+          "europeana.where+date": "0/12"
         }
       }
     },
@@ -94,56 +135,79 @@
       "shapes": [
         "literal.2words",
         "place",
-        "entity"
+        "place.1word",
+        "entity.2words"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
-          "literal.2words": "11/12",
+          "place+date": "12/12",
+          "entity.1word": "10/12",
+          "entity.1word+date": "10/12",
+          "ia.collection": "10/12",
+          "ia.collection+date": "10/12",
+          "literal.2words": "9/10",
+          "literal.2words+date": "9/10",
+          "place.1word": "8/8",
+          "place.1word+date": "8/8",
           "entity": "8/12",
+          "entity+date": "8/12",
+          "entity.2words": "7/7",
+          "entity.2words+date": "7/7",
+          "location.2words": "5/7",
+          "location.2words+date": "5/7",
           "plan.location": "4/12",
+          "plan.location+date": "4/12",
+          "plan.action": "4/12",
+          "plan.action+date": "4/12",
           "entity+place": "3/12",
+          "entity+place+date": "3/12",
           "entity+year": "3/12",
-          "place+date": "2/12",
-          "plan.literal": "2/12",
+          "entity+year+date": "3/12",
+          "ia.subject": "2/12",
+          "ia.subject+date": "2/12",
           "plan.generic": "2/12",
+          "plan.generic+date": "2/12",
+          "plan.literal": "1/12",
+          "plan.literal+date": "1/12",
           "plan.era": "1/11",
-          "entity+date": "1/12",
-          "plan.literal+date": "0/12",
-          "plan.location+date": "0/12",
-          "plan.era+date": "0/11",
-          "plan.generic+date": "0/12",
-          "entity+place+date": "0/12",
-          "entity+year+date": "0/12",
-          "literal.2words+date": "0/12"
+          "plan.era+date": "1/11"
         }
       }
     },
     "nara": {
       "shapes": [
-        "plan.literal",
+        "plan.action",
         "place",
-        "entity"
+        "place.1word",
+        "entity.2words"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_nara.json",
-        "probedAt": "2026-10-13T05:51:17.711Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
+          "entity.1word": "11/12",
+          "nara.title": "11/12",
           "entity": "11/12",
+          "nara.subject": "11/12",
           "entity+place": "9/12",
+          "place.1word": "8/8",
+          "plan.action": "8/12",
           "plan.literal": "8/12",
+          "entity.2words": "7/7",
           "plan.location": "7/12",
-          "literal.2words": "7/12",
           "plan.era": "7/11",
           "entity+year": "7/12",
-          "plan.generic": "7/12"
+          "plan.generic": "7/12",
+          "literal.2words": "5/10",
+          "location.2words": "3/7"
         }
       }
     },
@@ -151,55 +215,72 @@
       "shapes": [
         "plan.era",
         "place",
-        "plan.literal"
+        "place.1word",
+        "entity.2words"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
+          "place+date": "12/12",
+          "entity.1word": "9/12",
+          "entity.1word+date": "9/12",
           "plan.literal": "9/12",
+          "plan.literal+date": "9/12",
           "plan.era": "9/11",
-          "literal.2words": "9/12",
+          "plan.era+date": "9/11",
+          "place.1word": "8/8",
+          "place.1word+date": "8/8",
           "plan.location": "8/12",
+          "plan.location+date": "8/12",
+          "plan.action": "7/12",
+          "plan.action+date": "7/12",
+          "literal.2words": "7/10",
+          "literal.2words+date": "7/10",
           "plan.generic": "7/12",
+          "plan.generic+date": "7/12",
           "entity": "7/12",
+          "entity+date": "7/12",
           "entity+place": "7/12",
+          "entity+place+date": "7/12",
           "entity+year": "7/12",
-          "place+date": "2/12",
-          "plan.era+date": "2/11",
-          "plan.literal+date": "1/12",
-          "literal.2words+date": "1/12",
-          "plan.location+date": "1/12",
-          "plan.generic+date": "0/12",
-          "entity+date": "0/12",
-          "entity+place+date": "0/12",
-          "entity+year+date": "0/12"
+          "entity+year+date": "7/12",
+          "entity.2words": "6/7",
+          "entity.2words+date": "6/7",
+          "location.2words": "3/7",
+          "location.2words+date": "3/7"
         }
       }
     },
     "openverse": {
       "shapes": [
-        "literal.2words",
+        "location.2words",
         "place",
-        "entity"
+        "entity",
+        "place.1word"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
           "entity": "12/12",
           "entity+place": "10/12",
-          "literal.2words": "7/12",
+          "entity.1word": "9/12",
+          "place.1word": "8/8",
+          "entity.2words": "7/7",
           "plan.literal": "7/12",
           "plan.location": "7/12",
           "plan.era": "6/11",
+          "literal.2words": "5/10",
+          "location.2words": "5/7",
           "entity+year": "5/12",
+          "plan.action": "4/12",
           "plan.generic": "2/12"
         }
       }
@@ -208,12 +289,13 @@
       "shapes": [
         "plan.generic",
         "entity+place",
-        "place"
+        "place",
+        "entity+year"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_dpla_pexels.json",
-        "probedAt": "2026-10-13T05:57:17.144Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "entity+place": "12/12",
@@ -222,9 +304,14 @@
           "entity+year": "9/12",
           "plan.literal": "8/12",
           "plan.era": "8/11",
-          "literal.2words": "8/12",
           "entity": "8/12",
-          "plan.location": "7/12"
+          "plan.action": "8/12",
+          "plan.location": "7/12",
+          "literal.2words": "6/10",
+          "entity.1word": "5/12",
+          "entity.2words": "4/7",
+          "location.2words": "2/7",
+          "place.1word": "2/8"
         }
       }
     },
@@ -232,46 +319,60 @@
       "shapes": [
         "plan.literal",
         "place",
-        "entity+place"
+        "entity+place",
+        "plan.era"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_stock_dpla.json",
-        "probedAt": "2026-10-13T05:52:08.424Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
           "entity+place": "12/12",
           "plan.literal": "12/12",
-          "literal.2words": "11/12",
           "entity": "11/12",
+          "entity.1word": "11/12",
           "entity+year": "11/12",
           "plan.era": "11/11",
+          "plan.action": "10/12",
+          "literal.2words": "9/10",
           "plan.generic": "9/12",
-          "plan.location": "8/12"
+          "plan.location": "8/12",
+          "entity.2words": "7/7",
+          "place.1word": "6/8",
+          "location.2words": "3/7"
         }
       }
     },
     "smithsonian": {
       "shapes": [
         "plan.literal",
-        "place"
+        "place",
+        "entity.1word"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "10/12",
+          "entity.1word": "6/12",
           "plan.literal": "6/12",
-          "literal.2words": "4/12",
           "plan.location": "2/12",
           "entity": "2/12",
+          "literal.2words": "2/10",
           "entity+year": "1/12",
+          "smithsonian.topic": "1/12",
+          "smithsonian.title": "1/12",
           "entity+place": "1/12",
           "plan.era": "0/11",
-          "plan.generic": "0/12"
+          "plan.generic": "0/12",
+          "plan.action": "0/12",
+          "place.1word": "0/8",
+          "location.2words": "0/7",
+          "entity.2words": "0/7"
         }
       }
     },
@@ -279,23 +380,30 @@
       "shapes": [
         "plan.location",
         "place",
-        "entity"
+        "entity",
+        "entity+year"
       ],
       "dateFilter": false,
       "evidence": {
-        "source": "plan/orders/W535/probe_results.json",
-        "probedAt": "2026-10-13T05:46:03.345Z",
+        "source": "plan/orders/W536/probe_native.json",
+        "probedAt": "2026-10-13T08:08:03.184Z",
         "sampledRequirements": 12,
         "onSubjectHits": {
           "place": "12/12",
           "entity": "12/12",
           "entity+year": "12/12",
           "entity+place": "12/12",
+          "entity.1word": "11/12",
           "plan.location": "11/12",
           "plan.literal": "10/12",
-          "literal.2words": "9/12",
+          "place.1word": "8/8",
+          "plan.action": "8/12",
+          "entity.2words": "7/7",
           "plan.era": "7/11",
-          "plan.generic": "4/12"
+          "literal.2words": "7/10",
+          "plan.generic": "4/12",
+          "location.2words": "4/7",
+          "wikimedia.category": "1/12"
         }
       }
     }

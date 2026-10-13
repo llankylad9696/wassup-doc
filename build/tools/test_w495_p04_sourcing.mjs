@@ -74,7 +74,8 @@ test("compact variant contexts match their requirement as an anchor subset with 
 });
 
 test("archival queries are anchors only: entity + place, then the entity alone; no era or beat filler", () => {
-  const variants = buildQueryVariants({requirement: p03Row, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
+  // The archival family builder, for providers without a W535 probe-derived profile.
+  const variants = buildQueryVariants({requirement: p03Row, providerId: "nasa-svs", contract: loadProviderContract(".", "nasa-svs"), protectedContext});
   assert.ok(variants.length === 2, "entity + place, then entity");
   assert.deepEqual(variants[1].protectedContext.places, []);
   for (const variant of variants) {
@@ -166,7 +167,7 @@ test("W496 shot plans drive the search set: archives get subject/location (+era 
   assert.deepEqual(archive.map(row => row.query), ["Hoover Dam concrete pour", "Black Canyon aerial", "Hoover Dam construction 1933"]);
   const profiled = buildQueryVariants({requirement, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
   assert.equal(profiled[0].query, "Hoover Dam", "Internet Archive leads with its profile's first shape (literal.2words)");
-  assert.ok(profiled.every(row => row.protectedContext.mode === "structured"), "profile variants carry the anchors they name");
+  assert.ok(profiled.every(row => variantContextMatchesRequirement(row.protectedContext, protectedContext, planQueryValues(requirement))), "every profile variant passes P04 admission (anchors it names, or a short anchor prefix)");
   assert.equal(archive[0].protectedContext.mode, "structured", "a phrase naming an anchor carries it");
   assert.deepEqual(archive[0].protectedContext.places, ["Hoover Dam"]);
   assert.equal(archive[1].protectedContext.mode, "exact-query", "a phrase with no anchor is sent exactly");

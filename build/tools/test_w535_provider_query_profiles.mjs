@@ -4,6 +4,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {profileQueries, providerQueryProfile, providerQueryProfiles} from "./lib/provider_query_profiles.mjs";
 import {formatProviderNativeQuery} from "./lib/sourcing_query_planner.mjs";
+import {variantContextMatchesRequirement} from "./lib/p_media_adapters.mjs";
 
 // W535 (user 2026-10-13): each provider is queried the way its own live probes showed it answers best; no global shape.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -39,4 +40,11 @@ try {
   fs.writeFileSync(bad, JSON.stringify({providers: {x: {shapes: ["entity"]}}}));
   assert.throws(() => providerQueryProfiles(bad), /dateFilter/);
 } finally { fs.rmSync(temp, {recursive: true, force: true}); }
+// W536: P04 admission accepts a short-keyword shape only when it is the opening words of the requirement's own anchor.
+const required = {mode: "structured", exactQuery: null, entities: ["Hoover Dam"], places: ["Black Canyon"], eras: [], exclusions: []};
+const exact = query => ({mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []});
+assert.equal(variantContextMatchesRequirement(exact("Hoover"), required, []), true);
+assert.equal(variantContextMatchesRequirement(exact("Black Canyon"), required, []), false, "the whole anchor travels as a structured variant");
+assert.equal(variantContextMatchesRequirement(exact("Canyon"), required, []), false, "only leading words of an anchor");
+assert.equal(variantContextMatchesRequirement(exact("anything else"), required, []), false);
 console.log("test_w535_provider_query_profiles: PASS");

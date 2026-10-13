@@ -71,10 +71,20 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
 }
 
 // W495 compact queries carry a subset of the requirement's anchors; mode, exact query and exclusions must be unchanged.
+function shortAnchorPrefix(query, context) {
+  const words = String(query || "").normalize("NFKC").trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+  if (!words.length || words.length > 2) return false;
+  return [...(context?.entities || []), ...(context?.places || [])].some(anchor => {
+    const anchorWords = String(anchor).normalize("NFKC").trim().toLocaleLowerCase().split(/\s+/u);
+    return anchorWords.length > words.length && words.every((word, index) => anchorWords[index] === word);
+  });
+}
+
 export function variantContextMatchesRequirement(variantContext, requirementContext, planQueries = []) {
   if (JSON.stringify(variantContext) === JSON.stringify(requirementContext)) return true;
   // W496: a shot-plan phrase naming no anchor is sent as that exact query; only the shot plan's own queries qualify.
-  if (variantContext?.mode === "exact-query" && requirementContext?.mode === "structured") return planQueries.includes(variantContext.exactQuery);
+  // W536: a provider's short-keyword shape (the first one or two words of the requirement's own entity or place) is also admitted.
+  if (variantContext?.mode === "exact-query" && requirementContext?.mode === "structured") return planQueries.includes(variantContext.exactQuery) || shortAnchorPrefix(variantContext.exactQuery, requirementContext);
   if (!variantContext || !requirementContext || variantContext.mode !== requirementContext.mode || (variantContext.exactQuery ?? null) !== (requirementContext.exactQuery ?? null)) return false;
   if (JSON.stringify(variantContext.exclusions ?? []) !== JSON.stringify(requirementContext.exclusions ?? [])) return false;
   return ["entities", "places", "eras"].every(key => Array.isArray(variantContext[key]) && variantContext[key].every(term => (requirementContext[key] || []).includes(term)));

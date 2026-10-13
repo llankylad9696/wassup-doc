@@ -148,12 +148,16 @@ function profileVariants({requirement, requirementId, providerId, contract, full
   const text = beatText(requirement), max = contract.effectiveMaxQueryChars;
   const entity = rankAnchors(fullContext.entities, text)[0] || "", place = rankAnchors(fullContext.places, text)[0] || "";
   const plan = requirement.visualPlan?.schemaVersion === "VisualPlanV1" ? requirement.visualPlan.queries || {} : {};
-  const variants = profileQueries(profile, {plan, entity, place, era: fullContext.eras[0] || ""}).flatMap(({query}) => {
+  const variants = profileQueries(profile, {plan, entity, place, era: fullContext.eras[0] || ""}).flatMap(({shape, query}) => {
     if (max !== null && query.length > max) return [];
     const carried = {...fullContext, entities: fullContext.entities.filter(term => query.includes(term)), places: fullContext.places.filter(term => query.includes(term)), eras: fullContext.eras.filter(term => query.includes(term))};
     const anchored = carried.entities.length + carried.places.length + carried.eras.length > 0;
     // Admission accepts an anchor-free query only when it is one of the shot plan's own phrases.
-    if (!anchored && !planQueryValues(requirement).includes(query)) return [];
+    // A documented short-query shape carries only its literal words, not the rest of a longer entity/place.
+    // Exact-query mode preserves that wire query without claiming an anchor that it does not contain.
+    const shortShape = /\.(?:1word|2words)$/.test(shape);
+    const source = shape.startsWith("entity.") ? entity : shape.startsWith("place.") ? place : plan.literal || plan.location || "";
+    if (!anchored && !planQueryValues(requirement).includes(query) && !(shortShape && source.toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))) return [];
     const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
     return [makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor})];
   });

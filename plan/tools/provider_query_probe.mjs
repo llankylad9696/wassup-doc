@@ -6,6 +6,7 @@ import path from "node:path";
 import {loadEnv} from "../../build/tools/lib/env.mjs";
 import {searchProvider} from "../../build/tools/lib/provider_clients.mjs";
 import {formatProviderNativeQuery} from "../../build/tools/lib/sourcing_query_planner.mjs";
+import {PROFILE_SHAPES, profileQueries} from "../../build/tools/lib/provider_query_profiles.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((rows, value, index, all) => value.startsWith("--") ? [...rows, [value.slice(2), all[index + 1]]] : rows, []));
 const channelRoot = path.resolve(args["channel-root"] || ".");
@@ -19,17 +20,18 @@ const picked = items.filter((_, index) => index % step === 0).slice(0, sample);
 
 const text = value => typeof value === "string" ? value : value?.label || value?.name || value?.text || "";
 const words = value => text(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 4);
-function shapes(item) {
+function shapes(item, providerId) {
   const ctx = item.context || {}, plan = item.visualPlan.queries || {};
   const entity = text(ctx.entities?.[0]), place = text(ctx.places?.[0]), era = text(ctx.eras?.[0]);
   const year = (era.match(/\b(?:18|19|20)\d{2}s?\b/) || [])[0] || "";
-  const rows = {
-    "plan.literal": plan.literal, "plan.location": plan.location, "plan.era": plan.era, "plan.generic": plan.generic,
-    "entity": entity, "entity+place": entity && place && !entity.toLowerCase().includes(place.toLowerCase()) ? `${entity} ${place}` : "",
-    "place": place, "entity+year": entity && year ? `${entity} ${year}` : "",
-    "literal.2words": text(plan.literal).split(/\s+/).slice(0, 2).join(" "),
-  };
-  return Object.entries(rows).filter(([, query]) => text(query).trim()).map(([shape, query]) => ({shape, query: text(query).trim(), era: year}));
+  const providerPrefix = {"internet-archive":"ia", europeana:"europeana", smithsonian:"smithsonian", "commons-agency":"commons", wikimedia:"wikimedia", nara:"nara", dpla:"dpla"}[providerId];
+  const selected = PROFILE_SHAPES.filter(shape => !shape.includes(".") || shape.startsWith("plan.") || shape.endsWith(".1word") || shape.endsWith(".2words") || (providerPrefix && shape.startsWith(`${providerPrefix}.`)));
+  return profileQueries({shapes:selected}, {plan, entity, place, era}).map(row => ({
+    ...row,
+    // NARA/DPLA field filters are separate parameters. Their q stays the plain anchor in a direct probe.
+    query: /^(?:nara|dpla)\./.test(row.shape) ? row.query.match(/:"([^"]+)"$/)?.[1] || row.query.replace(/^[^:]+:/, "") : row.query,
+    era:year,
+  }));
 }
 function onSubject(candidate, item) {
   const ctx = item.context || {};
@@ -39,7 +41,7 @@ function onSubject(candidate, item) {
 }
 async function probe(providerId, item, {shape, query, era}, dateFilter) {
   const mediaType = item.mediaType === "video" ? "video" : "image";
-  const native = formatProviderNativeQuery(providerId, query, {exactQuery: true, mediaType, queryContext: {era: dateFilter ? era : ""}});
+  const native = formatProviderNativeQuery(providerId, query, {exactQuery: true, queryShape: shape, mediaType, queryContext: {era: dateFilter ? era : ""}});
   try {
     const result = await searchProvider(providerId, query, {limit: 8, mediaType, env, nativeQuery: native, root: channelRoot, maxMetadataRequests: 8});
     const candidates = result.candidates || [];
@@ -51,7 +53,7 @@ async function probe(providerId, item, {shape, query, era}, dateFilter) {
 
 const rows = [];
 await Promise.all(providers.map(async providerId => {
-  for (const item of picked) for (const variant of shapes(item)) {
+  for (const item of picked) for (const variant of shapes(item, providerId)) {
     rows.push({requirement: item.opportunityId || item.id, ...(await probe(providerId, item, variant, false))});
     if (variant.era && ["europeana", "internet-archive", "dpla", "nasa"].includes(providerId)) rows.push({requirement: item.opportunityId || item.id, ...(await probe(providerId, item, variant, true))});
   }

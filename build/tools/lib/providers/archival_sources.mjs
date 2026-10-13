@@ -487,20 +487,22 @@ function naraRestrictionIsUsable(record) {
   return status.trim().toLowerCase() === "unrestricted";
 }
 
-export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, startDate = "", endDate = "", series = "", typeOfMaterials = "", fieldFilters = {}, facets = true} = {}) {
+export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, startDate = "", endDate = "", series = "", typeOfMaterials = "", fieldFilters = {}, facets = true, page = 1} = {}) {
   const key = credential(env, "NARA_API_KEY");
   if (!key) throw new ProviderAdapterError("nara", "missing-credential", "NARA_API_KEY is missing", {credential: "NARA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const pageSize = Math.max(25, Math.min(50, Math.max(wanted * 2, 25)));
   const sourceIncludes = "naId,title,useRestriction.status,digitalObjects.objectUrl,digitalObjects.objectType,digitalObjects.objectFilename,digitalObjects.objectFileSize,digitalObjects.objectTitle,digitalObjects.objectFormat,scopeAndContentNote,description,seriesTitle,typeOfMaterials,productionDates,extractedText";
   const era = nativeQuery?.era;
-  const catalogQuery = buildNaraCatalogQuery(nativeQuery?.params?.q || query, {startDate: startDate || (era ? String(era.from) : ""), endDate: endDate || (era ? String(era.to) : ""), series, typeOfMaterials: typeOfMaterials || nativeQuery?.params?.typeOfMaterials || "", fieldFilters});
+  const nativeFields = Object.fromEntries(["title", "subject", "recordGroupNumber"].filter(key => nativeQuery?.params?.[key]).map(key => [key, nativeQuery.params[key]]));
+  const catalogQuery = buildNaraCatalogQuery(nativeQuery?.params?.q || query, {startDate: startDate || (era ? String(era.from) : ""), endDate: endDate || (era ? String(era.to) : ""), series, typeOfMaterials: typeOfMaterials || nativeQuery?.params?.typeOfMaterials || "", fieldFilters: {...fieldFilters, ...nativeFields}});
   const headers = {"x-api-key": key, "content-type": "application/json", accept: "application/json"};
   const output = [];
   const seen = new Set();
   let total = 0, next = null, responseFacets = null;
-  for (let page = 0; page < 3 && output.length < wanted; page++) {
-    const params = {...catalogQuery, q: catalogQuery.q || query, availableOnline: "true", page: page + 1, limit: pageSize, sourceIncludes};
+  const firstPage = Math.max(1, Number(page) || 1);
+  for (let pageIndex = 0; pageIndex < 10 && output.length < wanted; pageIndex++) {
+    const params = {...catalogQuery, q: catalogQuery.q || query, availableOnline: "true", page: firstPage + pageIndex, limit: pageSize, sourceIncludes};
     if (facets) { params.facet = "true"; params.facetFields = "typeOfMaterials,recordGroup,seriesTitle"; }
     const url = asUrl("https://catalog.archives.gov/api/v2/records/search", params);
     const data = await json("nara", url, {requestJson: request, requestOptions: {headers}});
@@ -534,10 +536,10 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       });
       if (output.length >= wanted) break;
     }
+    next = hits.length === pageSize && (firstPage + pageIndex) * pageSize < Number(total || 0) ? firstPage + pageIndex + 1 : null;
     if (output.length >= wanted || hits.length < pageSize) break;
-    next = page + 2;
   }
-  return providerResult(output, {totalAvailable: total || output.length, next, responseShape: "body.hits.hits[]|hits.hits[] + hits.total; field/range query; availableOnline=true; sourceIncludes; up to 3 pages; client-side Unrestricted filter", facets: responseFacets});
+  return providerResult(output, {totalAvailable: total || output.length, next, responseShape: "body.hits.hits[]|hits.hits[] + hits.total; field/range URL parameters; availableOnline=true; sourceIncludes; up to 10 pages; client-side Unrestricted filter", facets: responseFacets});
 }
 
 function locSegment(mediaType) { return mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos"; }
@@ -984,26 +986,28 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
   });
 }
 
-export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, requestHead = httpRequest, geometryTarget = null, qualificationProbe = false} = {}) {
+export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, requestHead = httpRequest, geometryTarget = null, qualificationProbe = false, page = 1} = {}) {
   const key = credential(env, "DPLA_API_KEY");
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const count = Math.max(25, wanted);
-  const providerQuery = compactProviderQuery(nativeQuery?.params?.q || query, 2) || text(query);
+  const providerQuery = nativeQuery?.params?.q || compactProviderQuery(query, 2) || text(query);
   const output = [];
   const seen = new Set();
   const diagnostics = {rejectionReasons: {}, rejections: [], returnedDocs: 0, fullResolutionResolved: 0, fullResolutionPending: 0, resolutionReasons: {}, resolutionByPartner: {}};
   const resolutionState = {requests: 0, totalRequests: 0};
-  const maxProviderRequests = qualificationProbe ? 6 : 5;
+  const maxProviderRequests = qualificationProbe ? 6 : 12;
   let totalAvailable = 0, next = null;
   for (const rightsUri of DPLA_FILTER_RIGHTS) {
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
-    for (let page = 1; page <= (qualificationProbe ? maxProviderRequests : 1); page++) {
+    let rightsNext = null;
+    for (let pageIndex = 0; pageIndex < 3; pageIndex++) {
+    const requestedPage = Math.max(1, Number(page) || 1) + pageIndex;
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, ...(qualificationProbe ? {page} : {}), ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
-    if (page === 1) totalAvailable += Number(data.count || 0);
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, page: requestedPage, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), ...Object.fromEntries(["sourceResource.subject.name", "sourceResource.spatial"].filter(key => nativeQuery?.params?.[key]).map(key => [key, nativeQuery.params[key]])), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    if (pageIndex === 0) totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
     for (const item of docs) {
@@ -1061,9 +1065,10 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
       attribution: "Digital Public Library of America; retain the contributing institution’s item rights statement.",
     }, diagnostics);
     }
-    if (Number(data.start || 0) + count < Number(data.count || 0)) next = Number(data.start || 0) + count;
-    if (!qualificationProbe || !docs.length || Number(data.start || page) + docs.length - 1 >= Number(data.count || 0)) break;
+    rightsNext = requestedPage * count < Number(data.count || 0) ? requestedPage + 1 : null;
+    if (!docs.length || requestedPage * count >= Number(data.count || 0)) break;
     }
+    if (rightsNext !== null) next = Math.max(next || 0, rightsNext);
   }
   return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact top-level rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }
@@ -1080,18 +1085,24 @@ function iaAllowedRights(value) {
     && !/under[_ -]?copyright|copyright status unknown|all rights reserved|restricted/i.test(raw);
 }
 
-export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 20, qualificationProbe = false} = {}) {
-  const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
-  const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
-    "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, output: "json",
-  }), {requestJson: request});
+export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 80, qualificationProbe = false, page = 1} = {}) {
+  const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(20, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
   const output = [];
   const diagnostics = {rejectionReasons: {}, rejections: []};
-  const docs = [...(search.response?.docs || [])].filter(doc => String(doc.mediatype || requestedType).toLowerCase() === requestedType).slice(0, count);
   let metadataRequests = 0;
+  let totalAvailable = 0, next = null;
+  const firstPage = Math.max(1, Number(page) || 1);
+  for (let pageIndex = 0; pageIndex < 4 && output.length < wanted && metadataRequests < maxMetadataRequests; pageIndex++) {
+  const pageNumber = firstPage + pageIndex;
+  const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
+    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
+    "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, page: pageNumber, output: "json",
+  }), {requestJson: request});
+  totalAvailable = Number(search.response?.numFound ?? totalAvailable);
+  const rawDocs = search.response?.docs || [];
+  const docs = [...rawDocs].filter(doc => String(doc.mediatype || requestedType).toLowerCase() === requestedType).slice(0, count);
   for (const doc of docs) {
-    if (output.length >= wanted || metadataRequests >= Math.max(1, Number(maxMetadataRequests) || 20)) break;
+    if (output.length >= wanted || metadataRequests >= Math.max(1, Number(maxMetadataRequests) || 80)) break;
     if (!doc.identifier) { reject(diagnostics, "missing-provider-id"); continue; }
     metadataRequests++;
     const meta = await json("internet-archive", `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`, {requestJson: request});
@@ -1120,7 +1131,10 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
       attribution: "Internet Archive; verify the item-level license or copyright-status evidence before publication.",
     });
   }
-  return providerResult(output.slice(0, wanted), {totalAvailable: search.response?.numFound ?? output.length, next: docs.length >= count ? count : null, diagnostics, responseShape: "response.docs[] + response.numFound; mediatype:(movies|image|texts); strict per-item license/copyright checks; per-item metadata.files[]"});
+  next = rawDocs.length >= count && pageNumber * count < totalAvailable ? pageNumber + 1 : null;
+  if (next === null) break;
+  }
+  return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "response.docs[] + response.numFound; page/rows traversal up to four pages; mediatype filter; per-item metadata.files[]"});
 }
 
 function agencyAttribution(provider) { return provider === "noaa-photo" ? "NOAA Photo Library / NOAA Ocean Exploration; U.S. National Oceanic and Atmospheric Administration." : "U.S. Geological Survey; U.S. government work, with source credit retained."; }

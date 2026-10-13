@@ -3405,3 +3405,19 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   hashes for 3 AUTO-tier files changed in ships 90-91 (archival_sources, provider_clients, provider_frontier): adoption only
   compared HARDCODED files and reported "already covered". Fixed (adopt drift = HARDCODED + engine-owned AUTO; release-train
   test green). Ship 92 running (bg): its adoption re-pins the 3 files; then P04 should retry.
+
+## UPDATE 303 (2026-10-13 09:00 SAST)
+- Ship 93 OK (28 min; adopt re-pinned 4 protected files); autopilot resumed, P00 re-ran 142 s, P04 restarted 07:37.
+- User decision W535 (DECISIONS row, extended): no global provider query rules; each provider queried the way its own docs and
+  live probes say, short keyword variants included, never miss candidates. Done in 60154db: per-provider profiles
+  (build/config/provider_query_profiles.json, selected by plan/tools/provider_query_profile_select.mjs from live probes
+  plan/orders/W535/probe_*.json); NARA adapter bug fixed (filters were in q -> 0 results for every P04 search; now 12/12 beats
+  on-subject); date filters off everywhere probed (they emptied searches); DPLA + Pexels qualified (live receipts).
+  P08 fallback ladder keeps verbatim rung phrases. LOC still Cloudflare-challenged (search/item JSON); tile.loc.gov reachable.
+- Ship 94 (bg, plan/orders/W449/ship94_runner.out) carries 60154db. P04 was running with old queries; after adoption P04 re-runs
+  (unchanged providers reuse checkpointed pages).
+- W536 Sol lane done (uncommitted in .worktrees/W536): docs audit (plan/orders/W536/docs, PROBE_MATRIX.md), native shapes
+  (ia.subject, europeana fields, commons/wikimedia incategory, nara/dpla fields, 1-2 word variants), adapter page traversal.
+  Live probe of the new shapes running -> plan/orders/W536/probe_native.out. Next: integrate W536 (check admission accepts
+  short exact-query shapes before selecting them), re-run the profile selector with probe_native.json, ship 95.
+- Quota: weekly 94% at 08:30 (stop at 99%); 5-hour resets 10:30.
