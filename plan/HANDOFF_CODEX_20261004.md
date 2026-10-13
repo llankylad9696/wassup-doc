@@ -3375,3 +3375,14 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 88 OK (20 min): EP001 on engine 41aab27 with all P04 fixes; failed pending record cleared by the normal ship path.
 - P04 restarted 04:02 from 5,990 cached pages: 5,990 -> 7,114 in 5 min (~225 pages/min, was ~10 before the fixes).
 - Watching for the P04 review line (bg). Bridge watcher still registered for Opus requests.
+
+## UPDATE 299 (2026-10-13 05:20 SAST)
+- P04 slowed to ~27 pages/min at 8,691 pages: only commons-agency and youtube still active (not CPU-bound; serial/rate-limited).
+- YIELD BUG found + fixed cd381f9: ~1,200 queries terminal as PROVIDER_SHAPE_ERROR from transient failures (cooldown cascade
+  code TRANSPORT_FAILURE not recognised; "deadline exhausted ... aborted" timeouts). Now transient + old terminal records reopen.
+  Checkpoint store rename retries (Windows EPERM).
+- Ship 89 running (bg). Expected: adoption queued -> applied at P04 boundary (ship 88 supervisor has the exemption fix) ->
+  P04 restarts and fetches the reopened queries.
+- Open: youtube pages go terminal when yt-dlp hits one unavailable video ("This video is not available", 69 pages) - adapter
+  should skip that item, not fail the page (fix-providers rule). Europeana/internet-archive mostly NO_COVERAGE (839/659): check
+  query fit for those providers.
