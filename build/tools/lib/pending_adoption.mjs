@@ -208,7 +208,7 @@ export function applyPendingAdoption({root, engineRoot, processId = process.pid,
     saved = snapshot(files);
     changed = true;
     execute(process.execPath, [path.join(engineRoot, "build/tools/channel_sync.mjs"), "--channel", row.slug,
-      "--engine-root", engineRoot, "--release", row.releaseTag], engineRoot, {...process.env, TQP_SYNC_EXEMPT_RUN_ID: process.env.STAGE_RUN_ID || ""});
+      "--engine-root", engineRoot, "--release", row.releaseTag], engineRoot, {...process.env, TQP_SYNC_EXEMPT_RUN_ID: process.env.STAGE_RUN_ID || "", TQP_SYNC_EXEMPT_LEASE_PID: String(process.pid)});
     if (channelHash(root) !== row.engineTreeHash) throw new Error("synced channel tree differs from queued release");
     execute(process.execPath, [path.join(root, "build/tools/production_mode.mjs"), "--adopt-release", "--episode", row.episode], root,
       {...process.env, PRODUCTION_AGENT: "agent"});

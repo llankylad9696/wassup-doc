@@ -140,6 +140,16 @@ export function exemptCallingSupervisor(active, env = process.env) {
   if (id && active.get(id)?.stage === "production-autopilot") active.delete(id);
   return active;
 }
+// The supervisor applying a pending adoption at a stage boundary can still hold its own job lease (2026-10-13: a stopped
+// P04 left the claiming supervisor's lease live and the boundary sync refused it). Exempt exactly that owner pid, named by
+// TQP_SYNC_EXEMPT_LEASE_PID; any other live lease still blocks.
+export const SYNC_EXEMPT_LEASE_PID_ENV = "TQP_SYNC_EXEMPT_LEASE_PID";
+export function supervisorLeaseBlocksSync(ownerFile, env = process.env) {
+  if (!supervisorLeaseLive(ownerFile)) return false;
+  const exempt = Number(env[SYNC_EXEMPT_LEASE_PID_ENV]);
+  if (!Number.isInteger(exempt) || exempt <= 0) return true;
+  try { return JSON.parse(fs.readFileSync(ownerFile, "utf8"))?.pid !== exempt; } catch { return true; }
+}
 function readLiveStageOwners(journalFile) {
   let journal;
   try { journal = JSON.parse(fs.readFileSync(journalFile, "utf8")); }
@@ -232,7 +242,7 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     for (const entry of fs.readdirSync(jobsRoot, {withFileTypes: true})) {
       if (!entry.isDirectory()) continue;
       const lease = safeRuntimePath(root, `production/jobs/${entry.name}/.supervisor-lease`);
-      if (fs.existsSync(lease) && supervisorLeaseLive(path.join(lease, "owner.json"))) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
+      if (fs.existsSync(lease) && supervisorLeaseBlocksSync(path.join(lease, "owner.json"))) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
     }
   }
   const runtimeRoots = [...new Set([...loadEngineTreePolicy(root).runtimeStatePaths, ...incomingRuntimePatterns])].map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));

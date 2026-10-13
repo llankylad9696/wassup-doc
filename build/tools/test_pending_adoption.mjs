@@ -152,3 +152,19 @@ test("boundary sync exempts only the calling supervisor's own stage, and failure
     assert.match(readPendingAdoption(f.root).failure.message, /synthetic refusal/);
   } finally { if (previous === undefined) delete process.env.STAGE_RUN_ID; else process.env.STAGE_RUN_ID = previous; }
 });
+
+test("boundary sync exempts only the calling supervisor's own job lease (2026-10-13: a stopped P04 left it live)", async () => {
+  const {supervisorLeaseBlocksSync} = await import("./lib/channel_runtime_state.mjs");
+  const f = fixture();
+  const owner = path.join(f.root, "owner.json");
+  fs.writeFileSync(owner, JSON.stringify({pid: process.pid}));
+  assert.equal(supervisorLeaseBlocksSync(owner, {}), true, "a live lease blocks by default");
+  assert.equal(supervisorLeaseBlocksSync(owner, {TQP_SYNC_EXEMPT_LEASE_PID: String(process.pid)}), false, "the caller's own lease does not");
+  assert.equal(supervisorLeaseBlocksSync(owner, {TQP_SYNC_EXEMPT_LEASE_PID: "1"}), true, "another owner's lease still blocks");
+  fs.writeFileSync(owner, JSON.stringify({pid: process.pid, released: true}));
+  assert.equal(supervisorLeaseBlocksSync(owner, {}), false);
+  const seen = [];
+  f.queue("ship-7", 700);
+  applyPendingAdoption({...f.options, execute: (_command, _args, _cwd, env) => { seen.push(env?.TQP_SYNC_EXEMPT_LEASE_PID); return ""; }});
+  assert.equal(seen[0], String(process.pid), "the sync is told which lease owner is its caller");
+});
