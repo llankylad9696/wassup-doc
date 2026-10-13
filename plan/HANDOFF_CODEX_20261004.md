@@ -3349,3 +3349,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W532 integrated 84ab2ba (per-query admission refusal, director limited the lookup to first pages; scale reads unchanged).
 - P04 RUNNING live since 00:50 (provider_pages 533 -> 4490). Ship 84 running: expected path = drain timeout -> adoption queued
   for the P04 boundary. Bridge watcher running. Quota 5h 23%, weekly 85%.
+
+## UPDATE 295 (2026-10-13 02:15 SAST)
+- Ship 84 OK: drain timed out on live P04 -> adoption queued (build/runtime/pending_adoption.json in channel).
+- W533 partial (dd15cdb): units/recovery-memo/affected-pool tests split (max 101 s, were 200-246 s). Release-train split
+  rejected after two lane attempts (W533B): every part rebuilt the full fixture (~240 s each) and 3 still failed.
+- Ship 85 running detached (plan/orders/W449/ship85_runner.out; waiter task watches SHIP_EXIT). P04 live: 5,596 pages at 02:11
+  (~63 pages/min). Bridge watcher running. Next: P04 review line -> act on speed items; pending adoption applies at P04 boundary.
