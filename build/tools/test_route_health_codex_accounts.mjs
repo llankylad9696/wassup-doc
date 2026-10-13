@@ -32,3 +32,16 @@ test("Codex account login state and the account inventory are part of the route 
   fs.mkdirSync(path.join(root, ".tmp"), {recursive: true}); fs.writeFileSync(path.join(root, ".tmp", "codex_homes"), "C:/Users/x/.codex\n");
   assert.notEqual(hash(), a, "restricting the production account inventory changes the route");
 });
+
+// 2026-10-13 ship 112: a nonretryable P00 hold outlived the engine release that fixed its cause. The adopted engine tree is route.
+test("an adopted engine release changes the route identity; adoption timestamps alone do not", () => {
+  const runtime = path.join(root, "build", "runtime");
+  fs.mkdirSync(runtime, {recursive: true});
+  const adopt = (engineTreeHash, adoptedAt) => fs.writeFileSync(path.join(runtime, "engine_release_adoption.json"), JSON.stringify({engineTreeHash, adoptedAt}));
+  adopt("a".repeat(64), "2026-10-13T21:00:00.000Z");
+  const first = hash();
+  adopt("a".repeat(64), "2026-10-13T22:00:00.000Z");
+  assert.equal(hash(), first, "re-recording the same release keeps holds");
+  adopt("b".repeat(64), "2026-10-13T23:00:00.000Z");
+  assert.notEqual(hash(), first, "a new engine release releases holds recorded under the previous one");
+});

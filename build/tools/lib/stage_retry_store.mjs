@@ -110,5 +110,9 @@ function codexAccountRouteState(base,homeDir){
 export function stageRouteHealthHash(_policy={}, {root=process.cwd(),env=process.env,homeDir=os.homedir()}={}){
   const base=path.resolve(root),routeHashes={};for(const rel of ["build/config/llm_routing.json","build/config/worker_orchestration.json","build/config/provider_registry.json","build/runtime/provider_health.json"]){try{routeHashes[rel]=digest(fs.readFileSync(path.join(base,rel)));}catch{routeHashes[rel]=null;}}
   const credentials=Object.keys(env).filter(key=>/^(GEMINI|OPENAI|ANTHROPIC|PIXABAY|PEXELS|WIKIMEDIA|ARCHIVES)_.*(KEY|TOKEN)$/i.test(key)).sort().map(key=>[key,Boolean(env[key])]);
-  return digest({routeHashes,credentials,codexAccounts:codexAccountRouteState(base,homeDir)});
+  // The adopted engine is part of the route: an engine release is the repair path for a nonretryable engine defect, so a hold
+  // recorded under one release must not survive the release that fixes it (2026-10-13 ship 112: P00's REBIND_UNDECLARED_COMPONENT
+  // hold outlived its fix because P00's inputs were unchanged). Only the tree hash is read, never adoption timestamps.
+  let engineTreeHash=null;try{engineTreeHash=JSON.parse(fs.readFileSync(path.join(base,"build","runtime","engine_release_adoption.json"),"utf8"))?.engineTreeHash||null;}catch{engineTreeHash=null;}
+  return digest({routeHashes,credentials,codexAccounts:codexAccountRouteState(base,homeDir),engineTreeHash});
 }
