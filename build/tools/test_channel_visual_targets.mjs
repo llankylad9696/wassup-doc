@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+import {resolveVisualMixTargets,assessAllocationVisualMix,assessRenderGraphVisualMix,requireVisualMixTargets} from "./lib/media_role_policy.mjs";
+import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
+
+const root=process.cwd();
+const read=name=>JSON.parse(fs.readFileSync(path.join(root,"build/config",name),"utf8"));
+const policy=read("media_review_policy.json"),lock=read("channel_target_locks.json"),registry=read("treatment_registry.json");
+const target=resolveVisualMixTargets(policy,{channel_id:"titanic-works"});
+assert.equal(loadChannelTargetLock({root,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash,"Titanic Works resolves exactly the locked target object");
+assert.deepEqual([target.minimumRealVisualShare,target.minimumMovingFootageShare,target.maximumDesignedShare,target.maximumGeneratedShare,target.maxEvidenceCardShare],[0.55,0.30,0.40,0.02,0.04]);
+assert.deepEqual(target.capabilityFloors,{maps:0.06,threeDimensional:0.04,data:0.05,annotationOverRealMedia:0.10});
+assert.equal(target.variety.maximumSingleTreatmentShare,0.08);
+const generic=resolveVisualMixTargets(policy,{channel_id:"different-channel",format:"documentary"});
+assert.equal(generic.minimumRealVisualShare,policy.visualMixTargets.defaults.minimumRealVisualShare,"another channel keeps default targets");
+assert.equal(generic.capabilityFloors,undefined);
+const partial=structuredClone(policy);partial.visualMixTargets.byChannel["titanic-works"].capabilityFloors={maps:0.06};
+assert.throws(()=>resolveVisualMixTargets(partial,{channel_id:"titanic-works"}),/partial advanced visual mix targets/);
+
+const temp=makeTestTempDir("channel-target-lock-");
+try{
+  fs.mkdirSync(path.join(temp,"build/config"),{recursive:true});
+  fs.writeFileSync(path.join(temp,"build/config/media_review_policy.json"),JSON.stringify(policy));
+  fs.writeFileSync(path.join(temp,"build/config/channel_target_locks.json"),JSON.stringify(lock));
+  assert.equal(loadChannelTargetLock({root:temp,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash);
+  const drift=structuredClone(policy);drift.visualMixTargets.byChannel["titanic-works"].minimumRealVisualShare=0.54;
+  fs.writeFileSync(path.join(temp,"build/config/media_review_policy.json"),JSON.stringify(drift));
+  assert.throws(()=>loadChannelTargetLock({root:temp,profile:{channelId:"titanic-works"}}),error=>error.code==="CHANNEL_TARGETS_LOCK_MISMATCH","P00 lock loader fails on policy drift");
+}finally{removeTempDirSafe(temp);}
+
+const arbitrary=[
+  {id:"custom-map",category:"maps"},{id:"custom-object",category:"threeDimensional"},
+  {id:"custom-chart",category:"data"},{id:"custom-annotation",category:"annotationOverRealMedia"},
+  {id:"custom-still",category:"other",varietyExempt:true},
+];
+const beats=arbitrary.map((t,i)=>({beatId:`b${i}`,candidateId:`c${i}`,treatmentId:t.id,wordStartMs:i*1000,wordEndMs:(i+1)*1000}));
+const candidates=beats.map((beat,i)=>({candidateId:beat.candidateId,mediaType:i===3?"video":"image"}));
+const mix=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:target});
+assert.deepEqual(mix.capabilityCounts,{maps:1,threeDimensional:1,data:1,annotationOverRealMedia:1},"capability floors derive from registry categories with arbitrary IDs");
+const noMaps=assessAllocationVisualMix({allocation:{beats:beats.slice(1)},candidates,registry:{treatments:arbitrary},targets:target});
+assert(noMaps.violations.some(row=>row.key==="capabilityFloors.maps"));
+assert.throws(()=>requireVisualMixTargets(noMaps),error=>error.code==="VISUAL_MIX_TARGET_MISSED"&&/actual .* target/.test(error.message),"allocation below a floor fails with a typed result");
+for(const code of ["VISUAL_MIX_TARGET_MISSED","CHANNEL_TARGETS_LOCK_MISMATCH"]){
+  const classified=classifyPFailure({error:Object.assign(new Error(`${code} actual 0 target 1`),{code})});
+  assert.equal(classified.error.code,code,"stage runtime preserves the target failure type");
+  assert.deepEqual(validateSchema(classified.error,JSON.parse(fs.readFileSync(path.join(root,"build/schemas/CommonErrorV1.schema.json"),"utf8"))),[],"target failure is valid receipt evidence");
+}
+const graph={nodes:[{nodeId:"rendered-base",kind:"visual",beatId:"b0",assetId:"a0",treatmentId:"custom-map",wordStartMs:0,wordEndMs:1000,treatmentParameters:{}}]};
+const rendered=assessRenderGraphVisualMix({graph,assetManifest:{assets:[{assetId:"a0",candidateId:"c0",kind:"data"}]},candidates,registry:{treatments:arbitrary},targets:target,expectedAllocation:{beats:[beats[0]]}});
+assert(rendered.violations.some(row=>row.key==="minimumRealVisualShare"),"P12 evaluates the compiled graph cut rather than an earlier allocation treatment");
+assert(registry.treatments.every(row=>typeof row.category==="string"),"every registered treatment declares a category");
+console.log("test_channel_visual_targets: locked target, drift, registry categories, typed floor, and default fallback passed");

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {validate as validateSchema} from "../schema_check.mjs";
 import {validateEditorialModelOptions,policyHash as editorialPolicyHash} from "../p_editorial_options.mjs";
+import {loadChannelTargetLock} from "../p00_context.mjs";
 import {schema,digest,contained,readJson,byRole,result} from "../p_stage_gate_common.mjs";
 
 export function validateP00({context,outputs=[],phase="post"}={}) {
@@ -15,6 +16,8 @@ export function validateP00({context,outputs=[],phase="post"}={}) {
   if(run&&run.runId!==context.runId)errors.push("P00 RunConfigV1 runId is stale");
   if(run&&(!/^[0-9a-f]{64}$/.test(String(run.adoptedEngineTreeHash||""))||JSON.stringify(run.inputHashes)!==JSON.stringify(context.runConfig?.inputHashes)))errors.push("P00 RunConfigV1 frozen identity is incomplete or inconsistent");
   if(policy&&(policy.pipelineId!=="p00-p13-v1"||policy.gateMode!=="enforce"||policy.paidApiBudgetUsd!==0))errors.push("P00 policy must enforce the current zero-paid pipeline");
+  try { loadChannelTargetLock({root:context.root,profile:context.profile}); }
+  catch(error) { errors.push(`${error.code || "CHANNEL_TARGETS_LOCK_MISMATCH"}: ${error.message}`); }
   if(policy?.editorialModelOptions){try{const routing=readJson(contained(context.root,"build/config/llm_routing.json")),check=validateEditorialModelOptions(routing),group=routing.editorialModelOptions,taskSpecs=Object.fromEntries(group.tasks.map(name=>[name,routing.tasks[name]]));if(!check.ok||policy.editorialModelOptions.policyHash!==editorialPolicyHash(routing)||JSON.stringify(policy.editorialModelOptions.group)!==JSON.stringify(group)||JSON.stringify(policy.editorialModelOptions.taskSpecs)!==JSON.stringify(taskSpecs))errors.push("P00 editorial model option freeze differs from the current validated routing policy");}catch{errors.push("P00 editorial model option freeze cannot be validated against current routing");}}
   if(inputs&&(inputs.episodeId!==context.episode||inputs.jobId!==context.jobId))errors.push("P00 input set owner is stale");
   if(inputs){const roles=new Set();for(const file of inputs.files||[]){if(roles.has(file.role))errors.push(`P00 input role is duplicated: ${file.role}`);roles.add(file.role);try{const target=contained(context.root,file.path);if(!fs.lstatSync(target).isFile()||fs.lstatSync(target).isSymbolicLink())throw new Error();if(digest(target)!==file.sha256||fs.statSync(target).size!==file.bytes)errors.push(`P00 frozen input changed: ${file.role}`);}catch{errors.push(`P00 input is missing or unsafe: ${file.role}`);}}}
@@ -24,4 +27,3 @@ export function validateP00({context,outputs=[],phase="post"}={}) {
   if(readiness&&(readiness.status!=="PASS"||readiness.episodeId!==context.episode||readiness.runId!==context.runId||readiness.profileHash!==context.runConfig.profileHash||readiness.capabilityHash!==context.runConfig.capabilitySnapshotHash||readiness.routePolicyHash!==context.runConfig.policyHash||readiness.engineGateHash!==(context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit)||readiness.inputSetHash!==`sha256:${crypto.createHash("sha256").update(JSON.stringify(inputs)).digest("hex")}`))errors.push("P00 readiness is missing or stale");
   return result(errors);
 }
-

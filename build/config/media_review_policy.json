@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "policy": "media-review-cost-policy",
   "initialReviewBudgetPerBeat": 3,
   "maxExpansionRounds": 3,
@@ -44,10 +44,24 @@
     },
     "byChannel": {
       "titanic-works": {
-        "minimumRealVisualShare": 0.6,
-        "minimumMovingFootageShare": 0.2,
-        "maximumDesignedShare": 0.3,
-        "maximumGeneratedShare": 0.05
+        "minimumRealVisualShare": 0.55,
+        "minimumMovingFootageShare": 0.3,
+        "maximumDesignedShare": 0.4,
+        "maximumGeneratedShare": 0.02,
+        "maxEvidenceCardShare": 0.04,
+        "capabilityFloors": {
+          "maps": 0.06,
+          "threeDimensional": 0.04,
+          "data": 0.05,
+          "annotationOverRealMedia": 0.1
+        },
+        "variety": {
+          "maximumSingleTreatmentShare": 0.08,
+          "noConsecutiveSameMapMode": true,
+          "maxConsecutiveHeavy": 2,
+          "noConsecutiveSameTreatment": true
+        },
+        "provenance": "W554 director decision 2026-10-13"
       }
     }
   },
@@ -64,6 +78,6 @@
     "3 is the current Phase-2 bootstrap/cost-policy default, not a universal architectural constant. A later cost/quality policy may resolve a different budget per channel, format, or beat risk without changing reviewer code -- which is why this value lives here and not as a literal in lib/review_frontier.mjs.",
     "A cached ledger verdict makes an ACTIVATED candidate free. It never activates a candidate on its own -- see lib/review_frontier.mjs's frontier-membership note.",
     "The bounds below are the pre-existing adaptive-frontier limits, moved here so every review-cost input is owned in one place. maxNewJudgmentsPerRun is 48 so a single bounded frontier can cover a measured current recovery batch without a second S12-S14 cycle; it does not relax semantic floors or reuse constraints. Environment variables REVIEW_FRONTIER_MAX_ROUNDS / MAX_PER_BEAT / MAX_JUDGMENTS / INITIAL_REVIEW_BUDGET still override for diagnosis.",
-    "visualMixTargets are S18 census warning bands. Channel overrides win over format overrides, which win over defaults. Moving footage is measured separately from reviewed stills."
+    "visualMixTargets resolve by channel, format, then defaults. Titanic Works targets are hard gates at P07 and P12; moving footage is measured separately from reviewed stills."
   ]
 }

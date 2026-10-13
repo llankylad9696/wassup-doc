@@ -160,7 +160,7 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
@@ -218,7 +218,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
+  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{})})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
@@ -228,8 +228,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
+    ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
   ].join("\n");
-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
+  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{})};
   const decide=async({attempt=0,repair=null}={})=>{
   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);

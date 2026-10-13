@@ -29,6 +29,10 @@
   ],
   "configCoverage": [
     {
+      "file": "build/config/channel_target_locks.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/provider_qualification_policy.json",
       "tier": "HARDCODED"
     },
@@ -354,6 +358,30 @@
     }
   ],
   "rules": [
+    {
+      "id": "titanic-works-visual-target-lock",
+      "statement": "Titanic Works visual targets are locked to the resolved channel policy and enforced at P00, P07, and P12 using treatment registry categories.",
+      "source": "build/config/media_review_policy.json: \"visualMixTargets\": {",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/p00_context.mjs","symbol":"loadChannelTargetLock"},
+        {"kind":"gate","file":"build/tools/lib/p_stage_gates/P07.mjs","symbol":"VISUAL_MIX_TARGET_MISSED"},
+        {"kind":"gate","file":"build/tools/lib/p_stage_gates/P12.mjs","symbol":"VISUAL_MIX_TARGET_MISSED"},
+        {"kind":"validator","file":"build/tools/lib/media_role_policy.mjs","symbol":"assessAllocationVisualMix"},
+        {"kind":"test","file":"build/tools/test_channel_visual_targets.mjs","symbol":"CHANNEL_TARGETS_LOCK_MISMATCH","assertion":"assert.throws(()=>loadChannelTargetLock({root:temp,profile:{channelId:\"titanic-works\"}}),error=>error.code===\"CHANNEL_TARGETS_LOCK_MISMATCH\""}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-channel-target-locks",
+      "statement": "build/config/channel_target_locks.json remains in the HARDCODED integrity tier and its pinned targets require explicit review to change.",
+      "source": "build/config/channel_target_locks.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},
+        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage","assertion":"assert.equal(tiers, 1, `${file} must appear in exactly one gate-integrity tier`);"}
+      ],
+      "status":"enforced",
+      "configTier":"HARDCODED"
+    },
     {
       "id": "p07a-opus-base-signature-allocation",
       "statement": "P07a allocates only current enumerated candidate and qualified treatment IDs, covers every mandatory signature opportunity, binds aligned word timing and policy-validated P07-P09 editorial route evidence, and pauses only after configured options are capacity exhausted.",

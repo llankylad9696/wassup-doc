@@ -5,7 +5,10 @@ import {validate as validateSchema} from "../schema_check.mjs";
 import {renderGraphHash} from "../render_graph.mjs";
 import {validateLunaReceipt} from "../p_luna_routes.mjs";
 import {validatePActualMediaReviewRecord} from "../p_actual_media_review.mjs";
-import {schema,digest,digestRaw,contained,readJson,result} from "../p_stage_gate_common.mjs";
+import {schema,digest,digestRaw,contained,readJson,result,byReceiptPath} from "../p_stage_gate_common.mjs";
+import {assessRenderGraphVisualMix} from "../media_role_policy.mjs";
+import {loadChannelTargetLock} from "../p00_context.mjs";
+import {loadTreatmentRegistry} from "../treatment_registry.mjs";
 
 export function validateP12({context,outputs=[],phase="post"}={}){
   const errors=[];
@@ -14,6 +17,16 @@ export function validateP12({context,outputs=[],phase="post"}={}){
     return result(errors);
   }
   const payloads=new Map(outputs.map(row=>[row.role,row.payload]));
+  if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
+    try { const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation")));
+      const candidates=readJson(path.join(context.root,byReceiptPath(context,"P06","candidates"))).items;
+      const graph=readJson(path.join(context.root,byReceiptPath(context,"P10","graph")));
+      const assetManifest=readJson(path.join(context.root,byReceiptPath(context,"P10","enhanced-assets")));
+      const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});
+      const mix=assessRenderGraphVisualMix({graph,assetManifest,candidates,expectedAllocation:allocation,registry:loadTreatmentRegistry(context.root),targets});
+      errors.push(...mix.violations.map(row=>`VISUAL_MIX_TARGET_MISSED ${row.key} actual ${row.actual} target ${row.target}`));
+    } catch(error) { errors.push(`VISUAL_MIX_TARGET_MISSED classification actual unavailable target required: ${error.message}`); }
+  }
   const expected=[["chapter-audit","PChapterAuditV1"],["reviews","PIndependentReviewSetV1"],["assembly","PAssemblyIdentityV1"],["verification","DeliveryVerificationV3"]];
   for(const [role,name] of expected){const value=payloads.get(role);if(!value){errors.push(`P12 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
   const audit=payloads.get("chapter-audit"),reviews=payloads.get("reviews"),assembly=payloads.get("assembly"),verification=payloads.get("verification");

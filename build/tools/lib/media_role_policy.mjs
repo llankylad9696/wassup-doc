@@ -294,25 +294,47 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
   const channelKey = clean(profile.channel_id || profile.channelId || profile.channel).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const format = policy.visualMixTargets?.byFormat?.[formatKey] || {};
   const channel = policy.visualMixTargets?.byChannel?.[channelKey] || {};
+  const hasAdvanced = ["capabilityFloors", "variety", "maxEvidenceCardShare", "provenance"].some(key => Object.hasOwn(channel, key));
+  if (hasAdvanced && (!["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "capabilityFloors", "variety", "maxEvidenceCardShare", "provenance"].every(key => Object.hasOwn(channel, key)) ||
+      !["maps", "threeDimensional", "data", "annotationOverRealMedia"].every(key => Object.hasOwn(channel.capabilityFloors || {}, key)) ||
+      !["maximumSingleTreatmentShare", "noConsecutiveSameMapMode", "maxConsecutiveHeavy", "noConsecutiveSameTreatment"].every(key => Object.hasOwn(channel.variety || {}, key))))
+    throw new Error(`media review policy has partial advanced visual mix targets for ${channelKey}`);
   const values = {...defaults, ...format, ...channel,
-    maxEvidenceCardShare: policy.visualFillPriority?.maxEvidenceCardShare};
+    maxEvidenceCardShare: channel.maxEvidenceCardShare ?? policy.visualFillPriority?.maxEvidenceCardShare};
   const required = ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "maxEvidenceCardShare"];
   for (const key of required) {
-    if (!Number.isFinite(Number(values[key]))) throw new Error(`media review policy is missing numeric visual mix target ${key}`);
+    if (typeof values[key] !== "number" || !Number.isFinite(values[key]) || values[key] < 0 || values[key] > 1) throw new Error(`media review policy is missing valid numeric visual mix target ${key}`);
     values[key] = Number(values[key]);
   }
   const provenance = Object.fromEntries(required.map(key => [key, {
-    path: key === "maxEvidenceCardShare" ? "visualFillPriority.maxEvidenceCardShare"
+    path: key === "maxEvidenceCardShare" && channel[key] === undefined ? "visualFillPriority.maxEvidenceCardShare"
       : channel[key] !== undefined ? `visualMixTargets.byChannel.${channelKey}.${key}`
         : format[key] !== undefined ? `visualMixTargets.byFormat.${formatKey}.${key}`
           : `visualMixTargets.defaults.${key}`,
     source: "build/config/media_review_policy.json",
+    ...(channel[key] !== undefined && typeof channel.provenance === "string" ? {decision:channel.provenance} : {}),
   }]));
+  if (hasAdvanced) {
+    for (const value of Object.values(values.capabilityFloors)) if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) throw new Error(`media review policy has invalid capability floor for ${channelKey}`);
+    const variety = values.variety;
+    if (typeof variety.maximumSingleTreatmentShare !== "number" || variety.maximumSingleTreatmentShare <= 0 || variety.maximumSingleTreatmentShare > 1 ||
+        variety.noConsecutiveSameMapMode !== true || variety.noConsecutiveSameTreatment !== true ||
+        !Number.isInteger(variety.maxConsecutiveHeavy) || variety.maxConsecutiveHeavy < 1 ||
+        variety.maxConsecutiveHeavy !== policy.visualFillPriority?.maxConsecutiveHeavy ||
+        variety.noConsecutiveSameTreatment !== policy.visualFillPriority?.noConsecutiveSameTreatment)
+      throw new Error(`media review policy has invalid visual variety for ${channelKey}`);
+    provenance.capabilityFloors = {path:`visualMixTargets.byChannel.${channelKey}.capabilityFloors`,source:"build/config/media_review_policy.json",decision:channel.provenance};
+    provenance.variety = {path:`visualMixTargets.byChannel.${channelKey}.variety`,source:"build/config/media_review_policy.json",decision:channel.provenance};
+  }
   return {...values, provenance};
 }
 
 export function assessVisualMix(rows = [], targets = {}) {
-  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0};
+  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0, evidenceCard: 0};
+  const capabilityCounts = Object.fromEntries(Object.keys(targets.capabilityFloors || {}).map(key => [key, 0]));
+  const treatmentCounts = new Map();
+  let lastMapModes = [], lastTreatments = [], heavyRun = 0;
+  const violations = [];
   for (const row of rows) {
     const visualClass = row.visualClass;
     if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE) counts.footage += 1;
@@ -324,18 +346,34 @@ export function assessVisualMix(rows = [], targets = {}) {
     else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_TERMINAL_REVIEW) counts.queuedForTerminalReview += 1;
     else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.BLOCKED) counts.blocked += 1;
     else { counts.designed += 1; counts.designedTreatment += 1; }
+    if (row.designedTreatment === true && [TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE, TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION].includes(visualClass)) counts.designedTreatment += 1;
+    if (row.evidenceCard === true || visualClass === "evidence-card") counts.evidenceCard += 1;
+    for (const key of Object.keys(capabilityCounts)) if ((row.capabilityCategories || []).includes(key)) capabilityCounts[key] += 1;
+    const treatmentIds = [...new Set(row.treatmentIds || (row.treatmentId ? [row.treatmentId] : []))];
+    for (const id of treatmentIds) treatmentCounts.set(id, (treatmentCounts.get(id) || 0) + 1);
+    if (targets.variety?.noConsecutiveSameTreatment) for (const id of treatmentIds) if (lastTreatments.includes(id)) violations.push({key:"noConsecutiveSameTreatment",actual:id,target:"different treatment on adjacent slots"});
+    lastTreatments = treatmentIds;
+    heavyRun = row.heavy === true ? heavyRun + 1 : 0;
+    if (targets.variety?.maxConsecutiveHeavy && heavyRun > targets.variety.maxConsecutiveHeavy) violations.push({key:"maxConsecutiveHeavy",actual:heavyRun,target:targets.variety.maxConsecutiveHeavy});
+    const mapModes = row.mapModes || [];
+    for (const mode of mapModes) if (targets.variety?.noConsecutiveSameMapMode && lastMapModes.includes(mode)) violations.push({key:"noConsecutiveSameMapMode",actual:mode,target:"different map mode on adjacent slots"});
+    lastMapModes = mapModes;
   }
   const total = rows.length;
   const shares = Object.fromEntries(Object.entries(counts).map(([key, count]) => [key, total ? count / total : 0]));
   shares.designed = total ? counts.designedTreatment / total : 0;
   shares.designedOnly = total ? counts.designed / total : 0;
   const warnings = [];
+  const miss = (key, actual, target, relation) => { if (relation === "minimum" ? actual + 1e-9 < target : actual - 1e-9 > target) { violations.push({key, actual, target}); warnings.push(`${key} actual ${actual.toFixed(4)} target ${target.toFixed(4)}`); } };
   for (const key of ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare"])
     if (!Number.isFinite(Number(targets[key]))) throw new Error(`resolved media review contract is missing ${key}`);
-  if (shares.footage + shares.stillMotion < Number(targets.minimumRealVisualShare)) warnings.push("real footage and reviewed stills are below the configured minimum");
-  if (shares.footage < Number(targets.minimumMovingFootageShare)) warnings.push("moving footage is below the configured minimum share");
-  if (shares.designed > Number(targets.maximumDesignedShare)) warnings.push("designed-only allocations exceed the configured maximum");
-  if (shares.generated > Number(targets.maximumGeneratedShare)) warnings.push("generated allocations exceed the configured maximum");
+  miss("minimumRealVisualShare", shares.footage + shares.stillMotion, targets.minimumRealVisualShare, "minimum");
+  miss("minimumMovingFootageShare", shares.footage, targets.minimumMovingFootageShare, "minimum");
+  miss("maximumDesignedShare", shares.designed, targets.maximumDesignedShare, "maximum");
+  miss("maximumGeneratedShare", shares.generated, targets.maximumGeneratedShare, "maximum");
+  if (Number.isFinite(targets.maxEvidenceCardShare)) miss("maxEvidenceCardShare", total ? counts.evidenceCard / total : 0, targets.maxEvidenceCardShare, "maximum");
+  for (const [key, floor] of Object.entries(targets.capabilityFloors || {})) miss(`capabilityFloors.${key}`, total ? capabilityCounts[key] / total : 0, floor, "minimum");
+  if (targets.variety?.maximumSingleTreatmentShare !== undefined) for (const [id, count] of treatmentCounts) miss(`variety.maximumSingleTreatmentShare.${id}`, total ? count / total : 0, targets.variety.maximumSingleTreatmentShare, "maximum");
   const causes = [
     [counts.designedTreatment, "storyboard design treatments, including cards with a reviewed still"],
     [counts.generated, "generated residuals after current real-source coverage"],
@@ -344,5 +382,61 @@ export function assessVisualMix(rows = [], targets = {}) {
     [counts.blocked, "role-floor gaps requiring real source evidence"],
     [counts.held, "current review or sourcing gaps held without a passing real visual"],
   ].sort((a, b) => b[0] - a[0]);
-  return {total, counts, shares, targets, warnings, status: warnings.length ? "warning" : "within-targets", dominantCause: causes[0]?.[0] ? causes[0][1] : "no dominant cause"};
+  return {total, counts, shares, capabilityCounts, treatmentCounts:Object.fromEntries(treatmentCounts), targets, violations, warnings, status: warnings.length || violations.length ? "warning" : "within-targets", dominantCause: causes[0]?.[0] ? causes[0][1] : "no dominant cause"};
+}
+
+/** Project selected P07/P08 slots using registry category declarations, then apply one gate at P07 and P12. */
+export function assessAllocationVisualMix({allocation, candidates = [], overlays = [], registry, targets} = {}) {
+  if (!Array.isArray(allocation?.beats) || !allocation.beats.length || !Array.isArray(registry?.treatments)) throw new Error("visual mix requires a complete allocation and treatment registry");
+  const treatments = new Map(registry.treatments.map(row => [row.id, row]));
+  const sources = new Map(candidates.map(row => [row.candidateId, row]));
+  const selectedOverlays = Array.isArray(overlays?.overlays) ? overlays.overlays : Array.isArray(overlays) ? overlays : [];
+  const rows = [...allocation.beats].sort((a,b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId))).map(beat => {
+    const source = sources.get(beat.candidateId);
+    const base = treatments.get(beat.treatmentId);
+    if (!source || !base || !base.category) throw new Error(`visual mix cannot classify selected beat ${beat.beatId}`);
+    const attached = selectedOverlays.filter(row => row.beatId === beat.beatId).map(row => {
+      const treatment = treatments.get(row.treatmentId);
+      const overlaySource = sources.get(row.selectedCandidateId);
+      if (!treatment?.category || !overlaySource) throw new Error(`visual mix cannot classify overlay ${row.treatmentId}`);
+      return {...treatment,overlayMediaType:String(overlaySource.mediaType || overlaySource.type || overlaySource.kind || "").toLowerCase()};
+    });
+    const all = [base, ...attached];
+    const medium = String(source.mediaType || source.type || source.kind || "").toLowerCase();
+    const real = ["video", "footage", "image", "photo", "still", "document"].includes(medium);
+    const moving = ["video", "footage"].includes(medium);
+    const generated = source.generated === true || /generated/.test(String(source.tier || source.sourceType || "")) || beat.treatmentId === "generated-last";
+    const designed = all.some(row => ["maps", "threeDimensional", "data", "designed"].includes(row.category)) || !real;
+    const photoBacked = real && !moving && all.some(row => row.category !== "other" && row.category !== "annotationOverRealMedia");
+    const categories = [...new Set(all.filter(row => row.category !== "annotationOverRealMedia" || ["video","footage","image","photo","still","document"].includes(row.overlayMediaType || medium)).map(row => row.category))];
+    return {beatId:beat.beatId, visualClass:generated ? "generated" : moving ? "footage" : photoBacked ? "photo-backed-design" : real ? "still-motion" : designed ? "designed" : "held", designedTreatment:designed,
+      capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, evidenceCard:beat.treatmentId === "evidence-card"};
+  });
+  const assessment = assessVisualMix(rows, targets);
+  if (!rows.length) assessment.violations.push({key:"allocation",actual:0,target:1});
+  return {...assessment, rows};
+}
+
+export function requireVisualMixTargets(assessment) {
+  const first = assessment?.violations?.[0];
+  if (first) throw Object.assign(new Error(`VISUAL_MIX_TARGET_MISSED ${first.key} actual ${first.actual} target ${first.target}`), {code:"VISUAL_MIX_TARGET_MISSED", assessment});
+  return assessment;
+}
+
+/** Count the treatments and media kinds actually compiled into the P10 render graph. */
+export function assessRenderGraphVisualMix({graph,assetManifest,candidates=[],registry,targets,expectedAllocation}={}) {
+  if (!Array.isArray(graph?.nodes) || !Array.isArray(assetManifest?.assets)) throw new Error("visual mix requires the locked render graph and materialized assets");
+  const assets=new Map(assetManifest.assets.map(row=>[row.assetId,row]));
+  const base=[],overlays=[];
+  for(const node of graph.nodes.filter(row=>row.kind==="visual")){
+    const asset=assets.get(node.assetId);
+    if(!asset?.candidateId || !asset.kind || !node.treatmentId) throw new Error(`visual mix graph node ${node.nodeId} lacks selected source or treatment`);
+    if(Object.hasOwn(node.treatmentParameters||{},"requiresTracking")) overlays.push({beatId:node.beatId,selectedCandidateId:asset.candidateId,treatmentId:node.treatmentId});
+    else base.push({beatId:node.beatId,candidateId:asset.candidateId,treatmentId:node.treatmentId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs});
+  }
+  const key=row=>`${row.beatId}:${row.wordStartMs}:${row.wordEndMs}`;
+  if(expectedAllocation && JSON.stringify(base.map(key).sort())!==JSON.stringify((expectedAllocation.beats||[]).map(key).sort())) throw new Error("visual mix graph does not cover the expected allocation slots");
+  const merged=new Map(candidates.map(row=>[row.candidateId,row]));
+  for(const asset of assetManifest.assets) if(asset.candidateId) merged.set(asset.candidateId,{...(merged.get(asset.candidateId)||{}),candidateId:asset.candidateId,mediaType:asset.kind});
+  return assessAllocationVisualMix({allocation:{beats:base},candidates:[...merged.values()],overlays,registry,targets});
 }

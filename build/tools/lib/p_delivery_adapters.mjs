@@ -31,6 +31,9 @@ import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12S
 import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
 import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256} from "./reuse_ledger.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
+import {assessRenderGraphVisualMix,requireVisualMixTargets} from "./media_role_policy.mjs";
+import {loadChannelTargetLock} from "./p00_context.mjs";
+import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -209,6 +212,13 @@ export async function produceP12(context, services = context?.services?.p12) {
   const root = context.root, episode = context.episode;
   const chapterManifest = services?.chapterManifest || readPArtifact({context, stageId: "P11", role: "chapter-render-manifest", schema: "ChapterRenderManifestV1"});
   const graph = services?.renderGraph || readPArtifact({context, stageId: "P10", role: "graph", schema: "RenderGraphV2"});
+  if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
+    const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
+    const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+    const assetManifest=readPArtifact({context,stageId:"P10",role:"enhanced-assets",schema:"AssetMaterializationManifestV1"});
+    const {targets}=loadChannelTargetLock({root,profile:context.profile});
+    requireVisualMixTargets(assessRenderGraphVisualMix({graph,assetManifest,candidates,expectedAllocation:allocation,registry:loadTreatmentRegistry(root),targets}));
+  }
   if (chapterManifest?.episodeId !== episode || chapterManifest?.runId !== context.runId || chapterManifest?.renderGraphHash !== graph?.graphHash || !Array.isArray(chapterManifest?.chapters) || !chapterManifest.chapters.length) throw new Error("P12 requires the current P11 chapter manifest and locked render graph");
   assertSchema(chapterManifest, "ChapterRenderManifestV1");
   if (JSON.stringify(chapterManifest) !== JSON.stringify(readJson(root, `videos/${episode}/chapters/render_manifest.json`))) throw Object.assign(new Error("P12 P11 manifest artifact differs from the current chapter compatibility file"), {code: "STALE_CHECKPOINT"});

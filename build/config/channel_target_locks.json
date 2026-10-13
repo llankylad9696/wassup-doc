@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "locks": {
+    "titanic-works": {
+      "targetHash": "sha256:745b97e20b1a328fe6f41f7e008e11a84adf975cdecc12f164b169c35be64f87",
+      "provenance": "W554 director decision 2026-10-13"
+    }
+  }
+}

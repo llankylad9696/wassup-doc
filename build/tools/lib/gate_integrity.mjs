@@ -264,6 +264,7 @@ export const GATE_FILES_HARDCODED = [
   // Executable review breadth/frontier policy controls how many independent observations are
   // required before selection. It is correctness policy, not ordinary producer configuration.
   "build/config/media_review_policy.json",
+  "build/config/channel_target_locks.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
   "build/config/provider_capabilities.json",

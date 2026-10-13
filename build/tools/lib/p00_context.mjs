@@ -12,6 +12,7 @@ import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
 import {stageGateContentHash} from "./stage_retry_store.mjs";
 import {sha256File} from "./files.mjs";
+import {resolveVisualMixTargets} from "./media_role_policy.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const retainedHashMemo = new Map();
@@ -44,6 +45,21 @@ function safeFile(root, relative) {
   return file;
 }
 function stableHash(value) { return sha256(Buffer.from(canonicalJson(value), "utf8")); }
+
+/** Channel targets are executable policy: the protected lock pins the complete resolved object. */
+export function loadChannelTargetLock({root = process.cwd(), profile = {}} = {}) {
+  const channelId = String(profile.channelId || profile.channel_id || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const mediaPolicy = readJson(path.join(root,"build/config/media_review_policy.json"),"media review policy");
+  const lockFile = readJson(path.join(root,"build/config/channel_target_locks.json"),"channel target locks");
+  if (lockFile.schemaVersion !== 1 || !isObject(lockFile.locks)) fail("CHANNEL_TARGETS_LOCK_MISMATCH","channel target lock record is malformed");
+  const targets = resolveVisualMixTargets(mediaPolicy,profile);
+  const targetHash = `sha256:${stableHash(targets)}`;
+  const lock = lockFile.locks[channelId];
+  if (Object.hasOwn(mediaPolicy.visualMixTargets?.byChannel || {},channelId) && (!isObject(lock) || lock.targetHash !== targetHash))
+    fail("CHANNEL_TARGETS_LOCK_MISMATCH",`resolved ${channelId} visual targets differ from the protected channel lock`);
+  if (lock && lock.targetHash !== targetHash) fail("CHANNEL_TARGETS_LOCK_MISMATCH",`resolved ${channelId} visual targets differ from the protected channel lock`);
+  return {targets,targetHash,lock:lock || null};
+}
 
 /** Resolve the approved embedded profile selected explicitly by build/channel_project.json. */
 export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
@@ -132,6 +148,9 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 run config does not bind the approved profile hash");
   if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
   if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
+  loadChannelTargetLock({root,profile:selected.profile});
+  for (const relative of ["build/config/media_review_policy.json","build/config/channel_target_locks.json"])
+    if (inputHashes[relative] !== retainedFileHash(path.join(root,relative))) fail("CHANNEL_TARGETS_LOCK_MISMATCH",`P00 channel target input is not frozen: ${relative}`);
   if((policy.audioPolicyRef===undefined)!==(policy.audioPolicyHash===undefined))fail("SCHEMA_MISMATCH","P00 audio policy reference and hash are not paired");
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");

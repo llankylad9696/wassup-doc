@@ -6,7 +6,7 @@ import {adaptS01S08RetainedBoundary,adaptP00Readiness} from "./lib/p_retained_ad
 import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {loadAudioSourceClassRegistry,validateAudioPolicySemantics} from "./lib/audio_source_classes.mjs";
-import {assertApprovedTreatmentProjection} from "./lib/p00_context.mjs";
+import {assertApprovedTreatmentProjection,loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
 
 const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(new URL("../schemas/PAudioPolicyV1.schema.json",import.meta.url),"utf8"));
@@ -28,6 +28,7 @@ export async function produceP00(context){
   if(!context.capabilitySnapshot)throw new Error("P00 current capability snapshot is missing or stale");
   // W487: a stale profile binding is refused (typed, non-retryable) before any slower check.
   assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  loadChannelTargetLock({root:context.root,profile:context.profile});
   // W520 authority moment: full (cache-bypass) adopted-release verification once per P00 run. Tests inject services.verifyAdoptedRelease.
   const verifyAdopted=context.services?.verifyAdoptedRelease||(root=>adoptedEngineRelease(root,{cache:"bypass"}));
   if(!verifyAdopted(context.root))throw new Error("P00 adopted engine release failed full verification");

@@ -156,17 +156,24 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
   const total = rows.length;
   const shares = Object.fromEntries(Object.entries(counts).map(([key, count]) => [key, share(count, total)]));
   const realShare = shares["real-footage"] + shares["reviewed-still"];
-  if (realShare < targets.minimumRealVisualShare) warnings.push("real footage and reviewed stills are below the configured target mix");
+  const enforceLocked = Boolean(targets.capabilityFloors);
+  const reportMix = (key, actual, target, below) => {
+    if (below ? actual + 1e-9 < target : actual - 1e-9 > target) {
+      if (enforceLocked) violations.push(`VISUAL_MIX_TARGET_MISSED ${key} actual ${actual} target ${target}`);
+      else warnings.push({minimumRealVisualShare:"real footage and reviewed stills are below the configured target mix",minimumMovingFootageShare:"moving footage is below the configured target share",maximumDesignedShare:"catalog treatments exceed the configured target mix",maximumGeneratedShare:"generated illustrations exceed the configured target mix"}[key]);
+    }
+  };
+  reportMix("minimumRealVisualShare",realShare,targets.minimumRealVisualShare,true);
   const sourcingContract = sourcingMixBands || loadSourcingMixBands();
   if (!Object.hasOwn(sourcingContract, "strategyId") || !sourcingContract.provenance?.source)
     throw new Error("S18 visual validator requires the resolved domain sourcing contract with provenance");
   const designedBand = sourcingContract.bands?.mapsDiagramsDocumentsAndMotionGraphics;
-  const maximumDesignedShare = Number.isFinite(Number(designedBand?.max))
+  const maximumDesignedShare = enforceLocked ? targets.maximumDesignedShare : Number.isFinite(Number(designedBand?.max))
     ? Number(designedBand.max) / 100
     : targets.maximumDesignedShare;
-  if (shares["catalog-treatment"] > maximumDesignedShare) warnings.push("catalog treatments exceed the configured target mix");
-  if (shares["generated-illustration"] > targets.maximumGeneratedShare) warnings.push("generated illustrations exceed the configured target mix");
-  if (shares["real-footage"] < targets.minimumMovingFootageShare) warnings.push("moving footage is below the configured target share");
+  reportMix("maximumDesignedShare",shares["catalog-treatment"],maximumDesignedShare,false);
+  reportMix("maximumGeneratedShare",shares["generated-illustration"],targets.maximumGeneratedShare,false);
+  reportMix("minimumMovingFootageShare",shares["real-footage"],targets.minimumMovingFootageShare,true);
   const maximumCards = Math.floor(total * maxCardShare + 1e-9);
   if (counts["evidence-card"] > maximumCards) violations.push(`plain evidence cards ${counts["evidence-card"]} exceed episode cap ${maximumCards}/${total} (${maxCardShare})`);
   return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, maximumCards, targets, targetProvenance:targets.provenance,
