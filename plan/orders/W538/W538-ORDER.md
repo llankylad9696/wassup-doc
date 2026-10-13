@@ -2,7 +2,13 @@
 
 Kind: complex
 
-START FROM: current HEAD (ship 97 adopted 4e68e70). Read first: plan/orders/W538/ship97_preship.log (the ship 97 preship
+START FROM: current HEAD (ship 97 adopted 4e68e70). HISTORY (do not redo or repeat): W454A (0be962f) built the tracer and
+cross-tree test reuse; W523 (3f8453c) made identity proof fast (575 s -> 17 s) and stress/adopt reuse; W530A (5dc665d) proposed
+skipping trace-missing-test-process when a node --test child exists - the director REJECTED that hunk (handoff UPDATE 290)
+because the runner process's own reads were then unbound. The sound fix (item 5) records the runner's and children's reads;
+never mark a trace complete by ignoring a process. The same tracer feeds P-stage code identity (build/tools/lib/p_engine_rebind.mjs
+identityUnsafeReasons treats tool-cwd-in-root:git as commit-sensitive), so git completeness also helps production reuse; keep
+that consumer's tests passing. Read first: plan/orders/W538/ship97_preship.log (the ship 97 preship
 log: CACHE_TRACE_INCOMPLETE lines, RERUN_REASON lines, HARDENING_TIMINGS_SLOWEST_FIRST), build/tools/lib/test_input_trace.mjs
 (prepare(): the tool-cwd-in-root / tool-root-arg / nested-trace reasons), build/tools/lib/canonical_test_cache_inputs.mjs
 (isTraceableGitQuery, encodeTraceInput, testInputDigest), and the trace evaluation in build/tools/affected_tests.mjs (~lines

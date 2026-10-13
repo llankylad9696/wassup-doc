@@ -2,7 +2,11 @@
 
 Kind: complex
 
-START FROM: current HEAD (ship 97 adopted 4e68e70). Read first: plan/tools/preship_check.sh, build/tools/verify_project_hardening.mjs,
+START FROM: current HEAD (ship 97 adopted 4e68e70). HISTORY (do not redo): W530A (5dc665d, plan/orders/W530A/W530A.report.md)
+already made the AFFECTED phase one longest-first pool (changed tests first, EARLY_PASS/EARLY_FAIL, per-phase timing, cache keeps
+newest PASS per test) and W533 split the slow units/recovery-memo tests; a release-train test split was rejected twice (W533B:
+every part rebuilt the ~240 s fixture). What remains is the second, sequential FULL-suite phase and its separate idle tail.
+Read first: plan/tools/preship_check.sh, build/tools/verify_project_hardening.mjs,
 the selection/scheduler exports of build/tools/affected_tests.mjs, build/tools/lib/hardening_test_catalog.mjs, and the
 ship 97 preship log plan/orders/W538/ship97_preship.log (PRESHIP_PHASE lines: bootstrap 9 s, affected_tests 1047 s for 125
 executed / 208 reused, full_hardening 654 s for 21 executed / 455 reused; the 21 were tests the affected phase did not select).

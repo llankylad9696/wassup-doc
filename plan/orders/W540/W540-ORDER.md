@@ -1,35 +1,49 @@
-# W540 P-stage reuse across runs and engine releases: unchanged stage inputs reuse the passed stage
+# W540 Ship adoption must rebind the run, not re-freeze it: scope P00's frozen identity to what each stage reads
 
 Kind: complex
 
-START FROM: current HEAD (ship 97 adopted 4e68e70). Read first: build/tools/lib/p_stage_runtime.mjs (tryReusePStageReceipt ~line
-311, pReuseComponents ~line 262, recordPStageReuseBoundary), build/tools/lib/p_recovery_resolver.mjs (~line 307, the same
-components), and the channel ledger ../channels/titanic-works/build/runtime/pipeline/EP001/reuse_ledger.jsonl (read only).
+START FROM: current HEAD. HISTORY (read first, do not redo): W454B1 (merged 2026-10-09, design plan/orders/W270/SCHEMATICS/W454B.astra.md
+rows 1, 2, 10 and section B1) built the engine REBIND: an adoption mid-episode keeps the runId and reopens only the first
+affected stage (build/tools/lib/p_engine_rebind.mjs planPEngineRebind/applyPEngineRebind). W454B2 made upstream identity
+content-based; W505 (0048562) added the stage short-circuit in build/tools/lib/p_stage_runtime.mjs tryReusePStageReceipt.
+Those mechanisms are correct; do not replace them.
 
-User rule W538 (2026-10-13, DECISIONS): every passed stage is kept; after a fix or engine change only the stages whose own
-inputs changed re-run, "everything at the stages that passed should be saved and continued from". Today, after ship 97, P00-P03
-all missed: p-stage-short-circuit miss "receipt-owner-changed" (receipt.runId differs from the new run; every engine release
-or restart starts a new run) and p-stage-receipt miss "identity-changed:configReadSet" (configReadSet = every build/config/*
-the stage's inputHashes recorded, so a provider_rate_limits.json / provider_query_profiles.json edit invalidates P00-P03
-although they do not use those files). P00 re-ran 142 s; P01-P03 4-9 s each, and every downstream stage after P04 will hit
-the same rule.
+What actually happened on ship 97 (2026-10-13, director diagnosis): the rebind chose `refreeze`, so two new runs were created
+(runs/run-v1-497a... at 12:05, run-v1-7d3e... at 12:06 in ../channels/titanic-works/build/runtime/pipeline/EP001, read only) and
+P00-P03 all re-ran (short-circuit miss receipt-owner-changed, receipt miss identity-changed:configReadSet). Diffing the run
+configs: c4e9 -> 497a changed only capabilitySnapshotHash + inputHashes["build/gate_manifest.json"]; 497a -> 7d3e changed
+capabilitySnapshotHash, providerContractHashes.contracts, inputHashes build/config/provider_contracts.json,
+build/config/provider_rate_limits.json, build/gate_manifest.json. planPEngineRebind refreezes when "current P00 freeze identity
+differs from the frozen run" or "capability snapshot differs" (p_engine_rebind.mjs ~lines 265-272), and buildP00FreezeIdentity
+(p_stage_runtime.mjs:54) hashes whole files: build/gate_manifest.json is rewritten by EVERY adoption (protected files re-pinned
+with new attribution), and provider configs change with most provider work although P00-P03 never read them. Result: every
+ship re-freezes the episode. The refreeze reason is also logged nowhere (had to be reconstructed by diffing run configs).
+Row 10 of the W454B inventory (stage_retry_store computePStageInputIdentity hashing the whole gate_manifest/EXECUTION_MAP/all
+configs) is the same defect class; check whether it was fixed.
+
+User rule W538 (2026-10-13, DECISIONS): after a fix or engine change everything at the stages that passed is saved and
+continued from; only stages whose own inputs changed re-run.
 
 Do:
-1. Owner check: a receipt from an earlier run of the SAME episode + job is reusable when its full input identity (stage code
-   read set, the inputs it actually read, upstream content identity, route policy for the routes it used) is unchanged.
-   runId is provenance, not identity. Keep every other refusal (artifact hash changed, retry-after-failure, missing).
-   Record the reused receipt's original runId in the new run's ledger/receipt so lineage stays auditable.
-2. configReadSet / currentInputContent: bind only files the stage actually read (its recorded read set), not every config
-   in the tree; verify inputHashes is a true read set per stage (P00-P13) and say where it is recorded. If P00 genuinely
-   hashes all configs into run-config, split it so a stage's identity depends on the run-config sections it consumes.
-3. Downstream cascade: when P00 is reused with byte-identical outputs, P01+ upstream content identity is unchanged, so they
-   reuse too (test it).
-4. Soundness tests: change a file a stage reads -> that stage and its dependents re-run; change an unrelated config ->
-   nothing re-runs; engine code change outside a stage's code read set -> that stage reuses; change inside -> it re-runs.
-5. Keep P04/P13 non-reusable at stage level (P04 reuses inside via checkpointed pages; do not touch that).
-Ownership: build/tools/lib/p_stage_runtime.mjs, build/tools/lib/p_recovery_resolver.mjs, stage read-set recording only where
-step 2 requires, new tests. Do NOT edit the P04 frontier/adapters, the test runner, or preship. No network. Do NOT run a ship
-and do NOT touch the channel checkout.
-Acceptance (run all, report each): node --check; new tests; test_reuse_identity.mjs; test_reuse_ledger.mjs;
-test_p_supervisor.mjs; test_p_recovery_memo*.mjs; test_w358_p00_p03_real.mjs; test_rule_registry.mjs;
-test_architecture_regressions.mjs. Report header lists exact files changed and, per stage P00-P13, what its identity binds.
+1. A difference in the frozen P00 identity is not a refreeze by itself: map each differing component to the first stage that
+   consumes it (provider_contracts / provider_rate_limits / query profiles -> P04; capability snapshot entries -> the stage(s)
+   that use those treatments; gate manifest -> per-stage gate entries) and REBIND with reopen-from that stage, updating the
+   frozen identity in the rebind row. Refreeze only when a component P00 itself consumes changed (channel profile, job
+   inputs, reservation, script/narration inputs, delivery profile, editorial routing policy) or the base is unverifiable.
+2. gate_manifest.json: bind the gate entries' content hashes per stage (the stage's own gate files), never the manifest bytes
+   or its attribution/timestamps. Same for stage_retry_store input identity if row 10 is still open.
+3. Capability snapshot: compare per-treatment entries; changed entries reopen only the stages that use them.
+4. Log every rebind/refreeze decision with its reason and the differing components (a REBIND_DECISION line in the supervisor
+   log + the engine_rebinds.jsonl row), so the next diagnosis is a grep.
+5. Soundness tests (fixtures): gate manifest re-pin with identical gate content -> rebind, nothing reopened; provider config
+   change -> rebind, reopen from P04, P00-P03 reuse (short-circuit hit); channel profile change -> refreeze; script change ->
+   refreeze; capability entry change for a P07 treatment -> reopen from P07.
+Ownership: build/tools/lib/p_engine_rebind.mjs, buildP00FreezeIdentity in build/tools/lib/p_stage_runtime.mjs (only that function
+and its identity comparison helpers), build/tools/lib/p00_context.mjs (assessP00Currency), build/tools/lib/stage_retry_store.mjs
+(only if row 10 is open), new tests. Do NOT edit the P04 frontier/adapters, the test runner, or preship. No network. Do NOT run
+a ship and do NOT write to the channel checkout.
+Acceptance (run all, report each): node --check; new tests; the existing W454B1/W505 tests (find them: test_*rebind*,
+test_w505_stage_short_circuit.mjs); test_reuse_identity.mjs; test_reuse_ledger.mjs; test_p_supervisor.mjs;
+test_p_recovery_memo*.mjs; test_w358_p00_p03_real.mjs; test_rule_registry.mjs; test_architecture_regressions.mjs. Also run
+planPEngineRebind read-only against a COPY of the channel's EP001 run state (copy run c4e9 + its receipts into a temp fixture)
+with the 497a/7d3e config differences and report the decision. Report header lists exact files changed.
