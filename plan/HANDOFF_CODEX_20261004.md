@@ -3439,3 +3439,58 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Next: confirm ship 97 SHIP_EXIT=0 and P04 restarted; watch P04 STAGE_WALLCLOCK_REVIEW and per-provider yield; Commons
   incategory shape returned 0/12 (follow-up); bridge watcher bpy5bsq61 runs to ~14:30 for P07-P09 Opus requests.
 - Quota: weekly 97% at 11:20 (stop at 99%, resets 2026-10-14 08:59 SAST); 5-hour 11%.
+
+## UPDATE 305 (2026-10-13 12:10 SAST) - ACCOUNT HANDOFF: next account resumes Video 1 (EP001) at P04
+### The job
+Deliver Video 1 = EP001 "Hoover Dam + Lake Mead" for channel titanic-works (../channels/titanic-works), running the
+P00-P13 pipeline (production/EXECUTION_MAP.json) end to end under the one-shot mandate (plan/ONE_SHOT_BUILD/MANDATE.md,
+DECISIONS.md wins). The engine is this repo; the channel checkout runs the persistent supervisor (autopilot --watch).
+Engine changes reach the channel only through a ship: `bash plan/tools/ship_release.sh titanic-works EP001`
+(preflight -> preship tests -> engine:release -> stop autopilot -> channel_sync -> adopt-release -> autopilot restart). If a
+stage is live the ship queues the adoption for the next stage boundary (pending_adoption).
+### Where we are (12:10)
+- Ship 97 OK (SHIP_EXIT=0, adopted 4e68e70 at 11:58). Everything below is live in the channel.
+- Autopilot restarted (pid 24376). After the engine change it re-validates P00-P03 (P00/P01 done, P02 running at 12:06),
+  then P04 starts with all fixes. P00-P03 outputs are unchanged; only their checks re-run.
+- P04 (media discovery) has NOT completed yet. Prior P04 checkpoints are kept; pages whose provider/query identity is
+  unchanged are reused; providers whose queries changed fetch fresh.
+### What changed today (all shipped by 97)
+- W535 per-provider query profiles (user decision, DECISIONS row W535, memory feedback_per_provider_query_profiles): no
+  global provider query rule. build/config/provider_query_profiles.json is chosen from live probes with 12 real EP001 beats
+  (plan/tools/provider_query_probe.mjs -> plan/tools/provider_query_profile_select.mjs; evidence in plan/orders/W535 and
+  W536/probe_native.json). Date filters off everywhere (they emptied searches). Re-probe + re-select when a provider
+  under-yields; never change a shared rule.
+- W536 native shapes + page traversal (Sol lane; docs saved in plan/orders/W536/docs, audit in PROBE_MATRIX.md); short
+  keyword variants (Europeana 1/12 -> 11/12 beats on-subject, IA 10/12). P04 admission accepts a short-keyword query only
+  when it is the opening words of the requirement's own entity/place.
+- NARA adapter fixed (filters were inside q -> 0 results for every past P04 search; now 12/12). DPLA + Pexels qualified
+  (live receipts). DPLA partner bot-challenge no longer fails whole pages. LOC stays blocked: www.loc.gov Cloudflare
+  challenge from this IP (never bypass); DPLA/Commons surface LOC items, tile.loc.gov media reachable.
+- W537 proactive pacing: each media provider paced to its documented limits (provider_rate_limits.json mediaProviderLimits,
+  doc URL per row) with durable buckets; capped provider waits for exact refill while others run; Retry-After wins;
+  per-provider concurrency raised where docs allow (registry maxConcurrentRequests still wins).
+- Adoption fixes: AUTO engine-owned gate files re-pinned (e4bb720); boundary sync exempts the calling supervisor's own job
+  lease (8d31cf8).
+### Next steps for the new account (in order)
+1. Watch P04: `tail ../channels/titanic-works/build/runtime/autopilot_watch.stdout.log`; read its STAGE_WALLCLOCK_REVIEW line
+   when it ends (rule W528: act on speed items). Check per-provider yield (NARA, IA, Europeana, DPLA should now contribute).
+   If P04 fails: read the error, fix only that thing, focused test, ship (rule: fix only the failed part, reuse the rest).
+2. Continue P05-P13. P07-P09 are Opus creative/editorial: production files requests in the channel mailbox
+   build/runtime/claude_bridge when the CLI Claude account is limited. Run `node plan/tools/claude_bridge.mjs watch` (bg);
+   for each pending request spawn a `bridge-author` subagent (Opus), then `node plan/tools/claude_bridge.mjs submit-answers`.
+   Creative work stays Opus (DECISIONS); Sol only for non-creative build work.
+3. Speed items still open: (a) P00/P02 reuse after an engine change is poor (P_REUSE P02 hit=10 miss=62; P00 10/56) -
+   reuse identity is probably bound too broadly to the engine tree; (b) preship: test_engine_release_train ~230 s on a quiet
+   machine is the floor; test_gemini_admission (395 s) and test_episode_intake (441 s) hit hardening timeouts in ship 97;
+   (c) never run probes or lane test suites during a preship (ships 94/95 took 42/46 min from CPU contention vs 18 min
+   preship quiet); (d) Commons `incategory` shape returned 0/12 (probably needs underscores / deepcat) - fix + re-probe.
+4. Quota rule: get_usage at checkpoints; stop at 98% (5-hour) / 99% (weekly); commit + numbered UPDATE before any switch.
+### Running background work
+- Channel autopilot (supervisor) - normal, leave it running.
+- Bridge watcher in this session (bpy5bsq61) ends with this session; the new account must start its own (step 2).
+- No Sol lanes running. Lane worktrees .worktrees/W536 and .worktrees/W537 are integrated (safe to retire).
+### User rules active today (DECISIONS.md + memory)
+W528 stage wall-clock review after every P stage; W530 ship fastest wall clock, reuse passed work, rerun only
+new/changed/failed; W531 Claude calls route to the local desktop account (bridge), continue after 5-hour reset;
+W535 per-provider querying from each provider's docs + probes, never miss candidates; fix providers, never remove them;
+no unnecessary waits, stay within rate limits.
