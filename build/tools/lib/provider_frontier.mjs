@@ -1141,6 +1141,16 @@ function candidateRows(frontier) {
 }
 
 function providerConcurrentLimit(root, providerId) {
+  // A registry row's documented maxConcurrentRequests (with its docs URL, W529) wins; otherwise the W537 per-provider policy.
+  let row = null;
+  try { row = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_registry.json"), "utf8")).providers?.find?.(item => item.id === providerId) || null; }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (row?.maxConcurrentRequests !== undefined) {
+    const value = row.maxConcurrentRequests;
+    if (!Number.isSafeInteger(value) || value < 1 || value > 16 || typeof row.concurrencyDocsUrl !== "string" || !/^https:\/\//.test(row.concurrencyDocsUrl))
+      throw new TypeError(`provider ${providerId} has an invalid documented concurrency limit`);
+    return value;
+  }
   try { return mediaSearchProviderConcurrency(mediaSearchConcurrencyPolicy(root), providerId); }
   catch (error) { if (/unreadable/.test(error.message) && !fs.existsSync(path.join(root, "build/config/provider_rate_limits.json"))) return 1; throw error; }
 }
