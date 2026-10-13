@@ -1,0 +1,642 @@
+ 
+ OAuth/For Developers - MediaWiki 
+ Jump to content 
+ Main menu 
+Main menu 
+ move to sidebar 
+ hide 
+ Navigation
+ Main page 
+ Get MediaWiki 
+ Get extensions 
+ Tech blog 
+ Contribute 
+ Support
+ User help 
+ FAQ 
+ Technical manual 
+ Support desk 
+ Communication 
+ Development
+ Developer portal 
+ Code statistics 
+ mediawiki.org
+ Community portal 
+ Recent changes 
+ Translate content 
+ Special pages 
+ Random page 
+ Village pump 
+ Sandbox 
+ In other languages
+ Add links 
+ Search 
+ Search 
+ English 
+ Appearance 
+ Donate 
+ Create account 
+ Log in 
+ Personal tools 
+ Donate 
+ Create account 
+ Log in 
+Contents 
+ move to sidebar 
+ hide 
+Beginning 
+ 1 
+ OAuth in a nutshell 
+ 2 
+ Registration 
+ 3 
+ OAuth 1.0a 
+ Toggle OAuth 1.0a subsection 
+ 3.1 
+ Authorisation 
+ 3.2 
+ Making requests on the user's behalf 
+ 3.3 
+ Identifying the user 
+ 3.4 
+ Signing requests 
+ 4 
+ OAuth 2.0 
+ Toggle OAuth 2.0 subsection 
+ 4.1 
+ Authorisation 
+ 4.2 
+ Making requests on the user's behalf 
+ 4.3 
+ Identifying the user 
+ 5 
+ Setting up a development environment 
+ 6 
+ Security benefits and trade-offs 
+ 7 
+ Libraries 
+ Toggle Libraries subsection 
+ 7.1 
+ PHP 
+ 7.2 
+ Python 
+ 7.3 
+ Ruby 
+ 7.4 
+ Rust 
+ 7.5 
+ Node.js 
+ 7.6 
+ Go 
+ 7.7 
+ Java 
+ 8 
+ Example code 
+ Toggle Example code subsection 
+ 8.1 
+ PHP client without using any libraries 
+ 8.2 
+ PHP command-line client with RSA keys, using oauthclient-php 
+ 8.3 
+ Python command-line client using mwoauth 
+ 8.4 
+ Python Toolforge tutorial using mwoauth 
+ 8.5 
+ Go command-line client using mrjones/auth (OAuth 1.0) 
+ 8.6 
+ JavaScript applications using OAuth 2 
+ 8.7 
+ Full applications using OAuth 
+ 9 
+ Notes 
+ Toggle the table of contents 
+ OAuth/For Developers 
+ Page 
+ Discussion 
+ English 
+ Read 
+ View source 
+ View history 
+ Tools 
+Tools 
+ move to sidebar 
+ hide 
+ Actions
+ Read 
+ View source 
+ View history 
+ General
+ What links here 
+ Related changes 
+ Upload file 
+ Permanent link 
+ Page information 
+ Cite this page 
+ Get shortened URL 
+ Print/export
+ Create a book 
+ Download as PDF 
+ Printable version 
+ In other projects
+Appearance 
+ move to sidebar 
+ hide 
+From mediawiki.org 
+< OAuth 
+ Translate this page 
+Languages: 
+ Deutsch 
+ English 
+ Esperanto 
+ Türkçe 
+ français 
+ oʻzbekcha / ўзбекча 
+ polski 
+ čeština 
+ русский 
+ 中文 
+ 日本語 
+ 閩南語 / Bân-lâm-gí 
+ 한국어 
+This page explains how to develop applications that can integrate with a wiki running Extension:OAuth (an extension which turns MediaWiki into an OAuth server) to securely request permission to act on the user's behalf.
+If you are developing a bot or similar application that always uses the same account, you might prefer the simpler owner-only consumers . 
+ OAuth in a nutshell 
+OAuth allows an application to request permission from a user to act through that user's wiki account, without knowing the user's password, and without being able to do everything the user could (e.g. the app might be able to edit articles but not delete them, so even users with extended permissions can safely use OAuth-enabled tools).
+This happens via the OAuth 2.0 or OAuth 1.0a protocol, and consists of three stages:
+The developer must register the application (often called "consumer" in the OAuth terminology) on the wiki, possibly go through some sort of review process, and will receive some credentials. 
+When a user wants to use it, the application must initiate an authorisation process. This will involve sending the user to a special page on the wiki, which will display an authorisation dialog. If the user accepts, the application will receive another set of credentials (which are specific to that user, and can be revoked by the user at any time). 
+When the application actually needs to make an action (API request) on the user's behalf, it can combine the credentials received in steps 1 and 2 to sign the request. 
+OAuth is a widely used open standard (you can see it on sites like Google or Facebook or GitHub, e.g. when using accounts at those sites to log in elsewhere).
+OAuth should not be confused with:
+ OATH (a second-factor authentication protocol family, commonly known as "type the six numbers you see on your mobile app", now enabled on Wikimedia sites) 
+ OpenID Connect (an authentication protocol based on OAuth 2.0, which the OAuth MediaWiki extension partially supports). 
+ Registration 
+The registration is basically the same for OAuth 1.0a and OAuth 2, with the difference being only the presence of a few form fields. The remaining parts differ significantly depending on the OAuth version.
+Generally, OAuth 2 is recommended if available in your environment.
+To register a new OAuth application, submit the form at Special:OAuthConsumerRegistration/propose .
+Try to give sufficient information about the application for admins and users to decide whether it can be trusted.
+URLs to places with more information (such as the application itself, the source code or on-wiki documentation) can be useful.
+For OAuth applications to be used on Wikimedia projects, see app guidelines .
+Besides the descriptive ones, the fields have the following meaning:
+ This consumer is for use only by ‎< user > : whether you use owner-only consumers (which do not need to be reviewed or authorised but are only usable by yourself). 
+ callback URL (irrelevant to owner-only consumers): the URL where the user returns after authorisation is checked against this. (This is an extra layer of security against an attacker trying to steal credentials during authorisation.) If the use as prefix option is enabled, the URL must start with this (the check is dumb so make sure to add at least a / after the domain name), otherwise it must be an exact match. If you are developing/testing your local machine, specify Localhost in this field (e.g. http://localhost:8080/ ). 
+ Applicable project (for wiki farms only): project(s) on which to use your application. You can limit the application to a single wiki or have it work everywhere. 
+ Types of grants / Applicable grants : the permissions needed by your application (be conservative). The actual permissions will be an intersection of this and what permissions the user has. Currently, the user must authorise grouped permissions, not individual ones ( T59505 ).‎ OAuth applications to be used on public Wikimedia projects that only require identification (with or without email and real name) will be automatically approved.‎ 
+ Allowed IP ranges : an optional specification of the IP ranges that you use, where OAuth requests not matching this will be rejected. This is an extra layer of security against an attacker stealing your application's credentials and trying to impersonate it. This is one of the few settings that you'll be able to change later. 
+ Public RSA key (OAuth 1.0a only): public key used by your application for signing requests. You can just leave this empty (most applications do) to use a slightly simpler shared-secret mechanism instead. This is one of the few settings that you'll be able to change later. After registration, you'll receive the credentials needed to use OAuth. You will be able to use it immediately with your own user account (this is meant for testing); others will only be able to use it once it is approved by an administrator. 
+The list of applications (approved or otherwise) is public and can be browsed at Special:OAuthListConsumers .
+ OAuth 1.0a 
+For a slightly larger nutshell on OAuth 1.0a, see these slides .
+ Authorisation 
+ Authorisation dialog shown to users 
+When registering the application, you receive two pieces of credentials: the application token (a public ID for the application) and the application secret (sort of like a password).
+To be able to identify a user or make API requests in their name, you need to get another set of credentials (these ones specific to that user): the access token and access secret. [ 1 ] 
+To get them, you need to go through the authorisation process, which consists of three steps: [ 2 ] 
+Get a request token from the wiki by sending a GET request to Special:OAuth/initiate , signed with the application key and secret, with the callback URL (where the user will be sent after a successful authorisation) passed as the oauth_callback query parameter (if you have set a constant URL at registration, the value of the parameter must be oob ). [ 3 ] If you are successful, the response will be a JSON object with token and key fields—the request token and request secret. (If not, it will have an error field.) 
+Ask the user to authorise the application by sending them to Special:OAuth/authorize , with the application token and request token passed as query parameters ( oauth_consumer_key and oauth_token , respectively). The user will see an authorisation dialog with some basic information about the application and the list of grants, and can decide to authorise or cancel. 
+If the user did choose to authorise, they will be redirected to the callback URL you have given (at registration, or as a URL parameter in step 1). A query parameter called oauth_verifier will contain the verification code that you can use to exchange the request token and secret for the access token and secret. To do this, send a request to Special:OAuth/token [ 3 ] which includes the oauth_verifier parameter you just received and is signed with the application token and secret and the request token and secret. The response will contain the access token/secret (in the same format as the request token/secret in step 1). 
+The access token and secret is what you'll need to sign API requests.
+The request token and secret is not useful anymore and can be discarded.
+The access token will remain valid indefinitely, unless the user revokes it.
+(If you prefer not to store it, you can just repeat the authorisation process at any time though.)
+Applications which only need minimal privileges (have been registered as User identity verification only ) can use /authenticate instead of /authorize in step 2.
+This works the same way, but the user will only see the authorisation dialog if they have not authorised this application before; otherwise the authorisation will silently succeed.
+Chances are whatever language/framework you are using will have a library to support this procedure, so you don't have to implement it manually—each step will be a single function call.
+See below for examples.
+ Making requests on the user's behalf 
+To take advantage of the authorisation, requests have to be signed with the application token/secret and access token/secret.
+When that's successfully done, the wiki will treat the request as if it was made by the authorising user.
+Only API requests can be made via OAuth, with one exception (see next section).
+Certain API modules which would not make sense with OAuth (such as login/logout) or would allow privilege escalation (such as the centralauthtoken API) are disabled.
+Applications registered as User identity verification only cannot use the API at all.
+To avoid strict rate limits being imposed by the API gateway or CDN layer, clients that use OAuth 1 to act on behalf of users should implement support for returning cookies to the server , with separate cookie jars for each user. 
+ Identifying the user 
+The OAuth extension includes a custom protocol (similar to OpenID Connect) for authenticating the user.
+To use this, send a signed OAuth request to Special:OAuth/identify : [ 3 ] 
+the response will be a JWT (JSON Web Token – a signed JSON object) signed with the client secret using HS256. It will contain the name of the user, their central ID (under the key sub ) and various other information (such as their user groups and whether they are blocked; also the email address if the application was registered with the right grant type).
+This is more secure than using the API (e.g. the userinfo module) for authentication, which could be subject to man-in-the-middle attacks ; always use this if you need to identify a user!
+Also, make sure you properly validate the JWT (there are many libraries which can help with that).
+You should check each of the following: the issuer ( iss ) matches the domain name of the wiki, the audience ( aud ) matches your application key, the issued-at time ( iat ) is in the past and reasonably close to current time, the expiration time ( exp ) is in the future, the nonce ( nonce ) matches the one you sent in the request.
+ Signing requests 
+Steps 1 and 3 of the authorisation process require signing the request; API requests and Special:OAuth/identify must likewise be signed.
+The signing process is detailed in section 9 of the OAuth spec , but it is cumbersome to implement by hand and many libraries are available.
+You can find code samples and an overview of how to do it by hand in the owner-only consumer documentation.
+(That is for signing with the consumer token/secret and access token/secret.
+Modify as appropriate to sign with the consumer token/secret and request token/secret (authorisation step 3) or consumer token/secret only (authorisation step 1).)
+ OAuth 2.0 
+ Authorisation 
+When registering the application, you receive two pieces of credentials: the client application key (a public ID for the application, also called the client ID or consumer key) and the client application secret (a confidential password).
+To be able to identify a user or make API requests in their name, you need to get another credential (this one specific to that user): the access token.
+To get it, you need to go through the the OAuth 2 Authorization Code flow , which consists of two steps: [ 4 ] 
+Ask the user to authorise the application by sending them to oauth2/authorize under the wiki's REST endpoint (usually rest.php ), with response_type=code and the consumer key (also called the client application key) as the client_id , possibly a state if you want, and optionally the redirect_uri (if yes, it must be the same as in your application request). If your consumer is non-confidential, you'll also need to include a PKCE code challenge ( code_challenge and code_challenge_method=S256 ). [ 5 ] The user will see an authorisation dialog with some basic information about the application and the list of grants, and can decide to authorise or cancel. 
+If the user did choose to authorise, they will be redirected to the callback URL you have given (at registration, or as a URL parameter in step 1). A query parameter called code will contain the authorisation code that you can use to fetch the access token. To do this, send a POST request to oauth2/access_token under the wiki's REST endpoint (usually rest.php ), including grant_type=authorization_code , the code parameter you just received, your client authentication (typically as client_id and, for confidential clients, client_secret ), the redirect_uri if and only if you specified it in the previous step (must be the same value for both), and if non-confidential the PKCE code_verifier and code_challenge_method . The response will contain the access token and a refresh token. 
+The access token is what you'll need to send future API requests.
+The refresh token can be used to fetch a new access token if the original access token expires.
+If you prefer not to store either token, you can just repeat the authorisation process at any time.
+(Before MediaWiki 1.46, non-confidential clients could only use refresh tokens using their client secret keys, not using their client IDs only, see T323855 .)
+Chances are whatever language/framework you are using will have a library to support this procedure so you don't have to implement it manually - each step will be a single function call.
+See below for examples.
+ Making requests on the user's behalf 
+To take advantage of the authorisation, requests have to include the access token.
+When that's successfully done, the wiki will treat the request as if it was made by the authorising user.
+Only API requests can be made via OAuth 2.
+Certain API modules which would not make sense with OAuth (such as login/logout) or would allow privilege escalation (such as the centralauthtoken API) are disabled.
+If the access token is used to fetch a CSRF token or other tokens, the access token must still be passed (as a header) with requests that use those tokens.
+Applications which need minimal privileges (have been registered as User identity verification only ) cannot use the API at all.
+API requests including rest.php/oauth2/resource/profile must be authenticated with an HTTP Authorization header containing the access token, like:
+Authorization: Bearer abcde....6789
+ Identifying the user 
+The OAuth extension includes a somewhat incomplete implementation of OpenID Connect for authenticating the user. [ 6 ] 
+To use this, send an authenticated OAuth GET request to the oauth2/resource/profile API (MediaWiki's implementation of what the OIDC spec calls the UserInfo endpoint) under the wiki's REST endpoint (usually rest.php ); the response will include the name of the user and various other information.
+Note that the GET request must use the HTTP Authorization header, not a query string token.
+ sub (central user ID) 
+ username 
+ editcount 
+ confirmed_email 
+ blocked 
+ registered 
+ groups 
+ rights 
+ realname (only if user granted permission) 
+ email (only if user granted permission) 
+ Setting up a development environment 
+You can register an OAuth application on beta meta and test your code against that.
+If you want to improve the extension itself, or debug protocol issues in detail, OAuth is available in the MediaWiki-Vagrant development environment.
+Add the oauth role, and your local wiki will be able to authorise OAuth apps.
+ $ vagrant roles enable oauth
+ $ vagrant provision
+Once the code is nearly ready, you can register an OAuth application on the real wiki.
+You will be able to test it with the same user account used for registering, even before it gets reviewed by admins.
+If you are creating an application for Wikimedia projects, consider hosting it at Wikimedia Toolforge , a free tool forge and hosting platform for Wikimedia-related services.
+ Security benefits and trade-offs 
+Unlike password-based authentication, the OAuth 1.0 protocol prevents any man-in-the-middle attack even if the wiki does not require HTTPS: all interactions between MediaWiki and the application are signed with either a shared secret (using HMAC-SHA1), or a public key (RSA). HTTPS is still required for certain steps though (for obtaining the shared secret in the second step of authorisation when not using RSA, and during app registration). OAuth 2.0 does not involve signing and relies on HTTPS for security. 
+Actions via OAuth happen under the user's name but will be tagged with the application's name as well so rogue applications can be identified. Wiki admins can revoke the application's permissions (and thus bar it from any further action) if needed. 
+The user can revoke the permission of the application to use that specific user account if they don't like how it works or don't trust it anymore. Unlike a password change, this is not disruptive for the user. 
+Sufficiently flexible applications might allow users to circumvent IP blocks (since MediaWiki will see the IP of the application server, not that of the user). This can be handled the same way proxies are, by trusting XFF headers set by the application (see T159889 for some limitations). 
+The application secret must be kept secret. Submitting it to source control or putting it into user-accessible code (such as mobile app or desktop application; even if it is obfuscated) undermines the security model and will result in admins forcefully disabling the application. Exceptions are made for example applications demoing OAuth usage, if they are explicitly labeled as such and request limited rights. 
+ Libraries 
+ PHP 
+ oauthclient-php – OAuth 1.0a client library maintained by Wikimedia 
+ OAuth – PECL client library 
+ firebase/php-jwt – a popular JWT library 
+ laravel-socialite-mediawiki – MediaWiki driver for Laravel 's Socialite library. 
+ Python 
+ flask-mwoauth – a Flask blueprint to run OAuth against MediaWiki's Extension:OAuth (See tutorial: My first Flask OAuth tool ) 
+ MediaWiki-OAuth (mwoauth) – OAuth 1.0a on top of requests-oauthlib 
+ python-social-auth – auth framework that includes a MediaWiki backend (Example tutorial: My first Django OAuth tool ) 
+ authlib – auth framework to interact with Wikimedia OAuth 2.0 API (Full minimal Django OAuth 2.0 example ) 
+ pyjwt – a JWT library 
+ Ruby 
+ omniauth-mediawiki – a MediaWiki strategy for OmniAuth (also available as a gem ) 
+ Rust 
+ MediaWiki crate implements both OAuth1 and OAuth2 login mechanisms. 
+ oauth2 crate 
+ Node.js 
+ passport-mediawiki-oauth – MediaWiki strategy for the Passport auth framework (which can be used effortlessly as a middleware with Express JS and similar frameworks) 
+ oauth-fetch-json – library for signing OAuth requests 
+ m3api-oauth2 – an extension package for m3api , making it easy to make requests authenticated via OAuth 2.0 
+ Go 
+ mrjones/oauth (OAuth 1.0) 
+ golang.org/x/oauth2 (OAuth 2.0, example ) 
+ Java 
+ ScribeJava since version 5.5.0 ( pull request ) 
+ Example code 
+ PHP client without using any libraries 
+ OAuth Hello World – easy to understand demo application written in PHP without any libraries.
+ PHP command-line client with RSA keys, using oauthclient-php 
+PHP application using classes from the OAuth extension codebase.
+ TODO: convert this to actually use oauthclient-php! Probably just a bunch of use declarations. 
+Before Starting:
+ $ openssl genrsa -out appkey.pem 4096 
+ $ openssl rsa -in appkey.pem -pubout > appkey.pub
+ PHP source code 
+ <?php 
+ if ( PHP_SAPI !== 'cli' ) { 
+ die ( "CLI-only test script \n " ); 
+ } 
+ /** 
+ * A basic client for overall testing 
+ */ 
+ function wfDebugLog ( $method , $msg ) { 
+ //echo "[$method] $msg\n"; 
+ } 
+ require 'OAuth.php' ; 
+ require 'MWOAuthSignatureMethod.php' ; 
+ $consumerKey = '' ; 
+ #$consumerSecret = ''; // We don't need this, since we're using RSA, except to validate the /identify call 
+ $privateKey = file_get_contents ( 'appkey.pem' ); 
+ $baseurl = 'http://<wiki>/wiki/Special:OAuth' ; 
+ $endpoint_req = $baseurl . '/initiate?format=json&oauth_callback=oob' ; // format=json makes php a little easier 
+ $endpoint_acc = $baseurl . '/token?format=json' ; 
+ $endpoint_id = $baseurl . '/identify' ; 
+ $c = new OAuthConsumer ( $consumerKey , $privateKey ); 
+ // Make sure we sign title and format 
+ $parsed = parse_url ( $endpoint_req ); 
+ $extraSignedParams = array (); 
+ parse_str ( $parsed [ 'query' ], $extraSignedParams ); 
+ $extraSignedParams [ 'title' ] = 'Special:OAuth/initiate' ; 
+ $init_req = OAuthRequest :: from_consumer_and_token ( 
+ $c , // OAuthConsumer for your app 
+ NULL , // User token, NULL for calls to initiate 
+ "GET" , // http method 
+ $endpoint_req , // endpoint url (this is signed) 
+ $extraSignedParams // extra parameters we want to sign (must include title) 
+ ); 
+ $rsa_method = new MWOAuthSignatureMethod_RSA_SHA1 ( new OAuthDataStore (), $privateKey ); 
+ $init_req -> sign_request ( 
+ $rsa_method , // OAuthSignatureMethod 
+ $c , // OAuthConsumer for your app 
+ NULL // User token, NULL for calls to initiate 
+ ); 
+ echo "Getting request token with: $init_req \n " ; 
+ $ch = curl_init (); 
+ curl_setopt ( $ch , CURLOPT_URL , ( string ) $init_req ); // Pass OAuth in GET params 
+ curl_setopt ( $ch , CURLOPT_HTTPGET , true ); 
+ curl_setopt ( $ch , CURLOPT_HEADER , false ); 
+ curl_setopt ( $ch , CURLOPT_RETURNTRANSFER , 1 ); 
+ $data = curl_exec ( $ch ); 
+ if ( ! $data ) { 
+ 'Curl error: ' . curl_error ( $ch ); 
+ } 
+ echo "Returned: $data \n\n " ; 
+ $requestToken = json_decode ( $data ); 
+ print "Visit $baseurl /authorize?oauth_token= { $requestToken -> key } &oauth_consumer_key= $consumerKey \n " ; 
+ // ACCESS TOKEN 
+ print "Enter the verification code: \n " ; 
+ $fh = fopen ( "php://stdin" , "r" ); 
+ $line = fgets ( $fh ); 
+ $rc = new OAuthToken ( $requestToken -> key , $requestToken -> secret ); 
+ $parsed = parse_url ( $endpoint_acc ); 
+ parse_str ( $parsed [ 'query' ], $params ); 
+ $params [ 'oauth_verifier' ] = trim ( $line ); 
+ $params [ 'title' ] = 'Special:OAuth/token' ; 
+ $acc_req = OAuthRequest :: from_consumer_and_token ( 
+ $c , 
+ $rc , 
+ "GET" , 
+ $endpoint_acc , 
+ $params 
+ ); 
+ $acc_req -> sign_request ( $rsa_method , $c , $rc ); 
+ echo "Calling: $acc_req \n " ; 
+ unset ( $ch ); 
+ $ch = curl_init (); 
+ curl_setopt ( $ch , CURLOPT_URL , $endpoint_acc ); 
+ curl_setopt ( $ch , CURLOPT_HEADER , 0 ); 
+ curl_setopt ( $ch , CURLOPT_RETURNTRANSFER , 1 ); 
+ curl_setopt ( $ch , CURLOPT_HTTPHEADER , array ( $acc_req -> to_header () ) ); // Set the Authorization Header 
+ $data = curl_exec ( $ch ); 
+ if ( ! $data ) { 
+ 'Curl error: ' . curl_error ( $ch ); 
+ } 
+ echo "Returned: $data \n\n " ; 
+ $acc = json_decode ( $data ); 
+ $accessToken = new OAuthToken ( $acc -> key , $acc -> secret ); 
+ /** 
+ * Insecurely call the api for information about the user. 
+ * A MITM can forge a response from the server, so don't rely on this for identity! 
+ */ 
+ $apiurl = 'http://<wiki>/w/api.php' ; 
+ $apiParams = array ( 
+ 'action' => 'query' , 
+ 'meta' => 'userinfo' , 
+ 'uiprop' => 'rights' , 
+ 'format' => 'json' , 
+ ); 
+ $api_req = OAuthRequest :: from_consumer_and_token ( 
+ $c , // Consumer 
+ $accessToken , // User Access Token 
+ "GET" , // HTTP Method 
+ $apiurl , // Endpoint url 
+ $apiParams // Extra signed parameters 
+ ); 
+ $api_req -> sign_request ( $rsa_method , $c , $accessToken ); 
+ $ch = curl_init (); 
+ curl_setopt ( $ch , CURLOPT_URL , $apiurl . "?" . http_build_query ( $apiParams ) ); 
+ curl_setopt ( $ch , CURLOPT_HEADER , 0 ); 
+ curl_setopt ( $ch , CURLOPT_RETURNTRANSFER , 1 ); 
+ curl_setopt ( $ch , CURLOPT_HTTPHEADER , array ( $api_req -> to_header () ) ); // Authorization header required for api 
+ $data = curl_exec ( $ch ); 
+ if ( ! $data ) { 
+ 'Curl error: ' . curl_error ( $ch ); 
+ } 
+ echo "Returned: $data \n\n " ; 
+ /** 
+ * Securely get the identity of the user 
+ */ 
+ $consumerSecret = '' ; 
+ $extraSignedParams = array ( 
+ 'title' => 'Special:OAuth/identify' 
+ ); 
+ $req = OAuthRequest :: from_consumer_and_token ( 
+ $c , 
+ $accessToken , 
+ "GET" , 
+ $endpoint_id , 
+ $extraSignedParams 
+ ); 
+ $req -> sign_request ( $rsa_method , $c , $accessToken ); 
+ echo "Calling: ' $endpoint_id ' \n Header: { $req -> to_header () } \n\n " ; 
+ $ch = curl_init (); 
+ curl_setopt ( $ch , CURLOPT_URL , $endpoint_id ); 
+ curl_setopt ( $ch , CURLOPT_HEADER , 0 ); 
+ curl_setopt ( $ch , CURLOPT_RETURNTRANSFER , 1 ); 
+ curl_setopt ( $ch , CURLOPT_HTTPHEADER , array ( $req -> to_header () ) ); 
+ $data = curl_exec ( $ch ); 
+ if ( ! $data ) { 
+ 'Curl error: ' . curl_error ( $ch ); 
+ } 
+ $identity = JWT :: decode ( $data , $consumerSecret ); 
+ // Validate the JWT 
+ if ( ! validateJWT ( $identity , $consumerKey , $req -> get_parameter ( 'oauth_nonce' ) ) ) { 
+ print "The JWT did not validate" ; 
+ } else { 
+ print "We got a valid JWT, describing the user as: \n " ; 
+ print " * Username: { $identity -> username } \n " ; 
+ print " * User's current groups: " . implode ( ',' , $identity -> groups ) . " \n " ; 
+ print " * User's current rights: " . implode ( ',' , $identity -> rights ) . " \n " ; 
+ } 
+ /** 
+ * Validate a JWT, to ensure this isn't a reply, spoof, etc. 
+ * @param $identity the decoded JWT 
+ * @param $consumerKey your App's Key 
+ * @param $nonce the nonce sent with your request, which should be returned 
+ */ 
+ function validateJWT ( $identity , $consumerKey , $nonce ) { 
+ $expectedConnonicalServer = 'http://<wiki>' ; 
+ // Verify the issuer is who we expect (server sends $wgCanonicalServer) 
+ if ( $identity -> iss !== $expectedConnonicalServer ) { 
+ print "Invalid Issuer" ; 
+ return false ; 
+ } 
+ // Verify we are the intended audience 
+ if ( $identity -> aud !== $consumerKey ) { 
+ print "Invalid Audience" ; 
+ return false ; 
+ } 
+ // Verify we are within the time limits of the token. 
+ // Issued at (iat) should be in the past, 
+ // Expiration (exp) should be in the future. 
+ $now = time (); 
+ if ( $identity -> iat > $now || $identity -> exp < $now ) { 
+ print "Invalid Time" ; 
+ return false ; 
+ } 
+ // Verify we haven't seen this nonce before, which would indicate a replay attack 
+ if ( $identity -> nonce !== $nonce ) { 
+ print "Invalid Nonce" ; 
+ return false ; 
+ } 
+ return true ; 
+ } 
+ Python command-line client using mwoauth 
+ Python source code 
+ from mwoauth import ConsumerToken , Handshaker 
+ import requests 
+ from requests_oauthlib import OAuth1 
+ from six.moves import input # For compatibility between python 2 and 3 
+ # Consruct a "consumer" from the key/secret provided by MediaWiki 
+ import config # You'll need to provide this 
+ # Create a file called config.py somewhere where it will be found by python, e.g. in the same directory as this script, with the following content (not including the # characters!) 
+ # consumer_key = "the consumer token you got when you registered your applicaton" 
+ # consumer_secret = "the secret token you got when you registered your application" 
+ # For example: 
+ # consumer_key = "20bc67da5081a30c736340c493f60d14" 
+ # consumer_secret = "af4313371bb2fb38e81fe7d300080085f52849f9" 
+ consumer_token = ConsumerToken ( config . consumer_key , config . consumer_secret ) 
+ # Construct handshaker with wiki URI and consumer 
+ handshaker = Handshaker ( "https://en.wikipedia.org/w/index.php" , 
+ consumer_token ) 
+ # Step 1: Initialise -- ask MediaWiki for a temporary key/secret for user 
+ redirect , request_token = handshaker . initiate () 
+ # Step 2: Authorise -- send user to MediaWiki to confirm authorisation 
+ print ( "Point your browser to: %s " % redirect ) # 
+ response_qs = input ( "Response query string: " ) 
+ # Step 3: Complete -- obtain authorised key/secret for "resource owner" 
+ access_token = handshaker . complete ( request_token , response_qs ) 
+ # Construct an auth object with the consumer and access tokens 
+ auth1 = OAuth1 ( consumer_token . key , 
+ client_secret = consumer_token . secret , 
+ resource_owner_key = access_token . key , 
+ resource_owner_secret = access_token . secret ) 
+ # Now, accessing the API on behalf of a user 
+ print ( "Reading top 10 watchlist items" ) 
+ response = requests . get ( 
+ "https://en.wikipedia.org/w/api.php" , 
+ params = { 
+ 'action' : "query" , 
+ 'list' : "watchlist" , 
+ 'wllimit' : 10 , 
+ 'wlprop' : "title|comment" , 
+ 'format' : "json" 
+ }, 
+ auth = auth1 
+ ) 
+ for item in response . json ()[ 'query' ][ 'watchlist' ]: 
+ print ( " {title} \t {comment} " . format ( ** item )) 
+ Python Toolforge tutorial using mwoauth 
+See:
+ wikitech:Help:Toolforge/My first Flask OAuth tool 
+ Go command-line client using mrjones/auth (OAuth 1.0) 
+Before you begin:
+ $ go get github.com/mrjones/oauth
+ Go source code 
+ package main 
+ import ( 
+ "fmt" 
+ "os" 
+ "github.com/mrjones/oauth" 
+ "io/ioutil" 
+ "strconv" 
+ ) 
+ func main () { 
+ var consumerKey string = "" 
+ var consumerSecret string = "" 
+ if len ( consumerKey ) == 0 || len ( consumerSecret ) == 0 { 
+ os . Exit ( 1 ) 
+ } 
+ c := oauth . NewConsumer ( 
+ consumerKey , 
+ consumerSecret , 
+ oauth . ServiceProvider { 
+ RequestTokenUrl : "http://<wiki>/wiki/index.php/Special:OAuth/initiate" , 
+ AuthorizeTokenUrl : "http://<wiki>/wiki/index.php/Special:OAuth/authorize" , 
+ AccessTokenUrl : "http://<wiki>/wiki/index.php/Special:OAuth/token" , 
+ }) 
+ c . Debug ( true ) 
+ c . AdditionalParams = map [ string ] string { 
+ "title" : "Special:OAuth/initiate" , 
+ } 
+ c . AdditionalAuthorizationUrlParams = map [ string ] string { 
+ "oauth_consumer_key" : consumerKey , 
+ } 
+ requestToken , url , err := c . GetRequestTokenAndUrl ( "oob" ) 
+ if err != nil { 
+ fmt . Println ( err ) 
+ } 
+ fmt . Println ( "Got token " + requestToken . Token ) 
+ fmt . Println ( "(1) Go to: " + url ) 
+ fmt . Println ( "(2) Grant access, you should get back a verification code." ) 
+ fmt . Println ( "(3) Enter that verification code here: " ) 
+ verificationCode := "" 
+ fmt . Scanln ( & verificationCode ) 
+ c . AdditionalParams = map [ string ] string { 
+ "title" : "Special:OAuth/token" , 
+ } 
+ accessToken , err := c . AuthorizeToken ( requestToken , verificationCode ) 
+ if err != nil { 
+ fmt . Println ( err ) 
+ } 
+ fmt . Println ( "Got access token " + accessToken . Token ) 
+ c . AdditionalParams = map [ string ] string {} 
+ response , err := c . Get ( 
+ "http://<wiki>/wiki/api.php" , 
+ map [ string ] string { 
+ "action" : "query" , 
+ "meta" : "userinfo" , 
+ "uiprop" : "rights" , 
+ "format" : "json" , 
+ }, 
+ accessToken ) 
+ if err != nil { 
+ fmt . Println ( err ) 
+ } 
+ fmt . Println ( "\tResponse Status: '" + response . Status + "'\n" ) 
+ fmt . Println ( "\tResponse Code: " + strconv . Itoa ( response . StatusCode ) + "\n" ) 
+ bytes , _ := ioutil . ReadAll ( response . Body ) 
+ fmt . Println ( "\tResponse Body: " + string ( bytes ) + "\n" ) 
+ } 
+ JavaScript applications using OAuth 2 
+ wikimedia/apiclient-wiki – entire application in 520 lines of code 
+ Full applications using OAuth 
+ Weekipedia , A full scale React.js port of the Wikipedia mobile site uses both. 
+many Toolforge tools 
+ Notes 
+ ↑ 
+With an RSA key the credentials are slightly different. It is assumed that people choosing to use an RSA key know what they are doing, so this tutorial will assume you have chosen the non-RSA option. 
+ ↑ 
+This is sometimes called three-legged OAuth flow. In certain circumstances a simpler, one-step alternative (one-legged OAuth) is also available.
+See owner-only consumers for that. 
+ ↑ 3.0 3.1 3.2 Due to phab:T59500 you must currently use a non-nice URL such as en.wikipedia.org/w/index.php?title=Special:OAuth/initiate . 
+ ↑ This is sometimes called three-legged OAuth flow. In certain circumstances a simpler, one-step alternative (one-legged OAuth) is also available. See owner-only consumers for that. 
+ ↑ PKCE — Proof Key for Code Exchange 
+ ↑ See T254063 for details. 
+Retrieved from " https://www.mediawiki.org/w/index.php?title=OAuth/For_Developers&oldid=8491397 " 
+ This page was last edited on 6 July 2026, at 11:47. 
+Text is available under the Creative Commons Attribution-ShareAlike License ; additional terms may apply. Text in the Help: namespace is available under the Creative Commons CC0 License .
+By using this site, you agree to the Terms of Use and Privacy Policy . 
+ Privacy policy 
+ About mediawiki.org 
+ Disclaimers 
+ Legal & safety contacts 
+ Code of Conduct 
+ Developers 
+ Statistics 
+ Cookie statement 
+ Mobile view 
+ Search 
+ Search 
+ Toggle the table of contents 
+ OAuth/For Developers 
+ Add topic 
+ 

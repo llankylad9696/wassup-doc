@@ -1,0 +1,31 @@
+ API Guidelines | Unsplash Help Center 
+ Skip to main content 
+ Português do Brasil English Français Deutsch Bahasa Indonesia Italiano 日本語 한국어 Español 
+ English 
+ Português do Brasil English Français Deutsch Bahasa Indonesia Italiano 日本語 한국어 Español 
+ English 
+ Search for articles... 
+ All Collections 
+API Guidelines 
+API Guidelines 
+How to follow the API Guidelines to integrate the Unsplash API inside your application. 
+ U By Unsplash and 1 other 2 authors 
+ 8 articles 
+ Unsplash API Guidelines 
+More on each guideline 
+ Guideline: Attribution 
+ Guideline: Triggering a Download 
+ Guideline: Hotlinking Images 
+ Guideline: Replicating Unsplash 
+ Guideline: High-quality, Authentic Experiences 
+FAQs 
+ When should I apply for a higher rate limit? 
+ Do you have AI-generated content on the site? 
+ About 
+ Terms 
+ License 
+ Privacy Policy 
+ Support 
+ Intercom 
+ We run on Intercom 
+ 

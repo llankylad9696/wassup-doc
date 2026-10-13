@@ -1,0 +1,100 @@
+ 
+ Accessing the APIs - Europeana Knowledge Base - Confluence 
+ Atlassian uses cookies to improve your browsing experience, perform analytics and research, and conduct advertising. Accept all cookies to indicate that you agree to our use of cookies on your device. Atlassian cookies and tracking notice , (opens new window) 
+ Atlassian uses cookies to improve your browsing experience, perform analytics and research, and conduct advertising. Accept all cookies to indicate that you agree to our use of cookies on your device. Atlassian cookies and tracking notice , (opens new window) 
+ Preferences Only necessary 
+ Accept all 
+ Collapse sidebar 
+ Switch sites or apps 
+ Confluence 
+ Create 
+ Create 
+ Help 
+ Log in 
+ Spaces 
+ Apps 
+ Europeana Knowledge Base 
+ More actions 
+ Back to top 
+ Content 
+ Results will update as you type. 
+ Terminology 
+ Europeana Data Model 
+ EDM - Mapping guidelines 
+ Semantic enrichments 
+ Media policy 
+ Publishing guide 
+ User Guides & Training 
+ Organisation entities in Europeana 
+ Europeana APIs Documentation 
+ Accessing the APIs 
+ Fair use policy & guidelines 
+ API Suite 
+ User guides 
+ API FAQ 
+ Use cases 
+ Libraries and Plugins 
+ Publishing guide for 3D content 
+ Europeana usage statistics dashboard for providing cultural heritage institutions 
+ Copyright management guidelines for cultural heritage institutions 
+ Europeana and IIIF 
+ Article 14 National Implementations Overview 
+ Out of commerce works National Implementations Overview 
+ FAQs on digital cultural heritage and the concept of openness 
+ Persistent identifiers 
+ You‘re viewing this with anonymous access, so some content might be blocked. 
+ Close 
+Europeana Knowledge Base 
+/ 
+Accessing the APIs 
+ Updated Feb 06 
+ More actions 
+Accessing the APIs 
+ By Hugo Manguinhas 
+ 8 min 
+Add a reaction 
+ 1 Levels of access 
+ 1.1 Personal keys 
+ 1.2 Project keys 
+ 2 Registering for a new API key 
+ 2.1 Registering for a Personal key 
+ 2.2 Registering for a Project key 
+ 3 Accessing the Europeana APIs using your API key 
+ 3.1 Using an API key (read-only access) 
+ 3.1.1 “X-Api-Key” header (preferred) 
+ 3.1.2 “wskey” parameter 
+ 4 Accessing the Europeana APIs using tokens 
+ 4.1 Using an access bearer token 
+ 5 Auth Service 
+ 5.1 Accessing OIDC configuration 
+ 5.2 Requesting a token 
+ 5.2.1 Requesting a token with client credentials only 
+ 5.2.2 Requesting a token with user credentials 
+ 5.2.3 Requesting a token for user-level access (via authorization code flow) 
+ 5.2.4 Requesting a token using refresh token 
+Levels of access 
+We provide API keys as the means to access the Europeana APIs. This helps us identify who is using the service, gather usage statistics to improve the APIs, and offer better customer support. 
+Since 28 May 2025, we have updated our API access policy to distinguish between personal and business/project use. The goal is to make it as easy as possible for anyone to try out the APIs with minimal effort—just a push of a button. At the same time, Project API keys were introduced to identify customers who rely on the Europeana APIs to support their services or meet specific operational needs. 
+To prevent misuse, we strongly recommend keeping API keys private. Do not share them with third parties or expose them in user interfaces, code, or markup, as API keys are confidential and intended for use only by the individual or client application. 
+If abuse of an API key is detected, Europeana Foundation may impose additional usage limits or suspend or revoke access to the Europeana APIs . 
+Personal keys 
+Anyone can obtain a Personal API key. If you’re simply looking to experiment with the Europeana APIs and explore the content we make available, a Personal API key is a great way to start. Its usage limits are generous enough to support most testing and discovery use cases. 
+Each user account is limited to one active key 
+If you are a teacher and are using—or considering using—the Europeana APIs in your classroom, we recommend that you and each of your students request a Personal API key. This allows everyone to experiment with the APIs independently, without needing to share keys. 
+The rate limits for personal keys have been progressively reduced until April 2026 to give customers with service-level requirements sufficient time to transition to project keys and request them as needed. 
+Project keys 
+Project API keys are intended for customers who rely on the Europeana APIs to deliver a service or support a specific operational need. 
+Each Project API key should be associated with a specific service on your side. If you operate multiple services that use the Europeana APIs, a separate key can be granted for each one. Unlike Personal API keys, you or your organisation may hold multiple Project API keys. These keys come with significantly higher usage limits, and we can only commit to a defined level of service for customers who hold a Project API key. 
+Before applying for a Project API key, please consider the following: 
+ Start with a Personal API key first. 
+We strongly recommend testing the Europeana APIs using a Personal API key to evaluate whether they meet your needs. If you need assistance, please don’t hesitate to contact our customer support team —we’re happy to help. Requests from accounts that do not hold, or have not used, a Personal API key will be automatically rejected. 
+ Choose the appropriate account and contact email. 
+All operational and support-related communications will be sent to the email address associated with the account requesting the Project API key. It’s important that this email provides a reliable point of contact. If you are requesting a Project API key on behalf of an organisation, consider whether the key should be linked to a personal institutional email address or to a more general, shared contact email. 
+ Keep contact details up to date. 
+Please reach out to us if the contact email needs to be updated. It is also possible to associate more than one Europeana account with the same Project API key. To do so, first create a new Europeana account associated to the new email address and include this information in your request. 
+If you are working on a research project , such as a PhD thesis , and plan to use the Europeana APIs intensively, we can grant you a Project API key with a limited validity of a few months for that purpose. You can apply for this key using the same form as for regular project keys. 
+Registering for a new API key 
+Since 28 May 2025, API key registration has been migrated to the account section of the Europeana website. You now need a Europeana account to access the Europeana APIs . In return, this update gives you easier access and better management of your API key—all in one place. 
+Once you’ve registered and logged in to the Europeana website, you can access the API section from the top-right menu, next to your nickname, under “ Manage API keys ”. This will take you to a page where you can register both personal and project keys, and view any keys previously granted to you. 
+ Open 
+ {"serverDuration": 29, "requestCorrelationId": "284515f23be248bfaf2b4e6aa52d961c"} 

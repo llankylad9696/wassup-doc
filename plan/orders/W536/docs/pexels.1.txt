@@ -1,0 +1,42 @@
+ 
+ What steps can I take to avoid hitting the rate limit? &ndash; Pexels 
+ Contact Us 
+ Back to Pexels 
+ Pexels 
+ API 
+ Troubleshooting 
+Articles in this section 
+ How do I change my API key? 
+ What does this HTTP response code mean? 
+ Why do I get the same content from multiple requests? 
+ What steps can I take to avoid hitting the rate limit? 
+ How do I see how many requests I have remaining? 
+ I have a similar marketplace or photo library to Pexels, can I use the API to add your images? 
+ Do I have to pay for higher limits? 
+ What if I encounter an error? 
+ What steps can I take to avoid hitting the rate limit?
+ Matias Mango
+ August 07, 2026 12:14 
+Updated 
+ All API keys come with a default limit of 20,000 requests per month. This is sufficient for most use cases but here are a few tips to making the most of your requests. 
+ Make requests that return more results at once. All the endpoints that return multiple objects can be configured with ` page ` and ` per_page ` parameters for pagination. The maximum value of ` per_page ` is 80. You should request for as much data as necessary for your use case. 
+ Implement your own cache of responses from the Pexels API. URLs to our content returned from the API should not change over the short term, so serving them from your own cache would allow you to use Pexels content without having to use up your quota. 24 hours is a good amount of time to cache responses for. 
+ If you are making searches based on your users’ input, normalize the searches. A search for ` c at ` will return the same response as a search for ` cat ` . Use this in conjunction with the caching described above. 
+ If you still need of more requests, please see " How do I get unlimited requests? ". 
+ Was this article helpful? 
+ 36 out of 57 found this helpful 
+ Return to top
+Related articles 
+ How do I get unlimited requests? 
+ How do I see how many requests I have remaining? 
+ Do I have to pay for higher limits? 
+ What does this HTTP response code mean? 
+ What if I encounter an error? 
+ English (United States)
+ Deutsch
+ Español
+ Português
+ Türkçe
+ Tiếng Việt
+ Back to Pexels 
+ 
