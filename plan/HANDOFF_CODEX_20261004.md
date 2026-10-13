@@ -3356,3 +3356,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   rejected after two lane attempts (W533B): every part rebuilt the full fixture (~240 s each) and 3 still failed.
 - Ship 85 running detached (plan/orders/W449/ship85_runner.out; waiter task watches SHIP_EXIT). P04 live: 5,596 pages at 02:11
   (~63 pages/min). Bridge watcher running. Next: P04 review line -> act on speed items; pending adoption applies at P04 boundary.
+
+## UPDATE 296 (2026-10-13 02:45 SAST)
+- P04 live profile (pid 18248, CPU-bound, ~10 pages/min at 5,770 pages): (1) P-stage test tracer hashed every read/stat (~29%):
+  now paths-only (TQP_TEST_TRACE_PATHS_ONLY via pStageTraceLaunch); (2) deferFrontier cascade walked every query's finished
+  chain per deferral (38%): now skips settled queries from the provider position. Commit aa43e59 (+ tests).
+- Ship 85 in release (dd15cdb). NEXT: ship 86 with aa43e59 -> it queues adoption (P04 live) -> interrupt the CPU-bound P04
+  (kill worker pid) so the boundary applies the adoption and P04 resumes from its checkpoints on the fast code.
