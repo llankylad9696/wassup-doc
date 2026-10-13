@@ -29,6 +29,7 @@ const root = process.cwd();
 childProcess.spawnSync(path.join(root, "ffprobe.exe"), ["-v", "error", "-show_format", "input.txt"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-f", "concat", "-i", "list.txt", "-filter_complex", "movie=overlay.txt,scale=320:240", "output.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "mystery=foo", "output.mp4"], {cwd: root, shell: false});
+childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-y", "tone.wav"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "python.exe"), ["package/main.py"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "chrome-headless-shell.exe"), ["file:///outside.html"], {cwd: root, shell: false});
 `);
@@ -46,6 +47,8 @@ process.on("exit", () => {
     assert.ok(trace.reads.includes("input.txt"), "media argument is a bound input");
     assert.ok(trace.reads.includes("list.txt"), "concat list is a bound input");
     assert.ok(trace.reads.includes("overlay.txt"), "filter movie is a bound input");
+    assert.ok(!trace.reads.some(entry => /sine=/.test(entry)) && !(trace.probes || []).some(entry => /sine=/.test(entry)), "a lavfi generator input is a filtergraph, not a file probe");
+    assert.ok(!trace.reasons.includes("tool-unresolved-filter:sine"), "lavfi sine is a known generator");
     assert.ok(trace.trees.includes("package"), "Python package imports are a tree input");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffprobe"), pathsOnly, "P-stage path-only identity stays conservative");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffmpeg"), pathsOnly, "P-stage path-only identity stays conservative");

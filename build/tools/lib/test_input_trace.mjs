@@ -165,7 +165,7 @@ function install(root, dir) {
     }
     if (/\b(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=/.test(value) && !refs.length) state.reasons.add("tool-unresolved-filter-reference");
     // Only these built-in filters are known to operate on the supplied streams without opening implicit files.
-    const safe = new Set(["scale", "crop", "trim", "atrim", "setpts", "asetpts", "format", "fps", "pad", "concat", "overlay", "amix", "volume", "aresample", "null", "anull", "movie", "amovie", "subtitles", "ass", "lut3d", "lut", "drawtext"]);
+    const safe = new Set(["sine", "anullsrc", "aevalsrc", "color", "nullsrc", "testsrc", "testsrc2", "smptebars", "scale", "crop", "trim", "atrim", "setpts", "asetpts", "format", "fps", "pad", "concat", "overlay", "amix", "volume", "aresample", "null", "anull", "movie", "amovie", "subtitles", "ass", "lut3d", "lut", "drawtext"]);
     for (const part of value.split(/[,;]/)) {
       const filter = part.replace(/^\[[^\]]+\]/, "").split(/[=:]/)[0];
       if (filter && !safe.has(filter)) state.reasons.add(`tool-unresolved-filter:${filter}`);
@@ -180,7 +180,11 @@ function install(root, dir) {
       const arg = args[i];
       if (arg === "-i") {
         const source = args[++i]; if (!source) { state.reasons.add(`tool-unresolved-input:${name}`); break; }
-        localToolInput(source, cwd, name); inputs++;
+        inputs++;
+        // -f lavfi: the "input" is a generator filtergraph (sine=..., anullsrc), not a file; it reads only what its filters
+        // reference. Ship 104 recorded "sine=frequency=440:duration=1" as a file probe and the evidence step rejected it.
+        if (format === "lavfi") { filterInputs(source, cwd, name); format = ""; continue; }
+        localToolInput(source, cwd, name);
         if (format === "concat") {
           try {
             const listPath = path.resolve(cwd, source), body = fs.readFileSync(listPath, "utf8");
