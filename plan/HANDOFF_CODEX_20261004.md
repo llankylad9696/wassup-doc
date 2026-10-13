@@ -3363,3 +3363,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   chain per deferral (38%): now skips settled queries from the provider position. Commit aa43e59 (+ tests).
 - Ship 85 in release (dd15cdb). NEXT: ship 86 with aa43e59 -> it queues adoption (P04 live) -> interrupt the CPU-bound P04
   (kill worker pid) so the boundary applies the adoption and P04 resumes from its checkpoints on the fast code.
+
+## UPDATE 297 (2026-10-13 03:45 SAST)
+- Ship 86 failed preship (new tracer test: outside-root reads still hashed) -> fixed; ship 87 OK, queued adoption.
+- Director stopped CPU-bound P04 worker (18248, 4,697 CPU-s, 5,990 pages cached) at 03:20 so the boundary would adopt.
+- Boundary adoption FAILED (first live W527 apply): channel_sync refused the supervisor's own production-autopilot stage.
+  Fixed (exempt exactly STAGE_RUN_ID's production-autopilot owner; failure now records its message). The failed pending record
+  blocks claims, so EP001 is idle until ship 88 (running, bg) does a normal stop/sync/adopt/restart (no live stage now).
