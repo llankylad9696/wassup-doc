@@ -1,0 +1,1017 @@
+{
+  "schemaVersion": "ProviderQueryProbeV1",
+  "probedAt": "2026-10-13T05:16:54.740Z",
+  "sampledRequirements": 2,
+  "table": [
+    {
+      "providerId": "europeana",
+      "shape": "place",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 2,
+      "withOnSubject": 1,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.literal",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.literal+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.location",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.location+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.era",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.era+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.generic",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "plan.generic+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 1,
+      "withOnSubject": 0,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity+place",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity+place+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "place+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity+year",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "entity+year+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "literal.2words",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 2,
+      "withOnSubject": 0,
+      "usable": 2,
+      "onSubject": 0
+    },
+    {
+      "providerId": "europeana",
+      "shape": "literal.2words+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "place",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 16,
+      "onSubject": 16
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 9,
+      "onSubject": 9
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "literal.2words",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 6,
+      "onSubject": 5
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity+place",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 1,
+      "withOnSubject": 1,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity+year",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 1,
+      "withOnSubject": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.literal",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.literal+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.location",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.location+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.era",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.era+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.generic",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "plan.generic+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity+place+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "place+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "entity+year+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "providerId": "internet-archive",
+      "shape": "literal.2words+date",
+      "probes": 2,
+      "errors": 0,
+      "withUsable": 0,
+      "withOnSubject": 0,
+      "usable": 0,
+      "onSubject": 0
+    }
+  ],
+  "rows": [
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.era",
+      "query": "Lake Mead drought present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.era+date",
+      "query": "Lake Mead drought present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.generic",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "plan.generic+date",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity",
+      "query": "concrete dam",
+      "total": 39,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity+date",
+      "query": "concrete dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity+place",
+      "query": "concrete dam Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity+place+date",
+      "query": "concrete dam Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity+year",
+      "query": "concrete dam 1932",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.era",
+      "query": "Lake Mead drought present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "entity+year+date",
+      "query": "concrete dam 1932",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.era+date",
+      "query": "Lake Mead drought present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "europeana",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.literal",
+      "query": "Lake Mead minimum power pool",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead minimum power pool",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.generic",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.era",
+      "query": "Lake Mead low water present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "plan.generic+date",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.era+date",
+      "query": "Lake Mead low water present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.generic",
+      "query": "reservoir water level gauge",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "plan.generic+date",
+      "query": "reservoir water level gauge",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "europeana",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity",
+      "query": "concrete dam",
+      "total": 6,
+      "usable": 6,
+      "onSubject": 6
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity+date",
+      "query": "concrete dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity+place",
+      "query": "concrete dam Hoover Dam",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity+place+date",
+      "query": "concrete dam Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 10,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity+year",
+      "query": "concrete dam 1932",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "entity+year+date",
+      "query": "concrete dam 1932",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 3,
+      "usable": 3,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "internet-archive",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.literal",
+      "query": "Lake Mead minimum power pool",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead minimum power pool",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.era",
+      "query": "Lake Mead low water present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.era+date",
+      "query": "Lake Mead low water present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.generic",
+      "query": "reservoir water level gauge",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "plan.generic+date",
+      "query": "reservoir water level gauge",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3,
+      "usable": 3,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 10,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 3,
+      "usable": 3,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-75eb2bcb57a5109f8719f25a",
+      "providerId": "internet-archive",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    }
+  ]
+}

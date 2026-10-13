@@ -161,13 +161,17 @@ test("W496 shot plans drive the search set: archives get subject/location (+era 
     era: {label: "1930s", fromYear: 1933, toYear: 1935}, mustShow: ["construction workers"], mustAvoid: ["office workers"],
     queries: {literal: "Hoover Dam concrete pour", location: "Black Canyon aerial", action: "workers pouring concrete", era: "Hoover Dam construction 1933", generic: "concrete pouring construction"}});
   const requirement = {...p03Row, visualPlan, inventoryQuery: {protectedContext}};
-  const archive = buildQueryVariants({requirement, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
+  // W535: a provider with its own probe-derived profile follows that profile; the family plan applies only to the rest.
+  const archive = buildQueryVariants({requirement, providerId: "nasa-svs", contract: loadProviderContract(".", "nasa-svs"), protectedContext});
   assert.deepEqual(archive.map(row => row.query), ["Hoover Dam concrete pour", "Black Canyon aerial", "Hoover Dam construction 1933"]);
+  const profiled = buildQueryVariants({requirement, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
+  assert.equal(profiled[0].query, "Hoover Dam", "Internet Archive leads with its profile's first shape (literal.2words)");
+  assert.ok(profiled.every(row => row.protectedContext.mode === "structured"), "profile variants carry the anchors they name");
   assert.equal(archive[0].protectedContext.mode, "structured", "a phrase naming an anchor carries it");
   assert.deepEqual(archive[0].protectedContext.places, ["Hoover Dam"]);
   assert.equal(archive[1].protectedContext.mode, "exact-query", "a phrase with no anchor is sent exactly");
-  const stockContract = loadProviderContract(".", "pixabay");
-  const stock = buildQueryVariants({requirement, providerId: "pixabay", contract: stockContract, protectedContext});
+  const stockContract = loadProviderContract(".", "unsplash");
+  const stock = buildQueryVariants({requirement, providerId: "unsplash", contract: stockContract, protectedContext});
   assert.deepEqual(stock.map(row => row.query), ["concrete pouring construction", "Black Canyon aerial", "workers pouring concrete"]);
   const request = resolvePProviderRequest({root: ".", requirement, variant: stock[1], contract: stockContract, env: {}});
   assert.equal(request.nativeQuery.query, "Black Canyon aerial", "stock-noise stripping never edits a plan phrase");

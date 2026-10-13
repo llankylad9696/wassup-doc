@@ -92,8 +92,10 @@ const documentedFormats = {
   "internet-archive":{endpoint:"/advancedsearch.php", params:{q:"mediatype:movies"}},
   nara:{endpoint:"/api/v2/records/search", params:{typeOfMaterials:"Moving Images"}},
   loc:{endpoint:"/film-and-videos/", params:{fo:"json"}},
-  europeana:{endpoint:"/record/v2/search.json", params:{reusability:"open",qf:["TYPE:VIDEO","YEAR:[1930 TO 1939]"]}},
-  dpla:{endpoint:"/v2/items", params:{"sourceResource.date.after":1930,"sourceResource.date.before":1939}},
+  // W535: Europeana's probe-derived profile turns the YEAR filter off (it emptied every probed search).
+  europeana:{endpoint:"/record/v2/search.json", params:{reusability:"open",qf:["TYPE:VIDEO"]}},
+  // W535: DPLA's probe-derived profile turns its date range off (9/12 beats on-subject without it, 3/12 with it).
+  dpla:{endpoint:"/v2/items", params:{}},
   smithsonian:{endpoint:"/openaccess/api/v1.0/search", params:{q:"bridge construction online_media_type:Images"}},
   openverse:{endpoint:"/v1/images/", params:{license_type:"commercial"}},
   pexels:{endpoint:"/v1/videos/search", params:{query:"bridge construction"}},

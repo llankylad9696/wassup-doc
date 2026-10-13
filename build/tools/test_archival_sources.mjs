@@ -114,7 +114,9 @@ assert.equal(nara.candidates[0].sourcePageUrl, nara.candidates[0].recordUrl);
 assert.equal(nara.candidates[0].rightsStatement, nara.candidates[0].rawRights);
 assert.equal(nara.totalAvailable, 2);
 assert.ok(calls.some(url => url.includes("availableOnline=true") && url.includes("limit=25")), "NARA requests a large available-online page");
-assert.match(buildNaraCatalogQuery("Hoover Dam", {startDate:"1930",endDate:"1940",series:"Public Works",typeOfMaterials:"Photographs",fieldFilters:{recordGroupNumber:["50","60"]}}), /recordGroupNumber:\[50 TO 60\].*productionDate:\[1930 TO 1940\].*seriesTitle:.*typeOfMaterials:/);
+// NARA filters are URL parameters; as q field clauses they matched nothing (live 2026-10-13: 0 vs 617 results).
+assert.deepEqual(buildNaraCatalogQuery("Hoover Dam", {startDate:"1930",endDate:"1940",series:"Public Works",typeOfMaterials:"Photographs",fieldFilters:{recordGroupNumber:"115"}}), {q:"Hoover Dam",recordGroupNumber:"115",startDate:"1930-01-01",endDate:"1940-12-31",seriesTitle:"Public Works",typeOfMaterials:"Photographs"});
+assert.throws(() => buildNaraCatalogQuery("Hoover Dam", {fieldFilters:{recordGroupNumber:["50","60"]}}), /must be one non-empty value/);
 let naraFilteredUrl="";
 const naraMetadata=await searchNara("Hoover Dam",{limit:1,env,startDate:"1930",endDate:"1940",series:"Public Works",typeOfMaterials:"Photographs",requestJson:async url=>{
   naraFilteredUrl=url;
@@ -123,7 +125,9 @@ const naraMetadata=await searchNara("Hoover Dam",{limit:1,env,startDate:"1930",e
     aggregations:{typeOfMaterials:[{key:"Photographs",doc_count:1}]},
   };
 }});
-assert.match(new URL(naraFilteredUrl).searchParams.get("q"),/productionDate:\[1930 TO 1940\].*seriesTitle:.*typeOfMaterials:/);
+assert.equal(new URL(naraFilteredUrl).searchParams.get("q"),"Hoover Dam");
+assert.equal(new URL(naraFilteredUrl).searchParams.get("typeOfMaterials"),"Photographs");
+assert.equal(new URL(naraFilteredUrl).searchParams.get("startDate"),"1930-01-01");
 assert.equal(new URL(naraFilteredUrl).searchParams.get("facet"),"true");
 assert.equal(naraMetadata.candidates[0].providerMetadata.arcId,"ARC-123");
 assert.equal(naraMetadata.candidates[0].providerMetadata.digitalObjects[0].filename,"dam.jpg");

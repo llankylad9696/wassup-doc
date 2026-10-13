@@ -1,5 +1,6 @@
 import {createHash} from "node:crypto";
 import {canonicalJson, contractHash, validateProviderContract, QUERY_WIDENING_STEPS as APPROVED_WIDENING_STEPS} from "../provider_contracts.mjs";
+import {profileQueries, providerQueryProfile} from "../provider_query_profiles.mjs";
 
 export {APPROVED_WIDENING_STEPS};
 
@@ -101,6 +102,11 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
   const id = requirement.requirementId ?? requirement.opportunityId ?? requirement.id;
   if (typeof id !== "string" || !id.trim()) throw new TypeError("requirementId is required");
   const kind = queryKind || requirement.queryKind || "text";
+  const profile = providerQueryProfile(providerId);
+  if (profile && (kind === "archival" || kind === "stock") && requirement.verbatimLadderStep !== true) {
+    const profiled = profileVariants({requirement, requirementId: id, providerId, contract, fullContext, filters, cursor, family: kind, profile});
+    if (profiled) return profiled;
+  }
   if (kind === "archival" || kind === "stock") {
     const planned = planVariants({requirement, requirementId: id, providerId, contract, fullContext, filters, cursor, family: kind});
     if (planned) return planned;
@@ -132,6 +138,25 @@ function planVariants({requirement, requirementId, providerId, contract, fullCon
     const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
     variants.push(makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor}));
   }
+  return variants.length ? variants : null;
+}
+
+// W535: the provider's own probe-derived profile decides its query shapes. A variant carries exactly the anchors its
+// query names (admission proves they reach the wire); a query naming none is sent as that exact query. P05 reviews every
+// candidate against the requirement's full context.
+function profileVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family, profile}) {
+  const text = beatText(requirement), max = contract.effectiveMaxQueryChars;
+  const entity = rankAnchors(fullContext.entities, text)[0] || "", place = rankAnchors(fullContext.places, text)[0] || "";
+  const plan = requirement.visualPlan?.schemaVersion === "VisualPlanV1" ? requirement.visualPlan.queries || {} : {};
+  const variants = profileQueries(profile, {plan, entity, place, era: fullContext.eras[0] || ""}).flatMap(({query}) => {
+    if (max !== null && query.length > max) return [];
+    const carried = {...fullContext, entities: fullContext.entities.filter(term => query.includes(term)), places: fullContext.places.filter(term => query.includes(term)), eras: fullContext.eras.filter(term => query.includes(term))};
+    const anchored = carried.entities.length + carried.places.length + carried.eras.length > 0;
+    // Admission accepts an anchor-free query only when it is one of the shot plan's own phrases.
+    if (!anchored && !planQueryValues(requirement).includes(query)) return [];
+    const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
+    return [makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor})];
+  });
   return variants.length ? variants : null;
 }
 

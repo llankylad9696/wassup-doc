@@ -15,7 +15,7 @@ const expected = ["brandfetch","commons-agency","dpla","europeana","freesound","
 const derivedIds = registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
 assert.deepEqual(derivedIds,expected,"enabled real-provider census changed");
 assert.ok(registry.providers.some(row=>row.id==="trove"&&row.enabled===false),"Trove remains registered and disabled");
-// Routes verified by the director keyed live probe on 2026-10-04; the rest are tracked in plan/POST_VIDEO1_BACKLOG.md (W361).
+// Routes verified by the director keyed live probe on 2026-10-04 (DPLA and Pexels 2026-10-13, W535); the rest are tracked in plan/POST_VIDEO1_BACKLOG.md (W361).
 const committedEligible = new Set();
 for (const id of expected) {
   const contract=contracts.providers[id]?.contract;
@@ -29,5 +29,5 @@ for (const id of expected) {
     committedEligible.add(id);
   }
 }
-assert.deepEqual([...committedEligible].sort(),["brandfetch","commons-agency","europeana","internet-archive","nara","nasa","nasa-3d","nasa-svs","openverse","pixabay","polyhaven","smithsonian","unsplash","usgs-3dep","wikimedia","youtube"],"committed provider contract, docs and receipt evidence is incomplete");
+assert.deepEqual([...committedEligible].sort(),["brandfetch","commons-agency","dpla","europeana","internet-archive","nara","nasa","nasa-3d","nasa-svs","openverse","pexels","pixabay","polyhaven","smithsonian","unsplash","usgs-3dep","wikimedia","youtube"],"committed provider contract, docs and receipt evidence is incomplete");
 console.log("test_w360_committed_provider_eligibility: PASS");

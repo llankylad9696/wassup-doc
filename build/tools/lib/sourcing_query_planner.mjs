@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {IA_ALLOWED_RIGHTS_QUERY} from "./providers/archival_sources.mjs";
+import {providerQueryProfile} from "./provider_query_profiles.mjs";
 
 const text = value => String(value ?? "").replace(/[\"'`]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -185,7 +186,9 @@ function conciseSubjectAnchor(query, item = {}) {
 export function formatProviderNativeQuery(providerId, query, item = {}) {
   const q = item.exactQuery ? text(query) : compactProviderQuery(query, providerId === "pixabay" || providerId === "pexels" ? 3 : 6) || text(query);
   const era = normalizeSpokenNumbers(text(item.queryContext?.era || `${item.visualIntent || ""} ${item.narrativeContext || ""}`)).match(/\b(?:18|19|20)\d{2}s?\b/);
-  const firstYear = era ? Number(era[0].slice(0, 4)) : null;
+  // W535: a provider's probe-derived profile decides whether the era becomes a date filter; live probes found the
+  // filter empties Internet Archive and Europeana searches, so their profiles turn it off.
+  const firstYear = era && providerQueryProfile(providerId)?.dateFilter !== false ? Number(era[0].slice(0, 4)) : null;
   const params = {q};
   let endpoint = "";
   switch (providerId) {

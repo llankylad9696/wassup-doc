@@ -444,7 +444,7 @@
       ]
     },
     "dpla": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://pro.dp.la/developers/api-codex",
         "https://pro.dp.la/developers/api-basics",
@@ -1136,7 +1136,7 @@
       ]
     },
     "pexels": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://www.pexels.com/api/documentation/",
         "https://help.pexels.com/hc/en-us/articles/900006470063-What-steps-can-I-take-to-avoid-hitting-the-rate-limit"

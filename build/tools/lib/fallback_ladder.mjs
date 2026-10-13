@@ -84,7 +84,9 @@ export function planLadder(requirement, policy) {
 /** Build the one provider query variant a ladder step stands for, or null when the provider cannot issue it verbatim. */
 export function buildLadderVariant({requirement, step, providerId, contract, protectedContext}) {
   const plan = requirement.visualPlan;
-  const derived = {...requirement, queryKind: step.family, query: step.query, visualPlan: {...plan, queries: {[step.key]: step.query}}};
+  // A rung is one exact shot phrase walked across providers (generic stock B-roll last); W535 profiles shape discovery
+  // queries, not this verbatim last-resort walk. Each provider's date-filter choice still applies in native formatting.
+  const derived = {...requirement, queryKind: step.family, query: step.query, verbatimLadderStep: true, visualPlan: {...plan, queries: {[step.key]: step.query}}};
   const variants = buildQueryVariants({requirement: derived, providerId, contract, protectedContext});
   const verbatim = step.family === "archival" || step.family === "stock";
   return (verbatim ? variants.filter(variant => variant.query === step.query) : variants)[0] || null;

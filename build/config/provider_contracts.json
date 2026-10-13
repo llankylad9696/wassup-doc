@@ -2946,10 +2946,8 @@
       "contract": {
         "providerId": "dpla",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 96,
@@ -4582,10 +4580,8 @@
       "contract": {
         "providerId": "pexels",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 80,

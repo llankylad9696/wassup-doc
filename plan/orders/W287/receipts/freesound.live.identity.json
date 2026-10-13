@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "freesound",
-  "receiptSha256": "cc766d903a989083e2aefe76768f9cae6911fb6be7cab7b7efe99f0985231b46",
-  "credentialFingerprint": "09f9532265bd18a9427ed2df5b527e8be6539d6176d307f61401b1a9f8d87d93",
-  "recordedAt": "2026-10-09T18:52:48.609Z"
+  "receiptSha256": "a6813aa25053e8cfb25c36af563b086ddb1be64835f299b77db671953e76dc4e",
+  "credentialFingerprint": "e0da7fea10f7ae009e84dcbb301e82d360181389e9bdb0fb7a3ce7b754c1826f",
+  "recordedAt": "2026-10-13T05:50:36.962Z"
 }

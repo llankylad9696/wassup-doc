@@ -437,27 +437,32 @@ function boundedProviderMetadata(value, depth = 0) {
   return Object.fromEntries(Object.entries(value).slice(0, 100).map(([key, item]) => [key, boundedProviderMetadata(item, depth + 1)]).filter(([, item]) => item !== undefined));
 }
 
-function naraFieldExpression(field, value) {
+// NARA catalog v2 filters are separate URL parameters. Written into q as field clauses ("x AND typeOfMaterials:...",
+// "productionDate:[a TO b]") they match nothing: live 2026-10-13 "concrete dam" returned 0 that way and 617 as a parameter,
+// so every P04 NARA search had come back empty.
+function naraFilterValue(field, value) {
   const key = String(field || "").trim();
   if (!/^[A-Za-z][A-Za-z0-9_.]*$/.test(key)) throw new ProviderAdapterError("nara", "invalid-field-filter", `NARA field filter name is invalid: ${key}`);
-  if (Array.isArray(value) && value.length === 2) {
-    const [start, end] = value.map(String);
-    const safeRange = item => item === "*" || /^(?:\d{1,10}|\d{4}-\d{2}-\d{2})$/.test(item);
-    if (!safeRange(start) || !safeRange(end)) throw new ProviderAdapterError("nara", "invalid-range-filter", `NARA range for ${key} is invalid`);
-    return `${key}:[${start} TO ${end}]`;
-  }
   const normalized = String(value ?? "").trim();
-  if (!normalized || /[\u0000-\u001f]/.test(normalized)) throw new ProviderAdapterError("nara", "invalid-field-filter", `NARA field filter ${key} is empty or contains control characters`);
-  return `${key}:"${normalized.replace(/[\\\"]/g, "\\$&")}"`;
+  if (!normalized || Array.isArray(value) || /[\u0000-\u001f]/.test(normalized)) throw new ProviderAdapterError("nara", "invalid-field-filter", `NARA field filter ${key} must be one non-empty value`);
+  return [key, normalized];
 }
+const naraDate = (value, edge) => {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  if (/^\d{4}$/.test(text)) return edge === "start" ? `${text}-01-01` : `${text}-12-31`;
+  throw new ProviderAdapterError("nara", "invalid-range-filter", `NARA ${edge} date is invalid: ${text}`);
+};
 
 export function buildNaraCatalogQuery(query, {fieldFilters = {}, startDate = "", endDate = "", series = "", typeOfMaterials = ""} = {}) {
-  const parts = [String(query || "").trim()].filter(Boolean);
-  for (const [field, value] of Object.entries(fieldFilters || {}).sort(([a], [b]) => a.localeCompare(b))) parts.push(naraFieldExpression(field, value));
-  if (startDate || endDate) parts.push(naraFieldExpression("productionDate", [startDate || "*", endDate || "*"]));
-  if (series) parts.push(naraFieldExpression("seriesTitle", series));
-  if (typeOfMaterials) parts.push(naraFieldExpression("typeOfMaterials", typeOfMaterials));
-  return parts.join(" AND ");
+  const params = {q: String(query || "").trim()};
+  for (const [field, value] of Object.entries(fieldFilters || {}).sort(([a], [b]) => a.localeCompare(b))) { const [key, normalized] = naraFilterValue(field, value); params[key] = normalized; }
+  if (startDate) params.startDate = naraDate(startDate, "start");
+  if (endDate) params.endDate = naraDate(endDate, "end");
+  if (series) params.seriesTitle = naraFilterValue("seriesTitle", series)[1];
+  if (typeOfMaterials) params.typeOfMaterials = naraFilterValue("typeOfMaterials", typeOfMaterials)[1];
+  return params;
 }
 function addCandidate(output, provider, query, data, diagnostics = null) {
   try { output.push(normalizeArchivalCandidate(provider, query, data)); }
@@ -495,7 +500,7 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
   const seen = new Set();
   let total = 0, next = null, responseFacets = null;
   for (let page = 0; page < 3 && output.length < wanted; page++) {
-    const params = {q: catalogQuery || query, availableOnline: "true", page: page + 1, limit: pageSize, sourceIncludes};
+    const params = {...catalogQuery, q: catalogQuery.q || query, availableOnline: "true", page: page + 1, limit: pageSize, sourceIncludes};
     if (facets) { params.facet = "true"; params.facetFields = "typeOfMaterials,recordGroup,seriesTitle"; }
     const url = asUrl("https://catalog.archives.gov/api/v2/records/search", params);
     const data = await json("nara", url, {requestJson: request, requestOptions: {headers}});

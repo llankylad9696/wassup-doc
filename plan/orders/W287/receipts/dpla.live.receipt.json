@@ -3,8 +3,8 @@
   "providerId": "dpla",
   "probeType": "live",
   "endpointLabel": "api.dp.la",
-  "contractHash": "6b583b50a27aeae0ecf5a360e9b3d57a37c85517ed1ab5c3cf8d4bd7e986320f",
-  "requestHash": "00a49493189abaa87af0863c9963d636dbf119c72222fbc025e746f0c577e666",
+  "contractHash": "c437d65f47f206b366ad41771feee14ed159e8d7a83b48719b93ab2d5e85a441",
+  "requestHash": "bf90145936ae9780dc6ac303f27a0d9634c75d0521687400c47baa6798a501c1",
   "responseHash": "7fd2a2ff4e0577d5f5c24ea9aacaa339c4b58cccebf7e13f56815b9e0f57f520",
   "observedPaths": [
     "candidates.0.license",
@@ -156,5 +156,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-11T20:38:40.752Z"
+  "recordedAt": "2026-10-13T05:51:27.003Z"
 }

@@ -198,6 +198,10 @@
       "tier": "AUTO"
     },
     {
+      "file": "build/config/provider_query_profiles.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/provider_docs_audit.json",
       "tier": "AUTO"
     },
@@ -2017,6 +2021,25 @@
       "id": "config-governance-provider-contracts",
       "statement": "build/config/provider_contracts.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_contracts.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-provider-query-profiles",
+      "statement": "build/config/provider_query_profiles.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_query_profiles.json: \"schemaVersion\": \"ProviderQueryProfilesV1\",",
       "enforcement": [
         {
           "kind": "gate",

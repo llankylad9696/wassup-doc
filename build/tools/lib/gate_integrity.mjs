@@ -828,6 +828,10 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p_input_revision.mjs",
   "build/tools/lib/provider_use_qualification.mjs",
   "build/tools/test_provider_use_qualification.mjs",
+  // W535 per-provider query profiles: probe-derived, re-selected whenever a provider is re-probed.
+  "build/config/provider_query_profiles.json",
+  "build/tools/lib/provider_query_profiles.mjs",
+  "build/tools/test_w535_provider_query_profiles.mjs",
   "build/tools/migrate_p_pipeline.mjs",
   // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
   // transition is a real-world observation). HARDCODED pinning made every legitimate transition a gate

@@ -3,8 +3,8 @@
   "providerId": "freesound",
   "probeType": "live",
   "endpointLabel": "freesound.org",
-  "contractHash": "527a13f776aa00fc9e164f1b590cbc115d7c01e72375280dbc13e33e8eff24ac",
-  "requestHash": "05384c6498603da671d3ef01103c7c564e1cc96becb47a4a4c24e920ef3e01e0",
+  "contractHash": "56ff2a142ed2940d59d2b2d87a5b1b42d290ca4d4fff99e39be80db2181444be",
+  "requestHash": "429940d808faf310169b7b36afd2851251a492d36ebd9d4b496d34ccbc3d1887",
   "responseHash": null,
   "observedPaths": [],
   "declaredLimits": {
@@ -21,5 +21,5 @@
     "code": "CAPABILITY_UNAVAILABLE",
     "message": "contract does not define a safe live probe request"
   },
-  "recordedAt": "2026-10-09T18:52:48.609Z"
+  "recordedAt": "2026-10-13T05:50:36.962Z"
 }

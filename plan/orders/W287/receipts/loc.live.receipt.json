@@ -5,7 +5,7 @@
   "endpointLabel": "www.loc.gov",
   "contractHash": "5b1e51396b256bafe9efd8321a41fdbc2d98b4a38b901cee3512feebb7fdeb24",
   "requestHash": "c248cae9fe30bba74fc5a36a6830281feebac2359f977f95095944249944effa",
-  "responseHash": "341de9ca3a526449ea769e8b2714af109d70ea30087f2ac228e4bcd1a05737e1",
+  "responseHash": "5c370505b1b1c46123dc6505e392eebaf0ef69471c6d89e66fd8325015ab472b",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -21,5 +21,5 @@
     "code": "TRANSPORT_FAILURE",
     "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-11T20:38:36.341Z"
+  "recordedAt": "2026-10-13T05:50:26.753Z"
 }

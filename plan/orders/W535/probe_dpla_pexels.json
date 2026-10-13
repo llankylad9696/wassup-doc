@@ -1,0 +1,3044 @@
+{
+  "schemaVersion": "ProviderQueryProbeV1",
+  "probedAt": "2026-10-13T05:57:17.144Z",
+  "sampledRequirements": 12,
+  "table": [
+    {
+      "providerId": "dpla",
+      "shape": "entity",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 9,
+      "withOnSubject": 9,
+      "usable": 72,
+      "onSubject": 72
+    },
+    {
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 8,
+      "withOnSubject": 8,
+      "usable": 64,
+      "onSubject": 64
+    },
+    {
+      "providerId": "dpla",
+      "shape": "place",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 8,
+      "withOnSubject": 8,
+      "usable": 64,
+      "onSubject": 64
+    },
+    {
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 8,
+      "withOnSubject": 8,
+      "usable": 64,
+      "onSubject": 64
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 9,
+      "withOnSubject": 7,
+      "usable": 72,
+      "onSubject": 55
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "probes": 11,
+      "errors": 3,
+      "withUsable": 8,
+      "withOnSubject": 6,
+      "usable": 64,
+      "onSubject": 47
+    },
+    {
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 8,
+      "withOnSubject": 6,
+      "usable": 64,
+      "onSubject": 47
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 9,
+      "withOnSubject": 5,
+      "usable": 72,
+      "onSubject": 39
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 7,
+      "withOnSubject": 3,
+      "usable": 50,
+      "onSubject": 11
+    },
+    {
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 4,
+      "withOnSubject": 3,
+      "usable": 18,
+      "onSubject": 10
+    },
+    {
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 4,
+      "withOnSubject": 3,
+      "usable": 18,
+      "onSubject": 10
+    },
+    {
+      "providerId": "dpla",
+      "shape": "place+date",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 3,
+      "withOnSubject": 3,
+      "usable": 10,
+      "onSubject": 10
+    },
+    {
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 4,
+      "withOnSubject": 3,
+      "usable": 18,
+      "onSubject": 10
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "probes": 11,
+      "errors": 3,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "probes": 12,
+      "errors": 4,
+      "withUsable": 2,
+      "withOnSubject": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 2,
+      "withOnSubject": 0,
+      "usable": 2,
+      "onSubject": 0
+    },
+    {
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "probes": 12,
+      "errors": 3,
+      "withUsable": 2,
+      "withOnSubject": 0,
+      "usable": 2,
+      "onSubject": 0
+    },
+    {
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 12,
+      "usable": 96,
+      "onSubject": 65
+    },
+    {
+      "providerId": "pexels",
+      "shape": "place",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 12,
+      "usable": 96,
+      "onSubject": 61
+    },
+    {
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 9,
+      "usable": 96,
+      "onSubject": 34
+    },
+    {
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 9,
+      "usable": 96,
+      "onSubject": 30
+    },
+    {
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 8,
+      "usable": 96,
+      "onSubject": 53
+    },
+    {
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "probes": 11,
+      "errors": 0,
+      "withUsable": 11,
+      "withOnSubject": 8,
+      "usable": 88,
+      "onSubject": 48
+    },
+    {
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 8,
+      "usable": 96,
+      "onSubject": 47
+    },
+    {
+      "providerId": "pexels",
+      "shape": "entity",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 8,
+      "usable": 96,
+      "onSubject": 35
+    },
+    {
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "probes": 12,
+      "errors": 0,
+      "withUsable": 12,
+      "withOnSubject": 7,
+      "usable": 96,
+      "onSubject": 41
+    }
+  ],
+  "rows": [
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Lake Mead drought present day",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "drought reservoir mineral ring",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "concrete dam",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "concrete dam Hoover Dam",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "concrete dam 1932",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Black Canyon Colorado River",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Black Canyon before Hoover Dam 1930s",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "river through narrow canyon",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "diversion tunnels",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "diversion tunnels Arizona",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Lake Mead drought present day",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Arizona",
+      "total": 3951,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "diversion tunnels 1932",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Black Canyon",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Lake Mead drought present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Hoover Dam job seekers",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon Colorado River",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Hoover Dam workers 1931",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "Great Depression job seekers",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3089,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "drought reservoir mineral ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Boulder City",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "concrete dam",
+      "total": 342,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1931",
+      "total": 2569,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Hoover Dam construction workers",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon Colorado River",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Hoover Dam workers 1931",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "concrete dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "1930s construction workers archival",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3089,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "concrete dam Hoover Dam",
+      "total": 342,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Boulder City",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1931",
+      "total": 2569,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "concrete dam Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Hoover Dam concrete blocks",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon dam site",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Hoover Dam construction 1933",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "concrete curing construction",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "diversion tunnels",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "diversion tunnels Hoover Dam",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 16,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "diversion tunnels 1935",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "concrete dam 1932",
+      "total": 342,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Hoover Dam construction workers",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 6
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon dam site",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Hoover Dam construction workers 1933",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "historic dam construction crew",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "concrete dam 1932",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3089,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 3389,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1935",
+      "total": 2562,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Lake Mead Hoover Dam aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Lake Mead drought 2026",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c0a1396d115d536e1a72bafa",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "drought reservoir low water",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3089,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 3389,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Black Canyon Colorado River",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 4198,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Lake Mead reservoir",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Lake Mead aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Black Canyon Colorado River",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Lake Mead present day",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "desert reservoir aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 6
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 3089,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon aerial",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 3389,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 4198,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Arizona Nevada Colorado River allocation",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Central Arizona Project canal aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Black Canyon before Hoover Dam 1930s",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "desert aqueduct water",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "Lake Mead shoreline",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Black Canyon before Hoover Dam 1930s",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "Lake Mead shoreline Arizona",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Arizona",
+      "total": 3951,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "Lake Mead shoreline 1922",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Arizona Nevada",
+      "total": 5163,
+      "usable": 8,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "SNWA third intake Lake Mead",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Lake Mead third intake 2022",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "water pipeline intake infrastructure",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "river through narrow canyon",
+      "total": 91,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "hydropower turbines",
+      "total": 4433,
+      "usable": 8,
+      "onSubject": 5
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "hydropower turbines Hoover Dam",
+      "total": 5071,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 3000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "hydropower turbines 2022",
+      "total": 4459,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "SNWA third",
+      "total": 2105,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "river through narrow canyon",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Colorado River desert canyon",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Black Canyon aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "diversion tunnels",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Colorado River drought 2026",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "desert river aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "U.S. Department of the Interior",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "U.S. Department of the Interior Arizona",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 6
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "diversion tunnels",
+      "total": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Arizona",
+      "total": 3951,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "diversion tunnels Arizona",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "U.S. Department of the Interior 2026",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Colorado River",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 6
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "plan.literal",
+      "query": "Colorado River desert aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "plan.location",
+      "query": "Colorado River canyon aerial",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "plan.era",
+      "query": "Colorado River today",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "diversion tunnels Arizona",
+      "total": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "plan.generic",
+      "query": "desert river aerial drone",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Arizona",
+      "total": 17947,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "entity",
+      "query": "water agreement",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "entity+place",
+      "query": "water agreement Mexico",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "place",
+      "query": "Mexico",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 3
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Arizona",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "entity+year",
+      "query": "water agreement 2026",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "pexels",
+      "shape": "literal.2words",
+      "query": "Colorado River",
+      "total": 8000,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "diversion tunnels 1932",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "diversion tunnels 1932",
+      "total": 2,
+      "usable": 2,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Black Canyon",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 7
+    },
+    {
+      "requirement": "opp-ac7f4ed9b27a7d2a27488066",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Black Canyon",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Hoover Dam job seekers",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Hoover Dam job seekers",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon Colorado River",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon Colorado River",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Hoover Dam workers 1931",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Hoover Dam workers 1931",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "Great Depression job seekers",
+      "total": 216,
+      "usable": 8,
+      "onSubject": 2
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "Great Depression job seekers",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Boulder City",
+      "total": 828,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Boulder City",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1931",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 1931",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-f3ad4131238a5297d426e317",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Hoover Dam construction workers",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Hoover Dam construction workers",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon Colorado River",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon Colorado River",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Hoover Dam workers 1931",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Hoover Dam workers 1931",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "1930s construction workers archival",
+      "total": 34,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "1930s construction workers archival",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Boulder City",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Boulder City",
+      "total": 828,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Boulder City",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1931",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 1931",
+      "total": 4,
+      "usable": 4,
+      "onSubject": 4
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-394fde86a307b3d8ba2d9414",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Hoover Dam concrete blocks",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Hoover Dam concrete blocks",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon dam site",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon dam site",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Hoover Dam construction 1933",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Hoover Dam construction 1933",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "concrete curing construction",
+      "total": 15,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "concrete curing construction",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "diversion tunnels",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "diversion tunnels",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "diversion tunnels Hoover Dam",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "diversion tunnels Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "diversion tunnels 1935",
+      "total": 19,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "diversion tunnels 1935",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c9cb91f2f38d72a46d18dd9c",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Hoover Dam",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Hoover Dam construction workers",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Hoover Dam construction workers",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon dam site",
+      "total": 301,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon dam site",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Hoover Dam construction workers 1933",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Hoover Dam construction workers 1933",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "historic dam construction crew",
+      "total": 322,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "historic dam construction crew",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 9,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 9,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 1935",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 1935",
+      "total": 9,
+      "usable": 8,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-08b5898d1ac72c353c6dbd2a",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Hoover Dam",
+      "total": 1,
+      "usable": 1,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Lake Mead bathtub ring",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead bathtub ring",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Lake Mead Hoover Dam aerial",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Lake Mead Hoover Dam aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Lake Mead drought 2026",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Lake Mead drought 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "drought reservoir low water",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "drought reservoir low water",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-a3dfaca5135369b19f38e99d",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Lake Mead reservoir",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Lake Mead reservoir",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Lake Mead aerial",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Lake Mead aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Lake Mead present day",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Lake Mead present day",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "desert reservoir aerial",
+      "total": 32,
+      "usable": 8,
+      "onSubject": 1
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "desert reservoir aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Bureau of Reclamation",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Bureau of Reclamation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Bureau of Reclamation Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "total": 854,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Bureau of Reclamation 2026",
+      "total": 6435,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Bureau of Reclamation 2026",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Lake Mead",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-c3a47081b2547175ff164b71",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Lake Mead",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Arizona Nevada Colorado River allocation",
+      "total": 518,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Arizona Nevada Colorado River allocation",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Central Arizona Project canal aerial",
+      "total": 432,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Central Arizona Project canal aerial",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "desert aqueduct water",
+      "total": 2,
+      "usable": 2,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "desert aqueduct water",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "Lake Mead shoreline",
+      "total": 310,
+      "usable": 8,
+      "onSubject": 8
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "Lake Mead shoreline",
+      "total": 0,
+      "usable": 0,
+      "onSubject": 0
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "Lake Mead shoreline Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "Lake Mead shoreline Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "Lake Mead shoreline 1922",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "Lake Mead shoreline 1922",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Arizona Nevada",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-96df77de44f3c252a37c4893",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Arizona Nevada",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "SNWA third intake Lake Mead",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "SNWA third intake Lake Mead",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Lake Mead shoreline aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Lake Mead shoreline aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Lake Mead third intake 2022",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Lake Mead third intake 2022",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "water pipeline intake infrastructure",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "water pipeline intake infrastructure",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "hydropower turbines",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "hydropower turbines",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "hydropower turbines Hoover Dam",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "hydropower turbines Hoover Dam",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Hoover Dam",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Hoover Dam",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "hydropower turbines 2022",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "hydropower turbines 2022",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "SNWA third",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-eabd394714be0a347300bc7b",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "SNWA third",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Colorado River desert canyon",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Colorado River desert canyon",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Black Canyon aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Black Canyon aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Colorado River drought 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Colorado River drought 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "desert river aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "desert river aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "U.S. Department of the Interior",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "U.S. Department of the Interior",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "U.S. Department of the Interior Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "U.S. Department of the Interior Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Arizona",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "U.S. Department of the Interior 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "U.S. Department of the Interior 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Colorado River",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-e47a771165bd701537ea1f2c",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Colorado River",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.literal",
+      "query": "Colorado River desert aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.literal+date",
+      "query": "Colorado River desert aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.location",
+      "query": "Colorado River canyon aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.location+date",
+      "query": "Colorado River canyon aerial",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.era",
+      "query": "Colorado River today",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.era+date",
+      "query": "Colorado River today",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.generic",
+      "query": "desert river aerial drone",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "plan.generic+date",
+      "query": "desert river aerial drone",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity",
+      "query": "water agreement",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity+date",
+      "query": "water agreement",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity+place",
+      "query": "water agreement Mexico",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity+place+date",
+      "query": "water agreement Mexico",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "place",
+      "query": "Mexico",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "place+date",
+      "query": "Mexico",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity+year",
+      "query": "water agreement 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "entity+year+date",
+      "query": "water agreement 2026",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "literal.2words",
+      "query": "Colorado River",
+      "error": "provider-blocked-bot-challenge"
+    },
+    {
+      "requirement": "opp-251162f79850865d9b12ed03",
+      "providerId": "dpla",
+      "shape": "literal.2words+date",
+      "query": "Colorado River",
+      "error": "provider-blocked-bot-challenge"
+    }
+  ]
+}

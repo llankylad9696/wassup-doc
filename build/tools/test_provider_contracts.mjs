@@ -225,7 +225,7 @@ export async function testUnderusedProviderRoutes() {
     `${providerId} must be blocked before a provider request without documented query limits`,
   );
   await blocked("freesound","rain on metal",{limit:4,mediaType:"audio",acousticFilters:{duration:[1,8],brightness:[0.2,0.7]}});
-  await blocked("dpla","valley transect",{limit:2,mediaType:"image"});
+  await blocked("usgs","valley transect",{limit:2,mediaType:"image"});
   strictAssert.equal(routeCalls,0,"ineligible routes must not invoke injected provider request functions");
   const nasaSvsCalls=[];
   await searchProvider("nasa-svs","ocean circulation",{limit:2,mediaType:"video",requestJson:async url=>{
