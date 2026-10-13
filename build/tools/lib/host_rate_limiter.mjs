@@ -61,9 +61,9 @@ function writeAtomic(file, value) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function withStateLock(stateDir, hostClass, task) {
-  fs.mkdirSync(stateDir, {recursive: true});
-  const lockFile = `${stateFile(stateDir, hostClass)}.lock`;
+async function withFileLock(file, label, task) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const lockFile = `${file}.lock`;
   const deadline = Date.now() + LOCK_WAIT_MS;
   let descriptor = null;
   while (descriptor == null) {
@@ -75,7 +75,7 @@ async function withStateLock(stateDir, hostClass, task) {
     catch (error) {
       if (descriptor != null) { try { fs.closeSync(descriptor); } catch {} descriptor = null; try { fs.rmSync(lockFile, {force: true}); } catch {} }
       if (error?.code !== "EEXIST") throw error;
-      if (Date.now() >= deadline) throw new HostRateLimiterError("host-rate-lock-timeout", `timed out acquiring ${hostClass} rate-state lock`);
+      if (Date.now() >= deadline) throw new HostRateLimiterError("host-rate-lock-timeout", `timed out acquiring ${label} rate-state lock`);
       await wait(10);
     }
   }
@@ -86,6 +86,8 @@ async function withStateLock(stateDir, hostClass, task) {
     fs.rmSync(lockFile, {force: true});
   }
 }
+
+const withStateLock = (stateDir, hostClass, task) => withFileLock(stateFile(stateDir, hostClass), hostClass, task);
 
 function retryAfterMs(errorOrResponse, now) {
   const headers = errorOrResponse?.headers || errorOrResponse?.response?.headers || errorOrResponse?.responseHeaders;
@@ -213,4 +215,55 @@ export async function requestWithHostRateLimit({hostClass: rawClass, url, reques
     }
     throw error;
   }
+}
+
+// The same locked, atomic state discipline used for LOC also admits media search.
+// Sliding windows are deliberate: they never assume a provider's calendar reset time.
+function mediaStateFile(stateDir, providerId) {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(providerId)) throw new TypeError("invalid media provider rate class");
+  return path.join(stateDir, `media-${providerId}.json`);
+}
+
+async function withMediaStateLock(stateDir, providerId, task) {
+  const file = mediaStateFile(stateDir, providerId);
+  return withFileLock(file, providerId, () => task(file));
+}
+
+function mediaState(file, providerId) {
+  if (!fs.existsSync(file)) return {schemaVersion: 1, providerId, windows: {}, cooldownUntilMs: 0};
+  try {
+    const state = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (state?.schemaVersion === 1 && state.providerId === providerId && state.windows && typeof state.windows === "object") return state;
+  } catch { /* malformed durable state must not reset the provider's consumed quota */ }
+  throw new HostRateLimiterError("media-rate-state-invalid", `invalid durable rate state for ${providerId}`);
+}
+
+export async function reserveMediaProviderToken({providerId, windows, stateDir, now = Date.now()} = {}) {
+  if (!Array.isArray(windows) || !windows.length || !stateDir) throw new TypeError("media rate windows and stateDir are required");
+  const at = timeMs(now);
+  return withMediaStateLock(stateDir, providerId, file => {
+    const state = mediaState(file, providerId);
+    let next = Math.max(0, Number(state.cooldownUntilMs) || 0);
+    for (const {name, limit, windowMs} of windows) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(windowMs) || windowMs < 1) throw new TypeError("invalid media rate window");
+      const used = (state.windows[name] || []).filter(timestamp => Number.isFinite(timestamp) && timestamp + windowMs > at).sort((a, b) => a - b);
+      state.windows[name] = used;
+      if (used.length >= limit) next = Math.max(next, used[used.length - limit] + windowMs);
+    }
+    if (next > at) { writeAtomic(file, state); return {allowed: false, nextEligibleAt: new Date(next).toISOString()}; }
+    for (const {name} of windows) state.windows[name].push(at);
+    state.cooldownUntilMs = 0;
+    writeAtomic(file, state);
+    return {allowed: true};
+  });
+}
+
+export async function drainMediaProviderBucket({providerId, stateDir, until, now = Date.now()} = {}) {
+  const at = timeMs(now), target = timeMs(until);
+  if (!stateDir || target <= at) return;
+  await withMediaStateLock(stateDir, providerId, file => {
+    const state = mediaState(file, providerId);
+    state.cooldownUntilMs = Math.max(Number(state.cooldownUntilMs) || 0, target);
+    writeAtomic(file, state);
+  });
 }

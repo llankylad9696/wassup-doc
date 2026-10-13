@@ -12,6 +12,8 @@ import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.
 import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
 import {credential, loadEnv} from "./env.mjs";
 import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider_cache.mjs";
+import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency, mediaProviderLimit, parseRetryAfter} from "./provider_rate_limits.mjs";
+import {reserveMediaProviderToken, drainMediaProviderBucket} from "./host_rate_limiter.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const QUERY_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/QueryLedgerV2.schema.json"), "utf8"));
@@ -469,7 +471,10 @@ function makeFailure(error, nowMs) {
           // through to PROVIDER_SHAPE_ERROR (terminal) and killed ~1,200 EP001 P04 queries unfetched (2026-10-13).
           : rawCode === "TRANSPORT_FAILURE" || status >= 500 || /timeout|fetch failed|socket|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN|deadline exhausted|operation was aborted|AbortError/i.test(text) ? "TRANSPORT_FAILURE"
             : "PROVIDER_SHAPE_ERROR";
-  const retryAfterMsValue = Number(error?.retryAfterMs);
+  const headers = error?.headers || error?.response?.headers || error?.responseHeaders;
+  const retryHeader = typeof headers?.get === "function" ? headers.get("retry-after") : Object.entries(headers || {}).find(([key]) => key.toLowerCase() === "retry-after")?.[1];
+  const parsedRetry = retryHeader == null ? null : parseRetryAfter(retryHeader, nowMs);
+  const retryAfterMsValue = Number(parsedRetry ?? error?.retryAfterMs);
   const retryAfterMs = Number.isFinite(retryAfterMsValue) && retryAfterMsValue >= 0 ? Math.ceil(retryAfterMsValue) : null;
   const retryAfterAt = typeof error?.retryAfterAt === "string" && Number.isFinite(Date.parse(error.retryAfterAt))
     ? new Date(Date.parse(error.retryAfterAt)).toISOString()
@@ -1000,7 +1005,7 @@ function pageWorkFromCheckpoint(frontier, query, cursor, adapter) {
 function promoteDeferred(frontier, work) {
   const current = frontier.checkpointStore.readCheckpoint(work.workUnitId);
   if (!current || current.status !== "deferred") return current;
-  if (current.attempt >= CHECKPOINT_MAX_ATTEMPTS) {
+  if (!current.ratePaced && current.attempt >= CHECKPOINT_MAX_ATTEMPTS) {
     const pageEntry = {...current.pageEntry, status: "terminal", errors: current.failureHistory || current.pageEntry.errors};
     return frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, status: "terminal", retryClass: "terminal", pageEntry, nextEligibleAt: null});
   }
@@ -1008,7 +1013,8 @@ function promoteDeferred(frontier, work) {
   return frontier.checkpointStore.writeCheckpoint(work.workUnitId, {
     ...current,
     status: "running",
-    attempt: current.attempt + 1,
+    attempt: current.attempt + (current.ratePaced ? 0 : 1),
+    ratePaced: false,
     retryClass: "transport",
     pageEntry,
     nextEligibleAt: null,
@@ -1135,23 +1141,27 @@ function candidateRows(frontier) {
 }
 
 function providerConcurrentLimit(root, providerId) {
-  try {
-    const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_registry.json"), "utf8"));
-    const row = registry.providers?.find?.(item => item.id === providerId);
-    const value = row?.maxConcurrentRequests;
-    if (value === undefined) return 1;
-    if (!Number.isSafeInteger(value) || value < 1 || value > 16 || typeof row.concurrencyDocsUrl !== "string" || !/^https:\/\//.test(row.concurrencyDocsUrl))
-      throw new TypeError(`provider ${providerId} has an invalid documented concurrency limit`);
-    return value;
-  } catch (error) {
-    if (error.code === "ENOENT") return 1;
-    throw error;
-  }
+  try { return mediaSearchProviderConcurrency(mediaSearchConcurrencyPolicy(root), providerId); }
+  catch (error) { if (/unreadable/.test(error.message) && !fs.existsSync(path.join(root, "build/config/provider_rate_limits.json"))) return 1; throw error; }
 }
 
 /** Run each provider up to its documented limit; page and candidate checkpoints survive a restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir} = {}) {
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil} = {}) {
   const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+  const policy = fs.existsSync(path.join(frontier.root, "build/config/provider_rate_limits.json")) ? mediaSearchConcurrencyPolicy(frontier.root) : null;
+  const deadline = Number(frontier.now()) + Number(runDeadlineMs ?? policy?.timeBudget.runDeadlineMs ?? 0);
+  const rateStateDir = path.join(frontier.root, "build/runtime/media-provider-limiter");
+  const waiting = new Map();
+  const mediaLimits = new Map([...frontier.queriesByProvider.keys()].map(id => [id, mediaProviderLimit(frontier.root, id)]));
+  const maxGlobal = policy?.maxGlobal || 16;
+  let activeRequests = 0;
+  const requestQueue = [];
+  const withGlobalSlot = async task => {
+    if (activeRequests < maxGlobal) activeRequests++;
+    else await new Promise(resolve => requestQueue.push(resolve));
+    try { return await task(); }
+    finally { if (requestQueue.length) requestQueue.shift()(); else activeRequests--; }
+  };
   const drain = async providerId => { for (;;) {
     let work = resumeFrontier(frontier, {providerId});
     if (work?.status === "cycle") throw work.error;
@@ -1173,10 +1183,29 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     try {
     const dispatchTime = Number(frontier.now());
     work.plannedAt ||= new Date(dispatchTime).toISOString();
-    work.dispatchedAt = new Date(dispatchTime).toISOString(); work.dispatchedAtMs = dispatchTime;
     let response;
-    try { response = readPageCache(frontier, work) || readSharedPage(frontier, work) || await requestPage(frontier, work); }
+    try {
+      response = readPageCache(frontier, work) || readSharedPage(frontier, work);
+      if (!response) {
+        const admitted = await withGlobalSlot(async () => {
+          const limit = mediaLimits.get(providerId);
+          if (limit?.windows?.length) {
+            const grant = await reserveMediaProviderToken({providerId, windows: limit.windows, stateDir: rateStateDir, now: frontier.now()});
+            if (!grant.allowed) return {nextEligibleAt: grant.nextEligibleAt};
+          }
+          work.dispatchedAt = new Date(frontier.now()).toISOString(); work.dispatchedAtMs = Number(frontier.now());
+          return {response: await requestPage(frontier, work)};
+        });
+        if (admitted.nextEligibleAt) { waiting.set(providerId, Math.max(waiting.get(providerId) || 0, Date.parse(admitted.nextEligibleAt))); break; }
+        response = admitted.response;
+      }
+    }
     catch (error) {
+      const failure = makeFailure(error, Number(frontier.now()));
+      if (failure.code === "RATE_LIMIT" && mediaLimits.get(providerId)?.windows?.length) {
+        const until = Date.parse(failure.nextEligibleAt || "");
+        if (Number.isFinite(until)) await drainMediaProviderBucket({providerId, stateDir: rateStateDir, now: frontier.now(), until});
+      }
       for (const target of fanout) {
         const checkpoint = frontier.checkpointStore.readCheckpoint(target.workUnitId);
         if (checkpoint?.status === "deferred") continue;
@@ -1198,8 +1227,31 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     }
     } finally { for (const target of fanout) frontier.inFlightQueries.delete(target.query); }
   } };
-  await Promise.all([...frontier.queriesByProvider.keys()].flatMap(providerId =>
-    Array.from({length: providerConcurrentLimit(frontier.root, providerId)}, () => drain(providerId))));
+  const ids = [...frontier.queriesByProvider.keys()];
+  const workers = () => ids.flatMap(id => Array.from({length: providerConcurrentLimit(frontier.root, id)}, () => drain(id)));
+  for (;;) {
+    waiting.clear();
+    await Promise.all(workers());
+    for (const id of ids) {
+      const circuit = readProviderCircuit(frontier, id);
+      const eligible = Date.parse(circuit?.nextEligibleAt || "");
+      if (!circuit?.externalHold && Number.isFinite(eligible) && eligible > Number(frontier.now()))
+        waiting.set(id, Math.max(waiting.get(id) || 0, eligible));
+    }
+    if (!waiting.size) break;
+    const earliest = Math.min(...waiting.values());
+    if (earliest > deadline) {
+      for (const [providerId, at] of waiting) {
+        const work = nextPageWork(frontier, {providerId});
+        if (!isWorkReady(work)) continue;
+        deferFrontier(frontier, work, Object.assign(new Error("provider bucket refill pending"), {code: "QUOTA_EXHAUSTED", retryAfterAt: new Date(at).toISOString()}), false);
+        const current = frontier.checkpointStore.readCheckpoint(work.workUnitId);
+        frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, ratePaced: true});
+      }
+      break;
+    }
+    await (waitUntil ? waitUntil(earliest) : new Promise(resolve => setTimeout(resolve, Math.max(0, earliest - Number(frontier.now())))));
+  }
   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
   const refused = queriesOut.filter(row => row.status === "terminal" && row.errors.some(error => error.action === "QUARANTINE_UNIT" && ["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error.code)));
   const refusedByRequirement = [...new Set(refused.map(row => row.requirementId))].sort().map(requirementId => {
@@ -1234,6 +1286,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       : queriesOut.some(row => row.status === "running") ? "running"
         : queriesOut.some(row => row.status === "terminal" && !refused.includes(row)) ? "terminal" : "completed",
     frontier,
+    nextEligibleAt: queriesOut.filter(row => row.status === "deferred").map(row => row.errors.at(-1)?.nextEligibleAt).filter(Boolean).sort()[0] || null,
     counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, refused: refused.length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
   };
 }

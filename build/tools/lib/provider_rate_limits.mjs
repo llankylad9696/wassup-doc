@@ -49,6 +49,23 @@ export function mediaSearchProviderConcurrency(policy, providerId) {
   return Math.min(policy.maxGlobal, policy.perProvider[String(providerId || "")] || policy.defaultPerProvider);
 }
 
+export function mediaProviderLimit(root, providerId) {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_rate_limits.json"), "utf8")); }
+  catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+  const row = config?.mediaProviderLimits?.[providerId];
+  const required = new Set(["wikimedia", "commons-agency", "nara", "internet-archive", "europeana", "dpla", "smithsonian", "nasa", "nasa-svs", "openverse", "pexels", "pixabay", "unsplash", "youtube", "loc"]);
+  if (!row) {
+    if (required.has(providerId)) throw new Error(`media provider limit is missing for ${providerId}`);
+    return null; // Local fixture providers have no external quota.
+  }
+  if (row.delegatedLimiter === "loc-json" && providerId === "loc") return {...row, windows: []};
+  if (!Array.isArray(row.effective) || !row.effective.length || !row.effective.every(window =>
+    typeof window.name === "string" && Number.isSafeInteger(window.limit) && window.limit > 0 && Number.isSafeInteger(window.windowMs) && window.windowMs > 0))
+    throw new Error(`media provider limit is malformed for ${providerId}`);
+  return {...row, windows: row.effective};
+}
+
 export function scopeIdHash(value) { return value == null || value === "" ? null : sha(value); }
 export function canonicalScopeKey({provider, scope, scopeId, scopeIdHash: idHash, model = "*", endpoint = "*"} = {}) {
   return [String(provider || "generic").toLowerCase(), String(scope || "endpoint"), idHash || scopeIdHash(scopeId) || "*", model || "*", endpoint || "*"].join("/");

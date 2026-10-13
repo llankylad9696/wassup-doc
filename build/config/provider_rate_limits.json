@@ -53,18 +53,20 @@
       "defaultPerProvider": 1,
       "perProvider": {
         "youtube": 1,
-        "unsplash": 1,
+        "unsplash": 2,
         "nara": 2,
-        "pexels": 1,
+        "pexels": 4,
         "pixabay": 2,
-        "openverse": 1,
-        "wikimedia": 1,
-        "commons-agency": 1,
+        "openverse": 2,
+        "wikimedia": 2,
+        "commons-agency": 2,
         "dpla": 1,
-        "europeana": 1,
-        "internet-archive": 1,
+        "europeana": 2,
+        "internet-archive": 4,
         "smithsonian": 1,
         "nasa": 1,
+        "nasa-svs": 1,
+        "loc": 1,
         "nasa-3d": 1,
         "polyhaven": 1
       },
@@ -222,6 +224,23 @@
         }
       }
     }
+  },
+  "mediaProviderLimits": {
+    "wikimedia": {"scope": "shared Wikimedia host/IP", "documented": "No stable numeric search quota in saved API docs; gateway limits vary", "effective": [{"name": "pace", "limit": 2, "windowMs": 1000}], "pageSizeMax": 500, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://www.mediawiki.org/wiki/API:Etiquette"},
+    "commons-agency": {"scope": "shared Wikimedia host/IP", "documented": "No stable numeric search quota in saved API docs; gateway limits vary", "effective": [{"name": "pace", "limit": 2, "windowMs": 1000}], "pageSizeMax": 500, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://www.mediawiki.org/wiki/API:Etiquette"},
+    "nara": {"scope": "API key", "documented": {"requestsPerMonth": 10000, "reset": "first of each month"}, "effective": [{"name": "month", "limit": 9500, "windowMs": 2678400000}, {"name": "pace", "limit": 2, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "temporary block until next month; honor later server time", "docsUrl": "https://www.archives.gov/research/catalog/help/api"},
+    "internet-archive": {"scope": "shared host/IP", "documented": "No universal numeric search quota; bot guide recommends controlled concurrency and honoring 429", "effective": [{"name": "pace", "limit": 4, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "honor 429 Retry-After", "docsUrl": "https://archive.org/developers/bots.html"},
+    "europeana": {"scope": "API key and tier", "documented": "Personal/project quotas vary by key; no stable public numeric quota", "effective": [{"name": "pace", "limit": 2, "windowMs": 1000}], "pageSizeMax": 100, "retryAfter": "429 denotes usage limit; honor header if present", "docsUrl": "https://europeana.atlassian.net/wiki/spaces/EF/pages/2462351393/Accessing+the+APIs"},
+    "dpla": {"scope": "API key/IP unverified", "documented": "Saved official pages were access-refused; numeric quota unverified", "effective": [{"name": "pace", "limit": 1, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://pro.dp.la/developers/api-basics"},
+    "smithsonian": {"scope": "API key/IP unverified", "documented": "Saved API schema unavailable; numeric quota unverified", "effective": [{"name": "pace", "limit": 1, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://edan.si.edu/openaccess/apidocs/"},
+    "nasa": {"scope": "images.nasa.gov host/IP; api.nasa.gov quota does not apply", "documented": "Saved Images API PDF did not yield a verifiable numeric quota", "effective": [{"name": "pace", "limit": 1, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf"},
+    "nasa-svs": {"scope": "SVS host/IP", "documented": "No fixed request quota stated", "effective": [{"name": "pace", "limit": 1, "windowMs": 1000}], "pageSizeMax": 2000, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://svs.gsfc.nasa.gov/help/"},
+    "openverse": {"scope": "OAuth application tier or unauthenticated IP", "documented": "Standard/enhanced tier limits exist but saved docs give no stable numeric allowance", "effective": [{"name": "pace", "limit": 2, "windowMs": 1000}], "pageSizeMax": null, "retryAfter": "honor throttle Retry-After", "docsUrl": "https://docs.openverse.org/api/reference/authentication_and_throttling.html"},
+    "pexels": {"scope": "API key", "documented": {"requestsPerHour": 200, "requestsPerMonth": 20000}, "effective": [{"name": "hour", "limit": 190, "windowMs": 3600000}, {"name": "month", "limit": 19000, "windowMs": 2678400000}], "pageSizeMax": 80, "retryAfter": "429; successful responses expose X-Ratelimit-Reset", "docsUrl": "https://www.pexels.com/api/documentation/"},
+    "pixabay": {"scope": "API key, not IP", "documented": {"requestsPer60Seconds": 100}, "effective": [{"name": "minute", "limit": 90, "windowMs": 60000}], "pageSizeMax": 200, "retryAfter": "X-RateLimit-Reset seconds; honor later Retry-After", "docsUrl": "https://pixabay.com/api/docs/"},
+    "unsplash": {"scope": "application key; default demo tier", "documented": {"demoRequestsPerHour": 50, "approvedProductionRequestsPerHour": 1000}, "effective": [{"name": "hour", "limit": 45, "windowMs": 3600000}], "pageSizeMax": 30, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://unsplash.com/documentation"},
+    "youtube": {"scope": "yt-dlp search from host/IP", "documented": "yt-dlp publishes no numeric ytsearch API quota; observed conservative pace", "effective": [{"name": "pace", "limit": 1, "windowMs": 2000}], "pageSizeMax": 15, "retryAfter": "honor provider Retry-After if exposed", "docsUrl": "https://github.com/yt-dlp/yt-dlp"},
+    "loc": {"scope": "www.loc.gov host/IP", "documented": {"jsonRequestsPerMinute": 20, "blockOnExcessMs": 3600000}, "effective": [], "delegatedLimiter": "loc-json", "pageSizeMax": 1000, "retryAfter": "429/CAPTCHA cooldown one hour or later Retry-After", "docsUrl": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"}
   },
   "geminiPerKeyModels": {
     "gemma-4-31b-it": {
