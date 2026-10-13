@@ -3399,3 +3399,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   has conflicting rights or content". Fixed: quarantine only that candidate (test_p04_candidate_conflict fails on old code).
 - Ship 91 running (bg) with that fix. Then check the resume audit: P04 must re-run from its checkpoints (reopened transient
   pages included). Quota weekly 90% at 05:40.
+
+## UPDATE 302 (2026-10-13 07:05 SAST)
+- After ship 91 the autopilot was idle: readiness provenance.gate FAIL (GATE_INTEGRITY_FAILED). Channel manifest still had old
+  hashes for 3 AUTO-tier files changed in ships 90-91 (archival_sources, provider_clients, provider_frontier): adoption only
+  compared HARDCODED files and reported "already covered". Fixed (adopt drift = HARDCODED + engine-owned AUTO; release-train
+  test green). Ship 92 running (bg): its adoption re-pins the 3 files; then P04 should retry.
