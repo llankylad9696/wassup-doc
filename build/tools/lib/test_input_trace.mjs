@@ -78,7 +78,7 @@ function install(root, dir) {
     if (found.kind === "outside") {
       // Files/probes outside the checkout are content inputs too. Directory
       // enumeration needs its own declared closure; do not silently omit it.
-      if (kind === "read" || kind === "probe") observe(`@external/${encodeTraceInput(found.absolute)}`);
+      if ((kind === "read" || kind === "probe") && !pathsOnly) observe(`@external/${encodeTraceInput(found.absolute)}`);
       else state.outside.add(found.absolute);
     } else if (found.rel === "node_modules" || found.rel.startsWith("node_modules/")) return;
     else if (found.rel === ".git" || found.rel.startsWith(".git/")) state.reasons.add("git-metadata-read");
