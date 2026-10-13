@@ -83,7 +83,10 @@ if (argv.includes("--adopt-release")) {
     if(transition==="successor"&&(identity.predecessor.generation!==tail.generation||identity.predecessor.digest!==parentDigest||identity.predecessor.adoptionDigest!==parentAdoption))throw new Error("qualification predecessor differs from authenticated lineage tail");
     const manifestPath = path.join(ROOT, "build", "gate_manifest.json");
     const prior = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
-    const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
+    // Every engine-owned gate file, AUTO tier included: a release that changed only AUTO files (ships 90-91, 2026-10-13) was
+    // "already covered", the manifest kept the old hashes, and the readiness gate failed GATE_INTEGRITY_FAILED for every stage.
+    const driftedProtected = [...new Set([...Object.keys(gateHashes), ...Object.keys(prior?.files || {})])]
+      .filter(relative => (GATE_FILES_HARDCODED.includes(relative) || isEngineOwnedPath(relative, ROOT)) && (prior?.files || {})[relative] !== gateHashes[relative]);
     const recordAdoption = () => {
       const accepted=commitQualificationAcceptance({root:ROOT,target,candidate,releaseEvidence:{releaseIdentityHash:evidence.releaseIdentityHash,tag:evidence.tagName,peeledCommit:releaseProvenance.tagCommit,evidencePath:evidence.releaseFile,projectionPath:"build/audit/provider_qualification_release.json"},expectedAnchorOid:lineage.anchorOid});
       const next={schemaVersion:2,engineTreeHash,sourceCommit:evidence.sourceCommit,releaseIdentityHash:evidence.releaseIdentityHash,releaseFile:evidence.releaseFile,episode,adoptedAt:new Date().toISOString(),qualificationBinding:evidence.qualificationBinding,highestAcceptedQualificationGeneration:candidate.generation,acceptedIdentityDigest:accepted.acceptedIdentityDigest||identityDigest,anchorOid:accepted.anchorOid};
