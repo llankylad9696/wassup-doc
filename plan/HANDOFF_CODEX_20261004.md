@@ -3552,3 +3552,23 @@ no unnecessary waits, stay within rate limits.
 - Then: dispatch W556 (competitor watch evidence, outdo policy, per-channel/per-episode locks); W555 channel resolver.
 - Still open from UPDATE 307: pending_adoption EBUSY (start watcher via node), adoption replay reuse, ship_quiet wiring,
   W549 host tests + release-train split, quickSignature memo. Quota 22:10: 5-hour 64% (reset 22:10), weekly 59%.
+
+## UPDATE 309 (2026-10-14 00:10 SAST)
+- Ship 110 adopted? No: pending adoption at P04 boundary failed (channel_sync `git ls-files --others --ignored` over
+  runtime roots -> ENOBUFS on the provider page cache) and rolled back. P04 (old engine, running since 19:31) was
+  stopped at 22:35 (taskkill of the stage tree only; pause-checkpoint; page identity/adapter fingerprints verified equal
+  between engines so pages are reused).
+- Ship 111 (fe415ef: W552B mix-aware demand + ENOBUFS fix) adopted 23:16. P00 then hard failed
+  REBIND_UNDECLARED_COMPONENT (W554 frozen inputs had no rebind rows; treatment_categories.json never frozen).
+- Ship 112 (52e0eb9: rebind rows + freeze + static coverage test) adopted 23:55. EP001 then held at
+  eligibility.retry RETRY_CLASSIFICATION_HELD: the P00 nonretryable hold survived the fixing release.
+- RUNNING: ship 113 (stage retry route identity includes adopted engineTreeHash; + cb0746e P04 anonymous-profile guard),
+  log plan/orders/W449/ship113_runner.out. After adoption: P00 refreezes (gate_manifest re-pin), P01-P03 reuse, P04 reruns
+  on demand mode reusing pages. Measure P04_DEMAND met/unmet, P04_MIX_GAP and wall clock vs 30-min budget.
+- Ahead gap (not blocking yet): route.watchthrough:p12-independent-review image/jpeg IMAGE_QUALIFICATION_MISSING.
+- Next: W556 dispatch; W555 channel resolver; preship-suite reuse hitRate 0 (126 suite steps always rerun); adoption
+  refreeze on every gate_manifest re-pin (P00 consumes gate_manifest.json) costs a P00-P03 replay each ship.
+- Retire worktrees: .worktrees/W552, .worktrees/W552B2 (integrated).
+- 00:35 ship 113 adopt REFUSED: AUTO-only release; adoptionDriftFiles (f80ac9a) re-pins AUTO drift but pinGateManifest
+  refused delegated pins without HARDCODED drift. Fixed: one rule (lib/adoption_drift.mjs delegatedRepinRefused) used by
+  the pin, tested to agree with adoptionDriftFiles. Autopilot was left stopped; ship 114 re-syncs + adopts.

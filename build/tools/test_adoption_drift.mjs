@@ -10,3 +10,17 @@ assert.deepEqual(drift({...prior, "channel/owned.json": "o2"}), [], "channel-own
 assert.deepEqual(drift(prior), [], "no drift, no pin");
 assert.deepEqual(drift({...prior, "build/tools/lib/new.mjs": "n1"}), ["build/tools/lib/new.mjs"], "a new engine gate file is pinned");
 console.log("test_adoption_drift: PASS");
+
+import {delegatedRepinRefused} from "./lib/adoption_drift.mjs";
+const pin = overrides => delegatedRepinRefused({reapprove: true, priorCommit: "old", commit: "new", affectedProtected: [], affectedAuto: [], ...overrides});
+assert.equal(pin({affectedAuto: ["build/tools/lib/auto.mjs"]}), false, "an AUTO-only release the adoption rule re-pins is accepted (ship 113)");
+assert.equal(pin({affectedProtected: ["build/tools/hard.mjs"]}), false, "HARDCODED drift is accepted");
+assert.equal(pin({}), true, "no drift is refused");
+assert.equal(pin({affectedAuto: ["x"], commit: "old"}), true, "an unchanged baseline commit is refused");
+assert.equal(pin({affectedProtected: ["x"], reapprove: false}), true, "a non-reapproval delegated pin is refused");
+// Every drift the adoption rule reports must be a drift the pin accepts.
+for (const live of [{...prior, "build/tools/lib/auto.mjs": "a2"}, {...prior, "build/tools/hard.mjs": "h2"}, {...prior, "build/tools/lib/new.mjs": "n1"}]) {
+  const files = drift(live), hard = new Set(["build/tools/hard.mjs", "production/CHANNEL_PROFILE.md"]);
+  assert.equal(pin({affectedProtected: files.filter(file => hard.has(file)), affectedAuto: files.filter(file => !hard.has(file))}), false, `adoption drift ${files} is pinnable`);
+}
+console.log("test_adoption_drift: delegated re-pin agrees with adoption drift");

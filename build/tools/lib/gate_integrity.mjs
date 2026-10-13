@@ -38,6 +38,7 @@ import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABI
 import {computeEngineTreeHash,isChannelProject} from "./engine_tree.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {storeGateEvidence,verifyManifestGateEvidence} from "./gate_evidence.mjs";
+import {delegatedRepinRefused} from "./adoption_drift.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing approval flow. Direct user approval remains interactive; the only agent
@@ -1331,7 +1332,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   const affectedProtected=affected.filter(file=>hardcodedSet.has(file));
   const affectedAuto=affected.filter(file=>!hardcodedSet.has(file));
   const autoCommit=authority.kind==="delegated"&&affectedAuto.length?assertCommittedFiles(affectedAuto,"delegated AUTO-tier repin"):null;
-  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affectedProtected.length))
+  if(authority.kind==="delegated" && delegatedRepinRefused({reapprove,priorCommit:prior?.commit,commit,affectedProtected,affectedAuto}))
     throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
   if(authority.kind==="delegated") {
     validateDelegatedValidationEvidence(validationEvidence,commit,{engineTreeHash:computeEngineTreeHash(process.cwd(),"HEAD").hash,protectedFiles:Object.fromEntries(affectedProtected.map(file=>[file,live[file]]))});

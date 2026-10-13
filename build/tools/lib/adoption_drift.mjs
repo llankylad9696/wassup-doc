@@ -7,3 +7,11 @@ export function adoptionDriftFiles({gateHashes = {}, priorFiles = {}, hardcoded 
     .filter(relative => (hard.has(relative) || isEngineOwned(relative)) && priorFiles[relative] !== gateHashes[relative])
     .sort();
 }
+
+// A delegated re-pin needs a new committed baseline whose drift is one the adoption rule above requires: HARDCODED drift, or
+// engine-owned AUTO-tier drift. Ship 113 (2026-10-14) changed only AUTO files; adoptionDriftFiles asked for a re-pin and the
+// pin refused it ("requires ... actual drift"), so the two rules must be one decision. Without a new commit or any drift it
+// still refuses.
+export function delegatedRepinRefused({reapprove = false, priorCommit = null, commit = null, affectedProtected = [], affectedAuto = []} = {}) {
+  return !reapprove || priorCommit === commit || (!affectedProtected.length && !affectedAuto.length);
+}
