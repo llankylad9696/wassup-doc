@@ -414,7 +414,7 @@ function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(qu
 }
 
 // The last alternative: yt-dlp per-item unavailability failed whole youtube pages before W534 (adapter now skips the item).
-const MISCLASSIFIED_TRANSIENT = /provider-wide cooldown after transport failure|deadline exhausted|operation was aborted|yt-dlp failed (status=1): ERROR: [youtube] [^:]+: (?:This video is not available|Video unavailable|Private video)/i;
+const MISCLASSIFIED_TRANSIENT = /provider-wide cooldown after transport failure|deadline exhausted|operation was aborted|yt-dlp failed \(status=1\): ERROR: \[youtube\] [^:]+: (?:This video is not available|Video unavailable|Private video)/i;
 export function misclassifiedTransientTerminal(checkpoint) {
   if (checkpoint?.status !== "terminal" || checkpoint.admissionRefused || !checkpoint.pageEntry) return false;
   const last = (checkpoint.pageEntry.errors || []).at(-1);
