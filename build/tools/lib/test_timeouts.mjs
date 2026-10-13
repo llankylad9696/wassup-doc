@@ -28,7 +28,8 @@ export function testTimeoutMs(name, {includeLive = false} = {}) {
   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
   // 118 s in an otherwise idle preship (2026-10-11); its solo rerun hit the 180 s default under host load (preship 53).
-  if (base === "test_affected_tests_pool.mjs") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
+  // test_affected_tests_pool_runner: 195 s alone on 2026-10-13, so the 180 s default killed it in ships 100 and 101 (solo rerun too).
+  if (["test_affected_tests_pool.mjs", "test_affected_tests_pool_runner.mjs"].includes(base)) return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
   // Git-heavy tests build channels/worktrees (test_channel_init_portability: 94 s alone, >180 s under lane load,
   // 2026-09-28); they share the release-train bound instead of the 3-minute default.
   // fs-heavy tests census whole source trees per call (test_p_recovery_memo: 96 s alone, 183 s pooled, 2026-10-09).
