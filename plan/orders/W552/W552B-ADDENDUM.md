@@ -2,7 +2,7 @@
 
 Kind: complex
 
-START FROM: the W552 worktree result (.worktrees/W552) after W552 finishes.
+START FROM: current HEAD (W552 0a977b7 and W554 are on main).
 HISTORY: (read, do not redo) W552 order + report; DECISIONS W552B (user verbatim 2026-10-13); media_role_policy.mjs
 resolveVisualMixTargets/assessVisualMix (channel mix targets with provenance); visual_fill_priority.mjs; W199 checks read
 resolved values, never duplicated literals.
@@ -18,3 +18,5 @@ Do:
 4. Tests: a channel with a higher footage target needs more footage before closing; Titanic Works targets resolve from
    byChannel; stills-only does not close a footage-required slot; mix-driven widening order; typed mix gap at budget.
 Acceptance: W552's list plus test_visual_fill_priority.mjs and test_media_role_policy*.mjs (whatever exists).
+
+Ownership: build/tools/lib/p04_demand.mjs, build/tools/p04_discovery.mjs (demand call sites), build/config/p04_demand.json, media_role_policy.mjs (read-only use; classification helper export if needed), new tests. No network. Do NOT run a ship.
