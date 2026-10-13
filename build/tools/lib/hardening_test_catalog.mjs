@@ -6,7 +6,8 @@ const ENGINE_TEST_ROOTS = ["engine/tests", "engine-tests"];
 export const CRITICAL_TESTS = Object.freeze([
   "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
-  "test_engine_release_train.mjs", "test_engine_release_train_units.mjs",
+  "test_engine_release_train.mjs",
+  "test_engine_release_train_units.mjs", "test_engine_release_train_units_discovery.mjs", "test_engine_release_train_units_failures.mjs", "test_engine_release_train_units_new_failure.mjs", "test_engine_release_train_units_protected_failures.mjs",
   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
   "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
@@ -45,6 +46,11 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_channel_projects.mjs": "git-heavy",
   "test_engine_release_train.mjs": "git-heavy",
   "test_engine_release_train_units.mjs": "git-heavy",
+  "test_engine_release_train_units_discovery.mjs": "git-heavy",
+  "test_engine_release_train_units_failures.mjs": "git-heavy",
+  "test_engine_release_train_units_new_failure.mjs": "git-heavy",
+  "test_engine_release_train_units_protected_failures.mjs": "git-heavy",
+  "test_affected_tests_pool_shared.mjs": "git-heavy",
   "test_hyperframes_catalog.mjs": "git-heavy",
   "test_niche_presets.mjs": "git-heavy",
   "test_provider_qualification_genesis.mjs": "git-heavy",
@@ -55,6 +61,9 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_w358_p04_p06_real.mjs": "git-heavy",
   // fs-heavy = own serial lane + release-train bound; each recovery resolve censuses build/tools + build/schemas.
   "test_p_recovery_memo.mjs": "fs-heavy",
+  "test_p_recovery_memo_inputs.mjs": "fs-heavy",
+  "test_p_recovery_memo_currency.mjs": "fs-heavy",
+  "test_p_recovery_memo_closed.mjs": "fs-heavy",
 });
 
 export function hardeningTestArguments(name) {
@@ -66,7 +75,7 @@ export function hardeningTestArguments(name) {
 // Workers per dedicated resource lane. git-heavy tests each build their own temp repos; they were serialized for load
 // timeouts, not conflicts, and one serial lane (~30 min: release-train 955 s + genesis 272 s + ...) set every preship's
 // wall clock (2026-10-11). Generous timeouts plus the solo rerun of any pooled failure cover the load. Longest-first.
-const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3});
+const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3, "fs-heavy": 4});
 export const resourceLaneWorkers = resource => RESOURCE_LANE_WORKERS[resource] || 1;
 
 export function hardeningTestResource(name) {

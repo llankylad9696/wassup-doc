@@ -570,7 +570,10 @@
     {
       "path": "build/tools/affected_tests.mjs",
       "tests": [
-        "build/tools/test_affected_tests_pool.mjs"
+        "build/tools/test_affected_tests_pool.mjs",
+        "build/tools/test_affected_tests_pool_identity.mjs",
+        "build/tools/test_affected_tests_pool_shared.mjs",
+        "build/tools/test_affected_tests_pool_runner.mjs"
       ]
     },
     {
@@ -1681,7 +1684,10 @@
       "path": "build/tools/lib/test_timeouts.mjs",
       "tests": [
         "build/tools/test_hardening_harness.mjs",
-        "build/tools/test_affected_tests_pool.mjs"
+        "build/tools/test_affected_tests_pool.mjs",
+        "build/tools/test_affected_tests_pool_identity.mjs",
+        "build/tools/test_affected_tests_pool_shared.mjs",
+        "build/tools/test_affected_tests_pool_runner.mjs"
       ]
     },
     {
