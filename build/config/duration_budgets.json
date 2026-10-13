@@ -142,8 +142,8 @@
       "basis": "provisional: requirements ~ old S07/S09-S11 (each under 5 min measured); tighten from the EP001 timing ledger (W455)"
     },
     "P04": {
-      "budgetMs": 7200000,
-      "basis": "Video 1 old S12 discovery/sourcing completed-run p90 112 min; tighten from the EP001 timing ledger (W455)"
+      "budgetMs": 1800000,
+      "basis": "W552 demand-driven discovery closes each requirement when enough reviewable candidates exist and hands typed gaps to the widen path at thirty minutes."
     },
     "P05": {
       "budgetMs": 2700000,

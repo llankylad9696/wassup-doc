@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {needForRequirement,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact} from "./lib/p04_demand.mjs";
+import {runDiscoveryFrontier} from "./p04_discovery.mjs";
+import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.mjs";
+import {frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
+const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+const requirement=id=>({opportunityId:id,mediaType:"image",contentClass:"modern-generic"});
+const candidate=(id,contentHash=null)=>({providerId:"fixture-local",candidateId:id,providerItemId:id,mediaType:"image",directUrl:`https://example.test/${id}.jpg`,rights:{status:"KNOWN",license:"cc0",evidenceUri:`https://example.test/rights/${id}`},technical:{width:100,height:100},contentHash});
+
+test("P04 need uses channel P05 verdicts by media class and a declared cold-start rate",()=>{
+  assert.equal(needForRequirement(requirement("one"),{decisions:[]},config).need,2);
+  const decisions=[{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"REJECT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"ACCEPT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"two",verdict:"REJECT"}];
+  assert.equal(needForRequirement({...requirement("two"),shotSlots:2},{decisions},config).need,4);
+  assert.equal(needForRequirement(requirement("two"),{decisions},config).acceptRateSource,"channel-p05-ledger");
+});
+
+test("P04 counts distinct reviewable assets and excludes rights or technical misses",()=>{
+  const one=requirement("one"),valid=candidate("same"),badRights={...candidate("bad"),rights:{status:"UNKNOWN"}},badTechnical={...candidate("broken"),technical:{width:0}};
+  const frontier={candidateRecords:[valid,badRights,badTechnical],candidateLedger:["same","same","bad","broken"].map((id,index)=>({status:"completed",requirementId:"one",providerId:"fixture-local",candidateIds:[id],pageKey:`page-${index}`}))};
+  const row=demandSnapshot([one],frontier,{decisions:[]},config)[0];
+  assert.equal(row.have,1);
+  assert.equal(row.met,false);
+});
+
+test("P04 widens query variant, then page, then provider tier",()=>{
+  const queries=[{requirementId:"one",providerId:"best",variantId:"a"},{requirementId:"one",providerId:"best",variantId:"b"},{requirementId:"one",providerId:"next",variantId:"c"}];
+  const capabilities={mediaProviders:{profiles:{best:{tierOrder:{"modern-generic":1}},next:{tierOrder:{"modern-generic":2}}}}};
+  assert.deepEqual(orderDemandQueries([requirement("one")],queries,capabilities,config).map(row=>[row.tier,row.page,row.variantIndex]),[[1,1,0],[1,1,1],[1,2,0],[1,2,1],[2,1,0],[2,2,0]]);
+});
+
+test("P04 handoff records typed gaps and marks queued work not-needed",()=>{
+  const snapshot=[{requirementId:"met",need:2,have:3,met:true},{requirementId:"gap",need:4,have:1,met:false}];
+  const result=demandHandoff({requirements:[requirement("met"),requirement("gap")],snapshot,frontier:{queryLedger:[]},queries:[{requirementId:"met",providerId:"p",variantId:"v"}],reason:"wall-budget"});
+  assert.deepEqual(result.gaps,[{code:"P04_REQUIREMENT_GAP",requirementId:"gap",need:4,have:1,reason:"wall-budget"}]);
+  assert.equal(result.notNeeded[0].status,"not-needed");
+});
+
+test("P04 demand artifact validates typed gaps and rejects a missing gap",()=>{
+  const snapshot=[{requirementId:"gap",contentClass:"visual",tierClass:"historical",slots:1,need:2,acceptRate:0.5,acceptRateSource:"declared-default",accepted:0,rejected:0,have:0,met:false}];
+  const handoff=demandHandoff({requirements:[requirement("gap")],snapshot,frontier:{queryLedger:[]},queries:[],reason:"wall-budget"});
+  const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1}});
+  const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
+  assert.deepEqual(validateSchema(payload,schema),[]);
+  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,gaps:[],snapshot,requests:0,elapsedMs:1}}),/incomplete/);
+});
+
+test("P04 demand config rebinds from P04 only",()=>{
+  assert.deepEqual(frozenComponentDecision("inputHashes.build/config/p04_demand.json"),{consumingStage:"P04",action:"rebind"});
+});
+
+test("P04 channel discovery fails closed when demand policy is missing",async()=>{
+  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-missing-"));
+  try{
+    fs.mkdirSync(path.join(temporary,"build"),{recursive:true});
+    fs.writeFileSync(path.join(temporary,"build/channel_project.json"),"{}");
+    await assert.rejects(runDiscoveryFrontier({root:temporary}),/production P04 demand config is missing/);
+  }finally{fs.rmSync(temporary,{recursive:true,force:true});}
+});
+
+test("P04 hands off a rate-exhausted provider as a typed gap",async()=>{
+  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-rate-"));
+  try{
+    fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify(config));
+    const contract=loadProviderContract(root,"fixture-local"),query=buildQueryVariant({contract,query:"fixture media",requirementId:"one"});
+    let calls=0;
+    const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>{calls++;throw Object.assign(new Error("rate window exhausted"),{code:"RATE_LIMIT",retryAfterMs:60000});}};
+    const result=await runDiscoveryFrontier({root:temporary,runId:`run-v1-${"b".repeat(64)}`,reuseIdentity:hash("rate-fixture"),requirements:[requirement("one")],queries:[query],providers:{"fixture-local":provider}});
+    assert.equal(result.demand.unmet,1);
+    assert.equal(result.demand.gaps[0].code,"P04_REQUIREMENT_GAP");
+    assert.equal(result.demand.deferred.length,1);
+    assert.equal(calls,1,"a cooled provider is not retried before its window");
+  }finally{fs.rmSync(temporary,{recursive:true,force:true});}
+});
+
+test("P04 wall budget hands every unmet requirement off without a request",async()=>{
+  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-budget-"));
+  try{
+    fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify(config));
+    const duration=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/duration_budgets.json"),"utf8"));
+    duration.stages.P04.budgetMs=1;
+    fs.writeFileSync(path.join(temporary,"build/config/duration_budgets.json"),JSON.stringify(duration));
+    const contract=loadProviderContract(root,"fixture-local"),query=buildQueryVariant({contract,query:"fixture media",requirementId:"one"});
+    let tick=0,calls=0;
+    const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>{calls++;throw new Error("should not dispatch");}};
+    const result=await runDiscoveryFrontier({root:temporary,runId:`run-v1-${"c".repeat(64)}`,reuseIdentity:hash("budget-fixture"),requirements:[requirement("one")],queries:[query],providers:{"fixture-local":provider},wallClock:()=>tick++*2});
+    assert.deepEqual(result.demand.gaps.map(row=>[row.code,row.requirementId,row.need,row.have,row.reason]),[["P04_REQUIREMENT_GAP","one",2,0,"wall-budget"]]);
+    assert.equal(calls,0);
+  }finally{fs.rmSync(temporary,{recursive:true,force:true});}
+});
+
+test("P04 closes from completed checkpoint pages without another request",async()=>{
+  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-demand-"));
+  try{
+    fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
+    for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+    fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify({...config,defaultAcceptRate:1}));
+    const contract=loadProviderContract(root,"fixture-local"), contractHash=hash(JSON.stringify(contract)),runId=`run-v1-${"a".repeat(64)}`,reuseIdentity=hash("demand-fixture"),adapterFingerprint=hash("adapter"),corpusFingerprint=hash("corpus"),query=buildQueryVariant({contract,query:"fixture media",requirementId:"one"});
+    let calls=0;
+    const provider={adapterFingerprint,corpusFingerprint,searchPage:async()=>{calls++;const id="asset-one",h=hash(id);return {rawResponseHash:hash("response"),page:{cursor:null,nextCursor:null,rawResponseHash:hash("response")},candidates:[{candidateV2:{schemaVersion:"2.0.0",candidateId:id,providerId:"fixture-local",providerItemId:id,mediaType:"image",sourceUrl:`https://example.test/${id}`,directUrl:`https://example.test/${id}.jpg`,thumbnailUrl:null,rights:{status:"KNOWN",license:"cc0",statement:"fixture",evidenceUri:"https://example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:null,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},relevance:{queryTerms:["fixture"],matchedTerms:[],coverage:0,score:0,warning:true},contentHash:null,requestHash:h,fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"UNKNOWN",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"ABSENT"},provenance:{contractHash,requestHash:h,rawRecordHash:h,queryVariantId:query.variantId,retrievedAt:"2026-10-03T00:00:00.000Z"},transferRecipe:{providerId:"fixture-local",providerItemId:id,recordUri:`https://example.test/${id}`,adapterHash:adapterFingerprint,contractHash,sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}}}}]};}};
+    const secondQuery=buildQueryVariant({contract,query:"fixture alternate",requirementId:"one"});
+    const options={root:temporary,runId,reuseIdentity,requirements:[requirement("one")],queries:[query,secondQuery],providers:{"fixture-local":provider}};
+    const first=await runDiscoveryFrontier(options);
+    assert.equal(first.demand.met,1);
+    assert.equal(calls,1);
+    assert(first.demand.notNeeded.some(row=>row.queryVariantId===secondQuery.variantId&&row.status==="not-needed"),"queued alternate query is cancelled after the first page meets demand");
+    const second=await runDiscoveryFrontier(options);
+    assert.equal(second.demand.met,1);
+    assert.equal(second.demand.requests,0);
+    assert.equal(calls,1,"a met requirement does not issue another page request");
+  }finally{fs.rmSync(temporary,{recursive:true,force:true});}
+});

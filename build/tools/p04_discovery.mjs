@@ -13,6 +13,7 @@ import {resolvePDataValues} from "./lib/p_data_values.mjs";
 import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
+import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact} from "./lib/p04_demand.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -43,8 +44,51 @@ export function deferredForUncovered({degraded = [], uncovered = []} = {}) {
 const deferralError = row => { const cause = row?.errors?.at(-1) || {}; return Object.assign(new Error(cause.message || "provider frontier has unfinished work"), {code: cause.code || "TRANSPORT_FAILURE", nextEligibleAt: cause.nextEligibleAt || undefined}); };
 
 /** Execute the resumable provider/query/page discovery frontier. */
-export function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir} = {}) {
-  return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, wallClock = Date.now} = {}) {
+  if (!fs.existsSync(path.join(root, "build/config/p04_demand.json"))) {
+    if (fs.existsSync(path.join(root,"build/channel_project.json"))) throw new TypeError("production P04 demand config is missing");
+    return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+  }
+  const config=loadP04DemandConfig(root), memory=readP04DemandMemory(root);
+  const wall=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04?.budgetMs;
+  if (!Number.isSafeInteger(wall)||wall<1) throw new TypeError("P04 wall budget is missing");
+  const started=wallClock(), base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true};
+  // The first pass projects every completed/deferred checkpoint without asking a provider for anything.
+  const initial=await runFrontier({...base,pagesPerQuery:config.maxPagesPerQuery,allowQuery:()=>false});
+  const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map();
+  const merge=result=>{
+    for(const row of result.queryLedger)queryMap.set(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`,row);
+    for(const row of result.candidateLedger)candidateMap.set(row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.pageKey}\0${row.candidateIds.join("|")}`,row);
+    for(const row of result.candidateRecords)recordMap.set(`${row.providerId}\0${row.candidateId}`,row);
+  };
+  merge(initial);
+  const current=()=>({runId:initial.runId,queryLedger:[...queryMap.values()],candidateLedger:[...candidateMap.values()],candidateRecords:[...recordMap.values()]});
+  let snapshot=demandSnapshot(requirements,current(),memory,config),requests=0;
+  const capabilities=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_capabilities.json"),"utf8"));
+  const stages=orderDemandQueries(requirements,queries,capabilities,config);
+  for(const stage of stages){
+    if(snapshot.every(row=>row.met)||wallClock()-started>=wall)break;
+    const unmet=new Set(snapshot.filter(row=>!row.met).map(row=>row.requirementId));
+    const batch=stage.queries.filter(value=>unmet.has((value.queryVariant||value).requirementId));
+    if(!batch.length)continue;
+    const before=new Set([...queryMap.values()].filter(row=>row.dispatchedAt).map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+    const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>unmet.has(query.requirementId)});
+    merge(result);
+    requests += [...queryMap.values()].filter(row=>row.dispatchedAt&&!before.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)).length;
+    snapshot=demandSnapshot(requirements,current(),memory,config);
+  }
+  const reason=wallClock()-started>=wall?"wall-budget": "search-frontier-exhausted";
+  const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason});
+  const ledger=current();
+  // Deferred and running evidence is retained in the demand handoff; P04's source ledger contains
+  // only pages with a final search result, so P05 can consume the bounded handoff immediately.
+  ledger.queryLedger=ledger.queryLedger.filter(row=>!["deferred","running"].includes(row.status));
+  const completedPages=new Set(ledger.queryLedger.filter(row=>row.status==="completed").map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+  ledger.candidateLedger=ledger.candidateLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+  const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
+  ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
+  console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests}`);
+  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs:wallClock()-started},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs:wallClock()-started}};
 }
 
 function mergeOwnedCandidates(frontier,requirements,owned){
@@ -321,20 +365,21 @@ export async function produceP04(context){
   const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
   const productionFrontier=typeof context.services?.providerFrontier!=="function";
-  if(productionFrontier&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
+  if(productionFrontier&&!frontier.demand&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
   const deferral=resolveDeferredFrontier({frontier,requirements:opportunities.items});if(deferral.action==="throw")throw deferralError(deferral.row);
-  if(productionFrontier&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
+  if(productionFrontier&&!frontier.demand&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
   const discoveredAll=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
   const memoryContext=productionFrontier?{memory:readChannelMediaMemory(context.root),episodeId:context.episode,subjectByRequirement:new Map(opportunities.items.map(row=>[row.opportunityId,row.visualPlan?.subject||row.visualPlan?.idealShot||null]))}:null;
   const discovered=productionFrontier?{...discoveredAll,motionOptionLedgers:shortlistMotionOptions(discoveredAll.motionOptionLedgers,frontier.candidateRecords||[],memoryContext)}:discoveredAll;
   const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
   const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
   const waitFor=deferredForUncovered({degraded:deferral.degraded,uncovered});if(waitFor)throw deferralError(waitFor.row);
-  if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
+  if(productionFrontier&&!frontier.demand&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
   const dataValues=await resolvePDataValues({opportunities:opportunities.items,episodeId:context.episode,runId:context.runId,channelProfile:context.profile,registryRoot:context.root,root:context.root,transport:context.services?.dataSourceTransport||null});
   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
   const refusedRows=(frontier.queryLedger||[]).filter(row=>row.status==="terminal"&&row.errors?.some(error=>error.action==="QUARANTINE_UNIT"&&["CAPABILITY_UNAVAILABLE","SCHEMA_MISMATCH","MISSING_FIELD"].includes(error.code)));
   return {outputs:[
+    ...(frontier.demand?[{role:"demand",relativePath:`${base}/demand.json`,payload:p04DemandArtifact({episodeId:context.episode,runId:context.runId,demand:frontier.demand}),schema:"P04DemandSetV1"}]:[]),
     {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},
     // Dedicated receipt-bound view: count rows by requirement and their terminal error codes.
     {role:"admission-refusals",relativePath:`${base}/admission_refusals.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",refusedRows),schema:"PipelineArtifactSetV1"},

@@ -201,6 +201,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/p04_demand.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/presenter_modes.json",
       "tier": "HARDCODED"
     },
@@ -2235,6 +2239,31 @@
       ],
       "status": "enforced",
       "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-p04-demand",
+      "statement": "W552 demand thresholds are protected P04 policy: compute need from channel P05 verdicts, stop met requirements, and hand typed gaps off at the wall budget.",
+      "source": "build/config/p04_demand.json: \"schemaVersion\": \"P04DemandV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "build/config/p04_demand.json"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p04_demand.mjs",
+          "symbol": "loadP04DemandConfig"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_demand.mjs",
+          "symbol": "P04 need uses channel P05 verdicts",
+          "assertion": "assert.equal(needForRequirement(requirement(\"one\"),{decisions:[]},config).need,2);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "config-governance-provider-query-profiles",

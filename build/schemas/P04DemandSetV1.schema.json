@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P04DemandSetV1.schema.json",
+  "title": "P04DemandSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "summary", "requirements", "gaps", "notNeeded", "deferred"],
+  "properties": {
+    "schemaVersion": {"const": "P04DemandSetV1"},
+    "episodeId": {"type": "string", "minLength": 1},
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["met", "unmet", "notNeeded", "requests", "elapsedMs"],
+      "properties": {
+        "met": {"type": "integer", "minimum": 0},
+        "unmet": {"type": "integer", "minimum": 0},
+        "notNeeded": {"type": "integer", "minimum": 0},
+        "requests": {"type": "integer", "minimum": 0},
+        "elapsedMs": {"type": "number", "minimum": 0}
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["requirementId", "contentClass", "tierClass", "slots", "need", "acceptRate", "acceptRateSource", "accepted", "rejected", "have", "met"],
+        "properties": {
+          "requirementId": {"type": "string", "minLength": 1},
+          "contentClass": {"type": "string", "minLength": 1},
+          "tierClass": {"type": "string", "minLength": 1},
+          "slots": {"type": "integer", "minimum": 1},
+          "need": {"type": "integer", "minimum": 1},
+          "acceptRate": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+          "acceptRateSource": {"enum": ["declared-default", "channel-p05-ledger"]},
+          "accepted": {"type": "integer", "minimum": 0},
+          "rejected": {"type": "integer", "minimum": 0},
+          "have": {"type": "integer", "minimum": 0},
+          "met": {"type": "boolean"}
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["code", "requirementId", "need", "have", "reason"],
+        "properties": {
+          "code": {"const": "P04_REQUIREMENT_GAP"},
+          "requirementId": {"type": "string", "minLength": 1},
+          "need": {"type": "integer", "minimum": 1},
+          "have": {"type": "integer", "minimum": 0},
+          "reason": {"enum": ["wall-budget", "search-frontier-exhausted"]}
+        }
+      }
+    },
+    "notNeeded": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["requirementId", "providerId", "queryVariantId", "status", "reason"],
+        "properties": {
+          "requirementId": {"type": "string", "minLength": 1},
+          "providerId": {"type": "string", "minLength": 1},
+          "queryVariantId": {"type": "string", "minLength": 1},
+          "pageKey": {"type": "string", "minLength": 1},
+          "status": {"const": "not-needed"},
+          "reason": {"const": "requirement-met"},
+          "priorStatus": {"enum": ["completed", "deferred", "running"]}
+        }
+      }
+    },
+    "deferred": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["requirementId", "providerId", "queryVariantId", "pageKey", "status", "reason"],
+        "properties": {
+          "requirementId": {"type": "string", "minLength": 1},
+          "providerId": {"type": "string", "minLength": 1},
+          "queryVariantId": {"type": "string", "minLength": 1},
+          "pageKey": {"type": "string", "minLength": 1},
+          "status": {"enum": ["deferred", "running"]},
+          "reason": {"const": "deferred-at-handoff"}
+        }
+      }
+    }
+  }
+}

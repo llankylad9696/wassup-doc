@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "P04DemandV1",
+  "defaultAcceptRate": 0.5,
+  "minimumHistoricalAcceptRate": 0.1,
+  "spareCandidates": 2,
+  "maxPagesPerQuery": 3,
+  "rule": "W552: reviewable distinct candidates close each requirement at ceil(shots / channel P05 acceptance rate) plus spare; remaining gaps hand off at the P04 wall budget."
+}

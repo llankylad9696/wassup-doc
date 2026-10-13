@@ -595,7 +595,7 @@ function uniqueQueries(queries, requirements) {
 
 /** Open a run-bound set of query/provider page and candidate work units. */
 export function openProviderFrontier(config = {}) {
-  const {root = process.cwd(), episodeId=null, runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now, pagesPerQuery = Infinity, sharedCacheDir = null} = config;
+  const {root = process.cwd(), episodeId=null, runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now, pagesPerQuery = Infinity, sharedCacheDir = null, allowQuery = null} = config;
   if (!Object.hasOwn(config, "requirements") && !Object.hasOwn(config, "queries")) return openLegacyProviderFrontier({root, runId});
   if (typeof runId !== "string" || !/^run-v1-[a-f0-9]{64}$/.test(runId)) throw new TypeError("provider frontier runId is invalid");
   if (!Array.isArray(requirements) || !requirements.length) throw new TypeError("provider frontier requires a nonempty requirement list");
@@ -629,6 +629,7 @@ export function openProviderFrontier(config = {}) {
     contractHashes: new WeakMap(),
     credentialMemo: new Map(),
     configMemo: new Map(),
+    allowQuery: typeof allowQuery === "function" ? allowQuery : null,
   };
   frontier.queriesByProvider = new Map();
   frontier.transportGroups = new Map();
@@ -665,6 +666,9 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),re
   const start = providerId ? frontier.providerPositions.get(providerId) || 0 : 0;
   for (let index = start; index < providerQueries.length; index++) {
     const query = providerQueries[index];
+    // P04 demand may close a requirement while other provider pages remain queued.
+    // The checkpoint and its prior evidence remain intact for audit and reuse.
+    if (frontier.allowQuery && !frontier.allowQuery(query)) continue;
     if (settled.has(query)) {
       if (providerId && index === (frontier.providerPositions.get(providerId) || 0)) frontier.providerPositions.set(providerId, index + 1);
       continue;
@@ -1221,9 +1225,9 @@ function providerConcurrentLimit(root, providerId) {
 }
 
 /** Run each provider up to its documented limit; page and candidate checkpoints survive a restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil} = {}) {
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil, allowQuery = null, demandMode = false} = {}) {
   const startingFaceBatches = faceBatchCount();
-  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir, allowQuery});
   try {
   const policy = fs.existsSync(path.join(frontier.root, "build/config/provider_rate_limits.json")) ? mediaSearchConcurrencyPolicy(frontier.root) : null;
   const deadline = Number(frontier.now()) + Number(runDeadlineMs ?? policy?.timeBudget.runDeadlineMs ?? 0);
@@ -1341,7 +1345,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const plannedByRequirement = new Map();
   for (const query of frontier.queries) plannedByRequirement.set(query.requirementId, (plannedByRequirement.get(query.requirementId) || 0) + 1);
   const allRefusedRequirementIds = refusedByRequirement.filter(row => row.count >= plannedByRequirement.get(row.requirementId) && !queriesOut.some(page => page.requirementId === row.requirementId && page.status === "completed")).map(row => row.requirementId);
-  if (refused.length && (refused.length / frontier.queries.length > 0.2 || allRefusedRequirementIds.length)) {
+  if (!demandMode && refused.length && (refused.length / frontier.queries.length > 0.2 || allRefusedRequirementIds.length)) {
     const error = errorWithCode("CAPABILITY_UNAVAILABLE", `P04 query admission refused ${refused.length}/${frontier.queries.length} variants; fully refused requirements: ${allRefusedRequirementIds.length}`);
     error.admissionRefusals = {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement, allRefusedRequirementIds};
     throw error;

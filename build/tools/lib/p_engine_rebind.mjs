@@ -149,6 +149,7 @@ const INPUT_ROWS = Object.freeze({
   "build/config/provider_registry.json": componentRow("P04"),
   "build/config/provider_rate_limits.json": componentRow("P04"),
   "build/config/provider_query_profiles.json": componentRow("P04"),
+  "build/config/p04_demand.json": componentRow("P04"),
   "build/gate_manifest.json": componentRow("P00", "refreeze"),
   "assets/TH_Converted.mp3": componentRow("P00", "refreeze"),
   "build/intake/current_input_binding.json": componentRow("P00", "refreeze"),
