@@ -3421,3 +3421,21 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Live probe of the new shapes running -> plan/orders/W536/probe_native.out. Next: integrate W536 (check admission accepts
   short exact-query shapes before selecting them), re-run the profile selector with probe_native.json, ship 95.
 - Quota: weekly 94% at 08:30 (stop at 99%); 5-hour resets 10:30.
+
+## UPDATE 304 (2026-10-13 11:25 SAST)
+- Shipped: 94 (60154db W535 profiles, NARA fix, DPLA/Pexels qualified) and 95 (f338b5b W536 native shapes, short-keyword
+  queries, profiles re-selected from plan/orders/W536/probe_native.json). Both adoptions were queued behind a P04 that was
+  running old queries since 07:37; I stopped that P04 (taskkill) at 10:56 so the new queries would apply.
+- Ship 95's boundary adoption then FAILED: "runtime sync refuses active supervisor lease" - the claiming supervisor (pid 15376)
+  still held its own job lease. Fixed in 8d31cf8 (sync exempts the calling supervisor's lease pid, test_pending_adoption).
+  The autopilot is idle on pending-adoption-failed until a ship's own stop/sync/adopt runs (ship 97 does that).
+- W537 Sol lane merged (4562f44): proactive per-provider pacing to documented limits + per-provider concurrency; ship 96
+  preship failed on two tests pinning old concurrency; fixed (c? see git log: "registry row's documented maxConcurrentRequests").
+- DPLA partner-manifest challenge no longer fails whole pages (46e6bad).
+- Ship 97 RUNNING (bg): plan/orders/W449/ship97_runner.out. Expect: preship ~18 min on a quiet machine, sync + adopt direct
+  (autopilot idle), autopilot restart, P04 re-runs with all fixes (unchanged-provider pages reused).
+- Ship wall clock: ships 94/95 took 42/46 min because P04 + a Sol lane + probes saturated the CPU (critical test 940 s vs
+  ~230 s); ship 96 preship on a quiet machine took 18 min. Rule: no probes/lane test runs during a preship.
+- Next: confirm ship 97 SHIP_EXIT=0 and P04 restarted; watch P04 STAGE_WALLCLOCK_REVIEW and per-provider yield; Commons
+  incategory shape returned 0/12 (follow-up); bridge watcher bpy5bsq61 runs to ~14:30 for P07-P09 Opus requests.
+- Quota: weekly 97% at 11:20 (stop at 99%, resets 2026-10-14 08:59 SAST); 5-hour 11%.
