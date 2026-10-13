@@ -3494,3 +3494,21 @@ W528 stage wall-clock review after every P stage; W530 ship fastest wall clock, 
 new/changed/failed; W531 Claude calls route to the local desktop account (bridge), continue after 5-hour reset;
 W535 per-provider querying from each provider's docs + probes, never miss candidates; fix providers, never remove them;
 no unnecessary waits, stay within rate limits.
+
+## UPDATE 306 (2026-10-13 12:50 SAST)
+- New account (weekly 41%, 5-hour 1% at 12:14). EP001 P04 running in the channel (started ~12:08 after ship 97).
+- User rules today: DECISIONS W538 (never redo finished work; fix only the failed part, build + production) and W541
+  (hardwired behaviour, no silent alternate paths; hard rules live in rule_registry + tests, not memory; CLAUDE.md section).
+- Ship 97 = 39 min (preship 29). Causes: 68 tests never reusable (trace incomplete), full-suite phase runs after the
+  W530A affected pool, and the W454B1 engine rebind silently RE-FROZE the EP001 run (new runs 497a 12:05, 7d3e 12:06):
+  P00 frozen identity hashes whole build/gate_manifest.json (rewritten by every adoption re-pin) + provider configs.
+  Refreeze reason logged nowhere (found by diffing run configs). Lesson: read history before dispatch (W454B1/W530A existed).
+- Lanes running (bg, collect plan/orders/<ID>/dispatch.out "rc=" + <ID>.report.md; worktrees .worktrees/<ID>):
+  W538 Sol (test trace completeness; W530A's relaxation stays rejected), W539 Sol (full-suite phase joins the affected pool),
+  W540 Sol (closed rebind decision table, per-consuming-stage reopen, REBIND_DECISION log, undeclared component = hard fail),
+  W541 Sol (reuse audit: every re-run classified; OVERBROAD/UNTRACEABLE/UNDECLARED_PATH = review defect + work item),
+  W542 Luna facts (silent fallback inventory), W543 Luna facts (memory rules -> registry/enforcement map; snapshot in
+  plan/orders/W543/memory_snapshot). File ownership is disjoint (W540/W541 share p_stage_runtime.mjs, different functions).
+- Next: review + integrate each lane (focused tests on main), then ONE ship with all of them; never run probes/lane tests
+  during that preship. After W543: add registry rows + enforcement for every MEMORY_ONLY/DIRECTOR_BEHAVIOUR rule. After W542:
+  harden the silent+untested decision branches. Continue P05-P13 meanwhile (bridge watcher needed before P07).
