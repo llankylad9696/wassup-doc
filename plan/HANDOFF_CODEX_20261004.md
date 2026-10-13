@@ -3370,3 +3370,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Boundary adoption FAILED (first live W527 apply): channel_sync refused the supervisor's own production-autopilot stage.
   Fixed (exempt exactly STAGE_RUN_ID's production-autopilot owner; failure now records its message). The failed pending record
   blocks claims, so EP001 is idle until ship 88 (running, bg) does a normal stop/sync/adopt/restart (no live stage now).
+
+## UPDATE 298 (2026-10-13 04:10 SAST)
+- Ship 88 OK (20 min): EP001 on engine 41aab27 with all P04 fixes; failed pending record cleared by the normal ship path.
+- P04 restarted 04:02 from 5,990 cached pages: 5,990 -> 7,114 in 5 min (~225 pages/min, was ~10 before the fixes).
+- Watching for the P04 review line (bg). Bridge watcher still registered for Opus requests.
