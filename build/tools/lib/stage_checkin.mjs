@@ -65,7 +65,8 @@ export function startStageCheckin({root, episode, stage, runId, readCpuMs, readO
     let bridgePending = 0, timerUntil = null;
     try { bridgePending = readBridgePending(); } catch { bridgePending = 0; }
     try { timerUntil = readTimerUntil(startedAt); } catch { timerUntil = null; }
-    const cpuDeltaMs = Number.isFinite(cpuMs) && Number.isFinite(previous.cpuMs) ? cpuMs - previous.cpuMs : null;
+    // The first CPU sample can land after the check-in starts; the stage tree then started from zero CPU.
+    const cpuDeltaMs = Number.isFinite(cpuMs) ? cpuMs - (Number.isFinite(previous.cpuMs) ? previous.cpuMs : 0) : null;
     const outputDeltaBytes = outputBytes - previous.outputBytes;
     const verdict = stageCheckinVerdict({cpuDeltaMs, outputDeltaBytes, bridgePending, timerPending: Number.isFinite(timerUntil) && timerUntil > now()});
     stalled = verdict === "STALLED" ? stalled + 1 : 0;

@@ -17,6 +17,13 @@ assert.equal(stageCheckinVerdict({cpuDeltaMs: 100, outputDeltaBytes: 0, bridgePe
 assert.equal(stageCheckinVerdict({cpuDeltaMs: 100, outputDeltaBytes: 0, bridgePending: 0}), "STALLED");
 assert.equal(stageCheckinVerdict({cpuDeltaMs: null, outputDeltaBytes: 0, bridgePending: 0}), "UNOBSERVED", "unmeasured CPU never stops a stage");
 
+{
+  let cpu = null; const late = startStageCheckin({root: fs.mkdtempSync(path.join(os.tmpdir(), "w575-late-")), episode: "EP001", stage: "P06", runId: "late", intervalMs: 3_600_000,
+    readCpuMs: () => cpu, readOutputBytes: () => 0, readBridgePending: () => 0, readTimerUntil: () => null, now: () => 0, log: () => {}});
+  cpu = 9_000; const row = late.check(); late.stop();
+  assert.equal(row.cpuDeltaMs, 9_000, "a first CPU sample that lands after start counts from zero");
+  assert.equal(row.verdict, "PROGRESSING");
+}
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w575-checkin-"));
 try {
   let cpu = 0, output = 0, pending = 0, clock = 0, stopped = null, timerUntil = null;
