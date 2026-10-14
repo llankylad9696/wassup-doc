@@ -421,8 +421,8 @@
       "enforcement":[{"kind":"validator","file":"build/tools/p04_discovery.mjs","symbol":"priorSpentMs"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-rerun-same-run","assertion":"assert.equal(failures,0,"}],"status":"enforced"
     },
     {
-      "id":"perf-invariant-p04-normalizer-change","statement":"A candidate normalizer change must reproject cached pages without new provider requests; W561 is the sole temporary pending gate.","source":"build/config/perf_invariants.json: \"id\":\"p04-normalizer-change\"",
-      "enforcement":[{"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"reuseIdentity"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-normalizer-change","assertion":"assert(!Object.hasOwn(row,\"pendingOrder\")||row.id===\"p04-normalizer-change\""}],"status":"enforced"
+      "id":"perf-invariant-p04-normalizer-change","statement":"A candidate normalizer change must reproject cached pages from their saved normalizer inputs without new provider requests (W561).","source":"build/config/perf_invariants.json: \"id\":\"p04-normalizer-change\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"normalizerFingerprint"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-normalizer-change","assertion":"assert.equal(failures,0,"}],"status":"enforced"
     },
     {
       "id":"perf-invariant-p04-handoff-edges","statement":"P04 persists one distinct reviewable candidate edge for every candidate counted toward requirement demand.","source":"build/config/perf_invariants.json: \"id\":\"p04-handoff-edges\"",
