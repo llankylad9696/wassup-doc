@@ -22,6 +22,10 @@
 import { isDeepStrictEqual } from "node:util";
 import fs from "node:fs";
 
+// Never spread a child error list into push(): a non-matching oneOf branch over a large array returns one error per item and
+// overflowed the call stack while writing EP001's P04 artifacts (2026-10-14, "Maximum call stack size exceeded").
+function append(target, items) { for (const item of items) target.push(item); return target; }
+
 // Assertions actually implemented. Adding one here without implementing it below reintroduces
 // precisely the silent-no-op this design exists to prevent.
 const SUPPORTED_KEYWORDS = new Set([
@@ -69,26 +73,26 @@ function inspectSchema(schema, pointer = "(root)") {
   }
   for (const [keyword, childSchemas] of [["properties", schema.properties], ["$defs", schema.$defs]]) {
     if (childSchemas && typeof childSchemas === "object" && !Array.isArray(childSchemas)) {
-      for (const [name, child] of Object.entries(childSchemas)) errors.push(...inspectSchema(child, `${pointer}/${keyword}/${name}`));
+      for (const [name, child] of Object.entries(childSchemas)) append(errors, inspectSchema(child, `${pointer}/${keyword}/${name}`));
     }
   }
   if (schema.oneOf !== undefined) {
     if (!Array.isArray(schema.oneOf) || schema.oneOf.length < 1) errors.push(`${pointer}/oneOf: must be a non-empty schema array`);
-    else schema.oneOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/oneOf/${index}`)));
+    else schema.oneOf.forEach((child, index) => append(errors, inspectSchema(child, `${pointer}/oneOf/${index}`)));
   }
   if (schema.allOf !== undefined) {
     if (!Array.isArray(schema.allOf) || schema.allOf.length < 1) errors.push(`${pointer}/allOf: must be a non-empty schema array`);
-    else schema.allOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/allOf/${index}`)));
+    else schema.allOf.forEach((child, index) => append(errors, inspectSchema(child, `${pointer}/allOf/${index}`)));
   }
-  for (const keyword of ["if", "then", "else"]) if (schema[keyword] !== undefined) errors.push(...inspectSchema(schema[keyword], `${pointer}/${keyword}`));
+  for (const keyword of ["if", "then", "else"]) if (schema[keyword] !== undefined) append(errors, inspectSchema(schema[keyword], `${pointer}/${keyword}`));
   if ((schema.then !== undefined || schema.else !== undefined) && schema.if === undefined) errors.push(`${pointer}: then/else require if`);
-  if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
+  if (schema.items && typeof schema.items === "object") append(errors, inspectSchema(schema.items, `${pointer}/items`));
   if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
-    errors.push(...inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
+    append(errors, inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
   }
   for (const [pattern, child] of Object.entries(schema.patternProperties || {})) {
     try { new RegExp(pattern, "u"); } catch { errors.push(`${pointer}/patternProperties: invalid pattern ${JSON.stringify(pattern)}`); }
-    errors.push(...inspectSchema(child, `${pointer}/patternProperties/${pattern}`));
+    append(errors, inspectSchema(child, `${pointer}/patternProperties/${pattern}`));
   }
   return errors;
 }
@@ -133,8 +137,8 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (!pointer) {
     if (Object.isFrozen(schema)) {
       if (!inspectedSchemas.has(schema)) inspectedSchemas.set(schema, inspectSchema(schema, at));
-      errors.push(...inspectedSchemas.get(schema));
-    } else errors.push(...inspectSchema(schema, at));
+      append(errors, inspectedSchemas.get(schema));
+    } else append(errors, inspectSchema(schema, at));
   }
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
 
@@ -142,7 +146,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     const sibling = resolveSiblingSchema(schema.$ref);
     const target = sibling || resolveLocalRef(effectiveRoot, schema.$ref);
     if (!target) return [`${at}: unsupported or unresolved local schema reference ${JSON.stringify(schema.$ref)}`];
-    errors.push(...validate(value, target, pointer, sibling || effectiveRoot));
+    append(errors, validate(value, target, pointer, sibling || effectiveRoot));
   }
 
   if (schema.type !== undefined) {
@@ -193,7 +197,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
       errors.push(`${at}: array has ${value.length} item(s), maximum ${schema.maxItems}`);
     }
     if (schema.items) {
-      value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, effectiveRoot)));
+      value.forEach((item, index) => append(errors, validate(item, schema.items, `${pointer}/${index}`, effectiveRoot)));
     }
     if (schema.uniqueItems && value.some((item, index) => value.slice(0, index).some(previous => isDeepStrictEqual(previous, item)))) {
       errors.push(`${at}: array items must be unique`);
@@ -205,10 +209,10 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     if (matching !== 1) errors.push(`${at}: value must match exactly one oneOf branch; matched ${matching}`);
   }
 
-  if (Array.isArray(schema.allOf)) for (const branch of schema.allOf) errors.push(...validate(value, branch, pointer, effectiveRoot));
+  if (Array.isArray(schema.allOf)) for (const branch of schema.allOf) append(errors, validate(value, branch, pointer, effectiveRoot));
   if (schema.if !== undefined) {
     const branch = validate(value, schema.if, pointer, effectiveRoot).length === 0 ? schema.then : schema.else;
-    if (branch !== undefined) errors.push(...validate(value, branch, pointer, effectiveRoot));
+    if (branch !== undefined) append(errors, validate(value, branch, pointer, effectiveRoot));
   }
 
   if (typeOf(value) === "object") {
@@ -221,12 +225,12 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
       if (value[key] === undefined) errors.push(`${at}: missing required property "${key}"`);
     }
     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
-      if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
+      if (value[key] !== undefined) append(errors, validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
     }
     const patternEntries = compiledPatterns(schema);
     const matchesPattern = key => patternEntries.some(([re]) => re.test(key));
     for (const key of Object.keys(value)) {
-      for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
+      for (const [re, subSchema] of patternEntries) if (re.test(key)) append(errors, validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
     }
     if (schema.additionalProperties === false) {
       const declared = new Set(Object.keys(schema.properties || {}));
@@ -236,7 +240,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
       const declared = new Set(Object.keys(schema.properties || {}));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key) && !matchesPattern(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, effectiveRoot));
+        if (!declared.has(key) && !matchesPattern(key)) append(errors, validate(value[key], schema.additionalProperties, `${pointer}/${key}`, effectiveRoot));
       }
     }
   }

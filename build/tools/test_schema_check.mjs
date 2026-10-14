@@ -208,6 +208,14 @@ check("every schema keyword in build/schemas/ is checkable", () => {
   assert.deepEqual([...unusable], [], `these schemas declare constraints nothing can check: ${[...unusable].join(", ")}`);
 });
 
+// 2026-10-14 EP001 P04: a non-matching oneOf branch over a large array overflowed the stack when child errors were spread.
+check("a non-matching oneOf branch over a 300k-item array reports one error instead of overflowing", () => {
+  const schema = {oneOf: [{type: "object", properties: {rows: {type: "array", items: {type: "string"}}}}, {type: "null"}]};
+  const errors = validate({rows: Array.from({length: 300000}, (_, index) => index)}, schema);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /exactly one oneOf branch; matched 0/);
+});
+
 if (failures) {
   console.error(`\nSCHEMA VALIDATOR TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);
