@@ -2,7 +2,7 @@
   "schemaVersion": "PerfInvariantsV1",
   "invariants": [
     {"id":"p04-rerun-same-run","counter":"providerRequests","ceiling":0},
-    {"id":"p04-normalizer-change","counter":"providerRequests","ceiling":0,"pendingOrder":"W561"},
+    {"id":"p04-normalizer-change","counter":"providerRequests","ceiling":0},
     {"id":"p04-handoff-edges","counter":"candidateEdgeDelta","ceiling":0},
     {"id":"p05-rerun","counter":"pairRechecksAndModelCalls","ceiling":0},
     {"id":"p05-demand-stop","counter":"furtherPairs","ceiling":0},

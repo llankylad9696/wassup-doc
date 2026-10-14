@@ -47,15 +47,15 @@ async function p04Pages(){
     const contract=loadProviderContract(root,"fixture-local"),contractHash=hash(JSON.stringify(contract));
     const requirements=fixture.requirements.map(opportunityId=>({opportunityId,mediaType:"image",contentClass:"modern-generic",shotSlots:3}));
     const queries=requirements.map(row=>buildQueryVariant({contract,query:"shared fixture search",requirementId:row.opportunityId}));
-    let calls=0;const provider={adapterFingerprint:hash("perf-adapter"),corpusFingerprint:hash("perf-corpus"),searchPage:async()=>{calls++;return {rawResponseHash:hash("shared-page"),page:{nextCursor:null,rawResponseHash:hash("shared-page")},candidates:fixture.candidateIds.map(id=>({candidateV2:candidate(id,queries[0].variantId,contractHash)}))};}};
+    let calls=0;const provider={adapterFingerprint:hash("perf-adapter"),corpusFingerprint:hash("perf-corpus"),searchPage:async()=>{calls++;return {rawResponseHash:hash("shared-page"),page:{nextCursor:null,rawResponseHash:hash("shared-page")},candidates:fixture.candidateIds.map(id=>({providerItemId:id,mediaType:"image",sourceUrl:`https://example.test/${id}`,directUrl:`https://example.test/${id}.jpg`,mimeType:"image/jpeg",rightsEvidence:"cc0",fetchedAt:"2026-10-14T00:00:00.000Z",candidateV2:candidate(id,queries[0].variantId,contractHash)}))};}};
     const normalizer=fs.readFileSync(path.join(root,"build/tools/lib/candidate_normalizer.mjs"),"utf8");
-    const base={root:temp,runId:`run-v1-${hash("perf-edges")}`,reuseIdentity:hash(normalizer),requirements,queries,providers:{"fixture-local":provider},pagesPerQuery:1};
+    const base={root:temp,runId:`run-v1-${hash("perf-edges")}`,reuseIdentity:hash("perf-page-semantics"),normalizerFingerprint:hash(normalizer),requirements,queries,providers:{"fixture-local":provider},pagesPerQuery:1};
     const first=await replayPages(base);
     const config={defaultAcceptRate:1,minimumHistoricalAcceptRate:1,spareCandidates:0},memory={decisions:[]};
     const snapshot=demandSnapshot(requirements,first,memory,config);
     const persisted=assertDemandHandoffEdges({requirements,snapshot,frontier:first,memory,config});
     measure("p04-handoff-edges",persisted.reduce((sum,row)=>sum+Math.abs(row.have-row.need),0));
-    const before=calls;await replayPages({...base,reuseIdentity:hash(`${normalizer}\n// fixture-only normalizer revision`)});
+    const before=calls;await replayPages({...base,normalizerFingerprint:hash(`${normalizer}\n// fixture-only normalizer revision`)});
     measure("p04-normalizer-change",calls-before);
   }finally{removeTempDirSafe(temp);}
 }
@@ -118,5 +118,5 @@ assert.deepEqual(new Set(outcome.keys()),new Set(policy.invariants.map(row=>row.
 assert.equal(policy.invariants.length,outcome.size,"performance invariant ids are unique and none are omitted");
 const mutation=process.argv.find(arg=>arg.startsWith("--mutate="))?.slice(9)||null;
 assert(!mutation||outcome.has(mutation),"mutation proof names a registered invariant");
-let failures=0;for(const row of policy.invariants){assert.equal(row.ceiling,0,"W563 work ceilings are locked at zero");assert(!Object.hasOwn(row,"pendingOrder")||row.id==="p04-normalizer-change"&&row.pendingOrder==="W561","only W561 may defer a speed invariant");const value=outcome.get(row.id)+Number(mutation===row.id),passed=value<=row.ceiling;if(!passed&&!row.pendingOrder)failures++;console.log(`PERF_INVARIANT ${row.id} ${passed?"PASS":row.pendingOrder?"PENDING W561":"FAIL"} ${row.counter}=${value} ceiling=${row.ceiling}`);}
+let failures=0;for(const row of policy.invariants){assert.equal(row.ceiling,0,"W563 work ceilings are locked at zero");assert(!Object.hasOwn(row,"pendingOrder"),"no speed invariant may be deferred (W561 landed 2026-10-14)");const value=outcome.get(row.id)+Number(mutation===row.id),passed=value<=row.ceiling;if(!passed&&!row.pendingOrder)failures++;console.log(`PERF_INVARIANT ${row.id} ${passed?"PASS":row.pendingOrder?"PENDING W561":"FAIL"} ${row.counter}=${value} ceiling=${row.ceiling}`);}
 assert.equal(failures,0,`${failures} gating performance invariants exceeded their ceiling`);
