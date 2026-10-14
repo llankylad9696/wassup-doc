@@ -44,6 +44,12 @@ try{
   const failed=await checkpointPair(deferred,{candidate:{candidateId:"candidate-b"},requirement},null);
   assert.equal(failed.status,"DEFERRED");assert.equal(failed.cause.code,"TRANSPORT_FAILURE");
   assert.equal(failed.reviewed.check.decision,"REJECT");
+  // EP001 2026-10-14: undici's raw TypeError("fetch failed") has no code; it must defer the pair, not fail P05.
+  const raw={...context,services:{candidateChecks:async()=>{throw new TypeError("fetch failed");}}};
+  const rawFailed=await checkpointPair(raw,{candidate:{candidateId:"candidate-raw"},requirement},null);
+  assert.equal(rawFailed.status,"DEFERRED");assert.equal(rawFailed.cause.code,"TRANSPORT_FAILURE");
+  const fatal={...context,services:{candidateChecks:async()=>{throw new TypeError("cannot read properties of undefined");}}};
+  await assert.rejects(checkpointPair(fatal,{candidate:{candidateId:"candidate-bug"},requirement},null),/cannot read properties/,"a code defect still fails the stage");
   assert.equal(failed.reviewed.check.checks.find(row=>row.type==="relevance").status,"UNKNOWN");
   const store=JSON.parse(fs.readFileSync(path.join(root,"build/runtime/pipeline/stage_retries.json"),"utf8"));
   assert(Object.keys(store.workUnits).some(key=>key.includes("P05:deferred:")),"deferred pair has durable typed work-unit evidence");

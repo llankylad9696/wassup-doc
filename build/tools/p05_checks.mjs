@@ -8,6 +8,7 @@ import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store
 import fs from "node:fs";
 import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
+import {retryableTransportError} from "./lib/http.mjs";
 import {createLongVideoVisualJudge,loadMomentPolicy} from "./lib/p05_moment_index.mjs";
 import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
@@ -58,6 +59,9 @@ export async function checkpointPair(context,pair,fairUse){
     const runFile=path.resolve(context.root,`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/${identity}.json`);
     fs.mkdirSync(path.dirname(runFile),{recursive:true});fs.writeFileSync(runFile,`${JSON.stringify(result)}\n`);
   }catch(error){
+    // EP001 2026-10-14: a raw undici "fetch failed" (no code) failed the whole stage as nonretryable after 13 minutes.
+    // A network failure on one pair is a typed transport deferral of that pair, never a stage failure.
+    if(!error?.code&&retryableTransportError(error))error.code="TRANSPORT_FAILURE";
     if(!deferredCodes.has(error?.code))throw error;
     const checkContext=buildCandidateCheckContext({requirement:pair.requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,adjudicationReceipt:pair.requirement.adjudicationReceipt||null});
     const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});

@@ -193,7 +193,7 @@ function isProviderTransportFailure(error) {
   return false;
 }
 
-function retryableTransportError(error) {
+export function retryableTransportError(error) {
   if (error?.code && /^(?:provider-cooldown|provider-rate-deferred|provider-blocked-bot-challenge)$/.test(error.code)) return false;
   const status = Number(error?.status || 0);
   return error?.name === "AbortError" || status === 429 || status >= 500
