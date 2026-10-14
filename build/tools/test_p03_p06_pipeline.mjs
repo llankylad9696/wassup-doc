@@ -27,6 +27,8 @@ import {sourceSpansHash,loadCoverageFeedback} from "./lib/coverage_feedback.mjs"
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const episode=assertFixtureEpisode(`EP${String(900+(process.pid%100)).padStart(3,"0")}`);
 const root=makeTestTempDir("w309b-pipeline-");
+// W557: P05 reads its demand config, wall budget and locked channel targets from the project root.
+fs.mkdirSync(path.join(root,"build/config"),{recursive:true});for(const name of ["p05_demand.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(new URL(`../config/${name}`,import.meta.url),path.join(root,"build/config",name));
 const runId=`run-v1-${hash(`W309B:${episode}:${process.pid}`)}`;
 const jobId=`fixture-${process.pid}`;
 const paths={base:path.join(root,"build/runtime/pipeline",episode),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(root,"attempt")};
