@@ -1037,6 +1037,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w578_p05_judge_route.mjs",
   "build/tools/test_w579_trace_journal.mjs",
   "build/tools/test_w580_download_retry_cap.mjs",
+  "build/tools/test_w581_p05_pair_content_error.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
   "build/tools/test_p04_budget_carry.mjs",

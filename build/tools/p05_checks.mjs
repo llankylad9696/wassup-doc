@@ -17,6 +17,7 @@ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
+const candidateContentCodes=new Set(["PROVIDER_CONTENT_TOO_LARGE","PROVIDER_CONTENT_EMPTY","PROVIDER_CONTENT_ERROR"]);
 const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE","claude-desktop-unavailable","claude-usage-limit","claude-timeout"]);
 // W567: the P05 acceptance route is the Haiku visual judge (Luna text relevance is no longer an input to P05 pairs).
 const P05_JUDGE_ROUTE=Object.freeze({provider:"claude-desktop",model:P05_JUDGE_MODEL,version:P05_JUDGE_VERSION});
@@ -72,7 +73,9 @@ export async function checkpointPair(context,pair,fairUse){
     // EP001 2026-10-14: a raw undici "fetch failed" (no code) failed the whole stage as nonretryable after 13 minutes.
     // A network failure on one pair is a typed transport deferral of that pair, never a stage failure.
     if(!error?.code&&retryableTransportError(error))error.code="TRANSPORT_FAILURE";
-    if(!deferredCodes.has(error?.code))throw error;
+    // W581: one candidate whose bytes are unusable (over the size cap, empty, undecodable) closes that pair only. EP001 P05
+    // 2026-10-15 was BLOCKED as a whole stage by one 100 MB+ Wikimedia panorama (PROVIDER_CONTENT_TOO_LARGE).
+    if(!deferredCodes.has(error?.code)&&!candidateContentCodes.has(error?.code))throw error;
     const checkContext=buildCandidateCheckContext({requirement:pair.requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,adjudicationReceipt:pair.requirement.adjudicationReceipt||null});
     const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});
     // A transport failure cannot turn a prior metadata score into an eligible pair.
