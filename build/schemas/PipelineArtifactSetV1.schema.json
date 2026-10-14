@@ -2557,6 +2557,12 @@
                   "capabilitySnapshotHash": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "status": {
+                    "const": "not-needed"
+                  },
+                  "reason": {
+                    "enum": ["requirement-met", "budget"]
                   }
                 }
               }

@@ -146,8 +146,8 @@
       "basis": "W552 demand-driven discovery closes each requirement when enough reviewable candidates exist and hands typed gaps to the widen path at thirty minutes."
     },
     "P05": {
-      "budgetMs": 2700000,
-      "basis": "Video 1 old S13 candidate checks p90 27 min; 45-minute budget; tighten from the EP001 timing ledger (W455)"
+      "budgetMs": 1800000,
+      "basis": "W557 demand-driven P05 checks best-first waves and hands typed gaps off at a thirty-minute wall budget."
     },
     "P06": {
       "budgetMs": 900000,

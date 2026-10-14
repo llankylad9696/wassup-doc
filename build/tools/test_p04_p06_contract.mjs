@@ -35,6 +35,10 @@ test("P06 overlay set includes checked data and motion source lineage",()=>{
   assert.deepEqual(perTreatment.items.filter(row=>row.candidateId===candidateIds[0]).map(row=>row.treatmentId).sort(),["ken-burns","still-motion"]);
   assert.ok(perTreatment.items.every(row=>row.sourceRef.startsWith("source-v1-")&&row.sourceRef!==row.candidateId),"sourceRef stays opaque lineage");
   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{...dataSourceLedger,sources:[{...dataSourceLedger.sources[0],dataKinds:["other-kind"]}]},checks,materializations,requirements}),/complete current P04 data source/);
+  const unused={...ledgers[0].options[0],optionId:"unused-option",candidateId:"unused-candidate",status:"not-needed",reason:"requirement-met"};
+  const withUnused=buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,unused]},ledgers[1]],dataSourceLedger,checks,materializations,requirements});
+  assert.equal(withUnused.items.length,value.items.length,"P06 accepts and skips a declared not-needed P05 option");
+  assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,{...unused,status:undefined}]},ledgers[1]],dataSourceLedger,checks,materializations,requirements}),/no exact P05/);
 });
 
 test("P06 recovery results map by gapId when returned in a different order",()=>{

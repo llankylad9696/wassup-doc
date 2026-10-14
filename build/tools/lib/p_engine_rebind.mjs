@@ -150,6 +150,7 @@ const INPUT_ROWS = Object.freeze({
   "build/config/provider_rate_limits.json": componentRow("P04"),
   "build/config/provider_query_profiles.json": componentRow("P04"),
   "build/config/p04_demand.json": componentRow("P04"),
+  "build/config/p05_demand.json": componentRow("P05"),
   // W554/W552B: locked channel visual targets are first consumed by the P04 mix projection; categories by P07 allocation.
   "build/config/media_review_policy.json": componentRow("P04"),
   "build/config/channel_target_locks.json": componentRow("P04"),

@@ -322,6 +322,16 @@ test("provider config changes reopen P04 and preserve P00-P03 receipts", () => {
   }finally{cleanup(fixture);}
 });
 
+test("P05 demand config change reopens P05 only", () => {
+  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/p05_demand.json"]});
+  try{
+    const changed={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,"build/config/p05_demand.json":"sha256:new"}};
+    const plan=fixture.plan({freezeNow:()=>({identity:{...changed,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}})});
+    assert.equal(plan.action,"rebind",JSON.stringify(plan));assert.equal(plan.firstReopened,"P05");
+    assert.deepEqual(plan.reopenedStages,["P05"]);
+  }finally{cleanup(fixture);}
+});
+
 test("only P00 consumers refreeze, P07 treatments rebind, and undeclared inputs hard fail", () => {
   const fixture=makeFixture({completed:Array.from({length:8},(_,n)=>`P${String(n+1).padStart(2,"0")}`)});
   try{

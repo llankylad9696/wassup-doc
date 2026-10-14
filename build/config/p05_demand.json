@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "P05DemandV1",
+  "defaultAcceptRate": 0.5,
+  "minimumHistoricalAcceptRate": 0.1,
+  "spareAccepted": 1,
+  "maxWaveOptionsPerRequirement": 3,
+  "downloadHostConcurrency": {"default": 4, "www.youtube.com": 2, "youtube.com": 2, "images.pexels.com": 4},
+  "modelRouteConcurrency": {"p05-relevance": 4, "media-triage-visual": 4},
+  "rule": "W557: accept enough distinct usable pairs per requirement, then stop; preserve unneeded options and typed gaps at the wall budget."
+}

@@ -155,6 +155,7 @@ export const GATE_FILES_HARDCODED = [
   "plan/tools/test_qualification_migration_cli.mjs",
   "build/config/duration_budgets.json",
   "build/config/p04_demand.json",
+  "build/config/p05_demand.json",
   "build/config/affected_tests.json",
   // Frozen W260 inventory defines the exact historical artifacts admitted to its digest-only baseline.
   "build/config/w260_baseline.json",
@@ -818,6 +819,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/p03_requirements.mjs",
   "build/tools/p04_discovery.mjs",
   "build/tools/lib/p04_demand.mjs",
+  "build/tools/lib/p05_demand.mjs",
   "build/tools/p05_checks.mjs",
   "build/tools/p06_inventory_gate.mjs",
   "build/tools/lib/p_media_adapters.mjs",
@@ -1056,6 +1058,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p03_visual_plan_capacity.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
+  "build/tools/test_p05_demand.mjs",
   "build/tools/test_w532_p04_admission.mjs",
   "build/tools/lib/provider_frontier.mjs",
   "build/tools/lib/shared_provider_cache.mjs",

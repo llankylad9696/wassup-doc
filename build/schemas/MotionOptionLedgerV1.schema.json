@@ -27,6 +27,8 @@
         "audioOption": {"type": "object", "additionalProperties": false, "required": ["kind", "candidateId", "sourceHash"], "properties": {"kind": {"enum": ["none", "music", "sfx"]}, "candidateId": {"type": ["string", "null"], "minLength": 1}, "sourceHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}}},
         "generationEligibility": {"type": "object", "additionalProperties": false, "required": ["eligible", "reason"], "properties": {"eligible": {"type": "boolean"}, "reason": {"enum": ["POLICY_ELIGIBLE_ILLUSTRATIVE_RESIDUAL", "EVIDENCE_REQUIRED", "ACTION_REQUIRED", "POLICY_NOT_ELIGIBLE"]}}},
         "capabilitySnapshotHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        ,"status": {"const":"not-needed"}
+        ,"reason": {"enum":["requirement-met","budget"]}
       }
     }
   }

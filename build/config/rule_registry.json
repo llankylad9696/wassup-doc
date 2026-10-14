@@ -213,6 +213,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/p05_demand.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/presenter_modes.json",
       "tier": "HARDCODED"
     },
@@ -2305,6 +2309,18 @@
           "symbol": "P04 need uses channel P05 verdicts",
           "assertion": "assert.equal(needForRequirement(requirement(\"one\"),{decisions:[]},config).need,2);"
         }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-p05-demand",
+      "statement": "W557 demand thresholds are protected P05 policy: check options best-first in bounded waves, stop met requirements, and hand typed gaps off at the wall budget.",
+      "source": "build/config/p05_demand.json: \"schemaVersion\": \"P05DemandV1\",",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"build/config/p05_demand.json"},
+        {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"loadP05DemandConfig"},
+        {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"P05 demand tests passed","assertion":"assert.equal(gap.gaps[0].code,\"P05_REQUIREMENT_GAP\");"}
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
