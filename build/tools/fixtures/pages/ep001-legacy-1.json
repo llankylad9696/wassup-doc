@@ -1,0 +1,327 @@
+{
+  "sourcePageSha256": "ad6b492063fd9b0085c179e303aa31dc1b2d237b033cc5921176051416f98872",
+  "providerId": "youtube",
+  "requirement": {
+    "schemaVersion": "2.0.0",
+    "opportunityId": "opp-fb7c7a25dceaac705365062f",
+    "ruleId": "essential-4648bc29d2df",
+    "beatId": "b_5b14de0d4604",
+    "chapterId": "chapter-3",
+    "sourceSpan": {
+      "claimIds": [
+        "C07",
+        "C46"
+      ],
+      "sourceRefIds": [
+        "S05",
+        "S58"
+      ],
+      "wordIds": [
+        "w-000709",
+        "w-000710",
+        "w-000711",
+        "w-000712",
+        "w-000713",
+        "w-000714",
+        "w-000715",
+        "w-000716",
+        "w-000717",
+        "w-000718",
+        "w-000719",
+        "w-000720"
+      ],
+      "startMs": 289121,
+      "endMs": 293790
+    },
+    "trigger": {
+      "event": "chapter_open",
+      "requiredFields": [
+        "structure_mechanism_or_scale_opportunity"
+      ]
+    },
+    "purpose": "chapter_open",
+    "context": {
+      "entities": [
+        {
+          "entityId": "entity-39988e595bee",
+          "name": "Bureau of Reclamation",
+          "type": "organization",
+          "aliases": [],
+          "conflictsWith": []
+        },
+        {
+          "entityId": "entity-5f0089cbb29e",
+          "name": "Six Companies",
+          "type": "organization",
+          "aliases": [],
+          "conflictsWith": []
+        },
+        {
+          "entityId": "entity-e89ff0bea66e",
+          "name": "John Savage",
+          "type": "person",
+          "aliases": [],
+          "conflictsWith": []
+        },
+        {
+          "entityId": "entity-937f3eeac9e7",
+          "name": "Walker Young",
+          "type": "person",
+          "aliases": [],
+          "conflictsWith": []
+        },
+        {
+          "entityId": "entity-eeac469e5b94",
+          "name": "Frank Crowe",
+          "type": "person",
+          "aliases": [],
+          "conflictsWith": []
+        },
+        {
+          "entityId": "entity-edcba85341be",
+          "name": "diversion tunnels",
+          "type": "object",
+          "aliases": [],
+          "conflictsWith": []
+        }
+      ],
+      "eras": [
+        {
+          "dateId": "date-c8c817e80216",
+          "label": "1933",
+          "fromYear": 1933,
+          "toYear": 1933
+        }
+      ],
+      "places": [
+        {
+          "placeId": "place-13955747139c",
+          "label": "Hoover Dam"
+        },
+        {
+          "placeId": "place-054da1e8bc1c",
+          "label": "Arizona"
+        }
+      ],
+      "actions": [
+        {
+          "actionId": "action-9a70529dc369",
+          "label": "constructing the dam"
+        }
+      ],
+      "claims": [
+        {
+          "claimId": "C07",
+          "text": "John L. Savage was chief design engineer; Walker R. Young was the Reclamation construction engineer; Frank T. Crowe was the Six Companies construction superintendent.",
+          "sourceRefIds": [
+            "S05"
+          ]
+        },
+        {
+          "claimId": "C46",
+          "text": "PBS's American Experience account says Frank Crowe developed a reputation as the government's best construction man.",
+          "sourceRefIds": [
+            "S58"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "sourceRefId": "S05",
+          "title": "Hoover Dam project history",
+          "url": "https://www.usbr.gov/history/hoover.html"
+        },
+        {
+          "sourceRefId": "S58",
+          "title": "Chief Engineer: Frank Crowe",
+          "url": "https://www.pbs.org/wgbh/americanexperience/features/hoover-crowe/"
+        }
+      ],
+      "negativeContext": [
+        {
+          "negativeContextId": "retained-evidence-boundary",
+          "mustAvoid": [
+            "details absent from retained narration and cited sources"
+          ]
+        }
+      ]
+    },
+    "visualPlan": {
+      "schemaVersion": "VisualPlanV1",
+      "visualRole": "person",
+      "idealShot": "Archival group photograph of the Hoover Dam project leadership, introducing the men at the top of the project, then settling on John L. Savage",
+      "subject": "Hoover Dam project leadership; John L. Savage, chief design engineer",
+      "place": "Black Canyon, Colorado River, Nevada-Arizona border",
+      "era": {
+        "label": "Hoover Dam construction",
+        "fromYear": 1931,
+        "toYear": 1936
+      },
+      "mustShow": [
+        "period archival photograph of engineers or officials",
+        "John L. Savage portrait if available"
+      ],
+      "mustAvoid": [
+        "construction laborers presented as the leaders",
+        "modern executives or office workers",
+        "generic stock businessmen in suits",
+        "a different dam",
+        "colorized or AI-generated faces presented as real portraits"
+      ],
+      "queries": {
+        "literal": "John L. Savage engineer portrait",
+        "location": "Black Canyon aerial",
+        "action": "engineers reviewing dam plans",
+        "era": "Hoover Dam engineers 1933",
+        "generic": "vintage engineers group portrait"
+      },
+      "planHash": "sha256:96477f9d1d35e0642ae355eb4bb2989f32b7d7882e59ac552ee4ef343b92ec66"
+    },
+    "dataRefs": [
+      {
+        "kind": "media-candidate",
+        "refIds": [
+          "S05",
+          "S58"
+        ]
+      },
+      {
+        "kind": "model3d",
+        "refIds": [
+          "entity-39988e595bee",
+          "entity-5f0089cbb29e",
+          "entity-937f3eeac9e7",
+          "entity-e89ff0bea66e",
+          "entity-edcba85341be",
+          "entity-eeac469e5b94"
+        ]
+      }
+    ],
+    "requiredness": "essential",
+    "kind": "signature",
+    "evidenceRequired": true,
+    "actionRequired": true,
+    "namedEntityRequired": true,
+    "candidateTreatmentIds": [
+      "camera-rig-depth-stack",
+      "designed-scene",
+      "diagram",
+      "object-3d"
+    ],
+    "fallbackTreatmentIds": [
+      "camera-rig-depth-stack",
+      "designed-scene",
+      "diagram",
+      "object-3d"
+    ],
+    "timing": {
+      "startWordId": "w-000709",
+      "endWordId": "w-000720",
+      "startMs": 289121,
+      "endMs": 293790,
+      "durationMs": 4669
+    },
+    "inventoryQuery": {
+      "protectedContext": {
+        "mode": "structured",
+        "exactQuery": null,
+        "entities": [
+          "Bureau of Reclamation",
+          "Frank Crowe",
+          "John Savage",
+          "Six Companies",
+          "Walker Young",
+          "diversion tunnels"
+        ],
+        "places": [
+          "Arizona",
+          "Hoover Dam"
+        ],
+        "eras": [
+          "1933"
+        ],
+        "exclusions": [
+          "details absent from retained narration and cited sources"
+        ]
+      },
+      "negativeContext": [
+        "details absent from retained narration and cited sources"
+      ]
+    },
+    "status": "DERIVED"
+  },
+  "queryVariant": {
+    "schemaVersion": "1.0.0",
+    "variantId": "3d55e24fe08ba6824763da46",
+    "requirementId": "opp-fb7c7a25dceaac705365062f",
+    "providerId": "youtube",
+    "queryKind": "stock",
+    "query": "vintage engineers group portrait",
+    "filters": [],
+    "protectedContext": {
+      "mode": "exact-query",
+      "exactQuery": "vintage engineers group portrait",
+      "entities": [],
+      "places": [],
+      "eras": [],
+      "exclusions": []
+    },
+    "negativeContext": [],
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
+    "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
+    "cursor": null,
+    "canonicalKey": "3d55e24fe08ba6824763da46f6464dd1a9ca2e415ad6f57c6c8547f8d39f6905"
+  },
+  "resolvedRequest": {
+    "providerId": "youtube",
+    "adapterHash": "2603682578af0f83f8fccba2d37f648123ca4c7f1a08d482a49089b2d0b106f2",
+    "normalizerHash": "a6e6fe53f8534496132c4d36f19577ddd6bd11ea4e6b839c2d7d2f0e48a4b9d1",
+    "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
+    "corpusHash": null,
+    "query": "vintage engineers group portrait",
+    "queryKind": "stock",
+    "operation": "transformative-search",
+    "endpoint": "ytsearchN",
+    "nativeQuery": {
+      "providerId": "youtube",
+      "query": "vintage engineers group portrait",
+      "endpoint": "/youtube/v3/search",
+      "params": {
+        "q": "vintage engineers group portrait",
+        "type": "video"
+      },
+      "era": null,
+      "mediaType": "video",
+      "licenceFilter": "provider-native only when documented; final rights gate remains authoritative",
+      "protectedContext": {
+        "mode": "exact-query",
+        "exactQuery": "vintage engineers group portrait",
+        "entities": [],
+        "places": [],
+        "eras": [],
+        "exclusions": []
+      },
+      "negativeContext": [],
+      "positiveContext": {
+        "entities": [],
+        "places": [],
+        "eras": [],
+        "actions": [],
+        "exclusions": []
+      }
+    },
+    "filters": {},
+    "mediaType": "video",
+    "limit": 10,
+    "cursor": null,
+    "requestKey": "request-v1-530ed995d1c1122d02d400dc661e262bfeb8fb7a0f3c045b37a8174e861774ad"
+  },
+  "saved": {
+    "workUnitId": "work-v1-0019d59ffc42838f19540b3cd01f909cf07a588459ff3bc852386c2868c74b0a",
+    "pageKey": "page-v1-8c331af15703f84ebf71510e873bf933f87de295670c9a09b4666f464202d4eb",
+    "queryVariantId": "3d55e24fe08ba6824763da46",
+    "candidateCount": 4,
+    "providerAdapterHash": "8660216abcdf7e8d008e978c5b2889e7a14121a45aa4824442da3a23539453f8"
+  }
+}

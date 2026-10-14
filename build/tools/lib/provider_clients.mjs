@@ -1832,7 +1832,7 @@ export async function searchProviderQualificationProbe({providerId, contract, en
 }
 
 /** Stable per-provider executable identity for S12 completed-job reuse. */
-export function providerAdapterFingerprint(providerId) {
+function adapterFingerprintForSource(providerId, sourceFingerprint, bindNormalizer) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
   const archival = archivalProviderAdapters[providerId];
@@ -1844,6 +1844,23 @@ export function providerAdapterFingerprint(providerId) {
   const archiveSource = archival ? archivalAdapterFingerprintSource(providerId) : "";
   // The page boundary defines cursor translation, raw response identity, and cache semantics.
   // Bind its source too so a checkpoint cannot survive a change to this shared executable layer.
-  const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared, providerSourceFingerprint].join("\n");
-  return crypto.createHash("sha256").update(`${providerId}\0${implementation}\0${candidateNormalizerFingerprint}`).digest("hex");
+  const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared, sourceFingerprint].join("\n");
+  return crypto.createHash("sha256").update(`${providerId}\0${implementation}${bindNormalizer ? `\0${candidateNormalizerFingerprint}` : ""}`).digest("hex");
+}
+
+export function providerAdapterFingerprint(providerId) {
+  return adapterFingerprintForSource(providerId, providerSourceFingerprint, false);
+}
+
+// Pre-W561 provider_clients.mjs source digest. Retire with legacy page checkpoints.
+const preW561AdapterFingerprints = new Map();
+export function preW561ProviderAdapterFingerprint(providerId) {
+  if (!preW561AdapterFingerprints.has(providerId)) preW561AdapterFingerprints.set(providerId,
+    adapterFingerprintForSource(providerId, "ea6e9ba78cb1581bb404e9eeb3debe158a81f7d80de549b8071c7b2d94824cf7", true));
+  return preW561AdapterFingerprints.get(providerId);
+}
+
+/** Projection identity is independent of the provider request and its transport adapter. */
+export function providerNormalizerFingerprint() {
+  return candidateNormalizerFingerprint;
 }

@@ -91,8 +91,8 @@ export function variantContextMatchesRequirement(variantContext, requirementCont
 }
 
 export function p04DiscoveryReuseIdentity() {
-  // Page identity already binds the provider adapter, request, contract and normalizer.
-  // This projection version changes only when the frontier's page semantics change.
+  // Fetch checkpoints bind the adapter, wire request and contract. The page projection
+  // separately binds the normalizer, so a normalizer change can reuse saved metadata.
   return reuseValueHash({contract:"p04-page-projection-v2"});
 }
 

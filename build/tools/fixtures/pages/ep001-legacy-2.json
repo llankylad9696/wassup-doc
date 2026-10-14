@@ -1,0 +1,264 @@
+{
+  "sourcePageSha256": "e2a3a948bf0eb516915440a25b42effcb212523f7dc5aff284cbb888e6c9425b",
+  "providerId": "pexels",
+  "requirement": {
+    "schemaVersion": "2.0.0",
+    "opportunityId": "opp-86deac3eb18f8fa68709fc39",
+    "ruleId": "optional-fe85eebe71f8",
+    "beatId": "b_c78732661969",
+    "chapterId": "chapter-7",
+    "sourceSpan": {
+      "claimIds": [
+        "C27"
+      ],
+      "sourceRefIds": [
+        "S13"
+      ],
+      "wordIds": [
+        "w-002427",
+        "w-002428",
+        "w-002429",
+        "w-002430",
+        "w-002431",
+        "w-002432",
+        "w-002433",
+        "w-002434",
+        "w-002435",
+        "w-002436"
+      ],
+      "startMs": 1020123,
+      "endMs": 1024923
+    },
+    "trigger": {
+      "event": "named_entity",
+      "requiredFields": [
+        "subject"
+      ]
+    },
+    "purpose": "named_entity",
+    "context": {
+      "entities": [
+        {
+          "entityId": "entity-0ab1286f96ab",
+          "name": "water agreement",
+          "type": "object",
+          "aliases": [],
+          "conflictsWith": []
+        }
+      ],
+      "eras": [
+        {
+          "dateId": "date-5313e5bf1714",
+          "label": "2027",
+          "fromYear": 2027,
+          "toYear": 2027
+        }
+      ],
+      "places": [
+        {
+          "placeId": "place-054da1e8bc1c",
+          "label": "Arizona"
+        },
+        {
+          "placeId": "place-00e51906df65",
+          "label": "Nevada"
+        }
+      ],
+      "actions": [
+        {
+          "actionId": "action-7acafbdd20a7",
+          "label": "allocating river water"
+        }
+      ],
+      "claims": [
+        {
+          "claimId": "C27",
+          "text": "Separate final 2027–28 guidelines provide 6.25 MAF/year for Lower Division consumptive use, a 1.25 MAF reduction from normal, with AZ 2.04 MAF, CA 3.96 MAF, NV 250,000 acre-feet and respective cuts of 760,000 / 440,000 / 50,000 acre-feet; state figures depend on implementing agreement(s), with federal fallback under applicable law.",
+          "sourceRefIds": [
+            "S13"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "sourceRefId": "S13",
+          "title": "Colorado River Guidelines for Coordinated Operations of Lake Powell and Lake Mead: Operating Years 2027 and 2028",
+          "url": "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf"
+        }
+      ],
+      "negativeContext": [
+        {
+          "negativeContextId": "retained-evidence-boundary",
+          "mustAvoid": [
+            "details absent from retained narration and cited sources"
+          ]
+        }
+      ]
+    },
+    "visualPlan": {
+      "schemaVersion": "VisualPlanV1",
+      "visualRole": "document",
+      "idealShot": "Federal water guideline document for the Colorado River on a desk or screen, with the heading in focus, then a slow push toward the text",
+      "subject": "federal Colorado River guideline decision",
+      "place": "Lower Colorado River Basin",
+      "era": {
+        "label": "2027-2028 guidelines",
+        "fromYear": 2027,
+        "toYear": 2028
+      },
+      "mustShow": [
+        "an official federal water policy document or announcement about the Colorado Riv"
+      ],
+      "mustAvoid": [
+        "a 1922 Colorado River Compact signing scene",
+        "a different river or dam",
+        "generic courtroom gavel"
+      ],
+      "queries": {
+        "literal": "Colorado River guidelines document",
+        "location": "Lower Colorado River aerial",
+        "action": "federal officials announcing water decision",
+        "era": "Colorado River shortage guidelines 2027",
+        "generic": "government policy document close up"
+      },
+      "planHash": "sha256:0c08ad07f826c42706d92b241afa42f48839e74c9c3bb4e74ee441d57c7cbbdf"
+    },
+    "dataRefs": [
+      {
+        "kind": "media-candidate",
+        "refIds": [
+          "S13"
+        ]
+      }
+    ],
+    "requiredness": "optional",
+    "kind": "signature",
+    "evidenceRequired": true,
+    "actionRequired": true,
+    "namedEntityRequired": true,
+    "candidateTreatmentIds": [
+      "camera-dolly-zoom",
+      "camera-rig-depth-stack",
+      "parallax-unzoom",
+      "parallax-zoom",
+      "pull-back-reveal",
+      "push-in",
+      "rack-focus",
+      "still-motion"
+    ],
+    "fallbackTreatmentIds": [
+      "camera-dolly-zoom",
+      "camera-rig-depth-stack",
+      "parallax-unzoom",
+      "parallax-zoom",
+      "pull-back-reveal",
+      "push-in",
+      "rack-focus",
+      "still-motion"
+    ],
+    "timing": {
+      "startWordId": "w-002427",
+      "endWordId": "w-002436",
+      "startMs": 1020123,
+      "endMs": 1024923,
+      "durationMs": 4800
+    },
+    "inventoryQuery": {
+      "protectedContext": {
+        "mode": "structured",
+        "exactQuery": null,
+        "entities": [
+          "water agreement"
+        ],
+        "places": [
+          "Arizona",
+          "Nevada"
+        ],
+        "eras": [
+          "2027"
+        ],
+        "exclusions": [
+          "details absent from retained narration and cited sources"
+        ]
+      },
+      "negativeContext": [
+        "details absent from retained narration and cited sources"
+      ]
+    },
+    "status": "DERIVED"
+  },
+  "queryVariant": {
+    "schemaVersion": "1.0.0",
+    "variantId": "8b4395d1005daffb171a8e75",
+    "requirementId": "opp-86deac3eb18f8fa68709fc39",
+    "providerId": "pexels",
+    "queryKind": "stock",
+    "query": "government policy document close up",
+    "filters": [],
+    "protectedContext": {
+      "mode": "exact-query",
+      "exactQuery": "government policy document close up",
+      "entities": [],
+      "places": [],
+      "eras": [],
+      "exclusions": []
+    },
+    "negativeContext": [],
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
+    "contractHash": "d5bbf9f2a8cfe26f33db71fb5ad2386b007b4033fbb64180150c7ed54e884580",
+    "cursor": null,
+    "canonicalKey": "8b4395d1005daffb171a8e750f8c26c1bcb4a8e66caf299a813cf63da2c8696d"
+  },
+  "resolvedRequest": {
+    "providerId": "pexels",
+    "adapterHash": "bb090ce144fd308e23c572853611a94c444c66053f01626f30495282d557cec5",
+    "normalizerHash": "a6e6fe53f8534496132c4d36f19577ddd6bd11ea4e6b839c2d7d2f0e48a4b9d1",
+    "contractHash": "d5bbf9f2a8cfe26f33db71fb5ad2386b007b4033fbb64180150c7ed54e884580",
+    "corpusHash": null,
+    "query": "government policy document close up",
+    "queryKind": "stock",
+    "operation": "media-search",
+    "endpoint": "https://api.pexels.com/v1/{search|videos/search}",
+    "nativeQuery": {
+      "providerId": "pexels",
+      "query": "government policy document close up",
+      "endpoint": "/v1/videos/search",
+      "params": {
+        "q": "government policy document close up",
+        "query": "government policy document close up"
+      },
+      "era": null,
+      "mediaType": "video",
+      "licenceFilter": "provider-native only when documented; final rights gate remains authoritative",
+      "protectedContext": {
+        "mode": "exact-query",
+        "exactQuery": "government policy document close up",
+        "entities": [],
+        "places": [],
+        "eras": [],
+        "exclusions": []
+      },
+      "negativeContext": [],
+      "positiveContext": {
+        "entities": [],
+        "places": [],
+        "eras": [],
+        "actions": [],
+        "exclusions": []
+      }
+    },
+    "filters": {},
+    "mediaType": "video",
+    "limit": 80,
+    "cursor": null,
+    "requestKey": "request-v1-bae6255428a46aea665647476b9574d97f7005ad15b152b0837916ac8a1b591c"
+  },
+  "saved": {
+    "workUnitId": "work-v1-00bfed3e1b82c5dfe2b84397885e2f26a54d1fb9eb824b85651db752b36a58a0",
+    "pageKey": "page-v1-e74c8bfe0c192e9515da78d14e3dd9b4d339d731427ac142ac4cb92d7ad938c2",
+    "queryVariantId": "8b4395d1005daffb171a8e75",
+    "candidateCount": 80,
+    "providerAdapterHash": "b53ac9c906a4f0ec4f8e4ea8eecd06f2823ba5adb45f82bf78ec38c4e8011eb5"
+  }
+}

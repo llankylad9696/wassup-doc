@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -6,7 +7,8 @@ import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {openCheckpointStore, CHECKPOINT_MAX_ATTEMPTS} from "./checkpoint_store.mjs";
 import {computeS12ReuseIdentity} from "./s12_reuse_identity.mjs";
-import {providerAdapterFingerprint, providerCorpusFingerprint, providerSearchIsCacheable, searchProviderPage, CORPUS_STATE_UNKNOWN} from "./provider_clients.mjs";
+import {providerAdapterFingerprint, preW561ProviderAdapterFingerprint, providerNormalizerFingerprint, providerCorpusFingerprint, providerSearchIsCacheable, searchProviderPage, CORPUS_STATE_UNKNOWN} from "./provider_clients.mjs";
+import {pProviderRequestKey} from "./p_provider_requests.mjs";
 import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
 import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
@@ -15,6 +17,7 @@ import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency, mediaProviderLimit, parseRetryAfter} from "./provider_rate_limits.mjs";
 import {reserveMediaProviderToken, drainMediaProviderBucket} from "./host_rate_limiter.mjs";
 import {faceBatchCount} from "./face_check.mjs";
+import {redactPersistedSecrets} from "./secret_redaction.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function freezeSchema(value) {
@@ -198,7 +201,7 @@ export function wireRequestKey(query) {
       !resolved.nativeQuery.params || typeof resolved.nativeQuery.params !== "object" ||
       !Number.isSafeInteger(resolved.limit) || resolved.limit < 1 || typeof resolved.mediaType !== "string") return null;
   return `request-v1-${sha256({providerId: query.providerId, adapterHash: resolved.adapterHash,
-    normalizerHash: resolved.normalizerHash, contractHash: resolved.contractHash, corpusHash: resolved.corpusHash ?? null,
+    contractHash: resolved.contractHash, corpusHash: resolved.corpusHash ?? null,
     query: resolved.query, queryKind: resolved.queryKind, operation: resolved.operation, endpoint: resolved.endpoint,
     nativeQuery: {query: resolved.nativeQuery.query, endpoint: resolved.nativeQuery.endpoint, params: resolved.nativeQuery.params},
     filters: resolved.filters, mediaType: resolved.mediaType, limit: resolved.limit, cursor: resolved.cursor ?? null})}`;
@@ -224,8 +227,9 @@ function pageIdentity(frontier, query, cursor, adapter) {
     credential: `sha256:${credentialFingerprint}`,
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
-    ...(query.resolvedRequest?.requestKey ? {transportRequest: `sha256:${sha256(query.resolvedRequest.requestKey)}`} : {}),
+    ...(frontier.wireKeys.get(query) ? {transportRequest: `sha256:${sha256(frontier.wireKeys.get(query))}`} : {}),
     providerContract: `sha256:${contractDigest}`,
+    normalizer: `sha256:${frontier.normalizerFingerprint}`,
     cursor: hashPrefixed(cursor),
     filters: hashPrefixed(query.filters || {}),
     ...(protectedTextQuery(query)?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
@@ -240,6 +244,54 @@ function pageIdentity(frontier, query, cursor, adapter) {
     inputHashes,
   });
   return {pageKey, workUnitId, inputHashes};
+}
+
+// Compatibility for pages written before W561. Retire only after pre-W561 checkpoints
+// and provider_pages files have drained from every channel. Keep the old transport and
+// adapter derivation together so a different normalizer cannot claim a legacy hit.
+export function preW561PageIdentity(frontier, query, cursor, adapter) {
+  if (frontier.normalizerFingerprint !== providerNormalizerFingerprint()) return null;
+  const currentRequestNormalizer = sha256(normalizeCandidateV2.toString());
+  const resolved = query.resolvedRequest;
+  if (resolved && resolved.normalizerHash !== currentRequestNormalizer) return null;
+  const legacyAdapter = adapter.configured?.adapterFingerprint || adapter.configured?.fingerprint ||
+    preW561ProviderAdapterFingerprint(query.providerId);
+  const legacyRequestKey = resolved ? pProviderRequestKey({...resolved, adapterHash: legacyAdapter,
+    normalizerHash: currentRequestNormalizer}) : null;
+  const contract = loadFrontierContract(frontier, query.providerId);
+  const contractDigest = frontierContractHash(frontier, contract);
+  const credentialFingerprint = providerCredentialIdentity(frontier, query.providerId, adapter.configured);
+  const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
+    ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
+    : adapter.corpusFingerprint ?? "remote-corpus-unenumerable";
+  const inputHashes = {
+    requirement: hashPrefixed(frontier.requirements.get(query.requirementId)),
+    query: hashPrefixed(query.canonicalKey),
+    providerAdapter: `sha256:${legacyAdapter}`,
+    credential: `sha256:${credentialFingerprint}`,
+    providerCorpus: hashPrefixed(corpusIdentity),
+    s12Reuse: `sha256:${frontier.reuseIdentity}`,
+    ...(legacyRequestKey ? {transportRequest: `sha256:${sha256(legacyRequestKey)}`} : {}),
+    providerContract: `sha256:${contractDigest}`,
+    cursor: hashPrefixed(cursor),
+    filters: hashPrefixed(query.filters || {}),
+    ...(protectedTextQuery(query) ? {protectedAdmission: `sha256:${sha256(protectedAdmissionIdentity(frontier, query))}`} : {}),
+  };
+  const pageKey = providerPageReuseKey({requirementId: query.requirementId, providerId: query.providerId,
+    query: query.canonicalKey, filters: query.filters || {}, cursor, contractHash: contractDigest,
+    credentialFingerprint, inputHashes});
+  const workUnitId = computeWorkUnitKey({runId: frontier.runId, stageId: "P04", unitType: "provider-page",
+    unitId: pageKey, producerVersion: PRODUCER_VERSION, inputHashes});
+  return {pageKey, workUnitId, inputHashes};
+}
+
+// Fetch evidence has no projection hash. A different normalizer opens a new page
+// projection but finds the same durable provider metadata response.
+function fetchIdentity(frontier, work) {
+  const {normalizer, ...inputHashes} = work.inputHashes;
+  const fetchKey = `fetch-v1-${sha256({runId: frontier.runId, providerId: work.query.providerId, inputHashes})}`;
+  const workUnitId = computeWorkUnitKey({runId: frontier.runId, stageId: "P04", unitType: "provider-fetch", unitId: fetchKey, producerVersion: PRODUCER_VERSION, inputHashes});
+  return {workUnitId, inputHashes};
 }
 
 function pageCachePolicy(frontier,work){
@@ -267,7 +319,17 @@ function readFrontierConfig(frontier, name) {
   frontier.configMemo.set(file, {key, value});
   return value;
 }
-function pageCacheFile(frontier,work){return path.join(frontier.root,"build/runtime/provider_pages",`${work.pageKey}.json`);}
+function pageCacheIdentity(frontier, work) {
+  const {normalizer, ...inputHashes} = work.inputHashes;
+  const query = work.query;
+  const contractHash = work.inputHashes.providerContract.slice(7);
+  const credentialFingerprint = work.inputHashes.credential.slice(7);
+  const pageKey = providerPageReuseKey({requirementId: query.requirementId, providerId: query.providerId,
+    query: query.canonicalKey, filters: query.filters || {}, cursor: work.cursor,
+    contractHash, credentialFingerprint, inputHashes});
+  return {pageKey, inputHashes};
+}
+function pageCacheFile(frontier,work){return path.join(frontier.root,"build/runtime/provider_pages",`${pageCacheIdentity(frontier,work).pageKey}.json`);}
 function sharedCacheOptions(frontier, work) {
   const policy = pageCachePolicy(frontier, work);
   const requestKey = frontier.wireKeys.get(work.query);
@@ -286,28 +348,123 @@ function sharedCacheOptions(frontier, work) {
 }
 function readSharedPage(frontier, work) {
   const options = sharedCacheOptions(frontier, work);
-  return options ? readSharedProviderPage(options) : null;
+  const response = options ? readSharedProviderPage(options) : null;
+  if (!response) return null;
+  if (response.normalizerFingerprint === frontier.normalizerFingerprint)
+    return {...response, projectionReuse: {result: "hit", reason: "shared-page-current"}};
+  const projected = unpackInputs(response) ? projectInputs(frontier, work, response) : null;
+  return projected ? {...projected, projectionReuse: {result: "hit", reason: "shared-saved-normalizer-input"}} : null;
+}
+function containsMediaBytes(value) {
+  if (Buffer.isBuffer(value) || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return true;
+  if (typeof value === "string") return /^data:(?:image|video|audio|application\/octet-stream)[^,]*;base64,/i.test(value);
+  if (Array.isArray(value)) return value.some(containsMediaBytes);
+  if (value && typeof value === "object") return (value.type === "Buffer" && Array.isArray(value.data)) ||
+    Object.entries(value).some(([key, item]) => /(?:image|video|audio|media|file)(?:Bytes|Base64|Data)$/i.test(key) || containsMediaBytes(item));
+  return false;
+}
+function normalizerInputs(response, root) {
+  if (!Array.isArray(response?.candidates)) return null;
+  const inputs = response.candidates.map(source => {
+    if (!source || typeof source !== "object" || source.schemaVersion === "2.0.0") return null;
+    const {candidateV2, ...raw} = source;
+    if (!Object.keys(raw).length) return null;
+    return {raw, retrievedAt: candidateV2?.provenance?.retrievedAt || raw.fetchedAt || null};
+  });
+  // A replay input must remain byte exact. If it contains a secret, keep only
+  // the existing normalized candidate and make this page a fetch miss later.
+  return inputs.every(Boolean) && !containsMediaBytes(inputs) && stable(inputs) === stable(redactPersistedSecrets(inputs, {root})) ? inputs : null;
+}
+function packedInputs(inputs) {
+  return zlib.gzipSync(Buffer.from(JSON.stringify(inputs)), {level: 1, mtime: 0}).toString("base64");
+}
+function unpackInputs(page) {
+  if (Array.isArray(page?.normalizerInputs)) return page.normalizerInputs;
+  if (typeof page?.normalizerInputsGzip !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(page.normalizerInputsGzip)) return null;
+  try {
+    const bytes = Buffer.from(page.normalizerInputsGzip, "base64");
+    if (bytes.length > 8 * 1024 * 1024) return null;
+    const value = JSON.parse(zlib.gunzipSync(bytes, {maxOutputLength: 32 * 1024 * 1024}).toString("utf8"));
+    return Array.isArray(value) ? value : null;
+  } catch { return null; }
+}
+function projectInputs(frontier, work, page) {
+  const inputs = unpackInputs(page);
+  if (!inputs || inputs.some(row => !row?.raw || typeof row.raw !== "object") || containsMediaBytes(inputs)) return null;
+  const contract = loadFrontierContract(frontier, work.query.providerId);
+  const variantId = pageVariantId(frontier, work.query, work.cursor);
+  const candidates = inputs.map(({raw, retrievedAt}) => ({...raw, candidateV2: normalizeCandidateV2({
+    providerId: work.query.providerId, raw, contract,
+    requestContext: {query: work.query.query, queryVariant: work.query, queryVariantId: variantId,
+      mediaType: providerOptions(work.query, work.cursor, frontier).mediaType, retrievedAt: retrievedAt || undefined,
+      adapterHash: work.adapter.adapterFingerprint},
+  })}));
+  return {rawResponseHash: page.rawResponseHash, page: {nextCursor: page.nextCursor ?? page.page?.nextCursor ?? null, rawResponseHash: page.rawResponseHash}, candidates,
+    normalizerInputs: inputs};
+}
+function readFetchCheckpoint(frontier, work) {
+  const identity = fetchIdentity(frontier, work);
+  const saved = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
+  if (!saved) { frontier.projectionEvents.push({pageKey: work.pageKey, result: "miss", reason: "fetch-identity-miss"}); return null; }
+  const page = saved.providerResponse;
+  const inputs = unpackInputs(page);
+  if (saved.status !== "completed" || stable(saved.inputHashes) !== stable(identity.inputHashes) ||
+      !HASH.test(String(page?.rawResponseHash || "")) || !inputs ||
+      inputs.some(row => !row?.raw || typeof row.raw !== "object") || containsMediaBytes(inputs) ||
+      saved.outputManifestHash !== `sha256:${sha256(page)}`) {
+    frontier.projectionEvents.push({pageKey: work.pageKey, result: "miss", reason: "stored-input-missing-or-invalid"});
+    return null;
+  }
+  const projected = projectInputs(frontier, work, page);
+  frontier.projectionEvents.push({pageKey: work.pageKey, result: "hit", reason: "saved-normalizer-input", fromNormalizer: page.normalizerFingerprint, toNormalizer: frontier.normalizerFingerprint});
+  return {...projected, projectionReuse: {result: "hit", reason: "saved-normalizer-input"}};
+}
+function writeFetchCheckpoint(frontier, work, response, nextCursor) {
+  const inputs = response.normalizerInputs || normalizerInputs(response, frontier.root);
+  if (!inputs || containsMediaBytes(inputs) || stable(inputs) !== stable(redactPersistedSecrets(inputs, {root: frontier.root}))) return;
+  const identity = fetchIdentity(frontier, work);
+  const providerResponse = {rawResponseHash: response?.page?.rawResponseHash || response.rawResponseHash,
+    nextCursor, normalizerFingerprint: frontier.normalizerFingerprint, normalizerInputsGzip: packedInputs(inputs)};
+  frontier.checkpointStore.writeCheckpoint(identity.workUnitId, {runId: frontier.runId, workUnitId: identity.workUnitId,
+    inputHashes: identity.inputHashes, status: "completed", attempt: 1, retryClass: "none",
+    providerResponse, outputManifestHash: `sha256:${sha256(providerResponse)}`});
 }
 function writeSharedPage(frontier, work, response) {
   const options = sharedCacheOptions(frontier, work);
-  if (options) writeSharedProviderPage({...options, response});
+  const inputs = response.normalizerInputs || unpackInputs(response) || normalizerInputs(response, frontier.root);
+  const {normalizerInputs: omitted, ...stored} = response;
+  void omitted;
+  if (options) writeSharedProviderPage({...options, response: {...stored,
+    ...(inputs ? {normalizerInputsGzip: packedInputs(inputs)} : {}), normalizerFingerprint: frontier.normalizerFingerprint}});
 }
 function readPageCache(frontier,work){
   const policy=pageCachePolicy(frontier,work);if(!policy)return null;
+  const current = pageCacheIdentity(frontier, work);
+  const legacy = preW561PageIdentity(frontier, work.query, work.cursor, work.adapter);
+  for (const [cacheIdentity, reason] of [[current, "page-cache-current"], [legacy, "legacy-identity"]]) {
+  if (!cacheIdentity || reason === "legacy-identity" && cacheIdentity.pageKey === current.pageKey) continue;
   try{
-    const file=pageCacheFile(frontier,work),stat=fs.lstatSync(file);
-    if(!stat.isFile()||stat.isSymbolicLink()||stat.size>policy.maxBytes||stat.size<1)return null;
+    const file=path.join(frontier.root,"build/runtime/provider_pages",`${cacheIdentity.pageKey}.json`),stat=fs.lstatSync(file);
+    if(!stat.isFile()||stat.isSymbolicLink()||stat.size>policy.maxBytes||stat.size<1)continue;
     const doc=JSON.parse(fs.readFileSync(file,"utf8")),now=Number(frontier.now());
-    if(doc.schemaVersion!==1||doc.pageKey!==work.pageKey||stable(doc.inputHashes)!==stable(work.inputHashes)||!Number.isFinite(doc.savedAt)||now<doc.savedAt||now-doc.savedAt>policy.ttlMs||sha256(doc.response)!==doc.responseHash)return null;
-    const response=doc.response;
-    if(!HASH.test(String(response?.rawResponseHash||""))||!Array.isArray(response.candidates)||response.candidates.some(row=>validateCandidateV2(row).length))return null;
-    return response;
-  }catch{return null;}
+    if(doc.schemaVersion!==1||doc.pageKey!==cacheIdentity.pageKey||stable(doc.inputHashes)!==stable(cacheIdentity.inputHashes)||!Number.isFinite(doc.savedAt)||now<doc.savedAt||now-doc.savedAt>policy.ttlMs||sha256(doc.response)!==doc.responseHash)continue;
+    const response=reason === "legacy-identity" || doc.response?.normalizerFingerprint===frontier.normalizerFingerprint
+      ? doc.response : unpackInputs(doc.response) ? projectInputs(frontier,work,doc.response) : null;
+    if(!HASH.test(String(response?.rawResponseHash||""))||!Array.isArray(response.candidates)||response.candidates.some(row=>validateCandidateV2(row?.candidateV2 || row).length))continue;
+    const reuseReason = reason === "legacy-identity" ? reason : doc.response.normalizerFingerprint===frontier.normalizerFingerprint ? "page-cache-current" : "page-cache-saved-normalizer-input";
+    frontier.projectionEvents.push({pageKey: work.pageKey, result: "hit", reason: reuseReason});
+    return {...response, projectionReuse: {result: "hit", reason: reuseReason}};
+  }catch{/* A missing or invalid cache entry is a miss. */}
+  }
+  return null;
 }
 function writePageCache(frontier,work,checkpoint){
   const policy=pageCachePolicy(frontier,work);if(!policy||!checkpoint?.pageResponse)return;
-  const response={rawResponseHash:checkpoint.pageResponse.rawResponseHash,candidates:checkpoint.pageResponse.candidates,page:{nextCursor:checkpoint.pageResponse.nextCursor,rawResponseHash:checkpoint.pageResponse.rawResponseHash}};
-  const doc={schemaVersion:1,pageKey:work.pageKey,inputHashes:work.inputHashes,savedAt:Number(frontier.now()),response,responseHash:sha256(response)};
+  const response={rawResponseHash:checkpoint.pageResponse.rawResponseHash,candidates:checkpoint.pageResponse.candidates,
+    ...(checkpoint.pageResponse.normalizerInputsGzip ? {normalizerInputsGzip:checkpoint.pageResponse.normalizerInputsGzip} : {}),normalizerFingerprint:frontier.normalizerFingerprint,
+    page:{nextCursor:checkpoint.pageResponse.nextCursor,rawResponseHash:checkpoint.pageResponse.rawResponseHash}};
+  const cacheIdentity=pageCacheIdentity(frontier,work);
+  const doc={schemaVersion:1,pageKey:cacheIdentity.pageKey,inputHashes:cacheIdentity.inputHashes,savedAt:Number(frontier.now()),response,responseHash:sha256(response)};
   const bytes=`${JSON.stringify(doc)}\n`;if(Buffer.byteLength(bytes)>policy.maxBytes)return;
   const file=pageCacheFile(frontier,work);fs.mkdirSync(path.dirname(file),{recursive:true});
   const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -364,6 +521,7 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     adapterFingerprint: adapter.adapterFingerprint,
     corpusFingerprint: corpusIdentity,
     s12ReuseIdentity: frontier.reuseIdentity,
+    normalizerFingerprint: frontier.normalizerFingerprint,
     ...(protectedTextQuery(query)?{queryVariant:query.canonicalKey}:{}),
     ...(protectedAdmission?{protectedAdmission}:{}),
   })}`;
@@ -372,6 +530,7 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     providerAdapter: `sha256:${adapter.adapterFingerprint}`,
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
+    normalizer: `sha256:${frontier.normalizerFingerprint}`,
     providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
     ...(protectedTextQuery(query)?{queryVariant:`sha256:${sha256(query.canonicalKey)}`}:{}) ,
     ...(protectedAdmission?{protectedAdmission:`sha256:${sha256(protectedAdmission)}`}:{}) ,
@@ -456,11 +615,26 @@ export function misclassifiedTransientTerminal(checkpoint) {
   const last = (checkpoint.pageEntry.errors || []).at(-1);
   return last?.code === "PROVIDER_SHAPE_ERROR" && MISCLASSIFIED_TRANSIENT.test(String(last.message || ""));
 }
-function getPageCheckpointCore(frontier, query, cursor, adapter) {
-  const identity = pageIdentity(frontier, query, cursor, adapter);
+export function getPageCheckpointCore(frontier, query, cursor, adapter) {
+  let identity = pageIdentity(frontier, query, cursor, adapter);
   // Validate the page variant before dispatch, even when no page checkpoint exists yet.
   const queryVariantId = pageVariantId(frontier, query, cursor);
-  const checkpoint = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
+  let checkpoint = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
+  if (!checkpoint) {
+    const legacy = preW561PageIdentity(frontier, query, cursor, adapter);
+    if (legacy) {
+      const saved = frontier.checkpointStore.readCheckpoint(legacy.workUnitId);
+      if (saved) {
+        identity = legacy;
+        checkpoint = saved;
+        const eventKey = legacy.workUnitId;
+        if ((saved.status === "completed" || saved.pageResponse) && !frontier.legacyHits.has(eventKey)) {
+          frontier.legacyHits.add(eventKey);
+          frontier.projectionEvents.push({pageKey: legacy.pageKey, result: "hit", reason: "legacy-identity"});
+        }
+      }
+    }
+  }
   if (checkpoint) {
     if (stable(checkpoint.inputHashes) !== stable(identity.inputHashes)) throw errorWithCode("STALE_CHECKPOINT", "page checkpoint input hashes do not match the current frontier");
     if (checkpoint.pageKey !== identity.pageKey || checkpoint.queryVariantId !== queryVariantId)
@@ -478,10 +652,15 @@ function getPageCheckpointCore(frontier, query, cursor, adapter) {
         throw errorWithCode("STALE_CHECKPOINT", "saved provider page response is malformed");
       if (checkpoint.pageEntry?.rawResponseHash !== pageResponse.rawResponseHash || cursorKey(checkpoint.pageEntry?.nextCursor) !== cursorKey(pageResponse.nextCursor) || stable(checkpoint.pageEntry?.candidateIds) !== stable(pageResponse.candidateIds))
         throw errorWithCode("STALE_CHECKPOINT", "saved provider page response differs from its ledger entry");
+      if ((Object.hasOwn(pageResponse, "normalizerInputs") || Object.hasOwn(pageResponse, "normalizerInputsGzip")) &&
+          (!unpackInputs(pageResponse) || unpackInputs(pageResponse).length !== pageResponse.candidates.length ||
+          unpackInputs(pageResponse).some(row => !row?.raw || typeof row.raw !== "object") ||
+          pageResponse.normalizerFingerprint !== frontier.normalizerFingerprint))
+        throw errorWithCode("STALE_CHECKPOINT", "saved normalizer input is malformed or belongs to another projection");
     }
     if (!Array.isArray(checkpoint.candidateRows || []) || (checkpoint.candidateRows || []).some(row => validateJsonSchema(row, CANDIDATE_SCHEMA).length))
       throw errorWithCode("STALE_CHECKPOINT", "saved candidate ledger rows are malformed");
-    if (checkpoint.status === "completed" && checkpoint.outputManifestHash !== `sha256:${sha256({pageEntry: checkpoint.pageEntry, candidateRows: checkpoint.candidateRows || [], candidateRecords: checkpoint.pageResponse?.candidates || []})}`)
+    if (checkpoint.status === "completed" && checkpoint.outputManifestHash !== pageManifestHash(checkpoint.pageEntry, checkpoint.candidateRows || [], checkpoint.pageResponse))
       throw errorWithCode("STALE_CHECKPOINT", "completed page output hash does not match its ledger rows");
   }
   if (misclassifiedTransientTerminal(checkpoint)) {
@@ -574,6 +753,15 @@ function pageCheckpointRecord(frontier, workUnitId, inputHashes, status, attempt
   };
 }
 
+function pageManifestHash(pageEntry, candidateRows, pageResponse) {
+  const value = {pageEntry, candidateRows, candidateRecords: pageResponse?.candidates || []};
+  // Preserve historical hashes when the page has no saved normalizer evidence.
+  if (pageResponse && Object.hasOwn(pageResponse, "normalizerInputs")) value.normalizerInputs = pageResponse.normalizerInputs;
+  if (pageResponse && Object.hasOwn(pageResponse, "normalizerInputsGzip")) value.normalizerInputsGzip = pageResponse.normalizerInputsGzip;
+  if (pageResponse && Object.hasOwn(pageResponse, "projectionReuse")) value.projectionReuse = pageResponse.projectionReuse;
+  return `sha256:${sha256(value)}`;
+}
+
 function uniqueQueries(queries, requirements) {
   if (!Array.isArray(queries)) throw new TypeError("queries must be an array of QueryVariantV1 values");
   const seen = new Set();
@@ -621,6 +809,9 @@ export function openProviderFrontier(config = {}) {
       ? openCheckpointStore({root, runId, stageId: checkpointStore.stageId, batchWrites: true})
       : checkpointStore || openCheckpointStore({root, runId, batchWrites: true}),
     reuseIdentity: identity,
+    normalizerFingerprint: typeof config.normalizerFingerprint === "string" ? assertHash(config.normalizerFingerprint, "normalizerFingerprint") : providerNormalizerFingerprint(),
+    projectionEvents: [],
+    legacyHits: new Set(),
     unknownCorpusNonce: crypto.randomUUID(),
     now: typeof now === "function" ? now : () => Date.now(),
     pagesPerQuery: Number.isSafeInteger(pagesPerQuery) && pagesPerQuery > 0 ? pagesPerQuery : Infinity,
@@ -785,6 +976,10 @@ export function recordPage(frontier, work, response) {
   if (response?.page?.rawResponseHash && response?.rawResponseHash && response.page.rawResponseHash !== response.rawResponseHash)
     throw errorWithCode("PROVIDER_SHAPE_ERROR", "provider page envelope contains conflicting raw response hashes");
   const queryVariantId = pageVariantId(frontier, work.query, work.cursor, response);
+  const suppliedInputs = response.normalizerInputs || normalizerInputs(response, frontier.root);
+  const sourceInputs = Array.isArray(suppliedInputs) && suppliedInputs.length === response.candidates?.length &&
+    suppliedInputs.every(row => row?.raw && typeof row.raw === "object") &&
+    !containsMediaBytes(suppliedInputs) && stable(suppliedInputs) === stable(redactPersistedSecrets(suppliedInputs, {root: frontier.root})) ? suppliedInputs : null;
   const candidates = extractRawCandidates(response).map(value => {
     const candidate = normalizeCandidate(frontier, work.query, value);
     // One exact wire request can serve several requirements. Each occurrence retains its own
@@ -794,10 +989,12 @@ export function recordPage(frontier, work, response) {
   });
   const seen = new Set();
   const expectedCandidates = [];
-  for (const candidate of candidates) {
+  const expectedInputs = [];
+  for (const [index, candidate] of candidates.entries()) {
     if (seen.has(candidate.candidateId)) continue;
     seen.add(candidate.candidateId);
     expectedCandidates.push(candidate);
+    if (sourceInputs) expectedInputs.push(sourceInputs[index]);
   }
   const nextCursor = response?.page && Object.hasOwn(response.page, "nextCursor")
     ? response.page.nextCursor
@@ -812,6 +1009,9 @@ export function recordPage(frontier, work, response) {
   const failureHistory = [...(existing?.failureHistory || [])];
   const errors = [...failureHistory, ...(empty ? [{code: "NO_COVERAGE", action: "QUARANTINE_UNIT", message: "provider returned no normalized candidates", retryAfterMs: null, nextEligibleAt: null}] : [])];
   const status = empty ? "terminal" : "running";
+  // This checkpoint is keyed only by fetch inputs. Completed projections can be
+  // replaced by a new normalizer version without repeating the provider request.
+  if (sourceInputs) writeFetchCheckpoint(frontier, work, {...response, rawResponseHash, normalizerInputs: expectedInputs}, nextCursor);
   const entry = recordEntry(frontier.runId, work.query, queryVariantId, work.pageKey, work.cursor, {
     rawResponseHash,
     status,
@@ -824,17 +1024,20 @@ export function recordPage(frontier, work, response) {
     completedAt: new Date(Number(frontier.now())).toISOString(),
     elapsedMs: work.dispatchedAtMs == null ? undefined : Math.max(0, Number(frontier.now()) - work.dispatchedAtMs),
   });
+  const pageResponse = {rawResponseHash, nextCursor, candidateIds: expectedCandidates.map(candidate => candidate.candidateId), candidates: expectedCandidates,
+    projectionReuse: response.projectionReuse || {result: "miss", reason: "provider-request"},
+    ...(sourceInputs ? {normalizerInputsGzip: packedInputs(expectedInputs), normalizerFingerprint: frontier.normalizerFingerprint} : {})};
   const record = pageCheckpointRecord(frontier, work.workUnitId, work.inputHashes, status, work.attempt || 1, empty ? "terminal" : "transport", {
     pageKey: work.pageKey,
     queryVariantId,
     pageEntry: entry,
     // Persist the exact normalized response records so a crash after this write resumes without
     // asking the provider again or losing source, rights, and technical fields.
-    pageResponse: {rawResponseHash, nextCursor, candidateIds: expectedCandidates.map(candidate => candidate.candidateId), candidates: expectedCandidates},
+    pageResponse,
     candidateRows: [],
     recordedCandidateIds: [],
     failureHistory,
-    ...(empty ? {outputManifestHash: `sha256:${sha256({pageEntry: entry, candidateRows: [], candidateRecords: []})}`} : {}),
+    ...(empty ? {outputManifestHash: pageManifestHash(entry, [], pageResponse)} : {}),
   });
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
   const circuitId = circuitWorkUnit(frontier, work.query.providerId);
@@ -933,7 +1136,7 @@ export function recordCandidate(frontier, work, candidateValue, {deferPageWrite 
       retryClass: "transport",
     });
     if (allRecorded) {
-      const manifestHash = `sha256:${sha256({pageEntry, candidateRows, candidateRecords: current.pageResponse.candidates || []})}`;
+      const manifestHash = pageManifestHash(pageEntry, candidateRows, current.pageResponse);
       frontier.checkpointStore.completeCheckpoint(work.workUnitId, manifestHash);
       frontier.checkpointStore.flush?.();
     }
@@ -963,7 +1166,7 @@ function recordPageCandidates(frontier, work, candidates) {
   if (seen.size !== current.pageResponse.candidateIds.length || current.pageResponse.candidateIds.some(id => !seen.has(id)))
     throw errorWithCode("STALE_CHECKPOINT", "page candidates do not match its saved response");
   const pageEntry = {...current.pageEntry, status: "completed"};
-  const manifestHash = `sha256:${sha256({pageEntry, candidateRows: rows, candidateRecords: current.pageResponse.candidates})}`;
+  const manifestHash = pageManifestHash(pageEntry, rows, current.pageResponse);
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, {...current, status: "completed", retryClass: "none", pageEntry,
     candidateRows: rows, recordedCandidateIds: [...seen], ...(quarantined.length ? {quarantinedCandidateIds: quarantined.sort()} : {}), outputManifestHash: manifestHash, completedAt: new Date(Number(frontier.now())).toISOString()});
   frontier.checkpointStore.flush?.();
@@ -1228,9 +1431,9 @@ function providerConcurrentLimit(root, providerId) {
 }
 
 /** Run each provider up to its documented limit; page and candidate checkpoints survive a restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil, allowQuery = null, demandMode = false, stopDispatch = null} = {}) {
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, normalizerFingerprint, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil, allowQuery = null, demandMode = false, stopDispatch = null} = {}) {
   const startingFaceBatches = faceBatchCount();
-  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir, allowQuery});
+  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, normalizerFingerprint, now, pagesPerQuery, sharedCacheDir, allowQuery});
   try {
   const policy = fs.existsSync(path.join(frontier.root, "build/config/provider_rate_limits.json")) ? mediaSearchConcurrencyPolicy(frontier.root) : null;
   const deadline = Number(frontier.now()) + Number(runDeadlineMs ?? policy?.timeBudget.runDeadlineMs ?? 0);
@@ -1269,7 +1472,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     work.plannedAt ||= new Date(dispatchTime).toISOString();
     let response;
     try {
-      response = readPageCache(frontier, work) || readSharedPage(frontier, work);
+      response = readFetchCheckpoint(frontier, work) || readPageCache(frontier, work) || readSharedPage(frontier, work);
       // W560: a demand caller's wall budget stops new provider requests mid-batch; cached pages still replay.
       if (!response && typeof stopDispatch === "function" && stopDispatch()) break;
       if (!response) {
@@ -1304,7 +1507,9 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     }
     let checkpoints;
     try { checkpoints = fanout.map((target, index) => {const saved=recordPage(frontier, {...target, plannedAt: work.plannedAt, dispatchedAt: work.dispatchedAt, dispatchedAtMs: work.dispatchedAtMs}, index === 0 ? response : {...response, queryVariant: undefined});try{writePageCache(frontier,target,saved);}catch{/* page cache is disposable; the run checkpoint is authoritative */}return saved;});
-      writeSharedPage(frontier, work, {...response, queryVariant: undefined});
+      writeSharedPage(frontier, work, {...response, queryVariant: undefined,
+        candidates: checkpoints[0].pageResponse.candidates,
+        normalizerInputsGzip: checkpoints[0].pageResponse.normalizerInputsGzip || null});
     }
     catch (error) {
       for (const target of fanout) if (!frontier.checkpointStore.readCheckpoint(target.workUnitId)?.pageResponse) deferFrontier(frontier, target, error, true, {source: "record-error"});
@@ -1370,6 +1575,9 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     queryLedger: queriesOut,
     candidateLedger: candidatesOut,
     candidateRecords,
+    projectionReuse: {hits: frontier.projectionEvents.filter(row => row.result === "hit").length,
+      misses: frontier.projectionEvents.filter(row => row.result === "miss").length,
+      events: frontier.projectionEvents},
     admissionRefusals: {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement},
     status: queriesOut.some(row => row.status === "deferred") ? "deferred"
       : queriesOut.some(row => row.status === "running") ? "running"
