@@ -9,7 +9,7 @@ import {removeTempDirSafe} from "./lib/test_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, traceImportFlag} from "./lib/test_input_trace.mjs";
+import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
@@ -487,6 +487,8 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     if (visited.has(key)) return;
     visited.add(key);
     try {
+    // W579: a killed traced process left a journal, not a body; turn it into the body before reading.
+    materializeTraceJournals(directory);
     const nested = [];
     for (const name of fs.readdirSync(directory).filter(entry => /^\.generated-\d+\.json$/.test(entry))) {
       try { for (const item of JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"))) generatedDirs.add(item); }
