@@ -3060,6 +3060,20 @@
       "tests": [
         "build/tools/test_still_motion.mjs"
       ]
+    },
+    {
+      "path": "build/config/perf_invariants.json",
+      "tests": [
+        "build/tools/test_perf_invariants.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/perf/replay.json",
+      "tests": [
+        "build/tools/test_perf_invariants.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
     }
   ],
   "excludedTests": []
