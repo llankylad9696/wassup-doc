@@ -3692,3 +3692,147 @@ no unnecessary waits, stay within rate limits.
   ...\Gyan.FFmpeg.Shared...\ffmpeg-8.1.2-full_build-shared\bin (pipeline uses bundled ffmpeg-static; bare `ffmpeg` callers
   fail). User to update PATH (system setting - not changed by agent).
 - QUOTA 21:18: 5-hour 53%, weekly 94% (stop at 98%).
+
+## UPDATE 318 (2026-10-14 22:20 SAST) - FULL HANDOFF to the next Claude account
+The user asked for "pause everything safely and prepare for handoff to new account" and "make sure the hand off is giving the
+next account full exact context". Read this whole UPDATE, then CLAUDE.md, plan/ONE_SHOT_BUILD/DECISIONS.md and the rule
+registry (build/config/rule_registry.json). Every hard rule lives there (W541); memory is only a pointer.
+
+### 1. Mission and where things stand
+- Goal: deliver EP001 Video 1 (Hoover Dam + Lake Mead), channel titanic-works at ../channels/titanic-works, pipeline P00-P13.
+- P00-P04 are COMPLETE and valid:
+  - P04 met 463/463 needs at 20:34 today.
+  - P03 has 50 beats with 463 shot plans; P03 reruns once after ship 124 because its code changed (W572), see section 4.
+- P05 (candidate checks with the Haiku visual judge) has NOT completed one pair under the new route yet:
+  - 20:35-21:10 it deadlocked (W573, fixed in b1f02ff; that fix ships in ship 124).
+  - The 247 pair results judged earlier by Luna are intentionally invalid (route identity changed to P05_JUDGE_ROUTE).
+  - All downloaded media is reused.
+- Ship 124: ADOPTED - release 4ecb726 (engine commit 23e777b; carries W572 + W573) in titanic-works at 22:11, 53 min total (preship 37 min: 258 selected, 222 rerun, see W574 below; engine:release 8 min; adoption 4 min with the critical suite reused). Channel commit 5ecbaf9 (output plan/orders/W449/ship124_runner.out).
+- PAUSED STATE AT HANDOFF:
+  - autopilot STOPPED and drained at 22:15 (supervisor 26592, no stage had started after the ship restart; no pipeline node processes remain) (stopped with `node build/tools/autopilot.mjs --stop --wait-ms 900000`, run from inside
+    ../channels/titanic-works);
+  - bridge watcher stopped;
+  - no lanes, no ship and no tests running;
+  - working tree committed (only untracked runtime and log files remain).
+- Quota at handoff: 5-hour 58% (resets 23:40 SAST), weekly 95% (resets 2026-10-18 10:00 SAST). User rule: work normally (not lean) up to 98% (5-hour) / 98% (weekly). Refresh a numbered UPDATE
+  at every state change. At the threshold: commit, write the UPDATE, end the turn.
+
+### 2. Commits this session (newest first)
+- 23e777b UPDATE 317.
+- b1f02ff W573 + W572:
+  - W573: P05 deadlock fix plus a regression test in test_p05_claude_judge.mjs.
+  - W572: P03 deterministic visual-plan identity, parallel beats, one-time v1 adoption; new test test_p03_visual_plan_identity.mjs;
+    registry row p03-visual-plan-deterministic-identity; DECISIONS row W572.
+  - Reports: plan/orders/W572/report.md and plan/orders/W573/report.md.
+- 0841ed5 UPDATE 316.
+- 2bdae6e release record for ship 123 (engine 4224c8b).
+- 24dbd6e UPDATE 315.
+- 7da2f4e W571: nothing episode-scoped is deleted until the user says "safe to clear":
+  - The record is build/runtime/episode_clear/<EP>.json, with the verbatim statement, its sha256 and the final-video sha256.
+  - Command: `npm run episode:clear -- EP### --statement "<verbatim>"`.
+  - The clear keeps the final video, metadata and thumbnails.
+- 0b24928 W568 + W570:
+  - W568: every Claude call goes through the logged-in desktop bridge; the CLI path is removed.
+  - W570: adoption replay restores .tmp, and a test that is flaky under load reruns alone.
+- c065b8f W567: the P05 visual judge is Claude Haiku 5.5:
+  - It reads one evidence sheet per candidate.
+  - Grades are IDEAL / SUBSTITUTE / GENERIC / REJECT; GENERIC fills a beat while the requirement keeps looking.
+  - Every request stays under 90k estimated input tokens (llm_routing.json claudeDesktop.maxInputTokensPerRequest).
+  - Judgements are cached under build/runtime/pipeline/EP001/checks_cache/{judge_sheets,judgements}.
+- bed0b23 W564 (requirement coordinator, wall-budget carry, off-thread scene index).
+
+### 3. User decisions this session (all in DECISIONS.md; verbatim quotes there)
+- W567: Haiku 5.5 is the P05 visual judge, in the cheap band (<100k input tokens per request). A generic powerhouse image beats
+  no image.
+- W568: Claude calls use the logged-in desktop (master) account only, never the CLI.
+- W569/W571: every stage and step saves and caches until the episode is complete. NOTHING is cleared until the user says "safe
+  to clear"; the clear keeps metadata, thumbnail(s) and the final video.
+- W572: the user asked "are we doing this the fastest" about P03 shot planning, then "Do this task here".
+- Quota: work normally, stop at 98% of the 5-hour window and 98% of the week, and keep the handoff current.
+- Standing:
+  - never delete outside the repo; no .env edits; no secrets printed; Gemini free tier only;
+  - creative work on Opus;
+  - never commit or edit ship_release.sh while a ship runs;
+  - don't mutate the repo during a test:affected run;
+  - no blind retries: diagnose first.
+
+### 4. EXACT resume procedure (next account)
+1. `get_usage`. If either window is at 98% or more, stop.
+2. Confirm the ship 124 adoption: `grep -E "^\[ship|adopted|SHIP_RC" plan/orders/W449/ship124_runner.out`.
+   If it failed: read the failing test output in that file, fix the cause, commit, then
+   `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship125_runner.out 2>&1`
+   (in the background, with nothing else running).
+3. Start the bridge watcher FIRST, so P03/P05 Claude requests get answered. It exits as soon as a request is pending:
+   `node plan/tools/claude_bridge.mjs watch --interval 3 --max-minutes 480 > .tmp/claude_bridge_watch.out 2>&1`
+   (in the background). Restart it after every exit.
+4. Restart the autopilot with: `bash plan/tools/ship_release.sh titanic-works EP001 --restart-only`.
+   That flag exists for exactly this restart.
+5. Watch the channel log: ../channels/titanic-works/build/runtime/autopilot_watch.stdout.log.
+   - Expected: REBIND refreeze, then P00-P02 reuse, then P03 printing
+     `P03_VISUAL_PLAN beats=50 cached=0 adoptedLegacy=50 modelCalls=0`. That line means zero Opus calls, verified offline
+     against the live cache.
+   - If P03 asks Opus anyway, adoption missed: investigate before answering 50 requests.
+   - Then P04 (should be valid or reused) and `> p05`.
+6. Answer each bridge request when the watcher exits:
+   - List them: `node plan/tools/claude_bridge.mjs pending-groups`. Output is JSON grouped by model, with promptFile and
+     answerFile per request.
+   - Spawn one `bridge-author` agent per request (.claude/agents/bridge-author.md), all in parallel. Use model haiku for
+     claude-haiku-5-5 requests and opus for claude-opus-5-5 requests.
+   - Agent prompt: "Read <promptFile> completely and follow its System and User instructions exactly (strict JSON only). Write
+     ONLY the raw answer to <answerFile>."
+   - Then run `node plan/tools/claude_bridge.mjs submit-answers`. It validates the JSON and submits every answered request.
+   - Then restart the watcher.
+7. Live-check P05 in its FIRST minutes (the user's "check every first-time run live" rule):
+   - These should grow: `ls ../channels/titanic-works/build/runtime/pipeline/EP001/checks_cache/judge_sheets | wc -l` and
+     the judgements directory.
+   - P05 pair units should appear in ../channels/titanic-works/build/runtime/pipeline/stage_retries.json
+     (keys containing ":P05:pair:").
+   - Haiku requests should arrive in batches of up to 6 candidates.
+   - P05 buffers its own log until it exits (the stage_runner child). If nothing grows for more than 5 minutes, diagnose with
+     the inspector method in section 6, not by restarting it.
+   - P05 wall budget: 30 min per run, carried across restarts. Target 15 min or less.
+8. After P05: P06-P13 run unattended except for bridge requests (P07-P09 creative work goes to Opus via the bridge).
+   Delivery deletes nothing (W571).
+
+### 5. Known issues / follow-ups (not blocking EP001)
+- FIRST FOLLOW-UP, W574 ship speed. The user asked: "why are ships taking forever again what happened to the speed ups".
+  - Ship 124 preship took 37 min: 258 tests selected, 222 rerun, 31 reused.
+  - Every rerun reason was a changed input file, and that file was build/tools/lib/gate_integrity.mjs. It is in the traced
+    input closure of 220 of 445 tests (counted from .git/canonical_test_results.json and .git/canonical_test_traces).
+  - Every order that registers a new test edits gate_integrity.mjs, so about half the suite reruns each ship.
+  - Fix:
+    - make test_*.mjs gate-tier membership a naming rule, not an explicit list;
+    - move the HARDCODED/AUTO lists into a data file read only by the gate check;
+    - keep test_architecture_regressions' "every file is tiered" guarantee.
+  - Expected result: a normal ship reruns only the tests whose real code changed.
+  - Ship 123's 164 "unchanged-identity-cache-miss" rows are a second, separate reuse defect.
+- winget updated ffmpeg 8.1.2 to 9.0.2 and deleted the old folder, but the user PATH still names
+  ...\Gyan.FFmpeg.Shared_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.2-full_build-shared\bin.
+  - The pipeline uses ffmpeg-static / ffprobe-static from node_modules, so it isn't affected; tools that call bare `ffmpeg` are.
+  - The user was asked to update PATH (system setting; the agent must not change it).
+  - Follow-up: one shared executable resolver (env, then bundled, then PATH, then newest winget package) for the about 40
+    callers of bare "ffmpeg"/"ffprobe".
+- Ship speed (W530 review): ship 123 had 164 SHIP_REUSE_DEFECT "UNDECLARED_PATH unchanged-identity-cache-miss" rows
+  (worker/resume/review tests rerun with an unchanged identity), and test_engine_release_train was flagged at 2605 s.
+  This is the biggest remaining preship cost; order a fix.
+- REUSE_AUDIT P00 OVERBROAD_IDENTITY p05_demand.json: P00's identity should not include P05 config.
+- The supervisor drain cannot stop a hung stage ("drain timed out ... no stage owner was killed"). There is no supported
+  "stop this stage" path; P05 had to be ended by process kill. Add a typed stage-cancel.
+- P05 buffers its own log until exit (no live log while it runs). Add a progress heartbeat line per completed pair.
+- 2 P05 YouTube candidates deferred CAPABILITY_UNAVAILABLE at 20:35 (likely "YouTube transfer requires a bounded selected
+  rendition"). Check whether these recur after ship 124.
+- Later backlog: W558 implementation order; W565 build orders; remove the dead legacy P05 Gemma/Luna paths
+  (judgeVideoMoments, createLongVideoVisualJudge, the Gemma p05VisualJudge, p05RelevanceBatch) once tests have moved;
+  retire worktrees .worktrees/W557-W571.
+
+### 6. Diagnosing a silent P05 (method that found W573; read-only)
+- From a node script, run `process._debugProcess(<p05 pid>)` (Windows), then connect to `http://127.0.0.1:9229/json/list`
+  over CDP WebSocket. Three probes:
+  - Runtime.evaluate `process.getActiveResourcesInfo()` lists timers too (`_getActiveHandles` does not).
+  - Runtime.queryObjects on the Timeout prototype, then Runtime.getProperties `[[FunctionLocation]]`, shows who armed each
+    timer.
+  - Runtime.evaluate `process.report.writeReport(<file>)` gives libuv handles.
+- Debugger.setBreakpointByUrl with a condition that pushes to globalThis and returns false gives non-pausing logpoints.
+- All of this is packaged in `node plan/tools/node_inspect.mjs <pid> resources|timers|report <file>|fetch <url>`
+  (read-only, smoke-tested). Find the P05 pid with PowerShell:
+  `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | ? CommandLine -match 'p05_checks'`.
