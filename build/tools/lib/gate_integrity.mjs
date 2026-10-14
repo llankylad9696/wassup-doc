@@ -1058,6 +1058,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p03_visual_plan_capacity.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
+  "build/tools/test_p04_handoff_edges.mjs",
   "build/tools/test_p05_demand.mjs",
   "build/tools/test_w532_p04_admission.mjs",
   "build/tools/lib/provider_frontier.mjs",

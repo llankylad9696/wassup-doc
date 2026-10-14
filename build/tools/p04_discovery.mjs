@@ -14,7 +14,7 @@ import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_so
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
-import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
+import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -97,22 +97,26 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   ledger.candidateLedger=ledger.candidateLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
   const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
   ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
+  assertDemandHandoffEdges({requirements,snapshot,frontier:ledger,memory,config});
   console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests}`);
   return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs:wallClock()-started},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs:wallClock()-started}};
 }
 
-function mergeOwnedCandidates(frontier,requirements,owned){
+export function mergeOwnedCandidates(frontier,requirements,owned){
   const candidateRecords=new Map((frontier.candidateRecords||[]).map(row=>[`${row.providerId}\0${row.candidateId}`,row]));
   const contentByCandidate=new Map();
   for(const row of candidateRecords.values())if(row.providerId==="owned-library")contentByCandidate.set(row.candidateId,row.contentHash);
   const queries=new Map((frontier.queryLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
-  const pages=new Map((frontier.candidateLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
+  // Candidate ledger rows are edges, not pages. Several candidates from one saved page must
+  // survive this merge so P05 receives exactly the edges that P04 counted for demand.
+  const edgeKey=row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${JSON.stringify(row.cursor)}\0${row.candidateIds.join("|")}`;
+  const edges=new Map((frontier.candidateLedger||[]).map(row=>[edgeKey(row),row]));
   for(const candidate of owned.assets||[]){
     const oldHash=contentByCandidate.get(candidate.candidateId);if(oldHash&&oldHash!==candidate.contentHash)throw fail("SCHEMA_MISMATCH","owned candidate identity conflicts across content hashes");
     const key=`owned-library\0${candidate.candidateId}`,prior=candidateRecords.get(key);if(prior&&digest(prior)!==digest(candidate))throw fail("SCHEMA_MISMATCH","owned candidate identity has conflicting rights or metadata");candidateRecords.set(key,candidate);contentByCandidate.set(candidate.candidateId,candidate.contentHash);
-    for(const requirement of requirements){const id=requirementId(requirement),queryVariantId=`owned-${digest({candidateId:candidate.candidateId,requirementId:id}).slice(0,24)}`,pageKey=`page-v1-${digest({candidateId:candidate.candidateId,requirementId:id})}`,entryKey=`${id}\0owned-library\0${queryVariantId}\0${pageKey}`,query={runId:frontier.runId,requirementId:id,providerId:"owned-library",queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.contentHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};queries.set(entryKey,query);pages.set(entryKey,query);}
+    for(const requirement of requirements){const id=requirementId(requirement),queryVariantId=`owned-${digest({candidateId:candidate.candidateId,requirementId:id}).slice(0,24)}`,pageKey=`page-v1-${digest({candidateId:candidate.candidateId,requirementId:id})}`,entryKey=`${id}\0owned-library\0${queryVariantId}\0${pageKey}`,query={runId:frontier.runId,requirementId:id,providerId:"owned-library",queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.contentHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};queries.set(entryKey,query);edges.set(edgeKey(query),query);}
   }
-  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...pages.values()]};
+  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...edges.values()]};
 }
 
 function digest(value) {
@@ -375,6 +379,7 @@ export async function produceP04(context){
   const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
+  if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});
   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
   const productionFrontier=typeof context.services?.providerFrontier!=="function";
   if(productionFrontier&&!frontier.demand&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});

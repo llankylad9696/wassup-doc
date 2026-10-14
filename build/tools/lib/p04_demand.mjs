@@ -93,6 +93,24 @@ export function demandSnapshot(requirements, frontier, memory, config) {
   });
 }
 
+/** The persisted handoff must contain every distinct reviewable asset counted during search. */
+export function assertDemandHandoffEdges({requirements, snapshot, frontier, memory, config}) {
+  if (!Array.isArray(snapshot) || snapshot.length !== requirements.length) {
+    throw Object.assign(new Error("P04 demand snapshot is missing or incomplete"), {code:"STALE_CHECKPOINT"});
+  }
+  const persisted = demandSnapshot(requirements, frontier, memory, config);
+  const counted = new Map(snapshot.map(row => [row.requirementId, row.have]));
+  if (counted.size !== snapshot.length) throw Object.assign(new Error("P04 demand snapshot has duplicate requirements"), {code:"STALE_CHECKPOINT"});
+  const lost = persisted.filter(row => !Number.isSafeInteger(counted.get(row.requirementId)) || row.have < counted.get(row.requirementId));
+  if (lost.length) {
+    const error = new Error(`P04 persisted candidate edges fall below demand for ${lost.length} requirements`);
+    error.code = "STALE_CHECKPOINT";
+    error.requirementGaps = lost.map(row => ({requirementId:row.requirementId,have:row.have,demandHave:counted.get(row.requirementId)}));
+    throw error;
+  }
+  return persisted;
+}
+
 /** Project one best reviewable visual per primary slot (shared S18 classification) against the locked channel targets. */
 export function projectP04VisualMix(requirements, frontier, targets) {
   if(!targets||typeof targets!=="object")throw new TypeError("P04 visual mix needs the resolved channel targets");
