@@ -6,7 +6,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {QUERY_LEDGER_V2_SCHEMA, CANDIDATE_LEDGER_V2_SCHEMA, runDiscoveryFrontier as runFrontier} from "./lib/provider_frontier.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {illustrativeResidualEligibility} from "./lib/terminal_review_recovery.mjs";
-import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
+import {validateCandidateV2,reprojectCandidateRights} from "./lib/candidate_normalizer.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_adapters.mjs";
 import {resolvePDataValues} from "./lib/p_data_values.mjs";
@@ -373,6 +373,8 @@ export async function produceP04(context){
   const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
   const ownedInventory=await adaptS10OwnedInventory({context,requirements:requirements.requirements});
   const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+  // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
+  frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
   const productionFrontier=typeof context.services?.providerFrontier!=="function";
   if(productionFrontier&&!frontier.demand&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});

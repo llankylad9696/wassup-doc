@@ -191,7 +191,9 @@ function rightsData(raw, contract, providerId, sourceUrl) {
       status,
       license: fallback && state === "VALUE" ? FAIR_USE_RIGHTS_BASIS : state === "VALUE" || (synthetic && license) ? license : null,
       statement: fallback && state === "VALUE" ? evidenceText && !/^review-required$/i.test(evidenceText) ? evidenceText : `rights not stated by ${providerId}` : evidenceText,
-      evidenceUri: fallback && state === "VALUE" ? sourceUrl.value : evidenceUri.value,
+      // A known licence without an explicit rights URL is evidenced by the provider record page that states it (the Commons file
+      // page, the Smithsonian object page); media transfer and credits require a rights evidence URL.
+      evidenceUri: fallback && state === "VALUE" ? sourceUrl.value : evidenceUri.value ?? (state === "VALUE" && sourceUrl?.state === "VALUE" ? sourceUrl.value : null),
       ...(fallback && state === "VALUE" ? {originalRights: Object.fromEntries(["license","rawRights","rightsEvidence","rightsStatement","rightsStatus","rights","creator","institution","originatingAgency"].filter(key=>raw[key]!=null).map(key=>[key,redactRightsValue(raw[key])]))} : {}),
     },
     state: synthetic && state === "ABSENT" ? "UNKNOWN" : state,
@@ -394,3 +396,21 @@ export function isCandidateV2Publishable(candidate) {
 }
 
 export const FIELD_STATE_VALUES = FIELD_STATES;
+
+/**
+ * Re-derive a stored candidate's rights with the current licence list, from the fields normalization preserved. Pages are
+ * checkpointed as normalized candidates, so a licence-list or evidence fix must reach them without refetching (EP001 P04,
+ * 2026-10-14). Only two corrections exist: a fallback whose original licence is now supported becomes that licence, and a
+ * known licence without an evidence URL is evidenced by its provider record page. Anything else is returned unchanged.
+ */
+export function reprojectCandidateRights(candidate) {
+  const rights = candidate?.rights, source = typeof candidate?.sourceUrl === "string" && /^https:\/\//i.test(candidate.sourceUrl) ? candidate.sourceUrl : null;
+  if (!rights || rights.status !== "KNOWN") return candidate;
+  const original = String(rights.originalRights?.license || "").trim().toLowerCase();
+  if (rights.license === FAIR_USE_RIGHTS_BASIS && original && KNOWN_LICENSES.has(original) && original !== FAIR_USE_RIGHTS_BASIS) {
+    const {originalRights, ...rest} = rights;
+    return {...candidate, rights: {...rest, license: original, statement: originalRights.rawRights || rights.statement, evidenceUri: rights.evidenceUri || source}};
+  }
+  if (!rights.evidenceUri && source) return {...candidate, rights: {...rights, evidenceUri: source}};
+  return candidate;
+}

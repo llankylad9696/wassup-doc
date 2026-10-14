@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 
 // One rights basis allow-list for provider normalization, candidate checks and materialization.
 // "owned" is valid only for the user's declared owned library; fallback bases never become licences.
-export const SUPPORTED_LICENSES = Object.freeze(["public-domain", "cc0", "cc-by", "cc-by-sa", "free-to-use", "no-known-restrictions", "pd-usgov"]);
+// The stock licences are approved in build/config/provider_registry.json; dropping them here (8a29e75) normalized every Pexels and
+// Unsplash candidate as a fair-use excerpt (EP001 P04, 2026-10-14: 3,611 + 59 candidates), i.e. short credited excerpts reviewed last.
+export const SUPPORTED_LICENSES = Object.freeze(["public-domain", "cc0", "cc-by", "cc-by-sa", "free-to-use", "no-known-restrictions", "pd-usgov", "pexels-license", "pixabay-content-license", "unsplash-license"]);
 const supported = new Set(SUPPORTED_LICENSES);
 export const FAIR_USE_RIGHTS_BASIS = "fair-use-transformative-excerpt";
 export const FALLBACK_RIGHTS_BASES = Object.freeze([FAIR_USE_RIGHTS_BASIS]);
