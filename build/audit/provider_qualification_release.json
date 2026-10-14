@@ -5,11 +5,11 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 35,
+  "generation": 36,
   "predecessor": {
-    "generation": 34,
-    "digest": "eb90c77ff6f07284705a2d1f6c22795b90e4b2a4c147eb14a494e215642b38e9",
-    "adoptionDigest": "8b4498edb82cc224266813cb3cdd2776257cbd777b9656bb5fbf0402a00c64d9"
+    "generation": 35,
+    "digest": "cdd89f0f673e1ea3a2cba14c22ef04533d90cd15b6e74a1d2d17d5bb1353d535",
+    "adoptionDigest": "0813bab0df8a59eb46f308a7739f8da695fc5eede3cdd937d213bd0dc494b1d0"
   },
   "inventoryHash": "7449076df147230cf3826d9c9dbe011c307974c917a1f2e6f49304e93907a49a",
   "sourceHashes": {
@@ -19,8 +19,8 @@
     "receipts": "550103fff24b9d3c397ed1e92785dc454165888192d9449c4e93b53cbfb5f2c8"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "4224c8b6d2091e088ecfd0a235a20ec172dd76db05727b18199fe4b5fd0a8cc2",
-  "issuedAt": "2026-10-14T17:11:49.125Z",
+  "validatorEngineTreeHash": "4ecb726035bb164bd742bd473fbe87ae482185db10daa6b656a46cd7fb4aef3f",
+  "issuedAt": "2026-10-14T19:20:18.749Z",
   "rows": [
     {
       "providerId": "agent-space",
