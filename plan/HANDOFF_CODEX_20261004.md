@@ -3836,3 +3836,17 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - All of this is packaged in `node plan/tools/node_inspect.mjs <pid> resources|timers|report <file>|fetch <url>`
   (read-only, smoke-tested). Find the P05 pid with PowerShell:
   `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | ? CommandLine -match 'p05_checks'`.
+
+## UPDATE 319 (2026-10-14 22:35 SAST) - new account resumed
+- QUOTA (new account, 22:21): 5-hour 2%, weekly 0% (resets 2026-10-21 19:59 SAST). Stop at 98%/98%.
+- RESUMED per UPDATE 318 section 4: ship 124 adoption confirmed (SHIP_RC=0). Bridge watcher started (background,
+  `.tmp/claude_bridge_watch.out`). Autopilot restarted 22:23 via `ship_release.sh titanic-works EP001 --restart-only`
+  (pid 25232; output plan/orders/W449/restart_20261014_2222.out). REBIND reopened from P01 (6 engine paths changed).
+- P01-P03 rerun done; P03 printed `P03_VISUAL_PLAN beats=50 cached=0 adoptedLegacy=50 modelCalls=0 failedBeats=0`
+  (zero Opus calls, as designed). NOTE: P0x summary lines go to build/runtime/autopilot_watch.stderr.log, not stdout.
+  P04 running (declared non-reusable; replays its checkpoints), then P05 on the Haiku route.
+- COMMITTED 1bb0c08 W574 (ship speed): tier lists moved to build/tools/lib/gate_file_tiers.mjs, loaded lazily by
+  gate_integrity.mjs; focused tests PASS; report plan/orders/W574/report.md. NOT SHIPPED YET: ship it only when P05 is not
+  in its first live run (a ship restarts the autopilot). The ship that carries it pays one last broad rerun.
+- NEXT: when the watcher exits, answer bridge requests (pending-groups -> bridge-author agents -> submit-answers ->
+  restart watcher); live-check P05 first minutes (judge_sheets/judgements growth, ":P05:pair:" units in stage_retries.json).
