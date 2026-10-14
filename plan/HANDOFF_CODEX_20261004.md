@@ -3582,3 +3582,15 @@ no unnecessary waits, stay within rate limits.
 - Follow-ups (orders to write): P00 spends ~160 s re-verifying every qualification lineage row (verifyAnnotatedReleaseEvidence
   per generation, traced git spawns) - verify tail fully, older rows by chained digests; preship-suite reuse hitRate 0;
   adoption re-pin forces P00 refreeze each ship; W556 dispatch; W555 channel resolver; retire .worktrees/W552, W552B2.
+
+## UPDATE 311 (2026-10-14 07:45 SAST)
+- EP001 P04 (engine ea9fb98) ran demand mode: P04_DEMAND met=439 unmet=24 notNeeded=6335 requests=316, wall 2003 s, then failed
+  writing artifacts: schema_check spread a huge child error list (Maximum call stack size exceeded). Fixed 9659383.
+- The machine rebooted at 03:33 (LastBootUpTime), killing ship 117 mid-preship and the Titanic Works autopilot. EP001 idle
+  03:29-07:39. DEFECT: nothing resumes production after a reboot (no startup task for the autopilot watcher / interrupted ship).
+- RUNNING: ship 117b (log plan/orders/W449/ship117b_runner.out). On adoption P04 reruns (met requirements from saved
+  pages; 24 unmet may search up to the 30-min budget), then P05.
+- Follow-ups unchanged from UPDATE 310 (+ P04 wall budget should be cumulative across attempts of one run).
+- 08:09 ship 117b adopted 3cbd32f (preship 9.5 min). Boot resume (user-approved 07:45): Task Scheduler "TQP production resume
+  (Titanic Works EP001)" at logon (+2 min) runs plan/tools/boot_resume.sh: waits for network, skips if a ship/resumer runs,
+  else runs one idempotent ship (reuses every phase; finishes an interrupted ship or restarts the autopilot).
