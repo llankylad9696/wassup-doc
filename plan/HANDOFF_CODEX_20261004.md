@@ -3572,3 +3572,13 @@ no unnecessary waits, stay within rate limits.
 - 00:35 ship 113 adopt REFUSED: AUTO-only release; adoptionDriftFiles (f80ac9a) re-pins AUTO drift but pinGateManifest
   refused delegated pins without HARDCODED drift. Fixed: one rule (lib/adoption_drift.mjs delegatedRepinRefused) used by
   the pin, tested to agree with adoptionDriftFiles. Autopilot was left stopped; ship 114 re-syncs + adopts.
+
+## UPDATE 310 (2026-10-14 02:30 SAST)
+- EP001 RUNNING on engine ea9fb98 (ship 116): P00 progressed (184 s), P01-P03 progressed, P04 started ~02:28 in demand mode
+  (30-min budget, pages reused). Watch: channel build/runtime/autopilot_watch.stdout.log for P04_DEMAND / P04_MIX_GAP.
+- Ships 114 (AUTO-only delegated re-pin rule unified, lib/adoption_drift.mjs), 115 (P00 readiness compares gate manifest by
+  P00 gate content, as the W540 freeze records it; failed preship on W358 fixture) and 116 (W358 fixture binds stage gates
+  like the freeze) shipped. ship_release.sh now resets the channel to its pre-sync commit when adopt fails.
+- Follow-ups (orders to write): P00 spends ~160 s re-verifying every qualification lineage row (verifyAnnotatedReleaseEvidence
+  per generation, traced git spawns) - verify tail fully, older rows by chained digests; preship-suite reuse hitRate 0;
+  adoption re-pin forces P00 refreeze each ship; W556 dispatch; W555 channel resolver; retire .worktrees/W552, W552B2.
