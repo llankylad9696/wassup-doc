@@ -51,7 +51,7 @@ test("UNVIEWABLE falls back to text relevance",async()=>{
 });
 test("P05 pair checkpoint reuses the visual assessment",async()=>{
   const result=await reviewed(assessment("MATCH"));let calls=0;
-  const context={root,episode,runId,stageId:"P05",policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},capabilitySnapshot,services:{candidateChecks:async()=>{calls++;return result;}}};
+  const context={root,episode,runId,stageId:"P05",policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},capabilitySnapshot,services:{candidateChecks:async()=>{calls++;return result;},/* W578: this fixture's verdict is not the Haiku judge, so it declares its injected judge */p05VisualJudge:async()=>{throw new Error("unused: candidateChecks is injected");}}};
   const pair={candidate,requirement};
   const first=await checkpointPair(context,pair,null),second=await checkpointPair(context,pair,null);
   assert.equal(calls,1);

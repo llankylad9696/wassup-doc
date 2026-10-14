@@ -41,6 +41,8 @@ export async function checkpointPair(context,pair,fairUse){
       const checkContext={...context,services:{...context.services,p05VisualJudge:visualJudge,p05ClaudeJudgeActive:!context.services?.p05VisualJudge}};
       const reviewed=await adaptS13S15CandidateChecks({context:checkContext,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
       if(momentState.deferred)throw momentState.deferred;
+      // W578: in production (no injected judge) every visual verdict must come from the Haiku judge; any other model is route drift.
+      if(!context.services?.p05VisualJudge&&reviewed?.visualAssessment&&reviewed.visualAssessment.model!==P05_JUDGE_MODEL)throw Object.assign(new Error(`P05 visual verdict came from ${reviewed.visualAssessment.model}, not the ${P05_JUDGE_MODEL} judge`),{code:"ROUTE_DRIFT"});
       if(momentState.result&&reviewed?.check){reviewed.check.moments=momentState.result.moments;reviewed.check.momentIndex=momentState.result.momentIndex;}
       return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
     };

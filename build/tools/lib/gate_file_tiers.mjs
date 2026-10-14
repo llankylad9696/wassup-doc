@@ -1034,6 +1034,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p03_visual_plan_identity.mjs",
   "build/tools/test_gate_tiers_lazy.mjs",
   "build/tools/test_w576_frontier_identity_memo.mjs",
+  "build/tools/test_w578_p05_judge_route.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
   "build/tools/test_p04_budget_carry.mjs",

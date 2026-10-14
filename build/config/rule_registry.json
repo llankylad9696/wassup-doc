@@ -5314,6 +5314,22 @@
           "file": "build/tools/test_p05_claude_judge.mjs",
           "symbol": "lunaCalls",
           "assertion": "assert.equal(lunaCalls,0,"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/p05_checks.mjs",
+          "symbol": "ROUTE_DRIFT"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p_stage_runtime.mjs",
+          "symbol": "legacyGemmaVisualJudge"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w578_p05_judge_route.mjs",
+          "symbol": "productionServices",
+          "assertion": "\"a production verdict from another model is route drift\""
         }
       ],
       "status": "enforced"

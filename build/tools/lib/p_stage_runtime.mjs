@@ -150,7 +150,10 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   if(fs.existsSync(path.join(root,"build","tools","lib","p_production_media_services.mjs"))&&["P05","P06","P09"].includes(stageId)){
     const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
     if(typeof createProductionMediaServices!=="function")throw new Error("production media services interface is unavailable");
-    context.services={...context.services,...createProductionMediaServices({context})};
+    // W578: the legacy Gemma p05VisualJudge never enters the stage services. Spread here, p05_checks took it for an injected
+    // judge, so EP001 P05 (2026-10-14) judged with Gemma plus Luna text relevance and the W567 Haiku judge never ran.
+    const {p05VisualJudge:legacyGemmaVisualJudge,...productionServices}=createProductionMediaServices({context});void legacyGemmaVisualJudge;
+    context.services={...context.services,...productionServices};
   }
   context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
   if(stageId==="P12"||stageId==="P13"){
