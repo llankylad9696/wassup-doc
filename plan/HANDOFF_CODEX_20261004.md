@@ -3674,3 +3674,21 @@ no unnecessary waits, stay within rate limits.
 - NEXT: when P05 starts, answer bridge requests (`node plan/tools/claude_bridge.mjs pending-groups` -> bridge-author agents
   -> `submit-answers`); watch accept rate, calls/min, band estimates; target <=15 min, stop at 30.
 - QUOTA 19:55: 5-hour ~10%, weekly ~88%.
+
+## UPDATE 317 (2026-10-14 21:20 SAST)
+- P05 DEADLOCK after ship 123 (20:35-21:10): 0 pairs completed, no Haiku request. Cause: P05 visual judge ran inside the
+  materialization gate (download slot) while waiting for its requirement batch; 4 waiting judges held all 4 slots (W573,
+  plan/orders/W573/report.md). Fix + regression test committed b1f02ff. The stuck P05 process was ended by hand (0 work lost);
+  autopilot STOPPED (node build/tools/autopilot.mjs --stop) - ship 124 restarts it.
+- W572 committed b1f02ff: P03 visual plan identity deterministic (previousBeat), beats in parallel, v1 cache adopted once
+  (verified 50/50 beats, 463/463 identical, zero model calls) - P03 rerun after ship 124 makes no Opus calls.
+- RUNNING: ship 124 (`bash plan/tools/ship_release.sh titanic-works EP001`, output plan/orders/W449/ship124_runner.out),
+  started 21:20. Bridge watcher bmku7n83b (3s interval).
+- NEXT: after adoption, P00-P04 reuse (P03 adopts v1 plans: expect "P03_VISUAL_PLAN ... adoptedLegacy=50 modelCalls=0"), then
+  P05 on Haiku: answer bridge requests (`node plan/tools/claude_bridge.mjs pending-groups` -> Haiku bridge-author agents ->
+  `node plan/tools/claude_bridge.mjs submit-answers`; restart `claude_bridge.mjs watch --interval 3` after each exit).
+  Live-check P05 in its first minutes: checks_cache/judge_sheets + judgements growing, stage_retries.json P05 pair units.
+- KNOWN: winget updated ffmpeg 8.1.2->9.0.2 and deleted the old folder; user PATH still names
+  ...\Gyan.FFmpeg.Shared...\ffmpeg-8.1.2-full_build-shared\bin (pipeline uses bundled ffmpeg-static; bare `ffmpeg` callers
+  fail). User to update PATH (system setting - not changed by agent).
+- QUOTA 21:18: 5-hour 53%, weekly 94% (stop at 98%).
