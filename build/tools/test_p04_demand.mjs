@@ -16,6 +16,7 @@ import {makeTestTempDir} from "./lib/test_temp.mjs";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+const budget={budgetIdentity:`sha256:${hash("p04-demand-fixture")}`,budgetSpentMs:1,priorSpentMs:0,budgetRemainingMs:1};
 const requirement=id=>({opportunityId:id,mediaType:"image",contentClass:"modern-generic"});
 const candidate=(id,contentHash=null)=>({providerId:"fixture-local",candidateId:id,providerItemId:id,mediaType:"image",directUrl:`https://example.test/${id}.jpg`,rights:{status:"KNOWN",license:"cc0",evidenceUri:`https://example.test/rights/${id}`},technical:{width:100,height:100},contentHash});
 
@@ -65,7 +66,7 @@ test("P04 projects channel-specific mix and widens footage-capable work first",(
   assert.equal(orderMixDrivenStages(stages,rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"footage");
   const handoff=demandHandoff({requirements:rows,snapshot:[state,{...state,requirementId:"two"}],frontier,queries:[],reason:"wall-budget",mix});
   assert.deepEqual(handoff.gaps.filter(row=>row.code==="P04_MIX_GAP").map(row=>[row.target,row.shortfall]),[["minimumMovingFootageShare",1]]);
-  const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1}});
+  const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1,...budget}});
   const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
   assert.deepEqual(validateSchema(artifact,schema),[]);
   const missing=structuredClone(policy);delete missing.visualMixTargets.defaults.minimumMovingFootageShare;
@@ -91,10 +92,11 @@ test("P04 handoff records typed gaps and marks queued work not-needed",()=>{
 test("P04 demand artifact validates typed gaps and rejects a missing gap",()=>{
   const snapshot=[{requirementId:"gap",contentClass:"visual",tierClass:"historical",slots:1,need:2,acceptRate:0.5,acceptRateSource:"declared-default",accepted:0,rejected:0,have:0,met:false}];
   const handoff=demandHandoff({requirements:[requirement("gap")],snapshot,frontier:{queryLedger:[]},queries:[],reason:"wall-budget"});
-  const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1}});
+  const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1,...budget}});
   const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
   assert.deepEqual(validateSchema(payload,schema),[]);
-  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,gaps:[],snapshot,requests:0,elapsedMs:1}}),/incomplete/);
+  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,gaps:[],snapshot,requests:0,elapsedMs:1,...budget}}),/incomplete/);
+  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,snapshot,requests:0,elapsedMs:1}}),/incomplete/);
 });
 
 test("P04 demand config rebinds from P04 only",()=>{

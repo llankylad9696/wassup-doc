@@ -1228,7 +1228,7 @@ function providerConcurrentLimit(root, providerId) {
 }
 
 /** Run each provider up to its documented limit; page and candidate checkpoints survive a restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil, allowQuery = null, demandMode = false} = {}) {
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, waitUntil, allowQuery = null, demandMode = false, stopDispatch = null} = {}) {
   const startingFaceBatches = faceBatchCount();
   const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery, sharedCacheDir, allowQuery});
   try {
@@ -1270,6 +1270,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     let response;
     try {
       response = readPageCache(frontier, work) || readSharedPage(frontier, work);
+      // W560: a demand caller's wall budget stops new provider requests mid-batch; cached pages still replay.
+      if (!response && typeof stopDispatch === "function" && stopDispatch()) break;
       if (!response) {
         const admitted = await withGlobalSlot(async () => {
           const limit = mediaLimits.get(providerId);

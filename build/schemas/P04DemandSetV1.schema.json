@@ -11,13 +11,17 @@
     "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
     "summary": {
       "type": "object", "additionalProperties": false,
-      "required": ["met", "unmet", "notNeeded", "requests", "elapsedMs"],
+      "required": ["met", "unmet", "notNeeded", "requests", "elapsedMs", "budgetSpentMs", "priorSpentMs", "budgetRemainingMs", "budgetIdentity"],
       "properties": {
         "met": {"type": "integer", "minimum": 0},
         "unmet": {"type": "integer", "minimum": 0},
         "notNeeded": {"type": "integer", "minimum": 0},
         "requests": {"type": "integer", "minimum": 0},
-        "elapsedMs": {"type": "number", "minimum": 0}
+        "elapsedMs": {"type": "number", "minimum": 0},
+        "budgetSpentMs": {"type": "number", "minimum": 0},
+        "priorSpentMs": {"type": "number", "minimum": 0},
+        "budgetRemainingMs": {"type": "number", "minimum": 0},
+        "budgetIdentity": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}
       }
     },
     "requirements": {

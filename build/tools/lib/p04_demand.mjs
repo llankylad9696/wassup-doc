@@ -219,10 +219,10 @@ export function readP04DemandMemory(root) { return readChannelMediaMemory(root);
 export function p04DemandArtifact({episodeId,runId,demand}) {
   const expectedMixGaps=demand?.mix?Object.entries(demand.mix.shortfalls).filter(([,value])=>value>0).map(([target])=>target):[];
   const actualMixGaps=demand?.gaps?.filter(row=>row.code==="P04_MIX_GAP").map(row=>row.target)||[];
-  if (!nonempty(episodeId) || !nonempty(runId) || !demand || demand.snapshot.length !== demand.met + demand.unmet || demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").length !== demand.unmet || JSON.stringify(expectedMixGaps.sort())!==JSON.stringify(actualMixGaps.sort())) throw new TypeError("P04 demand handoff is incomplete");
+  if (!nonempty(episodeId) || !nonempty(runId) || !demand || demand.snapshot.length !== demand.met + demand.unmet || demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").length !== demand.unmet || JSON.stringify(expectedMixGaps.sort())!==JSON.stringify(actualMixGaps.sort()) || !/^sha256:[a-f0-9]{64}$/.test(demand.budgetIdentity||"") || !Number.isFinite(demand.budgetSpentMs) || demand.budgetSpentMs<0 || !Number.isFinite(demand.priorSpentMs) || demand.priorSpentMs<0 || demand.priorSpentMs>demand.budgetSpentMs || !Number.isFinite(demand.budgetRemainingMs) || demand.budgetRemainingMs<0) throw new TypeError("P04 demand handoff is incomplete");
   return {
     schemaVersion:"P04DemandSetV1",episodeId,runId,
-    summary:{met:demand.met,unmet:demand.unmet,notNeeded:demand.notNeeded.length,requests:demand.requests,elapsedMs:demand.elapsedMs},
+    summary:{met:demand.met,unmet:demand.unmet,notNeeded:demand.notNeeded.length,requests:demand.requests,elapsedMs:demand.elapsedMs,budgetSpentMs:demand.budgetSpentMs,priorSpentMs:demand.priorSpentMs,budgetRemainingMs:demand.budgetRemainingMs,budgetIdentity:demand.budgetIdentity},
     requirements:demand.snapshot,gaps:demand.gaps,notNeeded:demand.notNeeded,
     deferred:demand.deferred.map(row=>({requirementId:row.requirementId,providerId:row.providerId,queryVariantId:row.queryVariantId,pageKey:row.pageKey,status:row.status,reason:"deferred-at-handoff"})),
   };

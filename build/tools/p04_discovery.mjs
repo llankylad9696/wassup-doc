@@ -15,6 +15,8 @@ import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
+import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
+import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -55,10 +57,30 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   // A production channel must name itself: an anonymous profile would silently resolve default targets (W541).
   if(fs.existsSync(path.join(root,"build/channel_project.json"))&&!String(channelProfile?.channelId||channelProfile?.channel_id||"").trim())
     throw Object.assign(new TypeError("P04 channel profile has no channel identity; locked visual targets cannot be resolved"),{code:"MISSING_FIELD"});
-  const mixTargets=loadChannelTargetLock({root,profile:channelProfile}).targets;
-  const wall=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04?.budgetMs;
+  const targetLock=loadChannelTargetLock({root,profile:channelProfile}),mixTargets=targetLock.targets;
+  const duration=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04;
+  const wall=duration?.budgetMs;
   if (!Number.isSafeInteger(wall)||wall<1) throw new TypeError("P04 wall budget is missing");
-  const started=wallClock(), base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true};
+  const inputHashes={requirements:`sha256:${digest(requirements)}`,demandConfig:`sha256:${digest(config)}`,targetLock:targetLock.targetHash,durationBudget:`sha256:${digest(duration)}`};
+  const budgetIdentity=`sha256:${digest({runId,inputHashes})}`;
+  const budgetStore=openCheckpointStore({root,runId,stageId:"P04"});
+  const budgetUnit=computeWorkUnitKey({runId,stageId:"P04",unitType:"demand-wall-budget",unitId:"search",producerVersion:"1",inputHashes});
+  const prior=budgetStore.readCheckpoint(budgetUnit);
+  if(prior&&(!Number.isFinite(prior.budgetSpentMs)||prior.budgetSpentMs<0||prior.budgetIdentity!==budgetIdentity))throw fail("STALE_CHECKPOINT","P04 demand budget checkpoint is malformed or mismatched");
+  const priorSpentMs=prior?.budgetSpentMs||0;
+  const alreadyExhausted=priorSpentMs>=wall;
+  const started=wallClock();
+  const elapsed=()=>Math.max(0,wallClock()-started);
+  const base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true,stopDispatch:()=>priorSpentMs+elapsed()>=wall};
+  let budgetSpentMs=priorSpentMs;
+  const saveBudget=()=>{
+    if(!alreadyExhausted)budgetSpentMs=Math.max(budgetSpentMs,priorSpentMs+elapsed());
+    budgetStore.writeCheckpoint(budgetUnit,{runId,workUnitId:budgetUnit,inputHashes,status:"pending",attempt:1,retryClass:"none",budgetIdentity,budgetSpentMs});
+  };
+  saveBudget();
+  const heartbeat=setInterval(saveBudget,5000);heartbeat.unref();
+  let completed=false;
+  try {
   // The first pass projects every completed/deferred checkpoint without asking a provider for anything.
   const initial=await runFrontier({...base,pagesPerQuery:config.maxPagesPerQuery,allowQuery:()=>false});
   const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map();
@@ -74,7 +96,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const stages=orderDemandQueries(requirements,queries,capabilities,config);
   const pending=[...stages],reqById=new Map(requirements.map(row=>[row.opportunityId||row.requirementId||row.id,row]));
   while(pending.length){
-    if((snapshot.every(row=>row.met)&&mix.met)||wallClock()-started>=wall)break;
+    if((snapshot.every(row=>row.met)&&mix.met)||priorSpentMs+elapsed()>=wall)break;
     const stage=orderMixDrivenStages(pending,requirements,snapshot,mix)[0];
     pending.splice(pending.indexOf(stage),1);
     const active=new Set(snapshot.filter(row=>!row.met||mixPriority(reqById.get(row.requirementId),row,mix)>0).map(row=>row.requirementId));
@@ -82,12 +104,14 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     if(!batch.length)continue;
     const before=new Set([...queryMap.values()].filter(row=>row.dispatchedAt).map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
     const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>active.has(query.requirementId)});
+    saveBudget();
     merge(result);
     requests += [...queryMap.values()].filter(row=>row.dispatchedAt&&!before.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)).length;
     snapshot=demandSnapshot(requirements,current(),memory,config);
     mix=projectP04VisualMix(requirements,current(),mixTargets);
   }
-  const reason=wallClock()-started>=wall?"wall-budget": "search-frontier-exhausted";
+  saveBudget();
+  const reason=budgetSpentMs>=wall?"wall-budget": "search-frontier-exhausted";
   const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason,mix});
   const ledger=current();
   // Deferred and running evidence is retained in the demand handoff; P04's source ledger contains
@@ -98,8 +122,11 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
   ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
   assertDemandHandoffEdges({requirements,snapshot,frontier:ledger,memory,config});
-  console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests}`);
-  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs:wallClock()-started},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs:wallClock()-started}};
+  const elapsedMs=elapsed(),budgetRemainingMs=Math.max(0,wall-budgetSpentMs);
+  console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests} budgetSpentMs=${budgetSpentMs} budgetRemainingMs=${budgetRemainingMs}`);
+  completed=true;
+  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs,budgetSpentMs,priorSpentMs,budgetRemainingMs,budgetIdentity},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs}};
+  } finally { clearInterval(heartbeat); if(!completed)saveBudget(); }
 }
 
 export function mergeOwnedCandidates(frontier,requirements,owned){
