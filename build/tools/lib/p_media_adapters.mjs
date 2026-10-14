@@ -19,6 +19,7 @@ import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses
 import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
+import {p05RelevanceFromVisual} from "./p05_claude_judge.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -241,11 +242,19 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   let visualAssessment=null;
   if(context.stageId==="P05"&&materialization?.status==="MATERIALIZED"&&["image","video"].includes(materialization.asset?.kind)){
     try{const judge=()=>(context.services?.p05VisualJudge||services.p05VisualJudge)({candidate:technicalCandidate,requirement,file:materialization.file,mediaKind:materialization.asset.kind});visualAssessment=await (gate?gate(candidate,judge):judge());}
-    catch{visualAssessment={schemaVersion:"VisualAssessmentV1",verdict:"UNVIEWABLE",score:0,caption:"",shotScale:null,violated:[],imageSha256:crypto.createHash("sha256").update("").digest("hex"),model:"gemma-4-26b-a4b-it",requestId:null};}
+    catch(error){
+      // W567: the Claude judge's availability errors (desktop session absent, quota, budget split) defer the pair; they must not
+      // become an UNVIEWABLE verdict that rejects media nobody looked at.
+      if(context.services?.p05ClaudeJudgeActive===true)throw Object.assign(error instanceof Error?error:new Error(String(error)),{code:error?.code||"TRANSPORT_FAILURE"});
+      visualAssessment={schemaVersion:"VisualAssessmentV1",verdict:"UNVIEWABLE",score:0,caption:"",shotScale:null,violated:[],imageSha256:crypto.createHash("sha256").update("").digest("hex"),model:"gemma-4-26b-a4b-it",requestId:null};}
   }
   const stageId=context.stageId;
   if(!["P05","P06"].includes(stageId))throw Object.assign(new Error("candidate relevance is not registered for this actual stage"),{code:"AUTH_UNAVAILABLE"});
-  const relevance=await (context.services?.p05Relevance||services.p05Relevance)({candidate:technicalCandidate,requirement,rubric,stageId});
+  // W567: in P05 the Haiku visual verdict is the acceptance signal; its relevance row is projected from that verdict (no Luna
+  // text call). A malformed verdict defers only this pair (rejudged next run); media with no viewable frames fails relevance.
+  const claudeGraded=stageId==="P05"&&context.services?.p05ClaudeJudgeActive===true;
+  if(claudeGraded&&visualAssessment&&!visualAssessment.grade)throw Object.assign(new Error(visualAssessment.judgeReason||"P05 visual judge verdict is malformed"),{code:"TRANSPORT_FAILURE",retryClass:"malformed-model-response"});
+  const relevance=claudeGraded?(visualAssessment?p05RelevanceFromVisual({visualAssessment,candidate:technicalCandidate,requirement}):{status:"VALUE",value:{queryTerms:[],score:0,coverage:0,matchedTerms:[],warning:false},authoredBy:null,requestId:null,routeVersion:"no-viewable-media"}):await (context.services?.p05Relevance||services.p05Relevance)({candidate:technicalCandidate,requirement,rubric,stageId});
   if(relevance?.cause)throw Object.assign(new Error(relevance.reason||"relevance transport failed"),{code:relevance.cause,...(stageId==="P05"?{nextEligibleAt:relevance.nextEligibleAt||null}:{})});
   const assessment=relevance.status==="VALUE"?relevance.value.protectedContextAssessment:null;
   const protectedContext= requirement.inventoryQuery?.protectedContext||requirement.protectedContext||null;
@@ -264,7 +273,9 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation,visualAssessment,...fairUseArgs});
   if(protectedContext?.mode==="structured"){
     const row=initial.checks.find(item=>item.type==="relevance");
-    if((!assessmentCheck?.ok||!assessmentCheck.satisfied)&&row?.reason!=="visual-context-mismatch"){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
+    // W567: a graded Haiku verdict rejects only a visibly VIOLATED term; an UNKNOWN place on SUBSTITUTE/GENERIC media is the grade itself.
+    const gradedUnviolated=claudeGraded&&assessmentCheck?.ok&&!["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));
+    if((!assessmentCheck?.ok||!assessmentCheck.satisfied)&&row?.reason!=="visual-context-mismatch"&&!gradedUnviolated){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
   }
   if(materialization?.status==="MATERIALIZED"){
     const bind=()=>(context.services?.materializeCandidate||services.materializeCandidate)({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});

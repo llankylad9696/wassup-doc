@@ -9,16 +9,19 @@ import fs from "node:fs";
 import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {retryableTransportError} from "./lib/http.mjs";
-import {createLongVideoVisualJudge,loadMomentPolicy} from "./lib/p05_moment_index.mjs";
+import {loadMomentPolicy,indexVideoScenesConcurrent,selectMoments} from "./lib/p05_moment_index.mjs";
+import {createP05ClaudeVisualJudge,createP05ClaudeBatchJudge,createP05JudgementCache,P05_JUDGE_MODEL,P05_JUDGE_VERSION} from "./lib/p05_claude_judge.mjs";
 import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
-const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE"]);
-const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
-const pairIdentity=(context,pair,fairUse)=>sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:context.policy?.productionLunaTransport||null,implementationHash});
+const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE","claude-desktop-unavailable","claude-usage-limit","claude-timeout"]);
+// W567: the P05 acceptance route is the Haiku visual judge (Luna text relevance is no longer an input to P05 pairs).
+const P05_JUDGE_ROUTE=Object.freeze({provider:"claude-desktop",model:P05_JUDGE_MODEL,version:P05_JUDGE_VERSION});
+const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","lib/p05_claude_judge.mjs","../config/p05_moment_index.json"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
+const pairIdentity=(context,pair,fairUse)=>sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:P05_JUDGE_ROUTE,implementationHash});
 export async function checkpointPair(context,pair,fairUse){
   const identity=pairIdentity(context,pair,fairUse);
   const artifact={relativePath:`build/runtime/pipeline/${context.episode}/checks_cache/${identity}.json`,schemaName:"P05PairCheckpointV1"};
@@ -30,13 +33,18 @@ export async function checkpointPair(context,pair,fairUse){
       // scene-level judgement replaces the 3-frame sample; the best windows are recorded on the check as `moments`.
       // Fair-use fallback pairs keep their own excerpt window and never use the moment index.
       const momentState={result:null,deferred:null},momentIndexed=!isFallbackRightsBasis(pair.candidate?.rights?.license);
-      const checkContext=momentIndexed?{...context,services:{...context.services,p05VisualJudge:createLongVideoVisualJudge({context,state:momentState,policy:loadMomentPolicy(),transport:context.services?.p05MomentJudgeTransport||null,fallbackJudge:context.services?.p05VisualJudge||(async args=>(await import("./lib/p_production_media_services.mjs")).createProductionMediaServices({context}).p05VisualJudge(args))})}}:context;
+      // W567: every visual pair is judged by Haiku through the requirement coordinator (dispatch/release from runWave); a pair
+      // checked on its own (no coordinator) is a batch of one. A test may inject p05VisualJudge explicitly.
+      const policy=loadMomentPolicy(),cache=context.services?.p05JudgementCache||createP05JudgementCache({root:context.root,episode:context.episode});
+      const dispatch=context.services?.p05ClaudeVisualDispatch||(row=>createP05ClaudeBatchJudge({context,cache})([row]).then(rows=>rows[0]));
+      const visualJudge=context.services?.p05VisualJudge||createP05ClaudeVisualJudge({context,state:momentState,cache,dispatch,release:context.services?.p05ClaudeRelease||(()=>{}),policy:momentIndexed?policy:{...policy,minimumDurationMs:Number.POSITIVE_INFINITY},indexScenes:context.services?.p05IndexScenes||indexVideoScenesConcurrent,selectMoments});
+      const checkContext={...context,services:{...context.services,p05VisualJudge:visualJudge,p05ClaudeJudgeActive:!context.services?.p05VisualJudge}};
       const reviewed=await adaptS13S15CandidateChecks({context:checkContext,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
       if(momentState.deferred)throw momentState.deferred;
       if(momentState.result&&reviewed?.check){reviewed.check.moments=momentState.result.moments;reviewed.check.momentIndex=momentState.result.momentIndex;}
       return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
     };
-    const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact,produce:producePair});
+    const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(P05_JUDGE_ROUTE)},artifact,produce:producePair});
     reused=unit.reused===true;
     result=JSON.parse(unit.outputBytes.toString("utf8"));
     if(result.status==="COMPLETE"){
@@ -47,7 +55,7 @@ export async function checkpointPair(context,pair,fairUse){
         const cachedMediaUsable=fs.existsSync(oldFile)&&fs.lstatSync(oldFile).isFile()&&!fs.lstatSync(oldFile).isSymbolicLink()&&crypto.createHash("sha256").update(fs.readFileSync(oldFile)).digest("hex")===asset.sourceHash;
         // A prior run's media can be purged (P13) or changed; re-check this pair once for the current run instead of aborting P05.
         if(!cachedMediaUsable){if(!unit.reused)throw Object.assign(new Error("P05 cached pair media is stale"),{code:"STALE_CHECKPOINT"});reused=false;
-          const fresh=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}:run:${context.runId}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/recheck-${identity}.json`,schemaName:"P05PairCheckpointV1"},produce:producePair});
+          const fresh=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}:run:${context.runId}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(P05_JUDGE_ROUTE)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/recheck-${identity}.json`,schemaName:"P05PairCheckpointV1"},produce:producePair});
           reused=fresh.reused===true;result=JSON.parse(fresh.outputBytes.toString("utf8"));}else{
         const newFile=path.join(current,path.basename(oldFile));
         if(oldFile!==newFile){fs.mkdirSync(current,{recursive:true});if(fs.existsSync(newFile)){if(!fs.lstatSync(newFile).isFile()||fs.lstatSync(newFile).isSymbolicLink()||crypto.createHash("sha256").update(fs.readFileSync(newFile)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 current run media conflicts with cached pair"),{code:"STALE_CHECKPOINT"});}else fs.copyFileSync(oldFile,newFile);}
@@ -69,7 +77,7 @@ export async function checkpointPair(context,pair,fairUse){
     const relevance=check.checks.find(row=>row.type==="relevance");relevance.status="UNKNOWN";relevance.reason=`deferred ${error.code}; no current relevance decision`;check.decision="REJECT";
     result={status:"DEFERRED",cause:{code:error.code,nextEligibleAt:error.nextEligibleAt||null},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
     const deferredIdentity=sha({identity,cause:result.cause,at:new Date().toISOString(),nonce:crypto.randomUUID()});
-    await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(context.policy?.productionLunaTransport||null)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
+    await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(P05_JUDGE_ROUTE)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
   }
   if(result.status==="COMPLETE"&&result.reviewed?.materialization?.asset){const asset=result.reviewed.materialization.asset,file=path.resolve(context.root,asset.path),base=path.resolve(context.root);if(!file.startsWith(`${base}${path.sep}`)||!fs.existsSync(file)||crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 completed pair materialization is stale"),{code:"STALE_CHECKPOINT"});}
   return {...result,reused};
@@ -91,12 +99,10 @@ export async function produceP05(context){
   if(!profile?.channelId&&!profile?.channel_id)throw Object.assign(new Error("P05 channel identity is missing"),{code:"MISSING_FIELD"});
   const targets=loadChannelTargetLock({root:context.root,profile}).targets;
   const budget=createP05WallBudget({root:context.root,runId:context.runId,inputHashes:{candidates:`sha256:${sha(candidateSet.items)}`,options:`sha256:${sha(optionSet.items)}`,requirements:`sha256:${sha(requirements)}`,demandConfig:`sha256:${sha(config)}`,targetLock:`sha256:${sha(targets)}`,durationBudget:`sha256:${sha(wall)}`},budgetMs:wall,clock:context.services?.p05WallClock||Date.now});
-  const accountCount=context.policy?.productionLunaTransport?.group?.accounts?.length;
-  if(pairs.size&&(!Number.isSafeInteger(accountCount)||accountCount<1))throw Object.assign(new Error("P05 has no frozen Luna accounts"),{code:"SCHEMA_MISMATCH"});
-  const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"relevance",accountCount:accountCount||Infinity}),groupLimit=createP05Limiter(config,{mode:"relevance",accountCount:accountCount||Infinity});
+  // W567: Haiku judge calls and requirement groups have their own configured concurrency (no Luna accounts in P05).
+  const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"judge"}),groupLimit=createP05Limiter(config,{mode:"groups"});
+  const judgementCache=createP05JudgementCache({root:context.root,episode:context.episode}),batchJudge=createP05ClaudeBatchJudge({context,cache:judgementCache});
   const candidateGate=createP05CandidateGate();
-  const {createProductionMediaServices}=await import("./lib/p_production_media_services.mjs");
-  const batchService=createProductionMediaServices({context});
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
@@ -119,8 +125,9 @@ export async function produceP05(context){
     const groups=new Map();for(const pair of wave){const rows=groups.get(pair.requirement.opportunityId)||[];rows.push(pair);groups.set(pair.requirement.opportunityId,rows);}
     const groupResults=await Promise.allSettled([...groups.values()].map(rows=>groupLimit(null,async()=>{
       if(!replay&&budget.expired()){for(const pair of rows)pair.dispatched=false;return;}
-      const coordinator=createP05RelevanceCoordinator(rows,{config,judge:items=>batchService.p05RelevanceBatch(items),dispatch:run=>routeLimit(null,run),contextCeilingTokens:context.policy.productionLunaTransport.group.boundedContextCeilingTokens,maxOutputTokens:context.policy.productionLunaTransport.taskSpecs["p05-relevance"].maxTokens});
-      const pairContext={...context,services:{...context.services,p05Relevance:args=>coordinator.judge(args),p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
+      // One Haiku call judges the requirement's wave (cheap-band split inside the batch judge); identical sheets+shots are cached.
+      const coordinator=createP05RelevanceCoordinator(rows,{config,judge:items=>batchJudge(items),dispatch:run=>routeLimit(null,run)});
+      const pairContext={...context,services:{...context.services,p05ClaudeVisualDispatch:args=>coordinator.judge(args),p05ClaudeRelease:pair=>coordinator.complete(pair),p05JudgementCache:judgementCache,p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
       const pairResults=await Promise.allSettled(rows.map(async pair=>{
         if(!replay&&budget.expired()){pair.dispatched=false;coordinator.complete(pair);return;}
         const fairUse=isFallbackRightsBasis(pair.candidate.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;

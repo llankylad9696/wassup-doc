@@ -6,7 +6,7 @@ import {createProductionMediaServices} from "./lib/p_production_media_services.m
 import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 import {indexVideoScenesConcurrent} from "./lib/p05_moment_index.mjs";
 
-const config={maxCandidatesPerRelevanceCall:3,downloadHostConcurrency:{default:4},modelRouteConcurrency:{"p05-relevance":4,"media-triage-visual":4}};
+const config={maxCandidatesPerJudgeCall:3,downloadHostConcurrency:{default:4},modelRouteConcurrency:{"p05-relevance":4,"media-triage-visual":4}};
 const requirements=[{opportunityId:"alpha"},{opportunityId:"beta"},{opportunityId:"gamma"}];
 const wave=requirements.flatMap(requirement=>["one","two","three"].map(suffix=>({requirement,candidate:{candidateId:`${requirement.opportunityId}-${suffix}`}})));
 const limit=createP05Limiter(config,{mode:"relevance",accountCount:requirements.length});
@@ -20,7 +20,7 @@ assert.deepEqual(results.map(row=>row.candidateId),wave.map(row=>row.candidate.c
 for(const id of requirements.map(row=>row.opportunityId)){const receipts=results.filter(row=>row.requirementId===id).map(row=>row.receipt);assert(receipts.every(row=>row===receipts[0]),"batch pairs share one authenticated call envelope");}
 const one=wave.slice(0,3),short=createP05RelevanceCoordinator(one,{config,judge,dispatch:run=>run(),contextCeilingTokens:131072,maxOutputTokens:1500});
 const pending=short.judge({candidate:one[0].candidate,requirement:one[0].requirement});short.complete(one[1]);short.complete(one[2]);assert.equal((await pending).candidateId,one[0].candidate.candidateId,"cached or rights-blocked pairs do not strand the batch");
-const splitConfig={...config,maxCandidatesPerRelevanceCall:2};let chunks=0;const split=createP05RelevanceCoordinator(one,{config:splitConfig,judge:async rows=>(chunks++,rows),dispatch:run=>run()});await Promise.all(one.map(pair=>split.judge({candidate:pair.candidate,requirement:pair.requirement})));assert.equal(chunks,2,"configured per-call cap splits larger requirements");
+const splitConfig={...config,maxCandidatesPerJudgeCall:2};let chunks=0;const split=createP05RelevanceCoordinator(one,{config:splitConfig,judge:async rows=>(chunks++,rows),dispatch:run=>run()});await Promise.all(one.map(pair=>split.judge({candidate:pair.candidate,requirement:pair.requirement})));assert.equal(chunks,2,"configured per-call cap splits larger requirements");
 const gate=createP05CandidateGate();let inside=0,overlap=false;await Promise.all([1,2,3].map(()=>gate({candidateId:"same"},async()=>{inside++;overlap||=inside>1;await new Promise(resolve=>setTimeout(resolve,2));inside--;})));assert.equal(overlap,false,"shared candidate materialization remains serialized");
 const root=makeTestTempDir("p05-batch-cache-");try{
   let checks=0;const requirement={opportunityId:"cache",relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},sharedReceipt={requestId:"shared-call"};

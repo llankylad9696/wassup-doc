@@ -2947,6 +2947,12 @@
                       }
                     }
                   },
+                  "grade": {"enum":["IDEAL","SUBSTITUTE","GENERIC","REJECT",null]},
+                  "flags": {"type":"array","maxItems":16,"items":{"enum":["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence"]}},
+                  "judgementKey": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+                  "judgeReason": {"type":"string","maxLength":400},
+                  "bestScenes": {"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["sceneIndex","score"],"properties":{"sceneIndex":{"type":"integer","minimum":0},"score":{"type":"integer","minimum":0,"maximum":100}}}},
+                  "protectedContextAssessment": {"type":"object"},
                   "schemaVersion": {
                     "const": "VisualAssessmentV1"
                   },

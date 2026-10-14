@@ -1,0 +1,105 @@
+// W567: P05 visual judge = Haiku on one evidence sheet per candidate, graded IDEAL/SUBSTITUTE/GENERIC/REJECT, cached by
+// (sheet bytes, shot), split to stay inside the Haiku cheap band, and wired through checkpointPair without a Luna call.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL} from "./lib/p05_claude_judge.mjs";
+import {loadMomentPolicy,indexVideoScenes,selectMoments} from "./lib/p05_moment_index.mjs";
+import {acceptedState,selectP05Wave} from "./lib/p05_demand.mjs";
+import {checkpointPair} from "./p05_checks.mjs";
+import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+
+const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+const ffmpeg=resolveHyperframesBinaries().ffmpegPath;
+const root=fs.realpathSync(makeTestTempDir("p05-claude-judge")),episode="EP901",runId=`run-v1-${hash("w567")}`;
+try{
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
+  fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));
+  const work=path.join(root,"videos",episode,"_work",runId);fs.mkdirSync(work,{recursive:true});
+  const make=(file,args)=>{const made=spawnSync(ffmpeg,["-hide_banner","-loglevel","error",...args,"-y",file],{shell:false});assert.equal(made.status,0,String(made.stderr));return file;};
+  const still=make(path.join(work,"still.jpg"),["-f","lavfi","-i","color=c=0x336699:s=1280x720","-frames:v","1"]);
+  const clip=make(path.join(work,"clip.mp4"),["-f","lavfi","-i","testsrc=s=640x360:r=10:d=8","-pix_fmt","yuv420p"]);
+  const long=make(path.join(work,"long.mp4"),["-f","lavfi","-i","color=c=black:s=320x240:r=5:d=30","-f","lavfi","-i","color=c=white:s=320x240:r=5:d=30","-f","lavfi","-i","color=c=0x606060:s=320x240:r=5:d=30","-filter_complex","[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]","-map","[v]","-pix_fmt","yuv420p"]);
+
+  // Evidence sheets: one image per candidate, content-addressed under checks_cache/judge_sheets.
+  const s1=buildP05JudgeSheet({root,episode,file:still,mediaKind:"image"});
+  assert.equal(s1.layout,"still");assert(Math.max(s1.width,s1.height)<=768);assert(s1.path.includes(path.join("checks_cache","judge_sheets")));
+  const s2=buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000});
+  assert.equal(s2.layout,"three-frames");assert.deepEqual([s2.width,s2.height],[1536,288]);
+  assert.equal(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}).sha256,s2.sha256,"a sheet is deterministic");
+  const policy=loadMomentPolicy(),longBytes=fs.readFileSync(long),index=indexVideoScenes({root,episode,file:long,sourceHash:hash(longBytes),durationMs:90000,policy});
+  const s3=buildP05JudgeSheet({root,episode,file:long,mediaKind:"video",durationMs:90000,scenes:index.scenes,sceneDir:index.dir});
+  assert.equal(s3.layout,"scene-grid");assert.deepEqual(s3.sceneIndexes,[0,1,2]);
+
+  const requirement={opportunityId:"powerhouse",purpose:"show the plant",visualPlan:{visualRole:"location",idealShot:"Hoover Dam powerhouse interior",subject:"generators",place:"Hoover Dam",era:null,mustShow:["generator units"],mustAvoid:["wind turbines"]}};
+  const cands=["a","b","c"].map(id=>({candidateId:`cand-${id}`,providerId:"fixture",mediaType:"open-video",relevance:{queryTerms:["dam"]}}));
+  const items=cands.map((candidate,i)=>({candidateId:candidate.candidateId,candidateHash:hash(JSON.stringify(candidate)),sheet:[s1,s2,s3][i]}));
+  const request=buildP05JudgeRequest({requirement,items});
+  assert.deepEqual(request.imageAttachments.map(row=>row.sha256),[s1.sha256,s2.sha256,s3.sha256],"images in candidate order");
+  assert(request.userText.includes("Hoover Dam powerhouse interior")&&request.userText.includes("watermark"),"the shot and the watermark exclusion are sent");
+  assert(request.systemText.includes("GENERIC"),"the generic grade is offered");
+
+  // Parsing: grades clamp into their score band; a missing verdict is a typed UNKNOWN for that candidate only.
+  const answer=JSON.stringify({verdicts:[{candidateId:"cand-a",grade:"IDEAL",score:40,flags:[],reason:"powerhouse generators"},{candidateId:"cand-b",grade:"GENERIC",score:95,flags:[],reason:"a generic powerhouse"},{candidateId:"cand-c",grade:"REJECT",score:10,flags:["wrong-place"],reason:"a wind farm",bestScenes:[{scene:2,score:5}]}]});
+  const parsed=parseP05JudgeAnswer({text:answer,requirement,items});
+  assert.deepEqual(parsed.map(row=>[row.grade,row.score]),[["IDEAL",85],["GENERIC",69],["REJECT",10]]);
+  assert.deepEqual(parsed[2].bestScenes,[{sceneIndex:1,score:5}],"scene numbers map back to scene indexes");
+  assert.equal(parseP05JudgeAnswer({text:JSON.stringify({verdicts:[parsed[0]]}),requirement,items})[1].status,"UNKNOWN");
+  assert(parseP05JudgeAnswer({text:"no json",requirement,items}).every(row=>row.status==="UNKNOWN"));
+  // Generic media fills a beat (rubric 60/0.5) rather than leaving no image.
+  const generic=p05RelevanceFromVisual({visualAssessment:{grade:"GENERIC",score:65,requestId:"r",judgementKey:"k"},candidate:cands[1],requirement});
+  assert(generic.value.score>=60&&generic.value.coverage>=0.5);
+
+  // Batch judge: one call per requirement batch, cheap-band split, cache by judgement key.
+  const cache=createP05JudgementCache({root,episode});let calls=[];
+  const transport=async input=>{calls.push(input);const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"SUBSTITUTE",score:75,flags:[],reason:"right place, partial"}))}),requestId:`bridge-${calls.length}`};};
+  const rows=cands.map((candidate,i)=>({candidate,requirement,sheet:items[i].sheet,judgementKey:p05JudgementKey({sheet:items[i].sheet,requirement})}));
+  const judge=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:()=>1000});
+  const out=await judge(rows);assert.equal(calls.length,1,"one Haiku call judges the batch");assert.equal(calls[0].model,P05_JUDGE_MODEL);assert.equal(calls[0].imageAttachments.length,3);
+  assert(out.every(row=>row.grade==="SUBSTITUTE"&&row.verdict==="PARTIAL"&&row.model===P05_JUDGE_MODEL));
+  assert(rows.every(row=>cache.read(row.judgementKey)),"every value verdict is saved as it lands");
+  calls=[];const split=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:({imageAttachments})=>imageAttachments.length*40000});
+  await split(rows);assert.deepEqual(calls.map(call=>call.imageAttachments.length),[2,1],"over the cheap band the batch splits");
+  await assert.rejects(createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:()=>200000})([rows[0]]),{code:"output-budget-rejected"});
+
+  // Visual judge: a cached judgement is not re-asked and releases its coordinator slot; long videos record moments.
+  let dispatched=0,released=0;const state={result:null};
+  const visual=createP05ClaudeVisualJudge({context:{root,episode,runId},state,cache,dispatch:async()=>{dispatched++;return null;},release:()=>{released++;},policy,indexScenes:indexVideoScenes,selectMoments});
+  const again=await visual({candidate:cands[0],requirement,file:still,mediaKind:"image"});
+  assert.equal(dispatched,0);assert.equal(released,1);assert.equal(again.grade,"SUBSTITUTE");
+  const longCache=createP05JudgementCache({root,episode});const longState={result:null};
+  const longJudge=createP05ClaudeVisualJudge({context:{root,episode,runId},state:longState,cache:longCache,dispatch:async row=>(await createP05ClaudeBatchJudge({context:{root,episode,runId},cache:longCache,estimate:()=>1000,transport:async()=>({text:JSON.stringify({verdicts:[{candidateId:"long",grade:"IDEAL",score:92,flags:[],reason:"white scene",bestScenes:[{scene:2,score:92}]}]}),requestId:"long-1"})})([row]))[0],release:()=>{},policy,indexScenes:indexVideoScenes,selectMoments});
+  const longRequirement={...requirement,opportunityId:"bright-scene",visualPlan:{...requirement.visualPlan,idealShot:"A bright white scene"}};
+  const longAssessment=await longJudge({candidate:{candidateId:"long",technical:{durationMs:90000}},requirement:longRequirement,file:long,mediaKind:"video"});
+  assert.equal(longAssessment.grade,"IDEAL");assert.equal(longState.result.momentIndex.status,"INDEXED");assert.equal(longState.result.moments[0].startMs,30000,"the best Haiku scene becomes the moment");
+
+  // Demand: GENERIC-only acceptance keeps the requirement open for a stronger option; IDEAL/SUBSTITUTE closes it.
+  const need={requirementId:"powerhouse",needed:1,footageNeeded:0,acceptRate:0.5};
+  const entry=grade=>({pair:{candidate:{candidateId:`x-${grade}`,mediaType:"still"}},unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",visualAssessment:{grade},checkedPair:{sourceContentSha256:hash(grade)}}}}});
+  assert.equal(acceptedState(need,[entry("GENERIC")]).strong,0);assert.equal(acceptedState(need,[entry("SUBSTITUTE")]).strong,1);
+
+  // Full pair path: checkpointPair judges with Haiku (no Luna relevance call) and the check binds the grade.
+  const clipBytes=fs.readFileSync(clip),clipHash=hash(clipBytes);
+  const candidate={schemaVersion:"2.0.0",candidateId:"pair-clip",providerId:"fixture",providerItemId:"clip",mediaType:"open-video",sourceUrl:"https://fixture.invalid/clip",directUrl:"https://fixture.invalid/clip.mp4",thumbnailUrl:null,rights:{status:"KNOWN",license:"cc-by",statement:"Fixture attribution",evidenceUri:"https://fixture.invalid/rights"},technical:{mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10,colorSpace:null,audioChannels:null},relevance:{queryTerms:["powerhouse"],matchedTerms:[],coverage:null,score:null,warning:false},contentHash:clipHash,requestHash:hash("request"),fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"VALUE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"VALUE",frameRate:"VALUE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},provenance:{contractHash:hash("contract"),requestHash:hash("request"),rawRecordHash:hash("raw"),queryVariantId:"q",retrievedAt:"2026-10-14T00:00:00.000Z"},transferRecipe:{providerId:"fixture",providerItemId:"clip",recordUri:"https://fixture.invalid/clip",adapterHash:hash("adapter"),contractHash:hash("contract"),sourceKind:"video",renditionPolicy:"provider-default",providerMetadata:{}}};
+  let lunaCalls=0,haikuCalls=0;
+  const context={root,episode,runId,stageId:"P05",capabilitySnapshot:{schemaVersion:"CapabilitySnapshotV1",registryHash:hash("registry"),treatments:[{id:"still-motion",status:"qualified",requiredDataKinds:[]}]},policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},services:{
+    materializeCandidate:async()=>({file:clip,probe:{status:"PASS",measured:{fileSha256:clipHash,mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10},evidenceRef:{sha256:clipHash,source:"fixture"}},rightsReceiptHash:hash("rights"),recipeHash:hash("recipe")}),
+    p05Relevance:async()=>{lunaCalls++;throw new Error("P05 must not call Luna relevance");},
+    p05ClaudeTransport:async input=>{haikuCalls++;const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"a hydro powerhouse, place not visible"}))}),requestId:"pair-1"};},
+    estimateClaudeInputTokens:()=>2000}};
+  const pairRequirement={...requirement,opportunityId:"pair-powerhouse",candidateTreatmentIds:["still-motion"],visualPlan:{...requirement.visualPlan,idealShot:"Generator hall floor"}};
+  const result=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
+  if(result.status==="COMPLETE"){
+    assert.equal(lunaCalls,0,"no Luna relevance call in P05");assert.equal(haikuCalls,1);
+    assert.equal(result.reviewed.check.visualAssessment.grade,"GENERIC");assert.equal(result.reviewed.check.visualAssessment.model,P05_JUDGE_MODEL);
+    assert.equal(result.reviewed.check.decision,"ELIGIBLE_FOR_EDITORIAL_REVIEW","a generic powerhouse fills the beat");
+    assert.deepEqual(validateCandidateCheck(result.reviewed.check),[],"the graded check is schema-valid");
+  }else assert.fail(`pair did not complete: ${JSON.stringify(result).slice(0,400)}`);
+  const reused=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
+  assert.equal(haikuCalls,1,"a saved pair is never judged again");assert.equal(reused.reviewed.check.visualAssessment.grade,"GENERIC");
+  console.log("P05 Claude judge tests passed");
+}finally{removeTempDirSafe(root);}

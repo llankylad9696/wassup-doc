@@ -13,6 +13,10 @@ import {checkpointPair} from "./p05_checks.mjs";
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const root=fs.realpathSync(makeTestTempDir("w510-moments")),episode="EP901",runId=`run-v1-${hash("w510")}`,otherRun=`run-v1-${hash("w510-next")}`;
 after(()=>removeTempDirSafe(root));
+fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));
+// W567: P05 pairs are judged by Haiku from one evidence sheet; a long video's sheet is its scene grid and Haiku names the best scenes.
+function claudeStub(){const calls=[];const transport=async input=>{calls.push(input);const body=JSON.parse(input.userText);
+  return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"IDEAL",score:92,flags:[],reason:"white scene shows the dam",bestScenes:[{scene:2,score:92},{scene:3,score:30},{scene:1,score:10}]}))}),requestId:`claude-${calls.length}`};};return {calls,transport};}
 const ffmpeg=resolveHyperframesBinaries().ffmpegPath,policy=loadMomentPolicy();
 // Three 30 s solid-colour scenes (black, white, grey) at 90 s total: cuts at 30000 and 60000 ms.
 const video=path.join(root,"videos",episode,"_work",runId,"clip.mp4");
@@ -112,11 +116,11 @@ function pairContext({run,transport,extra={}}){
   return {root,episode,runId:run,stageId:"P05",capabilitySnapshot,policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},services:{
     materializeCandidate:async()=>({file,probe:probeFor(file),rightsReceiptHash:hash("rights"),recipeHash:hash("recipe")}),
     p05Relevance:async()=>({status:"VALUE",value:{queryTerms:["dam"],matchedTerms:["dam"],coverage:1,score:90,warning:false},routeVersion:"fixture/luna",authoredBy:{model:"gpt-6-luna"}}),
-    p05MomentJudgeTransport:transport,...extra}};
+    p05ClaudeTransport:transport,estimateClaudeInputTokens:()=>1000,...extra}};
 }
 
 test("P05 records moments on the check for a long video and replaces the 3-frame sample",async()=>{
-  const {calls,transport}=stubTransport(),shotRequirement={...requirement,visualPlan:{...requirement.visualPlan,idealShot:"Aerial view through the P05 pair"}};
+  const {calls,transport}=claudeStub(),shotRequirement={...requirement,visualPlan:{...requirement.visualPlan,idealShot:"Aerial view through the P05 pair"}};
   let frameSamples=0;
   const context=pairContext({run:runId,transport,extra:{extractP05VisualFrame:()=>{frameSamples++;return Buffer.from("x");}}});
   const result=await checkpointPair(context,{candidate,requirement:shotRequirement},null);
@@ -143,16 +147,17 @@ test("P05 records moments on the check for a long video and replaces the 3-frame
   assert.equal(second.reviewed.check.moments[0].startMs,30000);
 });
 test("a retryable vision failure defers the pair instead of caching an empty index",async()=>{
-  const failing=async()=>{throw Object.assign(new Error("vision route down"),{code:"TRANSPORT_FAILURE"});};
+  const failing=async()=>{throw Object.assign(new Error("desktop session not answering"),{code:"claude-desktop-unavailable"});};
   const deferredRequirement={...requirement,opportunityId:"dam-deferred",visualPlan:{...requirement.visualPlan,idealShot:"Deferral probe shot"}};
   const result=await checkpointPair(pairContext({run:runId,transport:failing}),{candidate,requirement:deferredRequirement},null);
-  assert.equal(result.status,"DEFERRED");assert.equal(result.cause.code,"TRANSPORT_FAILURE");
+  assert.equal(result.status,"DEFERRED");assert.equal(result.cause.code,"claude-desktop-unavailable");
   assert.equal(result.reviewed.check.decision,"REJECT");
 });
 test("a non-retryable index failure keeps the pair and records an unavailable index",async()=>{
   const unavailableRequirement={...requirement,opportunityId:"dam-unavailable",visualPlan:{...requirement.visualPlan,idealShot:"Malformed reply probe shot"}};
   let fallbackCalls=0;
-  const result=await checkpointPair(pairContext({run:runId,transport:async()=>({text:"not json"}),extra:{p05VisualJudge:async()=>{fallbackCalls++;return {schemaVersion:"VisualAssessmentV1",verdict:"PARTIAL",score:55,caption:"sampled",shotScale:null,violated:[],imageSha256:hash("s"),model:"stub",requestId:null};}}}),{candidate,requirement:unavailableRequirement},null);
+  const sampled=async input=>{fallbackCalls++;const body=JSON.parse(input.userText);assert.equal(body.candidates[0].evidence,"three-frames","an unavailable index falls back to the three-frame sheet");return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"SUBSTITUTE",score:75,flags:[],reason:"sampled"}))}),requestId:"sampled"};};
+  const result=await checkpointPair(pairContext({run:runId,transport:sampled,extra:{p05IndexScenes:async()=>{throw Object.assign(new Error("scene detection crashed"),{code:"RENDER_FAILURE"});}}}),{candidate,requirement:unavailableRequirement},null);
   assert.equal(result.status,"COMPLETE");
   assert.equal(result.reviewed.check.momentIndex.status,"UNAVAILABLE");assert.deepEqual(result.reviewed.check.moments,[]);
   assert.equal(fallbackCalls,1);assert.equal(result.reviewed.check.visualAssessment.verdict,"PARTIAL");

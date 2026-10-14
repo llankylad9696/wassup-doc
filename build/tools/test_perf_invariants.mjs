@@ -75,7 +75,7 @@ async function p05Counters(){
     const finished=new Map([["met",[{pair:done,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:"done"}}}}}]]]);
     measure("p05-demand-stop",selectP05Wave({requirements:[demand],queues:new Map([["met",[done,extra]]]),finished,config}).length);
     const reqs=[{opportunityId:"wave-a"},{opportunityId:"wave-b"}],wave=reqs.flatMap(requirement=>["one","two","three"].map(id=>({candidate:{candidateId:`${requirement.opportunityId}-${id}`},requirement})));
-    let calls=0;const coordinator=createP05RelevanceCoordinator(wave,{config:{maxCandidatesPerRelevanceCall:3},judge:async rows=>(calls++,rows),dispatch:run=>run()});
+    let calls=0;const coordinator=createP05RelevanceCoordinator(wave,{config:{maxCandidatesPerJudgeCall:3},judge:async rows=>(calls++,rows),dispatch:run=>run()});
     await Promise.all(wave.map(pair=>coordinator.judge({candidate:pair.candidate,requirement:pair.requirement})));
     measure("p05-relevance-calls-per-wave",Math.abs(calls-reqs.length));
   }finally{removeTempDirSafe(temp);}

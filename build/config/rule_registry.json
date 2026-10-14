@@ -5278,6 +5278,82 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p05-visual-judge-haiku",
+      "statement": "P05 acceptance comes only from the Claude Haiku visual judge on the actual frames, graded IDEAL/SUBSTITUTE/GENERIC/REJECT; P05 makes no Luna text-relevance call and no Gemma or Flash-Lite verdict accepts.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_media_adapters.mjs",
+          "symbol": "p05RelevanceFromVisual"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "lunaCalls",
+          "assertion": "assert.equal(lunaCalls,0,"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-judge-cheap-band",
+      "statement": "Every P05 Haiku request stays under the configured cheap-band input ceiling (below 100k tokens); an oversized batch splits and a single oversized request is refused.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "assertP05CheapBand"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "output-budget-rejected",
+          "assertion": "\"over the cheap band the batch splits\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-judgement-reuse",
+      "statement": "A judged P05 pair is saved as it lands and never judged again; the same media against an identical shot is answered from the judgement cache.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Every stage and step saves and caches until the episode is complete (W569)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "createP05JudgementCache"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "haikuCalls",
+          "assertion": "assert.equal(haikuCalls,1,\"a saved pair is never judged again\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-generic-fill",
+      "statement": "GENERIC media (right kind of thing, place not verifiable, nothing contradicting) fills a beat rather than leaving no image, while the requirement keeps looking for an IDEAL or SUBSTITUTE option.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "acceptedState"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "acceptedState",
+          "assertion": "assert.equal(acceptedState(need,[entry(\"GENERIC\")]).strong,0)"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

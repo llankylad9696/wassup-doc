@@ -18,7 +18,7 @@ const tier=(candidate,requirement,capabilities)=>{const contentClass=contentClas
 
 export function loadP05DemandConfig(root){
   const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8"));
-  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerRelevanceCall)||value.maxCandidatesPerRelevanceCall<1||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"]))throw new TypeError("P05 demand config is malformed");
+  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerJudgeCall)||value.maxCandidatesPerJudgeCall<1||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-claude-judge"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-requirement-groups"]))throw new TypeError("P05 demand config is malformed");
   return value;
 }
 export function requirementNeed(row,memory,config){
@@ -29,12 +29,14 @@ export function requirementNeed(row,memory,config){
 }
 export const readP05DemandMemory=root=>readChannelMediaMemory(root);
 export function acceptedState(need,entries){
-  const seen=new Set();let accepted=0,footage=0;
+  const seen=new Set();let accepted=0,footage=0,strong=0;
   for(const {pair,unit} of entries){if(unit?.status!=="COMPLETE"||unit.reviewed?.check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")continue;
     const identity=unit.reviewed?.check?.checkedPair?.sourceContentSha256||canonicalAssetIdentity(unit.reviewed?.checkedCandidate||pair.candidate)||pair.candidate.candidateId;
     if(seen.has(identity))continue;seen.add(identity);accepted++;if(video(pair.candidate))footage++;
+    // W567: IDEAL/SUBSTITUTE grades are "strong"; GENERIC media fills the requirement but the wave keeps looking for a stronger one.
+    {const grade=unit.reviewed?.check?.visualAssessment?.grade;if(grade!=="GENERIC")strong++;}
   }
-  return {...need,accepted,footage,met:accepted>=need.needed&&footage>=need.footageNeeded};
+  return {...need,accepted,footage,strong,met:accepted>=need.needed&&footage>=need.footageNeeded};
 }
 export function orderP05Options(pairs,{capabilities=null,targets=null}={}){
   const moving=Number(targets?.minimumMovingFootageShare||0)>0,real=Number(targets?.minimumRealVisualShare||0)>0;
@@ -43,8 +45,9 @@ export function orderP05Options(pairs,{capabilities=null,targets=null}={}){
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true}){
   const selected=[];
-  for(const row of requirements){const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),state=acceptedState(need,finished.get(id)||[]);if(state.met)continue;
-    const remaining=Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
+  for(const row of requirements){const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),state=acceptedState(need,finished.get(id)||[]);if(state.met&&state.strong>0)continue;
+    // Met only by GENERIC media: one more option per wave while open options remain (the best grade available fills the beat).
+    const remaining=state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
     const count=Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate)));
     let picked=0;for(const pair of queues.get(id)||[]){if(pair.dispatched||!allowFallback&&isFallbackRightsBasis(pair.candidate.rights?.license))continue;pair.dispatched=true;selected.push(pair);if(++picked>=count)break;}
   }
@@ -61,7 +64,7 @@ export function p05Host(candidate){try{return new URL(candidate.directUrl||candi
 export function createP05Limiter(config,{mode="all",accountCount=Infinity}={}){const active=new Map(),waiting=[];
   const capacity=key=>key.startsWith("host:")?(config.downloadHostConcurrency[key.slice(5)]??config.downloadHostConcurrency.default):key==="route:p05-relevance"?Math.min(config.modelRouteConcurrency["p05-relevance"],accountCount):config.modelRouteConcurrency[key.slice(6)];
   const drain=()=>{for(let i=0;i<waiting.length;){const task=waiting[i];if(task.keys.every(key=>(active.get(key)||0)<capacity(key))){waiting.splice(i,1);for(const key of task.keys)active.set(key,(active.get(key)||0)+1);task.run().then(task.resolve,task.reject).finally(()=>{for(const key of task.keys)active.set(key,active.get(key)-1);drain();});}else i++;}};
-  return (candidate,run)=>new Promise((resolve,reject)=>{const keys=mode==="materialize"?[`host:${p05Host(candidate)}`,"route:media-triage-visual"]:mode==="relevance"?["route:p05-relevance"]:[`host:${p05Host(candidate)}`,"route:p05-relevance","route:media-triage-visual"];waiting.push({keys,run,resolve,reject});drain();});
+  return (candidate,run)=>new Promise((resolve,reject)=>{const keys=mode==="materialize"?[`host:${p05Host(candidate)}`,"route:media-triage-visual"]:mode==="relevance"?["route:p05-relevance"]:mode==="judge"?["route:p05-claude-judge"]:mode==="groups"?["route:p05-requirement-groups"]:[`host:${p05Host(candidate)}`,"route:p05-relevance","route:media-triage-visual"];waiting.push({keys,run,resolve,reject});drain();});
 }
 
 /** Complete a wave's candidate preparation before dispatching relevance for that requirement. */
@@ -74,7 +77,7 @@ export function createP05RelevanceCoordinator(wave,{config,judge,dispatch,contex
     const pending=group.pending;
     for(let offset=0;offset<pending.length;){
       const chunk=[];
-      while(offset<pending.length&&chunk.length<config.maxCandidatesPerRelevanceCall){
+      while(offset<pending.length&&chunk.length<config.maxCandidatesPerJudgeCall){
         const next=pending[offset];
         if(Buffer.byteLength(JSON.stringify([...chunk,next].map(row=>row.args)),"utf8")+maxOutputTokens>contextCeilingTokens){
           if(!chunk.length){next.reject(new RangeError("P05 single relevance pair exceeds bounded context ceiling"));offset++;}
