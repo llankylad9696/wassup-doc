@@ -1,0 +1,7 @@
+Implemented W570 in this worktree without running a ship or committing.
+
+The ship 122 release record shows a reuse identity defect: it recorded `.tmp` and `.tmp/t` as existing directories, but the fresh replay checkout omitted them. That made `critical-input-changed` inevitable. Adoption now recreates those two directories only when the authenticated record says they existed. The record also binds dependency and external credential inputs; changes to those still require a replay. The original ship output was not retained, so its exact first mismatch cannot be recovered.
+
+A failed replay now saves redacted stdout and stderr under `build/runtime/engine_release_reports/` and includes the log path in a refusal. Each reported failing test gets one isolated rerun. A solo pass is recorded in adoption evidence as `flakyUnderLoad` with the log path; acceptance still requires the complete test roster and a corrected output digest matching the release record. The ship filter now shows `adopt:` diagnostics.
+
+Validation: `node --check` passed for all changed JavaScript files; adoption tests passed **8/8**; rule registry and architecture regressions passed. `npm run test:affected -- --base HEAD` stopped at `git EPERM`. `bash -n` could not run: Git Bash failed to start and WSL returned access denied.

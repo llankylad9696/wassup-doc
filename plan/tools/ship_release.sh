@@ -368,11 +368,11 @@ if [ "$rehearse" = 1 ]; then
 fi
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1)"; then
-  printf '%s\n' "$adopt_output" | awk '/^SHIP_SUBSTEP /{print; next} {last=$0} END{if(last!="")print last}'
+  printf '%s\n' "$adopt_output" | awk '/^(SHIP_SUBSTEP |adopt:)/{print; next} {last=$0} END{if(last!="")print last}'
   record_release_step adopt "$step_started_ms" "$step_started_at" completed
 else
   adopt_status=$?
-  printf '%s\n' "$adopt_output" | awk '/^SHIP_SUBSTEP /{print; next} {last=$0} END{if(last!="")print last}'
+  printf '%s\n' "$adopt_output" | awk '/^(SHIP_SUBSTEP |adopt:)/{print; next} {last=$0} END{if(last!="")print last}'
   record_release_step adopt "$step_started_ms" "$step_started_at" failed
   say "adopt FAILED (exit $adopt_status)"
   # A synced-but-unadopted channel carries the new release's qualification projection while its lineage still ends at the

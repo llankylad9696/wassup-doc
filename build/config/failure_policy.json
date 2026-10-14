@@ -121,6 +121,12 @@
         "build/tools/lib/claude_local_client.mjs"
       ]
     },
+    "claude-desktop-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/claude_session_bridge.mjs"
+      ]
+    },
     "provider-unavailable": {
       "class": "transient",
       "source": [

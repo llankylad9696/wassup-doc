@@ -1,71 +1,86 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {test} from "node:test";
-import {bridgeDirectory, bridgeRequestId, completeViaBridge, pendingBridgeRequests, registerBridge, submitBridgeResponse} from "./lib/claude_session_bridge.mjs";
+import {bridgeDirectory, bridgeRequestId, completeViaBridge, estimateClaudeInputTokens, pendingBridgeRequests, registerBridge, submitBridgeResponse} from "./lib/claude_session_bridge.mjs";
 import {callClaudeLocal, extractJsonPayload} from "./lib/claude_local_client.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const limit = () => Object.assign(new Error("Claude usage limit reached"), {code: "claude-usage-limit", errorClass: "claude-usage-limit"});
 const call = {model: "claude-opus-5-5", systemText: "sys", userText: "user", jsonMode: true};
+const unavailable = error => error.code === "claude-desktop-unavailable" && error.retryable === true && error.retryAfterMs === 300000 && error.bridgeRequestId === bridgeRequestId(call);
 
-test("no registered session: the original usage-limit error stands (stage pauses)", async () => {
+test("unregistered session defers with a stable request id and files nothing", async () => {
   const root = makeTestTempDir("bridge-none-");
   try {
-    const error = limit();
-    await assert.rejects(completeViaBridge({root, ...call, limitError: error, extractJsonPayload, waitMs: 0}), thrown => thrown === error);
-    assert.equal(fs.existsSync(path.join(bridgeDirectory(root), "requests")), false, "nothing is filed when nobody can answer");
+    await assert.rejects(completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0}), unavailable);
+    assert.equal(fs.existsSync(path.join(bridgeDirectory(root), "requests")), false);
+    registerBridge(root, {minutes: 1, now: Date.now() - 120_000});
+    await assert.rejects(completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0}), unavailable);
+    assert.equal(fs.existsSync(path.join(bridgeDirectory(root), "requests")), false);
   } finally { removeTempDirSafe(root); }
 });
 
-test("registered session: request filed once, answered, and a paused re-run re-attaches to the same request", async () => {
+test("registered session files once, defers, and resumes the answered request", async () => {
   const root = makeTestTempDir("bridge-flow-");
   try {
     registerBridge(root, {minutes: 10});
-    let clock = 0;
-    const first = completeViaBridge({root, ...call, limitError: limit(), extractJsonPayload, waitMs: 10, pollMs: 1, now: () => clock, sleep: async () => { clock += 5; }});
-    await assert.rejects(first, error => error.code === "claude-usage-limit" && error.bridgeRequestId === bridgeRequestId(call) && error.retryAfterMs === 300000);
+    await assert.rejects(completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0}), unavailable);
     const pending = pendingBridgeRequests(root);
     assert.equal(pending.length, 1);
+    assert.equal(pending[0].estimatedInputTokens, 2);
     assert.equal(pending[0].requestId, bridgeRequestId(call));
-    assert.throws(() => submitBridgeResponse(root, pending[0].requestId, "{\"ok\":true}", {}), /session id/);
+    assert.throws(() => submitBridgeResponse(root, pending[0].requestId, "{}", {}), /session id/);
     submitBridgeResponse(root, pending[0].requestId, "```json\n{\"ok\":true}\n```", {sessionId: "director-session"});
-    assert.deepEqual(pendingBridgeRequests(root), []);
-    const result = await completeViaBridge({root, ...call, limitError: limit(), extractJsonPayload, waitMs: 0});
-    assert.equal(JSON.parse(result.text).ok, true, "JSON mode extracts the payload like the CLI path");
-    assert.equal(result.rawEnvelope.session_id, "director-session");
+    registerBridge(root, {minutes: 1, now: Date.now() - 120_000});
+    const result = await completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0});
+    assert.deepEqual(JSON.parse(result.text), {ok: true});
     assert.equal(result.rawEnvelope.transportDetail, "claude-desktop-session");
-    assert.equal(fs.readdirSync(path.join(bridgeDirectory(root), "requests")).length, 1, "the re-run did not file a second request");
+    assert.equal(fs.readdirSync(path.join(bridgeDirectory(root), "requests")).length, 1);
+    const file = path.join(bridgeDirectory(root), "responses", `${pending[0].requestId}.json`);
+    fs.writeFileSync(file, JSON.stringify({...JSON.parse(fs.readFileSync(file, "utf8")), requestHash: "0".repeat(64)}));
+    await assert.rejects(completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0}), /does not match its request/);
   } finally { removeTempDirSafe(root); }
 });
 
-test("an expired registration is not used, and a tampered response is refused", async () => {
-  const root = makeTestTempDir("bridge-expired-");
-  try {
-    registerBridge(root, {minutes: 1, now: Date.now() - 5 * 60_000});
-    const error = limit();
-    await assert.rejects(completeViaBridge({root, ...call, limitError: error, extractJsonPayload, waitMs: 0}), thrown => thrown === error);
-    registerBridge(root, {minutes: 10});
-    await assert.rejects(completeViaBridge({root, ...call, limitError: limit(), extractJsonPayload, waitMs: 0}));
-    const id = bridgeRequestId(call);
-    submitBridgeResponse(root, id, "{\"ok\":true}", {sessionId: "s"});
-    const file = path.join(bridgeDirectory(root), "responses", `${id}.json`), value = JSON.parse(fs.readFileSync(file, "utf8"));
-    fs.writeFileSync(file, JSON.stringify({...value, requestHash: "0".repeat(64)}));
-    await assert.rejects(completeViaBridge({root, ...call, limitError: limit(), extractJsonPayload, waitMs: 0}), /does not match its request/);
-  } finally { removeTempDirSafe(root); }
-});
-
-test("callClaudeLocal: a known CLI cooldown skips the CLI; bridge:false keeps the limit for callers with their own fallback", async () => {
+test("callClaudeLocal only uses the desktop bridge even with legacy opt-out arguments", async () => {
   const root = makeTestTempDir("bridge-client-");
   try {
-    const later = new Date(Date.now() + 3_600_000).toISOString();
-    fs.mkdirSync(bridgeDirectory(root), {recursive: true});
-    fs.writeFileSync(path.join(bridgeDirectory(root), "cli_cooldown.json"), JSON.stringify({retryAfterAt: later, resetAt: later}));
-    await assert.rejects(callClaudeLocal({...call, bridgeRoot: root, bridge: false}), error => error.code === "claude-usage-limit" && error.retryAfterAt === later);
     registerBridge(root, {minutes: 10});
-    await assert.rejects(callClaudeLocal({...call, bridgeRoot: root, timeoutMs: 31_000}), error => error.bridgeRequestId === bridgeRequestId(call));
+    const options = {...call, bridgeRoot: root, bridge: false, command: "claude.cmd", spawnImpl: () => { throw new Error("CLI launched"); }, timeoutMs: 30_000};
+    await assert.rejects(callClaudeLocal(options), unavailable);
     submitBridgeResponse(root, bridgeRequestId(call), "{\"ok\":1}", {sessionId: "s"});
-    const result = await callClaudeLocal({...call, bridgeRoot: root, timeoutMs: 31_000});
-    assert.equal(JSON.parse(result.text).ok, 1, "the CLI was skipped and the bridged answer returned");
+    assert.deepEqual(JSON.parse((await callClaudeLocal(options)).text), {ok: 1});
+  } finally { removeTempDirSafe(root); }
+});
+
+test("attachments are local, hash checked, and part of request identity", async () => {
+  const root = makeTestTempDir("bridge-image-");
+  try {
+    registerBridge(root, {minutes: 10});
+    const file = path.join(root, "frame.png"), bytes = Buffer.from("image bytes");
+    fs.writeFileSync(file, bytes);
+    const image = {path: file, sha256: crypto.createHash("sha256").update(bytes).digest("hex"), width: 1500, height: 750};
+    const imageCall = {...call, imageAttachments: [image]};
+    assert.notEqual(bridgeRequestId(imageCall), bridgeRequestId(call));
+    await assert.rejects(completeViaBridge({root, ...imageCall, waitMs: 0}), error => error.code === "claude-desktop-unavailable" && error.bridgeRequestId === bridgeRequestId(imageCall));
+    assert.equal(pendingBridgeRequests(root)[0].imageAttachments[0].sha256, image.sha256);
+    assert.equal(estimateClaudeInputTokens(imageCall), 1502);
+    await assert.rejects(completeViaBridge({root, ...call, imageAttachments: [{...image, sha256: "0".repeat(64)}], waitMs: 0}), /hash mismatch/);
+    await assert.rejects(completeViaBridge({root, ...call, imageAttachments: [{...image, path: "https://example.test/frame.png"}], waitMs: 0}), /local absolute path/);
+    const outside = path.join(path.dirname(root), "outside-frame.png");
+    fs.writeFileSync(outside, bytes);
+    try { await assert.rejects(completeViaBridge({root, ...call, imageAttachments: [{...image, path: outside}], waitMs: 0}), /outside the channel root/); }
+    finally { fs.unlinkSync(outside); }
+  } finally { removeTempDirSafe(root); }
+});
+
+test("Haiku cheap band refuses oversized input before filing", async () => {
+  const root = makeTestTempDir("bridge-budget-");
+  try {
+    registerBridge(root, {minutes: 10});
+    const tooLarge = {...call, model: "claude-haiku-5-5", userText: "x".repeat(315004)};
+    await assert.rejects(completeViaBridge({root, ...tooLarge, waitMs: 0}), error => error.code === "output-budget-rejected" && error.estimatedInputTokens > 90000);
+    assert.deepEqual(pendingBridgeRequests(root), []);
   } finally { removeTempDirSafe(root); }
 });

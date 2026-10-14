@@ -158,7 +158,7 @@ function judgeCeiling(root){const routing=JSON.parse(fs.readFileSync(path.join(r
 export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate=null}={}){
   return async function judgeBatch(rows){
     const send=transport||context.services?.p05ClaudeTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
-    const count=estimate||context.services?.estimateClaudeInputTokens||(await import("./claude_local_client.mjs")).estimateClaudeInputTokens;
+    const count=estimate||context.services?.estimateClaudeInputTokens||(await import("./claude_session_bridge.mjs")).estimateClaudeInputTokens;
     const ceiling=judgeCeiling(context.root),requirement=rows[0].requirement;
     const ask=async part=>{
       const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet}));

@@ -2,6 +2,46 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/lib/claude_local_client.mjs",
+      "tests": [
+        "build/tools/test_claude_session_bridge.mjs",
+        "build/tools/test_claude_desktop_only.mjs",
+        "build/tools/test_w22c_providers.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/claude_session_bridge.mjs",
+      "tests": [
+        "build/tools/test_claude_session_bridge.mjs",
+        "build/tools/test_claude_desktop_only.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/claude_bridge.mjs",
+      "tests": [
+        "build/tools/test_claude_session_bridge.mjs",
+        "build/tools/test_claude_desktop_only.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_claude_session_bridge.mjs",
+      "tests": [
+        "build/tools/test_claude_session_bridge.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_claude_desktop_only.mjs",
+      "tests": [
+        "build/tools/test_claude_desktop_only.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_w22c_providers.mjs",
+      "tests": [
+        "build/tools/test_w22c_providers.mjs"
+      ]
+    },
+    {
       "path": "build/tools/migrate_gate_evidence.mjs",
       "tests": [
         "build/tools/test_gate_evidence.mjs"

@@ -492,6 +492,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_source_query_contract.mjs",
   "build/tools/test_channel_neutral_engine_invariants.mjs",
   "build/tools/test_architecture_regressions.mjs",
+  "build/tools/test_claude_desktop_only.mjs",
   "build/tools/test_zero_touch_delivery.mjs",
   // Phase 3.2: the authored music-plan validator must retain its standalone
   // regression proof; otherwise a future change could weaken the control-plane

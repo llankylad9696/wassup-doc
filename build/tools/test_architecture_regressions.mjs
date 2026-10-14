@@ -825,21 +825,11 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
     .map(name=>path.relative(ROOT,path.join(directory,String(name))).replaceAll("\\","/")));
   assert.deepEqual(offenders,[],"engine code must not import from plan/tools");
 }
-// HARD RULE (user, 2026-09-27): every Opus/Claude call, in development and in video production, runs as the lean,
-// cache-friendly author process. Only claude_local_client.mjs may launch the Claude CLI, and it must pass the lean flags.
+// W568: Claude calls route through the desktop bridge; the dedicated desktop-only test scans launch sites.
 {
-  const roots=[path.join(ROOT,"build","tools"),path.join(ROOT,"engine")].filter(dir=>fs.existsSync(dir));
-  const launchers=[];
-  for(const dir of roots) for(const name of fs.readdirSync(dir,{recursive:true})){
-    const rel=String(name).replace(/\\/g,"/");if(!/\.(mjs|cjs|js)$/.test(rel)||rel.includes("node_modules")||/(^|\/)test_[^/]*$/.test(rel))continue;
-    const text=fs.readFileSync(path.join(dir,rel),"utf8");
-    if(/child_process/.test(text)&&/\b(spawn|spawnSync|execFile|execFileSync|exec|execSync)\([^)]*(claude\.(cmd|exe)|["']claude["']|resolveClaudeCli|directClaudeExecutable|CLAUDE_CLI_PATH)/.test(text))launchers.push(path.relative(ROOT,path.join(dir,rel)).replace(/\\/g,"/"));
-  }
-  assert.deepEqual(launchers.filter(file=>file!=="build/tools/lib/claude_local_client.mjs"),[],"only claude_local_client.mjs may launch the Claude CLI");
   const client=fs.readFileSync(path.join(ROOT,"build","tools","lib","claude_local_client.mjs"),"utf8");
-  for(const flag of ["--tools","--strict-mcp-config","--setting-sources","--system-prompt"])assert.ok(client.includes(`"${flag}"`),`claude_local_client keeps the lean flag ${flag}`);
-  assert.match(client,/\.\.\.CLAUDE_LEAN_ARGS/,"every Claude CLI call spreads CLAUDE_LEAN_ARGS");
-  assert.doesNotMatch(client,/"--bare"/,"--bare disables the subscription login");
+  assert.match(client,/completeViaBridge/,"Claude client uses the desktop session bridge");
+  assert.doesNotMatch(client,/CLAUDE_LEAN_ARGS|resolveClaudeCli|spawn\(/,"Claude client cannot launch the CLI");
 }
 // W115 stale-reference guard: scan active source and documentation, while preserving
 // immutable authority packets, work-order history, archived prototype material and runtime evidence.

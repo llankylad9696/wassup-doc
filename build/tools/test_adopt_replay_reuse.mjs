@@ -29,6 +29,61 @@ test("uncached adoption replay of the critical suite has room for the release-tr
   assert(ADOPTION_REPLAY_TIMEOUT_MS>=2*testTimeoutMs("test_engine_release_train.mjs"),"ship 40 adoption timed out: the whole-suite bound must exceed the release-train test's own bound with headroom");
 });
 
+test("adoption restores only release-recorded ignored test directories", async () => {
+  const {materializeRecordedReplayDirectories, sha256} = await import("./protected_validation_evidence.mjs");
+  const root = makeTestTempDir("adopt-replay-dirs-");
+  try {
+    materializeRecordedReplayDirectories(root, {testPlan: {inputs: [
+      {path: "@probe/.tmp", sha256: sha256("dir")},
+      {path: "@probe/.tmp/t", sha256: sha256("dir")},
+      {path: "@probe/.tmp/other", sha256: sha256("dir")},
+    ]}});
+    assert(fs.statSync(path.join(root, ".tmp/t")).isDirectory());
+    assert.equal(fs.existsSync(path.join(root, ".tmp/other")), false);
+    const absent = makeTestTempDir("adopt-replay-no-dirs-");
+    try {
+      materializeRecordedReplayDirectories(absent, {testPlan: {inputs: [{path: "@probe/.tmp", sha256: sha256("absent")}]}});
+      assert.equal(fs.existsSync(path.join(absent, ".tmp")), false);
+    } finally { removeTempDirSafe(absent); }
+  } finally { removeTempDirSafe(root); }
+});
+
+test("failed adoption replay keeps redacted output and accepts only a solo pass with the release ledger", async () => {
+  const {verifyProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
+  const root = makeTestTempDir("adopt-flaky-");
+  const oldSecret = process.env.TEST_API_KEY;
+  process.env.TEST_API_KEY = "fixture-secret-value";
+  try {
+    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+    fs.writeFileSync(path.join(root, "build/config/engine_release_policy.json"), JSON.stringify({suites: {critical: ["--critical"]}}));
+    const expected = protectedSuiteOutputEvidence("PASS test_one.mjs\nPASS test_two.mjs\n");
+    const evidence = {sourceCommit: "a".repeat(40), suites: [{mode: "critical", ...expected}],
+      testPlan: {suites: {critical: ["build/tools/test_one.mjs", "build/tools/test_two.mjs"]}}};
+    const isolate = () => ({dir: root, cleanup() {}});
+    const replay = {status: 1, stdout: "PASS test_one.mjs\nFAIL test_two.mjs\nHARDENING_SUMMARY mode=critical total=2 failed=1\nFAILED_TESTS=test_two.mjs\n", stderr: "api_key=fixture-secret-value\n"};
+    let calls = 0;
+    const run = (_exe, args) => { calls += 1; if (calls === 1) return replay;
+      assert(args.some(arg => arg.endsWith("test_two.mjs"))); return {status: 0, stdout: "solo pass\n", stderr: ""}; };
+    const passed = verifyProtectedCriticalSuite(root, evidence, {run, isolate, reuse: () => null, status: () => ""});
+    assert.equal(calls, 2);
+    assert.deepEqual(passed.flakyUnderLoad, ["test_two.mjs"]);
+    assert.equal(passed.outputSha256, expected.outputSha256);
+    const log = fs.readFileSync(path.join(root, passed.replayLog), "utf8");
+    assert.match(log, /FAIL test_two\.mjs/);
+    assert.match(log, /\[REDACTED\]/);
+    assert.doesNotMatch(log, /fixture-secret-value/);
+    calls = 0;
+    assert.throws(() => verifyProtectedCriticalSuite(root, evidence, {run: () => { calls += 1; return calls === 1 ? replay : {status: 1, stdout: "", stderr: ""}; }, isolate, reuse: () => null, status: () => ""}), /failing: test_two\.mjs.*replay log:/);
+    assert.equal(calls, 2);
+    calls = 0;
+    const wrong = {...evidence, suites: [{mode: "critical", ...protectedSuiteOutputEvidence("PASS test_two.mjs\nPASS test_one.mjs\n")}]};
+    assert.throws(() => verifyProtectedCriticalSuite(root, wrong, {run, isolate, reuse: () => null, status: () => ""}), /did not pass during adoption.*replay log:/);
+  } finally {
+    if (oldSecret === undefined) delete process.env.TEST_API_KEY; else process.env.TEST_API_KEY = oldSecret;
+    removeTempDirSafe(root);
+  }
+});
+
 test("adoption checks the release source checkout and skips an identical critical replay", async () => {
   const {verifyProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
   const root = makeTestTempDir("adopt-source-reuse-");

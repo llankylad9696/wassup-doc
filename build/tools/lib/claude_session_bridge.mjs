@@ -1,7 +1,6 @@
 // Claude desktop-session bridge (user 2026-10-13): "whichever Claude account is logged in here locally can also be used
 // and interchangeable with account switches ... any process wanting a Claude model can route locally here".
-// Spawned processes cannot use the desktop app's login (its claude.exe reads ~/.claude/.credentials.json, the CLI account).
-// So when the CLI account is out of quota, a production call files its request in a channel-local mailbox and the director
+// Production calls file requests in a channel-local mailbox and the director
 // session (on the desktop account) answers it. The request id is the hash of the exact call, so a stage that pauses and
 // re-runs re-attaches to the same request and picks up its answer; nothing is re-asked.
 import crypto from "node:crypto";
@@ -9,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const BRIDGE_RELATIVE = "build/runtime/claude_bridge";
-const sha256 = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
+const sha256 = value => crypto.createHash("sha256").update(typeof value === "string" || Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest("hex");
 const fail = (code, message, extra = {}) => Object.assign(new Error(message), {code, errorClass: code, ...extra});
 
 export function bridgeDirectory(root) { return path.join(path.resolve(root), BRIDGE_RELATIVE); }
@@ -32,8 +31,26 @@ export function bridgeRegistration(root, {now = Date.now()} = {}) {
   return value?.schemaVersion === 1 && Date.parse(value.expiresAt) > now ? value : null;
 }
 
-export function bridgeRequestId({model, systemText = "", userText = "", jsonMode = false}) {
-  return sha256({model, systemText, userText, jsonMode: Boolean(jsonMode)}).slice(0, 32);
+export function estimateClaudeInputTokens({systemText = "", userText = "", imageAttachments = []} = {}) {
+  return Math.ceil((String(systemText).length + String(userText).length) / 3.5)
+    + imageAttachments.reduce((sum, item) => sum + Math.min(1600, Math.ceil(item.width * item.height / 750)), 0);
+}
+
+function checkedAttachments(root, attachments) {
+  if (!Array.isArray(attachments)) throw fail("PROVIDER_SHAPE_ERROR", "imageAttachments must be an array");
+  const channelRoot = fs.realpathSync(root);
+  return attachments.map(item => {
+    if (!item || typeof item.path !== "string" || /^[a-z]+:\/\//i.test(item.path) || !path.isAbsolute(item.path)) throw fail("PROVIDER_SHAPE_ERROR", "image attachment needs a local absolute path");
+    const resolved = fs.realpathSync(item.path);
+    if (fs.lstatSync(item.path).isSymbolicLink() || path.relative(channelRoot, resolved).startsWith("..") || path.isAbsolute(path.relative(channelRoot, resolved)) || resolved === channelRoot) throw fail("PROVIDER_SHAPE_ERROR", "image attachment is a link or outside the channel root");
+    if (!Number.isInteger(item.width) || item.width <= 0 || !Number.isInteger(item.height) || item.height <= 0 || !/^[a-f0-9]{64}$/i.test(item.sha256 || "")) throw fail("PROVIDER_SHAPE_ERROR", "image attachment metadata is invalid");
+    if (sha256(fs.readFileSync(resolved)) !== item.sha256.toLowerCase()) throw fail("PROVIDER_SHAPE_ERROR", "image attachment hash mismatch");
+    return {path: resolved, sha256: item.sha256.toLowerCase(), width: item.width, height: item.height};
+  });
+}
+
+export function bridgeRequestId({model, systemText = "", userText = "", jsonMode = false, maxOutputTokens = null, imageAttachments = []}) {
+  return sha256({model, systemText, userText, jsonMode: Boolean(jsonMode), maxOutputTokens, attachmentHashes: imageAttachments.map(item => item.sha256)}).slice(0, 32);
 }
 
 function readResponse(directory, request) {
@@ -46,20 +63,35 @@ function readResponse(directory, request) {
 function toEnvelope(request, response, {extractJsonPayload}) {
   const text = request.jsonMode ? extractJsonPayload(response.text) : response.text.trim();
   return {text, finishReason: "stop", usage: {available: false},
-    requestId: response.sessionId, responseId: response.sessionId,
+    requestId: request.requestId, responseId: response.sessionId,
     rawEnvelope: {session_id: response.sessionId, transportDetail: "claude-desktop-session", host: response.host, answeredAt: response.answeredAt}};
 }
 
-// Called only after the CLI account reported a usage limit. Returns a CLI-shaped result, or throws the original limit
-// error (stage pauses) when no session is registered or the answer does not arrive within waitMs.
 export async function completeViaBridge({root, model, systemText = "", userText = "", jsonMode = false, maxOutputTokens = null, waitMs = 20 * 60_000,
-  pollMs = 2000, limitError, extractJsonPayload, now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
-  if (!root || !bridgeRegistration(root, {now: now()})) throw limitError;
-  const directory = bridgeDirectory(root), requestId = bridgeRequestId({model, systemText, userText, jsonMode});
+  imageAttachments = [], pollMs = 2000, extractJsonPayload, now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
+  const unavailable = requestId => fail("claude-desktop-unavailable", "Claude desktop session is unavailable", {retryable: true, accepted: false, retryAfterMs: 5 * 60_000,
+    retryAfterAt: new Date(now() + 5 * 60_000).toISOString(), bridgeRequestId: requestId});
+  if (!root) throw unavailable(bridgeRequestId({model, systemText, userText, jsonMode, maxOutputTokens, imageAttachments}));
+  const attachments = checkedAttachments(root, imageAttachments);
+  const requestId = bridgeRequestId({model, systemText, userText, jsonMode, maxOutputTokens, imageAttachments: attachments});
+  const config = JSON.parse(fs.readFileSync(new URL("../../config/llm_routing.json", import.meta.url), "utf8"));
+  const ceiling = config.claudeDesktop?.maxInputTokensPerRequest;
+  if (!Number.isInteger(ceiling) || ceiling <= 0) throw fail("SCHEMA_MISMATCH", "Claude desktop input ceiling is missing");
+  const estimatedInputTokens = estimateClaudeInputTokens({systemText, userText, imageAttachments: attachments});
+  if (estimatedInputTokens > ceiling) throw fail("output-budget-rejected", `Claude input estimate ${estimatedInputTokens} exceeds ${ceiling}`, {estimatedInputTokens, maxInputTokensPerRequest: ceiling});
+  const directory = bridgeDirectory(root);
   const requestFile = path.join(directory, "requests", `${requestId}.json`);
   let request = readJson(requestFile);
+  if (request) {
+    if (request.requestId !== requestId || request.estimatedInputTokens !== estimatedInputTokens || JSON.stringify(request.imageAttachments || []) !== JSON.stringify(attachments)) {
+      throw fail("PROVIDER_SHAPE_ERROR", `claude bridge request ${requestId} does not match its inputs`);
+    }
+    const response = readResponse(directory, request);
+    if (response) return toEnvelope(request, response, {extractJsonPayload});
+  }
+  if (!bridgeRegistration(root, {now: now()})) throw unavailable(requestId);
   if (!request) {
-    const body = {schemaVersion: 1, requestId, model, jsonMode: Boolean(jsonMode), maxOutputTokens, systemText, userText, createdAt: new Date(now()).toISOString()};
+    const body = {schemaVersion: 1, requestId, model, jsonMode: Boolean(jsonMode), maxOutputTokens, systemText, userText, imageAttachments: attachments, estimatedInputTokens, createdAt: new Date(now()).toISOString()};
     request = {...body, requestHash: sha256(body)};
     atomic(requestFile, request);
   }
@@ -67,9 +99,10 @@ export async function completeViaBridge({root, model, systemText = "", userText 
   for (;;) {
     const response = readResponse(directory, request);
     if (response) return toEnvelope(request, response, {extractJsonPayload});
+    if (!bridgeRegistration(root, {now: now()})) throw unavailable(requestId);
     if (now() >= deadline) {
       // The request stays filed; the re-run after the pause finds the answer under the same id.
-      throw Object.assign(limitError, {retryAfterMs: 5 * 60_000, retryAfterAt: new Date(now() + 5 * 60_000).toISOString(), bridgeRequestId: requestId});
+      throw unavailable(requestId);
     }
     await sleep(pollMs);
   }

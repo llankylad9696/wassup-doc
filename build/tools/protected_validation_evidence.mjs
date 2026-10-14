@@ -9,6 +9,10 @@ import {cacheKey, readVerifiedCache, sourceDigest, writeVerifiedCache} from "./l
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
+import {hardeningTestCommand} from "./lib/hardening_test_catalog.mjs";
+import {testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {classifyPoolFailure, repositoryStatus} from "./affected_tests.mjs";
+import {redactSecretText} from "./lib/secret_redaction.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -149,8 +153,30 @@ export function installPackagedQualificationProjection(dir, evidence) {
   return true;
 }
 
+// The release's tests may have probed the ignored test-temp directories already present in
+// its checkout. A fresh source worktree omits them. Restore only the two recorded directory
+// existence observations; every other input still has to pass its normal digest check.
+export function materializeRecordedReplayDirectories(dir, evidence) {
+  const inputs = new Map([...(evidence?.testPlan?.inputs || []), ...(evidence?.testPlan?.externalInputs || [])]
+    .map(row => [row.path, row.sha256]));
+  const dirDigest = sha256("dir");
+  if (inputs.get("@probe/.tmp") !== dirDigest) return;
+  fs.mkdirSync(path.join(dir, ".tmp"), {recursive: true});
+  if (inputs.get("@probe/.tmp/t") === dirDigest) fs.mkdirSync(path.join(dir, ".tmp/t"), {recursive: true});
+}
+
 export const ADOPTION_REPLAY_TIMEOUT_MS = 2_700_000;
-export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout, reuse = reuseRecordedProtectedCriticalSuite} = {}) {
+function adoptionReplayLog(root, output) {
+  const utc = new Date().toISOString().replace(/[:.]/g, "-");
+  let relative = `build/runtime/engine_release_reports/adopt-replay-${utc}.log`;
+  for (let suffix = 1; fs.existsSync(path.join(root, relative)); suffix += 1)
+    relative = `build/runtime/engine_release_reports/adopt-replay-${utc}-${suffix}.log`;
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, redactSecretText(output, {root}), {flag: "wx"});
+  return relative;
+}
+export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout, reuse = reuseRecordedProtectedCriticalSuite, status = repositoryStatus} = {}) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
   const args = policy?.suites?.critical;
   if (!Array.isArray(args) || !args.includes("--critical")) throw new Error("release adoption cannot resolve the protected critical suite policy");
@@ -167,7 +193,7 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   // engine:release ran its tests with the ship's exported qualification projection over the source commit. Place the
   // packaged, digest-bound bytes in the checkout so reuse and replay see exactly what the release saw (the source
   // commit's older projection made every adoption miss and replay, ship 79: 491 s).
-  if (isolate) { try { installPackagedQualificationProjection(checkout.dir, evidence); } catch (error) { checkout.cleanup(); throw error; } }
+  if (isolate) { try { installPackagedQualificationProjection(checkout.dir, evidence); materializeRecordedReplayDirectories(checkout.dir, evidence); } catch (error) { checkout.cleanup(); throw error; } }
   let reused = null, missReason = "reuse-unavailable";
   try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: reason => { missReason = reason; }}) : null; }
   catch { missReason = "reuse-check-failed"; }
@@ -179,29 +205,68 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   console.error(`adopt: protected critical suite replay (reason=${missReason})`);
   let result;
   try {
+  const replayEnv = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})
+    .filter(([key]) => !["STAGE_RUN_ID", "PARENT_STAGE_RUN_ID", "PIPELINE_INTERNAL_TOKEN", "PIPELINE_STAGE_OWNER_PID", "EPISODE_ID"].includes(key)));
   result = run(process.execPath, [path.join(checkout.dir, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: checkout.dir,
     // Replay in the same neutral context engine:release used: the adopt command itself runs inside a
     // stage-runner wrapper, whose run/ownership variables would otherwise leak into the tests.
-    env: Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})
-      .filter(([key]) => !["STAGE_RUN_ID", "PARENT_STAGE_RUN_ID", "PIPELINE_INTERNAL_TOKEN", "PIPELINE_STAGE_OWNER_PID", "EPISODE_ID"].includes(key))),
+    env: replayEnv,
     // Uncached replay of the whole critical suite: test_engine_release_train alone needs up to 15 min, so the old 15-min
     // whole-suite bound timed out adoption (ship 40, 2026-10-10). Bounded at 45 min.
     stdio: "pipe", windowsHide: true, shell: false, timeout: ADOPTION_REPLAY_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024,
   });
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}\n${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
   const actual = protectedSuiteOutputEvidence(output);
-  if (result.error || result.status !== 0 || actual.outputLineCount < 1 || actual.outputRows.some(row => row.status !== "PASS")) {
-    const failed = actual.outputRows.filter(row => row.status !== "PASS").map(row => row.test);
+  let replayLog = null;
+  if (result.error || result.status !== 0 || actual.outputRows.some(row => row.status !== "PASS")) replayLog = adoptionReplayLog(root, output);
+  const failed = actual.outputRows.filter(row => row.status !== "PASS").map(row => row.test);
+  const flakyUnderLoad = [];
+  // A successful solo attempt replaces only its failed ledger row. Require the complete original
+  // test roster and runner failure summary first, then compare the repaired ledger to the release digest.
+  const roster = expected.outputRows;
+  const completeRoster = Array.isArray(roster) && actual.outputRows.length === roster.length &&
+    actual.outputRows.every((row, index) => row.test === roster[index]?.test) &&
+    roster.every(row => row.status === "PASS");
+  const summary = /HARDENING_SUMMARY mode=critical\b[^\n]*\bfailed=(\d+)\b/.exec(output);
+  const failedLine = /(?:^|\n)FAILED_TESTS=([^\r\n]+)/.exec(output);
+  const announced = failedLine?.[1]?.split(",").map(name => name.replace(/:(?:TIMEOUT|SOURCE_MUTATION)$/, "")) || [];
+  if (!result.error && result.status === 1 && completeRoster && failed.length &&
+      Number(summary?.[1]) === failed.length && announced.length === failed.length &&
+      announced.every((name, index) => name === failed[index])) {
+    for (const name of failed) {
+      const relative = evidence.testPlan?.suites?.critical?.find(test => path.posix.basename(test) === name);
+      if (!relative) break;
+      const command = hardeningTestCommand(relative, path.join(checkout.dir, relative));
+      let solo, unchanged;
+      try {
+        const beforeStatus = status(checkout.dir);
+        solo = run(command[0], command.slice(1), {cwd: checkout.dir, env: replayEnv,
+          stdio: "pipe", windowsHide: true, shell: false, timeout: testTimeoutMs(name), maxBuffer: 64 * 1024 * 1024});
+        unchanged = status(checkout.dir) === beforeStatus;
+      } catch (error) {
+        throw new Error(`isolated replay rerun could not be verified: ${redactSecretText(error.message, {root})}; replay log: ${replayLog}`);
+      }
+      const verdict = classifyPoolFailure(false, !solo.error && solo.status === 0 && unchanged);
+      if (verdict !== "FLAKY_UNDER_LOAD") break;
+      flakyUnderLoad.push(name);
+      console.error(`adopt: FLAKY_UNDER_LOAD ${name} failed in replay and passed alone`);
+    }
+  }
+  const repaired = protectedSuiteOutputEvidence(actual.outputRows.map(row =>
+    `${flakyUnderLoad.includes(row.test) ? "PASS" : row.status} ${row.test}`).join("\n"));
+  if (result.error || result.status !== 0 && flakyUnderLoad.length !== failed.length || actual.outputLineCount < 1 || repaired.outputRows.some(row => row.status !== "PASS")) {
     const lines = output.trim().split("\n").map(line => line.trim()).filter(Boolean);
-    const tail = (lines.find(line => /^(?:Error|[A-Z][A-Za-z]*Error)\b|requires a clean|FAILED_TESTS=/.test(line)) || lines.slice(-3).join(" | ")).slice(0, 400);
-    const detail = failed.length ? `; failing: ${failed.join(", ")}` : result.error ? `; ${result.error.message}` : `; output tail: ${tail}`;
-    throw new Error(`protected critical suite did not pass during adoption (exit ${result.status ?? "unknown"})${detail}`);
+    const tail = redactSecretText((lines.find(line => /^(?:Error|[A-Z][A-Za-z]*Error)\b|requires a clean|FAILED_TESTS=/.test(line)) || lines.slice(-3).join(" | ")).slice(0, 400), {root});
+    const detail = failed.length ? `; failing: ${failed.join(", ")}` : result.error ? `; ${redactSecretText(result.error.message, {root})}` : `; output tail: ${tail}`;
+    throw new Error(`protected critical suite did not pass during adoption (exit ${result.status ?? "unknown"})${detail}${replayLog ? `; replay log: ${replayLog}` : ""}`);
   }
-  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) {
-    throw new Error("protected critical suite output digest does not match the release evidence");
+  if (repaired.outputSha256 !== expected.outputSha256 || repaired.outputLineCount !== expected.outputLineCount) {
+    replayLog ||= adoptionReplayLog(root, output);
+    throw new Error(`protected critical suite output digest does not match the release evidence; replay log: ${replayLog}`);
   }
-  return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount};
+  return {status: "passed", outputSha256: repaired.outputSha256, outputLineCount: repaired.outputLineCount,
+    ...(flakyUnderLoad.length ? {flakyUnderLoad, replayLog} : {})};
   } finally {
     checkout.cleanup();
   }

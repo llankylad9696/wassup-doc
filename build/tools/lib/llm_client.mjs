@@ -503,7 +503,7 @@ export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
   if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
-  if (/agent-space-quota-exhausted|claude-cli-missing|claude-auth-required|claude-usage-limit|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
+  if (/agent-space-quota-exhausted|claude-auth-required|claude-usage-limit|claude-desktop-unavailable|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
     return String(error?.errorClass || error?.code || "provider-error").trim();
   }
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
@@ -1856,8 +1856,9 @@ export async function runLlmTask(root, taskName, input = {}) {
         ? input.testClaudeLocalClient
         : callClaudeLocal;
       result = await claudeClient({
+        root,
         model: resolvedRoute.requestedModel, systemText: input.systemText, userText: input.userText,
-        jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
+        jsonMode: Boolean(input.jsonMode), imageAttachments: input.imageAttachments || [], maxOutputTokens: outputBudget.providerOutputTokens,
         timeoutMs: input.timeoutMs,
       });
     } else if (spec.provider === "agent-space") {
@@ -1969,7 +1970,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   } catch (error) {
     // A creative call the model never received (credential missing / provider rate-limited before dispatch) must not
     // consume the episode's authorized calls: pre-dispatch failures are released for every allowlisted route.
-    if (creativeReservation?.ok && ["claude-auth-required", "claude-cli-missing", "claude-cli-usage", "claude-usage-limit", "agent-space-auth-required", "agent-space-rate-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
+    if (creativeReservation?.ok && ["claude-auth-required", "claude-usage-limit", "claude-desktop-unavailable", "agent-space-auth-required", "agent-space-rate-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
     // FAILURES ARE LEDGERED TOO (2026-08-07, Phase 2.3). A failed call still consumed quota, still
     // took wall-clock time, and is the single most useful thing to count when asking why a run was
     // slow or why a key is exhausted -- and until now it left no trace in llm_spend.json at all, so

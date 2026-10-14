@@ -4,7 +4,8 @@ import {EventEmitter} from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {callClaudeLocal, classifyClaudeCliError, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
+import {callClaudeLocal, extractJsonPayload} from "./lib/claude_local_client.mjs";
+import {bridgeRequestId, registerBridge, submitBridgeResponse} from "./lib/claude_session_bridge.mjs";
 import {agentSpaceTextTimeoutMs, callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
@@ -21,45 +22,15 @@ const imageProfile = {routeOrder: ["agent-space-api", "codex-in-house"], routes:
 assert.equal(selectApprovedImageRoute(imageProfile, {availability: {"agent-space-api": false, "codex-in-house": true}}).id, "codex-in-house");
 
 assert.equal(extractJsonPayload("```json\n{\"ok\":true}\n```"), "{\"ok\":true}");
-const limit = parseClaudeUsageLimit("Claude usage limit reached; resets at 2099-01-01T00:00:00Z");
-assert.equal(limit.errorClass, "claude-usage-limit");
-assert(limit.retryAfterMs > 0);
-assert(parseClaudeUsageLimit("usage limit reached; try again in 2 hours").retryAfterMs >= 2 * 60 * 60 * 1000 - 1000);
-// 2026-10-12 weekly limit text: the cooldown must reach the stated reset, not the one-hour default.
-const weekly = parseClaudeUsageLimit("You've hit your weekly limit · resets Dec 31, 8pm (Africa/Harare)");
-assert.equal(weekly.resetAt.slice(5, 16), "12-31T18:00", "weekly reset parsed in its named zone (UTC+2)");
-assert(weekly.retryAfterMs > 60 * 60 * 1000);
-assert.throws(() => resolveClaudeCli({env: {CLAUDE_CLI_PATH: path.join(root, "missing.cmd")}, exists: () => false, which: () => ""}), /claude/i);
-
-let claudeSpawn;
-function fakeClaudeSpawn(executable, args, options) {
-  claudeSpawn = {args, env: options?.env};
-  const child = new EventEmitter();
-  child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-  child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", result: JSON.stringify({ok: true}), usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-1"})); child.emit("close", 0); }); }};
-  return child;
-}
-const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, maxOutputTokens: 12000, spawnImpl: fakeClaudeSpawn});
-assert(!claudeSpawn.args.includes("--max-tokens"), "the Claude CLI has no --max-tokens option");
-for (const flag of ["--tools", "--strict-mcp-config", "--setting-sources", "--system-prompt"]) assert(claudeSpawn.args.includes(flag), `lean author process passes ${flag}`);
-assert(!claudeSpawn.args.includes("--bare"), "--bare would disable the subscription login");
-assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
-{
-  // A successful reply whose content mentions usage/capacity/rate is not a usage limit.
-  const spawnReply = text => () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", is_error: false, result: text, usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-2"})); child.emit("close", 0); }); }}; return child; };
-  const ok = await callClaudeLocal({command: "claude.cmd", userText: "x", jsonMode: true, timeoutMs: 1000, spawnImpl: spawnReply(JSON.stringify({note: "reservoir usage at capacity; flow rate limit reached in 1935"}))});
-  assert.match(ok.text, /capacity/);
-  const cachedReply = () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", is_error: false, result: "{}", usage: {input_tokens: 2, cache_creation_input_tokens: 48531, cache_read_input_tokens: 13589, output_tokens: 10}, session_id: "sess-3"})); child.emit("close", 0); }); }}; return child; };
-  const cached = await callClaudeLocal({command: "claude.cmd", userText: "x", jsonMode: true, timeoutMs: 1000, spawnImpl: cachedReply});
-  assert.equal(cached.usage.promptTokens, 2 + 48531 + 13589, "prompt size includes prompt-cache writes and reads");
-  assert.equal(cached.usage.cachedTokens, 13589);
-}
-assert.equal(classifyClaudeCliError("error: unknown option '--max-tokens'"), "claude-cli-usage", "a rejected CLI argument is pre-dispatch, not a usage limit");
+const claudeRoot = makeTestTempDir("w22c-claude-");
+registerBridge(claudeRoot, {minutes: 10});
+const claudeCall = {model: "claude-opus-5-5", systemText: "fixture", userText: "return JSON", jsonMode: true};
+await assert.rejects(callClaudeLocal({...claudeCall, bridgeRoot: claudeRoot, timeoutMs: 30_000}), error => error.code === "claude-desktop-unavailable" && error.bridgeRequestId === bridgeRequestId(claudeCall));
+submitBridgeResponse(claudeRoot, bridgeRequestId(claudeCall), "{\"ok\":true}", {sessionId: "sess-1"});
+const claude = await callClaudeLocal({...claudeCall, bridgeRoot: claudeRoot, timeoutMs: 30_000});
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
-assert.equal(claude.requestId, "sess-1");
-
+assert.equal(claude.requestId, bridgeRequestId(claudeCall));
+assert.equal(claude.rawEnvelope.transportDetail, "claude-desktop-session");
 let textCall;
 const astra = await callAgentSpaceText({apiKey: "test-key", userText: "return JSON", jsonMode: true, providerMaxOutputTokens: 100, requestJsonImpl: async (url, options) => {
   textCall = {url, options};
@@ -104,4 +75,4 @@ for(const task of editorialTasks){const route=creativeAuthorTaskRoute(root,task)
 const originalRouting=JSON.stringify(realRouting);
 for(const mutate of [copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef=null;},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="";},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="foreign";},copy=>{delete copy.editorialModelOptions;},copy=>{copy.editorialModelOptions.id="foreign";},copy=>{copy.tasks["foreign-task"]={editorialOptionsRef:realRouting.editorialModelOptions.id,provider:"agent-space",model:"fixture"};}]){const copy=structuredClone(realRouting);mutate(copy);writeRouting(copy);assert.throws(()=>creativeAuthorTaskRoute(root,copy.tasks["foreign-task"]?"foreign-task":editorialTasks[0]),error=>error.code==="SCHEMA_MISMATCH");}
 writeRouting(JSON.parse(originalRouting));
-console.log("test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)");
+console.log("test_w22c_providers: PASS (Claude desktop bridge, Agent.Space text/image, bounded script loop, deprecated-provider guard)");

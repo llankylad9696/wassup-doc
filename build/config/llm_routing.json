@@ -377,6 +377,7 @@
     "agentSpaceEnabled": false,
     "onExhausted": "PAUSE_CHECKPOINT"
   },
+  "claudeDesktop": {"maxInputTokensPerRequest": 90000, "haikuModel": "claude-haiku-5-5"},
   "pFinalWatchthrough": {
     "schemaVersion": 1,
     "id": "p12-split-watchthrough-v1",

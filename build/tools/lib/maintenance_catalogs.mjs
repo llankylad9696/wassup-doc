@@ -3,7 +3,8 @@ import path from "node:path";
 import { loadEnv, credential } from "./env.mjs";
 import { discoverOmniRouteModels } from "./omniroute_client.mjs";
 import { touchOmniRouteLease } from "./omniroute_lifecycle.mjs";
-import { CLAUDE_MODEL, resolveClaudeCli } from "./claude_local_client.mjs";
+import { CLAUDE_MODEL } from "./claude_local_client.mjs";
+import {bridgeRegistration} from "./claude_session_bridge.mjs";
 
 const text = (value) => String(value ?? "").trim();
 const unique = (values) => [...new Set(values.filter(Boolean))].sort();
@@ -132,11 +133,10 @@ export async function refreshOmniRoute({ root = process.cwd(), now = new Date(),
   return { schemaVersion: 1, provider: "omniroute", checkedAt: now.toISOString(), endpoint: result.endpoint || "http://localhost:20128/v1/models", status: result.ok ? "ok" : result.status || "unavailable", models: result.models || [], exactSolDiscovered: result.exactSolDiscovered === true, lunaDiscovered: result.lunaDiscovered === true, error: result.error || result.errorClass || null };
 }
 
-/** The local Claude Code CLI has no model listing: presence of the CLI is the availability proof. */
-export function refreshClaudeLocal({ now = new Date(), resolve = resolveClaudeCli } = {}) {
-  let cli = null;
-  try { cli = resolve(); } catch { cli = null; }
-  return { schemaVersion: 1, provider: "claude-local", checkedAt: now.toISOString(), status: cli ? "ok" : "unavailable", models: cli ? [CLAUDE_MODEL] : [] };
+/** Desktop bridge registration is the local availability proof. */
+export function refreshClaudeLocal({ root = process.cwd(), now = new Date(), registration = bridgeRegistration } = {}) {
+  const active = Boolean(registration(root, {now: now.getTime()}));
+  return { schemaVersion: 1, provider: "claude-local", checkedAt: now.toISOString(), status: active ? "ok" : "unavailable", models: active ? [CLAUDE_MODEL] : [] };
 }
 
 export async function refreshCatalogs(options = {}) {

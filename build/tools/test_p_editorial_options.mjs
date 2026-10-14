@@ -23,6 +23,21 @@ test("editorial option validation enforces exact scope, choices and bounded effo
  }finally{f.close();}
 });
 
+test("desktop unavailability is capacity-deferred and allows the declared Sol fallback", async () => {
+ const f=fixture(),previousHost=process.env.P_EDITORIAL_HOST;process.env.P_EDITORIAL_HOST="claude";
+ try {
+  f.routing.editorialModelOptions.models=["claude-opus-5-5","gpt-6-sol"];
+  fs.writeFileSync(path.join(f.root,"build/config/llm_routing.json"),JSON.stringify(f.routing));
+  const ctx=context(f,"run-v1-"+"e".repeat(64)),retryAfterAt=new Date(Date.now()+300000).toISOString();
+  const transports={claude:async()=>{throw Object.assign(new Error("desktop unavailable"),{code:"claude-desktop-unavailable",retryable:true,accepted:false,retryAfterAt,bridgeRequestId:"bridge-fixture"});},accounts:[{id:"codex-a",home:"fixture-a"}],codex:async()=>({text:"{\"ok\":true}",sessionId:"sol-session",requestId:"sol-request",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false}})};
+  const result=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input:{...input,userText:"desktop-fallback-fixture"},transports});
+  assert.equal(result.routeEvidence.selectedModel,"gpt-6-sol");
+  assert.equal(result.routeEvidence.attempts[0].code,"claude-desktop-unavailable");
+  assert.equal(result.routeEvidence.attempts[0].nextEligibleAt,retryAfterAt);
+  assert.equal(result.routeEvidence.attempts[0].requestId,"bridge-fixture");
+ } finally {if(previousHost===undefined)delete process.env.P_EDITORIAL_HOST;else process.env.P_EDITORIAL_HOST=previousHost;f.close();}
+});
+
 test("editorial options dispatcher progresses only on typed capacity exhaustion, persists identity and reuses completion",async()=>{
  const f=fixture(),previousHost=process.env.P_EDITORIAL_HOST;process.env.P_EDITORIAL_HOST="claude";
  try{f.routing.editorialModelOptions.models=["gpt-6-astra","gpt-6-sol"];fs.writeFileSync(path.join(f.root,"build/config/llm_routing.json"),JSON.stringify(f.routing));const ctx=context(f,"run-v1-"+"b".repeat(64));let calls=0;

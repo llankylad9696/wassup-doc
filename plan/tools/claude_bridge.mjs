@@ -2,6 +2,7 @@
 // Director side of the Claude desktop-session bridge (build/tools/lib/claude_session_bridge.mjs).
 //   node plan/tools/claude_bridge.mjs register [--minutes 90]      renew the registration in every registered channel
 //   node plan/tools/claude_bridge.mjs pending                       list unanswered requests; writes a prompt file per request
+//   node plan/tools/claude_bridge.mjs pending-groups --max-requests N  group pending prompts by model
 //   node plan/tools/claude_bridge.mjs submit --root R --id ID --file ANSWER.txt --session SESSION
 //   node plan/tools/claude_bridge.mjs watch [--interval 30] [--max-minutes 240]   renew + wait; exits when a request is pending
 import fs from "node:fs";
@@ -26,9 +27,11 @@ function writePrompts() {
     fs.writeFileSync(promptFile, [
       `# Production request ${request.requestId} (${request.model}${request.jsonMode ? ", JSON only" : ""}${request.maxOutputTokens ? `, at most ${request.maxOutputTokens} output tokens` : ""})`,
       "", "## System", "", request.systemText || "(none)", "", "## User", "", request.userText || "(none)", "",
+      ...(request.imageAttachments?.length ? ["## Images", "", ...request.imageAttachments.map(item => `Read image: ${item.path} (sha256 ${item.sha256}, ${item.width}x${item.height})`), ""] : []),
       "## Output", "", `Write ONLY the answer to: ${answerFile}`, request.jsonMode ? "The file must contain a single valid JSON value and nothing else." : "",
     ].join("\n"));
-    rows.push({root, requestId: request.requestId, promptFile, answerFile, chars: (request.systemText || "").length + (request.userText || "").length});
+    rows.push({root, requestId: request.requestId, model: request.model, imageCount: request.imageAttachments?.length || 0,
+      estimatedInputTokens: request.estimatedInputTokens, promptFile, answerFile, chars: (request.systemText || "").length + (request.userText || "").length});
   }
   return rows;
 }
@@ -37,6 +40,17 @@ if (command === "register") {
   for (const root of channelRoots()) console.log(`registered ${root} until ${registerBridge(root, {minutes: Number(flag("--minutes", 90))}).expiresAt}`);
 } else if (command === "pending") {
   console.log(JSON.stringify(writePrompts(), null, 2));
+} else if (command === "pending-groups") {
+  const max = Number(flag("--max-requests", 10));
+  if (!Number.isInteger(max) || max < 1) { console.error("--max-requests must be a positive integer"); process.exit(64); }
+  const grouped = new Map();
+  for (const row of writePrompts()) {
+    const batches = grouped.get(row.model) || [];
+    if (!batches.length || batches.at(-1).requests.length >= max) batches.push({model: row.model, requests: []});
+    batches.at(-1).requests.push({root: row.root, requestId: row.requestId, promptFile: row.promptFile, answerFile: row.answerFile});
+    grouped.set(row.model, batches);
+  }
+  console.log(JSON.stringify([...grouped.values()].flat(), null, 2));
 } else if (command === "submit") {
   const root = flag("--root"), id = flag("--id"), file = flag("--file"), session = flag("--session");
   const value = submitBridgeResponse(root, id, fs.readFileSync(file, "utf8"), {sessionId: session});
@@ -61,5 +75,5 @@ if (command === "register") {
     await new Promise(resolve => setTimeout(resolve, intervalMs));
   }
 } else {
-  console.error("usage: claude_bridge.mjs register|pending|submit|watch"); process.exit(64);
+  console.error("usage: claude_bridge.mjs register|pending|pending-groups|submit|watch"); process.exit(64);
 }

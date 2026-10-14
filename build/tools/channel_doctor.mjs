@@ -12,7 +12,7 @@ import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 import {probeDurationMs} from "./lib/media_duration.mjs";
 import {validateSotManifest} from "./lib/sot_phase_b.mjs";
 import {validateSpokenText, validatePronunciationLexicon} from "./lib/spoken_text.mjs";
-import {resolveClaudeCli} from "./lib/claude_local_client.mjs";
+import {bridgeRegistration} from "./lib/claude_session_bridge.mjs";
 import {validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
@@ -90,7 +90,7 @@ function loadDoctorInputs(channelRoot, probes = {}) {
   catch (error) { envError ||= String(error?.message || error); }
   const credentials = credentialStatuses(env, [...allCredentialNames].sort());
   let claudeLauncher;
-  try { claudeLauncher = probes.claudeLauncher ? probes.claudeLauncher() : {found: true, runnable: true, launcher: resolveClaudeCli()}; }
+  try { claudeLauncher = probes.claudeLauncher ? probes.claudeLauncher() : {found: Boolean(bridgeRegistration(channelRoot)), runnable: Boolean(bridgeRegistration(channelRoot)), launcher: "claude-desktop-session"}; }
   catch (error) { claudeLauncher = {found: false, runnable: false, error: String(error?.message || error)}; }
   return {
     channelRoot, engineRoot, profileFile, narrationFile, profileRead, narrationRead, profile, narration,
@@ -475,8 +475,8 @@ function providerReady(data, provider, id, model = null) {
     const launcher = data.claudeLauncher;
     if (registration.model && registration.model !== (model || "claude-opus-5-5")) return fail(id, `claude-local registry model is ${registration.model}, not ${model || "claude-opus-5-5"}.`, "Restore the Build-1 creative-author model pin in provider_registry.json.");
     return launcher?.found === true && launcher?.runnable === true
-      ? pass(id, "claude-local resolves to an installed Claude Code CLI; no model call was made.")
-      : fail(id, launcher?.error || "claude-local has no resolvable Claude Code CLI.", "Install/enable claude.cmd or set CLAUDE_CLI_PATH to the local Claude Code executable. The doctor never starts a model call.");
+      ? pass(id, "claude-local has an active desktop bridge registration; no model call was made.")
+      : fail(id, launcher?.error || "claude-local has no active desktop bridge registration.", "Register the logged-in desktop session with claude_bridge.mjs register. The doctor never starts a model call.");
   }
   const registeredModels = Array.isArray(registration.models) ? registration.models : [];
   if (registration.model && registration.model !== model) return fail(id, `Provider ${provider} registry model ${registration.model} does not match the requested task model ${model || "missing"}.`, `Align ${provider} in provider_registry.json with the task model declared by llm_routing.json.`);

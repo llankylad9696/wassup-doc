@@ -27,6 +27,11 @@ function git(root, args) {
 
 function normalize(relative) { return String(relative).replaceAll("\\", "/").replace(/^\.\//, ""); }
 
+// Shared verdict for a failed pooled attempt followed by exactly one isolated attempt.
+export function classifyPoolFailure(poolPassed, soloPassed) {
+  return !poolPassed && soloPassed ? "FLAKY_UNDER_LOAD" : soloPassed ? "passed" : "failed";
+}
+
 export function affectedTestArguments(test) {
   return hardeningTestArguments(test);
 }
@@ -1013,7 +1018,7 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
     if (!rerun) continue;
     rows[index] = {...rerun, ...(timedOut ? {poolTimeoutRerun: true} : {poolFailureRerun: true})};
     if (earlyTests?.has(normalize(tests[index])) && rerun.status === "passed") console.log(`EARLY_PASS ${tests[index]} solo-rerun`);
-    if (rerun.status === "passed" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
+    if (classifyPoolFailure(false, rerun.status === "passed") === "FLAKY_UNDER_LOAD" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
   }
   // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
   const failures = rows.filter(row => row.status !== "passed");

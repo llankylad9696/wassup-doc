@@ -19,7 +19,7 @@ import { loadEnv, credential } from "./lib/env.mjs";
 import { requestJson } from "./lib/http.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { run as runGeminiKeyProbe } from "./probe_gemini_keys.mjs";
-import { resolveClaudeCli } from "./lib/claude_local_client.mjs";
+import { bridgeRegistration } from "./lib/claude_session_bridge.mjs";
 
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -93,9 +93,8 @@ export const run = async () => {
     }
     try {
       if (provider === "gemini") await probeGemini(model);
-      // Subscription routes are checked without spending a model call: the local Claude Code CLI must
-      // resolve, and Agent.Space must have a configured credential (never printed).
-      else if (provider === "claude-local") resolveClaudeCli({ env: { ...process.env, ...env } });
+      // Desktop availability is a live channel registration, without spending a model call.
+      else if (provider === "claude-local" && !bridgeRegistration(ROOT)) throw new Error("Claude desktop bridge is not registered");
       else if (provider === "agent-space") { const key = String(credential(env, "AGENT_SPACE_API_KEY") || "").trim(); if (!key || /^PENDING$/i.test(key)) throw new Error("AGENT_SPACE_API_KEY is not configured"); }
       else throw new Error(`unknown provider ${provider}`);
       results[key] = { provider, model, usable: true, checkedAt: new Date().toISOString() };
