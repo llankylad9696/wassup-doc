@@ -474,7 +474,7 @@ export function terminateTestTree(child) {
 }
 export function collectTestTrace(root, test, {traceDir, pid}) {
   const observed = new Map();
-  const reasons = new Set(), generatedDirs = new Set(), sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set();
+  const reasons = new Set(), generatedDirs = new Set(), foreign = [], sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set(), expectedWorkers = new Set(), observedWorkers = new Set();
   const rootKey = value => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
   const visited = new Set();
   function visit(directory) {
@@ -490,9 +490,12 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     for (const name of fs.readdirSync(directory).filter(entry => entry.endsWith(".json") && !entry.startsWith(".generated-"))) {
       let body;
       try { body = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")); } catch { reasons.add("trace-unreadable"); continue; }
-      if (body?.schemaVersion !== 1 || typeof body.root !== "string" || rootKey(body.root) !== rootKey(root)) { reasons.add("trace-foreign"); continue; }
+      if (body?.schemaVersion !== 1 || typeof body.root !== "string") { reasons.add("trace-foreign"); continue; }
+      if (rootKey(body.root) !== rootKey(root)) { foreign.push(body); continue; }
       pids.add(body.pid); ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
+      for (const threadId of body.workerThreads || []) expectedWorkers.add(`${body.pid}:${threadId}`);
+      if (Number.isInteger(body.threadId) && body.threadId > 0) observedWorkers.add(`${body.pid}:${body.threadId}`);
       for (const childDirectory of body.nestedTraceDirs || []) nested.push(childDirectory);
       for (const item of body.generatedDirs || []) generatedDirs.add(item);
       for (const field of Object.keys(sets)) for (const item of body[field] || []) sets[field].add(item);
@@ -510,8 +513,19 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     } catch { reasons.add("trace-missing"); }
   }
   visit(traceDir);
+  // Nested fixture harnesses sometimes trace their own freshly generated Git
+  // root into the inherited directory. Those bytes were created by this test
+  // and are not a durable input. A foreign trace outside a declared generated
+  // directory, or one that observed external bytes, remains untraceable.
+  for (const body of foreign) {
+    const source = rootKey(body.root);
+    const generated = [...generatedDirs].some(dir => source === rootKey(dir) || source.startsWith(`${rootKey(dir)}${path.sep}`));
+    const external = Object.keys(body.observed || {}).some(input => /^@(?:external|tool|toolpath)\//.test(input));
+    if (!generated || external || Number(body.outsideCount || 0) > 0 || (body.reasons || []).length > 0) reasons.add("trace-foreign");
+  }
   if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
   for (const child of children) if (!pids.has(child)) reasons.add("trace-missing-child");
+  for (const worker of expectedWorkers) if (!observedWorkers.has(worker)) reasons.add("trace-missing-worker");
   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
   for (const [input, digest] of observed) {
     try { if (tracedInputDigest(root, input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); } }
@@ -614,11 +628,25 @@ function compactCacheRecord(record) {
 }
 function cacheRecordKey(record) { return `${record.sourceEngineTreeHash || ""}:${record.identitySha256}`; }
 export function retainCanonicalTestRecords(all, recentLimit = 5000) {
-  const newestByScope = new Map();
-  // One retained PASS per test and scope bounds the file; per-trace-set retention grew with every input change.
-  for (const row of all) if (row.status === "passed") newestByScope.set(`${row.test}\0${row.cacheScope}`, cacheRecordKey(row));
-  const keep = new Set([...newestByScope.values()]);
+  const newestByIdentity = new Map();
+  // A traced or static input identity can become current again after later
+  // changes are reverted. Dropping all but the newest scope record made an
+  // unchanged test execute after a busy ship evicted its older matching PASS.
+  // Deduplicate repeated PASSes for the same identity, never distinct proven
+  // input closures. Candidate records remain bounded to the recent window and
+  // the newest receipt per test/tree because they cannot cross engine trees.
+  for (const row of all) if (row.status === "passed") {
+    const key = row.cacheScope === "traced" || row.cacheScope === "input-closure"
+      ? `${row.test}\0${row.cacheScope}\0${row.identitySha256}`
+      : `${row.test}\0${row.cacheScope}\0${row.sourceEngineTreeHash}`;
+    newestByIdentity.set(key, cacheRecordKey(row));
+  }
+  const keep = new Set([...newestByIdentity.values()]);
   return all.filter((row, index) => index >= all.length - recentLimit || keep.has(cacheRecordKey(row)));
+}
+export function retryableTraceInputRace(trace) {
+  return trace?.complete === false && Array.isArray(trace.reasons) && trace.reasons.length > 0 &&
+    trace.reasons.every(reason => reason === "input-changed-during-test" || reason.startsWith("input-changed-during-test:"));
 }
 function cacheStatKey(stat) { return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`; }
 function readTestCacheFile(file, {fresh = false} = {}) {
@@ -1115,6 +1143,14 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       const freshResults = fresh.length
         ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false, earlyTests})
         : [];
+      // Parallel tests can observe a shared runtime input while another test
+      // is still producing it. A single isolated retry after the pool drains
+      // establishes stable input bytes; a second race stays non-reusable.
+      for (let index = 0; index < freshResults.length; index++) if (freshResults[index].status === "passed" && retryableTraceInputRace(freshResults[index].trace)) {
+        const test = freshResults[index].test;
+        console.log(`TRACE_INPUT_RACE_RERUN ${test}`);
+        freshResults[index] = runAffectedTests(root, [test], {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false, recordLedger: false, earlyTests})[0];
+      }
       const freshByTest = new Map(freshResults.map(row => [row.test, row]));
       const headResult = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
       const sourceCommit = headResult.status === 0 ? String(headResult.stdout || "").trim() : null;

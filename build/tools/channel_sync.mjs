@@ -18,6 +18,8 @@ const engineRoot = path.resolve(value("--engine-root") || moduleRoot);
 const asJson = args.includes("--json");
 const releaseValue = value("--release");
 const allowUnreleased = args.includes("--unreleased");
+let substepStarted = performance.now();
+const shipSubstep = step => { const endedAt = new Date().toISOString(), actualMs = Math.round(performance.now() - substepStarted); substepStarted = performance.now(); console.error(`SHIP_SUBSTEP ${JSON.stringify({tool: "channel_sync", step, endedAt, actualMs})}`); };
 
 
 // Engine-owned files are OVERLAID from the release, never merged. A merge decides contents from history, so
@@ -188,6 +190,7 @@ try {
   const root = path.resolve(row.root);
   const report = { schemaVersion: 2, slug: row.slug, root, branch: row.branch, engineBranch, status: "blocked", channelHead: null, engineHead: null, mergeCommit: null, conflicts: [], message: null, release: null, runtimeStateUntracked: 0 };
   const release = resolveReleaseTarget(engineRoot, engineBranch, {release: releaseValue, unreleased: allowUnreleased});
+  shipSubstep("resolve-release");
   appendLedger("release-resolved", {slug: row.slug, releaseTag: release.tag || null, engineHead: release.commit, engineTreeHash: release.engineTreeHash, released: release.released});
   report.engineHead = release.commit;
   report.release = release.released ? {tag: release.tag || null, engineTreeHash: release.engineTreeHash} : {status: "unreleased-opt-in", engineTreeHash: release.engineTreeHash};
@@ -195,11 +198,15 @@ try {
   if (gitBranch(root) !== row.branch) throw new Error(`channel worktree is not checked out on ${row.branch}`);
   const incomingRuntimePatterns = loadEngineTreePolicy(engineRoot, release.commit).runtimeStatePaths;
   const sweep = runStaleStateSweep({root, deep: true, phase: "channel-sync-before-dirty-check"});
+  shipSubstep("stale-state-sweep");
   if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused");
-  const dirtyNonRuntime = statusEntries(root, {incomingRuntimePatterns}).filter(item => !item.runtime).map(item => item.path);
+  const checkedStatus = statusEntries(root, {incomingRuntimePatterns});
+  const dirtyNonRuntime = checkedStatus.filter(item => !item.runtime).map(item => item.path);
   if (dirtyNonRuntime.length) throw new Error(`channel tree has dirty channel-owned/engine files; commit or review before syncing: ${[...new Set(dirtyNonRuntime)].join(", ")}`);
-  appendLedger("channel-state-checked", {slug: row.slug, channelHead: report.channelHead, runtimeChanges: statusEntries(root).filter(item => item.runtime).map(item => item.path)});
+  appendLedger("channel-state-checked", {slug: row.slug, channelHead: report.channelHead, runtimeChanges: checkedStatus.filter(item => item.runtime).map(item => item.path)});
+  shipSubstep("channel-dirty-check");
   runtimeSnapshot = quiesceRuntimeState(root, {incomingRef: release.sourceRef});
+  shipSubstep("park-runtime-state");
   appendLedger("runtime-state-parked", {slug: row.slug, paths: runtimeSnapshot.entries.length});
 
   const ancestor = git(root, ["merge-base", "--is-ancestor", report.engineHead, "HEAD"], { allowFailure: true });
@@ -223,9 +230,11 @@ try {
 
   if (!report.status.startsWith("merge-failed")) {
     const overlay = overlayEngineRelease(root, release.sourceRef);
+    shipSubstep("overlay-engine-release");
     report.engineOwnedRestored = overlay.restored;
     report.engineOwnedRemoved = overlay.removed;
     report.runtimeStateUntracked = runtimeSnapshot.finish().length;
+    shipSubstep("restore-runtime-state");
     runtimeSnapshot = null;
     const staged = git(root, ["diff", "--cached", "--name-only"]).stdout.split(/\r?\n/).filter(Boolean);
     if (!upToDate) git(root, ["commit", "-q", "--no-verify", "-m", `Sync engine release ${release.tag || release.engineTreeHash} (overlay: ${overlay.restored.length} restored, ${overlay.removed.length} removed)`]);
@@ -235,6 +244,7 @@ try {
     report.channelHead = gitHead(root);
     report.mergeCommit = report.channelHead;
     const synced = computeEngineTreeHash(root, "HEAD").hash;
+    shipSubstep("commit-and-verify-tree");
     if (synced !== release.engineTreeHash && release.released) throw new Error(`overlay produced engine tree ${synced}, not release ${release.engineTreeHash}`);
     appendLedger("engine-overlay", {slug: row.slug, restored: overlay.restored.length, removed: overlay.removed.length, paths: [...overlay.restored, ...overlay.removed].slice(0, 50)});
     appendLedger("runtime-state-untracked", {slug: row.slug, count: report.runtimeStateUntracked});

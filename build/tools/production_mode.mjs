@@ -56,27 +56,34 @@ function resolvedProfile() {
 
 if (argv.includes("--adopt-release")) {
   let qualificationLockPath=null,qualificationLockFd=null;
+  let substepStarted = performance.now();
+  const shipSubstep = step => { const endedAt = new Date().toISOString(), actualMs = Math.round(performance.now() - substepStarted); substepStarted = performance.now(); console.error(`SHIP_SUBSTEP ${JSON.stringify({tool: "adopt-release", step, endedAt, actualMs})}`); };
   try {
     if (argv.includes("--reapprove-gates")) throw new Error("use either --adopt-release or --reapprove-gates, not both");
     if (!/^EP\d{3}$/.test(episode)) throw new Error(`--adopt-release requires an explicit --episode EPxxx scope (got "${episode}")`);
     const agent = String(process.env.PRODUCTION_AGENT || "").toLowerCase();
     if (agent !== "agent") throw new Error("--adopt-release is delegated-only and requires PRODUCTION_AGENT=agent");
     const gateAuthority = resolveGateAuthority({root: ROOT, actor: agent, reapprove: true, interactive: false, episode});
+    shipSubstep("authority");
     const engineTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
     const installedProjection=fs.readFileSync(path.join(ROOT,"build/audit/provider_qualification_release.json"));
     const evidence = readReleaseEvidence(ROOT, engineTreeHash, exactDigest(installedProjection));
-    const releaseProvenance=verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true,cache:"bypass"});
+    const releaseProvenance=verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
+    shipSubstep("release-provenance");
     const criticalSuite = verifyProtectedCriticalSuite(ROOT, evidence);
+    shipSubstep("protected-critical-suite");
     const gateHashes = hashGateFiles(ROOT);
     const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
     validateProtectedValidationEvidence(evidence, {engineTreeHash, protectedFiles, requireReleaseRecord: true});
+    shipSubstep("protected-hashes");
     const adoptionPath=path.join(ROOT,"build/runtime/engine_release_adoption.json");
     qualificationLockPath=`${adoptionPath}.qualification.lock`;
     qualificationLockFd=fs.openSync(qualificationLockPath,"wx");
     const candidateBytes=Buffer.from(evidence.qualificationProjection,"base64"),candidate=JSON.parse(candidateBytes.toString("utf8"));
     if(!candidateBytes.equals(installedProjection)||exactDigest(candidateBytes)!==evidence.qualificationBinding.projectionDigest) throw new Error("installed qualification projection differs from protected release bytes");
     if(candidate.target?.episodeId!==episode) throw new Error("qualification candidate episode does not match adoption scope");
-    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true,cache:"bypass"}),tail=lineage.tail;
+    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true}),tail=lineage.tail;
+    shipSubstep("qualification-lineage");
     const identity=acceptedQualificationIdentity({binding:evidence.qualificationBinding,releaseEvidence:evidence}),identityDigest=acceptedQualificationIdentityDigest(identity);
     const transition=tail.kind!=="MigrationRootV1"&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
     if(transition==="replay"&&evidence.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash)throw new Error("same qualification identity is bound to a different release identity");
@@ -95,13 +102,16 @@ if (argv.includes("--adopt-release")) {
     };
     if (!driftedProtected.length) {
       recordAdoption();
+      shipSubstep("record-adoption");
       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
         outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
       console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
       process.exit(0);
     }
     const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
+    shipSubstep("protected-gate-repin");
     recordAdoption();
+    shipSubstep("record-adoption");
     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
       outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files after protected critical suite replay`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
     console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);

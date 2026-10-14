@@ -29,7 +29,7 @@ function canonicalAbsolutePath(value) {
     !value.split(/[\\/]/).some(part => part === "." || part === "..");
 }
 export function canonicalTraceInputKind(input) {
-  const match = typeof input === "string" && /^@(probe|list|tree|tool|toolpath|external|git)\/(.+)$/.exec(input);
+  const match = typeof input === "string" && /^@(probe|list|tree|tool|toolpath|external|external-list|external-tree|git)\/(.+)$/.exec(input);
   if (!match) throw new Error("canonical test plan external input key is malformed");
   const [, kind, payload] = match;
   let valid = false;
@@ -38,11 +38,11 @@ export function canonicalTraceInputKind(input) {
   // Absolute tool paths are slash-normalized and stripped of leading slashes by
   // the tracer (POSIX), or retain their drive prefix (Windows).
   if (kind === "toolpath") valid = isCanonicalRepoInputPath(payload.replace(/^[A-Za-z]:\//, ""));
-  if (kind === "external" || kind === "git") {
+  if (["external", "external-list", "external-tree", "git"].includes(kind)) {
     try {
       const decoded = decode(payload);
       if (!/^[A-Za-z0-9_-]+$/.test(payload) || encodeTraceInput(decoded) !== payload) throw Error("noncanonical encoding");
-      valid = kind === "external" ? canonicalAbsolutePath(decoded) :
+      valid = kind.startsWith("external") ? canonicalAbsolutePath(decoded) :
         decoded && typeof decoded === "object" && !Array.isArray(decoded) &&
         Object.keys(decoded).sort().join(",") === "args,cwd" &&
         (decoded.cwd === "." || isCanonicalRepoInputPath(decoded.cwd)) && isTraceableGitQuery(decoded.args);
@@ -96,14 +96,16 @@ export function validateCanonicalTestInputManifest(plan) {
 export function isTraceableGitQuery(args) {
   if (!Array.isArray(args) || args.some(arg => typeof arg !== "string" || /[\r\n\0]/.test(arg))) return false;
   const [verb, ...rest] = args;
-  if (verb === "rev-parse") return rest.length > 0 && rest.every(arg => /^(?:--(?:show-toplevel|show-prefix|show-object-format|is-inside-work-tree|git-dir|git-common-dir|verify|quiet)|HEAD(?:\^\{(?:commit|tree)\})?|[a-f0-9]{40,64}|refs\/[A-Za-z0-9_./-]+)$/.test(arg));
+  if (verb === "rev-parse") return rest.length > 0 && rest.every(arg => /^(?:--(?:show-toplevel|show-prefix|show-cdup|show-object-format|is-inside-work-tree|git-dir|git-common-dir|verify|quiet)|HEAD(?:\^\{(?:commit|tree)\})?|[a-f0-9]{40,64}|refs\/[A-Za-z0-9_./-]+)$/.test(arg));
   const safePath = arg => /^(?!-)(?!\/)(?![A-Za-z]:)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+$/.test(arg);
   if (verb === "ls-files") return rest.every(arg => ["-z", "--cached", "--others", "--exclude-standard", "-c", "-o", "-co", "--"].includes(arg) || safePath(arg));
-  if (verb === "status") return rest.length > 0 && rest.every(arg => ["--porcelain", "--porcelain=v1", "--untracked-files=all", "--untracked-files=normal", "-z"].includes(arg));
+  if (verb === "status") return rest.length > 0 && rest.every(arg => ["--porcelain", "--porcelain=v1", "--short", "-s", "--untracked-files=all", "--untracked-files=normal", "--untracked-files=no", "-z"].includes(arg));
   if (verb === "diff") return rest.includes("--name-only") && rest.every(arg => ["--name-only", "--cached", "--staged", "-z", "HEAD", "--"].includes(arg) || safePath(arg));
   if (verb === "log") return rest.length > 0 && rest.every(arg => ["-1", "--oneline", "--format=%H", "--format=%s", "HEAD"].includes(arg));
   if (verb === "show") return rest.length === 1 && /^HEAD:[^:\\]+$/.test(rest[0]) && !rest[0].split(":")[1].split("/").includes("..");
   if (verb === "cat-file") return rest.length === 2 && ["-p", "-s", "-t", "--batch-check"].includes(rest[0]) && /^(?:HEAD(?::[^:\\]+)?|[a-f0-9]{40,64})$/.test(rest[1]);
+  if (verb === "merge-base") return rest.length === 3 && rest[0] === "--is-ancestor" && rest.slice(1).every(arg => arg === "HEAD" || /^[a-f0-9]{40,64}$/.test(arg));
+  if (verb === "ls-tree") return rest.length >= 2 && rest.every(arg => ["-r", "-t", "-z", "--full-tree", "--name-only", "HEAD"].includes(arg) || /^[a-f0-9]{40,64}$/.test(arg) || safePath(arg));
   return false;
 }
 
@@ -159,7 +161,7 @@ export function installedDependencyDigest(root) {
 }
 
 export function testInputDigest(root, inputPath, env = process.env, {onHash = null} = {}) {
-  const match = /^@(probe|list|tree|tool|toolpath|external|git)\/(.*)$/.exec(inputPath);
+  const match = /^@(probe|list|tree|tool|toolpath|external|external-list|external-tree|git)\/(.*)$/.exec(inputPath);
   const kind = match?.[1] || "", rest = match?.[2] ?? inputPath;
   if (!kind && rest === "node_modules/.package-lock.json") return installedDependencyDigest(root);
   try {
@@ -170,12 +172,13 @@ export function testInputDigest(root, inputPath, env = process.env, {onHash = nu
       // size and mtime must invalidate the result too.
       return hash(JSON.stringify(resolved && stat(resolved).isFile() ? {resolved, sha256: fileHash(resolved, onHash)} : {absent: true}));
     }
-    const absolute = kind === "external" ? decode(rest) : path.resolve(root, rest);
-    if (kind === "external" && (typeof absolute !== "string" || !path.isAbsolute(absolute))) throw Error("invalid external input");
-    if (kind !== "external" && (path.relative(root, absolute).startsWith(`..${path.sep}`) || path.relative(root, absolute) === "..")) throw Error("input escapes root");
+    const external = kind.startsWith("external");
+    const absolute = external ? decode(rest) : path.resolve(root, rest);
+    if (external && (typeof absolute !== "string" || !path.isAbsolute(absolute))) throw Error("invalid external input");
+    if (!external && (path.relative(root, absolute).startsWith(`..${path.sep}`) || path.relative(root, absolute) === "..")) throw Error("input escapes root");
     const info = stat(absolute);
-    if (kind === "list") return hash(list(absolute, {withFileTypes: true}).map(entry => `${entry.name}\0${entry.isDirectory() ? "dir" : entry.isFile() ? "file" : "other"}`).sort().join("\n"));
-    if (kind === "tree" && info.isDirectory()) {
+    if (kind === "list" || kind === "external-list") return hash(list(absolute, {withFileTypes: true}).map(entry => `${entry.name}\0${entry.isDirectory() ? "dir" : entry.isFile() ? "file" : "other"}`).sort().join("\n"));
+    if ((kind === "tree" || kind === "external-tree") && info.isDirectory()) {
       const visit = directory => list(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name)).map(entry => {
         const file = path.join(directory, entry.name);
         if (entry.isSymbolicLink()) throw Error("untraced tree symlink");

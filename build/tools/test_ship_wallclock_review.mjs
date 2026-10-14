@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {writeShipWallclockReview} from "./lib/ship_wallclock_review.mjs";
-import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords} from "./affected_tests.mjs";
+import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords, retryableTraceInputRace} from "./affected_tests.mjs";
 
 const durations = new Map([["build/tools/test_fast.mjs", 100], ["build/tools/test_slow.mjs", 900], ["build/tools/test_changed.mjs", 50]]);
 const tests = ["build/tools/test_fast.mjs", "build/tools/test_slow.mjs", "build/tools/test_changed.mjs"];
@@ -16,6 +16,17 @@ assert.equal(poolLanePlan(process.cwd(), tests, 3, {durations, changedTests})[0]
 const records = [{test: "build/tools/test_prior.mjs", cacheScope: "traced", traceSetSha256: "trace-a", sourceEngineTreeHash: "old", identitySha256: "old", status: "passed"},
   ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_other.mjs", cacheScope: "candidate", sourceEngineTreeHash: "new", identitySha256: String(index), status: "passed"}))];
 assert.ok(retainCanonicalTestRecords(records).includes(records[0]), "a reusable PASS survives the recent-record cap");
+const rollbackPasses = [
+  {test: "build/tools/test_rollback.mjs", cacheScope: "traced", sourceEngineTreeHash: "tree-a", identitySha256: "identity-a", status: "passed"},
+  {test: "build/tools/test_rollback.mjs", cacheScope: "traced", sourceEngineTreeHash: "tree-b", identitySha256: "identity-b", status: "passed"},
+  ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_noise.mjs", cacheScope: "candidate", sourceEngineTreeHash: `tree-${index}`, identitySha256: `noise-${index}`, status: "passed"})),
+];
+const retainedRollback = retainCanonicalTestRecords(rollbackPasses);
+assert.ok(retainedRollback.includes(rollbackPasses[0]) && retainedRollback.includes(rollbackPasses[1]),
+  "both proven input closures survive a busy ship so reverting an input can reuse its earlier PASS");
+assert.equal(retryableTraceInputRace({complete: false, reasons: ["input-changed-during-test", "input-changed-during-test:build/runtime/data.json"]}), true);
+assert.equal(retryableTraceInputRace({complete: false, reasons: ["input-changed-during-test", "trace-missing-child"]}), false,
+  "a missing child cannot be treated as a transient input race");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "ship-wallclock-"));
 try {

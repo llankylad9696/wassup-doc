@@ -15,6 +15,12 @@ export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 // Moved here from affected_tests.mjs so the runner and the tracer share one definition.
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
 export const traceImportFlag = () => `--import=${import.meta.url}`;
+export function equivalentToolEnvironment(candidate, parent = process.env) {
+  if (!candidate) return true;
+  const omitted = /^(?:TQP_TEST_TRACE_|TQP_QUIET$|NODE_OPTIONS$|NODE_NO_WARNINGS$|CI$|PRODUCTION_AGENT$)/i;
+  const comparable = env => Object.fromEntries(Object.entries(env).filter(([key]) => !omitted.test(key)).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify(comparable(candidate)) === JSON.stringify(comparable(parent));
+}
 
 if (process.env[TRACE_ROOT_ENV] && process.env[TRACE_DIR_ENV] && !globalThis.__tqpTestInputTrace) install(path.resolve(process.env[TRACE_ROOT_ENV]), path.resolve(process.env[TRACE_DIR_ENV]));
 
@@ -41,7 +47,7 @@ function install(root, dir) {
   };
   const observed = new Map();
   const seenPathOnly = new Set();
-  const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
+  const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), workerThreads: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
   function classify(value) {
     const raw = toPath(value);
@@ -59,9 +65,9 @@ function install(root, dir) {
     try {
       original.mkdirSync(dir, {recursive: true});
       const sorted = set => [...set].sort();
-      const body = JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
+      const body = JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, threadId: workerThreads.threadId, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
         lists: sorted(state.lists), trees: sorted(state.trees), tools: [...state.tools.values()].sort((a, b) => a.name.localeCompare(b.name)),
-        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands), generatedDirs: sorted(generatedKeys)});
+        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), workerThreads: sorted(state.workerThreads), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands), generatedDirs: sorted(generatedKeys)});
       for (const destination of [dir, ...parentDirs]) { original.mkdirSync(destination, {recursive: true}); original.writeFileSync(path.join(destination, traceName), body); }
     } catch {}
   }
@@ -94,9 +100,9 @@ function install(root, dir) {
     const found = classify(value);
     if (found.kind === "ignore") return;
     if (found.kind === "outside") {
-      // Files/probes outside the checkout are content inputs too. Directory
-      // enumeration needs its own declared closure; do not silently omit it.
-      if ((kind === "read" || kind === "probe") && !pathsOnly) observe(`@external/${encodeTraceInput(found.absolute)}`);
+      // Bind outside reads and directory enumerations to their actual bytes.
+      // A changed system tool or fixed external fixture must invalidate reuse.
+      if (!pathsOnly) observe(`@${kind === "list" ? "external-list" : kind === "tree" ? "external-tree" : "external"}/${encodeTraceInput(found.absolute)}`);
       else state.outside.add(found.absolute);
     } else if (found.rel === "node_modules" || found.rel.startsWith("node_modules/")) return;
     else if (found.rel === ".git" || found.rel.startsWith(".git/")) state.reasons.add("git-metadata-read");
@@ -189,8 +195,8 @@ function install(root, dir) {
     if (/\b(?:textfile|fontfile|filename|file|movie|amovie|subtitles|ass|lut3d|lut)=/.test(value) && refs.length === 0) state.reasons.add("tool-unresolved-filter-reference");
   }
   function mediaInputs(name, args, cwd) {
-    const valueFlags = new Set(["-i", "-f", "-v", "-loglevel", "-of", "-print_format", "-show_entries", "-select_streams", "-map", "-c", "-c:v", "-c:a", "-codec", "-codec:v", "-codec:a", "-pix_fmt", "-s", "-r", "-ss", "-t", "-to", "-frames:v", "-frames:a", "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter_script:v", "-filter_script:a", "-metadata", "-safe", "-protocol_whitelist", "-out_time_ms", "-loop", "-stream_loop", "-threads", "-preset", "-crf", "-b:v", "-b:a", "-ac", "-ar", "-movflags", "-profile:v", "-level", "-q:v", "-q:a"]);
-    const switches = new Set(["-hide_banner", "-nostdin", "-y", "-n", "-show_format", "-show_streams", "-show_packets", "-show_frames", "-show_error", "-show_chapters", "-count_frames", "-count_packets", "-vn", "-an", "-sn", "-dn", "-shortest", "-copyts"]);
+    const valueFlags = new Set(["-i", "-f", "-v", "-loglevel", "-of", "-print_format", "-show_entries", "-select_streams", "-map", "-c", "-c:v", "-c:a", "-codec", "-codec:v", "-codec:a", "-pix_fmt", "-s", "-r", "-ss", "-t", "-to", "-frames:v", "-frames:a", "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter_script:v", "-filter_script:a", "-metadata", "-safe", "-protocol_whitelist", "-out_time_ms", "-loop", "-stream_loop", "-threads", "-preset", "-crf", "-b:v", "-b:a", "-ac", "-ar", "-movflags", "-profile:v", "-level", "-q:v", "-q:a", "-framerate", "-sample_fmt", "-channel_layout", "-filter_threads", "-filter_complex_threads"]);
+    const switches = new Set(["-hide_banner", "-nostdin", "-y", "-n", "-show_format", "-show_streams", "-show_packets", "-show_frames", "-show_error", "-show_chapters", "-count_frames", "-count_packets", "-vn", "-an", "-sn", "-dn", "-shortest", "-copyts", "-accurate_seek", "-bitexact"]);
     let format = "", inputs = 0;
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
@@ -271,9 +277,13 @@ function install(root, dir) {
     else { const stat = original.statSync(tool.resolved); state.tools.set(`${tool.via}:${name}:${tool.resolved}`, {name: tool.via === "path" ? String(command) : name, via: tool.via, resolved: tool.resolved, size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs)}); }
     const versionOnly = ["git", "ffmpeg", "ffprobe", "python", "python3", "py"].includes(name) && args.length === 1 && ["--version", "-version"].includes(args[0]);
     const cwdClass = classify(cwd);
-    const gitQuery = name === "git" && cwdClass.kind === "root" && isTraceableGitQuery(args) && !opts.input && !opts.env
+    // A copied child environment is common in tests. It is equivalent for Git
+    // only when every Git-visible value is unchanged; trace/runner bookkeeping
+    // is the sole exception and cannot change a read-only Git query.
+    const sameGitEnvironment = equivalentToolEnvironment(opts.env);
+    const gitQuery = name === "git" && cwdClass.kind === "root" && isTraceableGitQuery(args) && !opts.input && sameGitEnvironment
       ? {cwd: cwdClass.rel || ".", args} : null;
-    const media = ["ffmpeg", "ffprobe"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env;
+    const media = ["ffmpeg", "ffprobe"].includes(name) && cwdClass.kind === "root" && !opts.input && sameGitEnvironment;
     const python = ["python", "python3", "py"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env &&
       args.length > 0 && typeof args[0] === "string" && !args[0].startsWith("-") && /\.py$/i.test(args[0]);
     const chrome = name === "chrome-headless-shell" && cwdClass.kind === "root" && !opts.input && !opts.env;
@@ -326,7 +336,7 @@ function install(root, dir) {
   }
   { const fn = childProcess.fork; childProcess.fork = copyProps(function tracedFork(modulePath, maybeArgs, maybeOptions) { const [args, options] = split(maybeArgs, maybeOptions); const {opts, node} = prepare(modulePath, args, options, {fork: true}); return track(fn.call(this, modulePath, args, opts), node); }, fn); }
   for (const name of ["exec", "execSync"]) wrap(childProcess, name, () => state.reasons.add("shell-exec"));
-  { const Worker = workerThreads.Worker; workerThreads.Worker = class TracedWorker extends Worker { constructor(...args) { state.reasons.add("worker-thread"); super(...args); } }; }
+  { const Worker = workerThreads.Worker; workerThreads.Worker = class TracedWorker extends Worker { constructor(...args) { super(...args); if (pathsOnly) state.reasons.add("worker-thread"); else if (Number.isInteger(this.threadId) && this.threadId > 0) state.workerThreads.add(this.threadId); else state.reasons.add("worker-thread-unidentified"); } }; }
   nodeModule.syncBuiltinESMExports();
   process.on("exit", () => { flushed = true; flush(); });
 }

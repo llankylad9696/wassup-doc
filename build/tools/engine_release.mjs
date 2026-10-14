@@ -833,6 +833,8 @@ export function qualificationCandidateStatus(root, expectedBytes = null, generat
 }
 
 function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date(), timingRoot = root, timingEpisode = null,targetRoot=null,engineRoot=root} = {}) {
+  let substepStarted = performance.now();
+  const shipSubstep = step => { const endedAt = new Date().toISOString(), actualMs = Math.round(performance.now() - substepStarted); substepStarted = performance.now(); console.error(`SHIP_SUBSTEP ${JSON.stringify({tool: "engine:release", step, endedAt, actualMs})}`); };
   const qualificationProjectionBytes = qualificationCandidateStatus(root);
   const head = git(root, ["rev-parse", "HEAD"]).stdout;
   const branch = git(root, ["branch", "--show-current"]).stdout;
@@ -851,6 +853,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const policy = readJson(root, "build/config/engine_release_policy.json");
   if (policy.schemaVersion !== 1 || !Array.isArray(policy.stressPaths) || !Array.isArray(policy.protectedAllTestPaths) || !policy.comparisonBaseRef || !policy.suites?.critical || !policy.suites?.all || !policy.suites?.stress) throw new Error("engine release policy is malformed");
   appendReleaseLedger(root, {step: "release:start", sourceCommit: head, branch, engineTreeHash: tree.hash});
+  shipSubstep("source-and-qualification");
 
   if (fs.existsSync(releaseFile)) {
     const evidence = validateReusableRelease(root, releaseFile, tree.hash);
@@ -861,6 +864,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
 
   const previous = findPreviousRelease(root, head, policy);
   const comparison = findComparisonBase(root, head, previous, policy);
+  shipSubstep("comparison-release");
   const changedPaths = previous
     ? changedEnginePaths(root, previous.tag, head)
     : engineTreeEntries(root, head).map(entry => entry.path);
@@ -871,6 +875,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const affected = selectAffectedTests(root, changedPaths);
   const hotfixAdmission = assessHotfixAdmission(root, {head, previousRelease: previous, changedPaths, affected});
   const seededBaselineResults = previous?.evidence ? seedCanonicalTestCache(root, previous.evidence) : 0;
+  shipSubstep("select-and-seed-affected-tests");
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
   const affectedIdentity=releaseSuiteReuseIdentity({source:{commit:head,tree:tree.hash},qualificationProjection:qualificationBinding.projectionDigest,
@@ -899,6 +904,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
   appendReleaseLedger(root, {step: "validation:affected-classification", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test),reuseIdentitySha256:affectedIdentity.identitySha256});
   qualificationCandidateStatus(root, qualificationProjectionBytes);
+  shipSubstep("affected-tests-and-classification");
 
   const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
   if (hotfixAdmission.eligible) appendReleaseLedger(root, {step: "validation:hotfix-admission", status: "admitted", ...hotfixAdmission});
@@ -911,6 +917,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
   }
   qualificationCandidateStatus(root, qualificationProjectionBytes);
+  shipSubstep("protected-release-suites");
 
   const suiteFailures = [];
   for (const suite of suites.filter(row => row.status === "failed")) {
@@ -957,6 +964,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     // A PASS whose inputs drifted after it ran (stress rounds write build/runtime, which directory-scanning tests list)
     // is re-executed alone; failing the whole release here cost ship 77 its 23-minute run.
     const staleTests = staleCanonicalTests(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
+    shipSubstep("stale-evidence-scan");
     if (staleTests.length) {
       console.log(`RELEASE_EVIDENCE_REFRESH ${staleTests.length} ${staleTests.join(" ")}`);
       const refreshed = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "evidence-refresh", () => runAffectedTests(root, staleTests, {run: runTest, continueOnFailure: true, stdio: "pipe"}));
@@ -964,6 +972,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
       if (refreshFailures.length) throw new Error(`release evidence refresh failed: ${refreshFailures.map(row => row.test).join(", ")}`);
     }
     const canonicalEvidence = canonicalTestEvidence(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
+    shipSubstep("canonical-test-evidence");
     const inputByPath = new Map([...canonicalEvidence.inputs, ...canonicalEvidence.externalInputs].map(row => [row.path, row]));
     const failedRows = [];
     for (const [test, failed] of targetedFailureByTest) {
@@ -1056,6 +1065,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   if (git(root, ["rev-parse", "HEAD"]).stdout !== head) throw new Error("engine:release baseline changed during validation; release evidence was not written");
   qualificationCandidateStatus(root, qualificationProjectionBytes, generatedRepairOrders);
   writeJsonAtomic(releaseFile, evidence);
+  shipSubstep("validate-and-write-release-evidence");
   releaseReport.status = "passed";
   releaseReport.releaseFile = path.relative(root, releaseFile).replaceAll("\\", "/");
   releaseReport.suiteResultsHash = evidence.suiteResultsHash;
