@@ -3888,3 +3888,20 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - NEXT: when P05 ends -> P06 (gap fill), then P07-P09 (Opus creative via bridge: opus bridge-author agents), P10-P13.
   Ship 126 (W579+W580+check-in fix) at a stage boundary. Remaining follow-ups: typed stage-cancel (drain cannot stop a
   stage owner); ~40 other untraceable tests (tool-cwd-in-root:git); P04 declared non-reusable (replays 9 min each rebind).
+
+## UPDATE 322 (2026-10-15 01:30 SAST) - P05 BLOCKED by one oversize image (W581 fix); W579 reverted; ship 127 starting; quota 91%
+- P05 run (23:56-00:36) ended BLOCKED non-retryable: one candidate >100 MB (Wikimedia panorama) threw
+  PROVIDER_CONTENT_TOO_LARGE, not a P05 per-pair code, so the whole stage failed (SCHEMA_MISMATCH) and the autopilot holds
+  (RETRY_CLASSIFICATION_HELD). FIX 0c5a15f W581: unusable candidate bytes close only that pair. 186 Haiku judgements
+  are cached (checks_cache/judgements) and are reused by the next run.
+- SHIP 126 FAILED in preship 01:25 (nothing released): W579 tracer journal breaks tests that run under the outer preship
+  tracer (journal reads/deletes become changed @external inputs; parent-dir journals add trace bodies). REVERTED 6005aa3.
+  Redo W579 later: materializeTraceJournals must use untraced fs captured before install(); parent-dir journals must not
+  change fixture trace counts; validate by running test_canonical_test_reuse / test_affected_tests_pool /
+  test_preship_single_pool UNDER `npm run test:affected`, not standalone.
+- NOW: ship 127 = W580 (download Retry-After cap) + W581 + check-in CPU baseline:
+  `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship127_runner.out 2>&1` (started ~01:31).
+  After adoption the autopilot restarts; P05 resumes (its 30-min wall budget may already be spent -> it hands unmet
+  requirements to P06 gap fill). Answer bridge requests with the UPDATE 321 loop.
+- QUOTA 01:27: 5-hour 91% (resets 03:20 SAST), weekly 13%. Director pauses agent work until the 03:22 wake task fires;
+  pending bridge requests time out to a typed retryable deferral meanwhile.
