@@ -113,10 +113,20 @@ export function validateProtectedWireRequest({contract,variant,url,requestOption
   return{ok:errors.length===0,errors,wireQuery:matches.length===1?matches[0][1]:null,endpointOrigin:parsed.origin,endpointPath:parsed.pathname,queryParameter:parameter};
 }
 
+// One field list for the validator AND the model response schema (EP001 2026-10-14: the P05 schema omitted schemaVersion, so every
+// structured-context relevance answer failed "assessment fields are invalid" and P05 could never complete a pair).
+export const PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION="PProtectedContextAssessmentV1";
+export const PROTECTED_CONTEXT_ASSESSMENT_FIELDS=Object.freeze(["schemaVersion","candidateHash","requirementHash","protectedContextHash","entities","places","eras","exclusions"]);
+/** The response schema the model is asked to fill; built from the same field list the validator enforces. */
+export function protectedContextAssessmentSchema({candidateHash,requirementHash,protectedContext}={}){
+  const row={type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}};
+  const list={type:"array",maxItems:64,items:row};
+  return {type:"object",additionalProperties:false,required:[...PROTECTED_CONTEXT_ASSESSMENT_FIELDS],properties:{schemaVersion:{type:"string",const:PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION},candidateHash:{type:"string",const:candidateHash},requirementHash:{type:"string",const:requirementHash},protectedContextHash:{type:"string",const:digest(protectedContext)},entities:list,places:list,eras:list,exclusions:list}};
+}
 export function validateProtectedContextAssessment({assessment,candidateHash,requirementHash,protectedContext}={}){
-  const errors=[],fields=["schemaVersion","candidateHash","requirementHash","protectedContextHash","entities","places","eras","exclusions"],keys=["entities","places","eras","exclusions"];
+  const errors=[],fields=PROTECTED_CONTEXT_ASSESSMENT_FIELDS,keys=["entities","places","eras","exclusions"];
   if(!assessment||typeof assessment!=="object"||Array.isArray(assessment)||Object.keys(assessment).sort().join("|")!==[...fields].sort().join("|"))return{ok:false,errors:["assessment fields are invalid"],satisfied:false};
-  if(assessment.schemaVersion!=="PProtectedContextAssessmentV1")errors.push("assessment schemaVersion is invalid");
+  if(assessment.schemaVersion!==PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION)errors.push("assessment schemaVersion is invalid");
   for(const key of ["candidateHash","requirementHash","protectedContextHash"])if(typeof assessment[key]!=="string"||!HASH.test(assessment[key]))errors.push(`${key} is not a SHA-256 digest`);
   if(typeof candidateHash!=="string"||!HASH.test(candidateHash)||assessment.candidateHash!==candidateHash)errors.push("expected candidateHash is invalid or does not match");
   if(typeof requirementHash!=="string"||!HASH.test(requirementHash)||assessment.requirementHash!==requirementHash)errors.push("expected requirementHash is invalid or does not match");
