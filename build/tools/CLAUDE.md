@@ -2,7 +2,7 @@
 
 ## Gate tiers
 
-Every file here is tracked in `lib/gate_integrity.mjs`, in one of two tiers:
+Every file here is tracked in `lib/gate_file_tiers.mjs` (enforced by `lib/gate_integrity.mjs`), in one of two tiers:
 
 - **HARDCODED** — content is pinned to a user-approved baseline. Editing one makes every gated command
   hard-exit until the user reapproves. That is intended. Never try to clear it.
@@ -54,7 +54,7 @@ gate file drifted, it records that the release is already covered and does not c
 Lanes can run impacted tests with `npm run test:affected -- --base <ref>`; path-to-test overrides
 live in `build/config/affected_tests.json`, with local import traversal supplying the dependency map.
 
-New file here? Register it in `lib/gate_integrity.mjs` in the correct tier, or
+New file here? Register it in `lib/gate_file_tiers.mjs` in the correct tier, or
 `test_architecture_regressions.mjs` will fail. Judges and orchestrators (`audit_*`, `verify_*`,
 `validate_*`, `stage_*`, `reset_episode`, `run_episode`, `final_acceptance`) must be HARDCODED — the test
 asserts this.

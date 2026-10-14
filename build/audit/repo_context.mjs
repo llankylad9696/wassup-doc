@@ -88,7 +88,7 @@ function exportedSymbols(source) {
 }
 
 function gateTiers(root) {
-  const src = readSafe(path.join(root, TOOLS_REL, "lib", "gate_integrity.mjs"));
+  const src = readSafe(path.join(root, TOOLS_REL, "lib", "gate_file_tiers.mjs"));
   const grab = (name) => {
     const i = src.indexOf(name);
     if (i < 0) return new Set();

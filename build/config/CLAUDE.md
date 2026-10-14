@@ -3,7 +3,8 @@
 Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data
 belongs in **HARDCODED** and requires user reapproval in a real terminal. **AUTO** is limited to
 explicitly named observational snapshots or adoption catalogs with a tested updater; their updates
-must remain append-only or independently validated. Unregistered config is a gate defect.
+must remain append-only or independently validated. Unregistered config is a gate defect. The tier lists
+themselves live in `lib/gate_file_tiers.mjs`, which `lib/gate_integrity.mjs` loads on first use (W574).
 
 ## Why this directory is dangerous
 
@@ -20,7 +21,7 @@ entry here is part of the change, not a follow-up.** Gate CODE without gate DATA
 
 Provider contract snapshots, provider documentation snapshots, registered domain strategies, and
 user-adopted catalogs are mutable only through their registered updater/adoption routes. Their exact
-AUTO-tier paths are listed in `lib/gate_integrity.mjs`; no other config may be left unclassified.
+AUTO-tier paths are listed in `lib/gate_file_tiers.mjs`; no other config may be left unclassified.
 
 ## Rules
 

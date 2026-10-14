@@ -411,7 +411,7 @@
       "statement":"build/config/perf_invariants.json locks deterministic work ceilings in the HARDCODED integrity tier.",
       "source":"build/config/perf_invariants.json: \"schemaVersion\": \"PerfInvariantsV1\",",
       "enforcement":[
-        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"build/config/perf_invariants.json"},
+        {"kind":"gate","file":"build/tools/lib/gate_file_tiers.mjs","symbol":"build/config/perf_invariants.json"},
         {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage","assertion":"assert.equal(tiers, 1, `${file} must appear in exactly one gate-integrity tier`);"},
         {"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"PerfInvariantsV1","assertion":"assert.equal(policy.schemaVersion,\"PerfInvariantsV1\");"}
       ],"status":"enforced","configTier":"HARDCODED"
@@ -1691,7 +1691,7 @@
       "enforcement": [
         {
           "kind": "gate",
-          "file": "build/tools/lib/gate_integrity.mjs",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
           "symbol": "build/config/duration_budgets.json"
         },
         {
@@ -2357,7 +2357,7 @@
       "enforcement": [
         {
           "kind": "gate",
-          "file": "build/tools/lib/gate_integrity.mjs",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
           "symbol": "build/config/p04_demand.json"
         },
         {
@@ -2380,7 +2380,7 @@
       "statement": "W557 demand thresholds are protected P05 policy: check options best-first in bounded waves, stop met requirements, and hand typed gaps off at the wall budget.",
       "source": "build/config/p05_demand.json: \"schemaVersion\": \"P05DemandV1\",",
       "enforcement": [
-        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"build/config/p05_demand.json"},
+        {"kind":"gate","file":"build/tools/lib/gate_file_tiers.mjs","symbol":"build/config/p05_demand.json"},
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"loadP05DemandConfig"},
         {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"P05 demand tests passed","assertion":"assert.equal(gap.gaps[0].code,\"P05_REQUIREMENT_GAP\");"}
       ],
@@ -3330,7 +3330,7 @@
       "enforcement": [
         {
           "kind": "gate",
-          "file": "build/tools/lib/gate_integrity.mjs",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
           "symbol": "build/config/delivery_profiles.json"
         },
         {
@@ -5371,6 +5371,25 @@
           "file": "build/tools/test_p03_visual_plan_identity.mjs",
           "symbol": "previousBeat",
           "assertion": "assert.equal(second.calls.length, 1, \"only the uncached beat is asked again\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "gate-tier-lists-load-lazily",
+      "statement": "The gate-file tier lists live in build/tools/lib/gate_file_tiers.mjs (HARDCODED, listed in its own tier) and gate_integrity.mjs loads them on first use, so importing a gated tool does not put the lists in a test input closure and registering a new file reruns only the tests that read a tier.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: gate tier lists load lazily from their own module (W574)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "lazyGateList"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_gate_tiers_lazy.mjs",
+          "symbol": "importOnly",
+          "assertion": "assert.equal(importOnly.loaded, false, \"importing gate_integrity.mjs must not load the tier lists\")"
         }
       ],
       "status": "enforced"
