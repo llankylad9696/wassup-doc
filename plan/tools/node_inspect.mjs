@@ -4,6 +4,7 @@
 //   node plan/tools/node_inspect.mjs <pid> timers           every pending timer: delay, remaining ms, source location of its callback
 //   node plan/tools/node_inspect.mjs <pid> report <file>    process.report (libuv handles, JS + native stacks)
 //   node plan/tools/node_inspect.mjs <pid> fetch <url>      can this process reach the network through its own dispatcher?
+//   node plan/tools/node_inspect.mjs <pid> profile [sec]    sample the live CPU for sec seconds (default 15); top functions self + inclusive
 // Uses process._debugProcess (Windows-safe) and the inspector on 127.0.0.1:9229. Nothing in the target is modified.
 const [pidArg, mode = "timers", arg = ""] = process.argv.slice(2);
 const pid = Number(pidArg);
@@ -46,6 +47,24 @@ else if (mode === "timers") {
     console.log(`${ms}ms remaining=${Math.round(start + ms - now)}ms ${location}`);
   }
   await send("Debugger.disable");
+} else if (mode === "profile") {
+  // Sampling profiler only (W576): the target keeps running; nothing is paused or modified.
+  const seconds = Math.min(120, Math.max(1, Number(arg) || 15));
+  await send("Profiler.enable"); await send("Profiler.setSamplingInterval", {interval: 1000}); await send("Profiler.start");
+  await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+  const profile = (await send("Profiler.stop")).result.profile;
+  await send("Profiler.disable");
+  const nodes = new Map(profile.nodes.map(node => [node.id, node])), parent = new Map();
+  for (const node of profile.nodes) for (const child of node.children || []) parent.set(child, node.id);
+  const label = id => { const f = nodes.get(id).callFrame; return `${f.functionName || "(anonymous)"} @${String(f.url || "").split("/").pop()}:${f.lineNumber + 1}`; };
+  const self = new Map(), inclusive = new Map(), total = profile.samples.length || 1;
+  for (const id of profile.samples) {
+    self.set(label(id), (self.get(label(id)) || 0) + 1);
+    const seen = new Set();
+    for (let current = id; current != null; current = parent.get(current)) { const key = label(current); if (!seen.has(key)) { seen.add(key); inclusive.set(key, (inclusive.get(key) || 0) + 1); } }
+  }
+  const top = map => [...map].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => `  ${(count / total * 100).toFixed(1)}% ${key}`).join("\n");
+  console.log(`samples=${profile.samples.length} seconds=${seconds}\nSELF\n${top(self)}\nINCLUSIVE\n${top(inclusive)}`);
 } else { console.error(`unknown mode ${mode}`); process.exitCode = 64; }
 ws.close();
 process.exit(process.exitCode || 0);

@@ -207,9 +207,25 @@ export function wireRequestKey(query) {
     filters: resolved.filters, mediaType: resolved.mediaType, limit: resolved.limit, cursor: resolved.cursor ?? null})}`;
 }
 
+// W576: page identity is recomputed on every scheduler lookup (thousands per P04 run), and each admission re-read the adopted
+// qualification (about ten statSync calls). EP001 P04 2026-10-14 spent 22% of 446 s CPU there. The answer is deterministic for one
+// query (and cursor) within a run, so it is memoized per frontier for FRONTIER_IDENTITY_MEMO_MS of the frontier clock: a
+// qualification that changes or expires mid-run is still seen within that window. Errors are never memoized.
+const FRONTIER_IDENTITY_MEMO_MS = 60000;
+export function frontierMemo(frontier, name, query, key, compute) {
+  const tables = frontier.identityMemo || (frontier.identityMemo = new Map());
+  const table = tables.get(name) || tables.set(name, new WeakMap()).get(name);
+  const rows = table.get(query) || table.set(query, new Map()).get(query);
+  const now = Number(frontier.now()), hit = rows.get(key);
+  if (hit && now >= hit.at && now - hit.at < FRONTIER_IDENTITY_MEMO_MS) return hit.value;
+  const value = compute();
+  rows.set(key, {at: now, value});
+  return value;
+}
 function protectedAdmissionIdentity(frontier,query){
   if(!protectedTextQuery(query))return null;
-  return admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now()});
+  return frontierMemo(frontier, "protectedAdmission", query, "", () =>
+    admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now()}));
 }
 
 function pageIdentity(frontier, query, cursor, adapter) {
@@ -935,6 +951,10 @@ function normalizeCandidate(frontier, query, candidate) {
 }
 
 function pageVariantId(frontier, query, cursor, response = null) {
+  if (response?.queryVariant) return computePageVariantId(frontier, query, cursor, response);
+  return frontierMemo(frontier, "pageVariant", query, cursorKey(cursor), () => computePageVariantId(frontier, query, cursor));
+}
+function computePageVariantId(frontier, query, cursor, response = null) {
   const contractRoot = fs.existsSync(path.join(frontier.root, "build", "config", "provider_contracts.json")) ? frontier.root : undefined;
   const contract = loadProviderContract(contractRoot, query.providerId);
   const filters = Object.fromEntries((query.filters || []).map(row => [row.name, row.value]));
