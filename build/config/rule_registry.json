@@ -5357,6 +5357,25 @@
       "status": "enforced"
     },
     {
+      "id": "p03-visual-plan-deterministic-identity",
+      "statement": "A P03 beat's visual-plan request and cache identity carry only deterministic inputs (never another beat's model answer); beats are planned concurrently; cached v1 plans are adopted once without a model call.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P03 visual-plan identity carries only deterministic inputs; beats plan in parallel; v1 plans adopted once (W572)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p03_visual_plan.mjs",
+          "symbol": "previousBeatOf"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p03_visual_plan_identity.mjs",
+          "symbol": "previousBeat",
+          "assertion": "assert.equal(second.calls.length, 1, \"only the uncached beat is asked again\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-generic-fill",
       "statement": "GENERIC media (right kind of thing, place not verifiable, nothing contradicting) fills a beat rather than leaving no image, while the requirement keeps looking for an IDEAL or SUBSTITUTE option.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",

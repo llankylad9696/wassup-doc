@@ -11,8 +11,12 @@ import {parsePModelJson} from "./p_model_json.mjs";
 import {loadCoverageFeedback, sourceSpansHash} from "./coverage_feedback.mjs";
 
 export const VISUAL_PLAN_TASK = "p03-visual-plan";
-export const VISUAL_PLAN_VERSION = "visual-plan-v1";
-export const VISUAL_REPLAN_VERSION = "visual-replan-v1";
+// v2 (W572): the prompt and cache identity carry only deterministic inputs. v1 chained the previous beat's MODEL OUTPUT
+// (previousState), so one re-asked beat changed every later beat's identity in its chapter (EP001 2026-10-14: one
+// "modern day" -> "modern" wording change re-asked the rest of the chain) and forced each chapter to plan sequentially.
+export const VISUAL_PLAN_VERSION = "visual-plan-v2";
+export const VISUAL_REPLAN_VERSION = "visual-replan-v2";
+const LEGACY_VISUAL_PLAN_VERSION = "visual-plan-v1", LEGACY_VISUAL_REPLAN_VERSION = "visual-replan-v1";
 export const VISUAL_ROLES = Object.freeze(["evidence", "establishing", "location", "process", "person", "object", "archival", "document", "map", "data", "metaphor", "texture"]);
 const QUERY_KEYS = ["literal", "location", "action", "era", "generic"];
 const sha = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
@@ -49,24 +53,28 @@ export function validateVisualPlan(plan) {
   return {ok: errors.length === 0, errors};
 }
 
-const SYSTEM_TEXT = [
+const systemText = carry => [
   "You are the visual planner for a documentary. For each narrated shot, decide what the viewer should SEE, using the shot's own words, its neighbours and the beat's sourced claims.",
   "Return strict JSON {\"shots\":[{\"shotId\",\"visualRole\",\"idealShot\",\"subject\",\"place\",\"era\":{\"label\",\"fromYear\",\"toYear\"}|null,\"mustShow\":[],\"mustAvoid\":[],\"queries\":{\"literal\",\"location\",\"action\",\"era\",\"generic\"}}]} with exactly one row per supplied shotId.",
   `visualRole is one of: ${VISUAL_ROLES.join(", ")}. Use establishing/location when the narration names a place the viewer should see (a region, city, river, landscape) even if it is not the main subject.`,
-  "era is the period the shot SHOWS: a shot about a modern drought is modern even if the beat also mentions 1932. Carry subject, place and era forward from previousState and earlier shots unless the narration changes them.",
+  `era is the period the shot SHOWS: a shot about a modern drought is modern even if the beat also mentions 1932. ${carry}`,
   "mustAvoid lists concrete visual traps that would mislead the viewer for this shot (e.g. 'office workers' when the narration means dam construction crews; 'modern machinery' for a 1930s scene; 'a different dam').",
   "queries are short search phrases (2-6 words, no years in literal/location/action/generic; put the period only in era): literal = the specific subject; location = an establishing view of the place (e.g. 'Black Canyon aerial'); action = the activity shown; era = archival phrasing for the period (e.g. 'Hoover Dam construction 1933'); generic = a stock-footage phrase that would still fit if nothing specific exists (e.g. 'concrete pouring construction'). Use null when a kind does not apply.",
   "Never invent facts beyond the narration and claims. Numbers in narration are written as words.",
 ].join("\n");
+const SYSTEM_TEXT = systemText("Carry subject, place and era forward from previousBeat (the narration and sourced context just before this beat) and earlier shots unless the narration changes them.");
+// v1 text, kept byte-for-byte so the one-time legacy adoption below can recompute v1 cache identities.
+const LEGACY_SYSTEM_TEXT = systemText("Carry subject, place and era forward from previousState and earlier shots unless the narration changes them.");
 
 // W512: used only for shots whose chapter fell below the coverage threshold (CoverageFeedbackV1). Beats without weak shots keep
 // the base prompt byte-for-byte, so their cached plans stay valid.
-const REPLAN_SYSTEM_TEXT = [
-  SYSTEM_TEXT,
+const replanSystemText = base => [
+  base,
   "RE-PLAN MODE. Searches for some shots found no usable footage. The payload lists them under replan: each has the plan that failed (tried) and the material that WAS found for neighbouring shots (availableMaterial, with the treatments it supports).",
   "Return strict JSON {\"shots\":[...]} with exactly one row per replan shotId and NO other rows. The narration, subject and every fact stay exactly as they are; change only what the viewer sees.",
   "Broaden the visual storytelling, not the facts: prefer a related visual that available material can support (an establishing view of the place, the era's archival texture, the setting or process in general stock terms, a map or data treatment) and write queries that differ from the failed ones. Never imply anything the narration does not say.",
 ].join("\n");
+const REPLAN_SYSTEM_TEXT = replanSystemText(SYSTEM_TEXT), LEGACY_REPLAN_SYSTEM_TEXT = replanSystemText(LEGACY_SYSTEM_TEXT);
 const briefPlan = plan => plan ? {visualRole: plan.visualRole, idealShot: plan.idealShot, subject: plan.subject, place: plan.place, era: plan.era?.label || null, queries: plan.queries} : null;
 const availableMaterial = request => {
   const seen = new Set();
@@ -84,8 +92,13 @@ const contextSummary = context => ({
   claims: (context?.claims || []).map(row => String(row.text || "").slice(0, 300)),
 });
 
-/** Attach visualPlan to every requirement; one cached editorial call per beat, chapters in parallel. */
-export async function attachVisualPlans({context, requirements, alignment, client, concurrency = 4, cacheDir = null}) {
+/** v1 cache identity of a base plan (payload {purpose, beatContext, previousState, shots}); used only for the one-time v1 adoption. */
+export function legacyVisualPlanIdentity(payload, {model = null, provider = null} = {}) {
+  return sha({version: LEGACY_VISUAL_PLAN_VERSION, system: LEGACY_SYSTEM_TEXT, payload, model, provider});
+}
+
+/** Attach visualPlan to every requirement; one cached editorial call per beat, all beats in parallel (bounded). */
+export async function attachVisualPlans({context, requirements, alignment, client, concurrency = 16, cacheDir = null}) {
   if (!client || typeof client.call !== "function") return {requirements, planned: 0, failedBeats: []};
   const words = new Map((alignment?.words || []).map(word => [word.wordId, word]));
   const bySpan = new Map();
@@ -110,67 +123,103 @@ export async function attachVisualPlans({context, requirements, alignment, clien
     const request = requests.get(row.opportunityId);
     if (request) requestBySpan.set(`${row.beatId}\0${(row.sourceSpan?.wordIds || []).join(",")}`, request);
   }
-  let replanned = 0;
-  const replanBeat = async (beat, previousState, finalPlans, weak) => {
-    const payload = {
-      purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context), previousState,
-      shots: beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration, currentPlan: briefPlan(finalPlans[index])})),
-      replan: weak.map(({index, request}) => ({shotId: `s${index + 1}`, tried: briefPlan(finalPlans[index]), availableMaterial: availableMaterial(request)})),
-    };
-    const identity = sha({version: VISUAL_REPLAN_VERSION, system: REPLAN_SYSTEM_TEXT, payload, model: spec?.model || null, provider: spec?.provider || null});
+  let replanned = 0, cached = 0, adoptedLegacy = 0, modelCalls = 0;
+  const route = {model: spec?.model || null, provider: spec?.provider || null};
+  const readRows = file => { try { const rows = JSON.parse(fs.readFileSync(file, "utf8")).shots; return Array.isArray(rows) ? rows : null; } catch { return null; } };
+  const writeRows = (file, body) => { const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, JSON.stringify(body)); fs.renameSync(temp, file); };
+  const rowsOf = result => { const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK}); return Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null; };
+  const baseShots = beat => beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration}));
+  const beatFrame = beat => ({purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context)});
+  const replanBody = (beat, finalPlans, weak) => ({
+    shots: beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration, currentPlan: briefPlan(finalPlans[index])})),
+    replan: weak.map(({index, request}) => ({shotId: `s${index + 1}`, tried: briefPlan(finalPlans[index]), availableMaterial: availableMaterial(request)})),
+  });
+  const weakOf = beat => beat.spans.map((span, index) => ({index, request: requestBySpan.get(span.spanKey)})).filter(item => item.request);
+  const finalize = (beat, rows) => beat.spans.map((span, index) => finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`)));
+  const applyReplan = (beat, finalPlans, weak, replanRows, record) => {
+    for (const {index} of weak) {
+      const plan = finalizeVisualPlan((replanRows || []).find(row => row?.shotId === `s${index + 1}`));
+      if (plan) { if (record && (!finalPlans[index] || plan.planHash !== finalPlans[index].planHash)) replanned++; finalPlans[index] = plan; }
+      else if (record) failedBeats.push({beatId: beat.beatId, reason: `re-plan of shot s${index + 1} returned no valid plan; the original plan is kept`});
+    }
+  };
+  // previousBeat: the beat narrated just before this one, from deterministic inputs only (its purpose, last shot's narration and
+  // sourced context), so a beat's identity never depends on another beat's model answer and every beat can be planned at once.
+  const ordered = [...beats.values()];
+  const previousBeatOf = new Map(ordered.map((beat, index) => {
+    const prev = ordered[index - 1];
+    if (!prev) return [beat.beatId, null];
+    const {places, eras, entities} = contextSummary(prev.spans[0].first.context);
+    return [beat.beatId, {purpose: prev.spans[0].first.purpose ?? null, narration: prev.spans.at(-1).narration.slice(-400), places, eras, entities}];
+  }));
+  // One-time v1 -> v2 adoption (declared, counted, cache reads only - never a model call): v1 identities are recomputed by
+  // walking each chapter's v1 chain exactly as v1 did; every beat whose v1 plan is cached keeps that plan under its v2
+  // identity, so shipping v2 does not re-ask beats an earlier run already planned. The walk stops at the first v1 miss.
+  const legacy = new Map();
+  for (const chapter of chapters.values()) {
+    let state = null;
+    for (const beat of chapter) {
+      const payload = {...beatFrame(beat), previousState: state, shots: baseShots(beat)};
+      const base = readRows(path.join(dir, `${legacyVisualPlanIdentity(payload, route)}.json`));
+      if (!base) break;
+      const finalPlans = finalize(beat, base), weak = weakOf(beat);
+      let replan = null;
+      if (weak.length) {
+        const replanPayload = {...beatFrame(beat), previousState: state, ...replanBody(beat, finalPlans, weak)};
+        replan = readRows(path.join(dir, `replan-${sha({version: LEGACY_VISUAL_REPLAN_VERSION, system: LEGACY_REPLAN_SYSTEM_TEXT, payload: replanPayload, ...route})}.json`));
+        legacy.set(beat.beatId, {base, replan});
+        if (!replan) break;
+        applyReplan(beat, finalPlans, weak, replan, false);
+      } else legacy.set(beat.beatId, {base, replan});
+      finalPlans.forEach(plan => { if (plan) state = {subject: plan.subject, place: plan.place, era: plan.era?.label || null}; });
+    }
+  }
+  const replanBeat = async (beat, finalPlans, weak, legacyRows) => {
+    const payload = {...beatFrame(beat), previousBeat: previousBeatOf.get(beat.beatId), ...replanBody(beat, finalPlans, weak)};
+    const identity = sha({version: VISUAL_REPLAN_VERSION, system: REPLAN_SYSTEM_TEXT, payload, ...route});
     const file = path.join(dir, `replan-${identity}.json`);
-    try { return JSON.parse(fs.readFileSync(file, "utf8")).shots; } catch { /* not cached */ }
-    const result = await client.call(VISUAL_PLAN_TASK, {systemText: REPLAN_SYSTEM_TEXT, userText: JSON.stringify(payload), jsonMode: true, requestedOutputTokens: 4000});
-    const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK});
-    const rows = Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null;
-    if (rows) { const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, JSON.stringify({schemaVersion: "VisualReplanBeatCacheV1", identity, shots: rows})); fs.renameSync(temp, file); }
+    const hit = readRows(file);
+    if (hit) return hit;
+    if (legacyRows) { writeRows(file, {schemaVersion: "VisualReplanBeatCacheV1", identity, shots: legacyRows, adoptedFrom: LEGACY_VISUAL_REPLAN_VERSION}); return legacyRows; }
+    modelCalls++;
+    const rows = rowsOf(await client.call(VISUAL_PLAN_TASK, {systemText: REPLAN_SYSTEM_TEXT, userText: JSON.stringify(payload), jsonMode: true, requestedOutputTokens: 4000}));
+    if (rows) writeRows(file, {schemaVersion: "VisualReplanBeatCacheV1", identity, shots: rows});
     return rows;
   };
-  const planBeat = async (beat, previousState) => {
-    const shots = beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration}));
-    const payload = {purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context), previousState, shots};
-    const identity = sha({version: VISUAL_PLAN_VERSION, system: SYSTEM_TEXT, payload, model: spec?.model || null, provider: spec?.provider || null});
+  const planBeat = async beat => {
+    const payload = {...beatFrame(beat), previousBeat: previousBeatOf.get(beat.beatId), shots: baseShots(beat)};
+    const identity = sha({version: VISUAL_PLAN_VERSION, system: SYSTEM_TEXT, payload, ...route});
     const file = path.join(dir, `${identity}.json`);
-    let rows = null;
-    try { rows = JSON.parse(fs.readFileSync(file, "utf8")).shots; } catch { rows = null; }
-    if (!rows) {
+    let rows = readRows(file), adopted = false;
+    if (rows) cached++;
+    else if (legacy.get(beat.beatId)?.base) {
+      rows = legacy.get(beat.beatId).base; adopted = true; adoptedLegacy++;
+      writeRows(file, {schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows, adoptedFrom: LEGACY_VISUAL_PLAN_VERSION});
+    } else {
       try {
-        const result = await client.call(VISUAL_PLAN_TASK, {systemText: SYSTEM_TEXT, userText: JSON.stringify(payload), jsonMode: true, requestedOutputTokens: 6000});
-        const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK});
-        rows = Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null;
-        if (rows) { const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, JSON.stringify({schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows})); fs.renameSync(temp, file); }
-      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: String(error?.message || error).slice(0, 200), code: error?.code || null, nextEligibleAt: error?.nextEligibleAt || null}); return previousState; }
+        modelCalls++;
+        rows = rowsOf(await client.call(VISUAL_PLAN_TASK, {systemText: SYSTEM_TEXT, userText: JSON.stringify(payload), jsonMode: true, requestedOutputTokens: 6000}));
+        if (rows) writeRows(file, {schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows});
+      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: String(error?.message || error).slice(0, 200), code: error?.code || null, nextEligibleAt: error?.nextEligibleAt || null}); return; }
     }
-    const finalPlans = beat.spans.map((span, index) => finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`)));
-    const weak = beat.spans.map((span, index) => ({index, request: requestBySpan.get(span.spanKey)})).filter(item => item.request);
+    const finalPlans = finalize(beat, rows), weak = weakOf(beat);
     if (weak.length) {
-      try {
-        const replanRows = await replanBeat(beat, previousState, finalPlans, weak);
-        for (const {index} of weak) {
-          const plan = finalizeVisualPlan((replanRows || []).find(row => row?.shotId === `s${index + 1}`));
-          if (plan) { if (!finalPlans[index] || plan.planHash !== finalPlans[index].planHash) replanned++; finalPlans[index] = plan; }
-          else failedBeats.push({beatId: beat.beatId, reason: `re-plan of shot s${index + 1} returned no valid plan; the original plan is kept`});
-        }
-      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: `re-plan failed, original plans kept: ${String(error?.message || error).slice(0, 160)}`}); }
+      // A v1 re-plan answered the same tried plans only when the base plans are the adopted v1 ones.
+      try { applyReplan(beat, finalPlans, weak, await replanBeat(beat, finalPlans, weak, adopted ? legacy.get(beat.beatId).replan : null), true); }
+      catch (error) { failedBeats.push({beatId: beat.beatId, reason: `re-plan failed, original plans kept: ${String(error?.message || error).slice(0, 160)}`}); }
     }
-    let state = previousState;
-    beat.spans.forEach((span, index) => {
-      const plan = finalPlans[index];
-      if (!plan) return;
-      plans.set(span.spanKey, plan);
-      state = {subject: plan.subject, place: plan.place, era: plan.era?.label || null};
-    });
+    beat.spans.forEach((span, index) => { if (finalPlans[index]) plans.set(span.spanKey, finalPlans[index]); });
     if (!beat.spans.every(span => plans.has(span.spanKey))) failedBeats.push({beatId: beat.beatId, reason: "one or more shots returned no valid plan"});
-    return state;
   };
-  const queue = [...chapters.values()];
-  const worker = async () => { for (let chapter = queue.shift(); chapter; chapter = queue.shift()) { let state = null; for (const beat of chapter) state = await planBeat(beat, state); } };
+  const queue = [...ordered];
+  const worker = async () => { for (let beat = queue.shift(); beat; beat = queue.shift()) await planBeat(beat); };
   await Promise.all(Array.from({length: Math.max(1, Math.min(concurrency, queue.length))}, worker));
+  console.error(`P03_VISUAL_PLAN beats=${ordered.length} cached=${cached} adoptedLegacy=${adoptedLegacy} modelCalls=${modelCalls} failedBeats=${failedBeats.length}`);
   const planned = requirements.map(row => {
     const plan = plans.get(`${row.beatId}\0${(row.sourceSpan?.wordIds || []).join(",")}`);
     return plan ? {...row, visualPlan: plan} : row;
   });
-  return {requirements: planned, planned: planned.filter(row => row.visualPlan).length, failedBeats, replanned};
+  return {requirements: planned, planned: planned.filter(row => row.visualPlan).length, failedBeats, replanned, cached, adoptedLegacy, modelCalls};
 }
 
 // A beat that failed only because every editorial option is out of capacity (or unauthenticated) is not a planning failure:

@@ -241,7 +241,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE",...(context.stageId==="P05"?{nextEligibleAt:probe.nextEligibleAt||null}:{})});
   let visualAssessment=null;
   if(context.stageId==="P05"&&materialization?.status==="MATERIALIZED"&&["image","video"].includes(materialization.asset?.kind)){
-    try{const judge=()=>(context.services?.p05VisualJudge||services.p05VisualJudge)({candidate:technicalCandidate,requirement,file:materialization.file,mediaKind:materialization.asset.kind});visualAssessment=await (gate?gate(candidate,judge):judge());}
+    try{const judge=()=>(context.services?.p05VisualJudge||services.p05VisualJudge)({candidate:technicalCandidate,requirement,file:materialization.file,mediaKind:materialization.asset.kind});/* W573: never judge inside the materialization gate: the gate holds a download slot, and a P05 judgement waits for its whole requirement batch (coordinator), so four waiting judges held every slot and deadlocked P05 (EP001 2026-10-14). */visualAssessment=await judge();}
     catch(error){
       // W567: the Claude judge's availability errors (desktop session absent, quota, budget split) defer the pair; they must not
       // become an UNVIEWABLE verdict that rejects media nobody looked at.

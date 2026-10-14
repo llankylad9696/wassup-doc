@@ -9,7 +9,7 @@ import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL} from "./lib/p05_claude_judge.mjs";
 import {loadMomentPolicy,indexVideoScenes,selectMoments} from "./lib/p05_moment_index.mjs";
-import {acceptedState,selectP05Wave} from "./lib/p05_demand.mjs";
+import {acceptedState,selectP05Wave,createP05Limiter,createP05CandidateGate,createP05RelevanceCoordinator} from "./lib/p05_demand.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 
@@ -101,5 +101,22 @@ try{
   }else assert.fail(`pair did not complete: ${JSON.stringify(result).slice(0,400)}`);
   const reused=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
   assert.equal(haikuCalls,1,"a saved pair is never judged again");assert.equal(reused.reviewed.check.visualAssessment.grade,"GENERIC");
+  // W573 regression (EP001 2026-10-14 deadlock): two pairs of one requirement share a single download slot. The judge waits for
+  // the whole requirement batch, so it must run outside the materialization gate; inside it, pair A held the only slot while
+  // waiting for pair B, which could never materialize.
+  {
+    const config={downloadHostConcurrency:{default:1},modelRouteConcurrency:{"media-triage-visual":1,"p05-claude-judge":1},maxCandidatesPerJudgeCall:6};
+    const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"judge"}),gate=createP05CandidateGate();
+    const lockRequirement={...pairRequirement,opportunityId:"pair-shared-slot",visualPlan:{...pairRequirement.visualPlan,idealShot:"Turbine hall seen from the crane rail"}};
+    const pairs=["slot-a","slot-b"].map(candidateId=>({candidate:{...candidate,candidateId,providerItemId:candidateId},requirement:lockRequirement}));
+    let batchCalls=0;
+    const lockCache=createP05JudgementCache({root,episode:"EP901"}),batch=createP05ClaudeBatchJudge({context:{root,episode:"EP901",runId},cache:lockCache,estimate:()=>1000,transport:async input=>{batchCalls++;const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"powerhouse"}))}),requestId:"slot"};}});
+    const coordinator=createP05RelevanceCoordinator(pairs,{config,judge:items=>batch(items),dispatch:run=>routeLimit(null,run)});
+    const lockContext={...context,episode:"EP901",services:{...context.services,p05JudgementCache:lockCache,p05ClaudeVisualDispatch:args=>coordinator.judge(args),p05ClaudeRelease:pair=>coordinator.complete(pair),p05MaterializationGate:(c,run)=>gate(c,()=>hostLimit(c,run))}};
+    let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("P05 pairs deadlocked on the shared download slot")),20000);});
+    const done=await Promise.race([Promise.all(pairs.map(async pair=>{try{return await checkpointPair(lockContext,pair,null);}finally{coordinator.complete(pair);}})),deadline]).finally(()=>clearTimeout(timer));
+    assert.deepEqual(done.map(row=>row.status),["COMPLETE","COMPLETE"],"both pairs complete with one download slot");
+    assert.equal(batchCalls,1,"the requirement's pairs are judged together once both have materialized");
+  }
   console.log("P05 Claude judge tests passed");
 }finally{removeTempDirSafe(root);}
