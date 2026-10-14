@@ -21,7 +21,7 @@ export function writeRetentionReceipt({root = process.cwd(), episode, verificati
     const receipt = {
       schemaVersion: "PRetentionReceiptV1", episodeId: ep, runId,
       completionHash: sha256File(root, DELIVERY_FILES.complete), verificationHash: completion.deliveryVerification.sha256,
-      final: {path: completion.final.path, sha256: completion.final.sha256}, purgeReceiptHash: p13Purge.receiptHash, status: "PURGED",
+      final: {path: completion.final.path, sha256: completion.final.sha256}, purgeReceiptHash: p13Purge.receiptHash, status: p13Purge.status,
     };
     const errors = validateSchema(receipt, JSON.parse(fs.readFileSync(new URL("../schemas/PRetentionReceiptV1.schema.json", import.meta.url), "utf8")));
     if (errors.length) throw new Error(`PRetentionReceiptV1 is invalid: ${errors.join("; ")}`);

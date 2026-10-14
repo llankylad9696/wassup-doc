@@ -831,7 +831,7 @@
     },
     {
       "id": "no-local-media-library",
-      "statement": "HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. P04 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient run storage when a stage needs them. P13 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, chapter renders, and other intermediates while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
+      "statement": "HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. P04 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient run storage when a stage needs them. P13 retains episode candidates, previews, strips, selected/generated assets, audio stems, slices, chapter renders, and other intermediates after delivery. Only an episode-specific user-confirmed clear purges them, while retaining the delivered final video, metadata and final thumbnails. The stale-state sweeper purges episode media only after that confirmation. Never copy episode downloads into a durable library.",
       "source": "AGENTS.md: HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. P04 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient run storage when a stage needs them. P13 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, chapter renders, and other intermediates while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
       "enforcement": [
         {
@@ -848,7 +848,7 @@
           "kind": "test",
           "file": "build/tools/test_no_local_media_retention.mjs",
           "symbol": "purgeEpisodeMedia",
-          "assertion": "assert.match(supervisorSource, /purgeEpisodeMedia\\(\\{root: this\\.root, episode: job\\.episode\\}\\)/, \"the normal S30 supervisor close purges e"
+          "assertion": "assert.match(supervisorSource, /RETAINED_AWAITING_CLEAR/, \"normal S30 close retains episode media pending confirmation\");"
         },
         {
           "kind": "test",
@@ -5374,6 +5374,37 @@
         }
       ],
       "status": "enforced"
+
+    },
+    {
+          "id": "episode-clear-requires-user-confirmation",
+          "statement": "No episode-scoped media or runtime is deleted before the user confirms safe to clear for that episode and final video; P13 and S30 retain working media after delivery.",
+          "source": "W569 user verbatim 2026-10-14: \"well it shouldn't clear the run until i confirm because we may need to change 1 thing and instead of redoing the full episode it can go in and change that one thing and re render so only after I say yes safe to clear should it clear\" sha256:5fa00a34f78b50ba0965c4c22d349f55afb571a1c25459c8f15703142736310a",
+          "enforcement": [
+                {
+                      "kind": "gate",
+                      "file": "build/tools/lib/episode_clear_gate.mjs",
+                      "symbol": "requireClearAuthorization"
+                },
+                {
+                      "kind": "gate",
+                      "file": "build/tools/lib/p_delivery_adapters.mjs",
+                      "symbol": "RETAINED_AWAITING_CLEAR"
+                },
+                {
+                      "kind": "test",
+                      "file": "build/tools/test_episode_clear_gate.mjs",
+                      "symbol": "clearAuthorization",
+                      "assertion": "assert.equal(clearAuthorization({root,episode}).code,\"NOT_AUTHORIZED\")"
+                },
+                {
+                      "kind": "test",
+                      "file": "build/tools/test_episode_clear_gate.mjs",
+                      "symbol": "P13",
+                      "assertion": "assert(!exists(chapter)&&!exists(candidate)"
+                }
+          ],
+          "status": "enforced"
     }
   ],
   "memoryCoverage": {

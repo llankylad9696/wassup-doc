@@ -338,38 +338,31 @@ export async function adaptS29S30FinalizeClose({context, verification, retention
     completion = (services?.finalizeEpisode || finalizeEpisode)({verification, retention: retention || {retainFinalVideo: true}, root}).completion;
   }
   const completionHash = fileHash(completionFile);
-  const transient = (services?.purgeTransientEpisodeMedia || purgeTransientEpisodeMedia)({root, episode, completion});
   (services?.revokeDelegation || autoRevokeOnBuildCompletion)({root, episode, actor: "P13", evidence: {episode, stage: "P13", deliveryVerification: verificationBinding}});
   (services?.assertNoActiveBuildDelegation || assertNoActiveBuildDelegation)(root, "P13");
-  const chapterPaths = freeze.chapterPaths;
-  const runMediaPaths=collectP13RunMediaPaths({root,episode,runId,chapterPaths});
-  const runPurge = (services?.purgeP13RunMedia || purgeP13RunMedia)({root, episode, runId, paths: runMediaPaths, receiptPath:`build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`});
-  if (freeze.chapters.some(row => !runPurge.artifacts?.some(tombstone => tombstone.path === row.path && tombstone.sha256 === row.sha256 && tombstone.bytes === row.bytes))) {
-    throw Object.assign(new Error("P13 run-media tombstones do not match the immutable frozen chapter set"), {code: "STALE_CHECKPOINT"});
-  }
+  // The user retains the complete edit window until an episode-specific clear confirmation.
+  // Freeze records chapter hashes; P13 does not remove bytes, regardless of clear state.
+  for (const row of freeze.chapters) if (fileHash(safeFile(root, row.path)) !== row.sha256)
+    throw Object.assign(new Error(`P13 chapter changed after freeze: ${row.path}`), {code: "STALE_CHECKPOINT"});
   const existingPurgePath = `build/runtime/pipeline/${episode}/runs/${runId}/finalization/purge.json`;
   let purge = fs.existsSync(safeFile(root, existingPurgePath)) ? readJson(root, existingPurgePath) : null;
-  if (purge && (purge.episodeId !== episode || purge.runId !== runId || purge.completionHash !== completionHash || purge.verificationHash !== verificationBinding.sha256 || purge.status !== "PURGED" || hash((purge.removedPaths || []).join("\n")) !== purge.removedPathsHash)) {
+  if (purge && (purge.episodeId !== episode || purge.runId !== runId || purge.completionHash !== completionHash || purge.verificationHash !== verificationBinding.sha256 || purge.status !== "RETAINED_AWAITING_CLEAR" || hash((purge.removedPaths || []).join("\n")) !== purge.removedPathsHash)) {
     throw Object.assign(new Error("P13 purge receipt is stale or does not bind its complete durable path set"), {code: "STALE_CHECKPOINT"});
   }
-  if (!purge || purge.status !== "PURGED") {
-    const cleanup = (services?.purgeEpisodeMedia || purgeEpisodeMedia)({root, episode});
-    const purged = [...(transient.expectedArtifacts || []).map(row => row.path), ...(transient.purgedPaths || []), ...(runPurge.purgedPaths || [])];
+  if (!purge) {
     const body = {schemaVersion: "P13MediaPurgeReceiptV1", episodeId: episode, runId, completionHash, verificationHash: verificationBinding.sha256,
-      final: completion.final, status: "PURGED", removedPaths: [...new Set([...purged, ...(cleanup.removedPaths || [])])].sort(),
-      removedPathsHash: hash([...new Set([...purged, ...(cleanup.removedPaths || [])])].sort().join("\n")), completedAt: new Date().toISOString()};
+      final: completion.final, status: "RETAINED_AWAITING_CLEAR", removedPaths: [],
+      removedPathsHash: hash(""), completedAt: new Date().toISOString()};
     assertSchema(body, "P13MediaPurgeReceiptV1");
     writeJson(root, existingPurgePath, body);
     purge = body;
   }
-  const episodeReceipt = (services?.readEpisodeMediaPurgeReceipt || readEpisodeMediaPurgeReceipt)({root, episode});
-  const checkedPurge = (services?.validateEpisodeMediaPurgeReceipt || validateEpisodeMediaPurgeReceipt)({root, episode, completion, receipt: episodeReceipt, deliveryCompleteSha256: completionHash});
-  if (checkedPurge.status !== "PURGED" || purge.completionHash !== completionHash || purge.verificationHash !== verificationBinding.sha256) throw new Error("P13 purge receipts are incomplete or stale");
+  if (purge.completionHash !== completionHash || purge.verificationHash !== verificationBinding.sha256) throw new Error("P13 retention evidence is stale");
   const p13Purge = {...purge, receiptHash: fileHash(safeFile(root, existingPurgePath))};
   const retentionWriter=services?.writeRetentionReceipt||writeRetentionReceipt;
-  const retentionReceipt = retentionWriter({root, episode, verification, completion, runId, purgeReceipt: {...episodeReceipt, receiptPath: `build/runtime/episode-media-retention/${episode}.json`, receiptSha256: fs.existsSync(safeFile(root, `build/runtime/episode-media-retention/${episode}.json`))?fileHash(safeFile(root, `build/runtime/episode-media-retention/${episode}.json`)):"0".repeat(64)}, p13Purge});
+  const retentionReceipt = retentionWriter({root, episode, verification, completion, runId, p13Purge});
   assertSchema(retentionReceipt, "PRetentionReceiptV1");
-  (services?.validateClose || validateClose)(root, episode, {purgeReceipt: episodeReceipt});
+  (services?.validateClose || validateClose)(root, episode);
   const close = {schemaVersion: "PProjectCloseV3", episodeId: episode, runId, stage: "P13", status: "complete", completionHash,
     verificationHash: verificationBinding.sha256, final: completion.final, purgeReceiptHash: fileHash(safeFile(root, existingPurgePath)),
     retentionReceiptHash: fileHash(safeFile(root, `build/retention/receipts/${episode}.json`)), closedAt: new Date().toISOString()};

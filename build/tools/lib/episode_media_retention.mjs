@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {clearAuthorization, requireClearAuthorization} from "./episode_clear_gate.mjs";
 import {readJson as readStreamJson} from "./files.mjs";
 import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, atomicJson, finalWatchthroughSheetPath, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./final_watchthrough.mjs";
 
@@ -131,7 +132,13 @@ function walkMediaFiles(root, relative, episode, declarations, smallAssets, remo
 
 /** Purge episode-owned media bytes; keep JSON/text evidence, declared owned roots, small assets and final MP4. */
 export function purgeEpisodeMedia({root = process.cwd(), episode} = {}) {
+  requireClearAuthorization({root, episode: assertEpisode(episode)});
   const base = path.resolve(root), ep = assertEpisode(episode), removed = [], declarations = rootDeclarations(base), smallAssets = persistedSmallAssets(base);
+  const thumbnailPackage=readJson(base,`videos/${ep}/thumbnails/package.json`);
+  if(thumbnailPackage){
+    if(thumbnailPackage.episode!==ep||!Array.isArray(thumbnailPackage.thumbnails))throw new Error("confirmed clear refuses malformed final thumbnail metadata");
+    for(const row of thumbnailPackage.thumbnails){const file=within(base,row.path);if(!file)throw new Error("confirmed clear refuses unsafe final thumbnail path");smallAssets.add(file.toLowerCase());}
+  }
   const candidateSheet = readJson(base, "assets/history/_review/candidates.json");
   const candidatesCurrent = String(candidateSheet?.episode || "").toUpperCase() === ep;
   const references = new Set();
@@ -154,12 +161,20 @@ export function purgeEpisodeMedia({root = process.cwd(), episode} = {}) {
     for (const field of ["file", "outputFile", "mediaPath"]) if (typeof item?.[field] === "string") references.add(item[field]);
   }
   if (candidatesCurrent) for (const value of collectMediaReferences(candidateSheet)) references.add(value);
-  // These are episode working stores, not durable libraries. Their media can be re-fetched from
-  // the recipes retained in JSON evidence; purge their bytes at each close/terminal sweep.
+  // Only identity-bound stores may be swept. Global media roots can contain another episode's
+  // unconfirmed bytes, so their exact paths must come from current episode evidence below.
   for (const relative of [
-    "assets/history", "assets/generated", "assets/audio/music", "assets/audio/sfx", "assets/audio/narration",
-    "build/runtime/media-cache", "build/task_cache/generated_images",
+    `build/runtime/episode-media/${ep}`, `build/runtime/audio-stems/${ep}`,
+    `build/runtime/media-cache/${ep}`,
   ]) walkMediaFiles(base, relative, ep, declarations, smallAssets, removed);
+  const episodeNamedRoots=["assets/history","assets/generated","assets/audio/music","assets/audio/sfx","assets/audio/narration","build/runtime/media-cache","build/task_cache/generated_images"];
+  const walkNamed=relative=>{
+    const target=within(base,relative);if(!target||!fs.existsSync(target))return;
+    const stat=fs.lstatSync(target);if(stat.isSymbolicLink())return;
+    if(stat.isDirectory()){for(const entry of fs.readdirSync(target))walkNamed(`${relative}/${entry}`);return;}
+    if(stat.isFile()&&relative.toUpperCase().includes(ep))fileRemoval(base,relative,ep,declarations,smallAssets,removed);
+  };
+  for(const relative of episodeNamedRoots)walkNamed(relative);
   const sfxPlan = readJson(base, "build/sfx_generation_plan.json");
   if (String(sfxPlan?.episode || "").toUpperCase() === ep) for (const cue of sfxPlan.cues || []) {
     if (String(cue?.mode || cue?.source || "generated-sfx").toLowerCase().replaceAll("_", "-") !== "generated-sfx") continue;
@@ -168,14 +183,7 @@ export function purgeEpisodeMedia({root = process.cwd(), episode} = {}) {
   }
   if (sfxManifest) for (const cue of sfxManifest.cues || []) if (cue.file) references.add(cue.file);
   for (const value of references) fileRemoval(base, value, ep, declarations, smallAssets, removed);
-  for (const relative of [
-    `videos/${ep}`, `videos/${ep}/renders`, `videos/${ep}/chapters`, `videos/${ep}/build`,
-    `build/runtime/episode-media/${ep}`, `build/runtime/audio-stems/${ep}`,
-  ]) walkMediaFiles(base, relative, ep, declarations, smallAssets, removed);
-  walkMediaFiles(base, "build/media_library/small-assets", ep, declarations, smallAssets, removed);
-  // Prior releases stored every applied selection as a durable library copy. Those bytes are not
-  // allow-listed and are no longer authoritative once the index has a re-fetch recipe.
-  walkMediaFiles(base, "build/media_library/media", ep, declarations, smallAssets, removed);
+  walkMediaFiles(base, `videos/${ep}`, ep, declarations, smallAssets, removed);
   const unique = new Map(removed.map(row => [row.path, row]));
   const rows = [...unique.values()].sort((a, b) => a.path.localeCompare(b.path));
   const digest = crypto.createHash("sha256").update(rows.map(row => `${row.path}\0${row.bytes}`).join("\n")).digest("hex");
@@ -203,7 +211,10 @@ export function purgeTerminalEpisodeMedia({root = process.cwd()} = {}) {
   }
   const close = readJson(base, "build/project_close.json");
   if (close?.status === "complete" && /^EP\d{3}$/i.test(close.episode || "")) episodes.add(String(close.episode).toUpperCase());
-  return [...episodes].sort().map(episode => purgeEpisodeMedia({root: base, episode}));
+  return [...episodes].sort().map(episode => {
+    const gate = clearAuthorization({root: base, episode});
+    return gate.authorized ? purgeEpisodeMedia({root: base, episode}) : {episode, status: "NOT_AUTHORIZED", reason: gate.reason, filesRemoved: 0, bytesFreed: 0};
+  });
 }
 
 
@@ -275,6 +286,7 @@ export function validateEpisodeMediaPurgeReceipt({root = process.cwd(), episode,
 
 export function purgeTransientEpisodeMedia({root = process.cwd(), episode, completion} = {}) {
   const ep = String(episode || "").toUpperCase(), completionRelative = "build/delivery_complete.json";
+  requireClearAuthorization({root, episode: ep});
   if (!/^EP\d{3}$/.test(ep) || completion?.episode !== ep || completion?.status !== "production-delivery-complete") throw new Error("transient episode media purge requires a current delivery completion");
   const completionFile = safeProjectFile(root, completionRelative, "delivery completion");
   if (!fs.existsSync(completionFile) || JSON.parse(fs.readFileSync(completionFile, "utf8")).episode !== ep) throw new Error("S30 requires the persisted current S29 delivery completion");
@@ -345,6 +357,7 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
     return {path:relative,sha256:sha256File(file),bytes:fs.statSync(file).size};
   }).sort((a,b)=>a.path.localeCompare(b.path));
   if(new Set(rows.map(row=>row.path)).size!==rows.length)throw new Error("P13 purge paths contain duplicates");
+  requireClearAuthorization({root: base, episode: ep});
   const same=(a,b)=>JSON.stringify(a.map(row=>[row.path,row.sha256,row.bytes]).sort())===JSON.stringify(b.map(row=>[row.path,row.sha256,row.bytes]).sort());
   let receipt=prior;
   if(receipt){if(receipt.schemaVersion!==1||receipt.episode!==ep||receipt.runId!==runId||!same(receipt.artifacts||[],rows))throw Object.assign(new Error("P13 purge checkpoint is stale for the current run and path set"),{code:"STALE_CHECKPOINT"});}

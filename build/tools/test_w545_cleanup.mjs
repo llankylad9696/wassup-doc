@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
+import {writeClearAuthorization} from "./lib/episode_clear_gate.mjs";
 
 const root=makeTestTempDir("w545-cleanup-");
 const episode=["EP","742"].join(""),runId="fixture";
@@ -21,6 +22,9 @@ try {
   assert.equal(fs.readFileSync(protectedFile,"utf8"),"owned bytes","W545 rejected cleanup preserves outside bytes");
   const transient=path.join(work,"candidate.mp4");fs.writeFileSync(transient,"transient bytes");
   const final=path.join(root,"videos",episode,`${episode}_FINAL.mp4`);fs.writeFileSync(final,"delivered bytes");
+  assert.throws(()=>purgeP13RunMedia({root,episode,runId,paths:[`videos/${episode}/_work/${runId}/candidate.mp4`]}),/NOT_AUTHORIZED/);
+  assert.equal(fs.existsSync(transient),true,"unconfirmed media survives");
+  writeClearAuthorization({root,episode,statement:`I confirm ${episode} is safe to clear`});
   const purged=purgeP13RunMedia({root,episode,runId,paths:[`videos/${episode}/_work/${runId}/candidate.mp4`]});
   assert.equal(purged.status,"PURGED");
   assert.equal(fs.existsSync(transient),false,"W545 P13 removes declared transient episode media");

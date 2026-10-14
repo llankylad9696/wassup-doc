@@ -144,7 +144,7 @@ function p13Services(context, {interruptFirstPurge = false} = {}) {
     writeRetentionReceipt: ({completion, p13Purge, runId: activeRunId}) => {
       const receipt = {schemaVersion: "PRetentionReceiptV1", episodeId: episode, runId: activeRunId,
         completionHash: fileSha(DELIVERY_FILES.complete), verificationHash: completion.deliveryVerification.sha256,
-        final: completion.final, purgeReceiptHash: p13Purge.receiptHash, status: "PURGED"};
+        final: completion.final, purgeReceiptHash: p13Purge.receiptHash, status: p13Purge.status};
       write(`build/retention/receipts/${episode}.json`, receipt);
       return receipt;
     },
@@ -212,26 +212,22 @@ try {
     "P13 interruption starts only after P12-bound chapter bytes are still intact");
   const candidateMediaPath = `videos/${episode}/_work/${runId}/candidate.mp4`;
   write(candidateMediaPath, "run-owned candidate media");
-  const interruptedServices = p13Services(p13Context, {interruptFirstPurge: true});
-  await assert.rejects(() => produceP13(p13Context, interruptedServices), /paused after durable progress/);
-  const purgeCheckpoint = JSON.parse(fs.readFileSync(path.join(root,
-    `build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`), "utf8"));
-  assert.ok(purgeCheckpoint.artifacts.some(row => row.path === firstPurgePath && row.sha256 === chapterHash && row.bytes === Buffer.byteLength(chapterBytes)),
-    "P13 persists the exact P12-bound chapter tombstone before an interrupted purge returns");
-  assert.ok(purgeCheckpoint.purgedPaths.includes(firstPurgePath), "P13 interruption follows durable chapter purge progress");
-  assert.equal(fs.existsSync(path.join(root, firstPurgePath)), false, "P13 records and removes a run-owned chapter before interruption");
-  assert.equal(fs.existsSync(path.join(root, candidateMediaPath)), false, "P13 records and removes run-scoped candidate media before interruption");
-  const resumed = await produceP13(p13Context, interruptedServices);
+  const retainedServices = p13Services(p13Context, {interruptFirstPurge: true});
+  const resumed = await produceP13(p13Context, retainedServices);
   assert.deepEqual(resumed.outputs.map(row => row.role), ["completion", "purge-receipt", "retention-receipt", "close"]);
-  assert.equal(interruptedServices.finalizeCalls, 1, "interrupted P13 resumes the persisted completion without finalizing twice");
-  assert.equal(interruptedServices.memoryCalls, 1, "P13 records the channel media memory once, only after finalization and purge succeed");
-  assert.equal(interruptedServices.transientCalls, 2, "transient cleanup is safely rechecked on resume");
-  assert.equal(interruptedServices.purgeCalls, 2, "chapter purge resumes from its durable per-file checkpoint");
+  assert.equal(retainedServices.finalizeCalls, 1, "P13 persists delivery completion");
+  assert.equal(retainedServices.memoryCalls, 1, "P13 records channel memory");
+  assert.equal(retainedServices.transientCalls, 0, "P13 does not purge transient media");
+  assert.equal(retainedServices.purgeCalls, 0, "P13 does not purge chapter or run media");
+  assert.equal(fs.existsSync(path.join(root, firstPurgePath)), true, "P13 retains the chapter for a targeted rerender");
+  assert.equal(fs.existsSync(path.join(root, candidateMediaPath)), true, "P13 retains run media for an asset swap");
   assert.equal(fs.existsSync(path.join(root, finalRelative)), true, "P13 retains the verified final video");
-  assert.ok(resumed.outputs.find(row => row.role === "purge-receipt").payload.removedPaths.includes(candidateMediaPath), "P13 purge receipt binds run-scoped candidate media");
+  assert.equal(resumed.outputs.find(row => row.role === "purge-receipt").payload.status, "RETAINED_AWAITING_CLEAR");
+  assert.deepEqual(resumed.outputs.find(row => row.role === "purge-receipt").payload.removedPaths, []);
+  assert.equal(fs.existsSync(path.join(root, `build/runtime/pipeline/${episode}/runs/${runId}/finalization/freeze.json`)), true, "P13 retains its checkpoint");
   const p13Gate = await validateP13({context: p13Context, outputs: resumed.outputs.map(row => ({role: row.role, payload: row.payload})), phase: "post"});
-  assert.deepEqual(p13Gate, {ok: true, errors: []}, "P13 close binds delivery, purge, retained final and current hashes");
-  console.log("P12/P13 pipeline PASS: passing delivery verifies, failed QA blocks concat, purge requires P12, and interrupted P13 resumes idempotently.");
+  assert.deepEqual(p13Gate, {ok: true, errors: []}, "P13 close binds delivery, retained media, final and current hashes");
+  console.log("P12/P13 pipeline PASS: passing delivery verifies, failed QA blocks concat, P13 retains all working media until a confirmed clear.");
 } finally {
   const tempBase = path.resolve(os.tmpdir()) + path.sep;
   assert.ok(path.resolve(root).startsWith(tempBase));

@@ -7460,27 +7460,7 @@ export class AutopilotSupervisor {
         providerCostQuota: job.state?.providerCostQuota || null,
         warnings: job.state?.warnings || [],
       };
-    // Post-close eviction is cleanup of re-derivable caches; it must never flip a delivered job
-    // away from completed, so any failure is recorded and completion proceeds.
-    let diskBudget;
-    try {
-      const config = loadDiskBudgetConfig(this.root);
-      const eviction = consumeThenEvict({root: this.root, config, lifetime: ["transient-candidate", "selected-asset", "render-intermediate"], episode: job.episode, stage: "S30-project-close", retainDeliverable: true, recipeByPath: relative => {
-        const docs = ["assets/history/history_manifest.json", "assets/history/_review/candidates.json", "assets/history/_review/selections.json"];
-        const visit = value => { if (!value || typeof value !== "object") return null; const candidatePath = value.path || value.file || value.localPath || value.mediaPath || value.artifactPath; if (String(candidatePath || "").replaceAll("\\", "/") === relative) { const provider = value.provider || value.sourceProvider || value.provenance?.provider; const sourceUrl = value.sourceUrl || value.downloadUrl || value.recordUrl || value.previewUrl || value.provenance?.sourceUrl; const sha256 = value.sourceSha256 || value.mediaSha256 || value.contentHash || value.sha256 || value.fileSha256 || value.artifactSha256; if (provider && sourceUrl && /^[a-f0-9]{32,64}$/i.test(String(sha256 || ""))) return {provider, sourceUrl, sha256: String(sha256).toLowerCase()}; } for (const child of Object.values(value)) { const found = visit(child); if (found) return found; } return null; };
-        for (const doc of docs) { try { const found = visit(readJson(path.join(this.root, doc))); if (found) return found; } catch {} } return null;
-      }});
-      diskBudget = {evictedBytes: eviction.freedBytes, ledgerPath: config.ledgerPath || "build/disk_budget_ledger.jsonl", failures: eviction.failures};
-    } catch (error) {
-      diskBudget = {evictedBytes: 0, error: String(error?.message || error).slice(0, 500)};
-    }
-    let mediaRetention;
-    try {
-      mediaRetention = purgeEpisodeMedia({root: this.root, episode: job.episode});
-    } catch (error) {
-      return {ok: false, error: `S30 episode media purge failed: ${String(error?.message || error)}`};
-    }
-    diskBudget.mediaRetention = mediaRetention;
+    const diskBudget = {evictedBytes: 0, mediaRetention: {episode: job.episode, status: "RETAINED_AWAITING_CLEAR", reason: "NOT_AUTHORIZED: episode clear is a separate user-confirmed command"}};
     this.persist(dir, job, { status: "completed", completion: {...completion, diskBudget} });
     const target = job.jobId
       ? completedJobDirectoryForEpisode(this.root, job.episode, job.jobId)

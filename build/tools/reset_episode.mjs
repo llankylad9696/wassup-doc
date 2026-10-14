@@ -12,6 +12,7 @@ import {requeueHistorySourcingFromReceipt} from "./lib/history_sourcing_requeue.
 // recognise a deliberately-wiped journal. It used to be an independent string literal in each file
 // (2026-08-06).
 import {TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
+import {episodeClearKeepPaths, removeEpisodeTarget, requireClearAuthorization} from "./lib/episode_clear_gate.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),EP=(args.find(value=>/^(?:EP|Ep)\d{3,4}$/.test(value))||"").toUpperCase();
 const HISTORY_INVALIDATION_HELPER_SHA256="8b6e1b0f96d9e3f6a826db6692d6c49e711b886ef87aeca2778ab3f1f9ba618f";
@@ -54,25 +55,30 @@ if(args.includes("--sourcing-invalidation")){
   if(process.exitCode)process.exit(1);
   process.exit(0);
 }
-const DRY=args.includes("--dry"),QUIET=args.includes("--quiet"),KEEP_INPUTS=false,PURGE_FINAL=false;
+const DRY=args.includes("--dry"),QUIET=args.includes("--quiet"),KEEP_INPUTS=false,PURGE_FINAL=false,CLEAR=args.includes("--clear-authorized");
 const planArg=args.find(value=>value.startsWith("--json-plan="));
 const planFile=planArg?path.resolve(ROOT,planArg.slice("--json-plan=".length)):null;
 const authorization=String(process.env.PIPELINE_RESET_TOKEN||"");
-const unknown=args.filter(value=>!(/^(?:EP|Ep)\d{3,4}$/.test(value)||["--dry","--quiet"].includes(value)||value.startsWith("--json-plan=")));
+const unknown=args.filter(value=>!(/^(?:EP|Ep)\d{3,4}$/.test(value)||["--dry","--quiet","--clear-authorized"].includes(value)||value.startsWith("--json-plan=")));
 if(!EP||unknown.length){console.error("usage: reset_episode.mjs EPxxx [--dry] [--quiet] [--json-plan=<path>] (destructive execution is acceptance-tool-only)");process.exit(2);}
 const authFile=path.join(ROOT,"build","reset_authorization.json");
 if(!DRY){
+  requireClearAuthorization({root:ROOT,episode:EP});
+  if(!CLEAR){
   let grant=null;try{grant=JSON.parse(fs.readFileSync(authFile,"utf8"));}catch{}
   const actual=authorization?crypto.createHash("sha256").update(authorization).digest("hex"):"",expected=String(grant?.tokenHash||"");
   const tokenValid=/^[a-f0-9]{64}$/i.test(actual)&&/^[a-f0-9]{64}$/i.test(expected)&&crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(expected,"hex"));
   if(!tokenValid||grant?.schemaVersion!==2||grant?.stageRunId!==String(process.env.STAGE_RUN_ID||"")||grant?.episode!==EP||grant?.purpose!=="accepted-final-no-archive-reset"||Date.now()>Number(grant?.expiresAtMs||0)){console.error("RESET REFUSED: destructive reset requires a current hash-only, stage-bound grant from final_acceptance.mjs after both user confirmations");process.exit(1);}
   fs.rmSync(authFile,{force:true});
+  }
 }
 const finalFile=path.join(ROOT,"videos",EP,`${EP}_FINAL.mp4`),removed=[],epKey=EP.toLowerCase();
+const keepRelative=episodeClearKeepPaths(ROOT,EP);
+const kept=new Set(keepRelative.map(relative=>path.resolve(ROOT,relative)));
 const manifestRelatives=["assets/stock/stock_manifest.json","assets/archive/archive_manifest.json","assets/history/history_manifest.json","assets/library/library_manifest.json","assets/openmedia/openmedia_manifest.json","assets/sfx/sfx_manifest.json","assets/generated/generated_image_manifest.json"];
 for(const relative of manifestRelatives){const file=path.join(ROOT,relative);if(!fs.existsSync(file))continue;let doc;try{doc=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){throw new Error(`reset preflight: unreadable manifest ${relative}: ${error.message}`);}if(!Array.isArray(doc)&&!Array.isArray(doc.assets))throw new Error(`reset preflight: unsupported manifest shape ${relative}`);}
 const inside=target=>{const value=path.resolve(target);if(value===path.resolve(ROOT)||!value.startsWith(`${path.resolve(ROOT)}${path.sep}`))throw new Error(`unsafe reset target: ${target}`);return value;};
-const rm=(target,reason)=>{const value=inside(target);if(!fs.existsSync(value))return;if(!PURGE_FINAL&&path.resolve(value)===path.resolve(finalFile))throw new Error("reset attempted to remove the protected accepted final");const stat=fs.statSync(value);removed.push({path:path.relative(ROOT,value),reason,bytes:stat.isFile()?stat.size:0});if(!DRY)fs.rmSync(value,{recursive:true,force:true});};
+const rm=(target,reason)=>removeEpisodeTarget({root:ROOT,target,keepPaths:keepRelative,dryRun:DRY,reason,removed});
 const walkFiles=(dir,visit)=>{if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const target=path.join(dir,entry.name);if(entry.isDirectory())walkFiles(target,visit);else if(entry.isFile())visit(target,entry);}};
 
 // Capture current fetch-plan names before deleting build plans.
@@ -85,12 +91,30 @@ const pulledNames=new Set();
 let planFileCount=0;
 for(const file of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build")):[]){
   if(!/^(?:(?:stock|archive|openmedia|nasa|sfx)_plan.*|media_plan|music_plan|sfx_generation_plan)\.json$/i.test(file))continue;
-  planFileCount++;
   let plan;try{plan=JSON.parse(fs.readFileSync(path.join(ROOT,"build",file),"utf8"));}catch(error){throw new Error(`reset preflight: unreadable media plan build/${file}: ${error.message}`);}
+  if(CLEAR&&String(plan.episode||"").toUpperCase()!==EP)continue;
+  planFileCount++;
   for(const item of plan.items||[])if(item.name)pulledNames.add(String(item.name).toLowerCase());
   // Audio plans name their outputs differently: sfx cues by `name` (soft-whoosh.mp3), music cues by
   // `id` (ep001_main.mp3). Without these, generated cues survived every reset.
   for(const cue of plan.cues||[])for(const key of [cue.name,cue.id])if(key)pulledNames.add(String(key).toLowerCase());
+}
+// P-stage runs keep their selected media paths in run JSON instead of historical media plans.
+const pMediaPaths=new Set(),pRunRoot=path.join(ROOT,"build/runtime/pipeline",EP);
+if(fs.existsSync(pRunRoot)){
+  const runStat=fs.lstatSync(pRunRoot);if(!runStat.isDirectory()||runStat.isSymbolicLink())throw new Error("unsafe P-stage run root for clear");
+  const mediaExtension=/\.(?:mp4|mov|mkv|webm|mp3|wav|m4a|ogg|flac|png|jpe?g|webp|avif|gif)$/i;
+  const collect=(value,key="")=>{
+    if(Array.isArray(value)){for(const item of value)collect(item,key);return;}
+    if(value&&typeof value==="object"){for(const [childKey,child]of Object.entries(value))collect(child,childKey);return;}
+    if(typeof value!=="string"||!/^(?:path|file|localPath|mediaPath|artifactPath|outputFile|previewFile|stripFile|sourcePath|localPreview|localStrip)$/i.test(key)||!mediaExtension.test(value))return;
+    const relative=path.isAbsolute(value)?path.relative(ROOT,value):value;
+    if(relative.startsWith("..")||path.isAbsolute(relative))throw new Error(`unsafe P-stage media reference: ${value}`);
+    const normalized=relative.replaceAll("\\","/");
+    if(normalized.startsWith("assets/")||normalized.startsWith(`videos/${EP}/`)||normalized.startsWith(`build/runtime/episode-media/${EP}/`))pMediaPaths.add(normalized);
+  };
+  walkFiles(pRunRoot,target=>{if(!target.endsWith(".json"))return;let doc;try{doc=JSON.parse(fs.readFileSync(target,"utf8"));}catch(error){throw new Error(`cannot enumerate P-stage media from ${target}: ${error.message}`);}collect(doc);});
+  if([...pMediaPaths].some(relative=>!kept.has(path.resolve(ROOT,relative))))planFileCount++;
 }
 
 // Root/source inputs.
@@ -104,7 +128,7 @@ for(const entry of fs.readdirSync(ROOT,{withFileTypes:true})){
   // prompt sheet is named for a different image model left that file behind on every reset -- and
   // the literal had to be hand-edited to ship such a channel. Still episode-scoped (the name must
   // contain this episode's id) and still limited to .md at the root, so nothing unrelated matches.
-  else if((/prompts?[_-]/i.test(entry.name)&&/\.md$/i.test(entry.name)&&entry.name.toLowerCase().includes(epKey))||/\.(log|tmp)$/i.test(entry.name))rm(target,"episode prompt/log");
+  else if((/prompts?[_-]/i.test(entry.name)&&/\.md$/i.test(entry.name)&&entry.name.toLowerCase().includes(epKey))||(/\.(log|tmp)$/i.test(entry.name)&&(!CLEAR||entry.name.toLowerCase().includes(epKey))))rm(target,"episode prompt/log");
 }
 for(const entry of fs.existsSync(path.join(ROOT,"assets"))?fs.readdirSync(path.join(ROOT,"assets"),{withFileTypes:true}):[])if(entry.isFile()&&inputPattern.test(entry.name)&&!KEEP_INPUTS)rm(path.join(ROOT,"assets",entry.name),"episode input in assets");
 
@@ -112,7 +136,7 @@ for(const entry of fs.existsSync(path.join(ROOT,"assets"))?fs.readdirSync(path.j
 const epDir=path.join(ROOT,"videos",EP);
 if(fs.existsSync(epDir))for(const entry of fs.readdirSync(epDir,{withFileTypes:true})){
   const target=path.join(epDir,entry.name);
-  if(!PURGE_FINAL&&path.resolve(target)===path.resolve(finalFile))continue;
+  if(kept.has(path.resolve(target)))continue;
   if(KEEP_INPUTS&&entry.isDirectory()&&entry.name==="build")continue;
   rm(target,"episode render/input/packaging artifact");
 }
@@ -122,10 +146,23 @@ if(fs.existsSync(epDir))for(const entry of fs.readdirSync(epDir,{withFileTypes:t
 // mediaRoots, so an episode's music/sfx review_attestation.json survived reset and could satisfy the
 // NEXT episode's verify_music_review / verify_sfx_review gates. That is the exact leak
 // EXECUTION_MAP.json's episodeIsolation.mustResetBetweenEpisodes names as forbidden.
-for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/generated","assets/audio","assets/audio/music","assets/audio/sfx","assets/audio/narration"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name))rm(path.join(dir,entry.name),"episode candidate/review staging");}
-rm(path.join(ROOT,"assets","nano"),"episode candidate/review staging");
+for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/generated","assets/audio","assets/audio/music","assets/audio/sfx","assets/audio/narration"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name)){
+  const reviewDir=path.join(dir,entry.name);
+  if(!CLEAR)rm(reviewDir,"episode candidate/review staging");
+  else walkFiles(reviewDir,target=>{
+    if(path.basename(target).toUpperCase().includes(EP)){rm(target,"episode candidate/review staging");return;}
+    if(path.extname(target).toLowerCase()!==".json")return;
+    let doc;try{doc=JSON.parse(fs.readFileSync(target,"utf8"));}catch{return;}
+    if(String(doc?.episode||doc?.episodeId||"").toUpperCase()===EP)rm(target,"episode candidate/review staging");
+  });
+}}
+if(!CLEAR)rm(path.join(ROOT,"assets","nano"),"episode candidate/review staging");
 // Reviewed-audio artifacts are per-episode evidence, never cross-episode library content.
-for(const relative of ["assets/audio/music/music_manifest.json","assets/audio/sfx/generated_sfx_manifest.json","assets/audio/sfx/generated_sfx_review_attestation.json"])rm(path.join(ROOT,relative),"episode audio manifest/attestation");
+for(const relative of ["assets/audio/music/music_manifest.json","assets/audio/sfx/generated_sfx_manifest.json","assets/audio/sfx/generated_sfx_review_attestation.json"]){
+  const file=path.join(ROOT,relative);if(!fs.existsSync(file))continue;
+  if(CLEAR){let doc;try{doc=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){throw new Error(`cannot classify audio manifest ${relative}: ${error.message}`);}if(String(doc.episode||doc.episodeId||"").toUpperCase()!==EP)continue;}
+  rm(file,"episode audio manifest/attestation");
+}
 
 // Remove all episode-fetched/generated media, including selected API outputs.
 const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/generated","assets/cutouts","assets/sfx","assets/bgm","assets/audio"];
@@ -169,8 +206,10 @@ for(const relative of mediaRoots){
   walkFiles(dir,target=>{if(isOwnedSfx(target))return;const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(base)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
 }
 
+for(const relative of pMediaPaths)rm(path.join(ROOT,relative),"P-stage episode media reference");
+
 // Prune shared manifests/attribution rows that pointed at removed episode media.
-if(!DRY){
+if(!DRY&&!CLEAR){
   for(const relative of manifestRelatives){
     const file=path.join(ROOT,relative);if(!fs.existsSync(file))continue;
     let doc;try{doc=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){throw new Error(`cannot safely prune unreadable manifest ${relative}: ${error.message}`);}
@@ -210,6 +249,25 @@ if(!DRY){
   "media_geometry.json","framing_posters",
   ];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
+if(CLEAR){
+  for(const relative of [`build/runtime/pipeline/${EP}`,`build/runtime/episode-media/${EP}`,`build/runtime/audio-stems/${EP}`,`build/runtime/episode-media-retention/${EP}.json`,`build/runtime/production/${EP}`,`build/retention/receipts/${EP}.json`])rm(path.join(ROOT,relative),"episode runtime/cache");
+  const mediaCache=path.join(ROOT,"build/runtime/media-cache");
+  const sweepEpisodeNames=dir=>{if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const target=path.join(dir,entry.name);
+    if(entry.isSymbolicLink())throw new Error(`unsafe episode cache link: ${target}`);
+    if(entry.name.toUpperCase()===EP||entry.name.toUpperCase().startsWith(`${EP}_`)||entry.name.toUpperCase().startsWith(`${EP}-`))rm(target,"episode runtime cache");
+    else if(entry.isDirectory())sweepEpisodeNames(target);
+  }};
+  sweepEpisodeNames(mediaCache);
+  for(const relative of ["production/jobs","production/completed","production/inbox","production/reservations"]){const dir=path.join(ROOT,relative);if(!fs.existsSync(dir))continue;
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      if(!entry.isDirectory())continue;const target=path.join(dir,entry.name);
+      const file=path.join(target,"job.json");let job=null;
+      if(fs.existsSync(file)){if(fs.lstatSync(file).isSymbolicLink())throw new Error(`unsafe episode job link: ${file}`);try{job=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){throw new Error(`cannot classify episode job ${file}: ${error.message}`);}}
+      if(entry.name.toUpperCase()===EP||String(job?.episode||"").toUpperCase()===EP)rm(target,"episode job state");
+    }
+  }
+}
 
 // build/intelligence/ (2026-08-06) is MIXED scope, so it is swept per-file rather than removed
 // wholesale. It holds episode-measured artifacts (script_shape.json, structure_plan.json — derived
@@ -236,7 +294,7 @@ for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.jo
   // construction (each carries an "episode" field), but named for the BEAT -- image_brief_hook_shot011_stock.json
   // -- so the epKey test above never matched them and 17 survived a full clear, ready to be picked up
   // as this episode's briefs by the next run.
-  if(lower.includes(epKey)||/\.log$/i.test(entry.name)||/\.pid$/i.test(entry.name)||/^RUN_LOG_/i.test(entry.name)||/^_gen_/i.test(entry.name)||/^(?:stock|archive|openmedia|nasa|sfx)_plan.*\.json$/i.test(entry.name)||/^stock-(?:apply|candidates|strips)/i.test(entry.name)||/^image_brief_.*\.json$/i.test(entry.name))rm(path.join(ROOT,"build",entry.name),"episode log/generated helper");
+  if(lower.includes(epKey)||(!CLEAR&&(/\.log$/i.test(entry.name)||/\.pid$/i.test(entry.name)||/^RUN_LOG_/i.test(entry.name)||/^_gen_/i.test(entry.name)||/^(?:stock|archive|openmedia|nasa|sfx)_plan.*\.json$/i.test(entry.name)||/^stock-(?:apply|candidates|strips)/i.test(entry.name)||/^image_brief_.*\.json$/i.test(entry.name))))rm(path.join(ROOT,"build",entry.name),"episode log/generated helper");
 }
 // build/task_cache/ (added 2026-08-06) is a DURABLE provider-response cache, deliberately kept across
 // episodes so an identical request is not paid for twice -- but its per-episode entries are named
@@ -253,14 +311,17 @@ if(fs.existsSync(archiveDir))rm(archiveDir,"old local episode archive (archives 
 
 if(!DRY){
   const resetAt=new Date().toISOString(),journalFile=path.join(ROOT,"build","stage_journal.json"),statusFile=path.join(ROOT,"build","STAGE_STATUS.md");
-  const journal={schemaVersion:1,project:path.basename(ROOT),episode:null,updatedAt:resetAt,lastCompleted:{stage:TERMINAL_RESET_STAGE,status:"completed",agent:process.env.PRODUCTION_AGENT||"user-shell",episode:EP,completedAt:resetAt,next:"declare production mode for the next episode"},active:{},history:[]};
+  const priorJournal=CLEAR?JSON.parse(fs.readFileSync(journalFile,"utf8")):null;
+  const activeRun=CLEAR?priorJournal?.active?.[process.env.STAGE_RUN_ID||""]:null;
+  if(CLEAR&&!activeRun)throw new Error("episode clear lost its stage wrapper capability");
+  const journal={schemaVersion:1,project:path.basename(ROOT),episode:null,updatedAt:resetAt,lastCompleted:{stage:TERMINAL_RESET_STAGE,status:"completed",agent:process.env.PRODUCTION_AGENT||"user-shell",episode:EP,completedAt:resetAt,next:"declare production mode for the next episode"},active:CLEAR?{[activeRun.runId]:activeRun}:{},terminalIndex:{},history:[]};
   const journalTemp=`${journalFile}.${process.pid}.tmp`;fs.writeFileSync(journalTemp,`${JSON.stringify(journal,null,2)}\n`,{flag:"wx"});fs.renameSync(journalTemp,journalFile);
   const status=`# STAGE STATUS — ${path.basename(ROOT)}\nUpdated: ${resetAt}\n\n## Last completed\n- ${TERMINAL_RESET_STAGE} by ${process.env.PRODUCTION_AGENT||"user-shell"} at ${resetAt}\n- Next: declare production mode for the next episode\n\n## Active or interrupted work\n- none\n`;
   const statusTemp=`${statusFile}.${process.pid}.tmp`;fs.writeFileSync(statusTemp,status,{flag:"wx"});fs.renameSync(statusTemp,statusFile);
   const stateFile=path.join(ROOT,"PIPELINE_STATE.md");
   fs.writeFileSync(stateFile,`# PIPELINE_STATE — ${path.basename(ROOT)}\nLast updated: ${new Date().toISOString()}\n\n## Episode in flight: ${KEEP_INPUTS?`${EP} — redo inputs retained`:"idle — awaiting next episode"}\n\n## Live log (machine-appended)\n- [${new Date().toISOString()}] RESET [${process.env.PRODUCTION_AGENT||"user-shell"}]: ${EP} cleared; exact final ${PURGE_FINAL?"purged":"preserved"}; fetched/generated media removed; no local archive retained.\n`);
   const remaining=removed.filter(item=>fs.existsSync(path.resolve(ROOT,item.path)));if(remaining.length)throw new Error(`reset incomplete; ${remaining.length} planned artifact(s) remain`);
-  const remainingEpisode=fs.existsSync(epDir)?fs.readdirSync(epDir).filter(name=>path.resolve(epDir,name)!==path.resolve(finalFile)):[];if(remainingEpisode.length)throw new Error(`reset incomplete; episode directory still contains: ${remainingEpisode.join(", ")}`);
+  const remainingEpisode=fs.existsSync(epDir)?fs.readdirSync(epDir).filter(name=>![...kept].some(file=>file===path.resolve(epDir,name)||file.startsWith(`${path.resolve(epDir,name)}${path.sep}`))):[];if(remainingEpisode.length)throw new Error(`reset incomplete; episode directory still contains: ${remainingEpisode.join(", ")}`);
 }
 
 // PERMANENT-ARTIFACT SURVIVAL CHECK (2026-08-06). Twice now a cross-episode artifact has been swept
@@ -287,7 +348,7 @@ if(!DRY){
 }
 
 const bytes=removed.reduce((sum,item)=>sum+item.bytes,0);
-const plan={schemaVersion:1,episode:EP,dryRun:DRY,keepInputs:KEEP_INPUTS,purgeFinal:PURGE_FINAL,protectedFinal:!PURGE_FINAL?path.relative(ROOT,finalFile):null,itemCount:removed.length,directFileBytes:bytes,noArchive:true,items:removed};
+const plan={schemaVersion:1,episode:EP,dryRun:DRY,keepInputs:KEEP_INPUTS,purgeFinal:PURGE_FINAL,protectedFinal:!PURGE_FINAL?path.relative(ROOT,finalFile):null,keptPaths:keepRelative,itemCount:removed.length,directFileBytes:bytes,noArchive:true,items:removed};
 if(planFile){inside(planFile);fs.mkdirSync(path.dirname(planFile),{recursive:true});fs.writeFileSync(planFile,`${JSON.stringify(plan,null,2)}\n`);}
 console.log(`${DRY?"[DRY RUN] would remove":"removed"} ${removed.length} item(s), at least ${(bytes/1e9).toFixed(2)} GB of directly counted files; no archive created.`);
 if(!QUIET)for(const item of removed)console.log(`  - ${item.path} (${item.reason})`);

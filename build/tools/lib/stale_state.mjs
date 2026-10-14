@@ -621,7 +621,7 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
   }
   try {
     for (const purge of purgeTerminalEpisodeMedia({root: base})) {
-      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}`, ruleId: "terminal-episode-media", stale: true, reason: "job is terminal or S30 close is complete", action: `purged-media:${purge.filesRemoved}`, bytesFreed: purge.bytesFreed, removedPathsSha256: purge.removedPathsSha256};
+      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}`, ruleId: "terminal-episode-media", stale: true, reason: purge.status === "NOT_AUTHORIZED" ? purge.reason : "job is terminal and clear is authorized", action: purge.status === "NOT_AUTHORIZED" ? "retained-not-authorized" : `purged-media:${purge.filesRemoved}`, bytesFreed: purge.bytesFreed, removedPathsSha256: purge.removedPathsSha256};
       appendJournal(base, event);
       actions.push(event);
     }

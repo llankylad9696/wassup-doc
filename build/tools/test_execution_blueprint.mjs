@@ -34,11 +34,13 @@ for(const stage of map.stages){
   assert.equal(fs.existsSync(path.join(root,stage.executable)),true,`${stage.id} executable is missing`);
 }
 const activePackages=new Set([...map.stages.map(stage=>stage.script),"autopilot","mode","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","autopilot:status","stage:timing"]);
-const boundedOperatorPackages=new Set(["channel:propose","channel:approve","treatments:declare-capabilities"]);
+const boundedOperatorPackages=new Set(["channel:propose","channel:approve","treatments:declare-capabilities","episode:clear"]);
 for(const [name,command] of Object.entries(pkg.scripts))if(command.includes("build/tools/stage_runner.mjs")){
   assert(activePackages.has(name)||boundedOperatorPackages.has(name),`legacy stage package remains selectable: ${name}`);
   if(boundedOperatorPackages.has(name)){
-    if(name==="treatments:declare-capabilities"){
+    if(name==="episode:clear"){
+      assert.match(command,/^node build\/tools\/stage_runner\.mjs episode-clear --next ".+" -- node build\/tools\/episode_clear\.mjs$/u,`${name} must remain the bounded user-confirmed episode clear route`);
+    }else if(name==="treatments:declare-capabilities"){
       assert.match(command,/^node build\/tools\/stage_runner\.mjs treatments:declare-capabilities --next ".+" -- node build\/tools\/declare_treatment_capabilities\.mjs$/u,`${name} must remain a bounded treatment capability declaration route`);
     }else{
       assert.match(command,/^node build\/tools\/stage_runner\.mjs channel-profile-(?:propose|approve) --next ".+" -- node build\/tools\/channel_profile\.mjs (?:propose|approve)$/u,`${name} must remain a bounded channel profile operator route`);

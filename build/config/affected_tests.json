@@ -413,7 +413,8 @@
         "build/tools/test_execution_blueprint.mjs",
         "build/tools/test_research_evidence.mjs",
         "build/tools/test_rule_registry.mjs",
-        "build/tools/test_pool_slice_stream.mjs"
+        "build/tools/test_pool_slice_stream.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -626,7 +627,8 @@
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "engine/tests/stage_journal_lock.test.mjs"
+        "engine/tests/stage_journal_lock.test.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -656,7 +658,8 @@
     {
       "path": "build/tools/lib/disk_budget.mjs",
       "tests": [
-        "build/tools/test_disk_budget_lifetime.mjs"
+        "build/tools/test_disk_budget_lifetime.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -689,7 +692,8 @@
       "path": "build/tools/lib/stale_state.mjs",
       "tests": [
         "plan/tools/test_stale_state.mjs",
-        "build/tools/test_no_local_media_retention.mjs"
+        "build/tools/test_no_local_media_retention.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -1368,7 +1372,8 @@
       "path": "build/tools/stage_runner.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -1733,7 +1738,8 @@
     {
       "path": "build/tools/test_zero_touch_delivery.mjs",
       "tests": [
-        "build/tools/test_zero_touch_delivery.mjs"
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -1995,7 +2001,8 @@
     {
       "path": "build/tools/lib/episode_media_retention.mjs",
       "tests": [
-        "build/tools/test_delivery_quality.mjs"
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -2020,7 +2027,8 @@
       "path": "build/tools/project_close.mjs",
       "tests": [
         "build/tools/test_delivery_quality.mjs",
-        "build/tools/test_zero_touch_delivery.mjs"
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -2075,13 +2083,15 @@
       "path": "build/tools/lib/gate_integrity.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_delivery_quality.mjs"
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
       "path": "build/tools/test_delivery_quality.mjs",
       "tests": [
-        "build/tools/test_delivery_quality.mjs"
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -2135,7 +2145,8 @@
     {
       "path": "build/config/rule_registry.json",
       "tests": [
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -2541,7 +2552,8 @@
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
         "build/tools/test_autopilot_drain.mjs",
-        "build/tools/test_p_supervisor.mjs"
+        "build/tools/test_p_supervisor.mjs",
+        "build/tools/test_episode_clear_gate.mjs"
       ]
     },
     {
@@ -2781,7 +2793,9 @@
     },
     {
       "path": "build/tools/reset_episode.mjs",
-      "tests": []
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
     },
     {
       "path": "build/tools/lib/history_sourcing_requeue.mjs",
@@ -3114,6 +3128,93 @@
         "build/tools/test_perf_invariants.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/episode_clear_gate.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/episode_clear.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_episode_clear_gate.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/p_delivery_adapters.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/p_stage_gates/P13.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/P13MediaPurgeReceiptV1.schema.json",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/PRetentionReceiptV1.schema.json",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/p13_finalize.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_p13_purge_census.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs",
+        "build/tools/test_p13_purge_census.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_disk_budget_lifetime.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs",
+        "build/tools/test_disk_budget_lifetime.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_p12_p13_pipeline.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs",
+        "build/tools/test_p12_p13_pipeline.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_w545_cleanup.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs",
+        "build/tools/test_w545_cleanup.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_no_local_media_retention.mjs",
+      "tests": [
+        "build/tools/test_episode_clear_gate.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "plan/orders/W571/report.md",
+      "tests": []
     }
   ],
   "excludedTests": []

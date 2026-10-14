@@ -60,7 +60,10 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
-const runnerEpisode=resolveRunnerEpisode();
+// A confirmed clear acts after terminal close, when normal production episode arbitration is idle.
+// Its own command validates the final hash and episode-specific user confirmation.
+const runnerEpisode=approvedScript==="episode:clear" ? String(explicitEpisode||"").toUpperCase() : resolveRunnerEpisode();
+if(approvedScript==="episode:clear"&&!/^EP\d{3}$/.test(runnerEpisode))throw new Error("episode clear requires an explicit EP### selector");
 const isPStage=/^P(?:0[0-9]|1[0-3])$/.test(stage);
 let pJob=null,pJobId=null,pMap=null;
 if(isPStage){
@@ -113,8 +116,6 @@ const lifetimeAfterSuccess = {
   "sfx:review": ["render-intermediate"],
   "music:review": ["render-intermediate"],
   "audit:semantic": ["render-intermediate"],
-  "delivery:verify": ["selected-asset", "render-intermediate"],
-  "project:close": ["transient-candidate", "selected-asset", "render-intermediate"],
 };
 
 function recipeForPath(root, relative) {
@@ -142,6 +143,7 @@ function evictAfterSuccess(script, episode) {
     const root = process.cwd(), config = loadDiskBudgetConfig(root);
     const result = consumeThenEvict({root, config, lifetime: lifetimes, stage: script, episode, recipeByPath: relative => recipeForPath(root, relative), retainDeliverable: true});
     if (result.failures.length) console.error(`lifetime eviction blocked after ${script}: ${result.failures.map(row => `${row.path}: ${row.error}`).join("; ")}`);
+    if(result.code)console.error(`lifetime eviction deferred after ${script}: ${result.code}: ${result.reason}`);
     return result;
   } catch (error) { console.error(`lifetime eviction unavailable after ${script}: ${error.message}`); return null; }
 }
@@ -151,9 +153,9 @@ if (diskStage) {
     const config = loadDiskBudgetConfig(process.cwd());
     const budget = ensureStageDiskBudget({root: process.cwd(), stage: diskStage, episode, config});
     if (budget.evicted?.length || budget.freedBytes) recordDiskBudgetLedger(process.cwd(), {operation: "pre-stage-eviction", stage: diskStage, episode, projectedBytes: budget.projectedBytes, targetBytes: budget.targetBytes, availableBytes: budget.availableBytes, freedBytes: budget.freedBytes, evicted: budget.evicted});
-    if (!budget.ok) throw new Error(`disk_budget_insufficient class=C stage=${diskStage} episode=${episode || "unknown"} needed=${budget.detail?.bytesNeeded ?? budget.requiredBytes} free=${budget.detail?.bytesAvailable ?? budget.availableBytes} reserve=${budget.floorBytes} evictable=${budget.detail?.bytesEvictable ?? budget.candidatesBytes}`);
+    if (!budget.ok) throw new Error(`${budget.classification || "disk_budget_insufficient"} class=C stage=${diskStage} episode=${episode || "unknown"} needed=${budget.detail?.bytesNeeded ?? budget.requiredBytes} free=${budget.detail?.bytesAvailable ?? budget.availableBytes} reserve=${budget.floorBytes} evictable=${budget.detail?.bytesEvictable ?? budget.candidatesBytes}`);
   } catch (error) {
-    if (/disk_budget_insufficient/.test(String(error?.message || error))) { console.error(error.message); process.exit(78); }
+    if (/disk_budget_insufficient|NOT_AUTHORIZED_EPISODE_MEDIA/.test(String(error?.message || error))) { console.error(error.message); process.exit(78); }
     throw error;
   }
 }
@@ -313,9 +315,9 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
         const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
         const verdict=await evaluateEngineGate({root,episode:runnerEpisode,stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
         if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});
-        else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
+        else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures, code:lifetimeEviction.code||null, reason:lifetimeEviction.reason||null}} : {})}}); }
         process.exitCode=decision.exitCode;
-      } else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
+      } else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures, code:lifetimeEviction.code||null, reason:lifetimeEviction.reason||null}} : undefined}); process.exitCode=code ?? 1; }
     } catch(error) {
       const gateError=error?.code?`${error.code}: `:"ENGINE_GATE_FAILURE: ";
       tracker.fail(`engine gate: ${gateError}${redactSecretText(error?.message||String(error),{env:childEnv})}`);

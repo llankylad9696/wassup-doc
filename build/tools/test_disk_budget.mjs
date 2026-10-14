@@ -14,6 +14,7 @@ import {
   estimateProjectedNeed,
   ensureStageDiskBudget,
 } from "./lib/disk_budget.mjs";
+import {writeClearAuthorization} from "./lib/episode_clear_gate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("wassup-disk-budget-");
@@ -60,14 +61,19 @@ try {
   const floorPressure = free + measured.totals.cache + 1;
   const sharedCacheConfig = {...loadDiskBudgetConfig(root), retention: {cache: {closedEpisodesOnly: true, allowSharedCaches: true}}};
   const dryRun = ensureDiskBudget({ root, floorBytes: floorPressure, dryRun: true, config: sharedCacheConfig, freeSpaceProbe });
+  // W571: the closed episode has no user "safe to clear" record, so its episode cache is never planned for eviction; this
+  // shortfall exceeds every cache byte, so it is plain insufficiency (NOT_AUTHORIZED is reserved for a confirmable shortfall).
   assert.equal(dryRun.classification, "disk_budget_insufficient");
-  assert(dryRun.plannedEntries.length > 0);
+  assert(!dryRun.plannedEntries.some(entry => String(entry.path || entry.relativePath || "").replaceAll("\\", "/").includes("/${closedEpisode}/") ), "an unconfirmed episode cache is not planned for eviction");
   assert(fs.existsSync(reviewCache), "dry-run must not remove cache");
   assert(fs.existsSync(canonical), "dry-run must not touch canonical evidence");
 
   const closedCacheBytes = fs.statSync(closedCache).size;
   let postCloseProbeCount = 0;
   const postCloseProbe = () => ({availableBytes: 10_000 + (postCloseProbeCount++ === 0 ? 0 : closedCacheBytes)});
+  const unconfirmed = ensureDiskBudget({ root, floorBytes: 10_001, episode: closedEpisode, dryRun: false, freeSpaceProbe: () => ({availableBytes: 10_000}) });
+  assert.equal(unconfirmed.ok, false);assert(fs.existsSync(closedCache), "a delivered episode keeps its working media until the user confirms safe to clear");
+  writeClearAuthorization({ root, episode: closedEpisode, statement: "yes safe to clear EP001" });
   const postClose = ensureDiskBudget({ root, floorBytes: 10_001, episode: closedEpisode, dryRun: false, freeSpaceProbe: postCloseProbe });
   assert.equal(postClose.ok, true);
   assert(!fs.existsSync(closedCache), "post-close eviction should remove only the closed episode cache");
@@ -98,6 +104,11 @@ try {
     writeAt(projectedRoot, `videos/${projectedClosedEpisode}/${projectedClosedEpisode}_FINAL.mp4`, 1, "f");
     writeAt(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`, 300, "c");
     const projectedFree = () => ({availableBytes: fs.existsSync(path.join(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`)) ? 0 : 400});
+    const heldUntilConfirmed = ensureStageDiskBudget({root: projectedRoot, stage: "S14", episode: projectedActiveEpisode, config: projectedConfig, freeSpaceProbe: projectedFree, candidateCount: 1});
+    assert.equal(heldUntilConfirmed.ok, false, "an unconfirmed sibling episode is never evicted for space");
+    assert.equal(heldUntilConfirmed.classification, "NOT_AUTHORIZED_EPISODE_MEDIA", "the shortfall names the missing clear confirmation");
+    assert(fs.existsSync(path.join(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`)));
+    writeClearAuthorization({ root: projectedRoot, episode: projectedClosedEpisode, statement: "yes safe to clear EP003" });
     const passesAfterEviction = ensureStageDiskBudget({root: projectedRoot, stage: "S14", episode: projectedActiveEpisode, config: projectedConfig, freeSpaceProbe: projectedFree, candidateCount: 1});
     assert.equal(passesAfterEviction.ok, true, "projected need evicts closed sibling cache before retry");
     assert.equal(fs.existsSync(path.join(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`)), false, "projected eviction removes only closed sibling cache");

@@ -262,7 +262,7 @@ function testSweepIntegrationPoints() {
   assert(watcher.includes('if(!sweep.ok)throw new Error("stale-state sweep could not complete safely")'), "watcher refuses to proceed after a failed cleanup action");
   assert(supervisor.indexOf('phase: "autopilot-claim"') < supervisor.indexOf(".find((x) => this.isClaimable"), "every claim pass performs a cheap sweep first");
   assert(supervisor.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused")'), "claim pass fails closed after cleanup errors");
-  assert(sync.indexOf('phase: "channel-sync-before-dirty-check"') < sync.indexOf("const dirtyNonRuntime = statusEntries"), "channel sync sweeps before its dirty check");
+  assert(sync.indexOf('phase: "channel-sync-before-dirty-check"') < sync.indexOf("const dirtyNonRuntime = checkedStatus"), "channel sync sweeps before its dirty check");
   assert(sync.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused")'), "channel sync fails closed after cleanup errors");
   assert(ship.indexOf("ship-before-autopilot-stop") < ship.indexOf('autopilot.mjs" --stop'), "release cleanup sweeps before stopping the autopilot");
   assert(ship.indexOf("ship-after-autopilot-start") > ship.indexOf("autopilot pid="), "release cleanup sweeps after starting the autopilot");

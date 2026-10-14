@@ -450,7 +450,8 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
   const runId=crypto.randomUUID();
   const timingStage=String(details?.timingStageId || stage), timingTool=String(details?.timingTool || stage), closedTimingRuns=[];
-  const base={runId,stage:String(stage),status:"started",agent:actor(),episode:episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:String(next || ""),command:(command || []).map(redact),details};
+  const clearEpisode=String(stage)==="episode-clear"&&/^EP\d{3}$/.test(String(episode||""))?String(episode).toUpperCase():null;
+  const base={runId,stage:String(stage),status:"started",agent:actor(),episode:clearEpisode||episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:String(next || ""),command:(command || []).map(redact),details};
   mutate(root,journal=>{
     journal.active ||= {};
     for (const [activeRunId, active] of Object.entries(journal.active)) {

@@ -5,15 +5,19 @@ import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
+import {writeClearAuthorization} from "./lib/episode_clear_gate.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "13", "create P13 purge fixture");
 
-test("P13 purges audition audio and chapter renders while retaining the delivered final and owned roots", () => {
+test("confirmed clear purges audition audio and chapter renders while retaining the delivered final and owned roots", () => {
   const root = makeTestTempDir("p13-purge-census-");
   try {
     const audition = `build/runtime/pipeline/${episode}/runs/run-fixture/audio/audition.wav`, chapter = `videos/${episode}/chapters/chapter-one/render.mp4`;
     const final = `videos/${episode}/${episode}_FINAL.mp4`, owned = "assets/owned/keep.wav";
     for (const relative of [audition, chapter, final, owned]) { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, relative); }
+    assert.throws(() => purgeP13RunMedia({root, episode, runId: "run-fixture", paths: [audition, chapter]}), /NOT_AUTHORIZED/);
+    assert.equal(fs.existsSync(path.join(root, chapter)), true, "unconfirmed chapter is retained");
+    writeClearAuthorization({root,episode,statement:`I confirm ${episode} is safe to clear`});
     const result = purgeP13RunMedia({root, episode, runId: "run-fixture", paths: [audition, chapter]});
     assert.deepEqual(result.purgedPaths, [audition, chapter].sort());
     assert.equal(fs.existsSync(path.join(root, audition)), false);

@@ -52,6 +52,7 @@ fs.writeFileSync(transient, "fixture");
 const config = loadDiskBudgetConfig(root);
 const eviction = consumeThenEvict({ root, config, lifetime: "transient-candidate", stage: "S25", dryRun: false, recipeByPath: () => ({ provider: "fixture", url: "fixture://tone", sha256: "a".repeat(64) }) });
 assert.equal(eviction.ok, true);
-assert.equal(fs.existsSync(transient), false);
+// W571: episode media is kept until the user confirms safe to clear; S25 consumption no longer evicts it.
+assert.equal(fs.existsSync(transient), true);
 removeTempDirSafe(root);
 console.log("test_audio_sound_design: PASS");

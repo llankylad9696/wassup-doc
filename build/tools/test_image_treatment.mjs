@@ -109,8 +109,8 @@ try {
   const foregroundAbsolute = path.join(root, layer.foregroundFile);
   assert.equal(classifyLifetime(foregroundAbsolute, { root, config: loadDiskBudgetConfig(root) }).class, "render-intermediate");
   const purge = consumeThenEvict({ root, config: loadDiskBudgetConfig(root), lifetime: "render-intermediate", episode: "EP900", stage: "S30-project-close" });
-  assert.equal(purge.ok, true);
-  assert.equal(fs.existsSync(foregroundAbsolute), false, "S30 shared class purge removes generated cutout");
+  assert.equal(purge.ok, false, "W571: an unconfirmed episode's render intermediates are not purged");
+  assert.equal(fs.existsSync(foregroundAbsolute), true, "W571: S30 keeps the generated cutout until the user confirms safe to clear");
   assert.equal(fs.existsSync(path.join(root, evidence.file)), true, "durable treatment evidence remains after media eviction");
   console.log("test_image_treatment: PASS (eligibility, rights, RGBA/edge QA, bound parallax/depth, and S30 render-intermediate purge)");
 } finally {

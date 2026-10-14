@@ -55,6 +55,7 @@
     "verify:pipeline": "node build/tools/state.mjs verify",
     "engine:run": "node engine/cli/engine_run.mjs",
     "engine:release": "node build/tools/engine_release.mjs",
+    "episode:clear": "node build/tools/stage_runner.mjs episode-clear --next \"review retained delivery metadata and start next episode\" -- node build/tools/episode_clear.mjs",
     "test:affected": "node build/tools/affected_tests.mjs",    "test:engine": "node --test engine/tests/*.mjs engine-tests/test_engine_foundation.mjs engine-tests/test_l3_ownership_guard.mjs",
     "test:corpus": "node build/tools/test_corpus_identity.mjs",
     "test:frontier": "node build/tools/test_review_frontier.mjs",

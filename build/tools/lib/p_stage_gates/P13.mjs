@@ -21,11 +21,10 @@ export function validateP13({context,outputs=[],phase="post"}={}){
     const purgePath=`build/runtime/pipeline/${episode}/runs/${runId}/finalization/purge.json`;
     const removed=[...(purge.removedPaths||[])],removedHash=crypto.createHash("sha256").update(removed.join("\n")).digest("hex");
     if(purge.completionHash!==completeHash||purge.verificationHash!==verificationHash||completion.deliveryVerification?.sha256!==verificationHash||retention.completionHash!==completeHash||retention.verificationHash!==verificationHash||close.completionHash!==completeHash||close.verificationHash!==verificationHash||retention.purgeReceiptHash!==digestRaw(contained(context.root,purgePath))||close.purgeReceiptHash!==retention.purgeReceiptHash||removedHash!==purge.removedPathsHash||new Set(removed).size!==removed.length||JSON.stringify(removed)!==JSON.stringify([...removed].sort()))errors.push("P13 completion, verification, retention, and purge hashes disagree");
-    if(completion.final?.path!==`videos/${episode}/${episode}_FINAL.mp4`||JSON.stringify(retention.final)!==JSON.stringify(completion.final)||JSON.stringify(close.final)!==JSON.stringify(completion.final)||purge.final?.sha256!==completion.final?.sha256||close.stage!=="P13"||close.status!=="complete"||purge.status!=="PURGED")errors.push("P13 retained final or close identity is invalid");
+    if(completion.final?.path!==`videos/${episode}/${episode}_FINAL.mp4`||JSON.stringify(retention.final)!==JSON.stringify(completion.final)||JSON.stringify(close.final)!==JSON.stringify(completion.final)||purge.final?.sha256!==completion.final?.sha256||close.stage!=="P13"||close.status!=="complete"||purge.status!=="RETAINED_AWAITING_CLEAR"||retention.status!==purge.status||removed.length)errors.push("P13 retained final or close identity is invalid");
     const finalFile=contained(context.root,completion.final?.path||"");
     if(!fs.existsSync(finalFile)||digestRaw(finalFile)!==completion.final.sha256)errors.push("P13 retained final video is missing or changed");
     if((purge.removedPaths||[]).some(relative=>fs.existsSync(contained(context.root,relative))))errors.push("P13 purge receipt names transient media that still exists");
   }
   return result(errors);
 }
-

@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {isRuntimeStatePath} from "./engine_tree.mjs";
+import {clearAuthorization} from "./episode_clear_gate.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEFAULT_CONFIG = path.resolve(process.cwd(), "build/config/disk_budget.json");
@@ -124,8 +125,26 @@ function normalizeBoundPath(root, value) {
 
 function episodeFromRelative(relative) {
   const normalized = normalizeRel(relative);
-  const match = normalized.match(/(?:^|\/)videos\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/episode-media\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/audio-stems\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/task_cache\/generated_images\/(EP\d{3})_/i);
+  const match = normalized.match(/(?:^|\/)videos\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/episode-media\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/audio-stems\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/task_cache\/generated_images\/(EP\d{3})_/i) || normalized.match(/^(?:assets\/(?:history|generated|audio)\/|build\/runtime\/media-cache\/).*(?:\/|^)(EP\d{3})[_-]/i);
   return match ? match[1].toUpperCase() : null;
+}
+function isFinalThumbnailPath(root, relative) {
+  const ep=episodeFromRelative(relative);
+  if(!ep)return false;
+  const file=path.join(rootPath(root),"videos",ep,"thumbnails","package.json");
+  try{const doc=JSON.parse(fs.readFileSync(file,"utf8"));return doc.episode===ep&&Array.isArray(doc.thumbnails)&&doc.thumbnails.some(row=>normalizeRel(row.path)===normalizeRel(relative));}
+  catch{return false;}
+}
+function isAmbiguousEpisodeCache(relative) {
+  const rel=normalizeRel(relative).toLowerCase();
+  return (/^assets\/history\//.test(rel)&&!/^assets\/history\/_review\/provider[-_]cache\//.test(rel)) ||
+    /^assets\/audio\/(?:music|sfx)\/_review\//.test(rel) ||
+    /^build\/runtime\/media-cache\//.test(rel) ||
+    /^build\/task_cache\/generated_images\//.test(rel);
+}
+function episodeIsClearAuthorized(root,episode,cache){
+  if(!cache.has(episode))cache.set(episode,clearAuthorization({root,episode}).authorized);
+  return cache.get(episode);
 }
 
 function markerPath(root, template, episode) {
@@ -357,8 +376,10 @@ export function probeFreeSpace(root = process.cwd(), freeSpaceProbe = null) {
 function eligibleEntries(measurement, { config, episode = null, excludeEpisode = null, preferOtherEpisodes = false, allowSharedCaches = config.retention?.cache?.allowSharedCaches === true, closedEpisodes = null, nowMs = Date.now() } = {}) {
   const minimumAgeDays = number(config.retention?.cache?.minimumAgeDays, 0);
   const minimumAgeMs = minimumAgeDays * DAY;
+  const clearCache=new Map();
   return measurement.entries.filter(entry => {
-    if (entry.class !== "cache" || !entry.size || !inside(measurement.root, entry.absolute) || entry.liveJournalBound || isProtectedControlPath(entry.relative)) return false;
+    if (entry.class !== "cache" || !entry.size || !inside(measurement.root, entry.absolute) || entry.liveJournalBound || isProtectedControlPath(entry.relative) || isFinalThumbnailPath(measurement.root,entry.relative) || (!entry.episode&&isAmbiguousEpisodeCache(entry.relative))) return false;
+    if (entry.episode && !episodeIsClearAuthorized(measurement.root,entry.episode,clearCache)) return false;
     // An episode-scoped close is deliberately narrow: shared review/provider caches have no
     // trustworthy episode identity and must not be removed by a post-close cleanup for EP###.
     if (episode && entry.episode !== String(episode).toUpperCase()) return false;
@@ -368,6 +389,8 @@ function eligibleEntries(measurement, { config, episode = null, excludeEpisode =
     if (minimumAgeMs && nowMs - entry.mtimeMs < minimumAgeMs) return false;
     return true;
   }).sort((a, b) => {
+    // Shared caches are eligible before any confirmed episode's edit window.
+    if (Boolean(a.episode) !== Boolean(b.episode)) return a.episode ? 1 : -1;
     const aOther = preferOtherEpisodes && excludeEpisode && a.episode !== String(excludeEpisode).toUpperCase() ? 0 : 1;
     const bOther = preferOtherEpisodes && excludeEpisode && b.episode !== String(excludeEpisode).toUpperCase() ? 0 : 1;
     return aOther - bOther || a.mtimeMs - b.mtimeMs || a.relative.localeCompare(b.relative);
@@ -381,6 +404,11 @@ export function planEviction({ root = process.cwd(), config = loadDiskBudgetConf
   const targetBytes = floor + projected, availableBytes = probe.availableBytes ?? 0;
   const requiredBytes = Math.max(0, targetBytes - availableBytes);
   const candidates = eligibleEntries(measurement, { config, episode, excludeEpisode, preferOtherEpisodes, allowSharedCaches, closedEpisodes });
+  const blockedCache=new Map();
+  const blockedEntries = measurement.entries.filter(entry => entry.class === "cache" && (entry.episode ? !episodeIsClearAuthorized(root,entry.episode,blockedCache) : isAmbiguousEpisodeCache(entry.relative)));
+  // NOT_AUTHORIZED only when the user's clear confirmation is what stands between the shortfall and the target; a shortfall
+  // that even the unconfirmed media could not cover is plain disk_budget_insufficient.
+  const blockedBytes = blockedEntries.reduce((sum, entry) => sum + (Number(entry.size) || 0), 0);
   const selected = [];
   let plannedBytes = 0;
   if (evictAllEligible || requiredBytes > 0) for (const entry of candidates) {
@@ -403,16 +431,18 @@ export function planEviction({ root = process.cwd(), config = loadDiskBudgetConf
     plannedBytes,
     plannedEntries: selected,
     canMeetFloor: probe.ok && availableBytes + plannedBytes >= targetBytes,
-    classification: !probe.ok ? "disk_space_probe_unavailable" : (availableBytes + plannedBytes >= targetBytes ? null : "disk_budget_insufficient")
+    classification: !probe.ok ? "disk_space_probe_unavailable" : (availableBytes + plannedBytes >= targetBytes ? null : blockedBytes > 0 && availableBytes + plannedBytes + blockedBytes >= targetBytes ? "NOT_AUTHORIZED_EPISODE_MEDIA" : "disk_budget_insufficient")
   };
 }
 
 export function evictPlanned(plan, { dryRun = false } = {}) {
   const evicted = [], failures = [];
+  const clearCache=new Map();
   if (!dryRun) for (const entry of plan.plannedEntries || []) {
     try {
       const current = classifyPath(entry.absolute, { root: plan.root, config: plan.config || loadDiskBudgetConfig(plan.root), closedEpisodes: plan.closedEpisodes });
-      if (current.class !== "cache" || current.absolute !== entry.absolute || isProtectedControlPath(entry.relative)) throw new Error("entry no longer classifies as safe cache");
+      if (current.class !== "cache" || current.absolute !== entry.absolute || isProtectedControlPath(entry.relative) || isFinalThumbnailPath(plan.root,entry.relative) || (!current.episode&&isAmbiguousEpisodeCache(entry.relative))) throw new Error("entry no longer classifies as safe cache");
+      if (current.episode && !episodeIsClearAuthorized(plan.root,current.episode,clearCache)) throw Object.assign(new Error("episode clear is NOT_AUTHORIZED"), {code: "NOT_AUTHORIZED"});
       if (!inside(plan.root, entry.absolute)) throw new Error("entry escaped root");
       fs.rmSync(entry.absolute, { force: true });
       evicted.push({ path: entry.relative, bytes: entry.size, episode: entry.episode });
@@ -427,21 +457,26 @@ export function evictPlanned(plan, { dryRun = false } = {}) {
  * pressure planner: a successful consumer is the authority for lifetime expiry, while the
  * planner remains a reserve/floor safety net. */
 export function evictLifetime({ root = process.cwd(), config = loadDiskBudgetConfig(root), lifetime, stage = null, episode = null, dryRun = false, recipeByPath = null, retainDeliverable = true } = {}) {
+  const clearCache=new Map();
+  if (episode && !episodeIsClearAuthorized(root,String(episode).toUpperCase(),clearCache))
+    return {root: rootPath(root), dryRun, candidates: [], evicted: [], failures: [], freedBytes: 0, ok: false, code: "NOT_AUTHORIZED", reason: "episode clear confirmation is missing or stale"};
   const measurement = measureDiskBudget({ root, config, closedEpisodes: episode ? [episode] : null });
   const requested = new Set(Array.isArray(lifetime) ? lifetime : [lifetime]);
   const candidates = measurement.entries.filter(entry => {
     const klass = entry.lifetime || classifyLifetime(entry.absolute, { root, config }).class;
     const recipe = typeof recipeByPath === "function" ? recipeByPath(entry.relative, entry) : null;
-    if (!requested.has(klass) || !entry.size || (entry.liveJournalBound && !recipe) || isProtectedControlPath(entry.relative)) return false;
+    if (!requested.has(klass) || !entry.size || (entry.liveJournalBound && !recipe) || isProtectedControlPath(entry.relative) || isFinalThumbnailPath(root,entry.relative) || (!entry.episode&&isAmbiguousEpisodeCache(entry.relative))) return false;
+    if (entry.episode && !episodeIsClearAuthorized(root,entry.episode,clearCache)) return false;
     if (klass === "deliverable" && retainDeliverable) return false;
-    if (episode && entry.episode && entry.episode !== String(episode).toUpperCase()) return false;
+    if (episode && entry.episode !== String(episode).toUpperCase()) return false;
     return true;
   });
   const evicted = [], failures = [];
   if (!dryRun) for (const entry of candidates) {
     try {
       const current = classifyLifetime(entry.absolute, { root, config });
-      if (!requested.has(current.class) || !inside(root, entry.absolute) || isProtectedControlPath(entry.relative)) throw new Error("entry no longer matches an evictable lifetime");
+      if (!requested.has(current.class) || !inside(root, entry.absolute) || isProtectedControlPath(entry.relative) || isFinalThumbnailPath(root,entry.relative) || (!current.episode&&isAmbiguousEpisodeCache(entry.relative))) throw new Error("entry no longer matches an evictable lifetime");
+      if (current.episode && !episodeIsClearAuthorized(root,current.episode,clearCache)) throw Object.assign(new Error("episode clear is NOT_AUTHORIZED"), {code: "NOT_AUTHORIZED"});
       fs.rmSync(entry.absolute, { force: true });
       const recipe = typeof recipeByPath === "function" ? recipeByPath(entry.relative, entry) : null;
       evicted.push({ path: entry.relative, bytes: entry.size, lifetime: current.class, stage, episode: entry.episode, retentionState: recipe ? "evicted-with-recipe" : "evicted", ...(recipe ? { refetchRecipe: recipe } : {}) });
@@ -452,13 +487,15 @@ export function evictLifetime({ root = process.cwd(), config = loadDiskBudgetCon
 
 export function consumeThenEvict(options = {}) {
   const result = evictLifetime(options);
-  if (!options.dryRun && (result.evicted.length || result.failures.length)) {
+  if (!options.dryRun && (result.evicted.length || result.failures.length || result.code)) {
     recordDiskBudgetLedger(options.root || process.cwd(), {
       operation: "consume-then-evict",
       stage: options.stage || null,
       episode: options.episode || null,
       lifetime: Array.isArray(options.lifetime) ? options.lifetime : [options.lifetime],
       status: result.ok ? "completed" : "blocked",
+      code: result.code || null,
+      reason: result.reason || null,
       freedBytes: result.freedBytes,
       evicted: result.evicted,
       failures: result.failures,
@@ -477,9 +514,9 @@ export function ensureDiskBudget(options = {}) {
     ...result,
     availableAfterEviction,
     ok: Boolean(plan.probe.ok && availableAfterEviction >= plan.targetBytes && result.failures.length === 0),
-    classification: plan.probe.ok && availableAfterEviction >= plan.targetBytes ? null : "disk_budget_insufficient",
+    classification: plan.probe.ok && availableAfterEviction >= plan.targetBytes ? null : plan.classification || "disk_budget_insufficient",
     detail: {
-      classification: plan.probe.ok && availableAfterEviction >= plan.targetBytes ? null : "disk_budget_insufficient",
+      classification: plan.probe.ok && availableAfterEviction >= plan.targetBytes ? null : plan.classification || "disk_budget_insufficient",
       bytesNeeded: plan.requiredBytes,
       bytesAvailable: plan.availableBytes,
       bytesAfterSafeEviction: availableAfterEviction,

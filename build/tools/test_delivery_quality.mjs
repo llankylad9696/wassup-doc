@@ -10,6 +10,7 @@ import {validateConcatAssetClosure, validateCurrentAssetClosure, validateFinalMe
 import {createFinalWatchthroughSheet} from "./lib/final_watchthrough_extraction.mjs";
 import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, atomicJson, finalWatchthroughSheetPath, safeProjectFile, sha256File, validateFinalWatchthroughBundle} from "./lib/final_watchthrough.mjs";
 import {purgeTransientEpisodeMedia} from "./lib/episode_media_retention.mjs";
+import {writeClearAuthorization} from "./lib/episode_clear_gate.mjs";
 import {chapterFingerprint} from "./lib/render_fingerprint.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -136,6 +137,8 @@ const completion = {episode: fixtureEpisode, status: "production-delivery-comple
   }};
 write(temp, "build/delivery_complete.json", completion);
 write(temp, "build/final_media_pass.json", {episode: fixtureEpisode, uploadMaster: completion.uploadMaster});
+assert.throws(() => purgeTransientEpisodeMedia({root: temp, episode: fixtureEpisode, completion}), /NOT_AUTHORIZED/, "delivery retains upload and review media until confirmed clear");
+writeClearAuthorization({root: temp, episode: fixtureEpisode, statement: `I confirm ${fixtureEpisode} is safe to clear`});
 const purge = purgeTransientEpisodeMedia({root: temp, episode: fixtureEpisode, completion});
 assert.equal(purge.status, "PURGED", "S30 transient media cleanup records successful purge hashes");
 assert.equal(fs.existsSync(uploadFile), false, "S30 removes the exact 1440p upload file after hash validation");
