@@ -3866,3 +3866,25 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   (pending-groups -> bridge-author haiku agents -> submit-answers -> restart watcher `node plan/tools/claude_bridge.mjs watch
   --interval 3 --max-minutes 480 > .tmp/claude_bridge_watch.out 2>&1`). Read LONG_TIMER lines in autopilot_watch.stderr.log.
 - QUOTA 23:03: 5-hour 37% (resets 03:20 SAST), weekly 5%.
+
+## UPDATE 321 (2026-10-15 00:30 SAST) - ship 125 adopted, W578 proven live, P05 finishing; quota 81%
+- SHIP 125 ADOPTED 23:34 (engine a0e4013 -> release c914f20): 29.5 min (preship 20, engine:release 4.5, adopt 2).
+- LIVE PROOF: P05 now sends Haiku judge requests via the bridge (W578 fixed the Gemma/Luna off-route). 19 batches
+  answered 23:57-00:26 (~85 requests, 182 judgements; early tally GENERIC 13 / SUBSTITUTE 2 / REJECT 9 of 24).
+  W575 check-ins live (STAGE_CHECKIN lines every 5 min in the autopilot stdout log; records in
+  build/runtime/stage_checkins/EP001/). W577 LONG_TIMER found the 600 s sleep: http.mjs:354 download retry obeying
+  Retry-After 600 -> fixed W580 (f661573).
+- COMMITTED, NOT SHIPPED: a945d7a W579 (tracer journal: killed children keep complete traces; ~19 untraceable tests incl.
+  test_engine_release_train 1846 s become reusable); ef3d8e3 check-in CPU baseline; f661573 W580; e4202c7 ledger.
+  Ship them together (ship 126) when P05 is not mid-run.
+- P05 (run started ~23:56) passed its 30-min wall budget at ~00:26; it was waiting on two 600 s download sleeps until
+  ~00:35 (pre-W580 code), then hands off unmet requirements (P06 gap fill) and P06 starts.
+- BRIDGE LOOP: scratchpad script `bridge_cycle.sh <ids>` (waits for answers, submit-answers, re-watches, prints next ids).
+  Without it: `node plan/tools/claude_bridge.mjs pending-groups` -> one bridge-author agent per 1-2 requests (model haiku
+  for claude-haiku-5-5, opus for claude-opus-5-5) -> `node plan/tools/claude_bridge.mjs submit-answers` -> restart
+  `node plan/tools/claude_bridge.mjs watch --interval 3 --max-minutes 480 > .tmp/claude_bridge_watch.out 2>&1`.
+  Cost: ~28k Haiku tokens per 1-request agent, ~40k per 2-request agent; ~25% of the 5-hour window per 30 min of P05.
+- QUOTA 00:29: 5-hour 81% (resets 03:20 SAST), weekly 11%. Stop at 98%: commit, UPDATE, then resume after 03:20.
+- NEXT: when P05 ends -> P06 (gap fill), then P07-P09 (Opus creative via bridge: opus bridge-author agents), P10-P13.
+  Ship 126 (W579+W580+check-in fix) at a stage boundary. Remaining follow-ups: typed stage-cancel (drain cannot stop a
+  stage owner); ~40 other untraceable tests (tool-cwd-in-root:git); P04 declared non-reusable (replays 9 min each rebind).
