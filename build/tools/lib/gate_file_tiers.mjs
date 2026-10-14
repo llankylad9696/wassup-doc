@@ -1035,7 +1035,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_gate_tiers_lazy.mjs",
   "build/tools/test_w576_frontier_identity_memo.mjs",
   "build/tools/test_w578_p05_judge_route.mjs",
-  "build/tools/test_w579_trace_journal.mjs",
   "build/tools/test_w580_download_retry_cap.mjs",
   "build/tools/test_w581_p05_pair_content_error.mjs",
   "build/tools/test_p04_frontier_scale.mjs",

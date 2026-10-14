@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {TRACE_ROOT_ENV, TRACE_DIR_ENV, TRACE_PATHS_ONLY_ENV, materializeTraceJournals, traceImportFlag} from "./test_input_trace.mjs";
+import {TRACE_ROOT_ENV, TRACE_DIR_ENV, TRACE_PATHS_ONLY_ENV, traceImportFlag} from "./test_input_trace.mjs";
 import {isEngineOwnedPath, computeEngineTreeHash} from "./engine_tree.mjs";
 import {assessP00Currency} from "./p00_context.mjs";
 import {buildP00FreezeIdentity} from "./p_stage_runtime.mjs";
@@ -251,7 +251,6 @@ function pathIsEntry(entry, suffix) {
 }
 function readTraceBodies(root, traceDir) {
   const bodies = [], reasons = new Set();
-  materializeTraceJournals(traceDir);
   let entries;
   try { entries = fs.readdirSync(traceDir, {withFileTypes: true}); }
   catch { return {bodies, reasons: new Set(["trace-unreadable"])}; }
