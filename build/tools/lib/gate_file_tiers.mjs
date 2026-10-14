@@ -34,6 +34,7 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/StageWallclockReviewV1.schema.json",
   "build/tools/test_stage_wallclock_review.mjs",
   "build/tools/lib/stage_checkin.mjs",
+  "build/tools/lib/long_timer_audit.mjs",
   "build/tools/test_stage_checkin.mjs",
   "build/tools/lib/ship_wallclock_review.mjs",
   "build/schemas/ShipWallclockReviewV1.schema.json",

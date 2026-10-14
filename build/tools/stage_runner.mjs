@@ -6,6 +6,7 @@ import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mj
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {jobDirectoryForEpisode} from "./lib/job_store.mjs";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
@@ -218,7 +219,10 @@ const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const wallclockStartedAt=new Date().toISOString();
-const profileArgs=isPStage?[`--cpu-prof`,`--cpu-prof-interval=50000`,`--cpu-prof-dir=${profileDirectory(process.cwd(),runnerEpisode,stage)}`,`--cpu-prof-name=${tracker.runId}.cpuprofile`]:[];
+// W577: every P stage child reports any timer of a minute or more (LONG_TIMER) with its call site.
+const longTimerAudit=pathToFileURL(path.join(process.cwd(),"build","tools","lib","long_timer_audit.mjs")).href;
+if(isPStage){childEnv.TQP_LONG_TIMER_EPISODE=String(runnerEpisode).toUpperCase();childEnv.TQP_LONG_TIMER_STAGE=stage;}
+const profileArgs=isPStage?[`--import=${longTimerAudit}`,`--cpu-prof`,`--cpu-prof-interval=50000`,`--cpu-prof-dir=${profileDirectory(process.cwd(),runnerEpisode,stage)}`,`--cpu-prof-name=${tracker.runId}.cpuprofile`]:[];
 if(isPStage)fs.mkdirSync(profileDirectory(process.cwd(),runnerEpisode,stage),{recursive:true});
 const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
 const resourceSampler=isPStage?createStageResourceSampler(child.pid):null;
