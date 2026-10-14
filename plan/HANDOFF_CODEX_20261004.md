@@ -3660,3 +3660,17 @@ no unnecessary waits, stay within rate limits.
   calls/min, band estimates; P05 target <=15 min, hard stop 30.
 - RUNNING: bridge watcher b633hd1c9. Worktrees W557-W571 to retire after ship 123 adopts. Later: legacy Gemma/Luna P05
   code removal, W558/W565 orders.
+
+## UPDATE 316 (2026-10-14 20:00 SAST)
+- SHIP 123 ADOPTED: release 4224c8b (engine 24dbd6e) in titanic-works, 19:10-19:51 = 41 min (ship 122 failed at 91 min).
+  preship 25 min, engine:release 10.5 min, adoption 1.5 min (critical suite reused from the release record = W570 works).
+  Output plan/orders/W449/ship123_runner.out.
+- SHIP WALL-CLOCK REVIEW (W530 follow-up): 240 SHIP_REUSE_DEFECT lines, 164 are UNDECLARED_PATH
+  unchanged-identity-cache-miss (worker/resume/review tests rerun with unchanged identity) - biggest remaining preship cost;
+  test_engine_release_train 2605s flagged REUSE_DEFECT. Order this after EP001 P05 is moving.
+- LIVE: autopilot pid 9208 (watcher 4740) restarted 19:51. REBIND_DECISION refreeze (llm_routing.json changed; P00 consumes
+  it) -> P00 rerunning, P01-P04 expected to reuse; then P05 on the Haiku route. REUSE_AUDIT P00 OVERBROAD_IDENTITY
+  p05_demand.json (P00 identity should not include it) - small fix later.
+- NEXT: when P05 starts, answer bridge requests (`node plan/tools/claude_bridge.mjs pending-groups` -> bridge-author agents
+  -> `submit-answers`); watch accept rate, calls/min, band estimates; target <=15 min, stop at 30.
+- QUOTA 19:55: 5-hour ~10%, weekly ~88%.
