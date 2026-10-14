@@ -12,3 +12,7 @@ cache / saving finding. Newest at the bottom. Times SAST.
 | P03 | ~22:27 | ~22:30 | ~2 min | n/a | 50/50 beats adopted from cache, 0 model calls (W572 works). |
 | P04 | ~22:30 | 22:39 | ~9 min | P04_DEMAND met=463 unmet=0, 27 requests | 355 s budget spent. Declared non-reusable: replays checkpoints. Candidate: make P04 reusable when demand + provider identity unchanged. |
 | W574 focused tests | 22:31 | 22:32 | ~12 s | n/a | 8 tests + audit, all PASS. |
+| P05 (ship 124 code) | 22:41:38 | 23:04 (killed) | 23 min | 5 min: idle, 4x 600000 ms native timers, no sockets | 11 min idle start-up sleep (site unknown -> W577 LONG_TIMER audit); then Gemma+Luna judging (W578 off-route). Killed by hand: drain cannot stop a stage owner. |
+| P04 analysis | - | - | - | CPU profile | 446 s CPU / 554 s wall: per-lookup qualification re-stat + page-variant rebuild (W576 memo). |
+| ship 125 (W574-W578) | 23:05:28 | 23:34:54 | 29.5 min | 5 min: preship running, normal | preship 20 min (ship 124: 37); engine:release 4.5 min (9); adopt 2 min. Longest test test_engine_release_train 1846 s, untraceable (killed children) -> W579 journal. |
+| W579 trace/reuse tests (15) | 23:37 | 23:39 | ~1.5 min | n/a | all PASS. |
