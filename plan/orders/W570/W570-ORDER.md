@@ -1,6 +1,6 @@
 # W570 Adoption critical-suite replay: keep the failing output and give a load-flaky test its isolated rerun
 
-Kind: implementation
+Kind: complex
 
 START FROM: current HEAD (7dcee62 or later).
 HISTORY: (read, do not redo) ship 122 (plan/orders/W449/ship122_runner.out lines 29-33): adopt-release replayed the whole

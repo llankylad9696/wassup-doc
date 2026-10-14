@@ -1,6 +1,6 @@
 # W568 Claude calls use only the logged-in desktop account (session bridge), with image attachments and the Haiku cheap band
 
-Kind: implementation
+Kind: complex
 
 START FROM: current HEAD (7dcee62 or later: DECISIONS W567-W569, bed0b23 W564 merge).
 HISTORY: (read, do not redo) W531 (claude_session_bridge.mjs: CLI-first, bridge only after a CLI usage limit),
