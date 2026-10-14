@@ -3644,3 +3644,19 @@ no unnecessary waits, stay within rate limits.
   typed quota pause, perf/quality invariants; make adoption replay persist failed output + retry FLAKY_UNDER_LOAD tests alone
   (ship 122 cause); then ship 123 alone and watch P05 live. CLI Claude account hit weekly limit (resets 20:00 SAST).
 - RUNNING: bridge watcher b633hd1c9 (P07). Worktrees W557-W563 to retire; W565/W566 hold design + bake-off evidence.
+
+## UPDATE 315 (2026-10-14 19:20 SAST)
+- STATE: EP001 P00-P04 complete; P05 HELD until ship 123. P05 route DECIDED (DECISIONS W567-W569): Haiku 5.5 visual judge
+  on one evidence sheet per candidate, IDEAL/SUBSTITUTE/GENERIC/REJECT (GENERIC fills a beat, keeps looking), cheap band
+  (<90k est. input tokens/request), every Claude call via the logged-in desktop bridge (no CLI, W568), nothing cleared until
+  the user says "safe to clear" (W571).
+- COMMITTED: c065b8f W567; 0b24928 W568 + W570 (adoption replay restores .tmp dirs = ship 122 reuse miss; flaky-under-load
+  rerun alone) + CLAUDE.md quota 98%/98%; 7da2f4e W571 + disk_budget NOT_AUTHORIZED only when a clear would cover the
+  shortfall; test:affected 329/0 (2 FLAKY_UNDER_LOAD passed alone) + clear-gate rerun PASS.
+- QUOTA (19:20): 5-hour 9%, weekly 88% (stop at 98%; resets 2026-10-18 10:00 SAST).
+- NEXT: ship 123 alone: `bash plan/tools/ship_release.sh > plan/orders/W449/ship123_runner.out 2>&1` (background); measure
+  reuse vs ship 122. After adoption the autopilot resumes P05 on the Haiku route: answer bridge requests with
+  `node plan/tools/claude_bridge.mjs pending-groups` -> bridge-author agents -> `submit-answers`; watch accept rate,
+  calls/min, band estimates; P05 target <=15 min, hard stop 30.
+- RUNNING: bridge watcher b633hd1c9. Worktrees W557-W571 to retire after ship 123 adopts. Later: legacy Gemma/Luna P05
+  code removal, W558/W565 orders.
