@@ -267,6 +267,7 @@ export const GATE_FILES_HARDCODED = [
   // required before selection. It is correctness policy, not ordinary producer configuration.
   "build/config/media_review_policy.json",
   "build/config/treatment_categories.json",
+  "build/config/perf_invariants.json",
   "build/config/channel_target_locks.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
@@ -658,6 +659,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/external_action_guard.mjs",
   "build/tools/lib/secret_redaction.mjs",
   "build/tools/test_rule_registry.mjs",
+  "build/tools/test_perf_invariants.mjs",
   "build/tools/test_spoken_text.mjs",
   "build/tools/test_free_first_routing.mjs",
   "build/tools/tts_ai33.mjs",

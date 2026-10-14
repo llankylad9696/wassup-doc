@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "PerfReplayV1",
+  "episode": "EP937",
+  "requirements": ["alpha", "beta", "gamma"],
+  "candidateIds": ["asset-a", "asset-b", "asset-c"],
+  "earlyStages": ["P00", "P01", "P02", "P03"]
+}

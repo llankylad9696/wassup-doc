@@ -150,7 +150,7 @@ function queueWorkItem(root,record){
   const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
   const dir=inside(root,fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock");fs.mkdirSync(dir,{recursive:true});
   const file=path.join(dir,`stage-wallclock-${record.stage}-${key}.json`);
-  const evidence={schemaVersion:1,kind:"stage-speed-up",stage:record.stage,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,workUnits:record.workUnits,profile:record.profile.summary};
+  const evidence={schemaVersion:1,kind:"stage-speed-up",repairType:record.verdict==="OVER_TARGET"?"STAGE_OVER_TARGET":"STAGE_SPEED_REVIEW",status:"queued",stage:record.stage,episode:record.episode,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,workUnits:record.workUnits,profile:record.profile.summary};
   fs.writeFileSync(file,`${JSON.stringify(evidence,null,2)}\n`);
   return relative(root,file);
 }

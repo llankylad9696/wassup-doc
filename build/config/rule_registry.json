@@ -185,6 +185,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/perf_invariants.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/media_toolchain.json",
       "tier": "HARDCODED"
     },
@@ -401,6 +405,44 @@
       ],
       "status":"enforced",
       "configTier":"HARDCODED"
+    },
+    {
+      "id":"config-governance-perf-invariants",
+      "statement":"build/config/perf_invariants.json locks deterministic work ceilings in the HARDCODED integrity tier.",
+      "source":"build/config/perf_invariants.json: \"schemaVersion\": \"PerfInvariantsV1\",",
+      "enforcement":[
+        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"build/config/perf_invariants.json"},
+        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage","assertion":"assert.equal(tiers, 1, `${file} must appear in exactly one gate-integrity tier`);"},
+        {"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"PerfInvariantsV1","assertion":"assert.equal(policy.schemaVersion,\"PerfInvariantsV1\");"}
+      ],"status":"enforced","configTier":"HARDCODED"
+    },
+    {
+      "id":"perf-invariant-p04-rerun-same-run","statement":"A completed P04 run with the same identity and exhausted budget issues zero provider requests.","source":"build/config/perf_invariants.json: \"id\":\"p04-rerun-same-run\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/p04_discovery.mjs","symbol":"priorSpentMs"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-rerun-same-run","assertion":"assert.equal(failures,0,"}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-p04-normalizer-change","statement":"A candidate normalizer change must reproject cached pages without new provider requests; W561 is the sole temporary pending gate.","source":"build/config/perf_invariants.json: \"id\":\"p04-normalizer-change\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"reuseIdentity"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-normalizer-change","assertion":"assert(!Object.hasOwn(row,\"pendingOrder\")||row.id===\"p04-normalizer-change\""}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-p04-handoff-edges","statement":"P04 persists one distinct reviewable candidate edge for every candidate counted toward requirement demand.","source":"build/config/perf_invariants.json: \"id\":\"p04-handoff-edges\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"assertDemandHandoffEdges"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p04-handoff-edges","assertion":"assert.equal(failures,0,"}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-p05-rerun","statement":"Unchanged P05 pairs reuse checks cache without pair rechecks or model calls.","source":"build/config/perf_invariants.json: \"id\":\"p05-rerun\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"checkpointPair"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p05-rerun","assertion":"assert.equal(failures,0,"}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-p05-demand-stop","statement":"P05 dispatches zero more pairs after a requirement is met.","source":"build/config/perf_invariants.json: \"id\":\"p05-demand-stop\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p05-demand-stop","assertion":"assert.equal(failures,0,"}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-p05-transport","statement":"A raw P05 network error defers one pair and lets the stage continue.","source":"build/config/perf_invariants.json: \"id\":\"p05-transport\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"TRANSPORT_FAILURE"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"p05-transport","assertion":"assert.equal(failures,0,"}],"status":"enforced"
+    },
+    {
+      "id":"perf-invariant-stage-reuse","statement":"P00-P03 replay with unchanged inputs re-produces zero artifacts.","source":"build/config/perf_invariants.json: \"id\":\"stage-reuse\"",
+      "enforcement":[{"kind":"validator","file":"build/tools/lib/stage_retry_store.mjs","symbol":"reuseOrCreateWorkUnit"},{"kind":"test","file":"build/tools/test_perf_invariants.mjs","symbol":"stage-reuse","assertion":"assert.equal(failures,0,"}],"status":"enforced"
     },
     {
       "id": "p07a-opus-base-signature-allocation",
