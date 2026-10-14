@@ -281,6 +281,7 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
   throw lastError;
 }
 
+export const DOWNLOAD_RETRY_SLEEP_CAP_MS = 30_000;
 export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = "", fetchImpl = globalThis.fetch} = {}) {
   fs.mkdirSync(path.dirname(dest), {recursive: true});
   let total = 0;
@@ -351,7 +352,14 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
       const transient = controller.signal.aborted || error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|other side closed|\(truncated\)/i.test(message);
       fs.rmSync(dest, {force: true}); // never leave a truncated partial file behind on a retry or final failure
       if (!transient || attempt === 3) throw error;
-      await new Promise(resolve => setTimeout(resolve, Math.max(error?.retryAfterMs || 0, attempt * 1500)));
+      // W580: a server Retry-After longer than DOWNLOAD_RETRY_SLEEP_CAP_MS is never slept inside the caller (EP001 P05 slept
+      // 600 s on four download slots, twice). The same error is rethrown carrying nextEligibleAt; the caller defers the item.
+      const retryAfterMs = Math.max(0, Number(error?.retryAfterMs) || 0);
+      if (retryAfterMs > DOWNLOAD_RETRY_SLEEP_CAP_MS) {
+        try { if (!error.nextEligibleAt) error.nextEligibleAt = new Date(Date.now() + retryAfterMs).toISOString(); } catch { /* frozen error: rethrow as is */ }
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, Math.max(retryAfterMs, attempt * 1500)));
     } finally {
       clearTimeout(timer);
     }
