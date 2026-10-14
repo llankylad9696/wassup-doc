@@ -5,6 +5,7 @@
 // momentOffsetsForGraph and binds the best moment start as the video source offset (same field fair-use windows use).
 import crypto from "node:crypto";
 import fs from "node:fs";
+import {Worker} from "node:worker_threads";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -82,6 +83,13 @@ export function indexVideoScenes({root,episode,file,sourceHash,durationMs,policy
   }finally{for(const leftover of [temp,`${temp}.final`])if(fs.existsSync(leftover))fs.rmSync(leftover,{recursive:true,force:true});}
 }
 
+/** Keep ffmpeg's synchronous scene scan off the stage event loop so other requirements can advance. */
+export function indexVideoScenesConcurrent(options){return new Promise((resolve,reject)=>{
+  const worker=new Worker(`const {parentPort,workerData}=require('node:worker_threads');import(workerData.module).then(({indexVideoScenes})=>parentPort.postMessage({value:indexVideoScenes(workerData.options)})).catch(error=>parentPort.postMessage({error:{code:error.code||'RENDER_FAILURE',message:String(error.message||'scene index failed')}}));`,{eval:true,workerData:{module:import.meta.url,options}});
+  worker.once("message",message=>message.error?reject(Object.assign(new Error(message.error.message),{code:message.error.code})):resolve(message.value));
+  worker.once("error",reject);worker.once("exit",code=>{if(code!==0)reject(fail("RENDER_FAILURE","P05 scene index worker exited unexpectedly"));});
+});}
+
 const shotOf=requirement=>{const plan=requirement?.visualPlan;return plan?{idealShot:plan.idealShot,subject:plan.subject,place:plan.place,era:plan.era,mustShow:plan.mustShow,mustAvoid:plan.mustAvoid,visualRole:plan.visualRole}:{context:requirement?.context||null,purpose:requirement?.purpose||null};};
 const SYSTEM_TEXT="Observe each attached scene image. Return strict JSON {scenes:[{index,score,caption}]} with every requested index once, in order. Base scores on visible shot fit only.";
 const validScores=(parsed,indexes)=>Array.isArray(parsed?.scenes)&&parsed.scenes.length===indexes.length&&parsed.scenes.every((row,i)=>row?.index===indexes[i]&&Number.isInteger(row.score)&&row.score>=0&&row.score<=100&&typeof row.caption==="string"&&row.caption.length<=160);
@@ -98,7 +106,8 @@ export function selectMoments({scenes,scores,policy,durationMs}){
 }
 
 export async function judgeVideoMoments({context,requirement,file,sourceHash,durationMs,transport=null,policy=loadMomentPolicy(),indexScenes=indexVideoScenes}={}){
-  const index=indexScenes({root:context.root,episode:context.episode,file,sourceHash,durationMs,policy});
+  const options={root:context.root,episode:context.episode,file,sourceHash,durationMs,policy};
+  const index=await (indexScenes===indexVideoScenes?indexVideoScenesConcurrent(options):indexScenes(options));
   const shot=shotOf(requirement),imageHashes=index.scenes.map(row=>row.imageSha256);
   const judgementKey=digest({sourceHash,recipeVersion:MOMENT_RECIPE_VERSION,policy,shot,imageHashes}),judgementFile=path.join(index.dir,`judgement-${judgementKey}.json`);
   let judged=null;

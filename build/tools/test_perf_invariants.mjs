@@ -9,7 +9,7 @@ import {runDiscoveryFrontier as replayPages} from "./lib/provider_frontier.mjs";
 import {loadProviderContract,buildQueryVariant} from "./lib/provider_contracts.mjs";
 import {demandSnapshot,assertDemandHandoffEdges} from "./lib/p04_demand.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
-import {selectP05Wave} from "./lib/p05_demand.mjs";
+import {selectP05Wave,createP05RelevanceCoordinator} from "./lib/p05_demand.mjs";
 import {openStageRetryStore,reuseOrCreateWorkUnit,stageInputIdentity} from "./lib/stage_retry_store.mjs";
 import {completePStage,recordPStageReuseBoundary} from "./lib/p_stage_runtime.mjs";
 import {writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
@@ -74,6 +74,10 @@ async function p05Counters(){
     const extra={candidate:{candidateId:"extra",mediaType:"image"},requirement:demand,dispatched:false};
     const finished=new Map([["met",[{pair:done,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:"done"}}}}}]]]);
     measure("p05-demand-stop",selectP05Wave({requirements:[demand],queues:new Map([["met",[done,extra]]]),finished,config}).length);
+    const reqs=[{opportunityId:"wave-a"},{opportunityId:"wave-b"}],wave=reqs.flatMap(requirement=>["one","two","three"].map(id=>({candidate:{candidateId:`${requirement.opportunityId}-${id}`},requirement})));
+    let calls=0;const coordinator=createP05RelevanceCoordinator(wave,{config:{maxCandidatesPerRelevanceCall:3},judge:async rows=>(calls++,rows),dispatch:run=>run()});
+    await Promise.all(wave.map(pair=>coordinator.judge({candidate:pair.candidate,requirement:pair.requirement})));
+    measure("p05-relevance-calls-per-wave",Math.abs(calls-reqs.length));
   }finally{removeTempDirSafe(temp);}
 }
 

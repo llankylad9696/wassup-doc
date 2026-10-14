@@ -10,7 +10,7 @@ import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {retryableTransportError} from "./lib/http.mjs";
 import {createLongVideoVisualJudge,loadMomentPolicy} from "./lib/p05_moment_index.mjs";
-import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter} from "./lib/p05_demand.mjs";
+import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
@@ -86,10 +86,17 @@ export async function produceP05(context){
   const config=loadP05DemandConfig(context.root);config.memory=readP05DemandMemory(context.root);
   const wall=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/duration_budgets.json"),"utf8")).stages?.P05?.budgetMs;
   if(!Number.isSafeInteger(wall)||wall<1)throw new TypeError("P05 wall budget is missing");
-  const started=Date.now(),limit=createP05Limiter(config),finished=new Map();
+  const finished=new Map();
   const profile=context.profile||context.channelProfile;
   if(!profile?.channelId&&!profile?.channel_id)throw Object.assign(new Error("P05 channel identity is missing"),{code:"MISSING_FIELD"});
   const targets=loadChannelTargetLock({root:context.root,profile}).targets;
+  const budget=createP05WallBudget({root:context.root,runId:context.runId,inputHashes:{candidates:`sha256:${sha(candidateSet.items)}`,options:`sha256:${sha(optionSet.items)}`,requirements:`sha256:${sha(requirements)}`,demandConfig:`sha256:${sha(config)}`,targetLock:`sha256:${sha(targets)}`,durationBudget:`sha256:${sha(wall)}`},budgetMs:wall,clock:context.services?.p05WallClock||Date.now});
+  const accountCount=context.policy?.productionLunaTransport?.group?.accounts?.length;
+  if(pairs.size&&(!Number.isSafeInteger(accountCount)||accountCount<1))throw Object.assign(new Error("P05 has no frozen Luna accounts"),{code:"SCHEMA_MISMATCH"});
+  const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"relevance",accountCount:accountCount||Infinity}),groupLimit=createP05Limiter(config,{mode:"relevance",accountCount:accountCount||Infinity});
+  const candidateGate=createP05CandidateGate();
+  const {createProductionMediaServices}=await import("./lib/p_production_media_services.mjs");
+  const batchService=createProductionMediaServices({context});
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
@@ -107,27 +114,40 @@ export async function produceP05(context){
     const reviewerReceipt={reviewId:`p05-review-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,checkHash:sha(reviewed.check),reviewerId:"p05-rubric-checks-v1",decision:reviewed.check.decision,recordedAt:new Date().toISOString()};
     observations.push(observation);reviews.push(reviewerReceipt);
   };
-  const runWave=async wave=>{
-    // A candidate has one worker per wave, so its materialization cannot race across requirements.
-    const groups=new Map(),results=new Map();for(const pair of wave){const rows=groups.get(pair.candidate.candidateId)||[];rows.push(pair);groups.set(pair.candidate.candidateId,rows);}
-    await Promise.all([...groups.values()].map(async rows=>{for(const pair of rows){if(Date.now()-started>=wall){pair.dispatched=false;continue;}const fairUse=isFallbackRightsBasis(pair.candidate.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;const unit=await limit(pair.candidate,()=>Date.now()-started>=wall?null:checkpointPair(context,pair,fairUse));if(!unit){pair.dispatched=false;continue;}results.set(pair,unit);}}));
+  const runWave=async(wave,{replay=false}={})=>{
+    const results=new Map();
+    const groups=new Map();for(const pair of wave){const rows=groups.get(pair.requirement.opportunityId)||[];rows.push(pair);groups.set(pair.requirement.opportunityId,rows);}
+    const groupResults=await Promise.allSettled([...groups.values()].map(rows=>groupLimit(null,async()=>{
+      if(!replay&&budget.expired()){for(const pair of rows)pair.dispatched=false;return;}
+      const coordinator=createP05RelevanceCoordinator(rows,{config,judge:items=>batchService.p05RelevanceBatch(items),dispatch:run=>routeLimit(null,run),contextCeilingTokens:context.policy.productionLunaTransport.group.boundedContextCeilingTokens,maxOutputTokens:context.policy.productionLunaTransport.taskSpecs["p05-relevance"].maxTokens});
+      const pairContext={...context,services:{...context.services,p05Relevance:args=>coordinator.judge(args),p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
+      const pairResults=await Promise.allSettled(rows.map(async pair=>{
+        if(!replay&&budget.expired()){pair.dispatched=false;coordinator.complete(pair);return;}
+        const fairUse=isFallbackRightsBasis(pair.candidate.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;
+        try{const unit=await checkpointPair(pairContext,pair,fairUse);results.set(pair,unit);}finally{coordinator.complete(pair);}
+      }));
+      const failed=pairResults.find(row=>row.status==="rejected");if(failed)throw failed.reason;
+    })));
+    const failed=groupResults.find(row=>row.status==="rejected");if(failed)throw failed.reason;
     for(const pair of wave)if(results.has(pair))await record(pair,results.get(pair));
+    budget.save();
   };
+  try{
   // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
   // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
   const retryFile=path.join(context.root,"build/runtime/pipeline/stage_retries.json");
   const priorUnits=fs.existsSync(retryFile)?JSON.parse(fs.readFileSync(retryFile,"utf8")).workUnits||{}:{};
   const cachedOpen=[...pairs.values()].filter(pair=>!isFallbackRightsBasis(pair.candidate.rights?.license)&&priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,null)}`]);
-  if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)));
+  if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)),{replay:true});
   const cachedFallback=[...pairs.values()].filter(pair=>{if(!isFallbackRightsBasis(pair.candidate.rights?.license))return false;const fairUse=buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})});return fairUse.admitted&&Boolean(priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,fairUse)}`]);});
-  if(cachedFallback.length)await runWave(cachedFallback.map(pair=>(pair.dispatched=true,pair)));
+  if(cachedFallback.length)await runWave(cachedFallback.map(pair=>(pair.dispatched=true,pair)),{replay:true});
   for(let fallback=false;;){
-    if(Date.now()-started>=wall)break;
+    if(budget.expired())break;
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
     if(!wave.length){if(!fallback){fallback=true;continue;}break;}
     await runWave(wave);
   }
-  const reason=Date.now()-started>=wall?"budget":"options-exhausted";
+  const reason=budget.expired()?"budget":"options-exhausted";
   const demand=p05Handoff(requirements,queues,finished,config,reason);
   const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
   const markedOptions={...optionSet,items:optionSet.items.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})}))};
@@ -151,6 +171,7 @@ export async function produceP05(context){
     {role:"luna-call-receipts",relativePath:`${base}/luna_call_receipts.json`,payload:{schemaVersion:"PLunaReceiptSetV1",episodeId:context.episode,runId:context.runId,calls:lunaCalls},schema:"PLunaReceiptSetV1"},
     {role:"source-materializations",relativePath:`${base}/source_materializations.json`,payload:sourceMaterializations,schema:"AssetMaterializationManifestV1"},
   ],workUnits:[]};
+  }finally{budget.close();}
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P05",argv,produce:produceP05});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 // No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);

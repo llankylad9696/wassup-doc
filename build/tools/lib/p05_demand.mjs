@@ -5,6 +5,9 @@ import {readChannelMediaMemory} from "./channel_media_memory.mjs";
 import {isFallbackRightsBasis} from "./rights_licenses.mjs";
 import {p03PlannerFields} from "./p_provider_requests.mjs";
 import {contentClassFor} from "./sourcing_query_planner.mjs";
+import crypto from "node:crypto";
+import {openCheckpointStore} from "./checkpoint_store.mjs";
+import {computeWorkUnitKey} from "./work_unit_key.mjs";
 
 const idOf=row=>row?.opportunityId||row?.requirementId||row?.id;
 const slotsFor=row=>row.shotSlots??row.slotCount??row.shotCount??(Array.isArray(row.shots)?row.shots.length:1);
@@ -15,7 +18,7 @@ const tier=(candidate,requirement,capabilities)=>{const contentClass=contentClas
 
 export function loadP05DemandConfig(root){
   const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8"));
-  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"]))throw new TypeError("P05 demand config is malformed");
+  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerRelevanceCall)||value.maxCandidatesPerRelevanceCall<1||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"]))throw new TypeError("P05 demand config is malformed");
   return value;
 }
 export function requirementNeed(row,memory,config){
@@ -55,8 +58,66 @@ export function p05Handoff(requirements,queues,finished,config,reason){
   return {states,notNeeded,gaps,met:states.length-gaps.length,unmet:gaps.length};
 }
 export function p05Host(candidate){try{return new URL(candidate.directUrl||candidate.sourceUrl).hostname.toLowerCase();}catch{return "default";}}
-export function createP05Limiter(config){const active=new Map(),waiting=[];
-  const capacity=key=>key.startsWith("host:")?(config.downloadHostConcurrency[key.slice(5)]??config.downloadHostConcurrency.default):config.modelRouteConcurrency[key.slice(6)];
+export function createP05Limiter(config,{mode="all",accountCount=Infinity}={}){const active=new Map(),waiting=[];
+  const capacity=key=>key.startsWith("host:")?(config.downloadHostConcurrency[key.slice(5)]??config.downloadHostConcurrency.default):key==="route:p05-relevance"?Math.min(config.modelRouteConcurrency["p05-relevance"],accountCount):config.modelRouteConcurrency[key.slice(6)];
   const drain=()=>{for(let i=0;i<waiting.length;){const task=waiting[i];if(task.keys.every(key=>(active.get(key)||0)<capacity(key))){waiting.splice(i,1);for(const key of task.keys)active.set(key,(active.get(key)||0)+1);task.run().then(task.resolve,task.reject).finally(()=>{for(const key of task.keys)active.set(key,active.get(key)-1);drain();});}else i++;}};
-  return (candidate,run)=>new Promise((resolve,reject)=>{const keys=[`host:${p05Host(candidate)}`,"route:p05-relevance","route:media-triage-visual"];waiting.push({keys,run,resolve,reject});drain();});
+  return (candidate,run)=>new Promise((resolve,reject)=>{const keys=mode==="materialize"?[`host:${p05Host(candidate)}`,"route:media-triage-visual"]:mode==="relevance"?["route:p05-relevance"]:[`host:${p05Host(candidate)}`,"route:p05-relevance","route:media-triage-visual"];waiting.push({keys,run,resolve,reject});drain();});
+}
+
+/** Complete a wave's candidate preparation before dispatching relevance for that requirement. */
+export function createP05RelevanceCoordinator(wave,{config,judge,dispatch,contextCeilingTokens=Infinity,maxOutputTokens=0}={}){
+  const groups=new Map();
+  for(const pair of wave){const id=pair.requirement.opportunityId,group=groups.get(id)||{expected:new Set(),arrived:new Set(),pending:[],flushed:false};group.expected.add(pair.candidate.candidateId);groups.set(id,group);}
+  const flush=group=>{
+    if(group.flushed||group.arrived.size!==group.expected.size)return;
+    group.flushed=true;
+    const pending=group.pending;
+    for(let offset=0;offset<pending.length;){
+      const chunk=[];
+      while(offset<pending.length&&chunk.length<config.maxCandidatesPerRelevanceCall){
+        const next=pending[offset];
+        if(Buffer.byteLength(JSON.stringify([...chunk,next].map(row=>row.args)),"utf8")+maxOutputTokens>contextCeilingTokens){
+          if(!chunk.length){next.reject(new RangeError("P05 single relevance pair exceeds bounded context ceiling"));offset++;}
+          break;
+        }
+        chunk.push(next);offset++;
+      }
+      if(!chunk.length)continue;
+      Promise.resolve().then(()=>dispatch(()=>judge(chunk.map(row=>row.args)))).then(values=>{
+        if(!Array.isArray(values)||values.length!==chunk.length)throw new TypeError("P05 relevance batch returned an incomplete census");
+        chunk.forEach((row,index)=>row.resolve(values[index]));
+      }).catch(error=>chunk.forEach(row=>row.reject(error)));
+    }
+  };
+  return {
+    judge(args){const id=args.requirement?.opportunityId,candidateId=args.candidate?.candidateId,group=groups.get(id);
+      if(!group||!group.expected.has(candidateId)||group.arrived.has(candidateId))throw new TypeError("P05 relevance arrival is absent or duplicated");
+      group.arrived.add(candidateId);
+      return new Promise((resolve,reject)=>{group.pending.push({args,resolve,reject});flush(group);});
+    },
+    complete(pair){const group=groups.get(pair.requirement.opportunityId),id=pair.candidate.candidateId;
+      if(!group||!group.expected.has(id))throw new TypeError("P05 wave completion is unknown");
+      group.arrived.add(id);flush(group);
+    }
+  };
+}
+
+export function createP05CandidateGate(){const pending=new Map();return async(candidate,run)=>{
+  const id=candidate.candidateId,prior=pending.get(id)||Promise.resolve();let release;
+  const hold=new Promise(resolve=>{release=resolve;});pending.set(id,hold);
+  await prior;try{return await run();}finally{release();if(pending.get(id)===hold)pending.delete(id);}
+};}
+
+export function createP05WallBudget({root,runId,inputHashes,budgetMs,clock=Date.now}={}){
+  if(!root||!runId||!inputHashes||!Number.isSafeInteger(budgetMs)||budgetMs<1)throw new TypeError("P05 wall budget identity is malformed");
+  const identity=`sha256:${crypto.createHash("sha256").update(JSON.stringify({runId,inputHashes})).digest("hex")}`;
+  const store=openCheckpointStore({root,runId,stageId:"P05"});
+  const unit=computeWorkUnitKey({runId,stageId:"P05",unitType:"demand-wall-budget",unitId:"checks",producerVersion:"1",inputHashes});
+  const prior=store.readCheckpoint(unit);
+  if(prior&&(prior.budgetIdentity!==identity||!Number.isFinite(prior.budgetSpentMs)||prior.budgetSpentMs<0))throw Object.assign(new Error("P05 wall budget checkpoint is stale or malformed"),{code:"STALE_CHECKPOINT"});
+  const priorSpentMs=prior?.budgetSpentMs||0,started=clock(),exhausted=priorSpentMs>=budgetMs;
+  let spent=priorSpentMs;
+  const save=()=>{if(!exhausted)spent=Math.max(spent,priorSpentMs+Math.max(0,clock()-started));store.writeCheckpoint(unit,{runId,workUnitId:unit,inputHashes,status:"pending",attempt:1,retryClass:"none",budgetIdentity:identity,budgetSpentMs:spent});return spent;};
+  save();const heartbeat=setInterval(save,5000);heartbeat.unref();
+  return {priorSpentMs,remaining:()=>Math.max(0,budgetMs-priorSpentMs-Math.max(0,clock()-started)),expired:()=>priorSpentMs+Math.max(0,clock()-started)>=budgetMs,save,close:()=>{clearInterval(heartbeat);return save();}};
 }

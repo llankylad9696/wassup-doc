@@ -121,7 +121,7 @@ export const PROTECTED_CONTEXT_ASSESSMENT_FIELDS=Object.freeze(["schemaVersion",
 export function protectedContextAssessmentSchema({candidateHash,requirementHash,protectedContext}={}){
   const row={type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}};
   const list={type:"array",maxItems:64,items:row};
-  return {type:"object",additionalProperties:false,required:[...PROTECTED_CONTEXT_ASSESSMENT_FIELDS],properties:{schemaVersion:{type:"string",const:PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION},candidateHash:{type:"string",const:candidateHash},requirementHash:{type:"string",const:requirementHash},protectedContextHash:{type:"string",const:digest(protectedContext)},entities:list,places:list,eras:list,exclusions:list}};
+  return {type:"object",additionalProperties:false,required:[...PROTECTED_CONTEXT_ASSESSMENT_FIELDS],properties:{schemaVersion:{type:"string",const:PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION},candidateHash:candidateHash===undefined?{type:"string",pattern:HASH.source}:{type:"string",const:candidateHash},requirementHash:{type:"string",const:requirementHash},protectedContextHash:{type:"string",const:digest(protectedContext)},entities:list,places:list,eras:list,exclusions:list}};
 }
 export function validateProtectedContextAssessment({assessment,candidateHash,requirementHash,protectedContext}={}){
   const errors=[],fields=PROTECTED_CONTEXT_ASSESSMENT_FIELDS,keys=["entities","places","eras","exclusions"];

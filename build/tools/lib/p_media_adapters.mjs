@@ -228,7 +228,8 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"rights admission blocked media transfer and model review",evidenceRef:null},observation});
     return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
   }
-  const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement,fairUseAdmission});
+  const gate=context.stageId==="P05"?context.services?.p05MaterializationGate:null;
+  const materialization=mediaProbe?null:await (gate?gate(candidate,()=>materializePSource({context,candidate,requirement,fairUseAdmission})):materializePSource({context,candidate,requirement,fairUseAdmission}));
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
   const measured=probe?.measured||{};
   // The probe reports a codec, not a MIME type; derive it from the measured codec or the materialized file.
@@ -239,7 +240,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE",...(context.stageId==="P05"?{nextEligibleAt:probe.nextEligibleAt||null}:{})});
   let visualAssessment=null;
   if(context.stageId==="P05"&&materialization?.status==="MATERIALIZED"&&["image","video"].includes(materialization.asset?.kind)){
-    try{visualAssessment=await (context.services?.p05VisualJudge||services.p05VisualJudge)({candidate:technicalCandidate,requirement,file:materialization.file,mediaKind:materialization.asset.kind});}
+    try{const judge=()=>(context.services?.p05VisualJudge||services.p05VisualJudge)({candidate:technicalCandidate,requirement,file:materialization.file,mediaKind:materialization.asset.kind});visualAssessment=await (gate?gate(candidate,judge):judge());}
     catch{visualAssessment={schemaVersion:"VisualAssessmentV1",verdict:"UNVIEWABLE",score:0,caption:"",shotScale:null,violated:[],imageSha256:crypto.createHash("sha256").update("").digest("hex"),model:"gemma-4-26b-a4b-it",requestId:null};}
   }
   const stageId=context.stageId;
@@ -266,7 +267,8 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     if((!assessmentCheck?.ok||!assessmentCheck.satisfied)&&row?.reason!=="visual-context-mismatch"){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
   }
   if(materialization?.status==="MATERIALIZED"){
-    const bound=await (context.services?.materializeCandidate||services.materializeCandidate)({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});/* asset rights are candidate+bytes scoped so one source can serve many requirements; the pair binding lives in PCheckedPairV1 */
+    const bind=()=>(context.services?.materializeCandidate||services.materializeCandidate)({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});
+    const bound=await (gate?gate(candidate,bind):bind());/* asset rights are candidate+bytes scoped so one source can serve many requirements; the pair binding lives in PCheckedPairV1 */
     materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
     materialization.asset.recipe.parametersHash=bound.recipeHash;
     materialization.pcCandidate=bound;

@@ -6,6 +6,7 @@
     {"id":"p04-handoff-edges","counter":"candidateEdgeDelta","ceiling":0},
     {"id":"p05-rerun","counter":"pairRechecksAndModelCalls","ceiling":0},
     {"id":"p05-demand-stop","counter":"furtherPairs","ceiling":0},
+    {"id":"p05-relevance-calls-per-wave","counter":"callsMinusRequirements","ceiling":0},
     {"id":"p05-transport","counter":"transportOutcomeDelta","ceiling":0},
     {"id":"stage-reuse","counter":"reproducedArtifacts","ceiling":0}
   ]
