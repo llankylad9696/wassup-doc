@@ -17,7 +17,9 @@ import {heartbeatSupervisorSideLaneLeaseFromEnv} from "./lib/supervisor_side_lan
 import {loadExecutionMap} from "./execution_map.mjs";
 import {validatePxx} from "./lib/p_stage_gates.mjs";
 import {validatePStageReceipt,validatePStageResult} from "./lib/p_stage_runtime.mjs";
-import {createStageResourceSampler,profileDirectory,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
+import {createStageResourceSampler,profileDirectory,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs"
+import {startStageCheckin,STALL_STOP_CHECKINS,STAGE_CHECKIN_INTERVAL_MS} from "./lib/stage_checkin.mjs";
+import {pendingBridgeRequests} from "./lib/claude_session_bridge.mjs";;
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -222,10 +224,12 @@ const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:proce
 const resourceSampler=isPStage?createStageResourceSampler(child.pid):null;
 const heartbeatSideLaneRunner=()=>heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{stageRunnerPid:process.pid,journalStage,stageRunId:tracker.runId});
 heartbeatSideLaneRunner();
+let forwardedBytes=0;
 const forwardSafeOutput=(source,destination)=>{
   let pending="";
   source.setEncoding("utf8");
   source.on("data",chunk=>{
+    forwardedBytes+=Buffer.byteLength(chunk);
     pending+=chunk;
     const newline=pending.lastIndexOf("\n");
     if(newline>=0){destination.write(redactSecretText(pending.slice(0,newline+1),{env:childEnv}));pending=pending.slice(newline+1);}
@@ -234,6 +238,12 @@ const forwardSafeOutput=(source,destination)=>{
 };
 forwardSafeOutput(child.stdout,process.stdout);
 forwardSafeOutput(child.stderr,process.stderr);
+// W575: every P stage is checked at five minutes and every five minutes after; a stage that is measurably idle (no CPU,
+// no output, no pending Claude bridge request) across consecutive check-ins is stopped as STAGE_STALLED and resumes later.
+let stalledStop=null;
+const stageCheckin=isPStage?startStageCheckin({root:process.cwd(),episode:String(runnerEpisode).toUpperCase(),stage,runId:tracker.runId,
+  readCpuMs:()=>resourceSampler?.snapshot().cpuMs??null,readOutputBytes:()=>forwardedBytes,readBridgePending:()=>pendingBridgeRequests(process.cwd()).length,
+  onStalled:record=>{stalledStop=record;try{if(process.platform==="win32"&&child.pid)spawnSync("taskkill",["/PID",String(child.pid),"/T","/F"],{stdio:"ignore",windowsHide:true});else child.kill("SIGTERM");}catch{}}}):null;
 const heartbeat=setInterval(()=>{
   try{tracker.heartbeat("child process still running");}
   catch(error){console.warn(`stage heartbeat deferred: ${redactSecretText(String(error?.code||error?.message||error),{env:childEnv})}`);}
@@ -276,8 +286,8 @@ function emitWallclockReview(code,required=false){
     return record;
   }catch(error){console.error(`STAGE_WALLCLOCK_REVIEW ${stage} unavailable: ${redactSecretText(String(error?.message||error),{env:childEnv})}`);if(required)throw error;}
 }
-child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; emitWallclockReview(null); });
-child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); try{ const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); stageCheckin?.stop(); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; emitWallclockReview(null); });
+child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); stageCheckin?.stop(); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); try{ const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
   // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
@@ -323,6 +333,6 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
       tracker.fail(`engine gate: ${gateError}${redactSecretText(error?.message||String(error),{env:childEnv})}`);
       process.exitCode=1;
     }
-  } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;}
+  } else {tracker.fail(stalledStop?`STAGE_STALLED: no CPU, output or Claude bridge request across ${STALL_STOP_CHECKINS} check-ins ${STAGE_CHECKIN_INTERVAL_MS/60000} minutes apart`:`command exited ${code}`); process.exitCode=code ?? 1;}
   } finally { emitWallclockReview(code); }
 });

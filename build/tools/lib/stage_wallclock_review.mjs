@@ -50,7 +50,8 @@ export function createStageResourceSampler(rootPid,{intervalMs=10000,readRows=pr
   }
   const timer=setInterval(()=>{void sample();},intervalMs);
   const first=setTimeout(()=>{void sample();},0);
-  return {sample,stop(){clearTimeout(first);clearInterval(timer);return {rootCpuMs:observed?[...cpuByProcess].filter(([key])=>key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,childCpuMs:observed?[...cpuByProcess].filter(([key])=>!key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,peakRssBytes:peakRssBytes||null,cpuTreeObserved:observed};}};
+  // W575: the 5-minute stage check-in reads the live process-tree CPU without stopping the sampler.
+  return {sample,snapshot(){return {cpuMs:observed?[...cpuByProcess.values()].reduce((n,value)=>n+value,0):null,observed};},stop(){clearTimeout(first);clearInterval(timer);return {rootCpuMs:observed?[...cpuByProcess].filter(([key])=>key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,childCpuMs:observed?[...cpuByProcess].filter(([key])=>!key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,peakRssBytes:peakRssBytes||null,cpuTreeObserved:observed};}};
 }
 
 export function profileDirectory(root,episode,stage){

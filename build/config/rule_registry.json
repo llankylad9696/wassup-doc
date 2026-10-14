@@ -5395,6 +5395,30 @@
       "status": "enforced"
     },
     {
+      "id": "stage-five-minute-checkin",
+      "statement": "Every P stage is checked at five minutes and every five minutes after (CPU, output, pending Claude bridge requests); every check-in is recorded, and a measurably idle stage across consecutive check-ins is stopped as STAGE_STALLED so it resumes from its checkpoints.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Overnight 2026-10-14: EP001 done, system faster/leaner/reliable; every process >5 min is checked at 5 min; reuse may not deviate (W575)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "startStageCheckin"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/stage_checkin.mjs",
+          "symbol": "STALL_STOP_CHECKINS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_checkin.mjs",
+          "symbol": "STAGE_CHECKIN_INTERVAL_MS",
+          "assertion": "assert.equal(STAGE_CHECKIN_INTERVAL_MS, 5 * 60_000, \"the user's rule is a check at five minutes\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-generic-fill",
       "statement": "GENERIC media (right kind of thing, place not verifiable, nothing contradicting) fills a beat rather than leaving no image, while the requirement keeps looking for an IDEAL or SUBSTITUTE option.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
