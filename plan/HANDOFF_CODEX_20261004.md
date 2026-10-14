@@ -3850,3 +3850,19 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   in its first live run (a ship restarts the autopilot). The ship that carries it pays one last broad rerun.
 - NEXT: when the watcher exits, answer bridge requests (pending-groups -> bridge-author agents -> submit-answers ->
   restart watcher); live-check P05 first minutes (judge_sheets/judgements growth, ":P05:pair:" units in stage_retries.json).
+
+## UPDATE 320 (2026-10-14 23:08 SAST) - overnight mandate (W575); P05 found off-route; ship 125 starting
+- USER (22:39, verbatim in DECISIONS W575): overnight work; EP001 done; log every run's wall clock (plan/WALLCLOCK_LEDGER.md);
+  check every >5-min process at 5 min; reuse must not deviate; all recommendations authorized; resume after quota resets.
+- COMMITTED since UPDATE 319: 65c5479 W575 mandate; 205aa47 W576 (P04 frontier identity memo: P04 spent 446 s CPU in 554 s;
+  node_inspect `profile` mode); 8b307e5 W575 stage 5-min check-in (STAGE_CHECKIN lines, build/runtime/stage_checkins,
+  2 idle check-ins -> STAGE_STALLED stop); 80360b7 W577 LONG_TIMER audit (P stage children log >=60 s timers; WAITING_TIMER);
+  0f054c1 W578 (CRITICAL: W567 Haiku judge never ran in production - runtime spread legacy Gemma p05VisualJudge into stage
+  services; P05 judged with Gemma + Luna; fixed + ROUTE_DRIFT guard). Reports plan/orders/W576..W578/report.md.
+- P05 live 22:41-23:05: slept 11 min on four 600000 ms native timers (site unknown; W577 will name it), then produced 44+
+  Gemma-judged pairs (invalid). P05 tree killed by hand 23:04 (drain cannot stop a stage owner); autopilot drain requested.
+- NEXT: ship 125 = `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship125_runner.out 2>&1`
+  (background; 5-min check). After adoption the autopilot restarts; P05 should now send Haiku bridge requests: answer them
+  (pending-groups -> bridge-author haiku agents -> submit-answers -> restart watcher `node plan/tools/claude_bridge.mjs watch
+  --interval 3 --max-minutes 480 > .tmp/claude_bridge_watch.out 2>&1`). Read LONG_TIMER lines in autopilot_watch.stderr.log.
+- QUOTA 23:03: 5-hour 37% (resets 03:20 SAST), weekly 5%.
