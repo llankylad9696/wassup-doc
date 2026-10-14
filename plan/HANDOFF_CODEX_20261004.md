@@ -3626,3 +3626,21 @@ no unnecessary waits, stay within rate limits.
   Bridge watcher for P07. Worktrees W557/W558/W559 to retire.
 - NEXT: confirm P04 actually reran (resume audit showed P04 REUSE - if P05 starts on the old 712-pair options, force P04);
   record P05 wall clock; rerun W558 shadow; write W558B implementation order.
+
+## UPDATE 314 (2026-10-14 17:15 SAST)
+- STATE: EP001 P00-P04 complete (P04 met=463). P05 HELD (autopilot stopped 16:41 after ship 122); keep it held until the
+  new P05 judge route ships. Ship 122 (W561/W562/W563) FAILED at adoption: test_p_supervisor failed in the critical-suite
+  replay (FLAKY_UNDER_LOAD per test:affected; passes alone 5/5); channel rolled back to 8a2444e cleanly.
+- COMMITTED: 23efbb9 P05 protected-context schema fix (schemaVersion missing since 3d8b328 - no structured pair could
+  validate) + contract test; bed0b23 W564 merge (batched relevance, budget carry, off-thread scene index) with the batch
+  using the shared assessment schema; test:affected 309/0.
+- BAKE-OFF (W566C, .worktrees/W566/plan/orders/W566: judge_out/, compare_judges.mjs, sheets/): earlier "Luna vs Flash"
+  was invalid (Luna judged text only). Director labelled all 80 pairs by eye (judge_out/reference_opus.json). Haiku 5.5
+  (frames, IDEAL/SUBSTITUTE/REJECT) 76/80 agree, 1 borderline false accept, 3 borderline false rejects; Flash-Lite 70/80,
+  4 hard false accepts (AI fake, Lake Powell clickbait, wrong aqueduct, composite) + 6 false rejects -> Flash-Lite out of P05.
+- PENDING USER DECISION (asked 2026-10-14): Haiku as P05 visual judge + three-grade substitute fallback; on Claude quota
+  exhaustion pause P05 (recommended) or Luna-with-images backup. User rule: no ship until P05 route is decided.
+- NEXT after decision: build P05 Haiku judge via Claude CLI stream-json images (claude_local_client), per-pair saved verdicts,
+  typed quota pause, perf/quality invariants; make adoption replay persist failed output + retry FLAKY_UNDER_LOAD tests alone
+  (ship 122 cause); then ship 123 alone and watch P05 live. CLI Claude account hit weekly limit (resets 20:00 SAST).
+- RUNNING: bridge watcher b633hd1c9 (P07). Worktrees W557-W563 to retire; W565/W566 hold design + bake-off evidence.
