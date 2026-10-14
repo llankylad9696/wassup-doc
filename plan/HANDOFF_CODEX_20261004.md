@@ -3594,3 +3594,18 @@ no unnecessary waits, stay within rate limits.
 - 08:09 ship 117b adopted 3cbd32f (preship 9.5 min). Boot resume (user-approved 07:45): Task Scheduler "TQP production resume
   (Titanic Works EP001)" at logon (+2 min) runs plan/tools/boot_resume.sh: waits for network, skips if a ship/resumer runs,
   else runs one idempotent ship (reuses every phase; finishes an interrupted ship or restarts the autopilot).
+
+## UPDATE 312 (2026-10-14 09:25 SAST)
+- EP001 on engine 3cbd32f: P00-P04 COMPLETE (P04 demand mode met=452 unmet=11, 31.7 min). P05 FAILED nonretryable/held:
+  every pair refused at materialization "candidate rights are unknown or expired".
+- Root cause fixed in 80f014b (affected suite 298/0): approved stock licences (pexels/pixabay/unsplash) restored to
+  SUPPORTED_LICENSES; KNOWN rights without evidence cite the record page; p04_discovery re-projects stored candidates
+  (reprojectCandidateRights) so no refetch. Dry run: 5,653 live candidates valid, all evidenced; youtube stays fair-use.
+- RUNNING: lane W557 (demand-driven P05, Sol; worktree .worktrees/W557, log plan/orders/W557/W557.log, report
+  plan/orders/W557/W557.report.md). P05 as built checks all 9,195 pairs (~15-20 h); W557 stops at enough accepted media.
+- NEXT: when W557.report.md appears -> review diff + run its acceptance -> integrate -> ONE ship carrying 80f014b + W557
+  (P04 reruns from saved pages, then demand-mode P05). Do not ship 80f014b alone: the new engine releases the P05 hold and
+  P05 would run the slow all-pairs path.
+- Bridge watcher running (task, .tmp/claude_bridge_watch.out) for P07 requests -> bridge-author agent.
+- Follow-ups: P00 lineage verification ~160s; preship-suite reuse hitRate 0; cumulative P04 wall budget; W556 dispatch;
+  W555 resolver; retire .worktrees/W552, W552B2.
