@@ -3609,3 +3609,20 @@ no unnecessary waits, stay within rate limits.
 - Bridge watcher running (task, .tmp/claude_bridge_watch.out) for P07 requests -> bridge-author agent.
 - Follow-ups: P00 lineage verification ~160s; preship-suite reuse hitRate 0; cumulative P04 wall budget; W556 dispatch;
   W555 resolver; retire .worktrees/W552, W552B2.
+
+## UPDATE 313 (2026-10-14 11:20 SAST)
+- Ship 119 adopted engine bc60409 (from 93a659d) at 11:10: rights fix 80f014b + W557 demand-driven P05 (68858fb; director
+  raised media-triage-visual concurrency 2->4) + W557 test fixes 97642c6 + W559 P04 hand-off fix 93a659d.
+- Ship 118 failed preship (two W557-broken tests the lane never ran); 118b was killed in preship once W559 landed (would have
+  adopted the buggy P04). Lesson: run `npm run test:affected` on every lane merge before shipping.
+- W559 root cause: p04_discovery mergeOwnedCandidates keyed candidate-ledger rows by page, so each page kept its last
+  candidate (EP001: 24,647 checkpoint edges -> 755; 418/463 beats had one option). Now keyed by edge + fail-closed
+  assertDemandHandoffEdges. Shadow: P05 gets 2,740 pairs (4 for 241 beats, 8 for 222), none with one option.
+- User approved (DECISIONS W558, verbatim) the streaming source-and-fill stage. Design + read-only shadow committed:
+  plan/orders/W558/W558-DESIGN.md, build/tools/shadow_source_fill.mjs. Its shadow numbers ran on the buggy hand-off (0 beats
+  filled) -> RERUN after EP001 P04 reruns on bc60409. Director decisions pending in the implementation order: keep three
+  gates (P04-owned coordinator seals P04/P05/P06), spare 1, fused budget ~45 min, cross-beat reuse cap from profile (default 2).
+- RUNNING: EP001 autopilot on bc60409 (expect P04 rerun from cache, then P05 demand mode; watch P04_DEMAND / P05_DEMAND).
+  Bridge watcher for P07. Worktrees W557/W558/W559 to retire.
+- NEXT: confirm P04 actually reran (resume audit showed P04 REUSE - if P05 starts on the old 712-pair options, force P04);
+  record P05 wall clock; rerun W558 shadow; write W558B implementation order.
