@@ -3946,3 +3946,19 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   when the pipeline is stuck >=15 min.
 - NEXT: P05 -> P06 -> P07-P09 (Opus via bridge-author agents; quota heavy) -> P10-P13.
 - QUOTA 10:21: 5-hour 78% (resets 13:20 SAST), weekly 26%. Stop at 98%.
+
+## UPDATE 325 (2026-10-15 11:10 SAST) - QUOTA STOP at 88-90% (5-hour); bridge registration lapse fixed (W587); resume 13:23
+- W587 (4accb09, c8a0e20): the director watch renews the Claude bridge registration on every poll (15 min) and alerts when
+  it lapsed. Cause: stopping the separate bridge watcher at 09:08 let the registration expire 09:24; 348 P05 pairs then
+  deferred as claude-desktop-unavailable unseen. `--bridge-grace-seconds 240` leaves fresh requests to a capped Haiku loop
+  agent; `--read-only` (used by the scheduled backstop) never renews.
+- P05 (ship 129 code, started ~10:37) judged via 3 capped Haiku loop agents (15 requests). Spot check of 3 judgements vs
+  the sheets: all correct. Judgement grades: REJECT 77%, GENERIC 20%, SUBSTITUTE 2%, IDEAL 0% (P04 recall quality, not judge).
+- EFFICIENCY FINDINGS (next work): judge requests carry 2-3 candidates (~3.4k tokens) though maxCandidatesPerJudgeCall=6,
+  and each answering agent spends ~24k tokens -> ~85% overhead; 6 requests ~7% of the 5-hour window. Fix: fill requests to 6;
+  cheap metadata/duplicate pre-filter before Haiku; 2 parallel capped answer agents.
+- QUOTA STOP: 5-hour 88% at 11:06 (resets 13:20 SAST), weekly 28%. Director wakes stopped (10-min cron deleted); a one-shot
+  CronCreate at 13:23 resumes (session-only: if this session is gone, resume from this UPDATE). While stopped, the bridge
+  registration lapses within 15 min, so new Claude requests defer typed (retryable) and the scheduled backstop
+  (ep001-pipeline-backstop) will push "bridge registration expired" alerts: expected until 13:23.
+- RESUME: watch (--max-seconds 300 --bridge-grace-seconds 240), answer pending requests, then the batching fix.
