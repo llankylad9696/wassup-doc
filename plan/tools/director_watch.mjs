@@ -50,7 +50,10 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
     if (last?.verdict === "STALLED" && last.runId === row.id) return {verdict: "ALERT", line: `${row.stage} STALLED at check-in ${last.checkin} ${state}`};
   }
   if (pending > 0) return {verdict: "BRIDGE", line: state};
-  if (!live.length && !ship && newest && now - at(newest) > idleMs) return {verdict: "ALERT", line: `pipeline IDLE ${state}`};
+  // Idle counts from the latest pipeline activity of any kind (a stage attempt, the stage timing journal a ship or stage writes, the
+  // autopilot log), so a just-restarted autopilot is not idle while it reconciles.
+  const activity = Math.max(newest ? at(newest) : 0, mtime(path.join(channel, "build/runtime/stage_timing", `${episode}.jsonl`)), mtime(path.join(channel, "build/runtime/autopilot_watch.stdout.log")));
+  if (!live.length && !ship && now - activity > idleMs) return {verdict: "ALERT", line: `pipeline IDLE ${state}`};
   return {verdict: "OK", line: state};
 }
 

@@ -121,8 +121,12 @@ export async function qualifyGeminiPAudio({root=process.cwd(),manifestPath,spend
     fs.mkdirSync(path.dirname(statePath),{recursive:true});fs.writeFileSync(lock,JSON.stringify({pid:process.pid,startedAt:new Date().toISOString()}),{flag:"wx"});locked=true;
     let progress={schemaVersion:1,identity,attemptsUsed:0,countTokensUsed:0,completed:{},pending:null,nextEligibleAt:null};
     if(fs.existsSync(statePath)){
-      if(!resume)throw new Error("qualification checkpoint exists; use --resume for identical inputs");
-      progress=validateGeminiPAudioCheckpoint(read(root,STATE),{identity,manifest,authority:auth});
+      // W585: a checkpoint for different inputs (code or manifest changed) can never resume; archive it and start fresh instead
+      // of refusing both ways (fresh: "use --resume"; resume: "stale"), which left P09 unqualifiable on 2026-10-15.
+      let prior=null;try{prior=read(root,STATE);}catch{}
+      if(!resume&&prior&&canon(prior.identity)!==canon(identity))fs.renameSync(statePath,`${statePath}.stale-${new Date().toISOString().replace(/[:.]/g,"-")}`);
+      else{if(!resume)throw new Error("qualification checkpoint exists; use --resume for identical inputs");
+      progress=validateGeminiPAudioCheckpoint(read(root,STATE),{identity,manifest,authority:auth});}
     }else if(resume)throw new Error("qualification checkpoint is absent");
     for(const c of manifest.cases){
       if(progress.completed[c.caseId])continue;

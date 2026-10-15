@@ -35,6 +35,9 @@ try {
   assert.match(snap({ack: "p05-a"}).line, /P09 FAILED/, "any other stage alerts too; the ack covers one attempt only");
   fs.rmSync(path.join(pipeline, "runs", runId, "stages", "P09"), {recursive: true});
   assert.match(snap({ack: "p05-a", idleMs: 0, now: Date.now() + 1000}).line, /^pipeline IDLE/, "with the ack, an idle pipeline still alerts");
+  write(path.join(channel, "build/runtime/autopilot_watch.stdout.log"), "restarted");
+  assert.equal(snap({ack: "p05-a", idleMs: 60_000}).verdict, "OK", "a just-restarted autopilot is not idle");
+  assert.match(snap({ack: "p05-a", idleMs: 60_000, now: Date.now() + 120_000}).line, /^pipeline IDLE/, "but no activity for the idle window is");
   write(path.join(engine, ".tmp/ship_release.active"), "1");
   assert.equal(snap({ack: "p05-a", idleMs: 0, now: Date.now() + 1000}).verdict, "OK", "a running ship is not idleness");
   attempt("P13", "p13-a", {status: "COMPLETE"});
