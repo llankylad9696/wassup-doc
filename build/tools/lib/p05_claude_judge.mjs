@@ -35,19 +35,24 @@ Never infer facts that are not visible; a title or caption is not evidence of pl
 
 function ffmpegPath(){return resolveHyperframesBinaries().ffmpegPath;}
 function run(args,{cwd}){const result=spawnSync(ffmpegPath(),["-hide_banner","-loglevel","error",...args],{cwd,shell:false,windowsHide:true,encoding:"buffer",timeout:120000,maxBuffer:16*1024*1024});
-  if(result.error||result.status!==0)throw fail("TECHNICAL_REJECT",`P05 judge sheet ffmpeg failed: ${String(result.stderr||result.error?.message||"").slice(0,200)}`);return result;}
+  // W582: ffmpeg that cannot start is an engine defect; ffmpeg that cannot render this candidate's media (non-zero exit,
+  // time-out) closes only this candidate's pair (p05_checks candidateContentCodes), never the stage.
+  if(result.error&&result.error.code!=="ETIMEDOUT")throw fail("TECHNICAL_REJECT",`P05 judge sheet ffmpeg failed to start: ${String(result.error.message||"").slice(0,200)}`);
+  if(result.error||result.status!==0)throw fail("PROVIDER_CONTENT_ERROR",`P05 judge sheet cannot be rendered from this candidate: ${String(result.stderr||result.error?.message||"").slice(0,200)}`);return result;}
 function sheetDirectory(root,episode){return path.join(root,"build","runtime","pipeline",episode,"checks_cache","judge_sheets");}
 function probeJpegSize(bytes){
   // Baseline/progressive JPEG SOF scan; the sheet geometry is needed for the cheap-band token estimate.
   for(let i=2;i<bytes.length-9;){if(bytes[i]!==0xff){i++;continue;}const marker=bytes[i+1],length=bytes.readUInt16BE(i+2);
     if(marker>=0xc0&&marker<=0xcf&&![0xc4,0xc8,0xcc].includes(marker))return {height:bytes.readUInt16BE(i+5),width:bytes.readUInt16BE(i+7)};i+=2+length;}
-  throw fail("TECHNICAL_REJECT","P05 judge sheet is not a readable JPEG");
+  // W582: EP001 P05 2026-10-15 02:49 was BLOCKED by one candidate whose sheet came out unreadable; that closes its pair only.
+  throw fail("PROVIDER_CONTENT_ERROR","P05 judge sheet is not a readable JPEG");
 }
 function storeSheet(root,episode,bytes){
+  // Probe before storing so an unreadable sheet is never cached.
+  const {width,height}=probeJpegSize(Buffer.isBuffer(bytes)?bytes:Buffer.alloc(0));
   const sheetSha256=sha(bytes),dir=sheetDirectory(root,episode),file=path.join(dir,`${sheetSha256}.jpg`);
   fs.mkdirSync(dir,{recursive:true});
   if(!fs.existsSync(file)){const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,bytes,{flag:"wx"});fs.renameSync(temp,file);}
-  const {width,height}=probeJpegSize(bytes);
   return {path:file,sha256:sheetSha256,width,height};
 }
 
