@@ -4202,3 +4202,11 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - test_gemini_routing asserted the old 8192 ceiling for gemini-3.5-flash-lite (e64e819 set the measured 65536). Fixed: per-model
   provider-reported ceilings. Live engine is still de188d2 (W607/W608 NOT live yet). Preship took 34 min (1951 s pool; 236 hardening
   re-runs) - W604 is the cure. Next ship = one batch: e64e819+0afa0d8 + W609/W610 + llm_client 429 fix + W605 + W604 + W606.
+
+## UPDATE 338 (2026-10-16 00:15 SAST) - P05 BLOCKED on live engine; HOTFIX ship 137 of the committed batch (W611 live-blocker)
+- P05 BLOCKED 00:00 SCHEMA_MISMATCH non-retryable: a non-JSON Haiku bridge answer threw an untyped error in extractJsonPayload.
+  Fix: claude_local_client types it (claude-malformed-json); P05 Haiku splits the batch and a single still-malformed answer is
+  UNKNOWN for that pair only. Test in test_p05_claude_judge.
+- Ship 137 = SHIP_HOTFIX_REASON (production stopped) carrying everything committed: W607/W608/sheet cache/48k, W609/W610, W605,
+  429 cooldown fix, W611 guard, this fix. Batch pre-validated: test:affected since e3e7f85 190 PASS / 0 FAIL (3 flaky-under-load).
+  Log plan/orders/W449/ship137_runner.out. W604/W606 lanes resume 00:13 (account C) -> next batch.

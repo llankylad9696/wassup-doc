@@ -196,6 +196,11 @@ try{
   assert.deepEqual(bound.map(row=>[row.grade,row.model]),cands.map(()=>["GENERIC",P05_GEMINI_JUDGE_MODEL]),"Gemini's protected-context verdicts are bound and valid, not UNKNOWN");
   const unbound=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:claudeDown,geminiTransport:pcGemini(row=>`${row.candidateId}-wrong`),estimate:()=>1000})(pcRows("-pcx"));
   assert(unbound.every(row=>row.grade!=="GENERIC"),"rows answered for another candidate are never bound (fail closed to UNKNOWN)");
+  // EP001 P05 BLOCKED 2026-10-16: a non-JSON Haiku answer threw untyped and blocked the stage. Now it splits the batch and a
+  // single still-malformed answer is UNKNOWN for that pair only.
+  {let sends=0;const malformedJson=async()=>{sends++;throw Object.assign(new Error("provider response did not contain a complete JSON object or array"),{code:"claude-malformed-json"});};
+    const rows=pcRows("-malformed"),judged=await createP05ClaudeBatchJudge({context:{root,episode:"EP903",runId},cache:createP05JudgementCache({root,episode:"EP903"}),transport:malformedJson,geminiTransport:null,estimate:()=>1000})(rows);
+    assert.equal(judged.length,rows.length);assert(judged.every(row=>row.grade===null&&row.verdict==="UNVIEWABLE"),"a malformed answer is UNKNOWN per pair, never a stage failure");assert(sends>=rows.length,"the batch was split down to single candidates");}
   // W609 false-accept defence: hard flags and GENERIC-without-catalogue-corroboration reject; IDEAL/SUBSTITUTE with a P04
   // metadata warning need a strict 3.8 Flash tie-break (cached, capped per episode) and fail closed on anything but a confirm.
   {

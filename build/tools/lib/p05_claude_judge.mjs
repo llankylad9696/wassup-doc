@@ -307,7 +307,15 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       // fragment; low = 1375 thinking + ~90/candidate answer, 10.5 s API). The cap covers that thinking plus the answer.
       let response;
       try{response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE*part.length});}
-      catch(error){if(error?.code!=="claude-output-truncated"||part.length<2)throw error;const half=Math.ceil(part.length/2);return [...await haiku(part.slice(0,half)),...await haiku(part.slice(half))];}
+      catch(error){
+        // A truncated or non-JSON answer splits the batch; a single candidate whose answer is still not JSON is judged UNKNOWN
+        // (that pair is rejudged later) - one malformed answer never blocks the stage (EP001 P05 BLOCKED 2026-10-16).
+        const malformed=error?.code==="claude-malformed-json";
+        if(error?.code!=="claude-output-truncated"&&!malformed)throw error;
+        if(part.length>=2){const half=Math.ceil(part.length/2);return [...await haiku(part.slice(0,half)),...await haiku(part.slice(half))];}
+        if(!malformed)throw error;
+        response={text:"",requestId:null,transport:"bridge",malformed:true};
+      }
       if(typeof response?.text!=="string")throw fail("PROVIDER_SHAPE_ERROR","P05 judge transport returned no text");
       const requestId=response.requestId||response.rawEnvelope?.session_id||null;
       const verdicts=parseP05JudgeAnswer({text:response.text,items});

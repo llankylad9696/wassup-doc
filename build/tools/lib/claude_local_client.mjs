@@ -39,7 +39,8 @@ export function extractJsonPayload(value) {
   const unfenced = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
   try { JSON.parse(unfenced); return unfenced; } catch { /* balanced extraction below */ }
   const found = balancedJson(unfenced);
-  if (!found) throw new Error("provider response did not contain a complete JSON object or array");
+  // Typed (EP001 P05 2026-10-16: an untyped throw here was classified SCHEMA_MISMATCH non-retryable and BLOCKED the stage).
+  if (!found) throw Object.assign(new Error("provider response did not contain a complete JSON object or array"), {code: "claude-malformed-json"});
   JSON.parse(found);
   return found;
 }
