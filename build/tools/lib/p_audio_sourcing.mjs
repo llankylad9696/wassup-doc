@@ -12,6 +12,7 @@ import {chooseAmbienceRole} from "./ambience_planner.mjs";
 import {TREATMENT_CUE_RULES} from "./sfx_cues.mjs";
 import {generateSunoBed} from "./ai33_suno_bed.mjs";
 import {createAi33Client} from "./ai33_client.mjs";
+import {isProviderMaterializationError} from "./candidate_batch_integrity.mjs";
 
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const tokens=value=>[...new Set(String(value||"").toLowerCase().match(/[a-z0-9]+/g)||[])];
@@ -108,14 +109,21 @@ export async function sourcePAudioCandidates({context,demands,registry,registryH
   const ledger=sealLedger({context,demands:rows,registryHash:registryHash||canonicalHash(registry),audioPolicyHash});return {ledger,candidates};
 }
 
+// W583: one fresh candidate whose provider bytes are unusable (provider content class, transport, refetch content-hash drift)
+// closes only that candidate; anything else (engine defect, programming error) still throws and stops the stage.
+const UNIT_TRANSPORT_CODES=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","ETIMEDOUT","ECONNRESET","PROVIDER_REQUEST_FAILED"]);
+export const isPAudioCandidateUnitError=error=>isProviderMaterializationError(error)||UNIT_TRANSPORT_CODES.has(error?.code)||error?.code==="STALE_CHECKPOINT"&&/content hash|candidate bytes conflict/.test(String(error?.message||""));
+
 export async function checkPAudioCandidates({context,demands,candidates}={}){
-  const checkedPairs=[];for(const candidate of candidates||[]){const demand=demands.find(row=>(row.attempts||[]).some(attempt=>attempt.candidateIds.includes(candidate.candidateId)));if(!demand)continue;const requirement={opportunityId:demand.demandId,requirementId:demand.demandId,kind:demand.kind,beatId:demand.beatId,inventoryQuery:{query:demand.query}},checkContext=buildCandidateCheckContext({requirement,rubric:context.policy?.relevanceRubric});
+  const checkedPairs=[],skipped=[];for(const candidate of candidates||[]){const demand=demands.find(row=>(row.attempts||[]).some(attempt=>attempt.candidateIds.includes(candidate.candidateId)));if(!demand)continue;const requirement={opportunityId:demand.demandId,requirementId:demand.demandId,kind:demand.kind,beatId:demand.beatId,inventoryQuery:{query:demand.query}},checkContext=buildCandidateCheckContext({requirement,rubric:context.policy?.relevanceRubric});
     const queryTerms=tokens(demand.query),matchedTerms=queryTerms.filter(term=>tokens(candidateText.get(candidate)||candidate.relevance?.matchedTerms?.join(" ")||"").includes(term)),coverage=queryTerms.length?matchedTerms.length/queryTerms.length:0,scored={...candidate,relevance:{queryTerms,matchedTerms,coverage,score:Math.round(coverage*100),warning:false}};
-    const materialization=await materializePSource({context,candidate:scored,requirement});if(materialization.status!=="MATERIALIZED")continue;
+    // W583: the skip row keeps materializePSource's own {status,reason} shape (status UNKNOWN, like its AUTH_UNAVAILABLE path).
+    let materialization;try{materialization=await materializePSource({context,candidate:scored,requirement});}catch(error){if(!isPAudioCandidateUnitError(error))throw error;skipped.push({candidateId:candidate.candidateId,demandId:demand.demandId,status:"UNKNOWN",code:String(error.code||error.errorClass),reason:String(error.message||error.code).slice(0,500)});continue;}
+    if(materialization.status!=="MATERIALIZED"){skipped.push({candidateId:candidate.candidateId,demandId:demand.demandId,status:materialization.status,code:null,reason:String(materialization.reason||"").slice(0,500)});continue;}
     const normalizedCandidate={...scored,contentHash:materialization.sourceHash,fieldStates:{...scored.fieldStates,contentHash:"VALUE"}};const check=runCandidateChecks({candidate:normalizedCandidate,requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:materialization.probe,observation:null});
     for(const row of check.checks||[])if(["capability","adjudication"].includes(row.type)&&row.status==="UNKNOWN"){row.status="NOT_APPLICABLE";row.reason="audio-source relevance and rights are checked here; treatment capability and adjudication are evaluated by the P09 audition and independent review route";}
     if((check.checks||[]).filter(row=>["rights","technical","relevance"].includes(row.type)).every(row=>row.status==="PASS"))check.decision="ELIGIBLE_FOR_EDITORIAL_REVIEW";
     const checked=check.candidateId?check:{...check,candidateId:scored.candidateId};
     const checkedPair=buildPCheckedPair({candidate:normalizedCandidate,requirement,check:checked,checkContext,materialization});checked.checkedPair=checkedPair;checkedPairs.push({candidate:normalizedCandidate,check:checked,checkContext,requirement,materialization,verified:true});
-  }return checkedPairs;
+  }Object.defineProperty(checkedPairs,"skipped",{value:skipped,enumerable:false});return checkedPairs;
 }
