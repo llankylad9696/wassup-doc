@@ -10,6 +10,8 @@ import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenC
 import {stageGateContentHash,computePStageInputIdentity,openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {recordPStageReuseBoundary,tryReusePStageReceipt} from "./lib/p_stage_runtime.mjs";
 import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
+import {pRouteInputHashes,pRouteTaskStage,pPolicyIdentityHash} from "./lib/p_route_identity.mjs";
+import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d+)/)?.[1]?.slice(0, -2);
@@ -92,6 +94,75 @@ function writeCheckpoint(fixture, stageId) {
   writeJson(fixture.root, relative, {workUnitId, runId: fixture.runId, stageId, inputHashes: {}, status: "running", attempt: 1, retryClass: "none"});
   return relative;
 }
+
+test("a new P05 task route reopens P05 while a routing top-level edit refreezes P00",()=>{
+  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/llm_routing.json"]});
+  try{
+    const routing={schemaVersion:2,tasks:{"p05-relevance":{model:"old"}}};
+    const original=pRouteInputHashes(routing);
+    const oldIdentity={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,...original}};
+    writeJson(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/run_config.json`,{schemaVersion:"RunConfigV1",runId:fixture.runId,...oldIdentity});
+    const added=pRouteInputHashes({...routing,tasks:{...routing.tasks,"p05-gemini-judge":{model:"new"}}});
+    const freezeNow=()=>({identity:{...oldIdentity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree,inputHashes:{...oldIdentity.inputHashes,...added}},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}});
+    const decision=fixture.plan({freezeNow});
+    assert.equal(decision.action,"rebind");
+    assert.equal(decision.firstReopened,"P05");
+    assert.deepEqual(decision.reopenedStages,["P05"]);
+    assert.equal(decision.differingComponents[0].component,"inputHashes.build/config/llm_routing.json#task/p05-gemini-judge");
+    const topLevel=pRouteInputHashes({...routing,schemaVersion:3});
+    const freezeTop=()=>({identity:{...oldIdentity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree,inputHashes:{...oldIdentity.inputHashes,...topLevel}},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}});
+    const refreeze=fixture.plan({freezeNow:freezeTop});
+    assert.equal(refreeze.action,"refreeze");
+    assert.equal(refreeze.decisionRow,"inputHashes.build/config/llm_routing.json#top-level");
+  }finally{cleanup(fixture);}
+});
+
+test("every configured route has a declared consumer and unknown routes fail closed",()=>{
+  const routing=JSON.parse(fs.readFileSync(path.join(REPO_ROOT,"build/config/llm_routing.json"),"utf8"));
+  for(const task of Object.keys(routing.tasks))assert.ok(pRouteTaskStage(task),`unmapped route ${task}`);
+  assert.equal(pRouteTaskStage("unregistered-route"),null);
+  assert.equal(frozenComponentDecision("inputHashes.build/config/llm_routing.json#task/unregistered-route").action,"refreeze");
+  const policy={editorialModelOptions:{group:{id:"same"},taskSpecs:{"p05-relevance":{model:"old"}},policyHash:"old"}};
+  const changed={editorialModelOptions:{...policy.editorialModelOptions,taskSpecs:{"p05-relevance":{model:"new"}},policyHash:"new"}};
+  assert.equal(pPolicyIdentityHash(policy),pPolicyIdentityHash(changed));
+});
+
+test("a P05 task spec changes the full policy hash without refreezing P00",()=>{
+  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/llm_routing.json"]});
+  try{
+    const oldPolicy={schemaVersion:"PipelinePolicyV1",productionLunaTransport:{group:{id:"fixture"},taskSpecs:{"p05-relevance":{model:"old"}},policyHash:"old"}};
+    const nowPolicy={schemaVersion:"PipelinePolicyV1",productionLunaTransport:{group:{id:"fixture"},taskSpecs:{"p05-relevance":{model:"new"}},policyHash:"new"}};
+    const routing={schemaVersion:2,tasks:{"p05-relevance":{model:"old"}}};
+    const oldIdentity={...fixture.identity,policyHash:sha256Hex(canonicalizeForHash(oldPolicy)),inputHashes:{...fixture.identity.inputHashes,...pRouteInputHashes(routing)}};
+    writeJson(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/run_config.json`,{schemaVersion:"RunConfigV1",runId:fixture.runId,...oldIdentity});
+    const policyPath=`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/policy.json`;
+    writeJson(fixture.root,policyPath,oldPolicy);
+    const receiptPath=`build/runtime/pipeline/${fixture.episodeId}/receipts/P00.json`;
+    const receipt=JSON.parse(fs.readFileSync(path.join(fixture.root,receiptPath),"utf8"));
+    receipt.outputs.push({role:"policy",path:policyPath});writeJson(fixture.root,receiptPath,receipt);
+    const freezeNow=()=>({identity:{...oldIdentity,policyHash:sha256Hex(canonicalizeForHash(nowPolicy)),engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree,inputHashes:{...oldIdentity.inputHashes,...pRouteInputHashes({...routing,tasks:{"p05-relevance":{model:"new"}}})}},policy:nowPolicy,capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}});
+    const decision=fixture.plan({freezeNow});
+    assert.equal(decision.action,"rebind");
+    assert.equal(decision.firstReopened,"P05");
+    assert.ok(!decision.differingComponents.some(row=>row.component==="policyHash"));
+  }finally{cleanup(fixture);}
+});
+
+test("a legacy whole-file routing freeze migrates to task projections without P00 refreeze",()=>{
+  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/llm_routing.json"]});
+  try{
+    const oldRouting={schemaVersion:2,tasks:{"p05-relevance":{model:"old"}}};
+    const oldIdentity={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,"build/config/llm_routing.json":digest(JSON.stringify(oldRouting))}};
+    writeJson(fixture.root,`build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/run_config.json`,{schemaVersion:"RunConfigV1",runId:fixture.runId,...oldIdentity});
+    const newRouting={...oldRouting,tasks:{...oldRouting.tasks,"p05-gemini-judge":{model:"new"}}};
+    const freezeNow=()=>({identity:{...fixture.identity,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree,inputHashes:{...fixture.identity.inputHashes,...pRouteInputHashes(newRouting)}},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}});
+    const git=(root,args)=>args[0]==="show"?JSON.stringify(oldRouting):fixture.git(root,args);
+    const decision=fixture.plan({freezeNow,git});
+    assert.equal(decision.action,"rebind");
+    assert.equal(decision.firstReopened,"P05");
+    assert.ok(!decision.differingComponents.some(row=>row.component==="inputHashes.build/config/llm_routing.json"));
+  }finally{cleanup(fixture);}
+});
 
  test("an adoption that changes no file a completed stage read keeps the run and every receipt", () => {
   const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"]});

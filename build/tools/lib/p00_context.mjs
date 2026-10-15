@@ -13,6 +13,7 @@ import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
 import {stageGateContentHash} from "./stage_retry_store.mjs";
 import {sha256File} from "./files.mjs";
 import {resolveVisualMixTargets} from "./media_role_policy.mjs";
+import {pRouteInputHashes,ROUTE_PREFIX} from "./p_route_identity.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const retainedHashMemo = new Map();
@@ -95,7 +96,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   const load = (name, label) => readJson(safeFile(root, `${base}/${name}`), label);
   let runConfig = load("run_config.json", "P00 RunConfigV1");
   let capabilitySnapshot = load("capability_snapshot.json", "P00 CapabilitySnapshotV1");
-  const policy = load("policy.json", "P00 PipelinePolicyV1");
+  let policy = load("policy.json", "P00 PipelinePolicyV1");
   const retainedBoundary = load("retained_boundary.json", "P00 RetainedBoundaryV1");
   const channel = readJson(path.join(root,"build","channel_project.json"),"channel project");
   if(typeof channel.profileId!=="string"||!channel.profileId.trim())fail("MISSING_FIELD","channel project must explicitly select profileId");
@@ -118,6 +119,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
     if(rebind.action!=="rebind"||!isObject(rebind.frozenIdentity)||!isObject(rebind.capabilitySnapshot))fail("REBIND_UNVERIFIABLE","latest engine rebind identity is incomplete");
     runConfig={...runConfig,...rebind.frozenIdentity,runId,schemaVersion:"RunConfigV1"};
     capabilitySnapshot=rebind.capabilitySnapshot;
+    if(rebind.policy)policy=rebind.policy;
   }
   const selected = resolveApprovedProfile({root, profileId: channel.profileId});
   if (selected.profile.profileId !== capabilitySnapshot.profileId || selected.profile.profileId !== inputSet.profileId) fail("STALE_CHECKPOINT", "P00 profile selector differs across bound inputs");
@@ -125,7 +127,13 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if(runConfig.deliveryProfileHash&&runConfig.deliveryProfileHash!==`sha256:${deliveryProfile.sha256}`)fail("STALE_CHECKPOINT","P00 delivery profile changed");
   const inputHashes = runConfig.inputHashes;
   if (!isObject(inputHashes)) fail("SCHEMA_MISMATCH", "RunConfigV1 inputHashes is malformed");
+  const routeHashes=Object.keys(inputHashes).some(name=>name.startsWith(ROUTE_PREFIX))
+    ? pRouteInputHashes(readJson(safeFile(root,"build/config/llm_routing.json"),"routing config")) : null;
   for (const [relative, expected] of Object.entries(inputHashes)) {
+    if(relative.startsWith(ROUTE_PREFIX)){
+      if(routeHashes?.[relative]!==expected)fail("STALE_CHECKPOINT",`P00 routing projection changed: ${relative}`);
+      continue;
+    }
     if(relative==="build/gate_manifest.json"&&Object.hasOwn(inputHashes,"build/tools/lib/p_stage_gates/P00.mjs")){
       if(stageGateContentHash(root,"P00")!==expected)fail("STALE_CHECKPOINT","P00 gate content changed");
       continue;

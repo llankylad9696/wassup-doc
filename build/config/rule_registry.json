@@ -5635,6 +5635,18 @@
           "status": "enforced"
     },
     {
+      "id": "stage-identity-binds-consumed-routes",
+      "statement": "A routing task row changes the identity of its declared consuming P stage, while top-level routing changes refreeze P00 and unmapped tasks fail closed at P00.",
+      "source": "W605 work order: Stage identity binds only the routes a stage consumes.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/p_route_identity.mjs","symbol":"pRouteInputHashes"},
+        {"kind":"gate","file":"build/tools/lib/p_engine_rebind.mjs","symbol":"frozenComponentDecision"},
+        {"kind":"test","file":"build/tools/test_p_engine_rebind.mjs","symbol":"a new P05 task route reopens P05","assertion":"assert.equal(decision.firstReopened,\"P05\")"},
+        {"kind":"test","file":"build/tools/test_p_engine_rebind.mjs","symbol":"every configured route has a declared consumer","assertion":"assert.ok(pRouteTaskStage(task)"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "qualification-lineage-verified-incrementally",
       "statement": "A content-addressed qualification lineage checks every row's canonical hash chain on read, verifies new release evidence and the tail, and rechecks the full lineage when its verified prefix record is absent or stale.",
       "source": "W593 work order: Incremental lineage verification with a hash-bound verified-prefix record and fail-closed fallback.",

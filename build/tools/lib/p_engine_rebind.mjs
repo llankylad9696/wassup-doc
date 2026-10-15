@@ -10,6 +10,7 @@ import {assessP00Currency} from "./p00_context.mjs";
 import {buildP00FreezeIdentity} from "./p_stage_runtime.mjs";
 import {latestPEngineRebind, appendPEngineRebind, rebindLedgerFile} from "./p_engine_rebind_ledger.mjs";
 import {canonicalizeForHash, sha256Hex} from "./stage_input_fingerprint.mjs";
+import {pRouteInputHashes,pPolicyIdentityHash,pRouteTaskStage,ROUTE_PREFIX} from "./p_route_identity.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 
@@ -168,6 +169,11 @@ export function frozenComponentDecision(component) {
   if (["capabilitySnapshot.schemaVersion", "capabilitySnapshot.profileId"].includes(component)) return componentRow("P00", "refreeze");
   if (!component.startsWith("inputHashes.")) return null;
   const name = component.slice("inputHashes.".length);
+  if(name===`${ROUTE_PREFIX}top-level`)return componentRow("P00","refreeze");
+  if(name.startsWith(`${ROUTE_PREFIX}task/`)){
+    const stage=pRouteTaskStage(name.slice(`${ROUTE_PREFIX}task/`.length));
+    return componentRow(stage||"P00",stage&&stage!=="P00"?"rebind":"refreeze");
+  }
   if (INPUT_ROWS[name]) return INPUT_ROWS[name];
   if (/^build\/tools\/lib\/p_stage_gates\/P(?:0[0-9]|1[0-3])\.mjs$/.test(name)) {
     const stage = name.slice(-7,-4); return componentRow(stage, stage === "P00" ? "refreeze" : "rebind");
@@ -379,6 +385,26 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
       try { frozenIdentity.inputHashes["build/config/provider_query_profiles.json"] = shaBytes(Buffer.from(String(git(root,["show",`${runConfig.engineCommit}:build/config/provider_query_profiles.json`])))); }
       catch { /* A newly introduced profile is a P04 input change. */ }
     }
+    // Existing runs froze the entire routing file and full policy. Verify the
+    // original committed bytes and policy artifact before converting their
+    // identity to projections; no evidence is rewritten.
+    if(Object.hasOwn(frozenIdentity.inputHashes||{},"build/config/llm_routing.json")){
+      const oldRoutingBytes=Buffer.from(String(git(root,["show",`${runConfig.engineCommit}:build/config/llm_routing.json`])));
+      if(shaBytes(oldRoutingBytes)!==frozenIdentity.inputHashes["build/config/llm_routing.json"])throw new Error("frozen routing bytes do not match the recorded hash");
+      const oldRouting=JSON.parse(oldRoutingBytes.toString("utf8"));
+      frozenIdentity.inputHashes={...frozenIdentity.inputHashes};
+      delete frozenIdentity.inputHashes["build/config/llm_routing.json"];
+      Object.assign(frozenIdentity.inputHashes,pRouteInputHashes(oldRouting));
+    }
+    if(frozenIdentity.policyHash!==nowIdentity.policyHash){
+      const policyRow=readJson(root,receiptFile(episode,"P00")).outputs?.find(row=>row.role==="policy");
+      if(policyRow?.path&&now.policy){
+        const oldPolicy=latest?.action==="rebind"&&latest.policy?latest.policy:readJson(root,policyRow.path);
+        if(sha256Hex(canonicalizeForHash(oldPolicy))!==frozenIdentity.policyHash)throw new Error("frozen policy artifact does not match the recorded hash");
+        if(sha256Hex(canonicalizeForHash(now.policy))!==nowIdentity.policyHash)throw new Error("current policy artifact does not match its identity");
+        if(pPolicyIdentityHash(oldPolicy)===pPolicyIdentityHash(now.policy))frozenIdentity.policyHash=nowIdentity.policyHash;
+      }
+    }
     const differences = decisionFromDifferences(frozenIdentity, nowIdentity, frozenCapability, now.capabilitySnapshot);
     if (head === base.engineCommit && adopted === base.adoptedEngineTreeHash && differences.length === 0 && changedPaths.length === 0)
       return rebindFailure("REBIND_UNVERIFIABLE", "P00Currency", `P00 is stale without a declared frozen or engine change: ${assessment?.code || "unknown"}`, base, head, changedPaths);
@@ -388,7 +414,7 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
     if (refreezeRow) return {...refreeze(`frozen ${refreezeRow.component} changed: P00 consumes it`, base, head, changedPaths), differingComponents:differences, decisionRow:refreezeRow.component};
     const firstFrozenStage = differences.map(row => row.tableRow.consumingStage).filter(Boolean).sort(lexical)[0] || null;
     const semanticPaths = new Set(differences.filter(row => row.component.startsWith("inputHashes.")).map(row => row.component.slice("inputHashes.".length)));
-    const codeChangedPaths = changedPaths.filter(relative => relative !== "build/gate_manifest.json" && !semanticPaths.has(relative));
+    const codeChangedPaths = changedPaths.filter(relative => relative !== "build/gate_manifest.json" && relative!=="build/config/llm_routing.json" && !semanticPaths.has(relative));
     const completed = new Map();
     for (const stageId of STAGES) {
       const current = receiptIsCurrent(root, episode, stageId, runId);
@@ -417,7 +443,7 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
       required: true, action: "rebind",
       reason: `rebind eligible: ${changedPaths.length} engine paths changed; ${firstReopened ? `reopen from ${firstReopened}` : "no P stage needs reopening"}`,
       base, head, changedPaths, firstReopened, reopenedStages, archiveCheckpoints: firstReopened !== null,
-      differingComponents:differences, decisionRow:differences[0]?.component || "engineCodeReadSet", frozenIdentity:now.identity, capabilitySnapshot:now.capabilitySnapshot,
+      differingComponents:differences, decisionRow:differences[0]?.component || "engineCodeReadSet", frozenIdentity:now.identity, capabilitySnapshot:now.capabilitySnapshot, policy:now.policy,
     };
   } catch (error) {
     return rebindFailure("REBIND_UNVERIFIABLE", "rebindEvidence", String(error?.message || error), base, head, changedPaths);
@@ -554,7 +580,7 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
     changedPathCount: plan.changedPaths.length, changedPathsSha256: sha256Hex(canonicalizeForHash(plan.changedPaths)),
     firstReopened: plan.firstReopened, reopenedStages: plan.reopenedStages, archivedCheckpoints, archive, at: new Date().toISOString(),
     action:plan.action, reason:plan.reason, decisionRow:plan.decisionRow, differingComponents:plan.differingComponents,
-    frozenIdentity:plan.frozenIdentity, capabilitySnapshot:plan.capabilitySnapshot,
+    frozenIdentity:plan.frozenIdentity, capabilitySnapshot:plan.capabilitySnapshot, ...(plan.policy?{policy:plan.policy}:{}),
   }});
   return {...plan, applied: true, row};
 }

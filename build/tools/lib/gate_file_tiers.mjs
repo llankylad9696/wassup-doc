@@ -54,6 +54,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_model_call_reuse.mjs",
   "build/tools/lib/p_engine_rebind_ledger.mjs",
   "build/tools/lib/p_engine_rebind.mjs",
+  "build/tools/lib/p_route_identity.mjs",
   "build/tools/test_p_engine_rebind.mjs",
   "build/tools/lib/p_editorial_options.mjs",
   "build/tools/lib/p_editorial_session.mjs",

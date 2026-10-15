@@ -6,6 +6,10 @@
       "tests": ["build/tools/test_gemini_rate_limit_cooldown.mjs"]
     },
     {
+      "path": "build/tools/lib/p_route_identity.mjs",
+      "tests": ["build/tools/test_p_engine_rebind.mjs", "build/tools/test_p_stage_reuse_ledger.mjs", "build/tools/test_rule_registry.mjs"]
+    },
+    {
       "path": "build/tools/lib/stage_retry_store.mjs",
       "tests": ["build/tools/test_stage_retry_store.mjs", "build/tools/test_perf_invariants.mjs"]
     },
