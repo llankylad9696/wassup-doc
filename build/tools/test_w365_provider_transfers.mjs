@@ -8,6 +8,7 @@ import {loadProviderContract, contractHash, validateProviderContract} from "./li
 import {normalizeCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {providerAdapterFingerprint} from "./lib/provider_clients.mjs";
 import {materializePProviderTransfer} from "./lib/p_provider_transfer.mjs";
+import {isProviderMaterializationError} from "./lib/candidate_batch_integrity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -75,6 +76,14 @@ try {
   assert.equal(JSON.stringify(pixabay), pixabayOriginal, "exact-ID refresh never rewrites frozen CandidateV2 URL/hash/identity");
   assert.equal(pixabayResult.receipt.providerItemId, "asset-733");
   await assert.rejects(materializePProviderTransfer({context: {root: ROOT, contract: pixabayContract, qualification: {providerId: "pixabay", status: "QUALIFIED", contractHash: contractHash(pixabayContract)}, selectedRendition: "large"}, candidate: pixabay, destination: path.join(testRoot, "wrong-id.jpg"), services: {refreshPixabay: async () => ({providerItemId: "another-item", selectedRendition: "large", directUrl: "https://media.example.test/other.jpg"})}}), error => error.code === "STALE_CHECKPOINT");
+
+  // EP001 P05 2026-10-15: an aborted download (http.mjs ProviderMaterializationError PROVIDER_TRANSFER_FAILED) lost its errorClass
+  // in this re-wrap, so P05 failed the whole stage as nonretryable. The class survives, so P05 closes that pair and continues (W583).
+  const aborted = Object.assign(new Error("This operation was aborted"), {code: "PROVIDER_TRANSFER_FAILED", errorClass: "provider-materialization-error"});
+  await assert.rejects(materializePProviderTransfer({context: {root: ROOT, contract: pixabayContract, qualification: {providerId: "pixabay", status: "QUALIFIED", contractHash: contractHash(pixabayContract)}, selectedRendition: "large"}, candidate: pixabay, destination: path.join(testRoot, "aborted.jpg"), services: {
+    refreshPixabay: async ({providerItemId}) => ({providerItemId, selectedRendition: "large", directUrl: "https://media.example.test/refreshed-large.jpg"}),
+    download: async () => { throw aborted; },
+  }}), error => error.code === "PROVIDER_TRANSFER_FAILED" && error.errorClass === aborted.errorClass && isProviderMaterializationError(error));
 
   const youtubeContract = qualifiedFixtureContract("youtube");
   const youtube = candidateFor("youtube", "video-88", youtubeContract, {mediaType: "video", raw: {providerId: "youtube", mediaResolutionSource: "720p", width: 1280, height: 720}});

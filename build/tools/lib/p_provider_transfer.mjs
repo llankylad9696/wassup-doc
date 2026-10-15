@@ -120,7 +120,9 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
     if (typeof services.download !== "function") throw typed("CAPABILITY_UNAVAILABLE", "generic HTTP download seam is unavailable");
     let result;
     try { result = await services.download(cleanUrl, destination, {maxBytes, timeoutMs: maxDurationMs, signal: services.signal, headers: {accept: "*/*"}}); }
-    catch (error) { throw typed(error?.code || "TRANSPORT_FAILURE", error?.message || "provider media transfer failed", {retryAfterMs: error?.retryAfterMs, nextEligibleAt: error?.nextEligibleAt}); }
+    // Keep errorClass: EP001 P05 2026-10-15 lost it here, so one aborted download (PROVIDER_TRANSFER_FAILED) failed the whole
+    // 33-minute stage as nonretryable instead of deferring its pair.
+    catch (error) { throw typed(error?.code || "TRANSPORT_FAILURE", error?.message || "provider media transfer failed", {retryAfterMs: error?.retryAfterMs, nextEligibleAt: error?.nextEligibleAt, ...(error?.errorClass ? {errorClass: error.errorClass} : {})}); }
     if (result?.contentType && /text\/html/i.test(result.contentType)) throw typed("PROVIDER_SHAPE_ERROR", "refusing to save a watch-page HTML document as media");
     if (Number(result?.bytes) > maxBytes) throw typed("CAPABILITY_UNAVAILABLE", "provider transfer exceeded the configured byte limit");
   }

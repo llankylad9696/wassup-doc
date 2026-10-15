@@ -108,7 +108,8 @@ record_release_step() {
   (cd "$root" && node build/tools/engine_release.mjs --record-step "$step" --release-id "$hash" --episode "$episode" --timing-root "$channel" --started-at "$started_at" --ended-at "$ended_at" --actual-ms "$actual_ms" --status "$status" > /dev/null 2>&1) || say "note: timing record failed for $step (non-blocking)"
 }
 stop_autopilot() {
-  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
+  # Quick: channel_sync runs the authoritative deep sweep; a full walk here (287k files) held ship 134's stop for 6 min 14 s.
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop --quick
   local stop_rc=0
   (cd "$channel" && TQP_RETAIN_DRAIN_ON_TIMEOUT="${SHIP_QUEUE_ON_TIMEOUT:-0}" node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}") || stop_rc=$?
   # channel_sync performs the authoritative deep sweep immediately before its dirty check.
