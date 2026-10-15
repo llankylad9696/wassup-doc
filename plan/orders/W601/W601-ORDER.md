@@ -2,7 +2,7 @@
 
 Kind: complex
 
-START FROM: current HEAD (902480b or later).
+START FROM: current HEAD (5472138 or later; W592 moved pair production into lib/p05_pair.mjs, W602 may land the P05 judge change - read p05_checks.mjs and lib/p05_pair.mjs as they are).
 HISTORY: (read, do not redo) Measured 2026-10-15 on the live channel: build/runtime/pipeline/stage_retries.json is 5.5 MB / 76k
 lines; build/tools/lib/stage_retry_store.mjs `update` (line ~19) does read(file) -> JSON.parse -> mutate -> write(file) with
 JSON.stringify(value,null,2) + fsync + rename for EVERY work-unit update, so a stage with thousands of units (P04 863, P05 ~2000)
