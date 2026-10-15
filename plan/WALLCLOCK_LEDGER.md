@@ -19,3 +19,11 @@ cache / saving finding. Newest at the bottom. Times SAST.
 | P05 (ship 125 code, Haiku live) | 23:56 | 00:36 | 40 min | 5/10/15/20 min PROGRESSING; 25-35 min WAITING_TIMER | ~85 Haiku requests in 19 batches, 186 judgements. Last 10 min idle on two 600 s Retry-After sleeps (http.mjs:354 -> W580). Ended BLOCKED: one >100 MB image failed the stage (-> W581). Bridge answering cost ~25% of the 5-hour window per 30 min. |
 | ship 126 | 01:06:56 | 01:25:36 | 18.5 min | 5 min: preship running | FAILED in preship: W579 journal broke 3 reuse tests under the outer tracer; reverted (6005aa3). |
 | ship 127 (W580+W581) | 01:27:22 | 01:55:31 | 28 min | 5 min: preship running | preship 18 min, engine:release 5.5, adopt 3.5. test_engine_release_train 1758 s still dominates preship (untraceable). |
+| P05 (ship 127 code) | 02:17 | 02:49 BLOCKED | 32 min | 5-30 min PROGRESSING | BLOCKED by one unreadable judge sheet (TECHNICAL_REJECT) -> W582. Then idle 02:49-08:29 (~5.7 h) unseen: director waited only on bridge requests -> W584 director watch (5-min return, alerts on any stage). |
+| ship 128 (W582) | 08:32 | 09:08 | 36 min | watch heartbeats every 5 min | preship 23 min (511 tests), engine:release 5 min, adopt 4 min, wall-clock review ~2 min after autopilot restart. |
+| all-stage unit-error audit + 3 fix agents (W583) | 08:36 | 09:00 | 24 min | n/a | 9 single-unit blockers in P06-P13 found and fixed in parallel worktrees; classifier root fix. |
+| Gemini P09 audio live qualification | 09:08 | 09:11 | 3 min | n/a | 6 requests, $0. Was deadlocked by a stale checkpoint (W585). |
+| ship 129 (first try) | 09:11 | 09:13 | 2 min | n/a | preflight FAILED: file vanished mid-walk during engine rebind -> W586. |
+| P01-P04 rebind replay (ship 128 code) | 09:14 | 09:26 | 12 min | P04 5 min PROGRESSING | P04 9 min again (non-reusable) - open item. |
+| ship 129b (W583-W586) | 09:15 | 10:19 | 64 min | watch heartbeats every 5 min | preship 42 min (test pool 2381 s: W583 changed p_stage_runtime, 212 executions); engine:release 12 min; adopt 4 min. Finding: a change to a widely imported runtime module re-runs ~200 tests; batch such changes. |
+| P05 (ship 128 code) | 09:30 | 10:03 BLOCKED | 33 min | 5-30 min PROGRESSING | BLOCKED by a raw PROVIDER_REQUEST_FAILED (fetch failed) in one pair: fixed by W583 in ship 129. Watch alerted within 1 min. |

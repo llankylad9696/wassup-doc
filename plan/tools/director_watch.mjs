@@ -19,6 +19,7 @@ const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
 const read = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 const mtime = file => { try { return fs.statSync(file).mtimeMs; } catch { return 0; } };
 const list = dir => { try { return fs.readdirSync(dir); } catch { return []; } };
+const tail = (file, bytes) => { try { const fd = fs.openSync(file, "r"), size = fs.fstatSync(fd).size, start = Math.max(0, size - bytes), buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); fs.closeSync(fd); return buffer.toString("utf8"); } catch { return ""; } };
 
 /** One read of the episode's pipeline: verdict ALERT | BRIDGE | DONE | OK and a one-line state summary. */
 export function directorSnapshot({channel, engine, episode, ack = null, idleMs = 600_000, now = Date.now()}) {
@@ -33,6 +34,15 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
       attempts.push({stage, id, started: mtime(path.join(dir, id)), ended: result ? mtime(resultFile) : null, status: result?.status || "RUNNING", error: result?.error || null});
     }
   }
+  // A running stage writes its attempt directory only when it ends; its start is the stage timing journal "started" event.
+  const timing = path.join(channel, "build/runtime/stage_timing", `${episode}.jsonl`);
+  for (const line of tail(timing, 512 * 1024).split("\n")) {
+    let event = null; try { event = JSON.parse(line); } catch { continue; }
+    if (event?.event !== "started" || !STAGES.includes(event.stage) || !event.runId || attempts.some(row => row.id === event.runId)) continue;
+    const started = Date.parse(event.startedAt);
+    if (Number.isFinite(started)) { for (let i = attempts.length - 1; i >= 0; i--) if (attempts[i].status === "RUNNING" && attempts[i].stage === event.stage) attempts.splice(i, 1); attempts.push({stage: event.stage, id: event.runId, started, ended: null, status: "RUNNING", error: null}); }
+  }
+  for (let i = attempts.length - 1; i >= 0; i--) { const row = attempts[i]; if (row.status === "RUNNING" && attempts.some(other => other.stage === row.stage && other.status !== "RUNNING" && (other.ended ?? 0) >= row.started)) attempts.splice(i, 1); }
   const at = row => row.ended ?? row.started;
   attempts.sort((a, b) => at(b) - at(a));
   const live = attempts.filter(row => row.status === "RUNNING" && now - row.started < LIVE_ATTEMPT_MAX_MS), newest = attempts[0];

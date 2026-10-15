@@ -40,6 +40,11 @@ try {
   assert.match(snap({ack: "p05-a", idleMs: 60_000, now: Date.now() + 120_000}).line, /^pipeline IDLE/, "but no activity for the idle window is");
   write(path.join(engine, ".tmp/ship_release.active"), "1");
   assert.equal(snap({ack: "p05-a", idleMs: 0, now: Date.now() + 1000}).verdict, "OK", "a running ship is not idleness");
+  fs.rmSync(path.join(engine, ".tmp/ship_release.active"));
+  write(path.join(channel, "build/runtime/stage_timing", `${episode}.jsonl`), `${JSON.stringify({event: "started", stage: "P06", runId: "p06-live", startedAt: new Date().toISOString()})}\n`);
+  assert.match(snap({ack: "p05-a"}).line, /live=P06/, "a stage that has started but not yet written its attempt directory is live");
+  attempt("P06", "p06-live", {status: "COMPLETE"});
+  assert.doesNotMatch(snap({ack: "p05-a"}).line, /live=P06/, "a finished stage is no longer live");
   attempt("P13", "p13-a", {status: "COMPLETE"});
   assert.equal(snap().verdict, "DONE");
   const lines = [], code = await runDirectorWatch({channel, engine, episode, maxSeconds: 9999, log: line => lines.push(line)});
