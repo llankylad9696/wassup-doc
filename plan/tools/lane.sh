@@ -237,6 +237,29 @@ codex_homes() {
 account_marker() {  # sets codex_marker and CODEX_HOME for one account
   local home="$1" tag; tag="$(printf '%s' "$home" | tr -c 'A-Za-z0-9' '_')"
   if [ "$home" = "default" ]; then codex_marker="$base_codex_marker"; unset CODEX_HOME; else codex_marker="${base_codex_marker}.${tag}"; export CODEX_HOME="$home"; fi
+  sync_sandbox_secrets "$home"
+}
+# W599 (user 2026-10-15: "i keep getting codex windows sandbox .exe windows to approve they should all be appproved once"):
+# every Codex home shares the SAME Windows sandbox users (CodexSandboxOffline/Online) but stores its own copy of their
+# passwords (.sandbox-secrets/sandbox_users.json + .sandbox/setup_marker.json). Provisioning from one home resets the
+# passwords, so the other homes saw "sandbox users missing or incompatible", re-provisioned and raised a UAC prompt in turn.
+# Before each run the target home gets the newest copy (atomic replace; files only, never links).
+sync_sandbox_secrets() {
+  local target="$1" newest="" newest_m=0 h dir m
+  [ "$target" = "default" ] && target="$HOME/.codex"
+  while IFS= read -r h; do
+    [ "$h" = "default" ] && h="$HOME/.codex"
+    [ -f "$h/.sandbox-secrets/sandbox_users.json" ] && [ ! -L "$h/.sandbox-secrets/sandbox_users.json" ] || continue
+    m="$(stat -c %Y "$h/.sandbox-secrets/sandbox_users.json" 2>/dev/null || echo 0)"
+    [ "$m" -gt "$newest_m" ] && { newest="$h"; newest_m="$m"; }
+  done < <(codex_all_homes)
+  [ -n "$newest" ] && [ "$newest" != "$target" ] || return 0
+  cmp -s "$newest/.sandbox-secrets/sandbox_users.json" "$target/.sandbox-secrets/sandbox_users.json" 2>/dev/null && return 0
+  for rel in .sandbox-secrets/sandbox_users.json .sandbox/setup_marker.json; do
+    [ -f "$newest/$rel" ] || continue; dir="$target/$(dirname "$rel")"; mkdir -p "$dir"
+    cp -p "$newest/$rel" "$dir/.sync.$$" && mv -f "$dir/.sync.$$" "$target/$rel"
+  done
+  echo "[lane] sandbox secrets synced $newest -> $target" >> "$log"
 }
 base_codex_marker="$codex_marker"
 # True when at least one listed Codex account is not marked exhausted.
