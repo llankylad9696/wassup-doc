@@ -111,6 +111,20 @@ export const generatedAllowance = ({policy, totalShots, alreadyGenerated}) => {
   return Math.max(0, Math.floor(policy.maxGeneratedShare * totalShots + 1e-9) - alreadyGenerated);
 };
 
+/** W583: an engine defect (an uncoded TypeError, ReferenceError, RangeError or SyntaxError) must still throw; it is never one bad candidate. */
+export const isEngineDefect = error => !error?.code && (error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError || error instanceof SyntaxError);
+/**
+ * W583: run the P05 pair checker for one candidate of a page. A typed failure of that candidate (unusable content, a check
+ * reject) closes only it and the rest of the page is still checked; a deferral or an engine defect propagates unchanged.
+ */
+export async function checkOneCandidate({checker, candidate, requirement, variant, rung, rejectionReasons}) {
+  try { return await checker({candidate, requirement, variant, ...(rung ? {rung} : {})}); }
+  catch (error) {
+    if (DEFERRAL_CODES.has(error?.code) || isEngineDefect(error)) throw error;
+    rejectionReasons.push({code: error?.code || "P05_CHECK_FAILED", reason: `candidate ${candidate?.candidateId}: ${String(error?.message || error).slice(0, 300)}`});
+    return null;
+  }
+}
 /**
  * Walk the rungs for one gap. Mutates the shared bookkeeping (completed, seenKeys, providersTried, rejectionReasons) the same
  * way the approved-widening loop does, and returns {discovered, trace, acceptedRung, deferred}. Stops at the first rung with
@@ -166,7 +180,7 @@ export async function walkFallbackLadder({gap, requirementId, frontier, policy, 
           attempt.candidates = candidates.length;
           stage = "checker";
           for (const candidate of candidates) {
-            const checked = await checker({candidate, requirement, variant, rung: rung.id});
+            const checked = await checkOneCandidate({checker, candidate, requirement, variant, rung: rung.id, rejectionReasons});
             if (checked === true || checked?.decision === "ELIGIBLE_FOR_EDITORIAL_REVIEW" && checked.checks?.every(item => ["PASS", "NOT_APPLICABLE"].includes(item.status))) {
               attempt.accepted++;
               accepted.push({candidateId: candidate.candidateId, providerId, variantId: variant.variantId, rung: rung.id});
@@ -175,6 +189,7 @@ export async function walkFallbackLadder({gap, requirementId, frontier, policy, 
           }
           if (!candidates.length) rejectionReasons.push({code: "NO_COVERAGE", reason: `provider ${providerId} returned no candidates for ${rung.id} query ${variant.variantId}`});
         } catch (error) {
+          if (stage === "checker" && isEngineDefect(error)) throw error;
           if (DEFERRAL_CODES.has(error?.code)) {
             attempt.outcome = "deferred"; attempt.detail = String(error.message || error).slice(0, 200);
             if (stage === "provider" && error.code !== "CAPABILITY_UNAVAILABLE") frontier.deferFrontier?.(work, error);

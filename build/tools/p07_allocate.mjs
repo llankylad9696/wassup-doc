@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import {readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs} from "./p07_base_allocation.mjs";
+import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT} from "./p07_base_allocation.mjs";
 import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs} from "./p07_overlay_resolution.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
@@ -31,10 +31,20 @@ function withP07Projection(request){try{return {...request,reuseProjection:p07Se
 function withP07EditorialReuse(client){let wrapped;if(typeof client==="function")wrapped=request=>client(withP07Projection(request));else if(typeof client?.complete==="function")wrapped={...client,complete(request){return client.complete(withP07Projection(request));}};else return client;if(client?.managedEditorialBudget)Object.defineProperty(wrapped,"managedEditorialBudget",{value:true});return wrapped;}
 function readCheckpoint(file,{kind,inputHash,episodeId,runId}={}){if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,"utf8"));if(value.schemaVersion!==1||value.kind!==kind||value.episodeId!==episodeId||value.runId!==runId||value.payloadHash!==renderGraphHash(value.payload))throw Object.assign(new Error(`STALE_CHECKPOINT: ${kind} checkpoint identity or bytes changed`),{code:"STALE_CHECKPOINT"});return value.inputHash===inputHash?value.payload:null;}
 
-function validIndependentReview(review,{context,episodeId,runId,scope,producerIdentity,inputHash}={}){
+function validIndependentReview(review,{context,episodeId,runId,scope,producerIdentity,inputHash,partId=null}={}){
   const routeCheck=validateLunaReceipt(review?.routeEvidence,{context,taskName:"p07-independent-review",policyHash:context?.policy?.productionLunaTransport?.policyHash});
-  if(!routeCheck.ok||!review||review.episodeId!==episodeId||review.runId!==runId||review.scope!==scope||review.verdict!=="PASS"||review.producerIdentity?.sessionId!==producerIdentity.sessionId||review.reviewerIdentity?.sessionId===producerIdentity.sessionId||review.reviewerIdentity?.requestId===producerIdentity.requestId||review.inputHashes?.allocation!==`sha256:${inputHash}`)throw new TypeError("P07 independent review is stale, self-reviewed, or incomplete");
+  if(!routeCheck.ok||!review||review.episodeId!==episodeId||review.runId!==runId||review.scope!==scope||!["PASS","FAIL"].includes(review.verdict)||review.producerIdentity?.sessionId!==producerIdentity.sessionId||review.reviewerIdentity?.sessionId===producerIdentity.sessionId||review.reviewerIdentity?.requestId===producerIdentity.requestId||review.inputHashes?.allocation!==`sha256:${inputHash}`)throw new TypeError("P07 independent review is stale, self-reviewed, or incomplete");
+  // W583: a reviewer FAIL is a typed verdict on that part (the producer gets one repair re-ask), never a SCHEMA_MISMATCH TypeError.
+  if(review.verdict==="FAIL")throw Object.assign(new Error(`P07 independent reviewer rejected ${scope} part ${partId??"unknown"}: ${(review.findings||[]).join("; ")||"no findings"}`),{code:"QA_BLOCK",reviewVerdict:"FAIL",partId,findings:review.findings||[]});
   return review;
+}
+// W583: produce one part, review it, and on a reviewer FAIL re-ask once with the findings when the part's single repair is unused.
+async function producedAndReviewed({produce,review,previous}){
+  const repairs={left:1},first=await produce({repairBudget:repairs});
+  try{return await review(first);}catch(error){
+    if(error?.reviewVerdict!=="FAIL"||repairs.left<1)throw error;
+    repairs.left--;return review(await produce({repairBudget:repairs,repair:{instruction:REVIEW_REPAIR_TEXT,findings:error.findings.slice(0,20).map(row=>String(row).slice(0,500)),...previous(first)}}));
+  }
 }
 
 function chapterGroups({allocation,opportunities,wordAlignment}={}){
@@ -94,12 +104,14 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     for(const group of groups){
       const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
       const partVariety=variety?{...variety,signatureOpportunityIds:(variety.signatureOpportunityIds||[]).filter(id=>inputOps.some(row=>row.opportunityId===id)||parts.some(part=>part.allocation.beats.some(row=>row.opportunityIds.includes(id)))),chapters:(wordAlignment.chapters||[]).filter(ch=>ch.startMs<=Math.max(...inputs.wordAlignment.words.map(word=>word.startMs))),priorRows:parts.flatMap(row=>row.allocation.beats),fairUseCandidateIds:(variety.fairUseCandidateIds||[]).filter(id=>inputs.inventory.usable.some(row=>row.candidateId===id)||parts.some(part=>part.allocation.beats.some(row=>row.candidateId===id)))}:null;
-      const saved=await partCheckpoint("P07_BASE_PART",group.chapterId,{...inputs,variety:partVariety,prefix:variety?parts.map(row=>row.inputHash):[]},async inputHash=>{
-        const part=await allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets});
+      const saved=await partCheckpoint("P07_BASE_PART",group.chapterId,{...inputs,variety:partVariety,prefix:variety?parts.map(row=>row.inputHash):[]},async inputHash=>producedAndReviewed({
+        produce:extra=>allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets,partId:group.chapterId,...extra}),
+        previous:part=>({previousBeats:previousBeatsOf(part)}),
+        review:async part=>{
         const partHash=renderGraphHash({input:inputHash,chapterId:group.chapterId,allocation:part});
-        const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});
+        const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:group.chapterId});
         return {chapterId:group.chapterId,allocation:part,review,inputHash:partHash};
-      });
+      }}));
       const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment});
       if(!check.ok)throw Object.assign(new Error(`P07 part is stale: ${check.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
       validIndependentReview(saved.review,{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(saved.allocation.opusDecisionReceipt),inputHash:saved.inputHash});
@@ -121,12 +133,14 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const groups=chapterGroups({allocation,opportunities:opportunities.map(row=>({...row,wordStartMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment}),parts=[];
     const resolvePart=async(chapterId,options)=>{
       const inputs=projectOverlayInputs({baseAllocation:allocation,options,wordAlignment});
-      const saved=await partCheckpoint("P07_OVERLAY_PART",chapterId,inputs,async inputHash=>{
-        const part=await resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient)});
+      const saved=await partCheckpoint("P07_OVERLAY_PART",chapterId,inputs,async inputHash=>producedAndReviewed({
+        produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:chapterId,...extra}),
+        previous:part=>({previousSelectedOptionIds:part.overlays.map(row=>row.optionId)}),
+        review:async part=>{
         const partHash=renderGraphHash({input:inputHash,chapterId,overlays:part});
-        const review=validIndependentReview(await reviewOverlays({allocation:inputs.baseAllocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});
+        const review=validIndependentReview(await reviewOverlays({allocation:inputs.baseAllocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:chapterId});
         return {chapterId,overlays:part,review,inputHash:partHash};
-      });
+      }}));
       const checked=validateOverlayResolution(saved.overlays,inputs);
       if(!checked.valid)throw Object.assign(new Error(`P07 overlay part is stale: ${checked.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
       validIndependentReview(saved.review,{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(saved.overlays.opusDecisionReceipt),inputHash:saved.inputHash});

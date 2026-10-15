@@ -22,6 +22,7 @@ import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";
 import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOverlay} from "./tracking_worker.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {allocationRowForSpan,allocationRowKey} from "./lib/shot_units.mjs";
+import {editorialCallError,modelOutputFault,partRepairBlock,VALIDATION_REPAIR_TEXT} from "./p07_base_allocation.mjs";
 
 const PROVIDER = "claude-local";
 const MODEL = "claude-opus-5-5";
@@ -177,10 +178,10 @@ function parseResponse(response) {
 }
 
 function validateDecision(value, options) {
-  if (!exactKeys(value, ["selectedOptionIds"]) || !Array.isArray(value.selectedOptionIds) || value.selectedOptionIds.some(id => !text(id))) throw new TypeError("Opus overlay decision must contain only selectedOptionIds");
+  if (!exactKeys(value, ["selectedOptionIds"]) || !Array.isArray(value.selectedOptionIds) || value.selectedOptionIds.some(id => !text(id))) throw modelOutputFault("Opus overlay decision must contain only selectedOptionIds");
   const allowed = new Set(options.map(option => option.optionId));
-  if (new Set(value.selectedOptionIds).size !== value.selectedOptionIds.length) throw new TypeError("Opus overlay decision contains duplicate option IDs");
-  for (const id of value.selectedOptionIds) if (!allowed.has(id)) throw new TypeError(`Opus overlay decision fabricated unknown option ID ${id}`);
+  if (new Set(value.selectedOptionIds).size !== value.selectedOptionIds.length) throw modelOutputFault("Opus overlay decision contains duplicate option IDs");
+  for (const id of value.selectedOptionIds) if (!allowed.has(id)) throw modelOutputFault(`Opus overlay decision fabricated unknown option ID ${id}`);
   return [...value.selectedOptionIds].sort();
 }
 
@@ -219,7 +220,7 @@ function buildOverlay(option, trackingResult, selectedRows) {
 }
 
 /** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
-export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient} = {}) {
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
   const context = prepareOptionContext({baseAllocation, options, wordAlignment});
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
@@ -232,19 +233,22 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
   ].join("\n");
-  const userText=JSON.stringify({episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions});
+  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions};
+  const decide=async({attempt=0,repair:repairPayload=null}={})=>{
+  const userText=JSON.stringify(repairPayload?{...payload,repair:repairPayload}:payload);
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
     const request={task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL}:{}),systemText,userText,jsonMode:true,requestedOutputTokens:1200,reasoningEffort:"high"};
-    if(typeof opusClient==="function")request.requestId=requestId;
+    if(typeof opusClient==="function")request.requestId=attempt?`${requestId}-r${attempt}`:requestId;
     response = await call(request);
   } catch(error) {
-    throw Object.assign(new Error("P07b editorial overlay selection is unavailable"), {code:error.code||error.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error.action||"PAUSE_CHECKPOINT"});
+    throw editorialCallError("P07b editorial overlay selection is unavailable",error);
   }
-  if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  if (response?.errorClass || response?.error) throw editorialCallError("Opus overlay selection is unavailable; P07b must pause",{code:response.code,errorClass:response.errorClass||"AUTH_UNAVAILABLE",nextEligibleAt:response.nextEligibleAt});
   if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===response.provider&&m===response.model))throw new TypeError("overlay decision has invalid configured editorial route evidence");}else if ((response?.provider||response?.authoredBy?.provider) !== PROVIDER || (response?.model||response?.authoredBy?.model) !== MODEL) throw new TypeError("overlay decision did not come from the configured production Opus route");
-  const decision = parseResponse(response);
+  let decision;
+  try { decision = parseResponse(response); } catch { throw modelOutputFault("Opus overlay decision is not valid JSON"); }
   const selectedIds = validateDecision(decision, context.rows);
   const byId = new Map(prepared.map(row => [row.option.optionId, row]));
   const selected = selectedIds.map(id => byId.get(id));
@@ -262,8 +266,18 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
     opusDecisionReceipt: {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: authoredRequestId, ...(response?.routeEvidence?{budgetReservationId:response.budgetReservationId,routeEvidence:response.routeEvidence}:{}), decisionHash: hashValue({selectedOptionIds: selectedIds})},
   };
   const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment});
-  if (!checked.valid) throw new TypeError(`overlay resolution rejected: ${checked.errors.join("; ")}`);
+  if (!checked.valid) throw modelOutputFault(`overlay resolution rejected: ${checked.errors.join("; ")}`,checked.errors);
   return value;
+  };
+  // W583: one repair re-ask per part in total (validation and the caller's reviewer repair share repairBudget), then QA_BLOCK.
+  const repairs=repairBudget||{left:1};
+  const decideOrBlock=async request=>{try{return await decide(request);}catch(error){if(error?.modelOutputFault)throw partRepairBlock("overlay resolution",partId,error.errors);throw error;}};
+  if(initialRepair)return decideOrBlock({attempt:1,repair:initialRepair});
+  try{return await decide();}catch(error){
+    if(!error?.modelOutputFault)throw error;
+    if(repairs.left<1)throw partRepairBlock("overlay resolution",partId,error.errors);
+    repairs.left--;return decideOrBlock({attempt:1,repair:{instruction:VALIDATION_REPAIR_TEXT,errors:error.errors.slice(0,20).map(row=>String(row).slice(0,500))}});
+  }
 }
 
 /** Validate schema, exact option lineage, current hashes, tracking, density, cooldown and readability. */

@@ -36,6 +36,19 @@ const parseJson = result => {
   if (isObject(result) && typeof result.text === "string"||typeof result === "string") return parsePModelJson(result,{taskName:TASK}).value;
   return result;
 };
+// W583: a transport-class failure of the editorial bridge (timeout, reset, rate limit) surfaces as TRANSPORT_FAILURE with no
+// PAUSE action, so classifyPFailure backs off and retries; every other call failure keeps its code and pauses as before.
+const TRANSPORT_CLASS=/^(TRANSPORT_FAILURE|RATE_LIMIT|rate-limit|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EPIPE|claude-timeout|transport-failure)$/i;
+export const isTransportClass=error=>[error?.code,error?.errorClass,error?.cause?.code].some(value=>typeof value==="string"&&TRANSPORT_CLASS.test(value));
+export const editorialCallError=(message,error)=>isTransportClass(error)?Object.assign(new Error(message),{code:"TRANSPORT_FAILURE",cause:error,...(error?.nextEligibleAt?{nextEligibleAt:error.nextEligibleAt}:{})}):Object.assign(new Error(message),{code:error?.code||error?.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error?.action||"PAUSE_CHECKPOINT"});
+// W583: an unusable editorial answer (bad JSON, unknown ID, failed validation) is a typed fault of that part: one repair re-ask
+// carrying the errors, then a QA_BLOCK naming the part. Route and input defects stay TypeErrors.
+export const modelOutputFault=(message,errors=[message])=>Object.assign(new Error(message),{code:"QA_BLOCK",modelOutputFault:true,errors});
+export const partRepairBlock=(what,partId,errors)=>Object.assign(new Error(`P07 ${what} rejected after one repair (part ${partId??"episode"}): ${errors.join("; ")}`),{code:"QA_BLOCK",partId:partId??null,errors});
+const boundedErrors=errors=>errors.slice(0,20).map(error=>String(error).slice(0,500));
+export const VALIDATION_REPAIR_TEXT="Your previous answer was rejected by the engine validator. Return a corrected complete answer in the same strict JSON shape that uses only the supplied beat IDs, opportunity IDs and enumerated options and fixes every listed error.";
+export const REVIEW_REPAIR_TEXT="The independent reviewer rejected your previous answer for this part. Return a corrected complete answer in the same strict JSON shape, using only the supplied enumerated options, that resolves every listed finding.";
+export const previousBeatsOf=allocation=>allocation.beats.map(({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale})=>({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale}));
 
 function capabilityMap(snapshot) {
   return new Map((snapshot?.treatments || []).filter(isObject).map(row => [row.id, row]));
@@ -160,7 +173,7 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
@@ -241,25 +254,26 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     if(typeof opusClient==="function")request.requestId=attempt?`${requestId}-r${attempt}`:requestId;
     response = await call(request);
   } catch (error) {
-    throw Object.assign(new Error(`P07a editorial allocation deferred: ${error.message}`), {code:error.code||error.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error.action||"PAUSE_CHECKPOINT"});
+    throw editorialCallError(`P07a editorial allocation deferred: ${error?.message}`,error);
   }
-  if ((response?.transportStatus && response.transportStatus !== "complete") || response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation transport failed; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  if ((response?.transportStatus && response.transportStatus !== "complete") || response?.errorClass || response?.error) throw editorialCallError("Opus allocation transport failed; P07a paused",{code:response.code,errorClass:response.errorClass||"AUTH_UNAVAILABLE",nextEligibleAt:response.nextEligibleAt});
   const provider = response?.provider || response?.authoredBy?.provider;
   const model = response?.model || response?.authoredBy?.model;
   if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===provider&&m===model))throw new TypeError("allocation response has invalid configured editorial route evidence");}else if (provider !== PROVIDER || model !== MODEL) throw new TypeError("allocation response did not come from the configured production Opus route");
   const responseRequestId=response.requestId||response.authoredBy?.requestId;
   if(!text(responseRequestId))throw new TypeError("allocation response is missing its authentic request identity");
   let decision;
-  try { decision = parseJson(response); } catch { throw new TypeError("Opus allocation response is not valid JSON"); }
-  if (!Array.isArray(decision?.beats)) throw new TypeError("Opus allocation response has no beats array");
+  try { decision = parseJson(response); } catch { throw modelOutputFault("Opus allocation response is not valid JSON"); }
+  if (!Array.isArray(decision?.beats)) throw modelOutputFault("Opus allocation response has no beats array");
   const unitFor = row => { const same = compactOptions.filter(group => group.beatId === row?.beatId); if (same.length <= 1) return same[0]; return same.find(group => Array.isArray(row?.opportunityIds) && row.opportunityIds.length > 0 && row.opportunityIds.every(id => group.opportunityIds.includes(id))); };
   const beats = decision.beats.map(row => {
     const group = unitFor(row);
-    if (!group) throw new TypeError(`Opus returned unknown beat ID ${row.beatId}`);
+    if (!group) throw modelOutputFault(`Opus returned unknown beat ID ${row?.beatId}`);
     const selectedOption = group.options.find(option => option.candidateId === row.candidateId && option.treatmentId === row.treatmentId);
     const parameterOptions = Array.isArray(row.parameterOptions) ? [...row.parameterOptions] : [];
     if (row.treatmentId === "camera-dolly-zoom") {
       parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => option?.name !== "target"));
+      if (!selectedOption) throw modelOutputFault(`Opus selected an unknown camera-dolly-zoom option for beat ${row.beatId}`);
       parameterOptions.push({name: "target", value: selectedOption.subjectBbox});
     }
     const beatReceipt = {provider, model, requestId: responseRequestId,
@@ -272,16 +286,24 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     opusDecisionReceipt: {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot, treatmentRanking});
-  if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);
+  if (!checked.ok) throw modelOutputFault(`Opus allocation rejected: ${checked.errors.join("; ")}`,checked.errors);
   return allocation;
   };
-  let allocation=await decide();
+  // W583: one repair re-ask per part in total (validation, variety and the caller's reviewer repair share repairBudget).
+  const repairs=repairBudget||{left:1};
+  const decideOrBlock=async request=>{try{return await decide(request);}catch(error){if(error?.modelOutputFault)throw partRepairBlock("base allocation",partId,error.errors);throw error;}};
+  let allocation;
+  if(initialRepair)allocation=await decideOrBlock({attempt:1,repair:initialRepair});
+  else try{allocation=await decide();}catch(error){
+    if(!error?.modelOutputFault)throw error;
+    if(repairs.left<1)throw partRepairBlock("base allocation",partId,error.errors);
+    repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:VALIDATION_REPAIR_TEXT,errors:boundedErrors(error.errors)}});
+  }
   if(!variety)return allocation;
   const alternatives=new Map(compactOptions.map(group=>[`${group.beatId}@${group.wordStartMs}`,group.options.map(option=>({candidateId:option.candidateId,treatmentId:option.treatmentId}))]));
   const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives});
   let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
-  allocation=await decide({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:allocation.beats.map(({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale})=>({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale}))}});
-  evaluation=evaluate(allocation);
-  if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}`).join("; ")}`),{code:"QA_BLOCK",violations:evaluation.violations});
+  if(!initialRepair&&repairs.left>0){repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:previousBeatsOf(allocation)}});evaluation=evaluate(allocation);}
+  if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
   return allocation;
 }

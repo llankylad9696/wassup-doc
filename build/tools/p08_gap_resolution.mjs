@@ -16,7 +16,7 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {engineFallbackChain,rankedTreatmentIdsFor} from "./lib/treatment_ranking.mjs";
-import {walkFallbackLadder,generatedEligibility,generatedAllowance,loadFallbackLadderPolicy,buildFallbackLadderLedger,sha256 as ladderSha}from "./lib/fallback_ladder.mjs";
+import {walkFallbackLadder,generatedEligibility,generatedAllowance,loadFallbackLadderPolicy,buildFallbackLadderLedger,sha256 as ladderSha,checkOneCandidate,isEngineDefect}from "./lib/fallback_ladder.mjs";
 import {buildInventorySummary}from "./lib/inventory_summary.mjs";
 import {flaggedCandidateIds,readReplacementFlags}from "./lib/p_replacement_flags.mjs";
 
@@ -76,23 +76,36 @@ function reserveBudget(budget, policy) {
   return budget.reservationId;
 }
 
+// W583: an invalid editorial answer for one gap (fabricated candidate/fallback/residual ID, missing terminal code) is typed so an
+// optional gap closes as NO_COVERAGE while its siblings proceed; a required gap still throws the TypeError.
+const invalidChoice = message => Object.assign(new TypeError(message), {invalidChoice: true});
+const optionalGap = gap => gap?.originalRequirement?.requiredness === "optional";
+/** W583: close one optional gap's pick with the existing NO_COVERAGE terminal shape; its editorial receipt stays as evidence. */
+export function closeOptionalPick(row, {code, reason}) {
+  if (!optionalGap(row)) return null;
+  const {selectedCandidateId: _candidate, selectedFallbackId: _fallback, selectedGeneratedResidualId: _residual, ...rest} = row;
+  const closed = {...rest, rejectionReasons: [...(row.rejectionReasons || []), {code, reason: String(reason).slice(0, 500)}], terminalCode: "NO_COVERAGE"};
+  const validation = validateGapResolution(closed, {gap: row});
+  if (!validation.ok) throw new TypeError(`P08 closed optional pick failed validation: ${validation.errors.join("; ")}`);
+  return closed;
+}
 function validateChoice(choice, options, gap, policy) {
-  if (!isObject(choice) || !["candidateId", "terminalCode", "fallbackId", "generatedResidualId"].some(key => Object.hasOwn(choice, key))) throw new TypeError("Opus returned no bounded choice");
+  if (!isObject(choice) || !["candidateId", "terminalCode", "fallbackId", "generatedResidualId"].some(key => Object.hasOwn(choice, key))) throw invalidChoice("Opus returned no bounded choice");
   const selected = [choice.candidateId, choice.fallbackId, choice.generatedResidualId].filter(text);
-  if (selected.length > 1) throw new TypeError("Opus choice must select only one option");
-  if (text(choice.candidateId) && !options.includes(choice.candidateId)) throw new TypeError("Opus selected a candidate outside the completed provider variants");
-  if (text(choice.fallbackId) && !policy.qualifiedFallbackIds?.includes(choice.fallbackId)) throw new TypeError("Opus selected a fallback not qualified by policy");
+  if (selected.length > 1) throw invalidChoice("Opus choice must select only one option");
+  if (text(choice.candidateId) && !options.includes(choice.candidateId)) throw invalidChoice("Opus selected a candidate outside the completed provider variants");
+  if (text(choice.fallbackId) && !policy.qualifiedFallbackIds?.includes(choice.fallbackId)) throw invalidChoice("Opus selected a fallback not qualified by policy");
   if (text(choice.generatedResidualId)) {
     const allowed = new Set(policy.generatedResidualIds || []);
     const requirement = gap.originalRequirement;
     const prohibited = requirement.evidenceRequired === true || requirement.actionRequired === true || requirement.namedEntityRequired === true;
-    if (prohibited || !allowed.has(choice.generatedResidualId)) throw new TypeError("gap residual is not eligible for policy-qualified generation");
+    if (prohibited || !allowed.has(choice.generatedResidualId)) throw invalidChoice("gap residual is not eligible for policy-qualified generation");
   }
   const terminalCode = choice.terminalCode ?? (selected.length ? "RESOLVED" : null);
-  if (!terminalCode || !["RESOLVED", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "PAUSED_EDITORIAL_UNAVAILABLE", "RESIDUAL_BLOCKED"].includes(terminalCode)) throw new TypeError("editorial choice requires an enumerated terminalCode");
-  if (terminalCode === "RESOLVED" && selected.length !== 1) throw new TypeError("RESOLVED requires exactly one enumerated option");
-  if (terminalCode !== "RESOLVED" && selected.length) throw new TypeError("terminal gap cannot also select an option");
-  if (terminalCode === "RESIDUAL_BLOCKED" && (!gap.originalRequirement.evidenceRequired && !gap.originalRequirement.actionRequired && !gap.originalRequirement.namedEntityRequired)) throw new TypeError("RESIDUAL_BLOCKED is only valid for evidence, action, or named-entity gaps");
+  if (!terminalCode || !["RESOLVED", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "PAUSED_EDITORIAL_UNAVAILABLE", "RESIDUAL_BLOCKED"].includes(terminalCode)) throw invalidChoice("editorial choice requires an enumerated terminalCode");
+  if (terminalCode === "RESOLVED" && selected.length !== 1) throw invalidChoice("RESOLVED requires exactly one enumerated option");
+  if (terminalCode !== "RESOLVED" && selected.length) throw invalidChoice("terminal gap cannot also select an option");
+  if (terminalCode === "RESIDUAL_BLOCKED" && (!gap.originalRequirement.evidenceRequired && !gap.originalRequirement.actionRequired && !gap.originalRequirement.namedEntityRequired)) throw invalidChoice("RESIDUAL_BLOCKED is only valid for evidence, action, or named-entity gaps");
   return {candidateId: choice.candidateId ?? null, fallbackId: choice.fallbackId ?? null, generatedResidualId: choice.generatedResidualId ?? null, terminalCode};
 }
 
@@ -176,6 +189,7 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
         frontier.queries.push({...variant,requirementId,providerId:variant.providerId});
         const work = frontier.nextPageWork?.({requirementId,queryVariantId:variant.variantId});
         if (!work || work.query?.canonicalKey !== variant.canonicalKey || !work.adapter?.fn) { rejectionReasons.push({code: "CAPABILITY_UNAVAILABLE", reason: `provider ${variant.providerId} has no ready checkpointed query work`}); continue; }
+        let stage="provider";
         try {
           if(frontier.checkpointStore)budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{...budgetCheckpoint,pendingVariantKeys:[...(budgetCheckpoint.pendingVariantKeys||[]),variant.canonicalKey],status:"running",retryClass:"none"});
           const options = {filters: Object.fromEntries(variant.filters.map(row => [row.name, row.value])), cursor: variant.cursor, queryVariant: variant};
@@ -190,14 +204,16 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
           if(finalCheckpoint.status==="running"||finalCheckpoint.pageEntry?.status==="running")throw Object.assign(new Error("widened provider page is incomplete"),{code:"TRANSPORT_FAILURE"});
           completed.push(variant);wideningRounds++;
           if(frontier.checkpointStore)budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{...budgetCheckpoint,pendingVariantKeys:(budgetCheckpoint.pendingVariantKeys||[]).filter(key=>key!==variant.canonicalKey),wideningRounds,status:"running",retryClass:"none"});
+          stage="checker";
           for (const candidate of checkpoint.pageResponse.candidates||[]) {
             const checker=frontier.checkCandidate||policy.checkCandidate;
             if(typeof checker!=="function") { rejectionReasons.push({code:"P05_CHECK_REQUIRED",reason:`candidate ${candidate.candidateId} is not an editorial option until P05 checks it`});continue; }
-            const checked=await checker({candidate,requirement:gap.originalRequirement,variant});
+            const checked=await checkOneCandidate({checker,candidate,requirement:gap.originalRequirement,variant,rejectionReasons});
             if(checked===true||checked?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&checked.checks?.every(row=>["PASS","NOT_APPLICABLE"].includes(row.status)))discovered.push({candidateId:candidate.candidateId,providerId:variant.providerId,variantId:variant.variantId});
           }
           if (!candidateIds.length) rejectionReasons.push({code: "NO_COVERAGE", reason: `provider ${variant.providerId} returned no candidates for ${variant.variantId}`});
         } catch (error) {
+          if(stage==="checker"&&isEngineDefect(error))throw error;
           if(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(error.code)){frontier.deferFrontier?.(work,error);deferred.push({gapId:gap.gapId,requirementId,providerId:variant.providerId,variantId:variant.variantId,code:error.code,nextEligibleAt:error.nextEligibleAt||null});}
           else rejectionReasons.push({code: error.code || "PROVIDER_SHAPE_ERROR", reason: String(error.message || "provider request failed")});
           if(deferred.length>deferredAtStart)break;
@@ -235,12 +251,19 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
     if(!text(responseRequestId))throw new TypeError("P08 decision is missing its authentic request identity");
     const decision = parseJson(response);
-    const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, choicePolicy);
+    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId:response?.budgetReservationId||budgetReservationId,...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(decision ?? null)};
+    let selected;
+    try { selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, choicePolicy); }
+    catch (error) {
+      if (!error?.invalidChoice || !optionalGap(gap)) throw error;
+      rejectionReasons.push({code: "EDITORIAL_CHOICE_INVALID", reason: String(error.message).slice(0, 300)});
+      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "NO_COVERAGE", selected: null, decision: receipt, requestId, budgetReservationId}));
+      continue;
+    }
     if (ladderRow) {
       ladderRow.selectedRung = selected.candidateId ? ladderOptionRung.get(selected.candidateId) || "widening" : selected.generatedResidualId ? "generated" : selected.fallbackId ? "fallback" : null;
       if (selected.generatedResidualId) generatedLeft--;
     }
-    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId:response?.budgetReservationId||budgetReservationId,...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(decision)};
     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
@@ -315,10 +338,11 @@ export async function produceP08(context){
       const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
       let pickMaterializations=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
       const ladderPicks=resolutions.filter(row=>row.terminalCode==="RESOLVED"&&ladderCandidates[row.selectedCandidateId]);
-      if(ladderPicks.length){const evidence=await ladderPickEvidence({context,picks:ladderPicks,ladderCandidates,checkPair,opportunities:opportunitySet.items,dataValues:readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"}),sourceMaterializations:pickMaterializations,inventorySummary});pickMaterializations=evidence.sourceMaterializations;inventorySummary=evidence.inventorySummary;ladderSource=pickMaterializations;}
-      p08Review=await reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations:pickMaterializations,lunaClient:route.lunaClient});
-      if(p08Review.verdict==="FAIL")throw Object.assign(new Error(`P08 widened pick failed independent review: ${p08Review.findings.join("; ")}`),{code:"QA_BLOCK",errorClass:"creative-quality"});
-      allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:pickMaterializations});
+      if(ladderPicks.length){const evidence=await ladderPickEvidence({context,picks:ladderPicks,ladderCandidates,checkPair,opportunities:opportunitySet.items,dataValues:readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"}),sourceMaterializations:pickMaterializations,inventorySummary});pickMaterializations=evidence.sourceMaterializations;inventorySummary=evidence.inventorySummary;ladderSource=pickMaterializations;resolutions=closeDroppedPicks(resolutions,evidence.dropped);}
+      // W583: a widened pick the reviewer fails closes only that optional gap; the surviving picks are applied.
+      const reviewed=await reviewWidenedPicksDroppingFailures({context,allocation,resolutions,sourceMaterializations:pickMaterializations,lunaClient:route.lunaClient});
+      resolutions=reviewed.resolutions;p08Review=reviewed.review;
+      if(p08Review)allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:pickMaterializations});
     }
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
@@ -360,36 +384,70 @@ function mergePickAsset(assets,incoming){
  * an original pick. Anything that cannot be proven usable fails closed.
  */
 export async function ladderPickEvidence({context,picks,ladderCandidates,checkPair,opportunities,dataValues,sourceMaterializations,inventorySummary}={}){
-  const assets=structuredClone(sourceMaterializations?.assets||[]),usable=[...(inventorySummary?.usable||[])];
+  const assets=structuredClone(sourceMaterializations?.assets||[]),usable=[...(inventorySummary?.usable||[])],dropped=[];
   for(const pick of picks){
     const candidate=ladderCandidates[pick.selectedCandidateId],opportunityId=pick.originalRequirement?.opportunityId,requirement=opportunities.find(row=>row.opportunityId===opportunityId);
     if(!candidate||!requirement)throw Object.assign(new Error(`P08 ladder pick ${pick.gapId} lacks its candidate or current requirement`),{code:"COVERAGE_BLOCK"});
+    // W583: an OPTIONAL gap whose pick has unusable content (PROVIDER_CONTENT_*) or no usable evidence drops only that pick (the
+    // caller closes it as NO_COVERAGE); a transport deferral still retries with a classifier code; required gaps fail as before.
+    const optional=requirement.requiredness==="optional";
     const unit=await checkPair({candidate,requirement});
-    if(unit?.status!=="COMPLETE")throw Object.assign(new Error(`P08 ladder pick ${pick.gapId} pair check is not complete`),{code:unit?.cause?.code||"TRANSPORT_FAILURE"});
+    if(unit?.status!=="COMPLETE"){
+      const code=unit?.cause?.code||"TRANSPORT_FAILURE",content=/^PROVIDER_CONTENT_/.test(code);
+      if(optional&&content){dropped.push({gapId:pick.gapId,code,reason:`ladder pick ${candidate.candidateId} closed by its P05 pair check: ${code}`});continue;}
+      throw Object.assign(new Error(`P08 ladder pick ${pick.gapId} pair check is not complete`),{code:content||PICK_DEFERRAL_CODES.has(code)?code:"TRANSPORT_FAILURE",...(unit?.cause?.nextEligibleAt?{nextEligibleAt:unit.cause.nextEligibleAt}:{})});
+    }
     const reviewed=unit.reviewed;
-    if(reviewed.materialization?.asset)mergePickAsset(assets,reviewed.materialization.asset);
     const measured=reviewed.checkedCandidate?{...candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates}:candidate;
     const check=structuredClone(reviewed.check);check.candidateHash=ladderSha(measured);if(check.checkedPair?.check)check.checkedPair.check.candidateHash=check.candidateHash;
     const rows=buildInventorySummary({candidates:[measured],checks:[check],opportunities:[requirement],capabilitySnapshot:context.capabilitySnapshot,checkContexts:[reviewed.checkContext],dataValues}).usable.filter(row=>row.candidateId===candidate.candidateId&&row.opportunityId===requirement.opportunityId);
-    if(!rows.length)throw Object.assign(new Error(`P08 ladder pick ${candidate.candidateId} has no usable evidence after the P05 pair checks`),{code:"COVERAGE_BLOCK"});
+    if(!rows.length){if(optional){dropped.push({gapId:pick.gapId,code:"NO_USABLE_EVIDENCE",reason:`ladder pick ${candidate.candidateId} has no usable evidence after the P05 pair checks`});continue;}throw Object.assign(new Error(`P08 ladder pick ${candidate.candidateId} has no usable evidence after the P05 pair checks`),{code:"COVERAGE_BLOCK"});}
+    if(reviewed.materialization?.asset)mergePickAsset(assets,reviewed.materialization.asset);
     for(const row of rows)if(!usable.some(item=>item.candidateId===row.candidateId&&item.opportunityId===row.opportunityId))usable.push(row);
   }
-  return {sourceMaterializations:{...sourceMaterializations,assets},inventorySummary:{...inventorySummary,usable}};
+  return {sourceMaterializations:{...sourceMaterializations,assets},inventorySummary:{...inventorySummary,usable},dropped};
+}
+const PICK_DEFERRAL_CODES=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE"]);
+/** W583: close the dropped picks of optional gaps as NO_COVERAGE; a dropped pick of a required gap is still a QA_BLOCK. */
+export function closeDroppedPicks(resolutions,dropped){
+  const byGap=new Map((dropped||[]).map(row=>[row.gapId,row]));
+  return resolutions.map(row=>{const drop=row.terminalCode==="RESOLVED"&&byGap.get(row.gapId);if(!drop)return row;const closed=closeOptionalPick(row,drop);if(!closed)throw Object.assign(new Error(`P08 pick ${row.gapId} failed (${drop.code}) and its gap is not optional`),{code:"QA_BLOCK"});return closed;});
 }
 
 export async function reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations,lunaClient}={}){
   const resolved=(resolutions||[]).filter(row=>row.terminalCode==="RESOLVED");
   if(!resolved.length)throw Object.assign(new Error("P08 widened-pick review requires resolved rows"),{code:"QA_BLOCK"});
   const expectedGapIds=resolved.map(row=>row.gapId).sort(),candidateIds=resolved.map(row=>row.selectedCandidateId).filter(Boolean),materializations=(sourceMaterializations?.assets||[]).filter(row=>candidateIds.includes(row.candidateId));
-  const response=await lunaClient.complete({task:"p08-independent-review",systemText:"Independently review only the supplied P08 widened-pick resolutions against the current allocation, the original requirement, its protected context and the selected candidate's P06 checked materialization. Return strict JSON verdict PASS or FAIL, bounded findings, and the exact gapIds reviewed. Do not include reviewer, model, session, request, response or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocationHash:`sha256:${hash(JSON.stringify(allocation))}`,resolutions:resolved,expectedGapIds,materializations}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","gapIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:20,items:{type:"string",maxLength:500}},gapIds:{type:"array",items:{type:"string"}}}},requestedOutputTokens:8000,reasoningEffort:"high"});
+  // W583: the reviewer also names the failing picks (failedGapIds) so one FAIL drops only those picks, not every widened gap.
+  const decisionProperties={verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:20,items:{type:"string",maxLength:500}},gapIds:{type:"array",items:{type:"string"}},failedGapIds:{type:"array",items:{type:"string"}}};
+  const response=await lunaClient.complete({task:"p08-independent-review",systemText:"Independently review only the supplied P08 widened-pick resolutions against the current allocation, the original requirement, its protected context and the selected candidate's P06 checked materialization. Return strict JSON verdict PASS or FAIL, bounded findings, the exact gapIds reviewed, and failedGapIds naming exactly the gapIds whose pick fails (empty when the verdict is PASS). Do not include reviewer, model, session, request, response or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocationHash:`sha256:${hash(JSON.stringify(allocation))}`,resolutions:resolved,expectedGapIds,materializations}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","gapIds","failedGapIds"],properties:decisionProperties},requestedOutputTokens:8000,reasoningEffort:"high"});
   if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P08 widened-pick review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE"});
-  const decision=parsePModelJson(response,{root:context.root,taskName:"p08-independent-review"}).value,decisionErrors=validateJsonSchema(decision,{type:"object",additionalProperties:false,required:["verdict","findings","gapIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:20,items:{type:"string",maxLength:500}},gapIds:{type:"array",items:{type:"string"}}}}),receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p08-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
+  const decision=parsePModelJson(response,{root:context.root,taskName:"p08-independent-review"}).value,decisionErrors=validateJsonSchema(decision,{type:"object",additionalProperties:false,required:["verdict","findings","gapIds"],properties:decisionProperties}),receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p08-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
   if(decisionErrors.length)throw Object.assign(new Error(`P08 reviewer response is malformed: ${decisionErrors.join("; ")}`),{code:"QA_BLOCK"});
   if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
   if(JSON.stringify([...(decision.gapIds||[])].sort())!==JSON.stringify(expectedGapIds))throw Object.assign(new Error("P08 reviewer did not attest every exact widened-pick gap"),{code:"QA_BLOCK"});
   const producer=editorialProducerIdentity(resolved[0].opusDecisionReceipt);if(!producer.sessionId||receipt.sessionId===producer.sessionId)throw Object.assign(new Error("P08 widened-pick reviewer shares the producer session"),{code:"QA_BLOCK"});
   const review={episodeId:context.episode,runId:context.runId,reviewId:`p08-${hash({allocation,resolutions:resolved,requestId:receipt.requestId}).slice(0,24)}`,scope:"P08_WIDENED_PICK",producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${hash(JSON.stringify(allocation))}`,resolutions:`sha256:${hash(JSON.stringify(resolved))}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
-  const errors=validateJsonSchema(review,REVIEW_SCHEMA);if(errors.length)throw Object.assign(new Error(`P08 independent review failed schema validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});return review;
+  // W583: only a PASS review is ever committed as the PIndependentReviewV1 artifact; a FAIL (string findings) only closes picks.
+  const errors=decision.verdict==="PASS"?validateJsonSchema(review,REVIEW_SCHEMA):[];if(errors.length)throw Object.assign(new Error(`P08 independent review failed schema validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});
+  // W583: the failing picks ride on a non-enumerable field so the PIndependentReviewV1 artifact keeps its exact shape.
+  const attributed=decision.verdict==="FAIL"?[...new Set((decision.failedGapIds||[]).filter(id=>expectedGapIds.includes(id)))].sort():[];
+  Object.defineProperty(review,"failedGapIds",{value:decision.verdict==="FAIL"?(attributed.length?attributed:expectedGapIds):[],enumerable:false});
+  return review;
+}
+/**
+ * W583: review the widened picks; a FAIL drops only the picks it names (optional gaps close as NO_COVERAGE) and the rest are
+ * reviewed once more. Returns the PASS review (null when no pick survives) and the updated resolutions.
+ */
+export async function reviewWidenedPicksDroppingFailures({review=reviewP08WidenedPicks,resolutions,...args}){
+  let current=resolutions;
+  for(let round=0;round<2&&current.some(row=>row.terminalCode==="RESOLVED");round++){
+    const result=await review({...args,resolutions:current});
+    if(result.verdict!=="FAIL")return {review:result,resolutions:current};
+    const failed=round===0?result.failedGapIds||[]:current.filter(row=>row.terminalCode==="RESOLVED").map(row=>row.gapId);
+    current=closeDroppedPicks(current,failed.map(gapId=>({gapId,code:"P08_REVIEW_FAIL",reason:`independent review failed this widened pick: ${(result.findings||[]).join("; ")||"no findings"}`})));
+  }
+  return {review:null,resolutions:current};
 }
 
 export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations,treatmentRanking=null}={}){
