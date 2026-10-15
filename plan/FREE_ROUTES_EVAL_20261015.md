@@ -31,11 +31,35 @@ Nothing below is integrated. Per the standing rule (ask before integrating), the
 ## Recommendation (for the user to pick)
 
 1. Keep Haiku direct as the P05 judge (best accuracy, now fast).
-2. Optional: qwen3.8-omni-flash as a **typed fallback** when the Claude plan is exhausted (instead of pausing P05). It never
-   false-accepted, but it is stricter (misses some good shots) and its free quota covers roughly one-third of an episode, once.
-3. Restore the OmniRoute encryption key if you want the Antigravity/Gemini routes re-evaluated; then a second bake-off can run
+2. qwen3.8-omni-flash: NOT adopted, not even as a fallback (user 2026-10-15: "remove it it shouldn't be fall back then since
+   limits aren't useful"). Both Alibaba keys share one free quota that cannot cover an episode; other Qwen VL models are exhausted.
+3. Gemini re-test with a Gemini-optimised request (user asked 2026-10-15): see "Gemini re-test" below.
+4. Restore the OmniRoute encryption key if you want the Antigravity/Gemini routes re-evaluated; then a second bake-off can run
    the same 80 pairs through them.
-4. opencode free models and OpenRouter free are not viable for unattended stages (terms / 50 per day).
+5. opencode free models and OpenRouter free are not viable for unattended stages (terms / 50 per day).
+
+## Gemini re-test (Google-optimised request, 2026-10-15)
+
+The W566C Flash-Lite run was not a fair test: a terse MATCH/MISMATCH prompt (not the production judge prompt Haiku got), all
+candidates' frames in one unlabelled list, and only the cheapest model. Rebuilt per ai.google.dev (image-understanding,
+media-resolution, gemini-3 / latest-model guides): production P05_JUDGE_SYSTEM as systemInstruction; per candidate a text label
+then its images with per-part `media_resolution: {level: MEDIA_RESOLUTION_HIGH}` (1120 tokens/image, "recommended for most image
+analysis"); instruction after the media ("Based on the candidate images above..."); `responseMimeType: application/json` +
+`responseJsonSchema` with the four grades; default temperature; explicit `thinkingConfig.thinkingLevel`. Runner:
+plan/orders/FREE_ROUTES/gemini_judge.mjs.
+
+| Judge | Agree | False accepts | False rejects | Median / group | Free capacity |
+|---|---|---|---|---|---|
+| Haiku 5.5 (current) | 76/80 | 1 | 3 | ~17 s / 6 | Claude plan |
+| **gemini-3.5-flash-lite, thinking low, optimised** | **76/80** | **0** | 4 | **9.7 s** | 15 RPM + 500 RPD per key; 19 keys, each its own project => ~9,500 req/day |
+| gemini-3.5-flash-lite, W566C request | 70/80 | 4 | 6 | - | - |
+| gemini-3.8-flash (low/medium), optimised | 23/23 exact grade on the pairs it judged | 0 | 0 | ~14 s | 5 RPM + 20 RPD per key (~380/day) |
+| gemma-4-31b-it / 26b | no result | | | | Google-side: generateContent HTTP 500, Interactions API 503 "currently experiencing high demand" |
+
+3.8 Flash is incomplete because the bake-off runner retried every 429 across all 19 keys at once (three parallel jobs), burning
+each key's 20 RPD with only 7 real answers - a runner defect, not a project-sharing problem (user confirmed each key is its own
+project). Production must pace per key (rotate on RPM with backoff; never fan one request across keys). Re-run 3.8 Flash after the
+daily reset (~09:00 SAST) with per-key pacing.
 
 Evidence: plan/orders/FREE_ROUTES/ (free_judge.mjs runner, full_qwen.json, full_nemotron.json); score with
 .worktrees/W566/plan/orders/W566/compare_judges.mjs against judge_out/reference_opus.json.

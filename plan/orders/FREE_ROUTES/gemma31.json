@@ -1,0 +1,368 @@
+{
+ "model": "gemma-4-31b-it",
+ "thinking": "none",
+ "resolution": "MEDIA_RESOLUTION_HIGH",
+ "calls": [
+  {
+   "group": 1,
+   "status": 500,
+   "ms": 5786,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 2,
+   "status": 500,
+   "ms": 6725,
+   "verdicts": 0,
+   "expected": 3,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 3,
+   "status": 500,
+   "ms": 3954,
+   "verdicts": 0,
+   "expected": 3,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 4,
+   "status": 500,
+   "ms": 5626,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 6,
+   "status": 500,
+   "ms": 5438,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 5,
+   "status": 500,
+   "ms": 9506,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 8,
+   "status": 429,
+   "ms": 36129,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 9,
+   "status": 429,
+   "ms": 20398,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 10,
+   "status": 429,
+   "ms": 83839,
+   "verdicts": 0,
+   "expected": 6,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 7,
+   "status": 429,
+   "ms": 175564,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 11,
+   "status": 429,
+   "ms": 58941,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 13,
+   "status": 429,
+   "ms": 52393,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 14,
+   "status": 429,
+   "ms": 42489,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 15,
+   "status": 429,
+   "ms": 35348,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 12,
+   "status": 500,
+   "ms": 160300,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 16,
+   "status": 429,
+   "ms": 40372,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 18,
+   "status": 429,
+   "ms": 15264,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 19,
+   "status": 429,
+   "ms": 13794,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 17,
+   "status": 429,
+   "ms": 67967,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 20,
+   "status": 429,
+   "ms": 15082,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 22,
+   "status": 429,
+   "ms": 14097,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 23,
+   "status": 429,
+   "ms": 12559,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 24,
+   "status": 429,
+   "ms": 13904,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 21,
+   "status": 429,
+   "ms": 61328,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 25,
+   "status": 429,
+   "ms": 11407,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 27,
+   "status": 429,
+   "ms": 14461,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 28,
+   "status": 429,
+   "ms": 9705,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 29,
+   "status": 429,
+   "ms": 13954,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 26,
+   "status": 429,
+   "ms": 45216,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 30,
+   "status": 429,
+   "ms": 14007,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 31,
+   "status": 429,
+   "ms": 61116,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 32,
+   "status": 500,
+   "ms": 59022,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 34,
+   "status": 500,
+   "ms": 3284,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 35,
+   "status": 500,
+   "ms": 2570,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 36,
+   "status": 500,
+   "ms": 3630,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  },
+  {
+   "group": 33,
+   "status": 500,
+   "ms": 18820,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "500 Internal error encountered."
+  }
+ ],
+ "verdicts": []
+}

@@ -1,0 +1,570 @@
+{
+ "model": "gemini-3.8-flash",
+ "thinking": "low",
+ "resolution": "MEDIA_RESOLUTION_HIGH",
+ "calls": [
+  {
+   "group": 3,
+   "status": 200,
+   "ms": 12006,
+   "verdicts": 3,
+   "expected": 3,
+   "usage": {
+    "promptTokenCount": 3817,
+    "candidatesTokenCount": 252,
+    "totalTokenCount": 4069,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 3245
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 572
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.8-flash",
+   "err": null
+  },
+  {
+   "group": 1,
+   "status": 200,
+   "ms": 16019,
+   "verdicts": 5,
+   "expected": 5,
+   "usage": {
+    "promptTokenCount": 6032,
+    "candidatesTokenCount": 483,
+    "totalTokenCount": 6515,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 621
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 5411
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.8-flash",
+   "err": null
+  },
+  {
+   "group": 4,
+   "status": 200,
+   "ms": 8250,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1576,
+    "candidatesTokenCount": 127,
+    "totalTokenCount": 1703,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1080
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 496
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.8-flash",
+   "err": null
+  },
+  {
+   "group": 2,
+   "status": 200,
+   "ms": 31051,
+   "verdicts": 3,
+   "expected": 3,
+   "usage": {
+    "promptTokenCount": 3803,
+    "candidatesTokenCount": 261,
+    "totalTokenCount": 4064,
+    "cachedContentTokenCount": 1972,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 3231
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 572
+     }
+    ],
+    "cacheTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 296
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1676
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.8-flash",
+   "err": "503 This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+  },
+  {
+   "group": 6,
+   "status": 429,
+   "ms": 15188,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 8,
+   "status": 429,
+   "ms": 43461,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 7,
+   "status": 429,
+   "ms": 54845,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 9,
+   "status": 429,
+   "ms": 17654,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 5,
+   "status": 429,
+   "ms": 87702,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 11,
+   "status": 429,
+   "ms": 65321,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 12,
+   "status": 429,
+   "ms": 76136,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 10,
+   "status": 429,
+   "ms": 112128,
+   "verdicts": 0,
+   "expected": 6,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 13,
+   "status": 429,
+   "ms": 67688,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 14,
+   "status": 429,
+   "ms": 75752,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 15,
+   "status": 429,
+   "ms": 59378,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 17,
+   "status": 429,
+   "ms": 15895,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 18,
+   "status": 429,
+   "ms": 16490,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 16,
+   "status": 429,
+   "ms": 52910,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 19,
+   "status": 429,
+   "ms": 13665,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 20,
+   "status": 429,
+   "ms": 16347,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 21,
+   "status": 429,
+   "ms": 12347,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 22,
+   "status": 429,
+   "ms": 12930,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 23,
+   "status": 429,
+   "ms": 9427,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 24,
+   "status": 429,
+   "ms": 12691,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 25,
+   "status": 429,
+   "ms": 9839,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 26,
+   "status": 429,
+   "ms": 11854,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 28,
+   "status": 429,
+   "ms": 8044,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 27,
+   "status": 429,
+   "ms": 11972,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 29,
+   "status": 429,
+   "ms": 12302,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 30,
+   "status": 429,
+   "ms": 12374,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 31,
+   "status": 429,
+   "ms": 12327,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 32,
+   "status": 429,
+   "ms": 12365,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 34,
+   "status": 429,
+   "ms": 9426,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 33,
+   "status": 429,
+   "ms": 14233,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 35,
+   "status": 429,
+   "ms": 12301,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  },
+  {
+   "group": 36,
+   "status": 429,
+   "ms": 11879,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usa"
+  }
+ ],
+ "verdicts": [
+  {
+   "requirementId": "opp-40d0137dd459fc9c670a0212",
+   "candidateId": "commons-agency:133447269",
+   "grade": "REJECT",
+   "score": 10,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Shows a pine-covered river landscape with a man sitting, not Hoover Dam construction workers in Black Canyon."
+  },
+  {
+   "requirementId": "opp-40d0137dd459fc9c670a0212",
+   "candidateId": "commons-agency:75042532",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern landscape photo of a river and canyon, not archival construction footage of Hoover Dam."
+  },
+  {
+   "requirementId": "opp-40d0137dd459fc9c670a0212",
+   "candidateId": "commons-agency:75042533",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern color landscape photo of a river canyon without construction or Hoover Dam."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:133447269",
+   "grade": "REJECT",
+   "score": 15,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "Shows a pine-forested river landscape with an observer, not Black Canyon or Hoover Dam construction workers."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:27329829",
+   "grade": "SUBSTITUTE",
+   "score": 82,
+   "flags": [],
+   "reason": "Authentic archival photo of the Hoover Dam site during construction inside Black Canyon, though workers are distant figures rather than a close view of construction crews."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:75042517",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern color photo of an Owyhee River sign, completely irrelevant to Hoover Dam construction."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:75042518",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern landscape photo of the Owyhee River, not Black Canyon or Hoover Dam construction."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:75042519",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern color landscape photo of a river canyon, not Hoover Dam construction."
+  },
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394293",
+   "grade": "SUBSTITUTE",
+   "score": 78,
+   "flags": [],
+   "reason": "Authentic archival photo showing the Hoover Dam construction in Black Canyon in 1932, looking down at high scalers, the Colorado River, and canyon floor construction activity, though the tunnel portals themselves are not clearly distinguishable from this perspective."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:133447269",
+   "grade": "REJECT",
+   "score": 15,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "Shows a natural river scene with pines and people resting, not Hoover Dam / Black Canyon construction."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:27329829",
+   "grade": "SUBSTITUTE",
+   "score": 80,
+   "flags": [],
+   "reason": "Archival 1930s photo of Hoover Dam construction site in Black Canyon showing highline cables and canyon works, but workers are very distant / not clearly visible close-up as ideal."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:75042517",
+   "grade": "REJECT",
+   "score": 5,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "wrong-era"
+   ],
+   "reason": "Modern color photo of a BLM sign for Owyhee River, completely unrelated to Hoover Dam construction."
+  }
+ ]
+}

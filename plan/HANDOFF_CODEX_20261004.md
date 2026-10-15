@@ -4125,3 +4125,20 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   opencode free tier app-only, OpenRouter 50/day; qwen3.8-omni-flash 75/80, 0 false accepts = optional Claude-exhaustion fallback.
   Awaiting user pick; nothing integrated.
 - LATER: W591 + W601 re-dispatch on Sol (B 16:48, C 17:05); W597 after this ship.
+
+## UPDATE 333 (2026-10-15 17:10 SAST) - ship 131 ADOPTED; autopilot PAUSED before P05 for W602 (Gemini-first P05 judge)
+- SHIP 131: preship 16:07-16:45 PASS, release 09bf859, adopted 68ab1a0 17:03, autopilot restarted pid 3324, then director
+  PAUSED it (`node build/tools/autopilot.mjs --pause --wait-ms 900000 --reason ...` in the channel): status stopped, no stage
+  owner (P05 had not started). Resume = start the watcher (next ship restarts it).
+- USER DECISION 2026-10-15 (DECISIONS row W602, verbatim there): Gemini 3.5 Flash-Lite judges P05 first in Google's recommended
+  request format; Haiku confirms only accepts; keys rotate per project without hammering; 3.8 Flash only for complex work;
+  Gemma later; extend the format to other Gemini review stages (follow-up W603).
+- W602 BUILT in .worktrees/W602 (commit 8b9002a on 09bf859): llm_client buildGeminiRequestBody + route opt-in
+  googleRequestFormat (systemInstruction - the Gemini path silently DROPPED systemText before -, labelled per-part HIGH images,
+  instruction after media, thinkingLevel); route p05-gemini-judge; p05_claude_judge Gemini-first + Haiku confirm + typed
+  fallbacks; pair identity binds p05JudgeSemanticsDigest instead of the judge file (transport edits stop invalidating pairs);
+  PJudgeReceiptSetV1 allows both judges; judge concurrency 10; rule registry rows p05-gemini-first-haiku-confirms +
+  gemini-google-request-format. Live smoke: 6 EP001 sheets 11.9 s via runLlmTask key ledger. test:affected running.
+- NEXT: affected PASS -> cherry-pick 8b9002a onto codex/astra -> ship 132 -> watcher restarts -> P05 runs once on the new judge.
+- BAKE-OFF: plan/FREE_ROUTES_EVAL_20261015.md + plan/orders/FREE_ROUTES (gemini_judge.mjs runner; 3.8 Flash RPD burned by the
+  first runner's retry fan-out - fixed: max 3 attempts with backoff).
