@@ -4,7 +4,7 @@
 # Lets overnight work chain (dossier -> script) without the director awake. Gives up after 18 h.
 # Usage: plan/tools/lane_after.sh <self-name> <wait-name[,wait-name...]> <order.md> <report.md> [model] [net]
 set -u
-self="$1"; waits="$2"; order="$3"; report="$4"; model="${5:-gpt-6-luna}"; net="${6:-0}"
+self="$1"; waits="$2"; order="$3"; report="$4"; model="${5:-gpt-6-luna}"; net="${6:-${LANE_NET:-web}}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 mkdir -p .tmp
