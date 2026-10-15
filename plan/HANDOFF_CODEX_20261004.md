@@ -4001,6 +4001,6 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - DIRECTOR LOOP after resume (mandatory, rule director-watch-five-minute-return):
   `node plan/tools/director_watch.mjs --channel "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works" --engine "C:/Users/munya/Desktop/TQP hyper/Wassup Doc" --max-seconds 300 --bridge-grace-seconds 240`
   in background, re-armed on every exit (it renews the bridge registration; never stop it without a replacement).
-  Recreate the 10-minute CronCreate backstop in the new session. Scheduled task ep001-pipeline-backstop keeps running
-  (read-only) and will push "pipeline IDLE"/"bridge registration expired" while paused: expected until resume.
+  Recreate the 10-minute CronCreate backstop in the new session. Scheduled task ep001-pipeline-backstop is DISABLED during
+  the pause (no false alerts): RE-ENABLE it (update_scheduled_task enabled=true) when the autopilot resumes.
 - QUOTA (old account) 11:20: 5-hour ~90%, weekly 28%.
