@@ -117,8 +117,12 @@ function timeoutFor(name) {
   return testTimeoutMs(name, {includeLive});
 }
 
+// build/config/affected_tests.json excludedTests (each with a written reason) is the single exclusion list for every suite; the
+// hardening pool ignored it, so a test whose fixture data was swept still failed preship (ship 137, 2026-10-16).
 function discoverAll() {
-  return discoverHardeningTests(ROOT);
+  let excluded = new Set();
+  try { excluded = new Set((JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/affected_tests.json"), "utf8")).excludedTests || []).filter(row => typeof row?.reason === "string" && row.reason.trim().length >= 20).map(row => String(row.test).split("build/tools/").join(""))); } catch { /* no map: nothing excluded */ }
+  return discoverHardeningTests(ROOT).filter(name => !excluded.has(name) && !excluded.has(`build/tools/${name}`));
 }
 
 function isLiveTest(name) {
