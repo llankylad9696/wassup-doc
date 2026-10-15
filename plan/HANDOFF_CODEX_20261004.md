@@ -4210,3 +4210,14 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Ship 137 = SHIP_HOTFIX_REASON (production stopped) carrying everything committed: W607/W608/sheet cache/48k, W609/W610, W605,
   429 cooldown fix, W611 guard, this fix. Batch pre-validated: test:affected since e3e7f85 190 PASS / 0 FAIL (3 flaky-under-load).
   Log plan/orders/W449/ship137_runner.out. W604/W606 lanes resume 00:13 (account C) -> next batch.
+
+## UPDATE 339 (2026-10-16 01:45 SAST) - hotfix ship 138c running; quota 93% (5h resets 02:30)
+- Ship 137 preship FAIL: PipelineArtifactSetV1 out of sync (fixed b4c6704) + test_w358_p00_p03_real (fixture .tmp/audit swept;
+  excluded with reason in affected_tests.json excludedTests; W612 order rebuilds it as committed fixture). Ship 138 refused
+  DISK_BUDGET_LOW (20 GB < 32 GB): retired 11 collected lane worktrees via retire_worktrees.sh (patches in archive/) -> 44 GB.
+  Ship 138b preship FAIL: preship pool ignored excludedTests -> fixed fd015e6 + 0c5763e (verify_project_hardening).
+- Ship 138c = SHIP_HOTFIX_REASON (P05 BLOCKED) from 0c5763e+this UPDATE. Log plan/orders/W449/ship138c_runner.out.
+- Lanes W604 + W606 running on Codex account C since 00:19 (worktrees .worktrees/W604, W606; W606 worktree is 35 GB - check its
+  untracked payload before integration/retirement). Not collected yet -> next batch. W612 not dispatched yet.
+- NEXT after adoption: verify P05 unblocked and receipts show gemini-decided + corroboration outcomes; measure P05 rate;
+  collect W604/W606 -> one batch ship; label EP001 sample (after quota reset).
