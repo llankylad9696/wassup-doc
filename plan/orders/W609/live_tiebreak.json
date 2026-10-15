@@ -1,0 +1,42 @@
+{
+ "route": "p05-gemini-tiebreak",
+ "at": "2026-10-15T21:41:25.354Z",
+ "rows": [
+  {
+   "candidateId": "youtube:PhW2BjFQCZM",
+   "reference": "REJECT",
+   "firstGrade": "IDEAL",
+   "final": "REJECT",
+   "outcome": "tiebreak-rejected",
+   "tiebreakGrade": "REJECT",
+   "ms": 26112
+  },
+  {
+   "candidateId": "commons-agency:27329829",
+   "reference": "SUBSTITUTE",
+   "firstGrade": "IDEAL",
+   "final": "IDEAL",
+   "outcome": "tiebreak-confirmed",
+   "tiebreakGrade": "SUBSTITUTE",
+   "ms": 33386
+  },
+  {
+   "candidateId": "commons-agency:27329829",
+   "reference": "SUBSTITUTE",
+   "firstGrade": "IDEAL",
+   "final": "REJECT",
+   "outcome": "tiebreak-unavailable",
+   "tiebreakGrade": null,
+   "ms": 7621
+  },
+  {
+   "candidateId": "commons-agency:17394293",
+   "reference": "SUBSTITUTE",
+   "firstGrade": "IDEAL",
+   "final": "REJECT",
+   "outcome": "tiebreak-unavailable",
+   "tiebreakGrade": null,
+   "ms": 2977
+  }
+ ]
+}

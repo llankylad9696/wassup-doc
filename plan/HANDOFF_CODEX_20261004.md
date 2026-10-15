@@ -4173,3 +4173,32 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   P05 at a boundary (W592) - P05 resumes on the fixed judge. Log plan/orders/W449/ship134_runner.out.
 - NEXT after adoption: verify P05 receipts confirmation=confirmed/overridden/gemini-reject (not haiku-after-gemini-unknown);
   dispatch W604 (W591 landed); write W605 (per-route config identity for P00-P04 units); W603; W597.
+
+## UPDATE 336 (2026-10-15 23:45 SAST) - ship 136 in preship; W609/W610/W605 done by director (uncommitted until 136 adopts); batched release train (W611)
+- USER (verbatim, DECISIONS W611 + overnight row): one batched ship after collecting EVERYTHING; work overnight as a top professional,
+  resume after quota reset. Ship 136 (HEAD 0afa0d8: W607 no Claude CLI, W608 Gemini-high decides alone 48k, sheet recipe cache) was
+  already mid-preship and finishes; the NEXT ship carries W604+W605+W606+W609+W610+llm_client fix together.
+- CODEX: all Sol accounts out (C until 00:12, B until 03:23, default has no Sol). W604/W605/W606 stopped mid-work (diffs kept in
+  .worktrees/W60x). nohup .tmp/resume_lanes_0012.sh re-dispatches W606 then W604 at 00:13 on account C (orders carry RESUME + W606
+  thinking-high/48000 override). W609/W610 lanes were cancelled - director built them.
+- DONE, UNCOMMITTED in main tree (commit right after ship 136 adopts; HEAD must not move during a ship):
+  * W610 lib/p05_demand.mjs p05MetadataBand + band ordering + one band per wave; p05_demand.json metadataBands.strongCoverage 0.67;
+    p05_checks passes config.metadataBands; tests test_p05_demand + test_fair_use_fallback; registry p05-strongest-metadata-first.
+  * W609 lib/p05_claude_judge.mjs corroborateP05Assessment (hard flags, GENERIC+P04 warning reject, IDEAL/SUBSTITUTE+warning ->
+    gemini-3.8-flash tie-break route p05-gemini-tiebreak, cap p05_demand.json metadataTiebreak.cap 60, cached checks_cache/tiebreaks,
+    one retry, non-confirm rejects); CandidateCheckV1 visualAssessment.corroboration; registry p05-metadata-corroboration,
+    p05-hard-reject-rules; semantics digest includes it (P05 pairs replay: cached verdicts reused, only tie-breaks new).
+    Live: plan/orders/W609/live_tiebreak.mjs (+ .json). DECISIONS "W609 as built" (GENERIC kept for named beats; measured why).
+  * llm_client geminiRateLimitCooldownMs: a 429 without reset time made NaN cooldown -> "Invalid time value" non-retryable failure
+    on EVERY Gemini route (no key rotation). New test_gemini_rate_limit_cooldown (registered).
+- W605 (.worktrees/W605): reviewed + director fix (stage binds inputs consumed at or before it; unmapped -> every stage); acceptance
+  PASS; p05-gemini-tiebreak mapped. Integrate with the batch. W606's new P12 routes must be added to P_ROUTE_TASK_STAGES.
+- NEXT: ship 136 adopt -> commit the above -> run `npm run test:affected -- --base HEAD` -> wait for W604/W606 reports -> review +
+  integrate W604/W605/W606 -> ONE ship. Enforce W611 in ship_release.sh preflight (refuse with uncollected lanes unless
+  SHIP_HOTFIX_REASON) AFTER ship 136 ends (never edit it mid-run). P05: answer bridge only for Gemini UNKNOWN/outage; measure rate.
+  Label EP001 sample once P04 rewrites discovery/candidates.json. Cron e7cf313c ticks at :07/:27/:47 (session-only).
+
+## UPDATE 337 (2026-10-15 23:58 SAST) - ship 136 FAILED preship (no release); everything rides the batched ship
+- test_gemini_routing asserted the old 8192 ceiling for gemini-3.5-flash-lite (e64e819 set the measured 65536). Fixed: per-model
+  provider-reported ceilings. Live engine is still de188d2 (W607/W608 NOT live yet). Preship took 34 min (1951 s pool; 236 hardening
+  re-runs) - W604 is the cure. Next ship = one batch: e64e819+0afa0d8 + W609/W610 + llm_client 429 fix + W605 + W604 + W606.

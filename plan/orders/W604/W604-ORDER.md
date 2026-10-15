@@ -42,3 +42,5 @@ test_architecture_regressions; test_canonical_test_reuse / test_affected_tests_p
 in a row (`node build/tools/affected_tests.mjs --preship --base <last released source commit> --head HEAD`): the second run must
 reuse everything (report reused/ran counts and wall clock for both). Report: per-class fix, allowlist (name, reason, seconds),
 before/after seconds for each slow test, candidate-scope count before/after, and item 3's re-run count.
+
+RESUME (director 2026-10-15 23:40): the first run stopped at the Codex usage limit. This worktree already holds your partial diff - read `git diff` and `git status` first, keep what is correct, finish the remaining Do items, then run every Acceptance line. Do not restart from scratch.

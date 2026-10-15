@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/test_gemini_rate_limit_cooldown.mjs",
+      "tests": ["build/tools/test_gemini_rate_limit_cooldown.mjs"]
+    },
+    {
       "path": "build/tools/lib/stage_retry_store.mjs",
       "tests": ["build/tools/test_stage_retry_store.mjs", "build/tools/test_perf_invariants.mjs"]
     },
@@ -2211,6 +2215,7 @@
     {
       "path": "build/tools/lib/llm_client.mjs",
       "tests": [
+        "build/tools/test_gemini_rate_limit_cooldown.mjs",
         "build/tools/test_w602_gemini_request_format.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_architecture_regressions.mjs"

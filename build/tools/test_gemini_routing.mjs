@@ -27,7 +27,9 @@ assert.deepEqual(semantic.fallbackModels,["gemma-4-31b-it","gemini-3.5-flash-lit
 assert.equal(semantic.allowModelFallback,true);
 assert.equal(semantic.mayAccept,false);
 assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),6068,"the truncation retry doubles output until the model ceiling requires retaining thirty-five percent headroom");
-for (const model of semantic.fallbackModels) assert.equal(routing.geminiModelLimits[model].maxOutputTokens,8192,`${model} declares its output ceiling`);
+// Output ceilings are the provider-reported outputTokenLimit (Google models API 2026-10-15: 3.5 Flash-Lite 65536).
+const declaredCeilings={"gemma-4-31b-it":8192,"gemini-3.5-flash-lite":65536,"gemini-3.1-flash-lite":8192};
+for (const model of semantic.fallbackModels) assert.equal(routing.geminiModelLimits[model].maxOutputTokens,declaredCeilings[model],`${model} declares its output ceiling`);
 assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,maxPhysicalAttempts:8,continueAfterTransportPair:true,retrySameKeyTransport:false},"semantic reviews rotate to a second key before the next model tier");
 assert.equal(classifyLlmError({status:500}),"provider-error","all 5xx responses use the retryable provider-error path");
 // The authority exclusivity declaration is governance metadata, not a production model route.

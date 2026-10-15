@@ -147,8 +147,8 @@ Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index
 }
 export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","flags","reason"]}}},required:["verdicts"]});
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
-export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
-  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
+export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,tiebreak:{version:P05_TIEBREAK_VERSION,system:P05_TIEBREAK_SYSTEM,model:P05_TIEBREAK_MODEL,hardFlags:P05_HARD_REJECT_FLAGS},models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
+  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
 /** Bind engine-held identity fields onto Gemini's term rows (matched by index + candidateId); unmatched rows stay unbound and fail validation. */
@@ -194,6 +194,73 @@ export function p05RelevanceFromVisual({visualAssessment,candidate,requirement})
   return {status:"VALUE",value:{queryTerms:candidate?.relevance?.queryTerms||[],score:visualAssessment.score,coverage:GRADE_COVERAGE[visualAssessment.grade],matchedTerms:[],warning:false,grade:visualAssessment.grade,...(visualAssessment.protectedContextAssessment?{protectedContextAssessment:visualAssessment.protectedContextAssessment}:{})},
     authoredBy:{provider:judgeProvider(visualAssessment),model:judgeModel(visualAssessment)},requestId:visualAssessment.requestId,routeVersion:`${judgeProvider(visualAssessment)}/${judgeModel(visualAssessment)}`,
     relevanceReceipt:{candidateHash:sha(candidate),requirementHash:sha(requirement),envelope:{provider:judgeProvider(visualAssessment),selectedModel:judgeModel(visualAssessment),requestId:visualAssessment.requestId||null,judgementKey:visualAssessment.judgementKey||null}}};
+}
+
+// W609 (user 2026-10-15: "We don't want wrong media showing up in the finished video"): defence in depth after the vision verdict.
+// A false accept costs far more than a false reject (a reject only means more searching), so:
+// - hard flags: an accept the judge itself flagged wrong-place / wrong-subject / must-avoid / ai-or-fabricated is rejected;
+// - metadata corroboration: P04's catalogue relevance is an independent signal. GENERIC + a P04 metadata warning = neither the frames
+//   nor the catalogue confirm the place, so it is rejected; IDEAL/SUBSTITUTE + a warning goes to one strict 3.8 Flash tie-break
+//   (budgeted per episode); only a tie-break IDEAL/SUBSTITUTE keeps it, everything else (reject, unavailable, cap, unparsed) rejects.
+// Measured: the one Gemini-high false accept on W566C (youtube:PhW2BjFQCZM) was the only accept carrying a P04 warning.
+// GENERIC stays usable for named beats: all 463 EP001 beats are namedEntityRequired, so banning GENERIC there would drop 141/173 accepts.
+export const P05_TIEBREAK_TASK="p05-gemini-tiebreak",P05_TIEBREAK_MODEL="gemini-3.8-flash",P05_TIEBREAK_VERSION="p05-tiebreak-v1";
+export const P05_HARD_REJECT_FLAGS=Object.freeze(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated"]);
+export const P05_TIEBREAK_SYSTEM=P05_JUDGE_SYSTEM+String.fromCharCode(10,10)+"STRICT SECOND CHECK. The candidate's catalogue record (title/keywords) does not match this beat well, so a first look may have been fooled by a look-alike. Grade IDEAL or SUBSTITUTE only when the frames themselves clearly show the named subject or place and nothing visible contradicts it (landscape, vegetation, colour of water, structures, signage, era). When in doubt, REJECT: a wrong image in a factual documentary is worse than no image.";
+const ACCEPT_GRADES=new Set(["IDEAL","SUBSTITUTE","GENERIC"]);
+export function p05CorroborationRule({assessment,candidate}){
+  if(!ACCEPT_GRADES.has(assessment?.grade))return {action:"keep"};
+  if((assessment.flags||[]).some(flag=>P05_HARD_REJECT_FLAGS.includes(flag)))return {action:"reject",outcome:"hard-flag"};
+  if(candidate?.relevance?.warning!==true)return {action:"keep"};
+  return assessment.grade==="GENERIC"?{action:"reject",outcome:"generic-uncorroborated"}:{action:"tiebreak"};
+}
+function corroborationReject(assessment,outcome,extra={}){
+  const reason=outcome==="hard-flag"?"judge flagged the accept itself":outcome==="generic-uncorroborated"?"GENERIC grade and the catalogue metadata does not corroborate the place":"catalogue metadata conflicts and the strict tie-break did not confirm ("+outcome+")";
+  return {...assessment,verdict:"MISMATCH",grade:"REJECT",score:Math.min(59,assessment.score),flags:[...new Set([...(assessment.flags||[]),"insufficient-evidence"])].slice(0,16),violated:[...(assessment.violated||[]),reason],
+    corroboration:{rule:"metadata-corroboration",outcome,firstGrade:assessment.grade,...extra}};
+}
+const TIEBREAK_SPENT=new Map();/* one in-process counter per episode cache, so concurrent tie-breaks cannot overshoot the cap */
+function tiebreakDir(root,episode){return path.join(root,"build","runtime","pipeline",episode,"checks_cache","tiebreaks");}
+function tiebreakCap(root){const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8")).metadataTiebreak?.cap;
+  if(!Number.isSafeInteger(value)||value<0)throw fail("SCHEMA_MISMATCH","build/config/p05_demand.json metadataTiebreak.cap must be a non-negative integer");return value;}
+export function buildP05TiebreakRequest({candidate,requirement,sheet}){
+  const base=buildP05GeminiJudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
+  const catalogue={title:candidate.title??candidate.metadata?.title??null,queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:candidate.relevance?.matchedTerms||[],coverage:candidate.relevance?.coverage??null};
+  return {...base,systemText:P05_TIEBREAK_SYSTEM,userText:base.userText+String.fromCharCode(10)+"Catalogue record (does not match the beat well): "+JSON.stringify(canonical(catalogue))};
+}
+/** Apply the W609 corroboration rules to one vision assessment; tie-break answers are cached per judgement key and capped per episode. */
+export async function corroborateP05Assessment({assessment,candidate,requirement,sheet,context,transport=null,counter=null}){
+  const rule=p05CorroborationRule({assessment,candidate});
+  if(rule.action==="keep")return assessment;
+  if(rule.action==="reject")return corroborationReject(assessment,rule.outcome);
+  const dir=tiebreakDir(context.root,context.episode),key=sha({version:P05_TIEBREAK_VERSION,judgementKey:assessment.judgementKey,metadata:candidate.relevance||null}),file=path.join(dir,key+".json");
+  const decide=row=>row.grade==="IDEAL"||row.grade==="SUBSTITUTE"?{...assessment,corroboration:{rule:"metadata-corroboration",outcome:"tiebreak-confirmed",firstGrade:assessment.grade,tiebreakGrade:row.grade,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null}}
+    :corroborationReject(assessment,row.outcome||"tiebreak-rejected",{tiebreakGrade:row.grade??null,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null});
+  try{const cached=JSON.parse(fs.readFileSync(file,"utf8"));if(cached?.key===key)return decide(cached);}catch{}
+  fs.mkdirSync(dir,{recursive:true});
+  if(!counter){if(!TIEBREAK_SPENT.has(dir))TIEBREAK_SPENT.set(dir,{used:null});counter=TIEBREAK_SPENT.get(dir);}
+  const spent=()=>fs.readdirSync(dir).filter(name=>name.endsWith(".json")).length;
+  if(counter&&counter.used==null)counter.used=spent();
+  if((counter?counter.used:spent())>=tiebreakCap(context.root))return corroborationReject(assessment,"tiebreak-cap",{tiebreakGrade:null,tiebreakModel:null,tiebreakRequestId:null});
+  if(counter)counter.used++;
+  const send=transport||context.services?.p05TiebreakTransport||(async input=>(await import("./llm_client.mjs")).runLlmTask(context.root,P05_TIEBREAK_TASK,input));
+  const request=buildP05TiebreakRequest({candidate,requirement,sheet});
+  // One retry: 3.8 Flash returns transient 503/empty answers (W566C live check 2026-10-15). Only a parsed verdict is cached, so a
+  // transient failure rejects this attempt (fail closed) without poisoning the cache for a later run.
+  const items=[{candidateId:candidate.candidateId,candidateHash:sha(candidate),sheet,requirement}];
+  let row=null,outcome="tiebreak-unavailable",requestId=null;
+  for(let attempt=0;attempt<2&&!row;attempt++){
+    let response;
+    try{response=await send({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}
+    catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;outcome="tiebreak-unavailable";continue;}
+    if(response?.ok===false||typeof response?.text!=="string"||!response.text){outcome="tiebreak-unavailable";continue;}
+    requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null;
+    let verdict;try{verdict=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items})[0];}catch{verdict=null;}
+    if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId,outcome:null};else outcome="tiebreak-unparsed";
+  }
+  if(!row)return corroborationReject(assessment,outcome,{tiebreakGrade:null,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:requestId});
+  const temp=file+"."+process.pid+"."+crypto.randomUUID()+".tmp";fs.writeFileSync(temp,JSON.stringify({...row,model:P05_TIEBREAK_MODEL,decidedAt:new Date().toISOString()})+String.fromCharCode(10),{flag:"wx"});fs.renameSync(temp,file);
+  return decide(row);
 }
 export const P05_GRADE_RANK=Object.freeze({IDEAL:3,SUBSTITUTE:2,GENERIC:1,REJECT:0});
 
@@ -298,6 +365,8 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,release
     if(cached)assessment=p05VisualAssessmentFromVerdict({verdict:cached.verdict,sheet,requestId:cached.receipt?.requestId,judgementKey});
     else if(cache.inflight.has(judgementKey))assessment=await cache.inflight.get(judgementKey);
     else{const pending=dispatch({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
+    // W609: the corroboration rules run on cached and fresh verdicts alike (the cache keeps the raw vision verdict).
+    assessment=await corroborateP05Assessment({assessment,candidate,requirement,sheet,context});
     if(index&&assessment.grade){
       const scores=index.scenes.map(()=>({score:0,caption:""}));for(const row of assessment.bestScenes||[])scores[row.sceneIndex]={score:row.score,caption:assessment.caption};
       const moments=assessment.grade==="REJECT"?[]:selectMoments({scenes:index.scenes,scores,policy,durationMs}).filter(row=>row.score>0);

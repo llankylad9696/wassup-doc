@@ -45,7 +45,7 @@ export async function produceP05(context){
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
-  for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets}));
+  for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
   let reused=0,checked=0,contentDeferred=0;
   const record=async(pair,unit)=>{
     checked++;if(unit.reused)reused++;if(unit.status==="DEFERRED"&&candidateContentCodes.has(unit.cause?.code))contentDeferred++;

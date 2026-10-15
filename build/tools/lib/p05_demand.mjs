@@ -18,7 +18,7 @@ const tier=(candidate,requirement,capabilities)=>{const contentClass=contentClas
 
 export function loadP05DemandConfig(root){
   const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8"));
-  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerJudgeCall)||value.maxCandidatesPerJudgeCall<1||!Number.isSafeInteger(value.judgeBatchWaitMs)||value.judgeBatchWaitMs<0||value.judgeBatchWaitMs>5000||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-claude-judge"])||value.modelRouteConcurrency["p05-claude-judge"]>12||!Number.isSafeInteger(value.modelRouteConcurrency["p05-requirement-groups"]))throw new TypeError("P05 demand config is malformed");
+  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerJudgeCall)||value.maxCandidatesPerJudgeCall<1||!Number.isSafeInteger(value.judgeBatchWaitMs)||value.judgeBatchWaitMs<0||value.judgeBatchWaitMs>5000||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-claude-judge"])||value.modelRouteConcurrency["p05-claude-judge"]>12||!Number.isSafeInteger(value.modelRouteConcurrency["p05-requirement-groups"])||!(value.metadataBands?.strongCoverage>0&&value.metadataBands.strongCoverage<=1)||!(Number.isSafeInteger(value.metadataTiebreak?.cap)&&value.metadataTiebreak.cap>=0))throw new TypeError("P05 demand config is malformed");
   return value;
 }
 export function requirementNeed(row,memory,config){
@@ -38,10 +38,20 @@ export function acceptedState(need,entries){
   }
   return {...need,accepted,footage,strong,met:accepted>=need.needed&&footage>=need.footageNeeded};
 }
-export function orderP05Options(pairs,{capabilities=null,targets=null}={}){
+// W610 (user 2026-10-15): metadata matches are judged first; weaker candidates only fill gaps. The band comes from P04's
+// discovery metadata relevance (never the P05 vision verdict): strong = no warning and coverage >= strongCoverage; weak = warning.
+export const P05_METADATA_BANDS=Object.freeze(["strong","medium","weak"]);
+export function p05MetadataBand(candidate,metadataBands){
+  if(!(metadataBands?.strongCoverage>0))throw new TypeError("P05 metadata bands need build/config/p05_demand.json metadataBands.strongCoverage");
+  const relevance=candidate?.relevance;if(relevance?.warning===true)return "weak";
+  return Number.isFinite(relevance?.coverage)&&relevance.coverage>=metadataBands.strongCoverage?"strong":"medium";
+}
+const bandRank=(candidate,metadataBands)=>P05_METADATA_BANDS.indexOf(p05MetadataBand(candidate,metadataBands));
+export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBands}={}){
   const moving=Number(targets?.minimumMovingFootageShare||0)>0,real=Number(targets?.minimumRealVisualShare||0)>0;
   const visual=candidate=>moving&&video(candidate)?2:real&&["image","open-photo","still","video","open-video"].includes(candidate?.mediaType)?1:0;
-  return [...pairs].sort((a,b)=>Number(isFallbackRightsBasis(a.candidate.rights?.license))-Number(isFallbackRightsBasis(b.candidate.rights?.license))||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
+  for(const pair of pairs)pair.metadataBand=p05MetadataBand(pair.candidate,metadataBands);
+  return [...pairs].sort((a,b)=>Number(isFallbackRightsBasis(a.candidate.rights?.license))-Number(isFallbackRightsBasis(b.candidate.rights?.license))||bandRank(a.candidate,metadataBands)-bandRank(b.candidate,metadataBands)||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true}){
   const selected=[];
@@ -49,7 +59,10 @@ export function selectP05Wave({requirements,queues,finished,config,allowFallback
     // Met only by GENERIC media: one more option per wave while open options remain (the best grade available fills the beat).
     const remaining=state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
     const count=Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate)));
-    let picked=0;for(const pair of queues.get(id)||[]){if(pair.dispatched||!allowFallback&&isFallbackRightsBasis(pair.candidate.rights?.license))continue;pair.dispatched=true;selected.push(pair);if(++picked>=count)break;}
+    // W610: a wave judges one metadata band per requirement (queues are band-ordered and waves finish before the next is chosen),
+    // so medium/weak options are only judged once every stronger option was judged and the beat is still unmet.
+    const open=(queues.get(id)||[]).filter(pair=>!pair.dispatched&&(allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license)));
+    const band=open[0]?.metadataBand;let picked=0;for(const pair of open){if(pair.metadataBand!==band)break;pair.dispatched=true;selected.push(pair);if(++picked>=count)break;}
   }
   return selected;
 }

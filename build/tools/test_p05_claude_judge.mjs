@@ -7,7 +7,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
-import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL,buildP05GeminiJudgeRequest,P05_GEMINI_ANSWER_SCHEMA} from "./lib/p05_claude_judge.mjs";
+import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL,buildP05GeminiJudgeRequest,P05_GEMINI_ANSWER_SCHEMA,p05CorroborationRule,corroborateP05Assessment,P05_TIEBREAK_MODEL} from "./lib/p05_claude_judge.mjs";
 import {loadMomentPolicy,indexVideoScenes,selectMoments} from "./lib/p05_moment_index.mjs";
 import {acceptedState,selectP05Wave,createP05Limiter,createP05CandidateGate,createP05RelevanceCoordinator} from "./lib/p05_demand.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
@@ -15,6 +15,8 @@ import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 import {validatePxx} from "./lib/p_stage_gates.mjs";
 import {writePArtifact,readPArtifact} from "./lib/p_stage_runtime.mjs";
 
+const visualSchema=JSON.parse(fs.readFileSync(new URL("../schemas/CandidateCheckV1.schema.json",import.meta.url),"utf8")).properties.visualAssessment;
+const validateVisualAssessmentShape=row=>{for(const key of Object.keys(row))assert.ok(visualSchema.properties[key],`visualAssessment.${key} is declared in CandidateCheckV1`);for(const key of Object.keys(row.corroboration||{}))assert.ok(visualSchema.properties.corroboration.properties[key]);if(row.corroboration)assert.ok(visualSchema.properties.corroboration.properties.outcome.enum.includes(row.corroboration.outcome));return true;};
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const ffmpeg=resolveHyperframesBinaries().ffmpegPath;
 const root=fs.realpathSync(makeTestTempDir("p05-claude-judge")),episode="EP901",runId=`run-v1-${hash("w567")}`;
@@ -194,5 +196,32 @@ try{
   assert.deepEqual(bound.map(row=>[row.grade,row.model]),cands.map(()=>["GENERIC",P05_GEMINI_JUDGE_MODEL]),"Gemini's protected-context verdicts are bound and valid, not UNKNOWN");
   const unbound=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:claudeDown,geminiTransport:pcGemini(row=>`${row.candidateId}-wrong`),estimate:()=>1000})(pcRows("-pcx"));
   assert(unbound.every(row=>row.grade!=="GENERIC"),"rows answered for another candidate are never bound (fail closed to UNKNOWN)");
+  // W609 false-accept defence: hard flags and GENERIC-without-catalogue-corroboration reject; IDEAL/SUBSTITUTE with a P04
+  // metadata warning need a strict 3.8 Flash tie-break (cached, capped per episode) and fail closed on anything but a confirm.
+  {
+    const accept=(grade,flags=[])=>({schemaVersion:"VisualAssessmentV1",verdict:grade==="IDEAL"?"MATCH":"PARTIAL",score:grade==="IDEAL"?90:grade==="SUBSTITUTE"?75:65,caption:"x",shotScale:null,violated:[],imageSha256:s1.sha256,model:P05_GEMINI_JUDGE_MODEL,requestId:"g1",grade,flags,judgementKey:hash(grade+flags.join())});
+    const warned={candidateId:"warned",providerId:"youtube",relevance:{queryTerms:["aqueduct","canal","desert"],matchedTerms:["aqueduct"],coverage:0.33,score:40,warning:true}};
+    const clean={...warned,candidateId:"clean",relevance:{...warned.relevance,coverage:1,warning:false}};
+    assert.deepEqual(p05CorroborationRule({assessment:accept("IDEAL"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({assessment:accept("IDEAL",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"});
+    assert.deepEqual(p05CorroborationRule({assessment:accept("GENERIC"),candidate:warned}),{action:"reject",outcome:"generic-uncorroborated"});
+    assert.deepEqual(p05CorroborationRule({assessment:accept("SUBSTITUTE"),candidate:warned}),{action:"tiebreak"});
+    const req={opportunityId:"opp-w609",purpose:"Central Arizona Project canal",context:{places:[{label:"Central Arizona Project"}]}},ctx={root,episode:"EP909",runId};
+    fs.writeFileSync(path.join(root,"build/config/p05_demand.json"),JSON.stringify({metadataTiebreak:{cap:2}}));
+    const generic=await corroborateP05Assessment({assessment:accept("GENERIC"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:async()=>{throw new Error("no tie-break for GENERIC");}});
+    assert.equal(generic.grade,"REJECT");assert.equal(generic.corroboration.outcome,"generic-uncorroborated","GENERIC + P04 warning is rejected without a tie-break");
+    let calls=0;const tiebreak=grade=>async input=>{calls++;assert.match(input.systemText,/STRICT SECOND CHECK/);assert.match(input.userText,/Catalogue record/);return {text:JSON.stringify({verdicts:[{index:1,candidateId:"warned",grade,score:grade==="REJECT"?20:80,flags:[],reason:"blue spillway on green hills"}]}),routeProvenance:{requestId:"tb-"+calls}};};
+    const rejected=await corroborateP05Assessment({assessment:accept("IDEAL"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:tiebreak("REJECT")});
+    assert.equal(rejected.grade,"REJECT");assert.equal(rejected.corroboration.outcome,"tiebreak-rejected");assert.equal(rejected.corroboration.tiebreakModel,P05_TIEBREAK_MODEL);
+    const again=await corroborateP05Assessment({assessment:accept("IDEAL"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:tiebreak("IDEAL")});
+    assert.equal(calls,1,"a tie-break answer is cached per judgement key");assert.equal(again.grade,"REJECT");
+    const confirmed=await corroborateP05Assessment({assessment:accept("SUBSTITUTE"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:tiebreak("SUBSTITUTE")});
+    assert.equal(confirmed.grade,"SUBSTITUTE");assert.equal(confirmed.corroboration.outcome,"tiebreak-confirmed","only a tie-break IDEAL/SUBSTITUTE keeps the accept");
+    const capped=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("third")},candidate:warned,requirement:req,sheet:s1,context:ctx,transport:tiebreak("IDEAL")});
+    assert.equal(capped.corroboration.outcome,"tiebreak-cap","the per-episode cap fails closed");assert.equal(calls,2);
+    const down=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("fourth")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP910"},transport:async()=>{throw Object.assign(new Error("503"),{errorClass:"TRANSPORT_FAILURE"});}});
+    assert.equal(down.grade,"REJECT");assert.equal(down.corroboration.outcome,"tiebreak-unavailable","an unavailable tie-break rejects, never accepts silently");
+    for(const row of [generic,rejected,confirmed,capped,down])assert.equal(validateVisualAssessmentShape(row),true);
+  }
   console.log("P05 Claude judge tests passed");
 }finally{removeTempDirSafe(root);}

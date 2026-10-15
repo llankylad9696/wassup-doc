@@ -1112,6 +1112,18 @@ export function buildGeminiRequestBody({ models, userText, media, systemText = n
   return body;
 }
 
+/**
+ * Cooldown for a Gemini 429/403 on one key: the provider's retry-after or reset time, at least 1 s. A body without a parseable
+ * reset time gave Date.parse("")=NaN -> NaN cooldown -> "Invalid time value", so the call failed as a non-retryable unknown
+ * error instead of cooling this key and rotating (P05 tie-break live check 2026-10-15).
+ */
+export function geminiRateLimitCooldownMs({providerObservation = null, error = null, now = Date.now()} = {}) {
+  const providerWait = Number(providerObservation?.retryAfterMs || error?.retryAfterMs || 0) || 0;
+  const observedEligibleMs = Date.parse(providerObservation?.eligibleAt || "");
+  const observationWait = Number.isFinite(observedEligibleMs) ? Math.max(0, observedEligibleMs - now) : 0;
+  return Math.max(1_000, providerWait, observationWait);
+}
+
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null, systemText = null, googleRequestFormat = null }) {
   const strictActualMedia = Boolean(actualMediaRequestId);
   const strictPAudio = Boolean(pAudioRequestId);
@@ -1366,9 +1378,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         });
       }
       if (error.status === 429 || error.status === 403) {
-        const providerWait = Number(providerObservation?.retryAfterMs || error.retryAfterMs || 0);
-        const observationWait = Math.max(0, Date.parse(providerObservation?.eligibleAt || "") - Date.now());
-        const cooldownMs = Math.max(1_000, providerWait, observationWait);
+        const cooldownMs = geminiRateLimitCooldownMs({providerObservation, error});
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");

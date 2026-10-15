@@ -5366,6 +5366,63 @@
       "status": "enforced"
     },
     {
+      "id": "p05-strongest-metadata-first",
+      "statement": "P05 orders each requirement's options rights -> P04 metadata band (strong/medium/weak, threshold in p05_demand.json) -> media type -> score, and a wave judges one band per requirement, so weaker metadata matches are judged only while the beat is still unmet (W610).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 judges the strongest metadata matches first; weaker candidates only fill gaps (W610)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "p05MetadataBand"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_demand.mjs",
+          "symbol": "first wave judges only the strong band",
+          "assertion": "first wave judges only the strong band"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-metadata-corroboration",
+      "statement": "A P05 vision accept must be corroborated by P04's independent catalogue metadata relevance: GENERIC with a P04 warning is rejected; IDEAL/SUBSTITUTE with a warning needs a strict gemini-3.8-flash tie-break (cached, capped per episode by p05_demand.json metadataTiebreak.cap) and every non-confirm (reject, unavailable, cap, unparsed) rejects with a typed outcome (W609).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Top-professional baseline + wrong media must never reach the finished video (W609)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "corroborateP05Assessment"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "the per-episode cap fails closed",
+          "assertion": "the per-episode cap fails closed"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-hard-reject-rules",
+      "statement": "A P05 accept the judge itself flagged wrong-place, wrong-subject, must-avoid or ai-or-fabricated is rejected regardless of grade; a protected-context VIOLATED term rejects in p_media_adapters (W609).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Top-professional baseline + wrong media must never reach the finished video (W609)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "P05_HARD_REJECT_FLAGS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "outcome:\"hard-flag\"",
+          "assertion": "outcome:\"hard-flag\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "gemini-google-request-format",
       "statement": "A Gemini route that declares googleRequestFormat sends its system prompt as systemInstruction, each image after its own text label with a per-part media_resolution, the instruction after the media, JSON schema output, default temperature and an explicit thinkingLevel; a non-Gemini-3 model on such a route fails closed.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite judges first with Google's recommended request format, keys paced per project; Claude Haiku 5.5 confirms only Gemini's accepts (W602)",

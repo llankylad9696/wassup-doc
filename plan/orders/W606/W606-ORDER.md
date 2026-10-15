@@ -52,3 +52,6 @@ test_architecture_regressions; test_w602_gemini_request_format; P12/P09 gate tes
 the live contract check output (per route: model, latency, verdict status); dry-run results of each requalification.
 Report: before/after per route (model, transport, request format), escalation cap + where configured, every place the old model
 or Codex image route was removed, and any route you left unchanged with the reason.
+
+RESUME (director 2026-10-15 23:40): the first run stopped at the Codex usage limit. This worktree already holds your partial diff - read `git diff` and `git status` first, keep what is correct, finish the remaining Do items, then run every Acceptance line. Do not restart from scratch.
+DIRECTOR OVERRIDE (user 2026-10-15, verbatim "just use it on high for p05 and p012 that should get us best results surely" and "give it the maximum budget allowed by the system we built and allowed by google rate limits"): every P12/P09 Gemini route you add or change uses googleRequestFormat thinkingLevel "high" and maxTokens 48000 (the largest request that fits outputTokenLimit 65536 after llm_limits OUTPUT_HEADROOM_RATIO 0.35), exactly like p05-gemini-judge; any "low" in this order is superseded.

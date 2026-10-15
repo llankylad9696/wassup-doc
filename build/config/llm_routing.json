@@ -554,6 +554,20 @@
       },
       "rule": "W602: P05 first-pass visual judge (Google request format; 76/80, 0 false accepts on the W566C set). Haiku confirms its accepts. Thinking high (user 2026-10-15); maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 (models API 2026-10-15) with the 35% admission headroom; it covers thinking tokens."
     },
+    "p05-gemini-tiebreak": {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "fallbackModels": [],
+      "requiresVision": true,
+      "maxTokens": 48000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "googleRequestFormat": {
+        "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+        "thinkingLevel": "high"
+      },
+      "rule": "W609: strict tie-break for a P05 IDEAL/SUBSTITUTE vision accept whose P04 catalogue metadata carries a relevance warning. 3.8 Flash is ~20 RPD per key, so p05_demand.json metadataTiebreak.cap bounds calls per episode; unavailable/cap/unparsed fails closed (REJECT)."
+    },
     "media-review-strong": {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",

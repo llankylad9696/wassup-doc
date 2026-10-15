@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {loadP05DemandConfig,requirementNeed,acceptedState,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter,createP05WallBudget} from "./lib/p05_demand.mjs";
+import {loadP05DemandConfig,requirementNeed,acceptedState,orderP05Options,p05MetadataBand,selectP05Wave,p05Handoff,createP05Limiter,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {validate} from "./lib/schema_check.mjs";
 import {p05DispatchAllowed} from "./p05_checks.mjs";
@@ -23,7 +23,7 @@ assert.equal(acceptedState(need,[accepted(pair("a",row("one"))),accepted(pair("b
 assert.equal(acceptedState(need,[accepted(pair("a",row("one"),"video")),accepted(pair("b",row("one")))]).met,true);
 assert.equal(acceptedState(need,[accepted(pair("a",row("one"),"video")),accepted(pair("a",row("one"),"video"))]).accepted,1);
 const requirement=row("wave"),open=pair("open",requirement,"video","CC-BY",30),higher=pair("high",requirement,"video","CC-BY",80),fallback=pair("fallback",requirement,"video","fair-use-transformative-excerpt",100);
-const sorted=orderP05Options([fallback,open,higher],{targets:{minimumMovingFootageShare:0.5}});
+const sorted=orderP05Options([fallback,open,higher],{targets:{minimumMovingFootageShare:0.5},metadataBands:config.metadataBands});
 assert.deepEqual(sorted.map(item=>item.candidate.candidateId),["high","open","fallback"]);
 const queues=new Map([["wave",sorted]]),finished=new Map();
 const first=selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false});
@@ -32,6 +32,21 @@ assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,confi
 assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:true}).map(item=>item.candidate.candidateId),["fallback"]);
 finished.set("wave",[accepted(higher),accepted(open)]);
 assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:true}),[]);
+// W610: metadata matches first. A strong catalogue match (no P04 warning, coverage >= strongCoverage) outranks a higher-scored
+// weak-metadata video; a wave judges one band per requirement, so weaker bands are judged only while the beat is still unmet.
+{const req=row("bands"),meta=(id,coverage,warning,mediaType="image",score=50)=>({...pair(id,req,mediaType,"CC-BY",score),candidate:{...pair(id,req,mediaType,"CC-BY",score).candidate,relevance:{score,coverage,warning}}});
+  assert.equal(config.metadataBands.strongCoverage,0.67,"strong-band threshold lives in config");
+  const strong=meta("strong",1,false),medium=meta("medium",0.5,false,"video",90),weak=meta("weak",0.33,true,"video",99),unknown=meta("unknown",null,null);
+  assert.deepEqual([strong,medium,weak,unknown].map(entry=>p05MetadataBand(entry.candidate,config.metadataBands)),["strong","medium","weak","medium"]);
+  assert.throws(()=>p05MetadataBand(strong.candidate,undefined),/metadataBands/,"no silent default band threshold");
+  const ordered=orderP05Options([weak,unknown,medium,strong],{targets:{minimumMovingFootageShare:0.5},metadataBands:config.metadataBands});
+  assert.deepEqual(ordered.map(item=>item.candidate.candidateId),["strong","medium","unknown","weak"],"band before media type and score");
+  assert.deepEqual(ordered.map(item=>item.metadataBand),["strong","medium","medium","weak"],"each option records its band");
+  const bandQueues=new Map([["bands",ordered]]),bandFinished=new Map();
+  assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}).map(item=>item.candidate.candidateId),["strong"],"first wave judges only the strong band");
+  assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}).map(item=>item.candidate.candidateId),["medium","unknown"],"medium fills the gap while the beat is unmet");
+  bandFinished.set("bands",[accepted(strong),accepted(medium)]);
+  assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}),[],"weak options are never judged once the beat is met");}
 const handoff=p05Handoff([requirement],queues,finished,config,"budget");
 assert.equal(handoff.met,1);assert.equal(handoff.gaps.length,0);
 const extra=pair("extra",requirement);queues.get("wave").push(extra);
