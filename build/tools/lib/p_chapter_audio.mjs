@@ -87,7 +87,7 @@ export function mixPChapterAudio({context,chapterInput,assetManifest,spawn=spawn
   const binaries=ffmpegPath&&ffprobePath?null:resolveHyperframesBinaries(),ffmpeg=ffmpegPath||binaries.ffmpegPath,ffprobe=ffprobePath||binaries.ffprobePath;
   const token=`${process.pid}.${crypto.randomUUID()}`,output=path.join(dir,"chapter_mix.wav"),premix=path.join(dir,`.chapter_premix.${token}.wav`),voiceStem=path.join(dir,`.voice_stem.${token}.wav`),musicStem=path.join(dir,`.music_stem.${token}.wav`),temp=path.join(dir,`.chapter_mix.${token}.wav`);
   const durationMs=chapterInput.presentationEndMs-chapterInput.presentationStartMs,timeout=Math.max(30000,durationMs*20),pcm=["-ar","48000","-ac","2","-c:a","pcm_s24le"];
-  const run=(args,label)=>{const result=spawn(ffmpeg,args,{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout,maxBuffer:64*1024*1024});if(result?.error||result?.status!==0)throw Object.assign(new Error(`${label} failed${result?.error?`: ${result.error.message}`:` with exit ${result?.status}`}`),{code:result?.error?.code==="ETIMEDOUT"?"TIMEOUT":"RENDER_FAILURE"});return result;};
+  const run=(args,label)=>{const result=spawn(ffmpeg,args,{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout,maxBuffer:64*1024*1024});if(result?.error||result?.status!==0)throw Object.assign(new Error(`${label} failed${result?.error?`: ${result.error.message}`:` with exit ${result?.status}`}`),{code:result?.error?.code==="ENOENT"?"CAPABILITY_BLOCK":"RENDER_FAILURE"});return result;}; // W583: a time-out was "TIMEOUT" (unknown -> SCHEMA_MISMATCH BLOCKED); it is a retryable render failure. A missing ffmpeg stays an engine defect.
   let plan,musicTrimDb=0,remediated=false,voiceOverMusicDb=null,measured;
   try{
     for(let attempt=0;attempt<2;attempt++){

@@ -25,6 +25,10 @@ import {resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_ora
 
 const HASH = /^[a-f0-9]{64}$/;
 const P11_NON_GPU_CONCURRENCY=3;
+// W583: Node codes (ETIMEDOUT, EPERM, ENOSPC...) or any other non-CommonErrorV1 code reaching the stage were classified
+// SCHEMA_MISMATCH BLOCKED non-retryable; only domain codes pass through, anything else is a retryable RENDER_FAILURE.
+const DOMAIN_CODES=new Set(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),"../schemas/CommonErrorV1.schema.json"),"utf8")).properties.code.enum);
+export const p11RenderErrorCode=code=>DOMAIN_CODES.has(code)?code:"RENDER_FAILURE";
 async function mapChapters(rows,produce){const results=new Array(rows.length);let next=0,firstError=null;await Promise.all(Array.from({length:Math.min(P11_NON_GPU_CONCURRENCY,rows.length)},async()=>{while(!firstError&&next<rows.length){const index=next++;try{results[index]=await produce(rows[index],index);}catch(error){firstError??=error;}}}));if(firstError)throw firstError;return results;}
 function probeChapter(file,args,options){return new Promise(resolve=>{const child=spawn(file,args,{cwd:options.cwd,shell:false,windowsHide:true,timeout:options.timeout});let stdout="",stderr="";child.stdout?.on("data",chunk=>{stdout+=chunk;});child.stderr?.on("data",chunk=>{stderr+=chunk;});child.on("error",error=>resolve({status:null,error,stdout,stderr}));child.on("close",status=>resolve({status,stdout,stderr}));});}
 export function verifyReusableChapterOutput({file,prior,identitySha256,hashFile=sha256File}){
@@ -155,7 +159,7 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
     });
     console.log(`P11 render reuse hit rate: ${results.filter(row=>row.reused).length}/${results.length} (${results.length?Math.round(results.filter(row=>row.reused).length/results.length*100):0}%)`);
     return results;
-  }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
+  }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:p11RenderErrorCode(error.code),cause:error});}
   finally{await session?.close?.();}
 }
 

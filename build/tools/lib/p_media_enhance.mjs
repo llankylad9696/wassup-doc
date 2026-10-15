@@ -24,6 +24,8 @@ import {
 import {resolveLookFfmpegPath} from "./look_grade.mjs";
 import {resolveFraming,loadFramingPolicy,probeGeometry} from "./media_geometry.mjs";
 import {renderGraphHash,buildAssetClosure,validateRenderGraph} from "./render_graph.mjs";
+import {renameWithRetry} from "./files.mjs";
+import {unitMediaError} from "./p_visual_integrity.mjs";
 
 export const MEDIA_ENHANCEMENT_SCHEMA="MediaEnhancementV1";
 export const EVIDENTIARY_REASON="evidentiary source remains truthful";
@@ -53,7 +55,13 @@ const insideRoot=(root,relative)=>{
   if(!file.startsWith(base+path.sep))throw fail("MISSING_FIELD","enhancement asset escapes root");
   return file;
 };
-const writeAtomic=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,text);fs.renameSync(temp,file);};
+// W583: a Windows lock (AV/indexer/reader) on a rename is retried briefly; one that outlasts the retry is a retryable
+// TRANSPORT_FAILURE for the stage, never a raw EPERM (unknown code -> SCHEMA_MISMATCH BLOCKED) and never a media replacement.
+const LOCKED=new Set(["EPERM","EACCES","EBUSY"]);
+const renameLocked=(from,to)=>{try{renameWithRetry(from,to,{removeSourceOnFailure:true});}catch(error){if(LOCKED.has(error?.code))throw fail("TRANSPORT_FAILURE",`enhancement file stayed locked (${error.code}): ${path.basename(to)}`,{retryable:true});throw error;}};
+const writeAtomic=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,text);renameLocked(temp,file);};
+// W583: ffmpeg that cannot start (spawn error other than a time-out) is an engine defect, never one asset's fault.
+const spawnDefect=result=>result?.error&&result.error.code!=="ETIMEDOUT"?fail("CAPABILITY_BLOCK",`P10 enhancement ffmpeg failed to start: ${result.error.code||result.error.message}`,{engineDefect:true}):null;
 const readJsonQuiet=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return null;}};
 const assetKind=asset=>asset?.kind||asset?.assetKind||null;
 
@@ -75,9 +83,11 @@ export function spawnAsync(command,args,options={}){
 const exec=async(runner,command,args,options={})=>runner(command,args,{windowsHide:true,shell:false,maxBuffer:64*1024*1024,...options});
 const asText=value=>value==null?"":Buffer.isBuffer(value)?value.toString("utf8"):String(value);
 
+// W583: a fatal error stops handing out new assets but lets in-flight siblings settle before it is rethrown.
 async function mapBounded(rows,limit,worker){
-  let cursor=0;const out=new Array(rows.length);
-  await Promise.all(Array.from({length:Math.min(Math.max(1,limit),rows.length)},async()=>{for(;;){const i=cursor++;if(i>=rows.length)return;out[i]=await worker(rows[i],i);}}));
+  let cursor=0,firstError=null;const out=new Array(rows.length);
+  await Promise.all(Array.from({length:Math.min(Math.max(1,limit),rows.length)},async()=>{while(!firstError){const i=cursor++;if(i>=rows.length)return;try{out[i]=await worker(rows[i],i);}catch(error){firstError??=error;}}}));
+  if(firstError)throw firstError;
   return out;
 }
 
@@ -156,7 +166,7 @@ async function probeAsset({asset,source,kind,workspace,runner,ffmpeg}){
       for(let offset=0;offset+size<=raw.length;offset+=size)rows.push(Uint8Array.from(raw.subarray(offset,offset+size)));
       return {result,rows};
     };
-    let attempt=await sample(true);if(!attempt.rows.length)attempt=await sample(false);
+    let attempt=await sample(true);const defect=spawnDefect(attempt.result);if(defect)throw defect;if(!attempt.rows.length)attempt=await sample(false);
     if(attempt.result.status!==0||!attempt.rows.length)throw fail("COVERAGE_BLOCK",`enhancement probe failed for ${asset.assetId}: ${attempt.result.error?.code||attempt.result.status}`);
     frames=attempt.rows;
     interlaced=/Stream #\d+:\d+[^\n]*Video:[^\n]*\((?:[^)]*,\s*)?(?:top first|bottom first)\)/i.test(asText(attempt.result.stderr));
@@ -233,6 +243,7 @@ async function runFfmpeg({runner,ffmpeg,source,filters,kind,temp}){
     ?["-v","error","-i",source,"-vf",filters.join(","),"-map","0:v:0","-map","0:a?",...VIDEO_ARGS,"-y",temp]
     :["-v","error","-i",source,"-vf",filters.join(","),"-frames:v","1","-y",temp];
   const result=await exec(runner,ffmpeg,args,{encoding:"utf8"});
+  const defect=spawnDefect(result);if(defect)throw defect;
   if(result.status!==0||!fs.existsSync(temp))throw fail("COVERAGE_BLOCK",`enhancement render failed: ${asText(result.stderr||result.error?.code||result.status).slice(-300)}`);
 }
 const relevantPolicy=(policy,limits)=>({enabled:policy.enabled===true,upscale:policy.upscale||null,filmRestore:policy.filmRestore||null,limits,recipeVersion:RECIPE_VERSION,encoder:VIDEO_ARGS});
@@ -271,7 +282,7 @@ export async function enhancePSelectedMedia({
   const originals=assetManifest.assets.filter(a=>nodesByAsset.has(a.assetId)&&["video","image"].includes(assetKind(a)));
   const probes=new Map(),builds=new Map(),policyHash=renderGraphHash(relevantPolicy(activePolicy,limits));
 
-  const processed=await mapBounded(originals,poolLimit,async asset=>{
+  const enhanceOne=async asset=>{
     const kind=assetKind(asset),nodes=nodesByAsset.get(asset.assetId),candidate=candidateById.get(asset.candidateId);
     const source=insideRoot(base,asset.path);
     if(!fs.existsSync(source)||hashFile(source)!==asset.sourceHash)throw fail("STALE_CHECKPOINT",`selected visual bytes differ for ${asset.assetId}`);
@@ -348,7 +359,7 @@ export async function enhancePSelectedMedia({
             if(result.status!=="enhanced")return {fallback:true,reason:result.reason||result.status};
             upscaleStatus="enhanced";
           }else await runFfmpeg({runner,ffmpeg,source,filters:ffmpegFilters,kind,temp});
-          fs.renameSync(temp,destination);
+          renameLocked(temp,destination);
         }finally{fs.rmSync(temp,{force:true});fs.rmSync(staged,{force:true});}
         const sha256=hashFile(destination);
         let geometry;
@@ -371,7 +382,17 @@ export async function enhancePSelectedMedia({
     const registered=registerDerivative({original:asset.path,derivative:{sourceSha256:asset.sourceHash,derivativeFile:row.derivativePath,provenance:{originalSha256:asset.sourceHash,derivativeSha256:built.sha256,rights:{receiptHash:asset.rightsReceiptHash},disclosureFlags:[...new Set(row.disclosureFlags)],retention:{lifetimeClass:"render-intermediate",evictAfter:"P13"}}},originalRights:{receiptHash:asset.rightsReceiptHash}});
     row.disclosureFlags=[...registered.disclosureFlags];row.rights=registered.provenance.rights;
     return {asset:{...asset,path:row.derivativePath,sourceHash:built.sha256,geometry:built.geometry,probeHash:built.sha256,lifetime:"render-intermediate",inputHashes:{...(asset.inputHashes||{}),originalSourceHash:asset.sourceHash,enhancementRecipe:row.recipeHash}},row};
+  };
+  // W583: one asset whose bytes cannot be probed, decoded, rendered or re-read is flagged for P08 replacement (the W515
+  // replacement-flags -> reopen path) while its siblings finish; input-integrity, lock, engine and programming errors stay fatal.
+  let unitErrors=0;
+  const processed=await mapBounded(originals,poolLimit,async asset=>{
+    try{return await enhanceOne(asset);}
+    catch(error){if(!unitMediaError(error))throw error;unitErrors++;
+      const kind=assetKind(asset),reason=`selected media is unusable for enhancement: ${String(error.message||error).replace(/[\r\n]+/g," ").slice(0,240)}`,recipe={schemaVersion:MEDIA_ENHANCEMENT_SCHEMA,sourceSha256:asset.sourceHash,filters:[],steps:["blocked:unit-media-error"],kind};
+      return {asset,row:{assetId:asset.assetId,candidateId:asset.candidateId||null,kind,sourcePath:asset.path,sourceSha256:asset.sourceHash,recipeHash:renderGraphHash(recipe),recipe,before:null,after:null,crop:null,overlayFindings:[],archivalRestoration:false,evidentiary:asset.evidenceBearing===true,generated:false,upscale:null,disclosureFlags:[],replacementRequired:true,replacementReason:reason,derivativePath:null,derivativeSha256:null,reused:false,probeCached:false,rights:{receiptHash:asset.rightsReceiptHash,carriedFromOriginal:true}}};}
   });
+  if(unitErrors>=3&&unitErrors*2>originals.length)throw fail("COVERAGE_BLOCK",`P10 media enhancement failed for ${unitErrors} of ${originals.length} visuals; engine defect suspected, nothing flagged for replacement`,{engineDefect:true});
 
   const rows=processed.map(p=>p.row),blocked=rows.filter(r=>r.replacementRequired);
   if(blocked.length){

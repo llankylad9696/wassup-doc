@@ -20,6 +20,7 @@ import {validateGeminiPAudioAuditionEvidence} from "./lib/gemini_p_audio_auditio
 import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./lib/gemini_p_audio_qualification.mjs";
 import {SILENCE_WILDCARD,approvedSilenceRows,bedDensityLimit,classifyAudioSource,loadAudioSourceClassRegistry,silenceReasonApproved,validateAudioPolicySemantics,validateAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 import {deriveAudioDemands,sourcePAudioCandidates,checkPAudioCandidates} from "./lib/p_audio_sourcing.mjs";
+import {ProviderMaterializationError,isProviderMaterializationError} from "./lib/candidate_batch_integrity.mjs";
 
 const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
@@ -28,6 +29,11 @@ const PASSING_CHECKS = ["rights", "technical", "relevance"];
 const sha = value => sha256(canonicalJson(value));
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const fileHash=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+// W583: candidate-scoped audition failures (unmeasurable/unwindowable bytes, unusable model answer, reviewer rejection) are the
+// provider content-error class, so the P09 audition loop drops only that candidate. A tool that cannot start (spawn ENOENT/EACCES)
+// is an engine defect and keeps its stage-level throw.
+const unitError=(message,code)=>new ProviderMaterializationError(message,code);
+const spawnStartFailed=result=>Boolean(result?.error&&result.error.code!=="ETIMEDOUT");
 
 export function validatePAudioAudition(value,{candidate,asset,episode,runId}={}){
   const schema=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioAuditionV2.schema.json"),"utf8")),errors=validateJsonSchema(value,schema);
@@ -49,32 +55,40 @@ export async function auditionPAudioCandidate({context,candidate,asset,requireme
   if(!admissionAuthority.ok||!admissionQualification.ok)throw Object.assign(new Error("P09 audio audition is blocked until its independent audio-only benchmark is live-qualified"),{code:"QA_BLOCK"});
   const source=path.resolve(context.root,asset.path);if(!fs.existsSync(source)||fileHash(source)!==candidate.contentHash)throw Object.assign(new Error("P09 candidate audio bytes changed before audition"),{code:"STALE_CHECKPOINT"});
   let measured=measurement;
-  if(!measured){const bins=resolveHyperframesBinaries(),probe=(context.services?.spawnAudio||spawnSync)(bins.ffprobePath,["-v","error","-show_entries","format=duration:stream=sample_rate,channels,codec_type","-of","json",source],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(probe?.error||probe?.status!==0)throw Object.assign(new Error("P09 candidate audio probe failed"),{code:"TECHNICAL_REJECT"});try{const document=JSON.parse(probe.stdout||"{}"),stream=(document.streams||[]).find(row=>row.codec_type==="audio")||document.streams?.[0];measured={durationMs:Math.round(Number(document.format?.duration)*1000),sampleRateHz:Number(stream?.sample_rate),channels:Number(stream?.channels)};}catch{throw Object.assign(new Error("P09 candidate audio probe returned malformed output"),{code:"TECHNICAL_REJECT"});}}
+  if(!measured){const bins=resolveHyperframesBinaries(),probe=(context.services?.spawnAudio||spawnSync)(bins.ffprobePath,["-v","error","-show_entries","format=duration:stream=sample_rate,channels,codec_type","-of","json",source],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(spawnStartFailed(probe))throw Object.assign(new Error(`P09 ffprobe could not start: ${String(probe.error.message||probe.error.code).slice(0,200)}`),{code:"TECHNICAL_REJECT"});if(probe?.error||probe?.status!==0)throw unitError(`P09 candidate audio probe failed for ${candidate.candidateId}`,"TECHNICAL_REJECT");try{const document=JSON.parse(probe.stdout||"{}"),stream=(document.streams||[]).find(row=>row.codec_type==="audio")||document.streams?.[0];measured={durationMs:Math.round(Number(document.format?.duration)*1000),sampleRateHz:Number(stream?.sample_rate),channels:Number(stream?.channels)};}catch{throw unitError(`P09 candidate audio probe returned malformed output for ${candidate.candidateId}`,"TECHNICAL_REJECT");}}
   const durationMs=Number(measured?.durationMs),sampleRateHz=Number(measured?.sampleRateHz),channels=Number(measured?.channels);
-  if(!Number.isFinite(durationMs)||durationMs<1||!Number.isInteger(sampleRateHz)||sampleRateHz<1||!Number.isInteger(channels)||channels<1)throw Object.assign(new Error("P09 audition lacks measured audio duration, sample rate, or channels"),{code:"TECHNICAL_REJECT"});
+  if(!Number.isFinite(durationMs)||durationMs<1||!Number.isInteger(sampleRateHz)||sampleRateHz<1||!Number.isInteger(channels)||channels<1)throw unitError(`P09 audition lacks measured audio duration, sample rate, or channels for ${candidate.candidateId}`,"TECHNICAL_REJECT");
   const startMs=Math.max(0,Math.min(Math.round(durationMs*0.25),Math.max(0,durationMs-5000))),endMs=Math.min(durationMs,startMs+Math.min(15000,durationMs-startMs));
-  if(endMs<=startMs)throw Object.assign(new Error("P09 candidate has no bounded audible window"),{code:"TECHNICAL_REJECT"});
+  if(endMs<=startMs)throw unitError(`P09 candidate ${candidate.candidateId} has no bounded audible window`,"TECHNICAL_REJECT");
   const windowPath=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash,startMs,endMs}).slice(0,32)}.wav`);fs.mkdirSync(path.dirname(windowPath),{recursive:true});
-  const windowFile=typeof context.services?.extractAudioWindow==="function"?await context.services.extractAudioWindow({source,sourceHash:candidate.contentHash,startMs,endMs,outputPath:windowPath}):(()=>{const bin=resolveHyperframesBinaries(),res=(context.services?.spawnAudio||spawnSync)(bin.ffmpegPath,["-hide_banner","-nostats","-ss",secAudio(startMs),"-i",source,"-t",secAudio(endMs-startMs),"-vn","-ac","2","-ar","48000","-c:a","pcm_s16le","-y",windowPath],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:60000});if(res?.error||res?.status!==0||!fs.existsSync(windowPath))throw Object.assign(new Error("P09 transient audio audition window could not be extracted"),{code:"AUTH_UNAVAILABLE"});return windowPath;})();
+  const windowFile=typeof context.services?.extractAudioWindow==="function"?await context.services.extractAudioWindow({source,sourceHash:candidate.contentHash,startMs,endMs,outputPath:windowPath}):(()=>{const bin=resolveHyperframesBinaries(),res=(context.services?.spawnAudio||spawnSync)(bin.ffmpegPath,["-hide_banner","-nostats","-ss",secAudio(startMs),"-i",source,"-t",secAudio(endMs-startMs),"-vn","-ac","2","-ar","48000","-c:a","pcm_s16le","-y",windowPath],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:60000});if(spawnStartFailed(res))throw Object.assign(new Error(`P09 ffmpeg could not start: ${String(res.error.message||res.error.code).slice(0,200)}`),{code:"AUTH_UNAVAILABLE"});if(res?.error||res?.status!==0||!fs.existsSync(windowPath))throw unitError(`P09 transient audio audition window could not be extracted for ${candidate.candidateId}`,"TECHNICAL_REJECT");return windowPath;})();
   const actualWindow=typeof windowFile==="string"?windowFile:windowFile?.path;if(!actualWindow||!fs.existsSync(actualWindow))throw Object.assign(new Error("P09 audition transport has no actual transient audio window"),{code:"AUTH_UNAVAILABLE"});
   const windowHash=fileHash(actualWindow),transportFn=transport||context.services?.audioAuditionTransport;
   if(typeof transportFn!=="function")throw Object.assign(new Error("P09 audio-capable audition transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
   const requirementId=requirement?.opportunityId||requirement?.requirementId||null;
   const rightsReceiptHash=asset.rightsReceiptHash;
   if(!HASH.test(rightsReceiptHash||""))throw Object.assign(new Error("P09 audition is missing the checked rights receipt hash"),{code:"RIGHTS_BLOCK"});
-  const criteriaHash=crypto.createHash("sha256").update(canonicalJson({requirement,audioPolicy})).digest("hex");
-  const request={episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,kind:candidate.mediaType,requirementId,audioPath:source,audioHash:candidate.contentHash,windowPath:actualWindow,windowHash,window:{startMs,endMs},measurement:{durationMs,sampleRateHz,channels},requirement,audioPolicy,criteriaHash,rightsReceiptHash,mediaKind:"audio",mayAccept:false};
-  const observation=await transportFn(request);
+  // W583: Hash.update(canonicalJson(object)) threw ERR_INVALID_ARG_TYPE on every audition; sha() hashes the canonical JSON text.
+  // The Gemini adapter's inside() guard accepts only a project-relative windowPath (an absolute one threw for every candidate).
+  const criteriaHash=sha({requirement,audioPolicy});
+  const request={episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,kind:candidate.mediaType,requirementId,audioPath:source,audioHash:candidate.contentHash,windowPath:path.relative(context.root,actualWindow).replaceAll("\\","/"),windowHash,window:{startMs,endMs},measurement:{durationMs,sampleRateHz,channels},requirement,audioPolicy,criteriaHash,rightsReceiptHash,mediaKind:"audio",mayAccept:false};
+  // W583: the Gemini adapter hands back {status:"UNKNOWN"} for one unusable answer; it closes this candidate only.
+  const unusable=(row,role)=>{if(row?.status==="UNKNOWN")throw unitError(`P09 ${role} answer unusable for ${candidate.candidateId}: ${row.code||"UNKNOWN"} ${String(row.reason||"").slice(0,300)}`,row.code||"PROVIDER_SHAPE_ERROR");};
+  const observation=await transportFn(request);unusable(observation,"observer");
+  // W583: the provider schema allows a 1-char summary but PAudioAuditionV2 needs its own minimum; a short answer is this candidate's shape error.
+  const summaryMin=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioAuditionV2.schema.json"),"utf8")).properties.observation.properties.summary.minLength;if(observation?.response&&String(observation.response.summary||"").length<summaryMin)throw unitError(`P09 observer summary for ${candidate.candidateId} is shorter than ${summaryMin} characters`,"PROVIDER_SHAPE_ERROR");
   if(observation?.response?.mayAccept!==false||!observation?.execution||observation?.execution?.role!=="OBSERVER")throw Object.assign(new Error("P09 observer lacks authenticated non-accepting actual-wire evidence"),{code:"QA_BLOCK"});
   const reviewerFn=reviewer||context.services?.audioAuditionReviewer;
   if(typeof reviewerFn!=="function")throw Object.assign(new Error("P09 independent audio reviewer transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
-  const review=await reviewerFn(request);
+  const review=await reviewerFn(request);unusable(review,"reviewer");
   if(!review?.execution||review.execution.role!=="REVIEWER"||review.response?.mayAccept!==false)throw Object.assign(new Error("P09 independent reviewer lacks authenticated actual-wire evidence"),{code:"QA_BLOCK"});
+  // W583: a reviewer FAIL/UNCERTAIN verdict rejects this candidate only; it is not a stage QA block.
+  if(review.response.verdict!=="PASS")throw unitError(`P09 independent audio reviewer returned ${review.response.verdict} for ${candidate.candidateId}`,"QA_BLOCK");
   const sourceRelative=path.relative(context.root,source).replaceAll("\\","/"),windowRelative=path.relative(context.root,actualWindow).replaceAll("\\","/");
   const auth=validateGeminiPAudioAuthority({root:context.root}),qualification=validateGeminiPAudioQualification({root:context.root,authority:auth});
   if(!auth.ok||!qualification.ok)throw Object.assign(new Error("P09 audio authority or live qualification is stale"),{code:"QA_BLOCK"});
   const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
-  const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
+  const implementationFingerprint=sha(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])));
   const result={schemaVersion:"PAudioAuditionV2",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[windowHash],observation:{provider:observation.execution.provider,model:observation.execution.model,sessionId:observation.execution.sessionId,requestId:observation.execution.requestId,responseId:observation.execution.providerResponseId,observedAt:observation.execution.completedAt,summary:observation.response.summary,scorecard:Object.fromEntries(Object.entries(observation.response.answers).map(([id,row])=>[id,row.answer])),details:Object.fromEntries(Object.entries(observation.response.answers).filter(([,row])=>row.detail).map(([id,row])=>[id,row.detail])),mayAccept:false},reviewer:{provider:review.execution.provider,model:review.execution.model,sessionId:review.execution.sessionId,requestId:review.execution.requestId},auditioned:true,decision:review.response.verdict,executionEvidence:{schemaVersion:"GeminiPAudioAuditionV1",adapterId:"gemini-generate-content-p-audio-v1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,requirementId:String(requirementId),kind:candidate.mediaType,source:{path:sourceRelative,sha256:candidate.contentHash,rightsReceiptHash},window:{path:windowRelative,sha256:windowHash,byteLength:fs.statSync(actualWindow).size,mimeType:"audio/wav",startMs,endMs,sampleRateHz:48000,channels:2,sourceDurationMs:durationMs},criteriaHash,authorityFingerprint:auth.fingerprint,poolFingerprint:auth.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint,observer:observation.execution,reviewer:review.execution}};
   const checked=validatePAudioAudition(result,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId});if(!checked.ok)throw Object.assign(new Error(`P09 audio audition rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
   return result;
@@ -372,9 +386,9 @@ export function audioAuditionCheckpoint({context,candidate,asset,requirement,aud
   const authority=validateGeminiPAudioAuthority({root:context.root}),qualification=validateGeminiPAudioQualification({root:context.root,authority});
   if(!authority.ok||!qualification.ok)throw Object.assign(new Error("P09 audio checkpoint requires current authority and live qualification"),{code:"STALE_CHECKPOINT"});
   const routing=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/llm_routing.json"),"utf8"));
-  const criteriaHash=crypto.createHash("sha256").update(canonicalJson({requirement,audioPolicy})).digest("hex");
+  const criteriaHash=sha({requirement,audioPolicy});
   const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
-  const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
+  const implementationFingerprint=sha(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])));
   const inputHash=pHash({episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null,criteriaHash,route:canonicalJson({observer:routing.tasks["gemini-p-audio-observer"],reviewer:routing.tasks["gemini-p-audio-reviewer"]}),authorityFingerprint:authority.fingerprint,poolFingerprint:authority.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint});
   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash}).slice(0,32)}.json`);
   if(!fs.existsSync(file))return {file,inputHash,audition:null,reused:false};
@@ -386,6 +400,16 @@ export function audioAuditionCheckpoint({context,candidate,asset,requirement,aud
 }
 export function persistAudioAuditionCheckpoint(checkpoint,audition){
   fs.mkdirSync(path.dirname(checkpoint.file),{recursive:true});const row={schemaVersion:1,inputHash:checkpoint.inputHash,audition,payloadHash:pHash(audition)},temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(row,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,checkpoint.file,{removeSourceOnFailure:true});
+}
+/** W583: audition each candidate on its own; a candidate-scoped failure drops that candidate, an engine defect still throws. */
+export async function auditionPAudioCandidates({context,entries=[],audioPolicy=null,audition=auditionPAudioCandidate}={}){
+  const auditions=[],dropped=[];
+  for(const {candidate,asset,requirement} of entries){
+    const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement,audioPolicy});let row=checkpoint.audition;
+    if(!row){try{row=await audition({context,candidate,asset,requirement,audioPolicy,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});}catch(error){if(!isProviderMaterializationError(error))throw error;dropped.push({candidateId:candidate.candidateId,status:"UNKNOWN",code:error.code,reason:String(error.message||error.code).slice(0,500)});continue;}persistAudioAuditionCheckpoint(checkpoint,row);}
+    auditions.push(row);
+  }
+  return {auditions,dropped};
 }
 export async function produceP09(context){
   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
@@ -438,14 +462,16 @@ export async function produceP09(context){
   const silencePolicies=requirements.flatMap(row=>approvedSilenceRows({audioPolicy:audioPolicy.document,kind:row.kind,requirementId:row.requirementId}));
   const uniqueCandidates=[...new Map(checkedPairs.map(row=>[row.candidate.candidateId,row.candidate])).values()];
   const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs,audioPolicy:audioPolicy.document});
-  const options=discovered.options;
-  for(const candidate of uniqueCandidates.filter(row=>options.some(option=>option.candidateId===row.candidateId))){
+  const entries=[];
+  for(const candidate of uniqueCandidates.filter(row=>discovered.options.some(option=>option.candidateId===row.candidateId))){
     const pair=checkedPairs.find(row=>row.candidate.candidateId===candidate.candidateId),asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(candidatePair=>candidatePair.candidate.candidateId===candidate.candidateId&&candidatePair.requirement.opportunityId===row.opportunityId))||pair?.requirement;
     if(!asset||!requirement)throw Object.assign(new Error(`P09 audio audition binding is incomplete for ${candidate.candidateId}`),{code:"STALE_CHECKPOINT"});
-    const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement,audioPolicy});let audition=checkpoint.audition;
-    if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,audioPolicy,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
-    auditions.push(audition);
+    entries.push({candidate,asset,requirement});
   }
+  const audited=await auditionPAudioCandidates({context,entries,audioPolicy});auditions.push(...audited.auditions);
+  // W583: an option whose candidate could not be auditioned is dropped; a requirement left with none takes the existing empty path.
+  const options=discovered.options.filter(option=>auditions.some(row=>row.candidateId===option.candidateId));
+  if(sourcedPairs.skipped?.length||audited.dropped.length)console.log(`P09_UNIT_SKIPS materialization=${sourcedPairs.skipped?.length||0} audition=${audited.dropped.length} ${JSON.stringify([...(sourcedPairs.skipped||[]),...audited.dropped].map(row=>({candidateId:row.candidateId,code:row.code,reason:String(row.reason||"").slice(0,160)})))}`);
   const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions,audioPolicyHash:`sha256:${audioPolicy.sha256}`});
   const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements,auditions,root:context.root});
   if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});

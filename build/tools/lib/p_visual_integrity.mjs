@@ -48,16 +48,23 @@ export function auditPVisualSequence({renderGraph,allocation,assetManifest,candi
   return {ok:findings.length===0,findings,visualCount:rows.length};
 }
 
-export async function fingerprintSelectedAssets({root,assetManifest,ffmpegPath=resolveLookFfmpegPath(root)}={}){
-  const result=new Map();const base=path.resolve(root);const cache=path.join(base,"build/runtime/visual_fingerprints");
-  for(const asset of assetManifest?.assets||[]){if(!["image","video"].includes(visualKind(asset)))continue;if(!HASH.test(asset.sourceHash||""))throw typed("MISSING_FIELD","visual source hash is missing");if(result.has(asset.sourceHash))continue;
+// W583: one asset whose frame grab or decode fails loses only its fingerprint (auditPVisualSequence already skips a pair
+// with a missing fingerprint); ffmpeg that cannot start, programming errors, or most visuals failing at once stay fatal.
+export const unitMediaError=error=>error?.engineDefect!==true&&(error?.code==="COVERAGE_BLOCK"||error?.constructor===Error&&!error?.code);
+export async function fingerprintSelectedAssets({root,assetManifest,ffmpegPath=resolveLookFfmpegPath(root),spawn=spawnSync}={}){
+  const result=new Map();const base=path.resolve(root);const cache=path.join(base,"build/runtime/visual_fingerprints");const skipped=[];let considered=0;
+  for(const asset of assetManifest?.assets||[]){if(!["image","video"].includes(visualKind(asset)))continue;if(!HASH.test(asset.sourceHash||""))throw typed("MISSING_FIELD","visual source hash is missing");if(result.has(asset.sourceHash)||skipped.some(row=>row.sourceHash===asset.sourceHash))continue;considered++;
     const target=path.join(cache,`${asset.sourceHash}.json`);let value=null;
     if(fs.existsSync(target)){try{const row=JSON.parse(fs.readFileSync(target,"utf8"));if(row.sourceHash===asset.sourceHash&&row.fingerprint?.algorithm==="dct-phash64+spatial-color-embedding-v1")value=row.fingerprint;}catch{}}
     if(!value){const file=safeFile(base,asset.path);if(!fs.existsSync(file))throw typed("MISSING_FIELD",`materialized visual asset is missing: ${asset.assetId}`);
-      if(visualKind(asset)==="image")value=await fingerprintVisualFile(file);else{let frame=spawnSync(ffmpegPath,["-v","error","-ss","1","-i",file,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],{encoding:null,maxBuffer:16*1024*1024,windowsHide:true,shell:false});if(frame.status!==0||!frame.stdout?.length)frame=spawnSync(ffmpegPath,["-v","error","-i",file,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],{encoding:null,maxBuffer:16*1024*1024,windowsHide:true,shell:false});if(frame.status!==0||!frame.stdout?.length)throw typed("COVERAGE_BLOCK",`video fingerprint failed for ${asset.assetId}: ${frame.error?.code||frame.status}`);value=await fingerprintVisualBuffer(frame.stdout);}
+      try{if(visualKind(asset)==="image")value=await fingerprintVisualFile(file);else{const grab=args=>{const frame=spawn(ffmpegPath,args,{encoding:null,maxBuffer:16*1024*1024,windowsHide:true,shell:false});if(frame?.error&&frame.error.code!=="ETIMEDOUT")throw Object.assign(typed("CAPABILITY_BLOCK",`P10 fingerprint ffmpeg failed to start: ${frame.error.code||frame.error.message}`),{engineDefect:true});return frame;};
+        let frame=grab(["-v","error","-ss","1","-i",file,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"]);if(frame?.status!==0||!frame.stdout?.length)frame=grab(["-v","error","-i",file,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"]);if(frame?.status!==0||!frame.stdout?.length)throw typed("COVERAGE_BLOCK",`video fingerprint failed for ${asset.assetId}: ${frame?.error?.code||frame?.status}`);value=await fingerprintVisualBuffer(frame.stdout);}}
+      catch(error){if(!unitMediaError(error))throw error;const reason=String(error.message||error).replace(/[\r\n]+/g," ").slice(0,200);skipped.push({assetId:asset.assetId,sourceHash:asset.sourceHash,reason});console.warn(`P10 W583 fingerprint skipped for ${asset.assetId}: ${reason}`);continue;}
       fs.mkdirSync(cache,{recursive:true});const temp=`${target}.${process.pid}.tmp`;fs.writeFileSync(temp,JSON.stringify({sourceHash:asset.sourceHash,fingerprint:value})+"\n");fs.renameSync(temp,target);
     }result.set(asset.sourceHash,value);
-  }return result;
+  }
+  if(skipped.length>=3&&skipped.length*2>considered)throw Object.assign(typed("COVERAGE_BLOCK",`P10 fingerprints failed for ${skipped.length} of ${considered} visuals; engine defect suspected (${skipped[0].reason})`),{engineDefect:true});
+  return Object.defineProperty(result,"skipped",{value:skipped,enumerable:false});
 }
 
 export async function bindPVisualIntegrity({renderGraph,assetManifest,allocation=null,opportunities=[],profile={},fingerprints=new Map(),framingPolicy,root=null}={}){
@@ -81,7 +88,8 @@ export async function bindPVisualIntegrity({renderGraph,assetManifest,allocation
     const textBearing=plan?.visualRole==="evidence"||framingPolicy.textBearingKinds?.includes(String(framingKind).toLowerCase())||false;
     const framing=resolveFraming({width:geometry.width,height:geometry.height,mediaKind:framingKind,textBearing,policy:framingPolicy,hasRegion:Boolean(node.treatmentParameters?.region)});if(!framing.framing)throw typed("COVERAGE_BLOCK",`framing unresolved for ${node.assetId}`);
     const evidence=/document|map|newspaper|screenshot|chart|evidence|reconstruction|blueprint/i.test([mediaKind,node.treatmentId,plan?.visualRole].join(" "))||asset.evidenceBearing===true;
-    if(!measuredColor.has(asset.sourceHash))measuredColor.set(asset.sourceHash,kind==="image"?(root?sharp(safeFile(root,asset.path)).metadata().then(meta=>String(meta.space||"").toLowerCase()):Promise.resolve("srgb")):Promise.resolve(kind==="video"&&root?probeGeometry(safeFile(root,asset.path)).colorSpace:null));
+    // W583: an undecodable still keeps an unmeasured colour space here; P10 media enhancement then flags it for P08 replacement.
+    if(!measuredColor.has(asset.sourceHash))measuredColor.set(asset.sourceHash,kind==="image"?(root?sharp(safeFile(root,asset.path)).metadata().then(meta=>String(meta.space||"").toLowerCase(),error=>{if(!unitMediaError(error))throw error;return null;}):Promise.resolve("srgb")):Promise.resolve(kind==="video"&&root?probeGeometry(safeFile(root,asset.path)).colorSpace:null));
     const colorSpace=await measuredColor.get(asset.sourceHash);
     const colorSafe=kind==="image"||kind==="video"&&colorSpace==="bt709";
     const grade={look,palette,source:requested?"channel-profile":"measured-episode-reference",referenceHash,applied:!evidence&&colorSafe,reason:evidence?"evidentiary source remains truthful":!colorSafe?"source colour space is not measured as sRGB or BT.709":null,inputColorSpace:colorSpace};

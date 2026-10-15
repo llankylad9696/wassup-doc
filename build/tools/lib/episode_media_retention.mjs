@@ -12,6 +12,23 @@ const MEDIA_EXTENSIONS = new Set([
   ".pdf", ".png", ".stl", ".svg", ".tif", ".tiff", ".usdz", ".wav", ".webm", ".webp",
 ]);
 const rel = value => String(value).replaceAll("\\", "/");
+// W583: a Windows lock (player, AV, indexer) on one purge target is retried with short backoff (5 tries, ~4.5 s); a lock
+// that outlasts it leaves that file for a resumed purge while siblings are still removed, then the purge fails as a
+// retryable TRANSPORT_FAILURE instead of a raw EBUSY/EPERM (unknown code -> SCHEMA_MISMATCH BLOCKED non-retryable).
+const LOCKED = new Set(["EBUSY", "EPERM", "EACCES"]);
+export const PURGE_LOCK_RETRY = Object.freeze({attempts: 5, baseDelayMs: 300});
+function removeLocked(file, {directory = false, attempts = PURGE_LOCK_RETRY.attempts, baseDelayMs = PURGE_LOCK_RETRY.baseDelayMs} = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try { if (directory) fs.rmdirSync(file); else fs.rmSync(file, {force: false}); return true; }
+    catch (error) {
+      if (error?.code === "ENOENT") return true;
+      if (!LOCKED.has(error?.code)) throw error;
+      if (attempt >= attempts) return false;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, baseDelayMs * 2 ** (attempt - 1));
+    }
+  }
+}
+const lockedFailure = (label, paths, retry) => Object.assign(new Error(`${label} stayed locked after ${retry.attempts} tries: ${paths.join(", ")}`), {code: "TRANSPORT_FAILURE", retryable: true, lockedPaths: paths});
 
 function readJson(root, relative) {
   try { return readStreamJson(path.join(root, relative)); }
@@ -284,7 +301,7 @@ export function validateEpisodeMediaPurgeReceipt({root = process.cwd(), episode,
   return inspectPurgeReceipt({root, episode, completion, receipt, deliveryCompleteSha256});
 }
 
-export function purgeTransientEpisodeMedia({root = process.cwd(), episode, completion} = {}) {
+export function purgeTransientEpisodeMedia({root = process.cwd(), episode, completion, lockRetry = PURGE_LOCK_RETRY} = {}) {
   const ep = String(episode || "").toUpperCase(), completionRelative = "build/delivery_complete.json";
   requireClearAuthorization({root, episode: ep});
   if (!/^EP\d{3}$/.test(ep) || completion?.episode !== ep || completion?.status !== "production-delivery-complete") throw new Error("transient episode media purge requires a current delivery completion");
@@ -319,17 +336,19 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
   }
   receipt = inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
   if (receipt.status === "PURGED") return receipt;
+  const locked = [];
   for (const row of receipt.expectedArtifacts) {
     const file = safeProjectFile(root, row.path, "transient episode media");
     if (!fs.existsSync(file)) continue;
     if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || sha256File(file) !== row.sha256) throw new Error(`S30 transient episode media changed before resumed purge: ${row.path}`);
-    fs.rmSync(file, {force: false});
+    if (!removeLocked(file, lockRetry)) { locked.push(row.path); continue; } // W583
     if (fs.existsSync(file)) throw new Error(`S30 could not purge transient episode media: ${row.path}`);
   }
+  if (locked.length) throw lockedFailure("S30 transient episode media", locked, lockRetry);
   const sampleDirectory = safeProjectFile(root, receipt.sampleDirectory, "final watch-through transient folder");
   if (fs.existsSync(sampleDirectory)) {
     if (!fs.lstatSync(sampleDirectory).isDirectory() || fs.lstatSync(sampleDirectory).isSymbolicLink() || fs.readdirSync(sampleDirectory).length) throw new Error("S30 sampled-frame directory changed during purge");
-    fs.rmdirSync(sampleDirectory);
+    if (!removeLocked(sampleDirectory, {...lockRetry, directory: true})) throw lockedFailure("S30 sampled-frame directory", [receipt.sampleDirectory], lockRetry);
   }
   receipt = {...receipt, status: "PURGED", purgedAt: new Date().toISOString()};
   delete receipt.expectedArtifacts; delete receipt.purgedFrameHashes;
@@ -338,7 +357,7 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
 }
 
 /** Resume-safe P13 purge for explicit run-owned media paths under M or chapter work. */
-export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null} = {}) {
+export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null, lockRetry = PURGE_LOCK_RETRY} = {}) {
   const ep=assertEpisode(episode);
   if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Array.isArray(paths)||!paths.length)throw new TypeError("P13 purge requires a runId and explicit non-empty media path list");
   const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,runPrefix=`build/runtime/pipeline/${ep}/runs/${runId}/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
@@ -362,16 +381,18 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
   let receipt=prior;
   if(receipt){if(receipt.schemaVersion!==1||receipt.episode!==ep||receipt.runId!==runId||!same(receipt.artifacts||[],rows))throw Object.assign(new Error("P13 purge checkpoint is stale for the current run and path set"),{code:"STALE_CHECKPOINT"});}
   else {receipt={schemaVersion:1,episode:ep,runId,status:"PURGING",artifacts:rows,intentRecordedAt:new Date().toISOString(),purgedPaths:[]};atomicJson(base,receiptPath,receipt);}
-  let deleted=0;const purged=new Set(receipt.purgedPaths||[]);
+  let deleted=0;const purged=new Set(receipt.purgedPaths||[]),locked=[];
   for(const row of receipt.artifacts){
     const file=safeProjectFile(base,row.path,"P13 transient media");
     if(fs.existsSync(file)){
       if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||sha256File(file)!==row.sha256)throw Object.assign(new Error(`P13 transient media changed after purge intent: ${row.path}`),{code:"STALE_CHECKPOINT"});
-      fs.rmSync(file,{force:false});if(fs.existsSync(file))throw new Error(`P13 could not purge transient media: ${row.path}`);
+      if(!removeLocked(file,lockRetry)){locked.push(row.path);continue;} // W583: siblings still purge; the receipt resumes this one
+      if(fs.existsSync(file))throw new Error(`P13 could not purge transient media: ${row.path}`);
     }
     purged.add(row.path);receipt={...receipt,purgedPaths:[...purged].sort(),updatedAt:new Date().toISOString()};atomicJson(base,receiptPath,receipt);deleted++;
     if(Number.isInteger(pauseAfterDeletes)&&deleted>=pauseAfterDeletes)throw Object.assign(new Error("P13 purge paused after durable progress"),{code:"PURGE_INTERRUPTED"});
   }
+  if(locked.length)throw lockedFailure("P13 transient media",locked,lockRetry);
   receipt={...receipt,status:"PURGED",purgedAt:new Date().toISOString()};atomicJson(base,receiptPath,receipt);
   return {...receipt,receiptPath,receiptSha256:sha256File(safeProjectFile(base,receiptPath,"P13 purge receipt"))};
 }

@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// W584: the director watch returns within five minutes, and at once on a BLOCKED stage, a STALLED stage, an idle pipeline or
+// a pending Claude bridge request, for any stage P00-P13 (EP001 P05 sat BLOCKED 02:49-08:29 2026-10-15 unseen).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch} from "./director_watch.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "w584-")), channel = path.join(root, "channel"), engine = path.join(root, "engine");
+const episode = "EP938", runId = `run-v1-${"c".repeat(64)}`, pipeline = path.join(channel, "build/runtime/pipeline", episode);
+const write = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); };
+const attempt = (stage, id, result) => { const dir = path.join(pipeline, "runs", runId, "stages", stage, "attempts", id); fs.mkdirSync(dir, {recursive: true}); if (result) write(path.join(dir, "result.json"), result); };
+const snap = (extra = {}) => directorSnapshot({channel, engine, episode, ...extra});
+try {
+  assert.equal(DIRECTOR_WATCH_MAX_SECONDS, 300, "the user's rule is a check at five minutes");
+  assert.equal(snap().verdict, "ALERT", "a missing run pointer alerts");
+  write(path.join(pipeline, "current.json"), {runId});
+  attempt("P04", "p04-a", {status: "COMPLETE"});
+  attempt("P05", "p05-a");
+  assert.equal(snap().verdict, "OK", "a live stage with no problem is OK");
+  write(path.join(channel, "build/runtime/stage_checkins", episode, "P05.jsonl"), `${JSON.stringify({runId: "p05-a", checkin: 2, verdict: "STALLED"})}\n`);
+  assert.match(snap().line, /P05 STALLED/, "a stalled live stage alerts");
+  fs.rmSync(path.join(channel, "build/runtime/stage_checkins"), {recursive: true});
+  write(path.join(channel, "build/runtime/claude_bridge/requests/r1.json"), "{}");
+  assert.equal(snap().verdict, "BRIDGE", "a pending bridge request returns to the director");
+  write(path.join(channel, "build/runtime/claude_bridge/answers/r1.txt"), "answer");
+  assert.equal(snap().verdict, "OK", "an answered request is not pending");
+  write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "BLOCKED", error: {code: "TECHNICAL_REJECT", retryable: false, message: "fixture"}});
+  const blocked = snap();
+  assert.equal(blocked.verdict, "ALERT", "a BLOCKED stage alerts at once");
+  assert.match(blocked.line, /P05 BLOCKED TECHNICAL_REJECT retryable=false/);
+  assert.equal(snap({ack: "p05-a"}).verdict, "OK", "an acknowledged attempt is silent while its fix ships");
+  attempt("P09", "p09-a", {status: "FAILED", error: {code: "SCHEMA_MISMATCH"}});
+  assert.match(snap({ack: "p05-a"}).line, /P09 FAILED/, "any other stage alerts too; the ack covers one attempt only");
+  fs.rmSync(path.join(pipeline, "runs", runId, "stages", "P09"), {recursive: true});
+  assert.match(snap({ack: "p05-a", idleMs: 0, now: Date.now() + 1000}).line, /^pipeline IDLE/, "with the ack, an idle pipeline still alerts");
+  write(path.join(engine, ".tmp/ship_release.active"), "1");
+  assert.equal(snap({ack: "p05-a", idleMs: 0, now: Date.now() + 1000}).verdict, "OK", "a running ship is not idleness");
+  attempt("P13", "p13-a", {status: "COMPLETE"});
+  assert.equal(snap().verdict, "DONE");
+  const lines = [], code = await runDirectorWatch({channel, engine, episode, maxSeconds: 9999, log: line => lines.push(line)});
+  assert.equal(code, DIRECTOR_WATCH_EXIT.DONE);
+  assert.match(lines[0], /^DONE /);
+} finally { fs.rmSync(root, {recursive: true, force: true}); }
+console.log("test_director_watch: PASS");
