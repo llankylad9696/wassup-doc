@@ -4111,3 +4111,17 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   no longer in pair identity).
 - NEXT: integrate W593/W592/W600, fix test_w583 (reads p05_checks for code now in lib/p05_pair.mjs), ONE ship, restart autopilot.
 - QUOTA 14:59: 5-hour 70% (resets 16:20), weekly 10%.
+
+## UPDATE 332 (2026-10-15 ~16:05 SAST) - SHIP 131 starting (integration: W592 p1-4, W593, W594, W596, W600 + fixes)
+- HEAD before ship: integration commits dd03646..8904d4b. Integrated affected run (base 989f7f0) 339/5; all 5 fixed in 4c8b170:
+  W593 lineage needed HEAD (fresh repo) -> HEAD optional; W593 scale test 150 releases took 606 s -> 1/10/30 + real cost assertion
+  (30 releases: full 36.6 s vs warm 1.7 s) + git-heavy; judge test layout; w22c test made a LIVE Claude call through the new
+  direct route -> forced bridge path. Reuse-ledger lock: Windows EPERM on delete-pending lock = contention (4095f44).
+- SHIP: `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship131_runner.out 2>&1` (background). Do NOT move
+  HEAD until it ends. On adoption it restarts the autopilot -> rebind reopens P05 (pair implementation files changed: one-time
+  re-materialization; Haiku judgements cached by sheet+shot) -> P05 on the DIRECT Haiku route (desktop CLI) -> P06+.
+  Watch: P05_DEMAND line + judge receipts transport=direct; if transport=bridge appears, read fallbackReason.
+- FREE ROUTES (user request 15:4x): plan/FREE_ROUTES_EVAL_20261015.md - OmniRoute STORAGE_ENCRYPTION_KEY empty (user must restore),
+  opencode free tier app-only, OpenRouter 50/day; qwen3.8-omni-flash 75/80, 0 false accepts = optional Claude-exhaustion fallback.
+  Awaiting user pick; nothing integrated.
+- LATER: W591 + W601 re-dispatch on Sol (B 16:48, C 17:05); W597 after this ship.
