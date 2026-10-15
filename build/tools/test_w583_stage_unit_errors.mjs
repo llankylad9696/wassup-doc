@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {classifyPFailure,TRANSIENT_FAILURE_CODES} from "./lib/p_stage_runtime.mjs";
 import {ProviderMaterializationError} from "./lib/candidate_batch_integrity.mjs";
+import {reviewFindingObjects} from "./lib/p_editorial_options.mjs";
+import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 
 for (const code of ["ETIMEDOUT", "ECONNRESET", "EBUSY", "EPERM", "TIMEOUT", "PROVIDER_REQUEST_FAILED", "PROVIDER_DEFERRED"]) {
   const value = classifyPFailure({error: Object.assign(new Error(`fixture ${code}`), {code}), attempt: 1});
@@ -26,4 +28,10 @@ const p05 = fs.readFileSync(new URL("./p05_checks.mjs", import.meta.url), "utf8"
 assert.ok(/isProviderMaterializationError\(error\)&&!TRANSIENT_FAILURE_CODES/.test(p05), "P05 closes every provider content error per pair");
 const p06 = fs.readFileSync(new URL("./p06_inventory_gate.mjs", import.meta.url), "utf8");
 assert.ok(p06.includes("if(isPUnitContentError(error)){process.stderr.write(`P06_CANDIDATE_SKIPPED")&&p06.includes("continue;}throw error;}"), "P06 skips one unusable recovered candidate and rethrows anything else");
+// A PASS review with reviewer notes (strings) must still be a valid committed PIndependentReviewV1 findings array.
+const reviewSchema = JSON.parse(fs.readFileSync(new URL("../schemas/PIndependentReviewV1.schema.json", import.meta.url), "utf8"));
+const findingsSchema = reviewSchema.oneOf[0].properties.findings;
+const notes = reviewFindingObjects(["pacing is fine", "beat 12 could use a wider shot"], "P07_BASE", "PASS");
+assert.deepEqual(validateJsonSchema(notes, findingsSchema), [], "string notes become schema-valid finding objects");
+assert.equal(notes[1].evidenceRefs[0], "beat 12 could use a wider shot", "the note text is kept");
 console.log("test_w583_stage_unit_errors: PASS");
