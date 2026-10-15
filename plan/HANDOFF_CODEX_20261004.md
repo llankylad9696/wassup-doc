@@ -3933,3 +3933,16 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - OPEN: P04 replays ~9 min per rebind (non-reusable); W579 redo (test_engine_release_train ~29 min untraceable);
   autopilot stdout log 189 MB (rotate); P10 pre-enhancement helpers (fair-use caps, excerpts) not audited for per-unit errors.
 - QUOTA 09:12: 5-hour ~10%, weekly ~17%.
+
+## UPDATE 324 (2026-10-15 10:22 SAST) - ship 129 adopted (W583-W586 live); P05 rerunning on fixed code; quota 78%
+- Ship 129b adopted 10:17 (engine e7d42a8 -> release b9414b3...); autopilot pid 24244 restarted, replaying P01-P04 then P05.
+- P05 on ship 128 code BLOCKED 10:03 on a raw PROVIDER_REQUEST_FAILED (fetch failed) in one pair (attempt 42b61ed0);
+  W583 (now live) turns that into a per-pair transport deferral. The director watch alerted within 1 minute.
+- Also shipped: W585 (stale qualification checkpoint), W586 (ship preflight tolerates files vanishing mid-walk).
+  Gemini P09 audio route re-qualified live 09:11 (42bbceb). Watch improvement 83cd441: live stage from stage_timing
+  "started" events. Worktrees for W583 agents retired.
+- DIRECTOR LOOP (unchanged): `node plan/tools/director_watch.mjs --channel "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works" --engine "C:/Users/munya/Desktop/TQP hyper/Wassup Doc" --max-seconds 300 --ack 42b61ed0-36ed-448f-b84f-68a2dc708b5d`
+  in background, re-armed on every exit. Scheduled task ep001-pipeline-backstop (:07/:27/:47) pushes a phone alert
+  when the pipeline is stuck >=15 min.
+- NEXT: P05 -> P06 -> P07-P09 (Opus via bridge-author agents; quota heavy) -> P10-P13.
+- QUOTA 10:21: 5-hour 78% (resets 13:20 SAST), weekly 26%. Stop at 98%.
