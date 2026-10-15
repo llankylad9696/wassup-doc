@@ -38,6 +38,7 @@ export function validateReuseLedgerRow(row) {
   return {step, unitId, identitySha256: row.identitySha256, outcome: row.outcome, missReason, componentDigests};
 }
 
+const LOCK_CONTENTION = new Set(["EEXIST", "EPERM", "EACCES", "EBUSY"]);
 function lock(file, operation) {
   const lockPath = `${file}.lock`, deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
@@ -46,13 +47,15 @@ function lock(file, operation) {
       try { fs.writeFileSync(fd, `${process.pid}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       try { return operation(); } finally { fs.rmSync(lockPath, {force: true}); }
     } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      // Windows reports a lock file that another process is deleting as EPERM/EACCES/EBUSY, not EEXIST: that is contention
+      // (2026-10-15: three parallel test:affected runs crashed on EPERM opening reuse_ledger.jsonl.lock).
+      if (!LOCK_CONTENTION.has(error.code)) throw error;
       try {
         const pid = Number(fs.readFileSync(lockPath, "utf8").trim()), stat = fs.statSync(lockPath);
         let alive = false;
         if (Number.isSafeInteger(pid) && pid > 0) { try { process.kill(pid, 0); alive = true; } catch (probe) { alive = probe.code === "EPERM"; } }
         if (!alive && Date.now() - stat.mtimeMs > 30000) fs.rmSync(lockPath, {force: true});
-      } catch (probe) { if (probe.code !== "ENOENT") throw probe; }
+      } catch (probe) { if (probe.code !== "ENOENT" && !LOCK_CONTENTION.has(probe.code)) throw probe; }
       sleep(10);
     }
   }
