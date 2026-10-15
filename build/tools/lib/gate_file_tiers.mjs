@@ -1042,6 +1042,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w583_p07_p08_unit_errors.mjs",
   "build/tools/test_w583_p09_unit_errors.mjs",
   "build/tools/test_w583_p10_p13_unit_errors.mjs",
+  "build/tools/test_w586_preflight_vanish.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
   "build/tools/test_p04_budget_carry.mjs",

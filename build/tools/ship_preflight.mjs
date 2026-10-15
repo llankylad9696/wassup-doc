@@ -13,7 +13,10 @@ const ADOPT_READ_JSON = /^(?:build\/[^/]+\.json|build\/runtime\/[^/]+\.json|prod
 function channelJsonFiles(root) {
   const files = [];
   const visit = directory => {
-    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    // W586: the autopilot keeps rewriting run state while preflight walks it (ship 129 2026-10-15 failed on an
+    // alignment_binding.json that an engine rebind archived mid-walk). A path that vanishes during the walk is skipped.
+    let entries; try { entries = fs.readdirSync(directory, {withFileTypes: true}); } catch (error) { if (error?.code === "ENOENT") return; throw error; }
+    for (const entry of entries) {
       if (entry.isSymbolicLink() || entry.name === ".git" || entry.name === "node_modules") continue;
       // Sealed invocation-ledger segments are hash-chained archives; sync, adopt and the supervisor never load them.
       if (entry.isDirectory() && entry.name === "tool_invocation_log.segments") continue;
@@ -34,7 +37,8 @@ export function verifyChannelJsonWalk(channel, cacheFile, maxJsonBytes = SHIP_PR
   const identity = crypto.createHash("sha256");
   for (const file of jsonFiles) {
     const relative = path.relative(channel, file).replaceAll("\\", "/");
-    const {size, mtimeMs} = fs.statSync(file);
+    let stat; try { stat = fs.statSync(file); } catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+    const {size, mtimeMs} = stat;
     identity.update(`${relative}\0${size}\0${mtimeMs}\n`);
     if (size >= maxJsonBytes) throw new Error(`channel JSON exceeds safe size limit (${size} bytes; limit ${maxJsonBytes}): ${relative}`);
     // Parse only the state sync/adopt/the supervisor load; episode media under build/runtime/episode-media
@@ -43,7 +47,7 @@ export function verifyChannelJsonWalk(channel, cacheFile, maxJsonBytes = SHIP_PR
     verified[relative] = {size, mtimeMs};
     if (cached[relative]?.size === size && cached[relative]?.mtimeMs === mtimeMs) { reused++; continue; }
     try { JSON.parse(fs.readFileSync(file, "utf8")); parsed++; }
-    catch (error) { throw new Error(`channel JSON is unreadable: ${relative}: ${error.message}`); }
+    catch (error) { if (error?.code === "ENOENT") { delete verified[relative]; continue; } throw new Error(`channel JSON is unreadable: ${relative}: ${error.message}`); }
   }
 
   return {jsonFilesChecked: jsonFiles.length, parsed, reused, identitySha256: identity.digest("hex"), commit() {
