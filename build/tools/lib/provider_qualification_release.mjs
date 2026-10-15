@@ -146,7 +146,7 @@ function readAnchor(root,target){
   if(!exactKeys(anchor,["schemaVersion","target","sequence","entryDigest","acceptedIdentityDigest","ledgerByteLength","ledgerSha256"])||anchor.schemaVersion!==1||!sameChannelTarget(anchor.target,target)||!Number.isSafeInteger(anchor.sequence)||anchor.sequence<0||!hash(anchor.entryDigest)||!hash(anchor.acceptedIdentityDigest)||!Number.isSafeInteger(anchor.ledgerByteLength)||anchor.ledgerByteLength<=0||!hash(anchor.ledgerSha256))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor schema is invalid");
   return {anchor,oid};
 }
-function validateLineageRow(root,target,row,sequence,previous,{cache="use"}={}){
+function validateLineageRow(root,target,row,sequence,previous,{cache="use",verifyRelease=true}={}){
   if(row?.kind==="MigrationRootV1"){
     const manifestFields=["kind","schemaVersion","target","releaseTag","sourceCommit","engineTreeHash","projectionDigest","registryIdentityDigest","generation","qualifiedProviders","observedLegacyEvidence","refName","ledgerPath"],manifest=row.manifest;
     const legacyValid=Array.isArray(manifest?.observedLegacyEvidence)&&manifest.observedLegacyEvidence.every(item=>exactKeys(item,["path","sha256","bytes"])&&item.path==="build/runtime/engine_release_adoption.json"&&hash(item.sha256)&&Number.isSafeInteger(item.bytes)&&item.bytes>=0);
@@ -158,8 +158,60 @@ function validateLineageRow(root,target,row,sequence,previous,{cache="use"}={}){
   validateAcceptedIdentity(row.acceptedIdentity);if(!canonicalQualificationBytes(row.acceptedIdentity.target).equals(canonicalQualificationBytes(row.target))||row.acceptedIdentity.generation!==row.generation||acceptedQualificationIdentityDigest(row.acceptedIdentity)!==row.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage identity digest is invalid");
   const parent=row.acceptedIdentity.predecessor;if(sequence===0){if(row.generation!==0||parent.generation!==null)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage genesis row is invalid");}else if(previous?.kind==="MigrationRootV1") {if(sequence!==1||row.generation!==1||parent.generation!==0||parent.digest!==previous.manifestDigest||parent.adoptionDigest!==previous.manifestDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification successor does not extend migration root");}else if(parent.generation!==sequence-1||parent.generation+1!==row.generation||parent.digest!==previous.acceptedIdentity.projectionDigest||parent.adoptionDigest!==previous.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage generation or predecessor skips history");
   const {entryDigest,...body}=row;if(qualificationDomainDigest(ENTRY_DOMAIN,body)!==entryDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage entry digest is invalid");
-  const verified=validateReleaseEvidence(root,row.target,row.releaseEvidence,{cache}),release=verified.release,releaseIdentity=acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release});
-  if(!canonicalQualificationBytes(releaseIdentity).equals(canonicalQualificationBytes(row.acceptedIdentity))||release.releaseIdentityHash!==row.releaseEvidence.releaseIdentityHash||release.sourceCommit!==row.acceptedIdentity.sourceCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage does not match its authenticated tagged release");return row;
+  if(verifyRelease){
+    const verified=validateReleaseEvidence(root,row.target,row.releaseEvidence,{cache}),release=verified.release,releaseIdentity=acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release});
+    if(!canonicalQualificationBytes(releaseIdentity).equals(canonicalQualificationBytes(row.acceptedIdentity))||release.releaseIdentityHash!==row.releaseEvidence.releaseIdentityHash||release.sourceCommit!==row.acceptedIdentity.sourceCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage does not match its authenticated tagged release");
+  }
+  return row;
+}
+const VERIFIED_PREFIX_VERSION=1;
+function verifiedPrefixFile(root,target){return path.join(root,"build/runtime/qualification_lineage_verified",`${target.slug}-${target.episodeId}.json`);}
+function safeVerifiedPrefixDirectory(root,{create=false}={}){
+  let current=path.resolve(root);
+  for(const part of ["build","runtime","qualification_lineage_verified"]){
+    current=path.join(current,part);
+    if(create&&!fs.existsSync(current))fs.mkdirSync(current);
+    const stat=fs.lstatSync(current);
+    if(!stat.isDirectory()||stat.isSymbolicLink())throw new Error("qualification verified-prefix directory is unsafe");
+  }
+  return current;
+}
+function releaseTagRefs(root){
+  const refs=new Map();
+  for(const line of git(root,["for-each-ref","--format=%(refname) %(objectname)","refs/tags/engine-release-"]).trim().split(/\r?\n/).filter(Boolean)){
+    const match=line.match(/^(refs\/tags\/engine-release-[a-f0-9]{64}-[a-f0-9]{64}) ([a-f0-9]{40}|[a-f0-9]{64})$/);
+    if(match)refs.set(match[1],match[2]);
+  }
+  return refs;
+}
+function prefixRefsDigest(rows,sequence,refs){
+  return exactDigest(rows.slice(0,sequence+1).filter(row=>row.releaseEvidence).map(row=>`${row.releaseEvidence.tag}\0${refs.get(`refs/tags/${row.releaseEvidence.tag}`)||"missing"}\n`).join(""));
+}
+function readVerifiedPrefix(root,target,prefix,rows,lines,refs,head,verifierDigest){
+  try{
+    safeVerifiedPrefixDirectory(root);
+    const file=verifiedPrefixFile(root,target),stat=fs.lstatSync(file);
+    if(!stat.isFile()||stat.isSymbolicLink()||stat.size>4096)return null;
+    const record=JSON.parse(fs.readFileSync(file,"utf8"));
+    if(!exactKeys(record,["version","verifierDigest","ledgerByteLength","ledgerSha256","sequence","entryDigest","releaseRefsSha256","verifiedHead"])||
+      record.version!==VERIFIED_PREFIX_VERSION||record.verifierDigest!==verifierDigest||!Number.isSafeInteger(record.ledgerByteLength)||record.ledgerByteLength<=0||
+      record.ledgerByteLength>prefix.length||!Number.isSafeInteger(record.sequence)||record.sequence<0||record.sequence>=rows.length||
+      !hash(record.ledgerSha256)||!hash(record.entryDigest)||!hash(record.releaseRefsSha256)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(record.verifiedHead)||
+      exactDigest(prefix.subarray(0,record.ledgerByteLength))!==record.ledgerSha256||rows[record.sequence].entryDigest!==record.entryDigest||
+      prefixRefsDigest(rows,record.sequence,refs)!==record.releaseRefsSha256||
+      gitAllow(root,["merge-base","--is-ancestor",record.verifiedHead,head])===null)return null;
+    const rowEnd=Buffer.byteLength(`${lines.slice(0,record.sequence+1).join("\n")}\n`);
+    return rowEnd===record.ledgerByteLength?record:null;
+  }catch{return null;}
+}
+function writeVerifiedPrefix(root,target,record){
+  let temporary;
+  try{
+    const dir=safeVerifiedPrefixDirectory(root,{create:true}),file=verifiedPrefixFile(root,target);
+    temporary=`${file}.${process.pid}.${crypto.randomBytes(8).toString("hex")}.tmp`;
+    fs.writeFileSync(temporary,`${JSON.stringify(record)}\n`,{flag:"wx",mode:0o600});fs.renameSync(temporary,file);
+  }catch{/* Disposable cache failure must not affect verified lineage. */}
+  finally{if(temporary)try{fs.unlinkSync(temporary);}catch{}}
 }
 export function readQualificationLineage({root,target,allowPending=false,cache="use"}={}){
   const location=resolveQualificationLineageLocation({root,target});
@@ -175,8 +227,16 @@ export function readQualificationLineage({root,target,allowPending=false,cache="
   const prefix=bytes.subarray(0,anchor.ledgerByteLength);if(exactDigest(prefix)!==anchor.ledgerSha256)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage anchored prefix changed");
   const pendingBytes=bytes.subarray(anchor.ledgerByteLength);if(pendingBytes.length&&!allowPending)throw fail("QUALIFICATION_LINEAGE_RECOVERY_REQUIRED","qualification lineage has an unanchored suffix");
   const lines=prefix.toString("utf8").split("\n");if(lines.at(-1)!=="")throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage final LF is missing");lines.pop();if(!lines.length)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage is empty");
-  let previous=null;const rows=lines.map((line,index)=>{if(!line)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage contains a blank row");const row=strictCanonicalJson(Buffer.from(line),`qualification lineage row ${index}`);validateLineageRow(root,lineageTarget,row,index,previous,{cache});previous=row;return row;});
-  const tail=rows.at(-1),tailIdentityDigest=tail.kind==="MigrationRootV1"?tail.manifestDigest:tail.acceptedIdentityDigest;if(anchor.sequence!==tail.sequence||anchor.entryDigest!==tail.entryDigest||anchor.acceptedIdentityDigest!==tailIdentityDigest||!canonicalQualificationBytes(anchor.target).equals(canonicalQualificationBytes(tail.target)))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor does not bind the ledger tail");return {rows,tail,anchor,anchorOid:oid,pendingBytes,lineageTarget};
+  const rows=lines.map((line,index)=>{if(!line)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage contains a blank row");return strictCanonicalJson(Buffer.from(line),`qualification lineage row ${index}`);});
+  const head=git(root,["rev-parse","HEAD"]).trim(),verifierDigest=sourceDigest(releaseVerifierSources),refsBefore=releaseTagRefs(root);
+  const verifiedPrefix=cache==="bypass"?null:readVerifiedPrefix(root,lineageTarget,prefix,rows,lines,refsBefore,head,verifierDigest);
+  let previous=null;rows.forEach((row,index)=>{validateLineageRow(root,lineageTarget,row,index,previous,{cache:index===rows.length-1?"bypass":cache,verifyRelease:!verifiedPrefix||index>verifiedPrefix.sequence||index===rows.length-1});previous=row;});
+  const tail=rows.at(-1),tailIdentityDigest=tail.kind==="MigrationRootV1"?tail.manifestDigest:tail.acceptedIdentityDigest;if(anchor.sequence!==tail.sequence||anchor.entryDigest!==tail.entryDigest||anchor.acceptedIdentityDigest!==tailIdentityDigest||!canonicalQualificationBytes(anchor.target).equals(canonicalQualificationBytes(tail.target)))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor does not bind the ledger tail");
+  const refsAfter=releaseTagRefs(root),releaseRefsSha256=prefixRefsDigest(rows,rows.length-1,refsAfter);
+  if(git(root,["rev-parse","HEAD"]).trim()!==head||gitAllow(root,["rev-parse","--verify",ref])!==oid||
+    prefixRefsDigest(rows,rows.length-1,refsBefore)!==releaseRefsSha256)throw fail("QUALIFICATION_LINEAGE_RECOVERY_REQUIRED","qualification lineage refs changed during verification");
+  if(cache!=="bypass")writeVerifiedPrefix(root,lineageTarget,{version:VERIFIED_PREFIX_VERSION,verifierDigest,ledgerByteLength:anchor.ledgerByteLength,ledgerSha256:anchor.ledgerSha256,sequence:tail.sequence,entryDigest:tail.entryDigest,releaseRefsSha256,verifiedHead:head});
+  return {rows,tail,anchor,anchorOid:oid,pendingBytes,lineageTarget};
 }
 export function readQualificationPredecessor({root,target}={}){const lineage=readQualificationLineage({root,target}),tail=lineage.tail,project=parse(path.join(root,"build/channel_project.json")),resolved=resolveQualificationTarget({engineRoot:project.engineRoot,targetRoot:root,targetSlug:target.slug,targetEpisode:target.episodeId});if(tail.kind==="MigrationRootV1")return {generation:0,digest:tail.manifestDigest,adoptionDigest:tail.manifestDigest,anchorOid:lineage.anchorOid,identity:null,registryIdentityDigest:resolved.registryIdentityDigest};const i=tail.acceptedIdentity;return {generation:i.generation,digest:i.projectionDigest,adoptionDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid,identity:i,registryIdentityDigest:resolved.registryIdentityDigest};}
 export function commitQualificationAcceptance({root,target,candidate,releaseEvidence,expectedAnchorOid}={}){

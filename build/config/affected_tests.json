@@ -3229,6 +3229,14 @@
     {
       "path": "plan/orders/W571/report.md",
       "tests": []
+    },
+    {
+      "path": "build/tools/test_w593_lineage_incremental.mjs",
+      "tests": ["build/tools/test_w593_lineage_incremental.mjs"]
+    },
+    {
+      "path": "build/tools/lib/provider_qualification_release.mjs",
+      "tests": ["build/tools/test_w593_lineage_incremental.mjs", "build/tools/test_provider_qualification_genesis.mjs", "build/tools/test_provider_protected_context.mjs"]
     }
   ],
   "excludedTests": []

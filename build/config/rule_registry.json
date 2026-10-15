@@ -5514,6 +5514,25 @@
                 }
           ],
           "status": "enforced"
+    },
+    {
+      "id": "qualification-lineage-verified-incrementally",
+      "statement": "A content-addressed qualification lineage checks every row's canonical hash chain on read, verifies new release evidence and the tail, and rechecks the full lineage when its verified prefix record is absent or stale.",
+      "source": "W593 work order: Incremental lineage verification with a hash-bound verified-prefix record and fail-closed fallback.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/provider_qualification_release.mjs",
+          "symbol": "readVerifiedPrefix"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w593_lineage_incremental.mjs",
+          "symbol": "stale record falls back to full verification",
+          "assertion": "assert.equal(read().tail.entryDigest,first.tail.entryDigest,\"stale record falls back to full verification\")"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
