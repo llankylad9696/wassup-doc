@@ -5423,6 +5423,25 @@
       "status": "enforced"
     },
     {
+      "id": "w611-batched-release-train",
+      "statement": "One batched release train: ship_release.sh refuses while a dispatched lane checkout holds uncommitted work without a plan/orders/<id>/COLLECTED marker, unless SHIP_HOTFIX_REASON names a live blocker (W611).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: One batched release train, not small ships (W611)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "plan/tools/ship_release.sh",
+          "symbol": "release_train.mjs"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_release_train.mjs",
+          "symbol": "W611 refuses a ship that leaves lane work uncollected",
+          "assertion": "W611 refuses a ship that leaves lane work uncollected"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "gemini-google-request-format",
       "statement": "A Gemini route that declares googleRequestFormat sends its system prompt as systemInstruction, each image after its own text label with a per-part media_resolution, the instruction after the media, JSON schema output, default temperature and an explicit thinkingLevel; a non-Gemini-3 model on such a route fails closed.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite judges first with Google's recommended request format, keys paced per project; Claude Haiku 5.5 confirms only Gemini's accepts (W602)",

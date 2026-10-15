@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/lib/release_train.mjs",
+      "tests": ["build/tools/test_release_train.mjs"]
+    },
+    {
+      "path": "build/tools/test_release_train.mjs",
+      "tests": ["build/tools/test_release_train.mjs"]
+    },
+    {
       "path": "build/tools/test_gemini_rate_limit_cooldown.mjs",
       "tests": ["build/tools/test_gemini_rate_limit_cooldown.mjs"]
     },

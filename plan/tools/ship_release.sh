@@ -152,6 +152,8 @@ else
   node "$root/build/tools/storage_preflight.mjs" --root "$root"
 fi
 say "ship preflight"
+# W611 (user 2026-10-15): one batched release train - refuse while dispatched lane work is uncollected unless SHIP_HOTFIX_REASON names the live blocker.
+node "$root/build/tools/lib/release_train.mjs" "$root" || { say "refused: W611 release train has uncollected lane work (see JSON above)"; exit 3; }
 node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
 
 if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
