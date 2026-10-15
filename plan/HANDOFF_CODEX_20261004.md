@@ -4089,3 +4089,25 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   reopens P05 (code/config changed) -> P05 on the direct route reusing pairs -> P06+. Re-enable bridge answering only if direct
   falls back. Director watch + 10-min CronCreate backstop (job 38cd8764) in this session.
 - QUOTA 13:05: 5-hour 42%, weekly 6%.
+
+## UPDATE 331 (2026-10-15 15:00 SAST) - integrating lanes by hand (Codex Sol quota out); direct P05 route proven live
+- Codex Sol: default account has no Sol; B exhausted until 16:48, C until 17:05. Lanes W592p4/W600/W591/W601 stopped on quota;
+  director finishes W592p4 + W600 by hand (code was essentially complete; tests pass).
+- ON HEAD: dd03646 W594 (speed guard), afc5b77 W596 (quick + pruned deep sweep), e6a0688 daily full unpruned sweep in
+  maintenance_daily. W593 / W592 (parts 1-4) / W600 commit after their `test:affected` runs (.tmp/acceptance_1418,
+  .tmp/acceptance2_1432; all focused tests PASS).
+- W600 LIVE (6 real EP001 sheets, read-only copy): found + fixed 3 defects the fixtures missed: (1) `--input-format stream-json`
+  needs `--output-format stream-json --verbose`; (2) npm claude 2.1.284 rejects claude-haiku-5-5 and maps "haiku" to 4.5 ->
+  client now prefers the desktop app's bundled newest CLI (%APPDATA%/Claude/claude-code/<ver>/<build>/claude.exe), checks
+  modelUsage == requested model (else typed claude-model-unavailable -> bridge fallback, remembered per process);
+  (3) default effort thought 3940 tokens, overran the cap, CLI auto-continued and returned a fragment -> judge sends
+  `--effort low` + cap 3000+250/candidate; api_error max_output_tokens is typed claude-output-truncated (batch splits).
+  Also strips the parent Claude session env (CLAUDECODE, CLAUDE_CODE_SESSION_ID...). Result: Haiku 5.5, 1 turn, 17 s wall,
+  11 s API, $0.0026 per 6 candidates (bridge median 192 s). Projected full EP001 judging ~20 min at 6 parallel.
+- NOT IN THIS SHIP: W591 (tracer; acceptance incl. 29-min release train never run) and W601 (no edits) -> re-dispatch on Sol
+  when quota returns. W597 after W592 lands.
+- P05 pairs: this ship changes the pair implementationHash list once (p05_checks -> lib/p05_pair.mjs) and p05_claude_judge.mjs
+  -> one-time re-materialization; Haiku judgements are cached by sheet+shot so no re-judging. Later ships keep pairs (engineCommit
+  no longer in pair identity).
+- NEXT: integrate W593/W592/W600, fix test_w583 (reads p05_checks for code now in lib/p05_pair.mjs), ONE ship, restart autopilot.
+- QUOTA 14:59: 5-hour 70% (resets 16:20), weekly 10%.
