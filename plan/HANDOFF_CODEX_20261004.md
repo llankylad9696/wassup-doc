@@ -4026,3 +4026,48 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
      explicit wrong-place metadata reject), checkpointed stage pause, P04 reuse, W579 redo, autopilot restart profiling +
      log rotation. Ship them at a stage boundary.
 - QUOTA (old account) 11:25: 5-hour 93% (resets 13:20 SAST), weekly 28%. STOPPED.
+
+## UPDATE 328 (2026-10-15 11:55 SAST) - NEW ACCOUNT: ship 130 running; W589/W590 local; lanes W591 (tracer redo) + W592 (pause) dispatched
+- Quota new account 11:24: 5-hour 1%, weekly 0%.
+- SHIP 130 started 11:25 (`plan/orders/W449/ship130_runner.out`), releases 6a2fbc4 (W588). On adoption it restarts the autopilot ->
+  rebind replay P01-P04 -> P05 resumes from checkpoints + 235 cached judgements. 8 stale bridge requests from the paused run are
+  NOT answered (content-hashed ids; W588 changed wave composition so they will not be re-issued).
+- LOCAL, UNCOMMITTED until ship 130 ends (HEAD must not move mid-ship), then commit:
+  - W589 P04: one adopted-qualification read per frontier per 60 s window shared by all protected queries (was one per query;
+    ~22% of the 426 s replay CPU). provider_frontier.mjs frontierQualification + admitProtectedContext({qualification}).
+    test_w576_frontier_identity_memo.mjs extended; test_provider_protected_context + test_provider_contracts pass.
+  - W590: plan/tools/rotate_autopilot_logs.mjs (rotate >64 MB, keep 3) called by ship_release.sh start_autopilot and
+    autopilot_autostart.ps1; test plan/tools/test_rotate_autopilot_logs.mjs. The 184 MB log was renamed by hand to
+    autopilot_watch.stdout.2026-10-15.log (channel build/runtime).
+  - WALLCLOCK_LEDGER rows: P04 replay profile, duplicate-sheet study, restart gap.
+- DROPPED: perceptual-duplicate verdict reuse (3/493 sheets are near-duplicates).
+- DEFERRED: explicit wrong-place metadata pre-filter (any change to p05_claude_judge.mjs/p05_checks.mjs changes P05 pair identity
+  = all 1909 pairs re-materialize). Do it after EP001 P05.
+- SHIP TIMING RULE NOW: no ship while P05 runs (stop cannot drain a live stage owner until W592). W589/W590/W591/W592 ship together
+  at the P05 -> P06 boundary (W592 edits p05_checks.mjs; harmless once P05 is done).
+- LANES (Sol 6.1, collect with lane reports; merge after ship 130):
+  - W591 plan/orders/W591 (redo W579 tracer journal correctly -> test_engine_release_train traceable, ship preship faster).
+  - W592 plan/orders/W592 (`autopilot --pause`: typed STAGE_PAUSED at a unit boundary, no taskkill, resumable).
+- NEXT: when ship 130 adopts -> re-arm director_watch loop, recreate 10-min CronCreate backstop, re-enable scheduled task
+  ep001-pipeline-backstop, answer bridge requests (pending-groups -> bridge-author agents 3-6 each, max 2 parallel). Retire the 12
+  integrated lane worktrees with plan/tools/retire_worktrees.sh (W540 W544 W545 W546 W549 W552B2 W564 W565 W566 W568 W569 W570
+  W571; NOT W383/W552/EP001-readiness) once no lane dispatch holds .tmp/lane_worktree.lock.
+
+## UPDATE 329 (2026-10-15 12:25 SAST) - ship 130 ADOPTED (649f20d, 54 min); autopilot pid 2904 replaying P01-P04 -> P05; W589/W590 committed
+- Ship 130 11:25-12:19: preship 37 min (test_engine_release_train 3366 s UNTRACEABLE again -> W591), adopt 1.5 min, channel_sync
+  stale-state sweep 160 s (history-proportional). Autopilot restarted 12:18 (pid 2904).
+- COMMITTED: ca346d3 W589 (P04 qualification read memo); 00f5ee2 W590 log rotation + W595 lane sandbox + DECISIONS rows
+  ("Lanes run in the elevated Windows sandbox", "Engine must not slow down with history") + orders W591-W594.
+- Bridge: 8 pre-pause requests archived to channel build/runtime/claude_bridge/stale_2026-10-15 (they made director_watch exit
+  instantly forever). STRUCTURAL FIX TODO: bridge requests carry the requester pid; `pending` ignores requests whose requester is
+  dead (claude_session_bridge.mjs + claude_bridge.mjs pending/pending-groups + director_watch).
+- Backstops: director_watch loop re-armed; CronCreate 10-min backstop (session job 38cd8764). Scheduled task
+  ep001-pipeline-backstop does NOT exist on this account (list is empty).
+- LANE SANDBOX: elevated mode needs one-time admin provisioning; the USER must run (UAC):
+  `codex.cmd sandbox setup --elevated --current-user` (and again with CODEX_HOME=%USERPROFILE%\.codex-b). Until then lane.sh stays
+  unelevated (lanes cannot spawn node/git: director runs acceptance). After setup: probe with a real lane, then
+  `touch .tmp/codex_elevated_sandbox_ready` switches every lane to elevated.
+- LANES: W591 (tracer redo) DONE in .worktrees/W591, uncommitted, acceptance NOT run (EPERM) -> director runs it.
+  W592 (pause + lib/p05_pair.mjs identity split) DONE in .worktrees/W592 except test_w578_p05_judge_route.mjs update; acceptance
+  partly unrun. W593 (incremental lineage) and W594 (speed-regression guard) RUNNING (unelevated).
+- SHIP RULE: integrate W589-W594 and ship ONLY at the P05 -> P06 boundary (no ship while P05 runs; W592 changes pair identity).
