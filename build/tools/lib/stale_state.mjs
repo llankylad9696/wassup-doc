@@ -6,6 +6,7 @@ import {globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
 import {purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
 import {readControlPacket} from "./control_packet.mjs";
 import {readRegistry} from "./channel_projects.mjs";
+import {appendReleaseTimingEvents} from "./stage_timing.mjs";
 
 const REGISTRY = [
   {id: "stage-journal-lock", paths: ["build/stage_journal.json.lock"], proof: "recorded owner PID is dead and lock is at least 30 seconds old; a legacy empty lock is at least 120 seconds old", action: "remove"},
@@ -26,9 +27,16 @@ const REGISTRY = [
   {id: "service-lifecycle-lease", paths: ["build/runtime/omniroute_lease.json"], proof: "service lifecycle owns expiry and stop decisions", action: "retain"},
   {id: "pending-transaction", patterns: ["build/*.pending.json", "build/**/*.pending.json", ".codex/*.pending.json", ".codex/**/*.pending.json", "research/*.pending.json", "research/**/*.pending.json"], proof: "pending transactions are owned by their canonical resolver/writer", action: "retain"},
   {id: "codex-unreferenced-evidence", patterns: [".codex/**"], proof: "untracked Codex evidence is not referenced by the governance packet or runtime identity sidecar", action: "archive"},
+  {id: "checkpoint-store", subtrees: ["build/runtime/checkpoints"], owner: "checkpoint_store.mjs / p_engine_rebind.mjs", proof: "input-keyed checkpoints are retained and reconciled by the checkpoint store and P rebind", action: "retain-subtree"},
+  {id: "provider-page-store", subtrees: ["build/runtime/provider_pages"], owner: "provider_frontier.mjs", proof: "provider page cache lifecycle belongs to provider frontier", action: "retain-subtree"},
+  {id: "pipeline-run-store", subtrees: ["build/runtime/pipeline/*/runs/*"], owner: "P pipeline run store / p_engine_rebind.mjs", proof: "run artifacts and work units are retained or archived by the P pipeline lifecycle", action: "retain-subtree"},
+  {id: "pipeline-checks-cache", subtrees: ["build/runtime/pipeline/*/checks_cache"], owner: "p05_checks.mjs / p05_claude_judge.mjs", proof: "input-keyed check results are managed by their checks cache", action: "retain-subtree"},
+  {id: "claude-bridge-store", subtrees: ["build/runtime/claude_bridge"], owner: "claude_session_bridge.mjs", proof: "bridge session state belongs to the bridge lifecycle", action: "retain-subtree"},
+  {id: "stage-profile-store", subtrees: ["build/runtime/stage_profiles"], owner: "stage_wallclock_review.mjs", proof: "stage profiles have their own bounded retention policy", action: "retain-subtree"},
+  {id: "stale-state-archive", subtrees: ["build/runtime/stale_state/archive"], owner: "stale_state.mjs", proof: "archived stale-state evidence is retained by this sweeper", action: "retain-subtree"},
 ];
 
-export const STALE_STATE_REGISTRY = Object.freeze(REGISTRY.map(row => Object.freeze({...row, paths: Object.freeze([...(row.paths || [])]), patterns: Object.freeze([...(row.patterns || [])])})));
+export const STALE_STATE_REGISTRY = Object.freeze(REGISTRY.map(row => Object.freeze({...row, paths: Object.freeze([...(row.paths || [])]), patterns: Object.freeze([...(row.patterns || [])]), subtrees: Object.freeze([...(row.subtrees || [])])})));
 const MIN_LOCK_AGE_MS = 30_000;
 const LEGACY_LOCK_AGE_MS = 120_000;
 const TEMP_AGE_MS = 10 * 60_000;
@@ -80,12 +88,31 @@ function policySafeRuntime(root, relative) {
   return runtimeOwned && !channelOwned;
 }
 
-function walk(root, relative, {maxDepth = 10, depth = 0} = {}, out = []) {
+function subtreeOwner(relative) {
+  return REGISTRY.find(row => row.subtrees?.some(pattern => globPathMatches(pattern, relative))) || null;
+}
+
+function recordOwnedSubtree(root, relative, ownedSubtrees) {
+  if (!ownedSubtrees || ownedSubtrees.has(relative)) return Boolean(ownedSubtrees?.has(relative));
+  const owner = subtreeOwner(relative);
+  if (!owner) return false;
+  const checked = safeInside(root, relative);
+  if (!checked.ok || checked.missing) throw new Error(`owned subtree cannot be inspected safely: ${relative}`);
+  const stat = fs.lstatSync(checked.target);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error(`owned subtree is not a plain directory: ${relative}`);
+  // One directory read records immediate entries. The owner, not this sweep, manages descendants.
+  const entryCount = fs.readdirSync(checked.target).length;
+  ownedSubtrees.set(relative, {ruleId: owner.id, owner: owner.owner, entryCount});
+  return true;
+}
+
+function walk(root, relative, {maxDepth = 10, depth = 0, ownedSubtrees = null} = {}, out = []) {
   const checked = safeInside(root, relative);
   if (!checked.ok || checked.missing) return out;
   let stat;
   try { stat = fs.lstatSync(checked.target); } catch { return out; }
   if (stat.isSymbolicLink()) return out;
+  if (stat.isDirectory() && recordOwnedSubtree(root, relative, ownedSubtrees)) return out;
   if (stat.isFile()) { out.push(relative); return out; }
   if (!stat.isDirectory() || depth >= maxDepth) return out;
   let entries;
@@ -95,7 +122,7 @@ function walk(root, relative, {maxDepth = 10, depth = 0} = {}, out = []) {
     const child = `${relative}/${entry.name}`;
     if (entry.isDirectory()) {
       if (/\.lock$/i.test(entry.name) || /\.supervisor-lease\.released\./i.test(entry.name)) { out.push(child); continue; }
-      walk(root, child, {maxDepth, depth: depth + 1}, out);
+      walk(root, child, {maxDepth, depth: depth + 1, ownedSubtrees}, out);
     }
     else if (entry.isFile()) out.push(child);
   }
@@ -162,12 +189,13 @@ function quickCandidateName(relative) {
     || (name === "owner.json" && /\.supervisor-lease(?:\.released\.[^/]+)?\//i.test(`${relative}/`));
 }
 
-function walkQuickCandidates(root, relative, {maxDepth = 8, depth = 0} = {}, out = []) {
+function walkQuickCandidates(root, relative, {maxDepth = 8, depth = 0, ownedSubtrees = null} = {}, out = []) {
   const checked = safeInside(root, relative);
   if (!checked.ok || checked.missing) return out;
   let stat;
   try { stat = fs.lstatSync(checked.target); } catch { return out; }
   if (stat.isSymbolicLink()) return out;
+  if (stat.isDirectory() && recordOwnedSubtree(root, relative, ownedSubtrees)) return out;
   if (stat.isFile()) {
     if (quickCandidateName(relative)) out.push(relative);
     return out;
@@ -181,21 +209,22 @@ function walkQuickCandidates(root, relative, {maxDepth = 8, depth = 0} = {}, out
     if (entry.isDirectory()) {
       if (/\.lock$/i.test(entry.name) || /\.supervisor-lease\.released\./i.test(entry.name)) { out.push(child); continue; }
       if (relative === "build/runtime/maintenance" && !quickCandidateName(child)) continue;
-      walkQuickCandidates(root, child, {maxDepth, depth: depth + 1}, out);
+      walkQuickCandidates(root, child, {maxDepth, depth: depth + 1, ownedSubtrees}, out);
     } else if (entry.isFile() && quickCandidateName(child)) out.push(child);
   }
   return out;
 }
 
-function candidateFiles(root, {deep = true} = {}) {
+function candidateFiles(root, {deep = true, pruneOwnedStores = false} = {}) {
   const files = new Set(["build/stage_journal.json.lock", ".tmp/codex_quota_exhausted_until"]);
+  const ownedSubtrees = pruneOwnedStores ? new Map() : null;
   const roots = deep
     ? ["build/runtime", "build/analytics", "production/jobs"]
     : ["build/runtime", "production/jobs", ".tmp"];
-  for (const directory of roots) for (const file of deep ? walk(root, directory) : walkQuickCandidates(root, directory)) files.add(rel(file));
+  for (const directory of roots) for (const file of deep ? walk(root, directory, {ownedSubtrees}) : walkQuickCandidates(root, directory, {ownedSubtrees})) files.add(rel(file));
   for (const relative of ["build", ".codex", "research", ...(deep ? [".tmp"] : [])]) {
     if (deep) {
-      for (const file of walkQuickCandidates(root, relative, {maxDepth: 12})) files.add(rel(file));
+      for (const file of walkQuickCandidates(root, relative, {maxDepth: 12, ownedSubtrees})) files.add(rel(file));
     }
     const checked = safeInside(root, relative);
     if (!checked.ok || checked.missing) continue;
@@ -220,10 +249,11 @@ function candidateFiles(root, {deep = true} = {}) {
     }
     for (const relative of walkFiles(root, ".codex")) files.add(rel(relative));
   }
-  return [...files].filter(file => {
+  const candidates = [...files].filter(file => {
     const safe = safeInside(root, file);
     return safe.ok && !safe.missing;
   }).sort();
+  return {candidates, ownedSubtrees};
 }
 
 function registryFor(relative) {
@@ -504,7 +534,7 @@ function appendJournal(root, entry) {
   fs.appendFileSync(checked.target, `${JSON.stringify(entry)}\n`, {encoding: "utf8", flag: "a"});
 }
 
-export function inspectStaleRuntimeState({root = process.cwd(), now = new Date(), deep = true, isProcessAlive = defaultPidProbe} = {}) {
+export function inspectStaleRuntimeState({root = process.cwd(), now = new Date(), deep = true, pruneOwnedStores = !deep, isProcessAlive = defaultPidProbe} = {}) {
   const base = path.resolve(root), at = nowMs(now), repairReferences = deep ? readJobForRepairReferences(base) : new Set(), rows = [];
   const tracked = deep ? gitPaths(base, ["ls-files", "--cached", "-z"]) : [];
   const trackedPaths = new Set(tracked || []);
@@ -514,7 +544,8 @@ export function inspectStaleRuntimeState({root = process.cwd(), now = new Date()
   if (deep && tracked === null) rows.push({path: ".", ruleId: "workspace-inventory", stale: false, reason: "Git could not enumerate tracked paths; root scratch cleanup is unsafe", action: "retained-error"});
   if (deep && untrackedCodex === null) rows.push({path: ".codex", ruleId: "workspace-inventory", stale: false, reason: "Git could not enumerate untracked Codex evidence; evidence cleanup is unsafe", action: "retained-error"});
   if (deep && Array.isArray(untrackedCodex) && untrackedCodex.some(relative => registryFor(relative)?.id === "codex-unreferenced-evidence") && !codexRefs.ok) rows.push({path: ".codex", ruleId: "workspace-inventory", stale: false, reason: "control packet or runtime sidecar is unreadable; unreferenced evidence cannot be proved", action: "retained-error"});
-  for (const relative of candidateFiles(base, {deep})) {
+  const {candidates, ownedSubtrees} = candidateFiles(base, {deep, pruneOwnedStores});
+  for (const relative of candidates) {
     if (relative === "build/runtime/stale_state/sweep.jsonl" || relative.startsWith("build/runtime/stale_state/archive/")) continue;
     const rule = registryFor(relative);
     if (rule?.id === "junk-root-file" && tracked === null) continue;
@@ -532,10 +563,12 @@ export function inspectStaleRuntimeState({root = process.cwd(), now = new Date()
     const result = classifyCandidate(base, relative, at, {isProcessAlive, repairReferences, trackedPaths, codexRefs});
     rows.push({path: rel(relative), ...result});
   }
+  for (const [relative, owned] of ownedSubtrees || []) rows.push({path: relative, ...owned, stale: false, reason: "store owns subtree lifecycle", action: "retain-subtree"});
   return rows;
 }
 
-export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep = true, isProcessAlive = defaultPidProbe, phase = "manual"} = {}) {
+export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep = true, pruneOwnedStores = !deep, timingPhase = null, isProcessAlive = defaultPidProbe, phase = "manual"} = {}) {
+  const startedMs = Date.now();
   const base = path.resolve(root);
   const real = value => {
     const resolved = fs.realpathSync(value);
@@ -603,7 +636,7 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     const action = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: ".", ruleId: "workspace-inventory", stale: false, reason: "Git repository is not a registered engine or channel root; mutation is unsafe", action: "retained-error"};
     return {ok: false, sweepId, inspected: 1, cleaned: 0, actions: [action]};
   }
-  const at = nowMs(now), candidates = inspectStaleRuntimeState({root: base, now: at, deep, isProcessAlive});
+  const at = nowMs(now), candidates = inspectStaleRuntimeState({root: base, now: at, deep, pruneOwnedStores, isProcessAlive});
   const sweepId = crypto.randomUUID(), actions = [];
   for (const candidate of candidates) {
     let action = "report-only";
@@ -615,7 +648,7 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
         else { action = "retained-error"; reason = `${reason}; safe action failed: ${String(error?.message || error)}`; }
       }
     } else action = candidate.action;
-    const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: candidate.path, ruleId: candidate.ruleId, stale: candidate.stale, reason, action};
+    const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: candidate.path, ruleId: candidate.ruleId, stale: candidate.stale, reason, action, ...(candidate.action === "retain-subtree" ? {owner: candidate.owner, entryCount: candidate.entryCount} : {})};
     appendJournal(base, event);
     actions.push(event);
   }
@@ -631,5 +664,10 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     actions.push(event);
   }
   if (!actions.length) appendJournal(base, {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, action: "no-leftovers"});
-  return {ok: !actions.some(row => row.action === "retained-error"), sweepId, inspected: candidates.length, cleaned: actions.filter(row => ["removed"].includes(row.action) || String(row.action).startsWith("archived:") || String(row.action).startsWith("cleared:") || String(row.action).startsWith("purged-media:")).length, actions};
+  const result = {ok: !actions.some(row => row.action === "retained-error"), sweepId, inspected: candidates.length, cleaned: actions.filter(row => ["removed"].includes(row.action) || String(row.action).startsWith("archived:") || String(row.action).startsWith("cleared:") || String(row.action).startsWith("purged-media:")).length, actions};
+  if (timingPhase) {
+    const endedMs = Date.now(), durationMs = endedMs - startedMs;
+    appendReleaseTimingEvents(base, [{event: "startup-phase", eventId: `${sweepId}:startup-phase`, stage: "STARTUP", tool: "stale-state-sweep", step: timingPhase, startedAt: new Date(startedMs).toISOString(), endedAt: new Date(endedMs).toISOString(), recordedAt: new Date(endedMs).toISOString(), status: result.ok ? "completed" : "failed", actualMs: durationMs, durationMs}]);
+  }
+  return result;
 }

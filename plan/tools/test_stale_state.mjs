@@ -50,6 +50,7 @@ function testRegistryAndCleanup() {
     "stage-journal-lock", "owned-runtime-lock", "orphan-json-temp", "atomic-temp", "python-bytecode-cache", "junk-root-file", "codex-quota-marker", "capability-cache",
     "spent-workflow-retry-marker", "active-job-lease", "released-lease-archive", "unreferenced-invalid-repair",
     "provider-watch-evidence", "maintenance-evidence", "reasoning-run-evidence", "service-lifecycle-lease", "pending-transaction", "codex-unreferenced-evidence",
+    "checkpoint-store", "provider-page-store", "pipeline-run-store", "pipeline-checks-cache", "claude-bridge-store", "stage-profile-store", "stale-state-archive",
   ]);
 
   const stageLock = write(root, "build/stage_journal.json.lock", "");
@@ -260,10 +261,14 @@ function testSweepIntegrationPoints() {
   const watchStart = watcher.indexOf('phase:"autopilot-watcher-start"');
   assert(watchStart >= 0 && watcher.indexOf("runAutopilotWithPreflight({supervisor", watchStart) > watchStart, "watcher startup sweeps before its first preflight/claim");
   assert(watcher.includes('if(!sweep.ok)throw new Error("stale-state sweep could not complete safely")'), "watcher refuses to proceed after a failed cleanup action");
+  assert(watcher.includes('deep:false,pruneOwnedStores:true,phase:"autopilot-watcher-start-quick"'), "watcher runs a pruned quick sweep first");
+  assert(watcher.includes('deep:true,pruneOwnedStores:true,timingPhase:"autopilot-watcher-start"'), "watcher runs a timed pruned deep sweep");
   assert(supervisor.indexOf('phase: "autopilot-claim"') < supervisor.indexOf(".find((x) => this.isClaimable"), "every claim pass performs a cheap sweep first");
   assert(supervisor.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused")'), "claim pass fails closed after cleanup errors");
   assert(sync.indexOf('phase: "channel-sync-before-dirty-check"') < sync.indexOf("const dirtyNonRuntime = checkedStatus"), "channel sync sweeps before its dirty check");
   assert(sync.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused")'), "channel sync fails closed after cleanup errors");
+  assert(sync.includes('deep: false, pruneOwnedStores: true, phase: "channel-sync-before-dirty-check-quick"'), "channel sync runs a pruned quick sweep first");
+  assert(sync.includes('deep: true, pruneOwnedStores: true, phase: "channel-sync-before-dirty-check"'), "channel sync runs a pruned deep sweep");
   assert(ship.indexOf("ship-before-autopilot-stop") < ship.indexOf('autopilot.mjs" --stop'), "release cleanup sweeps before stopping the autopilot");
   assert(ship.indexOf("ship-after-autopilot-start") > ship.indexOf("autopilot pid="), "release cleanup sweeps after starting the autopilot");
   assert.match(ship, /rel_head=.*rev-parse HEAD[\s\S]{0,220}if \[ "\$rel_head" = "\$head" \] && \[ -z "\$rel_status" \][\s\S]{0,150}reusing clean release worktree/,
@@ -279,12 +284,72 @@ function testSweepIntegrationPoints() {
   assert(retire.includes("resolved worktree is outside the engine .worktrees root"),"retirement verifies resolved path containment before Git removal");
 }
 
+function testOwnedSubtreePruning() {
+  const root = fixture("stale-state-owned-store-");
+  initGit(root);
+  putRuntimePolicy(root);
+  fs.copyFileSync(path.join(process.cwd(), "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
+  const stores = [
+    "build/runtime/checkpoints/run-a",
+    "build/runtime/provider_pages",
+    "build/runtime/pipeline/EP900/runs/run-a/checks/units",
+    "build/runtime/pipeline/EP900/checks_cache",
+    "build/runtime/claude_bridge",
+    "build/runtime/stage_profiles/EP900/P04",
+  ];
+  for (const store of stores) write(root, `${store}/evidence.json`, {retained: true});
+  const hiddenTemp = write(root, `build/runtime/provider_pages/hidden.${deadPid}.tmp`, "owned by provider page store");
+  setOld(hiddenTemp, now, 11 * 60_000);
+  const unknownTemp = write(root, `build/runtime/unowned.${deadPid}.tmp`, "ordinary sweep candidate");
+  setOld(unknownTemp, now, 11 * 60_000);
+  const pruned = runStaleStateSweep({root, now, isProcessAlive: isAlive, deep: true, pruneOwnedStores: true, timingPhase: "autopilot-watcher-start", phase: "fixture-pruned"});
+  assert.equal(pruned.ok, true);
+  assert.equal(fs.existsSync(unknownTemp), false, "undeclared files remain actionable");
+  assert.equal(fs.existsSync(hiddenTemp), true, "declared store descendants are never deleted individually");
+  const retained = pruned.actions.filter(row => row.action === "retain-subtree");
+  assert.equal(retained.length, 6);
+  assert(retained.every(row => row.owner && Number.isSafeInteger(row.entryCount)), "each retained subtree records owner and immediate entry count");
+  assert(!pruned.actions.some(row => row.path === "build/runtime/provider_pages/evidence.json"), "store files are not classified individually");
+  const timing = fs.readFileSync(path.join(root, "build/runtime/stage_timing/release.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
+  assert(timing.some(row => row.event === "startup-phase" && row.stage === "STARTUP" && row.step === "autopilot-watcher-start" && Number.isSafeInteger(row.durationMs)), "watcher sweep duration uses the stage timing journal shape");
+  const full = runStaleStateSweep({root, now, isProcessAlive: isAlive, deep: true, phase: "fixture-full-maintenance"});
+  assert.equal(full.ok, true);
+  assert.equal(fs.existsSync(hiddenTemp), false, "the available unpruned pass still inspects descendants");
+  assert(!full.actions.some(row => row.action === "retain-subtree"));
+}
+
+function benchmarkOwnedSubtreePruning() {
+  const root = fixture("stale-state-benchmark-");
+  initGit(root);
+  putRuntimePolicy(root);
+  const stores = ["build/runtime/checkpoints/run-a", "build/runtime/provider_pages"];
+  for (const store of stores) fs.mkdirSync(path.join(root, store), {recursive: true});
+  for (let index = 0; index < 400; index++) write(root, `build/runtime/actionable/item-${index}.lock`, {pid: process.pid, acquiredAt: now.toISOString()});
+  let previous = 0;
+  for (const count of [10_000, 50_000, 100_000]) {
+    for (let index = previous; index < count; index++) fs.writeFileSync(path.join(root, stores[index % 2], `${String(index).padStart(6, "0")}.json`), "{}\n");
+    previous = count;
+    const beforeStart = performance.now();
+    const before = runStaleStateSweep({root, now, isProcessAlive: () => true, deep: true, phase: `benchmark-unpruned-${count}`});
+    const beforeMs = Math.round(performance.now() - beforeStart);
+    const afterStart = performance.now();
+    const after = runStaleStateSweep({root, now, isProcessAlive: () => true, deep: true, pruneOwnedStores: true, phase: `benchmark-pruned-${count}`});
+    const afterMs = Math.round(performance.now() - afterStart);
+    assert.equal(before.ok, true);
+    assert.equal(after.ok, true);
+    assert.equal(after.actions.filter(row => row.action === "retain-subtree").length, 2);
+    console.log(`W596 benchmark ${count} store files + 400 actionable rows: before ${beforeMs} ms, after ${afterMs} ms`);
+  }
+}
+
 try {
   testRegistryAndCleanup();
   testReportOnlyInventory();
   testCandidateEngineProbe();
   testMutatingSweepRepositoryBoundary();
   testSweepIntegrationPoints();
+  testOwnedSubtreePruning();
+  if (process.env.W596_BENCH === "1") benchmarkOwnedSubtreePruning();
   console.log("test_stale_state: PASS (every registry rule, safe cleanup, evidence retention, report-only inventory, candidate probe)");
 } finally {
   for (const root of roots) fs.rmSync(root, {recursive: true, force: true});

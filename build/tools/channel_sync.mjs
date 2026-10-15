@@ -197,7 +197,9 @@ try {
   report.channelHead = gitHead(root);
   if (gitBranch(root) !== row.branch) throw new Error(`channel worktree is not checked out on ${row.branch}`);
   const incomingRuntimePatterns = loadEngineTreePolicy(engineRoot, release.commit).runtimeStatePaths;
-  const sweep = runStaleStateSweep({root, deep: true, phase: "channel-sync-before-dirty-check"});
+  const quickSweep = runStaleStateSweep({root, deep: false, pruneOwnedStores: true, phase: "channel-sync-before-dirty-check-quick"});
+  if (!quickSweep.ok) throw new Error("stale-state quick sweep did not complete safely; channel sync refused");
+  const sweep = runStaleStateSweep({root, deep: true, pruneOwnedStores: true, phase: "channel-sync-before-dirty-check"});
   shipSubstep("stale-state-sweep");
   if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused");
   const checkedStatus = statusEntries(root, {incomingRuntimePatterns});
