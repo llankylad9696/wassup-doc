@@ -24,7 +24,7 @@ for (const code of ["PROVIDER_CONTENT_TRUNCATED", "PROVIDER_CONTENT_TYPE_MISMATC
 assert.equal(classifyPFailure({error: new TypeError("engine bug")}).error.code, "SCHEMA_MISMATCH", "an engine defect stays a defect");
 assert.ok(TRANSIENT_FAILURE_CODES.has("EBUSY") && !TRANSIENT_FAILURE_CODES.has("ENOENT"), "a missing binary is not transient");
 
-const p05 = fs.readFileSync(new URL("./p05_checks.mjs", import.meta.url), "utf8");
+const p05 = fs.readFileSync(new URL("./lib/p05_pair.mjs", import.meta.url), "utf8"); // W592: pair production lives in lib/p05_pair.mjs
 assert.ok(/isProviderMaterializationError\(error\)&&!TRANSIENT_FAILURE_CODES/.test(p05), "P05 closes every provider content error per pair");
 const p06 = fs.readFileSync(new URL("./p06_inventory_gate.mjs", import.meta.url), "utf8");
 assert.ok(p06.includes("if(isPUnitContentError(error)){process.stderr.write(`P06_CANDIDATE_SKIPPED")&&p06.includes("continue;}throw error;}"), "P06 skips one unusable recovered candidate and rethrows anything else");
