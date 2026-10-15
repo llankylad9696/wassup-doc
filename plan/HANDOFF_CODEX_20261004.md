@@ -4142,3 +4142,20 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - NEXT: affected PASS -> cherry-pick 8b9002a onto codex/astra -> ship 132 -> watcher restarts -> P05 runs once on the new judge.
 - BAKE-OFF: plan/FREE_ROUTES_EVAL_20261015.md + plan/orders/FREE_ROUTES (gemini_judge.mjs runner; 3.8 Flash RPD burned by the
   first runner's retry fan-out - fixed: max 3 attempts with backoff).
+
+## UPDATE 334 (2026-10-15 20:05 SAST) - ship 133 ADOPTED (W602 Gemini-first P05 judge live); W601 reviewed, awaiting integration
+- SHIP 132 (8e4e740) FAILED preship 19:02: test_w593_lineage_incremental ETIMEDOUT under pool load (its 30-row baseline replays
+  the old full read: 221 s). Fixed f16153a (1/5/12 releases; same assertions). SHIP 133 (f16153a): preship 19:12-19:52 PASS
+  (75 run / 445 reused), release 088a404 (engine 14a5b38), adopted 20:01, autopilot pid 3732. Resume audit: P00-P04 valid,
+  P05 FAILED_RETRYABLE -> reruns now on Gemini 3.5 Flash-Lite first + Haiku confirm.
+- VERIFY P05 (next): judge receipts in channel checks_cache/judgements should show provider gemini, confirmation
+  confirmed/overridden/gemini-reject/unconfirmed, Haiku transport direct; watch P05_DEMAND line and per-key 429s.
+- W601 (O(1) retry store) DONE + reviewed: lane commit 0f09715 in .worktrees/W601 (detached, base 1f77ba3). Director fixes in
+  that commit: p05_checks replays prior pairs via store.listWorkUnits (lane left a direct stage_retries.json read -> after
+  migration P05 would redo every pair); rebind lists the run once; guard test. Focused tests PASS (retry store, p05 pair/
+  batch/fair-use/demand, reuse ledger, perf invariants, rebind, w515). INTEGRATE only when P05 is NOT running (first open
+  migrates the live 5.5 MB stage_retries.json): cherry-pick 0f09715 onto codex/astra, test:affected, ship.
+- W591 (tracer journal) still running in .worktrees/W591 (lane3.log). Then W604 (plan/orders/W604, committed f16153a):
+  `bash plan/tools/lane.sh plan/orders/W604/W604-ORDER.md plan/orders/W604/report.md plan/orders/W604/lane.log gpt-6.1-sol`.
+- 40-min preship cause (WALLCLOCK_LEDGER row): serial untraceable chain release_train -> qual genesis -> qual release = 1307 s.
+- Pending: W603 (Google format for other Gemini review routes), W597 (bridge orphans), Gemma retry later, retire worktrees.
