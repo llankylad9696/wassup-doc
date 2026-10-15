@@ -3905,3 +3905,31 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   requirements to P06 gap fill). Answer bridge requests with the UPDATE 321 loop.
 - QUOTA 01:27: 5-hour 91% (resets 03:20 SAST), weekly 13%. Director pauses agent work until the 03:22 wake task fires;
   pending bridge requests time out to a typed retryable deferral meanwhile.
+
+## UPDATE 323 (2026-10-15 09:12 SAST) - P05 BLOCKED 02:49-08:29 unseen (director failure); W582-W585 + director watch; ship 129 next
+- FAILURE: P05 (ship 127 code) BLOCKED 02:49 non-retryable: one candidate's judge sheet was not a readable JPEG
+  (TECHNICAL_REJECT). The director only waited on bridge requests (480-min watcher), so the pipeline sat idle ~6 h.
+  User (verbatim, DECISIONS W584): "that is unacceptable ... 6 hours of wasted wall clock time" and "how can I know
+  that I can reliably leave you working".
+- FIXES (all on codex/astra):
+  164381b W582 judge-sheet failure on one candidate = per-pair PROVIDER_CONTENT_ERROR (shipped: ship 128, adopted 09:06).
+  e21ea61/7553d19 + agent merges W583: classifyPFailure maps ETIMEDOUT/ECONNRESET/EBUSY/EPERM/TIMEOUT/PROVIDER_REQUEST_FAILED
+  -> TRANSPORT_FAILURE and provider content errors -> TECHNICAL_REJECT (never SCHEMA_MISMATCH); per-unit catches in
+  P05 (all materialization errors), P06 (recovered candidates), P07 (one repair re-ask per part, typed QA_BLOCK),
+  P08 (optional gaps -> NO_COVERAGE, per-candidate checker catch, review FAIL drops only failed picks), P09 (sourcing,
+  audition, Gemini answers per candidate; also fixed 2 engine defects that crashed every audition), P10 (fingerprint +
+  enhance per asset -> replacementRequired), P11 (TIMEOUT/E* -> RENDER_FAILURE), P13 (locked deletes retried);
+  reviewer string findings -> schema-valid objects (PASS review with notes no longer QA_BLOCKs P07/P08).
+  c291f03 W584 plan/tools/director_watch.mjs (rule director-watch-five-minute-return): the ONLY way to wait on production.
+  01587c8 W585 stale Gemini audio qualification checkpoint archived on fresh run; watch idle = latest pipeline activity.
+- NOT YET SHIPPED: W583-W585 (ship 129). Gemini P09 audio route must be re-qualified LIVE first (implementation hashes
+  changed): `node build/tools/qualify_gemini_p_audio.mjs --root . --manifest build/qualification/benchmarks/gemini_p_audio_v1/manifest.json --max-requests 8 --max-usd 0 --live`
+  (running 09:09). Then `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship129_runner.out 2>&1`.
+- RUNNING: autopilot (pid 27140, restarted 09:06 on ship 128 code) re-running P01-P05; P05 attempt b3801290 is the
+  acknowledged old block. Director loop: `node plan/tools/director_watch.mjs --channel "../channels/titanic-works"
+  --engine . --max-seconds 300 [--ack <attemptId>]` in background, re-armed on every exit (0 heartbeat, 10 bridge ->
+  answer with bridge-author agents + `claude_bridge.mjs submit-answers`, 20 alert -> fix now, 30 done). Backstop:
+  in-session CronCreate every 10 min (session-only; recreate on a new session).
+- OPEN: P04 replays ~9 min per rebind (non-reusable); W579 redo (test_engine_release_train ~29 min untraceable);
+  autopilot stdout log 189 MB (rotate); P10 pre-enhancement helpers (fair-use caps, excerpts) not audited for per-unit errors.
+- QUOTA 09:12: 5-hour ~10%, weekly ~17%.
