@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {isProviderMaterializationError} from "./candidate_batch_integrity.mjs";
 import {resolveChannelStandardsPath} from "./channel_standards.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -535,9 +536,15 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
   }
   return {ok:!errors.length,errors,phase};
 }
+export const TRANSIENT_FAILURE_CODES=new Set(["ETIMEDOUT","ECONNRESET","ECONNREFUSED","ECONNABORTED","EPIPE","EAI_AGAIN","ENETUNREACH","EHOSTUNREACH","EBUSY","EPERM","EACCES","TIMEOUT","UND_ERR_CONNECT_TIMEOUT","UND_ERR_HEADERS_TIMEOUT","UND_ERR_BODY_TIMEOUT","UND_ERR_SOCKET","PROVIDER_REQUEST_FAILED","PROVIDER_DEFERRED"]);
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
   const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT","CHANNEL_TARGETS_LOCK_MISMATCH","VISUAL_MIX_TARGET_MISSED","oversized-completion","invalid-structured-completion","truncated-completion","output-budget-rejected","CAPABILITY_UNAVAILABLE","BILLING_EVIDENCE_UNAVAILABLE","PAUSE_CHECKPOINT"]);
-  const supplied=allowed.has(error?.code)?error.code:allowed.has(error?.errorClass)?error.errorClass:null;
+  // W583: transient network and Windows file-lock codes are transport failures (backoff + retry), and a provider content error
+  // (one candidate's bytes) is a unit rejection, never SCHEMA_MISMATCH. EP001 2026-10-15: unknown codes blocked whole stages
+  // as non-retryable and the unattended pipeline sat idle for hours.
+  const transient=TRANSIENT_FAILURE_CODES.has(error?.code)||TRANSIENT_FAILURE_CODES.has(error?.cause?.code);
+  const unitContent=!transient&&isProviderMaterializationError(error);
+  const supplied=transient?"TRANSPORT_FAILURE":unitContent?"TECHNICAL_REJECT":allowed.has(error?.code)?error.code:allowed.has(error?.errorClass)?error.errorClass:null;
   const code=supplied||(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"SCHEMA_MISMATCH");
   const detail=code==="output-budget-rejected"&&typeof error?.admissionReason==="string"?`${code}:${error.admissionReason}`:error?.message||code;
   const message=String(detail).replace(/[\r\n]+/g," ").slice(0,500);

@@ -1,3 +1,5 @@
+import {isProviderMaterializationError} from "./lib/candidate_batch_integrity.mjs";
+import {TRANSIENT_FAILURE_CODES} from "./lib/p_stage_runtime.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
@@ -76,7 +78,9 @@ export async function checkpointPair(context,pair,fairUse){
     if(!error?.code&&retryableTransportError(error))error.code="TRANSPORT_FAILURE";
     // W581: one candidate whose bytes are unusable (over the size cap, empty, undecodable) closes that pair only. EP001 P05
     // 2026-10-15 was BLOCKED as a whole stage by one 100 MB+ Wikimedia panorama (PROVIDER_CONTENT_TOO_LARGE).
-    if(!deferredCodes.has(error?.code)&&!candidateContentCodes.has(error?.code))throw error;
+    // W583: every provider content error (isProviderMaterializationError: truncated, wrong type, missing body, ...) closes its pair.
+    if(!deferredCodes.has(error?.code)&&!candidateContentCodes.has(error?.code)&&!isProviderMaterializationError(error)&&!TRANSIENT_FAILURE_CODES.has(error?.code))throw error;
+    if(!candidateContentCodes.has(error?.code)&&!deferredCodes.has(error?.code))error.code=TRANSIENT_FAILURE_CODES.has(error?.code)?"TRANSPORT_FAILURE":"PROVIDER_CONTENT_ERROR";
     const checkContext=buildCandidateCheckContext({requirement:pair.requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,adjudicationReceipt:pair.requirement.adjudicationReceipt||null});
     const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});
     // A transport failure cannot turn a prior metadata score into an eligible pair.
