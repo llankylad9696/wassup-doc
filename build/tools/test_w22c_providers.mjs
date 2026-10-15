@@ -25,9 +25,11 @@ assert.equal(extractJsonPayload("```json\n{\"ok\":true}\n```"), "{\"ok\":true}")
 const claudeRoot = makeTestTempDir("w22c-claude-");
 registerBridge(claudeRoot, {minutes: 10});
 const claudeCall = {model: "claude-opus-5-5", systemText: "fixture", userText: "return JSON", jsonMode: true};
-await assert.rejects(callClaudeLocal({...claudeCall, bridgeRoot: claudeRoot, timeoutMs: 30_000}), error => error.code === "claude-desktop-unavailable" && error.bridgeRequestId === bridgeRequestId(claudeCall));
+// W600: the direct CLI is tried first; a missing executable is the typed fallback that exercises the bridge (no live call).
+const bridgeOnly = {command: `${claudeRoot}/missing-claude.exe`};
+await assert.rejects(callClaudeLocal({...claudeCall, ...bridgeOnly, bridgeRoot: claudeRoot, timeoutMs: 30_000}), error => error.code === "claude-desktop-unavailable" && error.bridgeRequestId === bridgeRequestId(claudeCall));
 submitBridgeResponse(claudeRoot, bridgeRequestId(claudeCall), "{\"ok\":true}", {sessionId: "sess-1"});
-const claude = await callClaudeLocal({...claudeCall, bridgeRoot: claudeRoot, timeoutMs: 30_000});
+const claude = await callClaudeLocal({...claudeCall, ...bridgeOnly, bridgeRoot: claudeRoot, timeoutMs: 30_000});
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
 assert.equal(claude.requestId, bridgeRequestId(claudeCall));
 assert.equal(claude.rawEnvelope.transportDetail, "claude-desktop-session");

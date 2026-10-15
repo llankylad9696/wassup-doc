@@ -57,6 +57,7 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_provider_qualification_migration_root.mjs": "git-heavy",
   "test_provider_qualification_release.mjs": "git-heavy",
   "test_provider_revalidation.mjs": "git-heavy",
+  "test_w593_lineage_incremental.mjs": "git-heavy",
   "test_release_marker.mjs": "git-heavy",
   "test_w358_p04_p06_real.mjs": "git-heavy",
   // fs-heavy = own serial lane + release-train bound; each recovery resolve censuses build/tools + build/schemas.
