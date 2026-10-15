@@ -119,10 +119,14 @@ function timeoutFor(name) {
 
 // build/config/affected_tests.json excludedTests (each with a written reason) is the single exclusion list for every suite; the
 // hardening pool ignored it, so a test whose fixture data was swept still failed preship (ship 137, 2026-10-16).
+function excludedTestSet() {
+  try { return new Set((JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/affected_tests.json"), "utf8")).excludedTests || []).filter(row => typeof row?.reason === "string" && row.reason.trim().length >= 20).map(row => String(row.test).split("build/tools/").join(""))); }
+  catch { return new Set(); /* no map: nothing excluded */ }
+}
+const isExcluded = (name, excluded = excludedTestSet()) => { const short = String(name).replaceAll("\\", "/").split("build/tools/").join(""); return excluded.has(short); };
 function discoverAll() {
-  let excluded = new Set();
-  try { excluded = new Set((JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/affected_tests.json"), "utf8")).excludedTests || []).filter(row => typeof row?.reason === "string" && row.reason.trim().length >= 20).map(row => String(row.test).split("build/tools/").join(""))); } catch { /* no map: nothing excluded */ }
-  return discoverHardeningTests(ROOT).filter(name => !excluded.has(name) && !excluded.has(`build/tools/${name}`));
+  const excluded = excludedTestSet();
+  return discoverHardeningTests(ROOT).filter(name => !isExcluded(name, excluded));
 }
 
 function isLiveTest(name) {
@@ -330,7 +334,9 @@ if (args.includes("--preship-pool")) {
   if (args.includes("--stress") || args.includes("--critical") || includeLive) throw new Error("preship pool accepts only the offline all suite");
   const baseIndex = args.indexOf("--base"), base = baseIndex < 0 ? "HEAD" : args[baseIndex + 1];
   if (!base || base.startsWith("--")) throw new Error("preship pool requires a valid --base");
-  const suites = planPreshipPool(selectPreshipTests(ROOT, {base, head: "HEAD"}), planHardeningSuite(ROOT, "all"));
+  const excludedTests = excludedTestSet(), keep = name => !isExcluded(name, excludedTests);
+  const planned = planPreshipPool(selectPreshipTests(ROOT, {base, head: "HEAD"}), planHardeningSuite(ROOT, "all"));
+  const suites = {affectedTests: planned.affectedTests.filter(keep), allTests: planned.allTests.filter(keep), poolTests: planned.poolTests.filter(keep)};
   assertPresent(suites.poolTests);
   process.env.TQP_QUIET = "1";
   const poolStarted = performance.now();
