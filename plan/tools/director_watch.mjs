@@ -27,7 +27,7 @@ const list = dir => { try { return fs.readdirSync(dir); } catch { return []; } }
 const tail = (file, bytes) => { try { const fd = fs.openSync(file, "r"), size = fs.fstatSync(fd).size, start = Math.max(0, size - bytes), buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); fs.closeSync(fd); return buffer.toString("utf8"); } catch { return ""; } };
 
 /** One read of the episode's pipeline: verdict ALERT | BRIDGE | DONE | OK and a one-line state summary. */
-export function directorSnapshot({channel, engine, episode, ack = null, idleMs = 600_000, now = Date.now()}) {
+export function directorSnapshot({channel, engine, episode, ack = null, idleMs = 600_000, bridgeGraceMs = 0, now = Date.now()}) {
   const pipeline = path.join(channel, "build/runtime/pipeline", episode);
   const pointer = read(path.join(pipeline, "current.json"));
   if (!pointer?.runId) return {verdict: "ALERT", line: `no current run pointer for ${episode}`};
@@ -53,7 +53,8 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   const live = attempts.filter(row => row.status === "RUNNING" && now - row.started < LIVE_ATTEMPT_MAX_MS), newest = attempts[0];
   const bridge = path.join(channel, "build/runtime/claude_bridge");
   const closed = new Set([...list(path.join(bridge, "answers")), ...list(path.join(bridge, "responses"))].map(name => name.replace(/\.(txt|json)$/, "")));
-  const pending = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id)).length;
+  const open = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id));
+  const pending = open.length, oldestPendingMs = open.reduce((oldest, id) => Math.max(oldest, now - mtime(path.join(bridge, "requests", `${id}.json`))), 0);
   const ship = fs.existsSync(path.join(engine, ".tmp/ship_release.active"));
   const state = `live=${live.map(row => row.stage).join(",") || "none"} newest=${newest ? `${newest.stage}:${newest.status}@${Math.round((now - at(newest)) / 60_000)}m` : "none"} bridgePending=${pending} ship=${ship ? "running" : "idle"}`;
   if (attempts.some(row => row.stage === "P13" && row.status === "COMPLETE")) return {verdict: "DONE", line: `P13 COMPLETE ${state}`};
@@ -65,7 +66,8 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
     if (last?.verdict === "STALLED" && last.runId === row.id) return {verdict: "ALERT", line: `${row.stage} STALLED at check-in ${last.checkin} ${state}`};
   }
   if (!bridgeRegistration(channel, {now})) return {verdict: "ALERT", line: `Claude bridge registration expired: nobody answers bridge requests ${state}`};
-  if (pending > 0) return {verdict: "BRIDGE", line: state};
+  // A bridge-answering agent may be working the queue; only a request older than the grace returns to the director.
+  if (pending > 0 && oldestPendingMs >= bridgeGraceMs) return {verdict: "BRIDGE", line: state};
   // Idle counts from the latest pipeline activity of any kind (a stage attempt, the stage timing journal a ship or stage writes, the
   // autopilot log), so a just-restarted autopilot is not idle while it reconciles.
   const activity = Math.max(newest ? at(newest) : 0, mtime(path.join(channel, "build/runtime/stage_timing", `${episode}.jsonl`)), mtime(path.join(channel, "build/runtime/autopilot_watch.stdout.log")));
@@ -73,11 +75,11 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   return {verdict: "OK", line: state};
 }
 
-export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, log = console.log}) {
+export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, bridgeGraceSeconds = 0, log = console.log}) {
   const maxMs = Math.min(maxSeconds, DIRECTOR_WATCH_MAX_SECONDS) * 1000, started = Date.now(), stamp = () => new Date().toTimeString().slice(0, 8);
   for (;;) {
     if (!readOnly) registerBridge(channel, {minutes: BRIDGE_REGISTRATION_MINUTES});
-    const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000});
+    const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000, bridgeGraceMs: bridgeGraceSeconds * 1000});
     if (value.verdict !== "OK") { log(`${value.verdict} ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT[value.verdict]; }
     if (Date.now() - started >= maxMs) { log(`HEARTBEAT ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT.HEARTBEAT; }
     await new Promise(resolve => setTimeout(resolve, Math.min(pollSeconds * 1000, Math.max(0, maxMs - (Date.now() - started)) || 1)));
@@ -89,5 +91,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const episode = args.episode || "EP001";
   if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID] [--read-only]"); process.exit(2); }
   process.exitCode = await runDirectorWatch({channel: args.channel, engine: args.engine, episode, ack: args.ack || null,
-    readOnly: process.argv.includes("--read-only"), maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
+    readOnly: process.argv.includes("--read-only"), bridgeGraceSeconds: Number(args["bridge-grace-seconds"] || 0), maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
 }

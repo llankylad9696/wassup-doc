@@ -27,6 +27,8 @@ try {
   fs.rmSync(path.join(channel, "build/runtime/stage_checkins"), {recursive: true});
   write(path.join(channel, "build/runtime/claude_bridge/requests/r1.json"), "{}");
   assert.equal(snap().verdict, "BRIDGE", "a pending bridge request returns to the director");
+  assert.equal(snap({bridgeGraceMs: 180_000}).verdict, "OK", "a fresh request inside the grace is left to the answering agent");
+  assert.equal(snap({bridgeGraceMs: 180_000, now: Date.now() + 200_000}).verdict, "BRIDGE", "a request older than the grace returns to the director");
   write(path.join(channel, "build/runtime/claude_bridge/answers/r1.txt"), "answer");
   assert.equal(snap().verdict, "OK", "an answered request is not pending");
   write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "BLOCKED", error: {code: "TECHNICAL_REJECT", retryable: false, message: "fixture"}});
