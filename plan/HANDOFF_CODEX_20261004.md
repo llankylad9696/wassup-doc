@@ -3962,3 +3962,45 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   registration lapses within 15 min, so new Claude requests defer typed (retryable) and the scheduled backstop
   (ep001-pipeline-backstop) will push "bridge registration expired" alerts: expected until 13:23.
 - RESUME: watch (--max-seconds 300 --bridge-grace-seconds 240), answer pending requests, then the batching fix.
+
+## UPDATE 326 (2026-10-15 11:20 SAST) - EP001 PAUSED at P05 for a speed/cost fix batch; switch account; then ship + resume
+- PAUSED (user 2026-10-15: "pause the p05 where it saves it current progress ... Add all the relevant fixes that will help
+  with speed, efficiency, cost etc completely and then we can resume it on the new account"). Autopilot stopped 11:18
+  (`autopilot.mjs --stop` refused to stop the live P05 owner -> drain retained, P05 tree pid 28924 killed, then stop
+  "stopped", descendantsStopped=true). Saved: 235 cached Haiku judgements (checks_cache/judgements), 1909 pair units
+  (runs/run-v1-7f732beb5.../checks/units). Nothing is running in the pipeline. 3 Haiku requests left unanswered
+  (cc8d307d..., bbd1dfb6..., beb45e7b...) will be re-issued by P05 on resume. One-shot cron 13:23 in the old session is moot.
+- FIX BATCH TO BUILD ON THE NEW ACCOUNT (one ship, then resume). Read history first; keep each fix focused + tested:
+  1. P05 judge batching: requests carry 2-3 candidates (~3.4k tokens) though p05 config maxCandidatesPerJudgeCall=6.
+     Find where createP05RelevanceCoordinator (p05_checks.mjs runWave) dispatches before the batch is full (release()/
+     complete() of cached pairs; per-requirement groups) and fill to 6 per call across a requirement's wave (bounded wait).
+     Target: ~half the requests.
+  2. Cheap pre-filter before Haiku (no model call): (a) reuse a verdict when a sheet is a perceptual duplicate of an
+     already-judged sheet for the same shot; (b) reject candidates whose provider metadata names a different specific
+     place/dam/lake than the beat (typed REJECT wrong-place with evidence), only when the mismatch is explicit. Judgement
+     grades so far: REJECT 77%, GENERIC 20%, SUBSTITUTE 2%, IDEAL 0% -> most Haiku spend is on obvious rejects.
+  3. Re-judge outage deferrals: 348 pairs deferred as claude-desktop-unavailable (bridge registration lapsed 09:24-10:58).
+     Verify on resume they are retried (not reused as final), and that a bridge outage does not consume the P05 30-min wall
+     budget (createP05WallBudget carries across restarts; may already be spent -> pairs pass unjudged to P06).
+  4. Typed stage cancel/pause: `autopilot.mjs --stop` cannot stop a live stage owner (drain waits forever). Add a
+     checkpointed pause: stage_runner sees a pause request, the stage stops between work units, result PAUSED (resumable),
+     no taskkill needed. Pair with the director watch (PAUSED is not an alert).
+  5. Bridge answering cost: each answering agent costs ~24k tokens for ~3.4k of judge work (~85% overhead; 6 requests ~7%
+     of a 5-hour window). Use bridge-author agents (Read/Write only, smallest overhead) with 3-6 requests each, 2 in
+     parallel; director submits via `node plan/tools/claude_bridge.mjs submit-answers`. Consider a committed helper that
+     prints the pending ids grouped per agent.
+  6. P04 replays ~9 min per engine rebind (declared non-reusable): make it reusable when demand + provider identity are
+     unchanged (P_REUSE).
+  7. Ship cost: a change to a widely imported runtime module re-ran ~200 tests (ship 129 preship 42 min). Redo W579
+     correctly (untraced fs captured before install(); validate under the real preship) so test_engine_release_train
+     (~29 min, untraceable) can be reused.
+  8. Autopilot restart took 7 min to the rebind decision (was ~2); profile the restart path (stale-state sweeps x3, stop
+     wait with no live supervisor). Rotate build/runtime/autopilot_watch.stdout.log (was 189 MB).
+- THEN: one ship (`bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship130_runner.out 2>&1`); the
+  ship restarts the autopilot, which resumes P05 from its checkpoints and cached judgements.
+- DIRECTOR LOOP after resume (mandatory, rule director-watch-five-minute-return):
+  `node plan/tools/director_watch.mjs --channel "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works" --engine "C:/Users/munya/Desktop/TQP hyper/Wassup Doc" --max-seconds 300 --bridge-grace-seconds 240`
+  in background, re-armed on every exit (it renews the bridge registration; never stop it without a replacement).
+  Recreate the 10-minute CronCreate backstop in the new session. Scheduled task ep001-pipeline-backstop keeps running
+  (read-only) and will push "pipeline IDLE"/"bridge registration expired" while paused: expected until resume.
+- QUOTA (old account) 11:20: 5-hour ~90%, weekly 28%.
