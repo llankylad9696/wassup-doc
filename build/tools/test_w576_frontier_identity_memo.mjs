@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {frontierMemo} from "./lib/provider_frontier.mjs";
+import {frontierMemo, frontierQualification} from "./lib/provider_frontier.mjs";
 
 let clock = 1_000_000;
 const frontier = {now: () => clock};
@@ -35,4 +35,22 @@ const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 assert.match(source, /frontierMemo\(frontier, "protectedAdmission", query, "",/, "protected admission goes through the memo");
 assert.match(source, /frontierMemo\(frontier, "pageVariant", query, cursorKey\(cursor\),/, "page variant identity goes through the memo");
 assert.match(source, /if \(response\?\.queryVariant\) return computePageVariantId\(frontier, query, cursor, response\);/, "a provider-returned variant is always validated fresh");
+
+// W589: one adopted-qualification read per frontier per window, shared by every protected query (not one per query).
+{
+  let reads = 0, now0 = 5_000_000;
+  const shared = {now: () => now0, root: "r", episodeId: "EP999"};
+  const read = args => { reads++; assert.equal(args.now, now0); return {reads}; };
+  assert.equal(frontierQualification(shared, read).reads, 1);
+  assert.equal(frontierQualification(shared, read).reads, 1, "a second query in the window reuses the frontier read");
+  now0 += 60_000;
+  assert.equal(frontierQualification(shared, read).reads, 2, "the window expires so a qualification change or expiry is seen");
+  now0 -= 1;
+  assert.equal(frontierQualification(shared, read).reads, 3, "a clock that moved backwards re-reads");
+  const failing = {now: () => 1, root: "r", episodeId: "EP999"};
+  let failures = 0;
+  for (let i = 0; i < 2; i++) assert.throws(() => frontierQualification(failing, () => { failures++; throw new Error("stale"); }), /stale/);
+  assert.equal(failures, 2, "a failed qualification read is never memoized");
+  assert.match(source, /qualification:frontierQualification\(frontier\)/, "protected admission uses the frontier qualification read");
+}
 console.log("test_w576_frontier_identity_memo: PASS");

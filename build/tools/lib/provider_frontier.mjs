@@ -12,6 +12,7 @@ import {pProviderRequestKey} from "./p_provider_requests.mjs";
 import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
 import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
+import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {credential, loadEnv} from "./env.mjs";
 import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider_cache.mjs";
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency, mediaProviderLimit, parseRetryAfter} from "./provider_rate_limits.mjs";
@@ -222,10 +223,20 @@ export function frontierMemo(frontier, name, query, key, compute) {
   rows.set(key, {at: now, value});
   return value;
 }
+// W589: the per-query memo above still re-read the adopted qualification (about twelve statSync calls) once per protected query
+// per window; EP001 P04 2026-10-15 spent ~22% of 426 s CPU there across ~800 queries. One read per frontier per window, same
+// FRONTIER_IDENTITY_MEMO_MS freshness as the per-query memo. Errors are never memoized.
+export function frontierQualification(frontier,read=readAdoptedProviderQualification){
+  const now=Number(frontier.now()),hit=frontier.qualificationMemo;
+  if(hit&&now>=hit.at&&now-hit.at<FRONTIER_IDENTITY_MEMO_MS)return hit.value;
+  const value=read({root:frontier.root,episodeId:frontier.episodeId,now});
+  frontier.qualificationMemo={at:now,value};
+  return value;
+}
 function protectedAdmissionIdentity(frontier,query){
   if(!protectedTextQuery(query))return null;
   return frontierMemo(frontier, "protectedAdmission", query, "", () =>
-    admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now()}));
+    admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now(),qualification:frontierQualification(frontier)}));
 }
 
 function pageIdentity(frontier, query, cursor, adapter) {

@@ -70,8 +70,9 @@ export function validateProtectedContextQualification(value,expected={}){
   return{ok:errors.length===0,errors};
 }
 
-export function admitProtectedContext({root,episodeId,contract,variant,now=Date.now()}={}){
-  const baseline=readAdoptedProviderQualification({root,episodeId,now});
+// `qualification` lets a caller that admits many variants in one pass (the P04 frontier) share one adopted-qualification read.
+export function admitProtectedContext({root,episodeId,contract,variant,now=Date.now(),qualification=null}={}){
+  const baseline=qualification||readAdoptedProviderQualification({root,episodeId,now});
   const row=baseline.snapshot.rows.find(item=>item.providerId===contract?.providerId);
   if(row?.status!=="qualified"||row.contractHash!==hashContract(contract)||!(baseline.eligibleProviderIds||[]).includes(contract?.providerId))throw fail("CAPABILITY_UNAVAILABLE","baseline provider qualification is not current");
   const capability=baseline.protectedContextByProvider?.[contract.providerId];
