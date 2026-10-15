@@ -2,10 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {execFile} from "node:child_process";
+import {pathToFileURL} from "node:url";
 import {validate} from "./schema_check.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {readStageReuseAudits} from "./reuse_audit.mjs";
+import {summarizeShipTrends} from "./ship_wallclock_review.mjs";
 
 const STAGE=/^P(?:0\d|1[0-3])$/;
 const EPISODE=/^EP\d{3}$/;
@@ -17,6 +19,23 @@ const relative=(root,file)=>path.relative(root,file).replaceAll("\\","/");
 const inside=(root,file)=>{const base=path.resolve(root),target=path.resolve(base,file);if(!target.startsWith(`${base}${path.sep}`))throw new Error("review path escapes checkout");for(let current=target;current!==base;current=path.dirname(current)){try{if(fs.lstatSync(current).isSymbolicLink())throw new Error("review path crosses a link");}catch(error){if(error.code!=="ENOENT")throw error;}}return target;};
 const finite=value=>Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;
 const median=values=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b);return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;};
+const comparableCount=(prior,current)=>prior==null||current==null?prior==null&&current==null:Number.isFinite(Number(prior))&&Number(prior)>=Number(current);
+export function stageWorkComparable(prior,current){
+  return ["total","fresh"].every(key=>comparableCount(prior.workUnits?.[key],current.workUnits?.[key]))
+    && comparableCount(prior.provider?.calls,current.provider?.calls)
+    && comparableCount(prior.modelCalls,current.modelCalls);
+}
+export function stageTrend(current,prior){
+  const comparable=prior.filter(row=>row.status==="completed"&&stageWorkComparable(row,current)).sort((a,b)=>Date.parse(a.endedAt)-Date.parse(b.endedAt));
+  const baseline=comparable.filter(row=>finite(row.wallMs)!==null).sort((a,b)=>a.wallMs-b.wallMs)[0]||null;
+  const lastFive=[...comparable.slice(-4),current];
+  const monotonic=lastFive.length===5&&lastFive.every((row,index)=>index===0||row.wallMs>lastFive[index-1].wallMs);
+  const slower=!!baseline&&current.wallMs>baseline.wallMs*1.25;
+  const frameShares=rows=>{const shares=new Map();for(const row of rows||[])shares.set(row.location,Math.max(shares.get(row.location)||0,row.share));return shares;};
+  const old=frameShares(baseline?.profile?.summary?.topInclusive),now=frameShares(current.profile?.summary?.topInclusive);
+  const hotspots=[...now].map(([location,share])=>({location,share,baselineShare:old.get(location)||0,shareGrowth:share-(old.get(location)||0)})).filter(row=>row.shareGrowth>0).sort((a,b)=>b.shareGrowth-a.shareGrowth).slice(0,5);
+  return {baselineRunId:baseline?.runId||null,baselineMs:baseline?.wallMs??null,comparableRuns:comparable.length,monotonic,slower,hotspots};
+}
 
 function processRows(){
   return new Promise(resolve=>{
@@ -147,11 +166,11 @@ export function reviewVerdict({wallMs,budgetMs,medianMs,profile,workUnits=null,p
   return "OK";
 }
 function queueWorkItem(root,record){
-  const top=record.profile.summary.topSelf[0]?.location||"stage-total";
+  const top=record.trend?.hotspots?.[0]?.location||record.profile.summary.topSelf[0]?.location||"stage-total";
   const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
   const dir=inside(root,fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock");fs.mkdirSync(dir,{recursive:true});
   const file=path.join(dir,`stage-wallclock-${record.stage}-${key}.json`);
-  const evidence={schemaVersion:1,kind:"stage-speed-up",repairType:record.verdict==="OVER_TARGET"?"STAGE_OVER_TARGET":"STAGE_SPEED_REVIEW",status:"queued",stage:record.stage,episode:record.episode,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,workUnits:record.workUnits,profile:record.profile.summary};
+  const evidence={schemaVersion:1,kind:"stage-speed-up",repairType:record.verdict==="OVER_TARGET"?"STAGE_OVER_TARGET":"STAGE_SPEED_REVIEW",status:"queued",stage:record.stage,episode:record.episode,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,trend:record.trend,workUnits:record.workUnits,profile:record.profile.summary};
   fs.writeFileSync(file,`${JSON.stringify(evidence,null,2)}\n`);
   return relative(root,file);
 }
@@ -164,12 +183,13 @@ export function writeStageWallclockReview({root=process.cwd(),episode,stage,runI
   const profileData=profile||readProfileSummary(root,episode,stage,runId);
   const reviewPath=`build/runtime/stage_wallclock_reviews/${episode}/${stage}/${runId}.json`;
   const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null};
-  record.verdict=reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
+  record.trend=stageTrend(record,prior);
+  record.verdict=record.trend.slower||record.trend.monotonic?"SLOWER_FOR_SAME_WORK":reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
   // W541: a reuse defect in this run (over-broad identity, untraceable input, undeclared path) outranks the timing verdict.
   record.reuseAudit=readStageReuseAudits({root,episode,stageId:stage,since:startedAt}).map(({classification,component,defect})=>({classification,component,defect}));
   if(record.reuseAudit.some(row=>row.defect))record.verdict="REUSE_DEFECT";
   if(record.verdict!=="OK"){
-    const top=record.profile.summary.topSelf[0]?.location||"stage-total";
+    const top=record.trend.hotspots[0]?.location||record.profile.summary.topSelf[0]?.location||"stage-total";
     const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
     record.workItemPath=`${fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock"}/stage-wallclock-${stage}-${key}.json`;
   }
@@ -178,4 +198,24 @@ export function writeStageWallclockReview({root=process.cwd(),episode,stage,runI
   const file=inside(root,reviewPath);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`${JSON.stringify(record,null,2)}\n`);
   retainProfiles(root,episode,stage);
   return record;
+}
+export function summarizeStageTrends(root=process.cwd(),limit=5){
+  if(!Number.isSafeInteger(limit)||limit<1)throw new Error("summary limit must be positive");
+  const lines=[];
+  for(let n=0;n<=13;n++){
+    const stage=`P${String(n).padStart(2,"0")}`;
+    const runs=history(root,stage,"").sort((a,b)=>Date.parse(a.endedAt)-Date.parse(b.endedAt));
+    if(!runs.length)continue;
+    lines.push(`${stage}:`);
+    for(const run of runs.slice(-limit)){
+      const trend=stageTrend(run,runs.filter(row=>Date.parse(row.endedAt)<Date.parse(run.endedAt)));
+      lines.push(`  ${run.episode} ${run.runId} ${run.wallMs}ms baseline=${trend.baselineMs??"none"}ms verdict=${trend.slower||trend.monotonic?"SLOWER_FOR_SAME_WORK":run.verdict} monotonic=${trend.monotonic}`);
+    }
+  }
+  return lines.join("\n")||"No completed stage reviews.";
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href&&process.argv.includes("--summary")){
+  const arg=name=>{const index=process.argv.indexOf(name);return index<0?null:process.argv[index+1];};
+  const root=arg("--root")||process.cwd(),limit=Number(arg("--last")||5);
+  console.log(`${summarizeStageTrends(root,limit)}\nShips:\n${summarizeShipTrends(root,limit,arg("--channel-root"))}`);
 }

@@ -22,7 +22,8 @@ import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
-import {appendStageTimingEvents} from "./lib/stage_timing.mjs";
+import {appendReleaseTimingEvents,appendStageTimingEvents} from "./lib/stage_timing.mjs";
+import {reviewWatcherRestart} from "./lib/ship_wallclock_review.mjs";
 import {isPipelineMap,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
 import {loadExecutionMap} from "./execution_map.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mjs";
@@ -380,25 +381,43 @@ export function nextStageUsesOmniRoute({root = process.cwd(), supervisor, snapsh
   if (inspect(stage)) return true;
   return false;
 }
-export async function runOmniRouteReadyWatcherPass({root = process.cwd(), supervisor, ensure = prepareOmniRouteRequest, run = runWatcherPass} = {}) {
-  if(!anyOmniRouteConfigured(root))return run({supervisor});
+export async function runOmniRouteReadyWatcherPass({root = process.cwd(), supervisor, ensure = prepareOmniRouteRequest, run = runWatcherPass, onPhase = null} = {}) {
+  const routeStart=Date.now(),configured=anyOmniRouteConfigured(root);
+  if(!configured){onPhase?.("omniroute-route-scope",routeStart,Date.now());onPhase?.("omniroute-health",Date.now(),Date.now(),"skipped");return run({supervisor});}
   const startedAt=Date.now(),snapshot=supervisor?.inspectBoundary?.(),stage=snapshot?.boundary?.id,episode=snapshot?.job?.episode;
   const phaseEvents=[],passId=crypto.randomUUID();
   const record=(phase,start)=>{if(!/^EP\d{3}$/.test(String(episode||""))||!/^P(?:0\d|1[0-3])$/.test(String(stage||"")))return;const end=Date.now();phaseEvents.push({schemaVersion:1,event:"supervisor-pass",eventId:`${passId}:${phase}`,episode,stage,status:"observed",phase,startedAt:new Date(start).toISOString(),endedAt:new Date(end).toISOString(),durationMs:end-start,recordedAt:new Date().toISOString()});};
   const flush=()=>{if(!phaseEvents.length)return;try{appendStageTimingEvents(root,phaseEvents);}catch(error){console.warn(`OmniRoute pass timing unavailable: ${redactSecretText(String(error?.code||error?.message||error),{root})}`);}};
-  const usesOmni=nextStageUsesOmniRoute({root,supervisor,snapshot});record("omniroute-route-scope",startedAt);
-  if (!usesOmni){flush();return run({supervisor});}
+  const usesOmni=nextStageUsesOmniRoute({root,supervisor,snapshot});record("omniroute-route-scope",startedAt);onPhase?.("omniroute-route-scope",routeStart,Date.now());
+  if (!usesOmni){onPhase?.("omniroute-health",Date.now(),Date.now(),"skipped");flush();return run({supervisor});}
   const healthStarted=Date.now();
   try {
     const health = await ensureOmniRouteForVideoRun({root, ensure});
     if (health?.ok === false) throw new Error(health.reason || "OmniRoute health check failed");
   } catch (error) {
-    record("omniroute-health",healthStarted);flush();
+    record("omniroute-health",healthStarted);onPhase?.("omniroute-health",healthStarted,Date.now());flush();
     return {status: "blocked-omniroute-health", nextStage: supervisor?.inspectBoundary?.()?.boundary?.id || null,
       reason: "next stage requires a configured OmniRoute route", error: String(error?.message || error)};
   }
-  record("omniroute-health",healthStarted);flush();
+  record("omniroute-health",healthStarted);onPhase?.("omniroute-health",healthStarted,Date.now());flush();
   return run({supervisor});
+}
+export function recordWatcherStartupTiming({root,supervisor,startedMs,phases}){
+  const snapshot=supervisor?.inspectBoundary?.();
+  const episode=snapshot?.job?.episode||readJsonFile(path.join(root,"build/episode_cursor.json"))?.episode;
+  if(!/^EP\d{3}$/.test(String(episode||"")))return [];
+  const stage=snapshot?.boundary?.id||"P00",end=Date.now(),id=crypto.randomUUID();
+  const file=path.join(root,"build/runtime/stage_timing",`${episode}.jsonl`);
+  let existing=[];
+  try{existing=fs.existsSync(file)?fs.readFileSync(file,"utf8").split(/\r?\n/).filter(Boolean).flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}}):[];}catch{}
+  for(const phase of ["engine-rebind","readiness"]){const name=phase==="engine-rebind"?"engine-rebind-decision":"readiness";const row=existing.findLast(row=>row.event==="supervisor-pass"&&row.phase===phase&&Date.parse(row.startedAt)>=startedMs);phases.push(row?{phase:name,startedMs:Date.parse(row.startedAt),endedMs:Date.parse(row.endedAt)}:{phase:name,startedMs:end,endedMs:end,status:"not-reached"});}
+  phases.push({phase:"ready",startedMs,endedMs:end});
+  const events=phases.map(row=>({schemaVersion:1,event:"watcher-startup",eventId:`${id}:${row.phase}`,episode,stage,status:row.status||"observed",phase:row.phase,startedAt:new Date(row.startedMs).toISOString(),endedAt:new Date(row.endedMs).toISOString(),durationMs:Math.max(0,row.endedMs-row.startedMs),recordedAt:new Date().toISOString()}));
+  const written=appendStageTimingEvents(root,events);
+  appendReleaseTimingEvents(root,[{...events.find(row=>row.phase==="ready"),episode:null}],{episode:null});
+  const trend=reviewWatcherRestart({root,episode,startedMs,endedMs:end});
+  console.log(`SHIP_RESTART_TREND ${trend.verdict} ${trend.durationMs}ms baseline=${trend.baselineMs??"none"}ms`);
+  return written;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
@@ -429,10 +448,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     process.exit(0);
   };
   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
-  let initialResult;
-  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
-  if(watch)recordWatcherResumeAudit(root);
-  if(!initialResult) do { try{initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  let initialResult;const startupStarted=Math.round(performance.timeOrigin),startupPhases=[];
+  const markStartup=(phase,startedMs,endedMs=Date.now(),status="observed")=>startupPhases.push({phase,startedMs,endedMs,status});
+  if(watch)markStartup("bootstrap",startupStarted);
+  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);const phaseStart=Date.now();try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}finally{markStartup("stale-state-sweep",phaseStart);}}
+  if(watch){const phaseStart=Date.now();try{recordWatcherResumeAudit(root);}finally{markStartup("resume-audit",phaseStart);}}
+  if(!initialResult) do { try{const phaseStart=Date.now();initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor,onPhase:markStartup}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});if(watch)markStartup("first-supervisor-pass",phaseStart);}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(watch)try{recordWatcherStartupTiming({root,supervisor,startedMs:startupStarted,phases:startupPhases});}catch(error){console.warn(`watcher startup timing unavailable: ${redactSecretText(String(error?.message||error),{root})}`);}
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
     const schedule=(delay=15000)=>{
       if(scheduleTimer)clearTimeout(scheduleTimer);

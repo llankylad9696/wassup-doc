@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {writeShipWallclockReview} from "./lib/ship_wallclock_review.mjs";
+import {reviewWatcherRestart,shipPhaseTrends,summarizeShipTrends,writeShipWallclockReview} from "./lib/ship_wallclock_review.mjs";
 import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords, retryableTraceInputRace} from "./affected_tests.mjs";
 
 const durations = new Map([["build/tools/test_fast.mjs", 100], ["build/tools/test_slow.mjs", 900], ["build/tools/test_changed.mjs", 50]]);
@@ -83,6 +83,23 @@ try {
   assert.equal(writeShipWallclockReview({...input, shipId: "ship-slow", status: "completed"}).verdict, "SLOWER_THAN_HISTORY");
   const emptyTiming = path.join(root, "empty.jsonl"); fs.writeFileSync(emptyTiming, "");
   assert.equal(writeShipWallclockReview({...input, shipId: "ship-clear", timingFile: emptyTiming, status: "completed", endedMs: started + 100}).verdict, "OK");
+  const historical=Array.from({length:4},(_,index)=>({shipId:`prior-${index}`,status:"completed",startedAt:at(-300000+index*10000),endedAt:at(-299000+index*10000),tests:{executed:2,reused:0},phases:{preship:1000+index*100,preflight:100+index*10}}));
+  for(const row of historical)fs.writeFileSync(path.join(root,`build/runtime/ship_wallclock_reviews/${row.shipId}.json`),JSON.stringify(row));
+  assert.equal(shipPhaseTrends({preship:1400},{executed:3,reused:0},historical)[0].verdict,"OK","more selected tests cannot use a smaller ship as baseline");
+  assert.equal(shipPhaseTrends({preship:1400},{executed:2,reused:0},historical)[0].monotonic,true);
+  const later=started+20000;
+  fs.writeFileSync(timing,`${fs.readFileSync(timing,"utf8")}${JSON.stringify({event:"release-step",releaseId:"trend-current",step:"preship",startedAt:new Date(later).toISOString(),endedAt:new Date(later+7000).toISOString(),actualMs:7000,status:"completed"})}\n${JSON.stringify({event:"release-step",releaseId:"trend-current",step:"affected",startedAt:new Date(later+7000).toISOString(),endedAt:new Date(later+7800).toISOString(),actualMs:800,status:"completed"})}\n${JSON.stringify({event:"watcher-startup",phase:"ready",status:"observed",startedAt:new Date(later+7000).toISOString(),endedAt:new Date(later+7600).toISOString(),durationMs:600})}\n`);
+  const trend=writeShipWallclockReview({...input,shipId:"ship-trend",releaseId:"trend-current",startedMs:later,endedMs:later+8000,status:"completed"});
+  assert.equal(trend.verdict,"SLOWER_FOR_SAME_WORK");
+  assert.equal(trend.phaseTrends.find(row=>row.phase==="preship")?.baselineMs,1000);
+  assert.equal(trend.phases.restart,600);
+  assert.equal(trend.phases["engine:release"],800);
+  assert.equal(trend.phases.preflight,0);
+  assert.match(summarizeShipTrends(root,1),/preship 7000ms baseline=1000ms verdict=SLOWER_FOR_SAME_WORK/);
+  assert.equal(reviewWatcherRestart({root:channel,episode:"EP042",startedMs:later+8000,endedMs:later+10000}).verdict,"SLOWER_FOR_SAME_WORK");
+  assert.ok(fs.existsSync(path.join(channel,"build/runtime/repair_queue/ship_wallclock/restart.json")));
+  fs.writeFileSync(path.join(channel,"build/runtime/stage_timing/release.jsonl"),`${JSON.stringify({event:"watcher-startup",phase:"ready",status:"observed",eventId:"older-episode",endedAt:new Date(later-1000).toISOString(),durationMs:700})}\n`);
+  assert.equal(reviewWatcherRestart({root:channel,episode:"EP042",startedMs:later+8000,endedMs:later+10000}).baselineMs,700,"restart comparison crosses episode boundaries through the bounded release ledger");
   assert.ok(!JSON.stringify(passed).includes(root));
   console.log("ship wall-clock review: PASS");
 } finally { fs.rmSync(root, {recursive: true, force: true}); }

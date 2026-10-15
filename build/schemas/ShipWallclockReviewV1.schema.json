@@ -15,6 +15,8 @@
     "wallMs": {"type": "number", "minimum": 0},
     "steps": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["step", "durationMs", "status", "budgetMs"], "properties": {"step": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}, "status": {"type": "string"}, "budgetMs": {"type": ["number", "null"]}}}},
     "preshipPhases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
+    "phases": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+    "phaseTrends": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs", "baselineMs", "baselineShipId", "comparableShips", "monotonic", "verdict"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}, "baselineMs": {"type": ["number", "null"], "minimum": 0}, "baselineShipId": {"type": ["string", "null"]}, "comparableShips": {"type": "integer", "minimum": 0}, "monotonic": {"type": "boolean"}, "verdict": {"enum": ["OK", "SLOWER_FOR_SAME_WORK"]}}}},
     "tests": {"type": "object", "additionalProperties": false, "required": ["executed", "reused"], "properties": {"executed": {"type": "integer", "minimum": 0}, "reused": {"type": "integer", "minimum": 0}}},
     "rerunReasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["reason", "count"], "properties": {"reason": {"type": "string"}, "count": {"type": "integer", "minimum": 1}}}},
     "reuseAudit": {
@@ -33,7 +35,7 @@
     "criticalPathTests": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["test", "seconds"], "properties": {"test": {"type": "string"}, "seconds": {"type": "number", "minimum": 0}}}},
     "history": {"type": "object", "additionalProperties": false, "required": ["ships", "medianMs", "bestMs", "basis"], "properties": {"ships": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"]}, "bestMs": {"type": ["number", "null"]}, "basis": {"const": "release-step-boundary"}}},
     "budgets": {"type": "object", "additionalProperties": false, "required": ["overTargetSteps"], "properties": {"overTargetSteps": {"type": "array", "items": {"type": "string"}}}},
-    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "REUSE_MISS", "REUSE_DEFECT"]},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "SLOWER_FOR_SAME_WORK", "OVER_TARGET", "REUSE_MISS", "REUSE_DEFECT"]},
     "reviewPath": {"type": "string"},
     "workItemPath": {"type": ["string", "null"]}
   }
