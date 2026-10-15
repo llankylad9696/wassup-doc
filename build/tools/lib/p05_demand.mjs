@@ -18,7 +18,7 @@ const tier=(candidate,requirement,capabilities)=>{const contentClass=contentClas
 
 export function loadP05DemandConfig(root){
   const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8"));
-  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerJudgeCall)||value.maxCandidatesPerJudgeCall<1||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-claude-judge"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-requirement-groups"]))throw new TypeError("P05 demand config is malformed");
+  if(value.schemaVersion!=="P05DemandV1"||!(value.defaultAcceptRate>0&&value.defaultAcceptRate<=1)||!(value.minimumHistoricalAcceptRate>0&&value.minimumHistoricalAcceptRate<=1)||!Number.isSafeInteger(value.spareAccepted)||value.spareAccepted<0||!Number.isSafeInteger(value.maxWaveOptionsPerRequirement)||value.maxWaveOptionsPerRequirement<1||!Number.isSafeInteger(value.maxCandidatesPerJudgeCall)||value.maxCandidatesPerJudgeCall<1||!Number.isSafeInteger(value.judgeBatchWaitMs)||value.judgeBatchWaitMs<0||value.judgeBatchWaitMs>5000||!value.downloadHostConcurrency||!value.modelRouteConcurrency||![...Object.values(value.downloadHostConcurrency),...Object.values(value.modelRouteConcurrency)].every(number=>Number.isSafeInteger(number)&&number>0)||!Number.isSafeInteger(value.downloadHostConcurrency.default)||!Number.isSafeInteger(value.modelRouteConcurrency["p05-relevance"])||!Number.isSafeInteger(value.modelRouteConcurrency["media-triage-visual"])||!Number.isSafeInteger(value.modelRouteConcurrency["p05-claude-judge"])||value.modelRouteConcurrency["p05-claude-judge"]>12||!Number.isSafeInteger(value.modelRouteConcurrency["p05-requirement-groups"]))throw new TypeError("P05 demand config is malformed");
   return value;
 }
 export function requirementNeed(row,memory,config){
@@ -69,21 +69,20 @@ export function createP05Limiter(config,{mode="all",accountCount=Infinity}={}){c
 
 /** Complete a wave's candidate preparation before dispatching relevance for that requirement. */
 export function createP05RelevanceCoordinator(wave,{config,judge,dispatch,contextCeilingTokens=Infinity,maxOutputTokens=0}={}){
-  const groups=new Map();
+  const groups=new Map(),ready=[];
+  let timer=null;
   for(const pair of wave){const id=pair.requirement.opportunityId,group=groups.get(id)||{expected:new Set(),arrived:new Set(),pending:[],flushed:false};group.expected.add(pair.candidate.candidateId);groups.set(id,group);}
-  const flush=group=>{
-    if(group.flushed||group.arrived.size!==group.expected.size)return;
-    group.flushed=true;
-    const pending=group.pending;
-    for(let offset=0;offset<pending.length;){
+  const flush=force=>{
+    if(timer){clearTimeout(timer);timer=null;}
+    while(ready.length >= config.maxCandidatesPerJudgeCall || force && ready.length){
       const chunk=[];
-      while(offset<pending.length&&chunk.length<config.maxCandidatesPerJudgeCall){
-        const next=pending[offset];
+      while(ready.length&&chunk.length<config.maxCandidatesPerJudgeCall){
+        const next=ready[0];
         if(Buffer.byteLength(JSON.stringify([...chunk,next].map(row=>row.args)),"utf8")+maxOutputTokens>contextCeilingTokens){
-          if(!chunk.length){next.reject(new RangeError("P05 single relevance pair exceeds bounded context ceiling"));offset++;}
+          if(!chunk.length){next.reject(new RangeError("P05 single relevance pair exceeds bounded context ceiling"));ready.shift();}
           break;
         }
-        chunk.push(next);offset++;
+        chunk.push(ready.shift());
       }
       if(!chunk.length)continue;
       Promise.resolve().then(()=>dispatch(()=>judge(chunk.map(row=>row.args)))).then(values=>{
@@ -91,16 +90,21 @@ export function createP05RelevanceCoordinator(wave,{config,judge,dispatch,contex
         chunk.forEach((row,index)=>row.resolve(values[index]));
       }).catch(error=>chunk.forEach(row=>row.reject(error)));
     }
+    if(ready.length && !timer)timer=setTimeout(()=>flush(true),config.judgeBatchWaitMs ?? 250);
+  };
+  const releaseGroup=group=>{
+    if(group.flushed||group.arrived.size!==group.expected.size)return;
+    group.flushed=true;ready.push(...group.pending);flush(false);
   };
   return {
     judge(args){const id=args.requirement?.opportunityId,candidateId=args.candidate?.candidateId,group=groups.get(id);
       if(!group||!group.expected.has(candidateId)||group.arrived.has(candidateId))throw new TypeError("P05 relevance arrival is absent or duplicated");
       group.arrived.add(candidateId);
-      return new Promise((resolve,reject)=>{group.pending.push({args,resolve,reject});flush(group);});
+      return new Promise((resolve,reject)=>{group.pending.push({args,resolve,reject});releaseGroup(group);});
     },
     complete(pair){const group=groups.get(pair.requirement.opportunityId),id=pair.candidate.candidateId;
       if(!group||!group.expected.has(id))throw new TypeError("P05 wave completion is unknown");
-      group.arrived.add(id);flush(group);
+      group.arrived.add(id);releaseGroup(group);
     }
   };
 }

@@ -1052,6 +1052,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p05_demand.mjs",
   "build/tools/test_p05_batch_relevance.mjs",
   "build/tools/test_p05_claude_judge.mjs",
+  "build/tools/test_claude_local_direct.mjs",
   "build/tools/test_p05_budget_carry.mjs",
   "build/tools/test_protected_context_assessment_contract.mjs",
   "build/tools/test_w532_p04_admission.mjs",

@@ -21,6 +21,11 @@ for(const id of requirements.map(row=>row.opportunityId)){const receipts=results
 const one=wave.slice(0,3),short=createP05RelevanceCoordinator(one,{config,judge,dispatch:run=>run(),contextCeilingTokens:131072,maxOutputTokens:1500});
 const pending=short.judge({candidate:one[0].candidate,requirement:one[0].requirement});short.complete(one[1]);short.complete(one[2]);assert.equal((await pending).candidateId,one[0].candidate.candidateId,"cached or rights-blocked pairs do not strand the batch");
 const splitConfig={...config,maxCandidatesPerJudgeCall:2};let chunks=0;const split=createP05RelevanceCoordinator(one,{config:splitConfig,judge:async rows=>(chunks++,rows),dispatch:run=>run()});await Promise.all(one.map(pair=>split.judge({candidate:pair.candidate,requirement:pair.requirement})));assert.equal(chunks,2,"configured per-call cap splits larger requirements");
+const scattered=Array.from({length:10},(_,i)=>({requirement:{opportunityId:`beat-${i}`},candidate:{candidateId:`shot-${i}`}}));const sizes=[];
+const packed=createP05RelevanceCoordinator(scattered,{config:{...config,maxCandidatesPerJudgeCall:6,judgeBatchWaitMs:250},judge:async rows=>{sizes.push(rows.length);return rows;},dispatch:run=>run()});
+await Promise.all(scattered.map(async(pair,i)=>{await new Promise(resolve=>setTimeout(resolve,i*12));return packed.judge({candidate:pair.candidate,requirement:pair.requirement});}));
+assert(sizes[0]>=5,"realistic staggered single-candidate requirements fill at least five of six batch slots");
+assert.equal(sizes.reduce((a,b)=>a+b,0),10,"cross-requirement packing retains the full verdict census");
 const gate=createP05CandidateGate();let inside=0,overlap=false;await Promise.all([1,2,3].map(()=>gate({candidateId:"same"},async()=>{inside++;overlap||=inside>1;await new Promise(resolve=>setTimeout(resolve,2));inside--;})));assert.equal(overlap,false,"shared candidate materialization remains serialized");
 const root=makeTestTempDir("p05-batch-cache-");try{
   let checks=0;const requirement={opportunityId:"cache",relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},sharedReceipt={requestId:"shared-call"};

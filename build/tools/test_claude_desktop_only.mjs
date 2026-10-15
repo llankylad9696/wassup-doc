@@ -13,11 +13,14 @@ const files = sources.flatMap(relative => fs.readdirSync(path.join(root, relativ
   .map(name => path.join(relative, String(name)).replaceAll("\\", "/"))
   .filter(name => /\.(mjs|cjs|js)$/.test(name) && !/(^|\/)test_[^/]*$/.test(name)));
 const offenders = files.filter(file => {
+  if (file === "build/tools/lib/claude_local_client.mjs") return false;
   const source = fs.readFileSync(path.join(root, file), "utf8");
   return /\b(?:resolveClaudeCli|callClaudeLocalOnce|CLAUDE_LEAN_ARGS|CLAUDE_CLI_PATH)\b/.test(source)
     || /\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\s*\([^\n]*(?:claude\.(?:exe|cmd)|["']claude["'])/i.test(source);
 });
-assert.deepEqual(offenders, [], "Claude CLI has no executable call sites");
+assert.deepEqual(offenders, [], "only the canonical Claude client may launch the CLI");
+const client=fs.readFileSync(path.join(root,"build/tools/lib/claude_local_client.mjs"),"utf8");
+assert.match(client,/CLAUDE_LEAN_ARGS/);assert.match(client,/completeViaBridge/);assert.match(client,/authenticatedAccount/);
 assert.equal(loadFailurePolicy(root).classifications["claude-desktop-unavailable"].class, "transient", "desktop unavailability uses the provider deferral class");
 assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/config/llm_routing.json"), "utf8")).claudeDesktop.haikuModel, "claude-haiku-5-5");
 

@@ -9,6 +9,7 @@ import {stagePauseError} from "./lib/autopilot_drain.mjs";
 import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
 
 const config=loadP05DemandConfig(process.cwd());
+assert.equal(config.modelRouteConcurrency["p05-claude-judge"],6,"six concurrent direct judges are configured");
 const row=(id,mediaType="image")=>({opportunityId:id,shotSlots:1,mediaType});
 const pair=(id,requirement,mediaType="image",license="CC-BY",score=50)=>({candidate:{candidateId:id,mediaType,rights:{license},relevance:{score},sourceUrl:`https://images.pexels.com/${id}`},requirement,dispatched:false});
 const accepted=entry=>({pair:entry,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:entry.candidate.candidateId}}}}});
@@ -64,6 +65,7 @@ const pauseRoot=makeTestTempDir("p05-pause-");try{
   assert.equal(resumedBudget.priorSpentMs,5,"time between processes is excluded from the wall budget");resumedBudget.close();
   fs.rmSync(file);assert.equal(p05DispatchAllowed(pauseRoot,budget),true,"restart can dispatch remaining units");
 }finally{removeTempDirSafe(pauseRoot);}
+const invalid=makeTestTempDir("p05-demand-cap-");try{fs.mkdirSync(path.join(invalid,"build/config"),{recursive:true});fs.writeFileSync(path.join(invalid,"build/config/p05_demand.json"),JSON.stringify({...config,modelRouteConcurrency:{...config.modelRouteConcurrency,"p05-claude-judge":13}}));assert.throws(()=>loadP05DemandConfig(invalid),/malformed/,"the direct judge cap cannot exceed twelve");}finally{removeTempDirSafe(invalid);}
 const hostConfig={...config,downloadHostConcurrency:{default:1},modelRouteConcurrency:{"p05-relevance":2,"media-triage-visual":2}},hostLimit=createP05Limiter(hostConfig);
 let hostActive=0,hostPeak=0;await Promise.all(["a","b"].map(id=>hostLimit(pair(id,requirement).candidate,async()=>{hostActive++;hostPeak=Math.max(hostPeak,hostActive);await new Promise(resolve=>setTimeout(resolve,5));hostActive--;})));assert.equal(hostPeak,1,"download host cap is read from config");
 const routeLimit=createP05Limiter({...hostConfig,downloadHostConcurrency:{default:2},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":2}});

@@ -1,4 +1,4 @@
-// W567: P05 visual judge = Claude Haiku 5.5 on the actual frames, answered by the logged-in desktop account (W568 bridge).
+// W567/W600: P05 visual judge = Claude Haiku 5.5 on the actual frames, through the logged-in direct account with bridge fallback.
 // User 2026-10-14 (DECISIONS W567): Haiku judges; grades IDEAL > SUBSTITUTE > GENERIC > REJECT so a beat fills from the best
 // usable media instead of nothing ("wouldn't it be better to have a powerhouse image there instead of no image"); every
 // request stays inside the Haiku cheap band. One evidence sheet per candidate (an image, three video frames side by side, or
@@ -14,6 +14,7 @@ import {protectedContextAssessmentSchema,validateProtectedContextAssessment} fro
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
+export const P05_JUDGE_EFFORT="low",P05_JUDGE_THINKING_TOKENS=3000;
 export const P05_GRADES=Object.freeze(["IDEAL","SUBSTITUTE","GENERIC","REJECT"]);
 // Grade -> the rubric projection the existing CandidateCheckV1 relevance row reads (minimumScore 60 / minimumCoverage 0.5).
 const GRADE_COVERAGE=Object.freeze({IDEAL:1,SUBSTITUTE:0.75,GENERIC:0.5,REJECT:0});
@@ -90,24 +91,24 @@ const protectedOf=requirement=>{const value=requirement?.inventoryQuery?.protect
 /** Cache key for one judgement: the exact sheet bytes and the exact shot (not the requirement id). */
 export function p05JudgementKey({sheet,requirement}){return sha({version:P05_JUDGE_VERSION,model:P05_JUDGE_MODEL,sheet:sheet.sha256,layout:sheet.layout,shot:p05JudgeShot(requirement),protectedContext:protectedOf(requirement)});}
 
-/** Build one Haiku request for one requirement's batch of candidates. */
+/** Build one Haiku request; every candidate carries its own shot and protected context. */
 export function buildP05JudgeRequest({requirement,items}){
   if(!Array.isArray(items)||!items.length)throw fail("MISSING_FIELD","P05 judge request has no candidates");
-  const protectedContext=protectedOf(requirement),requirementHash=sha(requirement);
-  const assessmentSchema=protectedContext?protectedContextAssessmentSchema({requirementHash,protectedContext}):null;
-  const candidates=items.map((item,index)=>({index:index+1,candidateId:item.candidateId,candidateHash:item.candidateHash,evidence:item.sheet.layout,provider:item.providerId||null,...(item.sheet.sceneIndexes?{sceneCount:item.sheet.sceneIndexes.length}:{}),image:path.basename(item.sheet.path)}));
-  const answer={verdicts:[{candidateId:"<as given>",grade:"IDEAL|SUBSTITUTE|GENERIC|REJECT",score:"integer 0-100 (IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59)",flags:[...FLAGS],reason:"one short sentence of what is visible",...(items.some(item=>item.sheet.layout==="scene-grid")?{bestScenes:"scene-grid only: up to 5 {scene:number,score:0-100} best matching scene numbers"}:{}),...(protectedContext?{protectedContextAssessment:"object matching protectedContextAssessmentSchema below, candidateHash = that candidate's candidateHash"}:{})}]};
-  const userText=JSON.stringify(canonical({beat:p05JudgeShot(requirement),...(protectedContext?{protectedContext,protectedContextAssessmentSchema:assessmentSchema,rule:"one row per supplied term in supplied order; verdict SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN"}:{}),candidates,answerFormat:answer,instruction:"Return only JSON {\"verdicts\":[...]} with exactly one verdict per candidate in the given order. The attached images are in candidate order."}));
-  return {systemText:P05_JUDGE_SYSTEM,userText,imageAttachments:items.map(item=>({path:item.sheet.path,sha256:item.sheet.sha256,width:item.sheet.width,height:item.sheet.height})),requirementHash};
+  const candidates=items.map((item,index)=>{const rowRequirement=item.requirement||requirement;if(!rowRequirement)throw fail("MISSING_FIELD","P05 candidate has no requirement");const protectedContext=protectedOf(rowRequirement),requirementHash=sha(rowRequirement);
+    return {index:index+1,candidateId:item.candidateId,candidateHash:item.candidateHash,beat:p05JudgeShot(rowRequirement),evidence:item.sheet.layout,provider:item.providerId||null,...(item.sheet.sceneIndexes?{sceneCount:item.sheet.sceneIndexes.length}:{}),image:path.basename(item.sheet.path),...(protectedContext?{protectedContext,protectedContextAssessmentSchema:protectedContextAssessmentSchema({requirementHash,protectedContext})}:{})};});
+  const answer={verdicts:[{index:"candidate index as given",candidateId:"<as given>",grade:"IDEAL|SUBSTITUTE|GENERIC|REJECT",score:"integer 0-100 (IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59)",flags:[...FLAGS],reason:"one short sentence of what is visible",...(items.some(item=>item.sheet.layout==="scene-grid")?{bestScenes:"scene-grid only: up to 5 {scene:number,score:0-100} best matching scene numbers"}:{}),...(candidates.some(row=>row.protectedContext)?{protectedContextAssessment:"required for a candidate with protectedContext, using its own schema"}:{})}]};
+  const userText=JSON.stringify(canonical({candidates,answerFormat:answer,instruction:"Return only JSON {\"verdicts\":[...]} with exactly one verdict per candidate index in the given order. Judge each image against its own beat. Images are in candidate order. For protected context, one row per supplied term; SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN."}));
+  return {systemText:P05_JUDGE_SYSTEM,userText,imageAttachments:items.map(item=>({path:item.sheet.path,sha256:item.sheet.sha256,width:item.sheet.width,height:item.sheet.height}))};
 }
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
 /** Validate a Haiku answer; a malformed verdict becomes that candidate's typed UNKNOWN (never a stage failure). */
 export function parseP05JudgeAnswer({text,requirement,items}){
   let parsed;try{const match=String(text||"").match(/\{[\s\S]*\}/);parsed=JSON.parse(match?match[0]:"");}catch{return items.map(()=>({status:"UNKNOWN",reason:"P05 judge answer is not JSON"}));}
-  const verdicts=Array.isArray(parsed?.verdicts)?parsed.verdicts:[];const protectedContext=protectedOf(requirement),requirementHash=sha(requirement);
+  const verdicts=Array.isArray(parsed?.verdicts)?parsed.verdicts:[];
   return items.map((item,index)=>{
-    const value=verdicts.find(row=>row?.candidateId===item.candidateId)||(verdicts.length===items.length?verdicts[index]:null);
+    const rowRequirement=item.requirement||requirement,protectedContext=protectedOf(rowRequirement),requirementHash=sha(rowRequirement);
+    const value=verdicts.find(row=>row?.index===index+1 && row?.candidateId===item.candidateId)||verdicts.find(row=>row?.candidateId===item.candidateId && items.filter(other=>other.candidateId===item.candidateId).length===1)||(verdicts.length===items.length?verdicts[index]:null);
     if(!value||!P05_GRADES.includes(value.grade)||!Number.isFinite(Number(value.score))||typeof value.reason!=="string")return {status:"UNKNOWN",reason:"P05 judge verdict is missing or malformed"};
     const flags=Array.isArray(value.flags)?value.flags.filter(flag=>FLAGS.has(flag)):[];
     let assessment=null;
@@ -164,17 +165,21 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
   return async function judgeBatch(rows){
     const send=transport||context.services?.p05ClaudeTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
     const count=estimate||context.services?.estimateClaudeInputTokens||(await import("./claude_session_bridge.mjs")).estimateClaudeInputTokens;
-    const ceiling=judgeCeiling(context.root),requirement=rows[0].requirement;
+    const ceiling=judgeCeiling(context.root);
     const ask=async part=>{
-      const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet}));
-      const request=buildP05JudgeRequest({requirement,items});
+      const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet,requirement:row.requirement}));
+      const request=buildP05JudgeRequest({items});
       let estimatedInputTokens;try{estimatedInputTokens=assertP05CheapBand({request,estimate:count,ceiling});}
       catch(error){if(error.code!=="output-budget-rejected"||part.length<2)throw error;const half=Math.ceil(part.length/2);return [...await ask(part.slice(0,half)),...await ask(part.slice(half))];}
-      const response=await send({root:context.root,context,model:P05_JUDGE_MODEL,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:400+250*part.length});
+      // W600: effort low (measured 2026-10-15, 6 sheets: default effort thought 3940 tokens, overran the cap and returned a
+      // fragment; low = 1375 thinking + ~90/candidate answer, 10.5 s API). The cap covers that thinking plus the answer.
+      let response;
+      try{response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+250*part.length});}
+      catch(error){if(error?.code!=="claude-output-truncated"||part.length<2)throw error;const half=Math.ceil(part.length/2);return [...await ask(part.slice(0,half)),...await ask(part.slice(half))];}
       if(typeof response?.text!=="string")throw fail("PROVIDER_SHAPE_ERROR","P05 judge transport returned no text");
       const requestId=response.requestId||response.rawEnvelope?.session_id||null;
-      const verdicts=parseP05JudgeAnswer({text:response.text,requirement,items});
-      return part.map((row,index)=>{const verdict=verdicts[index],receipt={provider:"claude-desktop",selectedModel:P05_JUDGE_MODEL,requestId,responseHash:sha(response.text),estimatedInputTokens,judgedAt:new Date().toISOString()};
+      const verdicts=parseP05JudgeAnswer({text:response.text,items});
+      return part.map((row,index)=>{const verdict=verdicts[index],receipt={provider:"claude-desktop",transport:response.transport||"bridge",fallbackReason:response.fallbackReason||null,accountEmail:response.accountEmail||null,usage:response.usage||{available:false},selectedModel:P05_JUDGE_MODEL,requestId,responseHash:sha(response.text),estimatedInputTokens,judgedAt:new Date().toISOString()};
         if(verdict.status==="VALUE")cache.write(row.judgementKey,{verdict,sheet:row.sheet,receipt});
         return p05VisualAssessmentFromVerdict({verdict,sheet:row.sheet,requestId,judgementKey:row.judgementKey});});
     };

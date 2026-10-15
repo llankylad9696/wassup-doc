@@ -825,11 +825,13 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
     .map(name=>path.relative(ROOT,path.join(directory,String(name))).replaceAll("\\","/")));
   assert.deepEqual(offenders,[],"engine code must not import from plan/tools");
 }
-// W568: Claude calls route through the desktop bridge; the dedicated desktop-only test scans launch sites.
+// W600: Claude calls use the lean direct executable with the desktop bridge as a typed fallback.
 {
   const client=fs.readFileSync(path.join(ROOT,"build","tools","lib","claude_local_client.mjs"),"utf8");
   assert.match(client,/completeViaBridge/,"Claude client uses the desktop session bridge");
-  assert.doesNotMatch(client,/CLAUDE_LEAN_ARGS|resolveClaudeCli|spawn\(/,"Claude client cannot launch the CLI");
+  assert.match(client,/CLAUDE_LEAN_ARGS/,"Claude direct calls retain the lean process flags");
+  assert.match(client,/--input-format.*stream-json/,"Claude image calls use inline stream JSON");
+  assert.match(client,/authenticatedAccount/,"Claude direct calls require current claude.ai login");
 }
 // W115 stale-reference guard: scan active source and documentation, while preserving
 // immutable authority packets, work-order history, archived prototype material and runtime evidence.

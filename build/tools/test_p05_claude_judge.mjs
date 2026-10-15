@@ -62,6 +62,12 @@ try{
   const rows=cands.map((candidate,i)=>({candidate,requirement,sheet:items[i].sheet,judgementKey:p05JudgementKey({sheet:items[i].sheet,requirement})}));
   const judge=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:()=>1000});
   const out=await judge(rows);assert.equal(calls.length,1,"one Haiku call judges the batch");assert.equal(calls[0].model,P05_JUDGE_MODEL);assert.equal(calls[0].imageAttachments.length,3);
+  const otherRequirement={...requirement,opportunityId:"canal",visualPlan:{...requirement.visualPlan,idealShot:"Desert canal aerial",subject:"canal"}};
+  const mixedRequest=buildP05JudgeRequest({items:[{...items[0],requirement},{...items[1],requirement:otherRequirement}]});
+  const mixedCandidates=JSON.parse(mixedRequest.userText).candidates;
+  assert.equal(mixedCandidates[0].beat.idealShot,"Hoover Dam powerhouse interior");assert.equal(mixedCandidates[1].beat.idealShot,"Desert canal aerial");
+  const mixedRows=[rows[0],{...rows[1],requirement:otherRequirement}];calls=[];await judge(mixedRows);
+  assert.equal(calls.length,1,"two requirements share one Haiku request");
   assert(out.every(row=>row.grade==="SUBSTITUTE"&&row.verdict==="PARTIAL"&&row.model===P05_JUDGE_MODEL));
   assert(rows.every(row=>cache.read(row.judgementKey)),"every value verdict is saved as it lands");
   calls=[];const split=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:({imageAttachments})=>imageAttachments.length*40000});

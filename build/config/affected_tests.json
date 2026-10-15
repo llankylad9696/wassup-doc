@@ -15,8 +15,13 @@
       "tests": [
         "build/tools/test_claude_session_bridge.mjs",
         "build/tools/test_claude_desktop_only.mjs",
+        "build/tools/test_claude_local_direct.mjs",
         "build/tools/test_w22c_providers.mjs"
       ]
+    },
+    {
+      "path": "build/tools/test_claude_local_direct.mjs",
+      "tests": ["build/tools/test_claude_local_direct.mjs"]
     },
     {
       "path": "build/tools/lib/claude_session_bridge.mjs",
