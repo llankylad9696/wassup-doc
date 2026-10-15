@@ -1,0 +1,3 @@
+W592 is blocked before file inspection. Every shell attempt failed while starting the Windows setup helper with error 1223 (“operation canceled”), so I could not update the test or run any acceptance command. **No files were changed, and no tests can be reported as PASS or FAIL.**
+
+I’ve requested that the elevated command runner be restored or the lane relaunched. Once it starts, I can complete the edit and run the full acceptance list.

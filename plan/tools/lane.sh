@@ -126,7 +126,19 @@ if [ -n "${LANE_EFFORT:-}" ]; then
   case "$LANE_EFFORT" in low|medium|high) effort="$LANE_EFFORT" ;;
     *) echo "lane refused: LANE_EFFORT '$LANE_EFFORT' is not allowed (low|medium|high; xhigh wastes wall clock)" >&2; exit 67 ;; esac
 fi
-common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="$effort"
+# W595 (user 2026-10-15: "how do we allow the lanes to be able to spawn git and node that is approved ... elevate the sandbox
+# permissions if necessary all should be allowed to work as intended"): the unelevated restricted-token sandbox refused every
+# child process (spawnSync node/git/ffmpeg EPERM), so lanes could not run their own acceptance tests (W591/W592). The elevated
+# sandbox (probe 2026-10-15) spawns node/git, still refuses writes outside the worktree and still blocks network when net=0.
+# The elevated sandbox needs a one-time admin provisioning (`codex sandbox setup --elevated --current-user`, UAC prompt); without
+# it every lane shell fails with Windows error 1223 (W592 close-out, 2026-10-15). The director writes the marker below only after a
+# real `codex exec` probe spawns node/git elevated; until then lanes stay unelevated (cannot spawn, but run).
+lane_sandbox=unelevated
+[ -f "$root/.tmp/codex_elevated_sandbox_ready" ] && lane_sandbox=elevated
+[ -n "${LANE_WINDOWS_SANDBOX:-}" ] && lane_sandbox="$LANE_WINDOWS_SANDBOX"
+case "$lane_sandbox" in elevated|unelevated) ;; *) echo "lane refused: LANE_WINDOWS_SANDBOX must be elevated|unelevated" >&2; exit 67 ;; esac
+echo "lane sandbox: $lane_sandbox" >&2
+common=(-s workspace-write -c windows.sandbox="$lane_sandbox" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="$effort"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false -c web_search="disabled")
 # Codex 0.156 sends the hosted web_search tool by default; Agent.Space rejects it ("Hosted tool web_search is not
 # supported"), which failed every Sol/Astra lane at start (W480/W481, 2026-10-11). Lanes work offline anyway (net=0).

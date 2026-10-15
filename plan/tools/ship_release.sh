@@ -120,6 +120,8 @@ stop_autopilot() {
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
   wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
+  # W590: rotate oversized watcher logs before the new watcher opens them (never blocks the start).
+  node "$root/plan/tools/rotate_autopilot_logs.mjs" --channel "$channel" || say "note: autopilot log rotation failed (non-blocking)"
   powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-start
 }
