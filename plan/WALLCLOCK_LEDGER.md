@@ -16,3 +16,6 @@ cache / saving finding. Newest at the bottom. Times SAST.
 | P04 analysis | - | - | - | CPU profile | 446 s CPU / 554 s wall: per-lookup qualification re-stat + page-variant rebuild (W576 memo). |
 | ship 125 (W574-W578) | 23:05:28 | 23:34:54 | 29.5 min | 5 min: preship running, normal | preship 20 min (ship 124: 37); engine:release 4.5 min (9); adopt 2 min. Longest test test_engine_release_train 1846 s, untraceable (killed children) -> W579 journal. |
 | W579 trace/reuse tests (15) | 23:37 | 23:39 | ~1.5 min | n/a | all PASS. |
+| P05 (ship 125 code, Haiku live) | 23:56 | 00:36 | 40 min | 5/10/15/20 min PROGRESSING; 25-35 min WAITING_TIMER | ~85 Haiku requests in 19 batches, 186 judgements. Last 10 min idle on two 600 s Retry-After sleeps (http.mjs:354 -> W580). Ended BLOCKED: one >100 MB image failed the stage (-> W581). Bridge answering cost ~25% of the 5-hour window per 30 min. |
+| ship 126 | 01:06:56 | 01:25:36 | 18.5 min | 5 min: preship running | FAILED in preship: W579 journal broke 3 reuse tests under the outer tracer; reverted (6005aa3). |
+| ship 127 (W580+W581) | 01:27:22 | 01:55:31 | 28 min | 5 min: preship running | preship 18 min, engine:release 5.5, adopt 3.5. test_engine_release_train 1758 s still dominates preship (untraceable). |
