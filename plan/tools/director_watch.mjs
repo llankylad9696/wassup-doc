@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// W584 (user 2026-10-15, after EP001 P05 sat BLOCKED from 02:49 to 08:29 unseen: "how can I know that I can reliably leave
+// you working"). The only way the director waits on episode production. Stage-agnostic; it returns (exits) at the first of
+//   ALERT      any stage's newest attempt ended non-COMPLETE with no newer live attempt, a live stage's last check-in is
+//              STALLED, or the pipeline is idle (no live stage, no ship, newest result older than --idle-seconds) before P13;
+//   BRIDGE     Claude bridge requests wait for an answer;
+//   DONE       P13 COMPLETE;
+//   HEARTBEAT  --max-seconds elapsed (at most 300: the user's five-minute check-in), with a one-line state summary.
+// --ack <attemptId> silences one known terminal attempt while its fix ships; any newer attempt alerts again.
+// Exit codes: 0 HEARTBEAT, 10 BRIDGE, 20 ALERT, 30 DONE, 2 usage. Output is one line beginning with the verdict.
+import fs from "node:fs";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+
+export const DIRECTOR_WATCH_MAX_SECONDS = 300;
+export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, BRIDGE: 10, ALERT: 20, DONE: 30});
+const STAGES = Array.from({length: 14}, (_, i) => `P${String(i).padStart(2, "0")}`);
+const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
+const read = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
+const mtime = file => { try { return fs.statSync(file).mtimeMs; } catch { return 0; } };
+const list = dir => { try { return fs.readdirSync(dir); } catch { return []; } };
+
+/** One read of the episode's pipeline: verdict ALERT | BRIDGE | DONE | OK and a one-line state summary. */
+export function directorSnapshot({channel, engine, episode, ack = null, idleMs = 600_000, now = Date.now()}) {
+  const pipeline = path.join(channel, "build/runtime/pipeline", episode);
+  const pointer = read(path.join(pipeline, "current.json"));
+  if (!pointer?.runId) return {verdict: "ALERT", line: `no current run pointer for ${episode}`};
+  const attempts = [];
+  for (const stage of STAGES) {
+    const dir = path.join(pipeline, "runs", pointer.runId, "stages", stage, "attempts");
+    for (const id of list(dir)) {
+      const resultFile = path.join(dir, id, "result.json"), result = read(resultFile);
+      attempts.push({stage, id, started: mtime(path.join(dir, id)), ended: result ? mtime(resultFile) : null, status: result?.status || "RUNNING", error: result?.error || null});
+    }
+  }
+  const at = row => row.ended ?? row.started;
+  attempts.sort((a, b) => at(b) - at(a));
+  const live = attempts.filter(row => row.status === "RUNNING" && now - row.started < LIVE_ATTEMPT_MAX_MS), newest = attempts[0];
+  const bridge = path.join(channel, "build/runtime/claude_bridge");
+  const closed = new Set([...list(path.join(bridge, "answers")), ...list(path.join(bridge, "responses"))].map(name => name.replace(/\.(txt|json)$/, "")));
+  const pending = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id)).length;
+  const ship = fs.existsSync(path.join(engine, ".tmp/ship_release.active"));
+  const state = `live=${live.map(row => row.stage).join(",") || "none"} newest=${newest ? `${newest.stage}:${newest.status}@${Math.round((now - at(newest)) / 60_000)}m` : "none"} bridgePending=${pending} ship=${ship ? "running" : "idle"}`;
+  if (attempts.some(row => row.stage === "P13" && row.status === "COMPLETE")) return {verdict: "DONE", line: `P13 COMPLETE ${state}`};
+  if (newest && !live.length && !["COMPLETE", "RUNNING"].includes(newest.status) && newest.id !== ack)
+    return {verdict: "ALERT", line: `${newest.stage} ${newest.status} ${newest.error?.code || ""} retryable=${newest.error?.retryable ?? "?"} "${String(newest.error?.message || "").slice(0, 160)}" ${state}`};
+  for (const row of live) {
+    const lines = (() => { try { return fs.readFileSync(path.join(channel, "build/runtime/stage_checkins", episode, `${row.stage}.jsonl`), "utf8").trim().split("\n"); } catch { return []; } })();
+    let last = null; try { last = JSON.parse(lines.at(-1)); } catch {}
+    if (last?.verdict === "STALLED" && last.runId === row.id) return {verdict: "ALERT", line: `${row.stage} STALLED at check-in ${last.checkin} ${state}`};
+  }
+  if (pending > 0) return {verdict: "BRIDGE", line: state};
+  if (!live.length && !ship && newest && now - at(newest) > idleMs) return {verdict: "ALERT", line: `pipeline IDLE ${state}`};
+  return {verdict: "OK", line: state};
+}
+
+export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, log = console.log}) {
+  const maxMs = Math.min(maxSeconds, DIRECTOR_WATCH_MAX_SECONDS) * 1000, started = Date.now(), stamp = () => new Date().toTimeString().slice(0, 8);
+  for (;;) {
+    const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000});
+    if (value.verdict !== "OK") { log(`${value.verdict} ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT[value.verdict]; }
+    if (Date.now() - started >= maxMs) { log(`HEARTBEAT ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT.HEARTBEAT; }
+    await new Promise(resolve => setTimeout(resolve, Math.min(pollSeconds * 1000, Math.max(0, maxMs - (Date.now() - started)) || 1)));
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  const args = Object.fromEntries(process.argv.slice(2).map((arg, i, all) => arg.startsWith("--") ? [arg.slice(2), all[i + 1]] : null).filter(Boolean));
+  const episode = args.episode || "EP001";
+  if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID]"); process.exit(2); }
+  process.exitCode = await runDirectorWatch({channel: args.channel, engine: args.engine, episode, ack: args.ack || null,
+    maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
+}

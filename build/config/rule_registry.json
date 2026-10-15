@@ -5435,6 +5435,25 @@
       "status": "enforced"
     },
     {
+      "id": "director-watch-five-minute-return",
+      "statement": "The director waits on episode production only through plan/tools/director_watch.mjs, which returns within five minutes and at once on a BLOCKED, FAILED or STALLED stage, an idle pipeline or a pending Claude bridge request, for every stage P00-P13.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Director watch: the pipeline is never left unwatched (W584)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_watch.mjs",
+          "symbol": "DIRECTOR_WATCH_MAX_SECONDS"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_director_watch.mjs",
+          "symbol": "DIRECTOR_WATCH_MAX_SECONDS",
+          "assertion": "assert.equal(DIRECTOR_WATCH_MAX_SECONDS, 300, \"the user's rule is a check at five minutes\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-generic-fill",
       "statement": "GENERIC media (right kind of thing, place not verifiable, nothing contradicting) fills a beat rather than leaving no image, while the requirement keeps looking for an IDEAL or SUBSTITUTE option.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
