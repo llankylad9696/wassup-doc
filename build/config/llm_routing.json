@@ -540,6 +540,20 @@
       "mayAccept": false,
       "allowModelFallback": true
     },
+    "p05-gemini-judge": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [],
+      "requiresVision": true,
+      "maxTokens": 4000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "googleRequestFormat": {
+        "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+        "thinkingLevel": "low"
+      },
+      "rule": "W602: P05 first-pass visual judge (Google request format; 76/80, 0 false accepts on the W566C set). Haiku confirms its accepts."
+    },
     "media-review-strong": {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",

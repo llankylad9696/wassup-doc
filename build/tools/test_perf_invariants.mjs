@@ -67,7 +67,11 @@ async function p05Counters(){
     const runId=`run-v1-${hash("perf-p05")}`,requirement={opportunityId:"alpha",relevanceRubric:{minimumScore:50,minimumCoverage:0.5}},candidate={candidateId:"asset-a"};
     let checks=0,models=0;const context={root:temp,episode:fixture.episode,runId,stageId:"P05",policy:{productionLunaTransport:{policyHash:"fixture"}},capabilitySnapshot:null,services:{candidateChecks:async()=>{checks++;models++;return {check:{decision:"REJECT"},checkContext:{requirement},materialization:null,checkedCandidate:candidate};}}};
     const pair={candidate,requirement};await checkpointPair(context,pair,null);const beforeChecks=checks,beforeModels=models;await checkpointPair(context,pair,null);
-    assert.deepEqual(P05_PAIR_IMPLEMENTATION_FILES,["lib/p05_pair.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","lib/p05_claude_judge.mjs","../config/p05_moment_index.json"]);
+    assert.deepEqual(P05_PAIR_IMPLEMENTATION_FILES,["lib/p05_pair.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"]);
+    // W602: judge transport edits do not change the pair hash; the judge's semantics digest is bound instead.
+    const judgeSource=fs.readFileSync(path.join(root,"build/tools/lib/p05_claude_judge.mjs"),"utf8");
+    const readAfterTransportEdit=url=>path.resolve(fileURLToPath(url))===path.join(root,"build/tools/lib/p05_claude_judge.mjs")?judgeSource.replace("P05_JUDGE_THINKING_TOKENS=3000","P05_JUDGE_THINKING_TOKENS=3500"):fs.readFileSync(url);
+    assert.equal(p05PairImplementationHash(readAfterTransportEdit),implementationHash,"a judge transport/budget edit does not change the pair implementation hash");
     assert.ok(!P05_PAIR_IMPLEMENTATION_FILES.includes("p05_checks.mjs"));
     const orchestration=fs.readFileSync(path.join(root,"build/tools/p05_checks.mjs"),"utf8");
     const editedOrchestration=orchestration.replace("export const p05DispatchAllowed=","// fixture orchestration edit\nexport const p05DispatchAllowed=");

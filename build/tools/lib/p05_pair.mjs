@@ -9,7 +9,7 @@ import {openStageRetryStore,reuseOrCreateWorkUnit} from "./stage_retry_store.mjs
 import {isFallbackRightsBasis} from "./rights_licenses.mjs";
 import {retryableTransportError} from "./http.mjs";
 import {loadMomentPolicy,indexVideoScenesConcurrent,selectMoments} from "./p05_moment_index.mjs";
-import {createP05ClaudeVisualJudge,createP05ClaudeBatchJudge,createP05JudgementCache,P05_JUDGE_MODEL,P05_JUDGE_VERSION} from "./p05_claude_judge.mjs";
+import {createP05ClaudeVisualJudge,createP05ClaudeBatchJudge,createP05JudgementCache,P05_JUDGE_MODEL,P05_JUDGE_MODELS,P05_JUDGE_VERSION,p05JudgeSemanticsDigest} from "./p05_claude_judge.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
@@ -18,9 +18,12 @@ export const candidateContentCodes=new Set(["PROVIDER_CONTENT_TOO_LARGE","PROVID
 export const TRANSPORT_FAILURE="TRANSPORT_FAILURE",ROUTE_DRIFT="ROUTE_DRIFT";
 const deferredCodes=new Set([TRANSPORT_FAILURE,"RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE","claude-desktop-unavailable","claude-usage-limit","claude-timeout"]);
 // W567: the P05 acceptance route is the Haiku visual judge (Luna text relevance is no longer an input to P05 pairs).
-const P05_JUDGE_ROUTE=Object.freeze({provider:"claude-desktop",model:P05_JUDGE_MODEL,version:P05_JUDGE_VERSION});
-export const P05_PAIR_IMPLEMENTATION_FILES=Object.freeze(["lib/p05_pair.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","lib/p05_claude_judge.mjs","../config/p05_moment_index.json"]);
-export const p05PairImplementationHash=(readFile=fs.readFileSync)=>sha(P05_PAIR_IMPLEMENTATION_FILES.map(relative=>crypto.createHash("sha256").update(readFile(new URL(`../${relative}`,import.meta.url))).digest("hex")));
+// W602: the judge set (Gemini first pass, Haiku confirmation) and the judge semantics, never transport code.
+const P05_JUDGE_ROUTE=Object.freeze({judges:P05_JUDGE_MODELS,version:P05_JUDGE_VERSION,semantics:p05JudgeSemanticsDigest()});
+export const P05_PAIR_IMPLEMENTATION_FILES=Object.freeze(["lib/p05_pair.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"]);
+// W602: lib/p05_claude_judge.mjs is bound through p05JudgeSemanticsDigest (prompt, request/answer shapes, judge models), so judge
+// transport edits (CLI flags, key pacing, fallback) no longer invalidate checkpointed pairs.
+export const p05PairImplementationHash=(readFile=fs.readFileSync)=>sha([p05JudgeSemanticsDigest(),...P05_PAIR_IMPLEMENTATION_FILES.map(relative=>crypto.createHash("sha256").update(readFile(new URL(`../${relative}`,import.meta.url))).digest("hex"))]);
 export const implementationHash=p05PairImplementationHash();
 // Pair checks consume capabilityStatus (registry/profile/treatments), never the release commit.
 // Keep the dependency digest and the work-unit identity on the same projection.
@@ -46,7 +49,7 @@ export async function checkpointPair(context,pair,fairUse){
       const reviewed=await adaptS13S15CandidateChecks({context:checkContext,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
       if(momentState.deferred)throw momentState.deferred;
       // W578: in production (no injected judge) every visual verdict must come from the Haiku judge; any other model is route drift.
-      if(!context.services?.p05VisualJudge&&reviewed?.visualAssessment&&reviewed.visualAssessment.model!==P05_JUDGE_MODEL)throw Object.assign(new Error(`P05 visual verdict came from ${reviewed.visualAssessment.model}, not the ${P05_JUDGE_MODEL} judge`),{code:ROUTE_DRIFT});
+      if(!context.services?.p05VisualJudge&&reviewed?.visualAssessment&&!P05_JUDGE_MODELS.includes(reviewed.visualAssessment.model))throw Object.assign(new Error(`P05 visual verdict came from ${reviewed.visualAssessment.model}, not a P05 judge (${P05_JUDGE_MODELS.join(", ")})`),{code:ROUTE_DRIFT});
       if(momentState.result&&reviewed?.check){reviewed.check.moments=momentState.result.moments;reviewed.check.momentIndex=momentState.result.momentIndex;}
       return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
     };

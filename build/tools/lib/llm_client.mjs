@@ -1091,7 +1091,28 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null }) {
+/** W602: the exact generateContent body (exported so the Google request layout is unit-tested). */
+export function buildGeminiRequestBody({ models, userText, media, systemText = null, googleRequestFormat = null, jsonMode = false, maxTokens = 2000, responseFormat = null, responseJsonSchema = null }) {
+  const googleFormat = googleRequestFormat && models.every(model => /^gemini-[34]/.test(model)) ? googleRequestFormat : null;
+  if (googleRequestFormat && !googleFormat) throw Object.assign(new Error(`llm_client: googleRequestFormat needs Gemini 3+ models, got ${models.join(",")}`), {errorClass: "route-config-invalid", retryable: false, preDispatch: true});
+  const mediaPart = item => ({ inline_data: { mime_type: item.mimeType, data: item.base64 },
+    ...(googleFormat?.mediaResolution ? { media_resolution: { level: item.mediaResolution || googleFormat.mediaResolution } } : {}) });
+  const parts = googleFormat
+    ? [...(media || []).flatMap(item => [...(item.label ? [{ text: item.label }] : []), mediaPart(item)]), { text: userText }]
+    : [{ text: userText }, ...(media || []).map(mediaPart)];
+  // jsonMode was previously accepted by callLlm() but never threaded through to the actual Gemini
+  // request -- callers relied entirely on prompt wording to get JSON back. Flash models mostly
+  // complied anyway, which hid the gap; Gemma (much smaller, wired in 2026-07-30 for triage) does
+  // not, producing near-constant "response did not parse as JSON" retries. responseMimeType and
+  // responseJsonSchema are Gemini's native structured-output fields; use the schema when the
+  // caller has a concrete contract instead of leaving shape enforcement to prompt wording.
+  const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseFormat, responseJsonSchema});
+  if (googleFormat?.thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel: googleFormat.thinkingLevel };
+  const body = { ...(googleFormat && systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}), contents: [{ parts }], generationConfig };
+  return body;
+}
+
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null, systemText = null, googleRequestFormat = null }) {
   const strictActualMedia = Boolean(actualMediaRequestId);
   const strictPAudio = Boolean(pAudioRequestId);
   const strictMedia = strictActualMedia || strictPAudio;
@@ -1127,16 +1148,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   bindLegacyKeyBuckets(root, models, buckets);
   const base = strictPAudio ? "https://generativelanguage.googleapis.com" : String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const sharedAdmission = createGeminiAdmission({root});
-  const parts = [{ text: userText }];
-  for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
-  // jsonMode was previously accepted by callLlm() but never threaded through to the actual Gemini
-  // request -- callers relied entirely on prompt wording to get JSON back. Flash models mostly
-  // complied anyway, which hid the gap; Gemma (much smaller, wired in 2026-07-30 for triage) does
-  // not, producing near-constant "response did not parse as JSON" retries. responseMimeType and
-  // responseJsonSchema are Gemini's native structured-output fields; use the schema when the
-  // caller has a concrete contract instead of leaving shape enforcement to prompt wording.
-  const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseFormat, responseJsonSchema});
-  const body = { contents: [{ parts }], generationConfig };
+  // W602 Google request format (ai.google.dev image-understanding / media-resolution / gemini-3, 2026-10): a route that opts in
+  // sends its system prompt as systemInstruction (otherwise it was dropped on this path), each media item after its own text
+  // label with a per-part media_resolution, the instruction AFTER the media, and an explicit thinkingLevel. Gemini 3+ only.
+  const body = buildGeminiRequestBody({ models, userText, media, systemText, googleRequestFormat, jsonMode, maxTokens, responseFormat, responseJsonSchema });
   const serializedBody = JSON.stringify(body);
   if (strictMedia && Buffer.byteLength(serializedBody, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw strictMediaError("packet-too-large", "serialized strict-media request exceeds the contract byte ceiling", "PACKET_TOO_LARGE");
 
@@ -1935,7 +1950,8 @@ export async function runLlmTask(root, taskName, input = {}) {
       const retryPolicy = geminiReviewRetryPolicy(taskName);
       result = await callGemini({
         root, env, models: mediaReviewModels,
-        userText: input.userText, media: input.media, maxTokens: outputBudget.providerOutputTokens,
+        userText: input.userText, media: input.media,
+        ...(spec.googleRequestFormat ? { systemText: input.systemText, googleRequestFormat: spec.googleRequestFormat } : {}), maxTokens: outputBudget.providerOutputTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode, responseFormat: structured.responseFormat,
         responseJsonSchema: input.responseJsonSchema,
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length

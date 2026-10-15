@@ -113,6 +113,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_w513_media_enhance.mjs",
   "build/tools/lib/provider_qualification_release.mjs",
   "build/tools/test_w593_lineage_incremental.mjs",
+  "build/tools/test_w602_gemini_request_format.mjs",
   "build/tools/lib/verified_release_cache.mjs",
   "build/tools/test_verified_release_cache.mjs",
   "build/tools/lib/validate_once_policy.mjs",

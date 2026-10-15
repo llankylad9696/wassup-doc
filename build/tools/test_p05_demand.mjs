@@ -9,7 +9,7 @@ import {stagePauseError} from "./lib/autopilot_drain.mjs";
 import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
 
 const config=loadP05DemandConfig(process.cwd());
-assert.equal(config.modelRouteConcurrency["p05-claude-judge"],6,"six concurrent direct judges are configured");
+assert.equal(config.modelRouteConcurrency["p05-claude-judge"],10,"ten concurrent judge batches (W602: Gemini first pass across per-project keys, Haiku confirms)");
 const row=(id,mediaType="image")=>({opportunityId:id,shotSlots:1,mediaType});
 const pair=(id,requirement,mediaType="image",license="CC-BY",score=50)=>({candidate:{candidateId:id,mediaType,rights:{license},relevance:{score},sourceUrl:`https://images.pexels.com/${id}`},requirement,dispatched:false});
 const accepted=entry=>({pair:entry,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:entry.candidate.candidateId}}}}});

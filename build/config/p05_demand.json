@@ -7,6 +7,6 @@
   "maxCandidatesPerJudgeCall": 6,
   "judgeBatchWaitMs": 250,
   "downloadHostConcurrency": {"default": 4, "www.youtube.com": 2, "youtube.com": 2, "images.pexels.com": 4},
-  "modelRouteConcurrency": {"p05-relevance": 4, "media-triage-visual": 4, "p05-claude-judge": 6, "p05-requirement-groups": 16},
+  "modelRouteConcurrency": {"p05-relevance": 4, "media-triage-visual": 4, "p05-claude-judge": 10, "p05-requirement-groups": 16},
   "rule": "W557: accept enough distinct usable pairs per requirement, then stop; preserve unneeded options and typed gaps at the wall budget. W588: a wave offers up to maxCandidatesPerJudgeCall options so one Haiku call judges a requirement wave (cap 3 sent 2-3 candidates per call with a ~23% accept rate: ~2x the calls and sequential waves)."
 }

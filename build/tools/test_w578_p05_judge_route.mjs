@@ -19,7 +19,7 @@ assert.match(runtime, /context\.services=\{\.\.\.context\.services,\.\.\.product
 assert.doesNotMatch(runtime, /context\.services=\{\.\.\.context\.services,\.\.\.createProductionMediaServices\(/, "the unstripped spread is gone");
 assert.match(pair, /const visualJudge=context\.services\?\.p05VisualJudge\|\|createP05ClaudeVisualJudge\(/, "with no injected judge P05 builds the Haiku judge");
 assert.match(pair, /p05ClaudeJudgeActive:!context\.services\?\.p05VisualJudge/, "the Haiku judge drives acceptance when nothing is injected");
-assert.match(pair, /if\(!context\.services\?\.p05VisualJudge&&reviewed\?\.visualAssessment&&reviewed\.visualAssessment\.model!==P05_JUDGE_MODEL\)throw Object\.assign\(new Error\(`P05 visual verdict came from/,
+assert.match(pair, /if\(!context\.services\?\.p05VisualJudge&&reviewed\?\.visualAssessment&&!P05_JUDGE_MODELS\.includes\(reviewed\.visualAssessment\.model\)\)throw Object\.assign\(new Error\(`P05 visual verdict came from/,
   "a production verdict from another model is route drift");
 assert.match(pair, /ROUTE_DRIFT="ROUTE_DRIFT"/);
 assert.match(pair, /\{code:ROUTE_DRIFT\}/);

@@ -1576,6 +1576,7 @@
     {
       "path": "build/config/llm_routing.json",
       "tests": [
+        "build/tools/test_w602_gemini_request_format.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
@@ -2202,6 +2203,7 @@
     {
       "path": "build/tools/lib/llm_client.mjs",
       "tests": [
+        "build/tools/test_w602_gemini_request_format.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
@@ -3233,6 +3235,14 @@
     {
       "path": "build/tools/test_w593_lineage_incremental.mjs",
       "tests": ["build/tools/test_w593_lineage_incremental.mjs"]
+    },
+    {
+      "path": "build/tools/test_w602_gemini_request_format.mjs",
+      "tests": ["build/tools/test_w602_gemini_request_format.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_claude_judge.mjs",
+      "tests": ["build/tools/test_w602_gemini_request_format.mjs", "build/tools/test_p05_claude_judge.mjs"]
     },
     {
       "path": "build/tools/lib/provider_qualification_release.mjs",

@@ -5313,8 +5313,8 @@
     },
     {
       "id": "p05-visual-judge-haiku",
-      "statement": "P05 acceptance comes only from the Claude Haiku visual judge on the actual frames, graded IDEAL/SUBSTITUTE/GENERIC/REJECT; P05 makes no Luna text-relevance call and no Gemma or Flash-Lite verdict accepts.",
-      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
+      "statement": "P05 acceptance comes only from the P05 judge set on the actual frames (Gemini 3.5 Flash-Lite first pass in the Google request format, Claude Haiku 5.5 confirmation), graded IDEAL/SUBSTITUTE/GENERIC/REJECT; P05 makes no Luna text-relevance call, and no Gemma or other-model verdict accepts.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567); P05 visual judging: Gemini 3.5 Flash-Lite judges first ... Haiku confirms only Gemini's accepts (W602)",
       "enforcement": [
         {
           "kind": "validator",
@@ -5342,6 +5342,44 @@
           "file": "build/tools/test_w578_p05_judge_route.mjs",
           "symbol": "productionServices",
           "assertion": "\"a production verdict from another model is route drift\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-gemini-first-haiku-confirms",
+      "statement": "P05 Gemini 3.5 Flash-Lite judges every batch first through the engine's per-project key ledger; Claude Haiku confirms only its IDEAL/SUBSTITUTE/GENERIC verdicts and unparsed answers and its grade wins; a Gemini REJECT stands; Gemini unavailable means Haiku judges alone and Claude unavailable means the Gemini accept stands unconfirmed, both recorded on the judgement receipt.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite judges first with Google's recommended request format, keys paced per project; Claude Haiku 5.5 confirms only Gemini's accepts (W602)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "P05_CONFIRM_GRADES"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "Haiku confirms only Gemini's two accepts",
+          "assertion": "assert.equal(JSON.parse(confirmCalls[0].userText).candidates.length,2,\"Haiku confirms only Gemini's two accepts\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "gemini-google-request-format",
+      "statement": "A Gemini route that declares googleRequestFormat sends its system prompt as systemInstruction, each image after its own text label with a per-part media_resolution, the instruction after the media, JSON schema output, default temperature and an explicit thinkingLevel; a non-Gemini-3 model on such a route fails closed.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite judges first with Google's recommended request format, keys paced per project; Claude Haiku 5.5 confirms only Gemini's accepts (W602)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "buildGeminiRequestBody"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w602_gemini_request_format.mjs",
+          "symbol": "the system prompt is sent, not dropped",
+          "assertion": "assert.deepEqual(body.systemInstruction,{parts:[{text:\"You are the visual editor.\"}]},\"the system prompt is sent, not dropped\")"
         }
       ],
       "status": "enforced"
