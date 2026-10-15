@@ -7,7 +7,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
-import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL,buildP05GeminiJudgeRequest} from "./lib/p05_claude_judge.mjs";
+import {buildP05JudgeSheet,buildP05JudgeRequest,parseP05JudgeAnswer,createP05ClaudeBatchJudge,createP05ClaudeVisualJudge,createP05JudgementCache,p05JudgementKey,p05RelevanceFromVisual,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL,buildP05GeminiJudgeRequest,P05_GEMINI_ANSWER_SCHEMA} from "./lib/p05_claude_judge.mjs";
 import {loadMomentPolicy,indexVideoScenes,selectMoments} from "./lib/p05_moment_index.mjs";
 import {acceptedState,selectP05Wave,createP05Limiter,createP05CandidateGate,createP05RelevanceCoordinator} from "./lib/p05_demand.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
@@ -171,5 +171,20 @@ try{
   assert(geminiDown.every(row=>row.model===P05_JUDGE_MODEL));
   assert.equal(geminiCache.read(freshRows("-d")[0].judgementKey).receipt.geminiFallback,"quota-window-exhausted","the fallback reason is recorded");
   await assert.rejects(createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:async()=>{throw Object.assign(new Error("bad route"),{errorClass:"route-config-invalid"});},estimate:()=>1000})(freshRows("-r")),/bad route/,"a misconfigured Gemini route fails closed");
+  // W602 fix (EP001 P05 2026-10-15): every production requirement carries structured protected context. Gemini's one-schema
+  // request cannot echo per-candidate hashes, so it answered no assessment and every verdict became UNKNOWN (Haiku judged all).
+  // Gemini now answers the term rows only; the engine binds the identity fields and the same validator checks every row.
+  const pcRequirement={...requirement,inventoryQuery:{...requirement.inventoryQuery,protectedContext:{mode:"structured",exactQuery:null,entities:["Hoover Dam"],places:["Nevada"],eras:["1935"],exclusions:["modern traffic"]}}};
+  const pcRequest=buildP05GeminiJudgeRequest({items:items.map(item=>({...item,requirement:pcRequirement}))});
+  assert(!pcRequest.userText.includes("protectedContextAssessmentSchema"),"no per-candidate hash schema in the one-schema Gemini request");
+  assert.deepEqual(P05_GEMINI_ANSWER_SCHEMA.properties.verdicts.items.properties.protectedContextAssessment.required,["entities","places","eras","exclusions"],"Gemini's structured output requires the term rows");
+  const rowsFor=pc=>Object.fromEntries(["entities","places","eras","exclusions"].map(key=>[key,pc[key].map(term=>({term,verdict:"UNKNOWN",evidence:"not visible"}))]));
+  const pcGemini=(idFor=row=>row.candidateId)=>async input=>{const body=JSON.parse(input.userText.split(String.fromCharCode(10))[1]);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({index:row.index,candidateId:idFor(row),grade:"GENERIC",score:65,flags:[],reason:"gemini view",protectedContextAssessment:rowsFor(row.protectedContext)}))}),routeProvenance:{requestId:"g-pc"}};};
+  const pcRows=tag=>cands.map((candidate,i)=>({candidate,requirement:pcRequirement,sheet:items[i].sheet,judgementKey:p05JudgementKey({sheet:items[i].sheet,requirement:pcRequirement})+tag}));
+  const claudeDown=async()=>{throw Object.assign(new Error("limit"),{code:"claude-usage-limit"});};
+  const bound=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:claudeDown,geminiTransport:pcGemini(),estimate:()=>1000})(pcRows("-pc"));
+  assert.deepEqual(bound.map(row=>[row.grade,row.model]),cands.map(()=>["GENERIC",P05_GEMINI_JUDGE_MODEL]),"Gemini's protected-context verdicts are bound and valid, not UNKNOWN");
+  const unbound=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:claudeDown,geminiTransport:pcGemini(row=>`${row.candidateId}-wrong`),estimate:()=>1000})(pcRows("-pcx"));
+  assert(unbound.every(row=>row.grade!=="GENERIC"),"rows answered for another candidate are never bound (fail closed to UNKNOWN)");
   console.log("P05 Claude judge tests passed");
 }finally{removeTempDirSafe(root);}

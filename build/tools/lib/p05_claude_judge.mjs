@@ -10,7 +10,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
-import {protectedContextAssessmentSchema,validateProtectedContextAssessment} from "./provider_protected_context.mjs";
+import {protectedContextAssessmentSchema,validateProtectedContextAssessment,protectedContextRowsSchema,bindProtectedContextAssessment} from "./provider_protected_context.mjs";
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
@@ -112,20 +112,30 @@ export function buildP05JudgeRequest({requirement,items}){
  * each candidate's sheet after its own text label (per-part media_resolution comes from the route), the instruction after media. */
 export function buildP05GeminiJudgeRequest({items}){
   const base=buildP05JudgeRequest({items}),body=JSON.parse(base.userText);
-  const candidates=body.candidates.map(({image,...row})=>row);
+  // One response schema per request cannot carry per-candidate const hashes: Gemini answers the term rows only (bindP05GeminiAnswer).
+  const candidates=body.candidates.map(({image,protectedContextAssessmentSchema:_hashes,...row})=>row);
+  const answerFormat={verdicts:body.answerFormat.verdicts.map(row=>row.protectedContextAssessment?{...row,protectedContextAssessment:"required for a candidate with protectedContext: {entities,places,eras,exclusions}, each one {term,verdict,evidence} row per supplied term of that list, same terms in the same order; SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN"}:row)};
   const media=items.map((item,index)=>({mimeType:"image/jpeg",base64:fs.readFileSync(item.sheet.path).toString("base64"),
     label:`Candidate ${index+1} (candidateId ${item.candidateId}; ${item.sheet.layout==="scene-grid"?`scene grid, ${item.sheet.sceneIndexes?.length||0} numbered scenes`:item.sheet.layout==="three-frames"?"video, three frames left to right in time order":"still image"}):`}));
   const userText=`Based on the candidate images above, judge each candidate against its own beat.
-${JSON.stringify(canonical({candidates,answerFormat:body.answerFormat}))}
+${JSON.stringify(canonical({candidates,answerFormat}))}
 Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index (1..${items.length}) in order. IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59.`;
   return {systemText:base.systemText,userText,media};
 }
-export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:{type:"object"}},required:["index","candidateId","grade","score","flags","reason"]}}},required:["verdicts"]});
+export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","flags","reason"]}}},required:["verdicts"]});
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
 export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
-  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
+  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
+/** Bind engine-held identity fields onto Gemini's term rows (matched by index + candidateId); unmatched rows stay unbound and fail validation. */
+export function bindP05GeminiAnswer({text,items}){
+  let parsed;try{const match=String(text||"").match(/\{[\s\S]*\}/);parsed=JSON.parse(match?match[0]:"");}catch{return text;}
+  if(!Array.isArray(parsed?.verdicts))return text;
+  parsed.verdicts=parsed.verdicts.map(row=>{const item=items[Number(row?.index)-1];if(!item||row.candidateId!==item.candidateId||!row.protectedContextAssessment)return row;const rowRequirement=item.requirement,protectedContext=protectedOf(rowRequirement);if(!protectedContext)return row;
+    return {...row,protectedContextAssessment:bindProtectedContextAssessment({rows:row.protectedContextAssessment,candidateHash:item.candidateHash,requirementHash:sha(rowRequirement),protectedContext})};});
+  return JSON.stringify(parsed);
+}
 /** Validate a Haiku answer; a malformed verdict becomes that candidate's typed UNKNOWN (never a stage failure). */
 export function parseP05JudgeAnswer({text,requirement,items}){
   let parsed;try{const match=String(text||"").match(/\{[\s\S]*\}/);parsed=JSON.parse(match?match[0]:"");}catch{return items.map(()=>({status:"UNKNOWN",reason:"P05 judge answer is not JSON"}));}
@@ -218,7 +228,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       const request=buildP05GeminiJudgeRequest({items});
       const response=await gemini({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",requestedOutputTokens:P05_JUDGE_THINKING_TOKENS+250*part.length,disableCache:true});
       if(typeof response?.text!=="string")throw fail(response?.errorClass||"PROVIDER_SHAPE_ERROR","P05 Gemini judge returned no text",{geminiUnavailable:true});
-      const requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null,verdicts=parseP05JudgeAnswer({text:response.text,items});
+      const requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_GEMINI_JUDGE_MODEL,requestId,receipt:{provider:"gemini",selectedModel:P05_GEMINI_JUDGE_MODEL,requestId,usage:response.usage||{available:false},responseHash:sha(response.text),judgedAt:new Date().toISOString()}}));
     };
     const finalize=(row,judged,confirmation)=>{

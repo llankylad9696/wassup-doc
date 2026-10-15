@@ -124,6 +124,18 @@ export function protectedContextAssessmentSchema({candidateHash,requirementHash,
   const list={type:"array",maxItems:64,items:row};
   return {type:"object",additionalProperties:false,required:[...PROTECTED_CONTEXT_ASSESSMENT_FIELDS],properties:{schemaVersion:{type:"string",const:PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION},candidateHash:candidateHash===undefined?{type:"string",pattern:HASH.source}:{type:"string",const:candidateHash},requirementHash:{type:"string",const:requirementHash},protectedContextHash:{type:"string",const:digest(protectedContext)},entities:list,places:list,eras:list,exclusions:list}};
 }
+// W602 fix (EP001 P05 2026-10-15): a structured-output route with one response schema per request (Gemini) cannot carry each
+// candidate's const hashes, so it returned no assessment and every verdict became UNKNOWN. Such a route answers only the term
+// rows; the engine binds the identity fields it already holds, and validateProtectedContextAssessment still checks every row.
+export const PROTECTED_CONTEXT_ROW_KEYS=Object.freeze(["entities","places","eras","exclusions"]);
+export function protectedContextRowsSchema(){
+  const row={type:"object",required:["term","verdict","evidence"],properties:{term:{type:"string"},verdict:{type:"string",enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string"}}};
+  return {type:"object",required:[...PROTECTED_CONTEXT_ROW_KEYS],properties:Object.fromEntries(PROTECTED_CONTEXT_ROW_KEYS.map(key=>[key,{type:"array",items:row}]))};
+}
+export function bindProtectedContextAssessment({rows,candidateHash,requirementHash,protectedContext}={}){
+  if(!rows||typeof rows!=="object"||Array.isArray(rows))return rows;
+  return {schemaVersion:PROTECTED_CONTEXT_ASSESSMENT_SCHEMA_VERSION,candidateHash,requirementHash,protectedContextHash:digest(protectedContext),...Object.fromEntries(PROTECTED_CONTEXT_ROW_KEYS.map(key=>[key,rows[key]]))};
+}
 export function validateProtectedContextAssessment({assessment,candidateHash,requirementHash,protectedContext}={}){
   const errors=[],fields=PROTECTED_CONTEXT_ASSESSMENT_FIELDS,keys=["entities","places","eras","exclusions"];
   if(!assessment||typeof assessment!=="object"||Array.isArray(assessment)||Object.keys(assessment).sort().join("|")!==[...fields].sort().join("|"))return{ok:false,errors:["assessment fields are invalid"],satisfied:false};
