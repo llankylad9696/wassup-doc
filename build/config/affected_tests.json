@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/lib/stage_retry_store.mjs",
+      "tests": ["build/tools/test_stage_retry_store.mjs", "build/tools/test_perf_invariants.mjs"]
+    },
+    {
+      "path": "build/tools/test_stage_retry_store.mjs",
+      "tests": ["build/tools/test_stage_retry_store.mjs"]
+    },
+    {
       "path": "build/schemas/PJudgeReceiptSetV1.schema.json",
       "tests": [
         "build/tools/test_p05_pair_checkpoint.mjs",

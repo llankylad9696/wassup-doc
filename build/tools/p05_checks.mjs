@@ -85,8 +85,7 @@ export async function produceP05(context){
   try{
   // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
   // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
-  const retryFile=path.join(context.root,"build/runtime/pipeline/stage_retries.json");
-  const priorUnits=fs.existsSync(retryFile)?JSON.parse(fs.readFileSync(retryFile,"utf8")).workUnits||{}:{};
+  const priorUnits=openStageRetryStore({root:context.root}).listWorkUnits({episode:context.episode,stageId:"P05"});
   const cachedOpen=[...pairs.values()].filter(pair=>!isFallbackRightsBasis(pair.candidate.rights?.license)&&priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,null)}`]);
   if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)),{replay:true});
   const cachedFallback=[...pairs.values()].filter(pair=>{if(!isFallbackRightsBasis(pair.candidate.rights?.license))return false;const fairUse=buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})});return fairUse.admitted&&Boolean(priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,fairUse)}`]);});

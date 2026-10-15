@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import {openStageRetryStore} from "./stage_retry_store.mjs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
@@ -222,15 +223,10 @@ function receiptIsCurrent(root, episode, stageId, runId) {
   } catch { return null; }
 }
 function workUnitsForStages(root, runId, stages) {
-  let store;
-  try { store = readJson(root, "build/runtime/pipeline/stage_retries.json"); }
-  catch (error) { if (error.code === "ENOENT") return {store: {schemaVersion: "StageRetryStoreV1", stages: {}, workUnits: {}}, rows: {}}; throw error; }
-  if (store?.schemaVersion !== "StageRetryStoreV1" || !store.workUnits || typeof store.workUnits !== "object" || !store.stages || typeof store.stages !== "object") throw new Error("stage retry store is malformed");
-  const rows = {};
-  for (const stageId of stages) {
-    const prefix = `${runId}:${stageId}:`;
-    for (const [key, value] of Object.entries(store.workUnits)) if (key.startsWith(prefix)) rows[key] = value;
-  }
+  const store = openStageRetryStore({root});
+  // One listing of the run's units (each listing reads every row file), then filter per stage.
+  const runUnits = store.listWorkUnits({prefix: `${runId}:`}), prefixes = stages.map(stageId => `${runId}:${stageId}:`);
+  const rows = Object.fromEntries(Object.entries(runUnits).filter(([key]) => prefixes.some(prefix => key.startsWith(prefix))));
   return {store, rows};
 }
 function safeIdentityRecord(root, episode, stageId) {
@@ -428,7 +424,6 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
   }
 }
 
-function stageRetriesFile() { return "build/runtime/pipeline/stage_retries.json"; }
 function moveRelative(root, sourceRelative, archiveRelative) {
   const source = lstatContained(root, sourceRelative), destination = lstatContained(root, archiveRelative);
   if (!source.exists) return false;
@@ -513,8 +508,7 @@ function archiveStageState({rootPath, episode, runId, archive, reopenedStages, f
   if (hasArchiveState && !existingWorkUnits.exists) atomicJson(rootPath, archiveWorkUnits, {schemaVersion: "PStageRebindWorkUnitsV1", runId, workUnits: archivedUnits});
   const removeKeys = new Set(Object.keys(archivedUnits));
   if (removeKeys.size) {
-    for (const key of removeKeys) delete workUnitState.store.workUnits[key];
-    atomicJson(rootPath, stageRetriesFile(), workUnitState.store);
+    workUnitState.store.deleteWorkUnits(removeKeys);
   }
   let archivedCheckpoints = false;
   for (const relative of checkpointPaths) archivedCheckpoints = moveRelative(rootPath, relative, `${archive}/checkpoints/${path.posix.basename(relative)}`) || archivedCheckpoints;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
 import {pairIdentity,pairCapabilityProjection} from "./lib/p05_pair.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -65,7 +66,7 @@ try{
   const fatal={...context,services:{candidateChecks:async()=>{throw new TypeError("cannot read properties of undefined");}}};
   await assert.rejects(checkpointPair(fatal,{candidate:{candidateId:"candidate-bug"},requirement},null),/cannot read properties/,"a code defect still fails the stage");
   assert.equal(failed.reviewed.check.checks.find(row=>row.type==="relevance").status,"UNKNOWN");
-  const store=JSON.parse(fs.readFileSync(path.join(root,"build/runtime/pipeline/stage_retries.json"),"utf8"));
+  const store={workUnits:openStageRetryStore({root}).listWorkUnits()};
   assert(Object.keys(store.workUnits).some(key=>key.includes("P05:deferred:")),"deferred pair has durable typed work-unit evidence");
   console.log("P05 pair checkpoint tests passed");
 }finally{removeTempDirSafe(root);}

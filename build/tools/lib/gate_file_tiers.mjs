@@ -692,6 +692,7 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/test_stage_retry_store.mjs",
   // W506 remains AUTO until the protected baseline can be reapproved at release.
   "build/tools/lib/p_premium_gates.mjs",
   "build/tools/lib/p_crossref_gate.mjs",

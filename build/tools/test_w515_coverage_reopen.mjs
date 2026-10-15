@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {MAX_P10_OVERLAY_REOPENS, attemptCoverageReopen, decideCoverageReopen} from "./lib/p_coverage_reopen.mjs";
 import {REOPEN_CAUSES, flaggedCandidateIds, readReopenLedger, reopenLedgerPath, replacementFlagsPath} from "./lib/p_replacement_flags.mjs";
 import {emitCoverageFeedback} from "./lib/coverage_feedback.mjs";
@@ -66,7 +67,7 @@ test("P06 coverage feedback reopens P03 through the archive; input-keyed checkpo
   }
   assert.ok(fx.exists(`${fx.base}/receipts/P02.json`), "stages before the reopen are untouched");
   assert.ok(fx.exists(fx.checkpoint), "checkpoints are keyed by their inputs and stay for reuse");
-  const store = JSON.parse(fs.readFileSync(path.join(fx.root, "build/runtime/pipeline/stage_retries.json"), "utf8"));
+  const store = {workUnits: openStageRetryStore({root:fx.root}).listWorkUnits({prefix:`${fx.runId}:`})};
   assert.deepEqual(Object.keys(store.workUnits), [`${fx.runId}:P02:unit-b`], "only the reopened stages' run work units are archived");
   assert.equal(readReopenLedger({root: fx.root, episode: EPISODE, runId: fx.runId}).length, 1);
   // P03 re-runs (its receipt is back) and P06 blocks again on the very same coverage state: no second reopen

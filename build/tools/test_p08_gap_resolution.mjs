@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {resolveGaps, validateGapResolution, buildTerminalGapLedger, checkpointGap} from "./p08_gap_resolution.mjs";
 import {buildQueryVariants} from "./lib/query_builder.mjs";
@@ -102,7 +103,7 @@ try{
  assert.equal((await checkpointGap({...args,gap:makeGap()})).deferred.length,1);
  assert.equal((await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})})).resolutions[0].gapId,"gap-b");
  await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})});assert.equal(calls,2,"completed gap is reused after a peer defers");
- const stored=JSON.parse(fs.readFileSync(`${gapRoot}/build/runtime/pipeline/stage_retries.json`,"utf8"));assert(Object.keys(stored.workUnits).some(key=>key.includes("P08:deferred:")));
+ const stored={workUnits:openStageRetryStore({root:gapRoot}).listWorkUnits()};assert(Object.keys(stored.workUnits).some(key=>key.includes("P08:deferred:")));
 }finally{removeTempDirSafe(gapRoot);}
 
 const p08Fixture=createLunaTransportFixture({taskName:"p08-independent-review",base:process.cwd()}),p08Context=p08Fixture.context;

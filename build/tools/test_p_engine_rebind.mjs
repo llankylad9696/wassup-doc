@@ -7,7 +7,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
-import {stageGateContentHash,computePStageInputIdentity} from "./lib/stage_retry_store.mjs";
+import {stageGateContentHash,computePStageInputIdentity,openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {recordPStageReuseBoundary,tryReusePStageReceipt} from "./lib/p_stage_runtime.mjs";
 import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
 
@@ -129,7 +129,7 @@ test("an adoption that changes a file P03 read reopens from P03 only", () => {
     assert.ok(fs.existsSync(path.join(fixture.root, archive, "files", `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/stages/P03/output.json`)));
     assert.ok(fs.existsSync(path.join(fixture.root, keptCheckpoint)));
     assert.ok(fs.existsSync(path.join(fixture.root, `${archive}/checkpoints/${path.basename(archivedCheckpoint)}`)));
-    const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "build/runtime/pipeline/stage_retries.json"), "utf8"));
+    const store = {workUnits: openStageRetryStore({root:fixture.root}).listWorkUnits({prefix:`${fixture.runId}:`})};
     assert.ok(store.workUnits[`${fixture.runId}:P01:fixture-role`]);
     assert.ok(store.workUnits[`${fixture.runId}:P02:fixture-role`]);
     assert.ok(!store.workUnits[`${fixture.runId}:P03:fixture-role`]);
