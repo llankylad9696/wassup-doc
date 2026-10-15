@@ -11,8 +11,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
+import {bridgeRegistration, registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 export const DIRECTOR_WATCH_MAX_SECONDS = 300;
+// W587: the director is what answers Claude bridge requests, so the director watch renews the bridge registration on every
+// poll. EP001 2026-10-15: the registration lapsed at 09:24 when the separate bridge watcher was stopped, and 348 P05 pairs
+// deferred as claude-desktop-unavailable unseen. A lapsed registration is an ALERT.
+export const BRIDGE_REGISTRATION_MINUTES = 15;
 export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, BRIDGE: 10, ALERT: 20, DONE: 30});
 const STAGES = Array.from({length: 14}, (_, i) => `P${String(i).padStart(2, "0")}`);
 const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
@@ -59,6 +64,7 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
     let last = null; try { last = JSON.parse(lines.at(-1)); } catch {}
     if (last?.verdict === "STALLED" && last.runId === row.id) return {verdict: "ALERT", line: `${row.stage} STALLED at check-in ${last.checkin} ${state}`};
   }
+  if (!bridgeRegistration(channel, {now})) return {verdict: "ALERT", line: `Claude bridge registration expired: nobody answers bridge requests ${state}`};
   if (pending > 0) return {verdict: "BRIDGE", line: state};
   // Idle counts from the latest pipeline activity of any kind (a stage attempt, the stage timing journal a ship or stage writes, the
   // autopilot log), so a just-restarted autopilot is not idle while it reconciles.
@@ -67,9 +73,10 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   return {verdict: "OK", line: state};
 }
 
-export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, log = console.log}) {
+export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, log = console.log}) {
   const maxMs = Math.min(maxSeconds, DIRECTOR_WATCH_MAX_SECONDS) * 1000, started = Date.now(), stamp = () => new Date().toTimeString().slice(0, 8);
   for (;;) {
+    if (!readOnly) registerBridge(channel, {minutes: BRIDGE_REGISTRATION_MINUTES});
     const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000});
     if (value.verdict !== "OK") { log(`${value.verdict} ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT[value.verdict]; }
     if (Date.now() - started >= maxMs) { log(`HEARTBEAT ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT.HEARTBEAT; }
@@ -80,7 +87,7 @@ export async function runDirectorWatch({channel, engine, episode, ack = null, ma
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const args = Object.fromEntries(process.argv.slice(2).map((arg, i, all) => arg.startsWith("--") ? [arg.slice(2), all[i + 1]] : null).filter(Boolean));
   const episode = args.episode || "EP001";
-  if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID]"); process.exit(2); }
+  if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID] [--read-only]"); process.exit(2); }
   process.exitCode = await runDirectorWatch({channel: args.channel, engine: args.engine, episode, ack: args.ack || null,
-    maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
+    readOnly: process.argv.includes("--read-only"), maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
 }

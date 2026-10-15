@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch} from "./director_watch.mjs";
+import {bridgeRegistration, registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w584-")), channel = path.join(root, "channel"), engine = path.join(root, "engine");
 const episode = "EP938", runId = `run-v1-${"c".repeat(64)}`, pipeline = path.join(channel, "build/runtime/pipeline", episode);
@@ -16,6 +17,8 @@ try {
   assert.equal(DIRECTOR_WATCH_MAX_SECONDS, 300, "the user's rule is a check at five minutes");
   assert.equal(snap().verdict, "ALERT", "a missing run pointer alerts");
   write(path.join(pipeline, "current.json"), {runId});
+  assert.match(snap().line, /bridge registration expired/, "a lapsed bridge registration alerts (nobody would answer requests)");
+  registerBridge(channel, {minutes: 15});
   attempt("P04", "p04-a", {status: "COMPLETE"});
   attempt("P05", "p05-a");
   assert.equal(snap().verdict, "OK", "a live stage with no problem is OK");
@@ -47,7 +50,9 @@ try {
   assert.doesNotMatch(snap({ack: "p05-a"}).line, /live=P06/, "a finished stage is no longer live");
   attempt("P13", "p13-a", {status: "COMPLETE"});
   assert.equal(snap().verdict, "DONE");
+  fs.rmSync(path.join(channel, "build/runtime/claude_bridge/registration.json"));
   const lines = [], code = await runDirectorWatch({channel, engine, episode, maxSeconds: 9999, log: line => lines.push(line)});
+  assert.ok(bridgeRegistration(channel), "the running director watch renews the bridge registration");
   assert.equal(code, DIRECTOR_WATCH_EXIT.DONE);
   assert.match(lines[0], /^DONE /);
 } finally { fs.rmSync(root, {recursive: true, force: true}); }
