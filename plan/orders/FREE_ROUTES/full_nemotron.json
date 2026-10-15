@@ -1,0 +1,526 @@
+{
+ "provider": "nvidia",
+ "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+ "calls": [
+  {
+   "group": 4,
+   "status": 200,
+   "ms": 33279,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1013,
+    "completion_tokens": 1403,
+    "total_tokens": 2416
+   },
+   "err": null
+  },
+  {
+   "group": 5,
+   "status": 503,
+   "ms": 4709,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 6,
+   "status": 503,
+   "ms": 1049,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 2,
+   "status": 200,
+   "ms": 76687,
+   "verdicts": 3,
+   "expected": 3,
+   "usage": {
+    "prompt_tokens": 1843,
+    "completion_tokens": 3973,
+    "total_tokens": 5816
+   },
+   "err": null
+  },
+  {
+   "group": 3,
+   "status": 200,
+   "ms": 77670,
+   "verdicts": 0,
+   "expected": 3,
+   "usage": {
+    "prompt_tokens": 1915,
+    "completion_tokens": 2980,
+    "total_tokens": 4895
+   },
+   "err": null
+  },
+  {
+   "group": 9,
+   "status": 503,
+   "ms": 899,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 8,
+   "status": 503,
+   "ms": 2579,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 11,
+   "status": 503,
+   "ms": 3813,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 10,
+   "status": 503,
+   "ms": 6407,
+   "verdicts": 0,
+   "expected": 6,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 12,
+   "status": 503,
+   "ms": 3103,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 13,
+   "status": 503,
+   "ms": 3165,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 15,
+   "status": 503,
+   "ms": 2615,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 7,
+   "status": 200,
+   "ms": 59450,
+   "verdicts": 5,
+   "expected": 5,
+   "usage": {
+    "prompt_tokens": 2619,
+    "completion_tokens": 2482,
+    "total_tokens": 5101
+   },
+   "err": null
+  },
+  {
+   "group": 17,
+   "status": 200,
+   "ms": 15802,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1053,
+    "completion_tokens": 695,
+    "total_tokens": 1748
+   },
+   "err": null
+  },
+  {
+   "group": 18,
+   "status": 503,
+   "ms": 1274,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 19,
+   "status": 503,
+   "ms": 633,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 20,
+   "status": 200,
+   "ms": 9205,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1036,
+    "completion_tokens": 355,
+    "total_tokens": 1391
+   },
+   "err": null
+  },
+  {
+   "group": 21,
+   "status": 503,
+   "ms": 1176,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 22,
+   "status": 503,
+   "ms": 760,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 23,
+   "status": 503,
+   "ms": 629,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 14,
+   "status": 200,
+   "ms": 50696,
+   "verdicts": 0,
+   "expected": 4,
+   "usage": {
+    "prompt_tokens": 4817,
+    "completion_tokens": 1875,
+    "total_tokens": 6692
+   },
+   "err": null
+  },
+  {
+   "group": 24,
+   "status": 200,
+   "ms": 9312,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1045,
+    "completion_tokens": 703,
+    "total_tokens": 1748
+   },
+   "err": null
+  },
+  {
+   "group": 25,
+   "status": 503,
+   "ms": 979,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 26,
+   "status": 503,
+   "ms": 684,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 27,
+   "status": 503,
+   "ms": 801,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 28,
+   "status": 200,
+   "ms": 5585,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1029,
+    "completion_tokens": 664,
+    "total_tokens": 1693
+   },
+   "err": null
+  },
+  {
+   "group": 29,
+   "status": 200,
+   "ms": 5282,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1037,
+    "completion_tokens": 601,
+    "total_tokens": 1638
+   },
+   "err": null
+  },
+  {
+   "group": 31,
+   "status": 503,
+   "ms": 771,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (148/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 1,
+   "status": 200,
+   "ms": 144802,
+   "verdicts": 0,
+   "expected": 5,
+   "usage": {
+    "prompt_tokens": 2651,
+    "completion_tokens": 5604,
+    "total_tokens": 8255
+   },
+   "err": null
+  },
+  {
+   "group": 32,
+   "status": 503,
+   "ms": 891,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (2565/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 34,
+   "status": 503,
+   "ms": 598,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 35,
+   "status": 503,
+   "ms": 673,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 36,
+   "status": 503,
+   "ms": 708,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "err": "{\"message\":\"ResourceExhausted: Worker local total request limit reached (16/16)\",\"type\":\"Service Unavailable\",\"code\":503}"
+  },
+  {
+   "group": 30,
+   "status": 200,
+   "ms": 17920,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1029,
+    "completion_tokens": 642,
+    "total_tokens": 1671
+   },
+   "err": null
+  },
+  {
+   "group": 33,
+   "status": 200,
+   "ms": 18195,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "prompt_tokens": 1027,
+    "completion_tokens": 740,
+    "total_tokens": 1767
+   },
+   "err": null
+  },
+  {
+   "group": 16,
+   "status": 200,
+   "ms": 146081,
+   "verdicts": 4,
+   "expected": 4,
+   "usage": {
+    "prompt_tokens": 4837,
+    "completion_tokens": 5199,
+    "total_tokens": 10036
+   },
+   "err": null
+  }
+ ],
+ "verdicts": [
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394293",
+   "grade": "IDEAL",
+   "score": "100",
+   "reason": "The archival black-and-white wide shot clearly depicts the Arizona-side canyon wall with diversion tunnel portals and the Colorado River below, matching the 1932 Hoover Dam construction era and avoiding prohibited elements."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:133447269",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Shows a river canyon with a person sitting, not Hoover Dam construction workers."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:27329829",
+   "grade": "IDEAL",
+   "score": "100",
+   "reason": "Shows construction workers on the canyon wall and dam structure in an archival black and white photo."
+  },
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:75042517",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Shows a modern sign for Owyhee River, not Hoover Dam construction."
+  },
+  {
+   "requirementId": "opp-5855f8c0ac2ac55d98d57f48",
+   "candidateId": "commons-agency:75042518",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Shows a river canyon landscape with no construction workers or dam structure visible."
+  },
+  {
+   "requirementId": "opp-5855f8c0ac2ac55d98d57f48",
+   "candidateId": "commons-agency:75042519",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Depicts a river and canyon landscape without any construction workers or dam structure."
+  },
+  {
+   "requirementId": "opp-5855f8c0ac2ac55d98d57f48",
+   "candidateId": "commons-agency:75042523",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Displays an informational sign about Owyhee Canyon rather than construction footage."
+  },
+  {
+   "requirementId": "opp-5855f8c0ac2ac55d98d57f48",
+   "candidateId": "commons-agency:75042525",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Shows a dry canyon landscape with no workers or dam structure present."
+  },
+  {
+   "requirementId": "opp-5855f8c0ac2ac55d98d57f48",
+   "candidateId": "commons-agency:75042526",
+   "grade": "REJECT",
+   "score": "0",
+   "reason": "Features a river winding through a canyon with no construction activity visible."
+  },
+  {
+   "requirementId": "opp-c0a1396d115d536e1a72bafa",
+   "candidateId": "youtube:wu9qy4DyKlo",
+   "grade": "IDEAL",
+   "score": "100",
+   "reason": "Shows Lake Mead bathtub ring with low waterline and pale mineral band as required."
+  },
+  {
+   "requirementId": "opp-07f8bf314157547e29f6ce48",
+   "candidateId": "youtube:U9WQJmAE4fY",
+   "grade": "IDEAL",
+   "score": "100"
+  },
+  {
+   "requirementId": "opp-5a0b2439ef97eaf14aebbb50",
+   "candidateId": "youtube:uiy4an385Oo",
+   "grade": "SUBSTITUTE",
+   "score": "75",
+   "reason": "Wide view of Lake Mead shows the bathtub ring and low waterline but not a close view as required."
+  },
+  {
+   "requirementId": "opp-9853518c77b8f6d6e276c781",
+   "candidateId": "youtube:zkEl_bbpei0",
+   "grade": "REJECT",
+   "score": 20,
+   "reason": "Shows only desert power lines with no Hoover Dam visible, failing to meet required subject and place."
+  },
+  {
+   "requirementId": "opp-923edd8ca1d4906ffaefd9c5",
+   "candidateId": "youtube:UtMiy4u1j8M",
+   "grade": "REJECT",
+   "score": 0
+  },
+  {
+   "requirementId": "opp-7fddaae8e2078071888cc6b8",
+   "candidateId": "youtube:mTHFetWT5XM",
+   "grade": "REJECT",
+   "score": "10",
+   "reason": "The thumbnail shows Dubai's skyline with a text overlay, not the Southern Nevada desert city required."
+  },
+  {
+   "requirementId": "opp-af38a7dc8dd02f176cb64652",
+   "candidateId": "youtube:PhW2BjFQCZM",
+   "grade": "IDEAL",
+   "score": "100",
+   "reason": "Shows a concrete-lined canal with bright water in a desert setting, matching the Central Arizona Project canal and present‑day era, with no prohibited elements."
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:11806641",
+   "grade": "REJECT",
+   "score": 0,
+   "reason": "Shows a small weir/dam in a rural setting, not Hoover Dam."
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:13448387",
+   "grade": "REJECT",
+   "score": 0,
+   "reason": "Close-up of rushing water, not an establishing shot of Hoover Dam."
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:31415620",
+   "grade": "REJECT",
+   "score": 0,
+   "reason": "Aerial view of a lock system and town, not Hoover Dam."
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:3720052",
+   "grade": "IDEAL",
+   "score": 100,
+   "reason": "Shows the Hoover Dam (identifiable by the bypass bridge and city skyline) in a side-on view with the river level visible, matching the beat's requirements."
+  }
+ ]
+}
