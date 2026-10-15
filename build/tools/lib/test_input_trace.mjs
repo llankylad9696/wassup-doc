@@ -73,7 +73,9 @@ function install(root, dir) {
   }
   let observing = false;
   function observe(input, digest = null) {
-    if (observing) return;
+    // Paths-only (P-stage code identity) never reads `observed`. Spawn-side digests (tool binary, @git query) made production
+    // EP001 P00 spend ~34% of 568 s hashing git per release-verification spawn (2026-10-15, ship 133).
+    if (observing || pathsOnly) return;
     observing = true;
     try {
       const current = digest ?? testInputDigest(root, input);
