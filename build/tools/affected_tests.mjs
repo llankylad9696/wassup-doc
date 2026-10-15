@@ -9,7 +9,7 @@ import {removeTempDirSafe} from "./lib/test_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, traceImportFlag} from "./lib/test_input_trace.mjs";
+import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
@@ -479,6 +479,7 @@ export function terminateTestTree(child) {
 }
 export function collectTestTrace(root, test, {traceDir, pid}) {
   const observed = new Map();
+  let traceBodies = 0;
   const reasons = new Set(), generatedDirs = new Set(), foreign = [], sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set(), expectedWorkers = new Set(), observedWorkers = new Set();
   const rootKey = value => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
   const visited = new Set();
@@ -487,6 +488,7 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     if (visited.has(key)) return;
     visited.add(key);
     try {
+    materializeTraceJournals(directory);
     const nested = [];
     for (const name of fs.readdirSync(directory).filter(entry => /^\.generated-\d+\.json$/.test(entry))) {
       try { for (const item of JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"))) generatedDirs.add(item); }
@@ -497,6 +499,7 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
       try { body = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")); } catch { reasons.add("trace-unreadable"); continue; }
       if (body?.schemaVersion !== 1 || typeof body.root !== "string") { reasons.add("trace-foreign"); continue; }
       if (rootKey(body.root) !== rootKey(root)) { foreign.push(body); continue; }
+      traceBodies++;
       pids.add(body.pid); ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
       for (const threadId of body.workerThreads || []) expectedWorkers.add(`${body.pid}:${threadId}`);
@@ -515,7 +518,11 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     if (nested.length && !fs.readdirSync(directory).some(entry => entry.endsWith(".json"))) reasons.add("nested-trace-missing-parent");
     for (const entry of fs.readdirSync(directory, {withFileTypes: true})) if (entry.isDirectory() && !entry.isSymbolicLink()) nested.push(path.join(directory, entry.name));
     for (const childDirectory of nested) visit(childDirectory);
-    } catch { reasons.add("trace-missing"); }
+    } catch (error) {
+      // Nested runtimes can remove their private trace directory after copying every body to a parent.
+      // The child PID check below still refuses a missing body from that directory.
+      if (directory === traceDir || error?.code !== "ENOENT") reasons.add("trace-missing");
+    }
   }
   visit(traceDir);
   // Nested fixture harnesses sometimes trace their own freshly generated Git
@@ -527,18 +534,24 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
     const generated = [...generatedDirs].some(dir => source === rootKey(dir) || source.startsWith(`${rootKey(dir)}${path.sep}`));
     const external = Object.keys(body.observed || {}).some(input => /^@(?:external|tool|toolpath)\//.test(input));
     if (!generated || external || Number(body.outsideCount || 0) > 0 || (body.reasons || []).length > 0) reasons.add("trace-foreign");
+    else {
+      // A generated fixture repo contributes no durable inputs, but its traced process still closes a parent child edge.
+      pids.add(body.pid);
+      for (const child of body.nodeChildren || []) children.add(child);
+    }
   }
   if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
-  for (const child of children) if (!pids.has(child)) reasons.add("trace-missing-child");
+  const missingChildren = [...children].filter(child => !pids.has(child)).sort((a, b) => a - b);
+  if (missingChildren.length) reasons.add("trace-missing-child");
   for (const worker of expectedWorkers) if (!observedWorkers.has(worker)) reasons.add("trace-missing-worker");
   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
   for (const [input, digest] of observed) {
     try { if (tracedInputDigest(root, input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); } }
     catch { reasons.add("input-unreadable"); }
   }
-  if (reasons.size) return {complete: false, reasons: [...reasons].sort(), generatedDirs: [...generatedDirs]};
+  if (reasons.size) return {complete: false, reasons: [...reasons].sort(), generatedDirs: [...generatedDirs], traceBodies, missingChildren};
   let mapped;
-  try { mapped = mappedInputPaths(root, test); } catch { return {complete: false, reasons: ["mapped-paths-unavailable"], generatedDirs: [...generatedDirs]}; }
+  try { mapped = mappedInputPaths(root, test); } catch { return {complete: false, reasons: ["mapped-paths-unavailable"], generatedDirs: [...generatedDirs], traceBodies}; }
   const inputPaths = new Set([normalize(test), ...TRACE_HARNESS_INPUTS, ...mapped, ...sets.reads, ...observed.keys()]);
   for (const probe of sets.probes) if (!sets.reads.has(probe)) inputPaths.add(`@probe/${probe}`);
   for (const listed of sets.lists) inputPaths.add(`@list/${listed}`);
@@ -546,9 +559,9 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
   for (const tool of tools.values()) inputPaths.add(tool.via === "path" ? `@tool/${tool.name}` : `@toolpath/${tool.resolved.replaceAll("\\", "/").replace(/^\/+/, "")}`);
   const ordered = [...inputPaths].sort((a, b) => a.localeCompare(b));
   try {
-    return {complete: true, reasons: [], generatedDirs: [...generatedDirs], inputPaths: ordered,
+    return {complete: true, reasons: [], generatedDirs: [...generatedDirs], traceBodies, inputPaths: ordered,
       inputHashes: Object.fromEntries(ordered.map(input => [input, observed.get(input) ?? tracedInputDigest(root, input)]))};
-  } catch { return {complete: false, reasons: ["input-unreadable"], generatedDirs: [...generatedDirs]}; }
+  } catch { return {complete: false, reasons: ["input-unreadable"], generatedDirs: [...generatedDirs], traceBodies}; }
 }
 export function summarizeTestCacheScopes(rows) {
   const count = {}, reused = {};
@@ -592,7 +605,11 @@ function canonicalTestCachePath(root) {
   if (!testCachePathMemo.has(absoluteRoot)) testCachePathMemo.set(absoluteRoot, path.join(path.dirname(releaseMarkerPath(absoluteRoot)), CACHE_FILE));
   return testCachePathMemo.get(absoluteRoot);
 }
-export function reuseLedgerPath(root) { return path.join(path.dirname(canonicalTestCachePath(root)), "reuse_ledger.jsonl"); }
+export function reuseLedgerPath(root) {
+  const localRoot = process.env.TQP_TEST_LOCAL_REUSE_LEDGER_ROOT;
+  if (localRoot && path.isAbsolute(localRoot) && path.resolve(localRoot) === path.resolve(root)) return path.join(root, ".tmp", "reuse_ledger.jsonl");
+  return path.join(path.dirname(canonicalTestCachePath(root)), "reuse_ledger.jsonl");
+}
 export function recordTestReuse(root, tests, results, candidateTreeHash) {
   const ledgerPath = reuseLedgerPath(root), old = readReuseLedger({ledgerPath});
   const proof = createCanonicalProofContext(root);
@@ -1283,6 +1300,7 @@ function main() {
   }
   if (process.env.TQP_QUIET === "1") {
     for (const row of results) {
+      if (process.env.TQP_TEST_TRACE_REPORT === "1") process.stdout.write(`TRACE_RESULT ${row.test} classification=${row.trace?.complete === true ? "TRACEABLE" : row.trace?.complete === false ? "UNTRACEABLE" : "REUSED"} bodies=${row.trace?.traceBodies ?? "n/a"} inputs=${row.trace?.inputPaths?.length ?? "n/a"} durationMs=${row.durationMs ?? "n/a"}${row.trace?.reasons?.length ? ` reasons=${row.trace.reasons.join(",")}` : ""}\n`);
       if (row.status !== "passed" && row.output) process.stderr.write(`${row.output}\n`);
       process.stdout.write(`${row.status === "passed" ? "PASS" : "FAIL"} ${row.test} outputBytes=${row.outputBytes ?? Buffer.byteLength(row.output || "")}${row.status === "passed" ? "" : ` exit=${row.exitCode ?? "null"}${row.error ? ` error=${row.error}` : ""}`}\n`);
     }

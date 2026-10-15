@@ -3247,6 +3247,12 @@
     {
       "path": "build/tools/lib/provider_qualification_release.mjs",
       "tests": ["build/tools/test_w593_lineage_incremental.mjs", "build/tools/test_provider_qualification_genesis.mjs", "build/tools/test_provider_protected_context.mjs"]
+    },
+    {
+      "path": "build/tools/test_w579_trace_journal.mjs",
+      "tests": [
+        "build/tools/test_w579_trace_journal.mjs"
+      ]
     }
   ],
   "excludedTests": []

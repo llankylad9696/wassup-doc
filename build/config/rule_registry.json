@@ -5504,6 +5504,30 @@
       "status": "enforced"
     },
     {
+      "id": "killed-trace-journal",
+      "statement": "A traced test process that is killed still leaves a complete input trace: each new entry is journaled before the traced operation runs, and readers materialize orphan journals without tracing their own journal I/O.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Overnight 2026-10-14: EP001 done, system faster/leaner/reliable; every process >5 min is checked at 5 min; reuse may not deviate (W575)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/test_input_trace.mjs",
+          "symbol": "materializeTraceJournals"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/affected_tests.mjs",
+          "symbol": "materializeTraceJournals(directory)"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w579_trace_journal.mjs",
+          "symbol": "recoveredFromJournal",
+          "assertion": "\"the read before the kill is recorded\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-generic-fill",
       "statement": "GENERIC media (right kind of thing, place not verifiable, nothing contradicting) fills a beat rather than leaving no image, while the requirement keeps looking for an IDEAL or SUBSTITUTE option.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",

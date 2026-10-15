@@ -15,6 +15,53 @@ export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 // Moved here from affected_tests.mjs so the runner and the tracer share one definition.
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
 export const traceImportFlag = () => `--import=${import.meta.url}`;
+export const JOURNAL_SUFFIX = ".journal";
+const JOURNAL_SETS = ["reads", "probes", "lists", "trees", "outside", "reasons", "nodeChildren", "workerThreads", "nestedTraceDirs", "commands"];
+// Readers can themselves run under the preload. Keep journal housekeeping outside the traced fs wrappers.
+const journalFs = {readdirSync: fs.readdirSync, readFileSync: fs.readFileSync, existsSync: fs.existsSync,
+  writeFileSync: fs.writeFileSync, renameSync: fs.renameSync, rmSync: fs.rmSync};
+const processAlive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; } };
+export function materializeTraceJournals(directory) {
+  let names;
+  try { names = journalFs.readdirSync(directory); } catch { return 0; }
+  let written = 0;
+  for (const name of names.filter(entry => entry.endsWith(JOURNAL_SUFFIX))) {
+    const journalFile = path.join(directory, name), bodyFile = path.join(directory, name.slice(0, -JOURNAL_SUFFIX.length) + ".json");
+    let contents;
+    try { contents = journalFs.readFileSync(journalFile, "utf8"); } catch { continue; }
+    let header = null;
+    const sets = Object.fromEntries(JOURNAL_SETS.map(tag => [tag, new Set()])), observedRows = {}, tools = new Map();
+    for (const line of contents.split("\n")) {
+      if (!line) continue;
+      let row; try { row = JSON.parse(line); } catch { continue; }
+      if (row && !Array.isArray(row) && row.header === 1) { header = row; continue; }
+      if (!Array.isArray(row)) continue;
+      const [tag, a, b] = row;
+      if (tag === "observed") observedRows[a] = b;
+      else if (tag === "tools") tools.set(a, b);
+      else if (sets[tag]) sets[tag].add(a);
+    }
+    if (!header || !Number.isInteger(header.pid) || (!journalFs.existsSync(bodyFile) && processAlive(header.pid))) continue;
+    const sorted = set => [...set].sort();
+    const body = {schemaVersion: 1, recoveredFromJournal: true, pid: header.pid, ppid: header.ppid, threadId: header.threadId, root: header.root, entry: header.entry,
+      reads: sorted(sets.reads), probes: sorted(sets.probes), lists: sorted(sets.lists), trees: sorted(sets.trees), tools: [...tools.values()].sort((x, y) => String(x?.name).localeCompare(String(y?.name))),
+      observed: observedRows, outsideCount: sets.outside.size, outside: sorted(sets.outside).slice(0, 20), reasons: sorted(sets.reasons),
+      nodeChildren: sorted(sets.nodeChildren), workerThreads: sorted(sets.workerThreads), nestedTraceDirs: sorted(sets.nestedTraceDirs), commands: sorted(sets.commands), generatedDirs: []};
+    const parentBodies = Array.isArray(header.parentDirs) ? header.parentDirs.filter(value => typeof value === "string" && path.isAbsolute(value))
+      .map(value => path.join(value, path.basename(bodyFile))) : [];
+    let bodyText;
+    try { bodyText = journalFs.existsSync(bodyFile) ? journalFs.readFileSync(bodyFile, "utf8") : JSON.stringify(body); } catch { continue; }
+    let complete = true;
+    for (const destination of [bodyFile, ...parentBodies]) {
+      if (journalFs.existsSync(destination)) continue;
+      const temporary = `${destination}.${process.pid}.tmp`;
+      try { journalFs.writeFileSync(temporary, bodyText); journalFs.renameSync(temporary, destination); if (destination === bodyFile) written++; }
+      catch { complete = false; try { journalFs.rmSync(temporary, {force: true}); } catch {} }
+    }
+    if (complete) { try { journalFs.rmSync(journalFile, {force: true}); } catch {} }
+  }
+  return written;
+}
 export function equivalentToolEnvironment(candidate, parent = process.env) {
   if (!candidate) return true;
   const omitted = /^(?:TQP_TEST_TRACE_|TQP_QUIET$|NODE_OPTIONS$|NODE_NO_WARNINGS$|CI$|PRODUCTION_AGENT$)/i;
@@ -27,7 +74,8 @@ if (process.env[TRACE_ROOT_ENV] && process.env[TRACE_DIR_ENV] && !globalThis.__t
 function install(root, dir) {
   globalThis.__tqpTestInputTrace = true;
   const pathsOnly = process.env[TRACE_PATHS_ONLY_ENV] === "1";
-  const original = {statSync: fs.statSync, existsSync: fs.existsSync, realpathSync: fs.realpathSync, mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync};
+  const original = {statSync: fs.statSync, existsSync: fs.existsSync, realpathSync: fs.realpathSync, mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync,
+    openSync: fs.openSync, writeSync: fs.writeSync, closeSync: fs.closeSync, rmSync: fs.rmSync};
   const win = process.platform === "win32";
   const key = value => (win ? value.toLowerCase() : value);
   const real = value => { try { return original.realpathSync.native(value); } catch { return value; } };
@@ -45,9 +93,14 @@ function install(root, dir) {
     // Persist at creation time: a timeout kill does not run process exit hooks.
     try { original.mkdirSync(dir, {recursive: true}); original.writeFileSync(path.join(dir, `.generated-${process.pid}.json`), JSON.stringify([...generatedKeys])); } catch {}
   };
-  const observed = new Map();
+  let journalFd = null;
+  const journal = entry => { if (journalFd !== null) { try { original.writeSync(journalFd, `${JSON.stringify(entry)}\n`); } catch {} } };
+  class JournalSet extends Set { constructor(tag) { super(); this.tag = tag; } add(value) { if (!this.has(value)) { super.add(value); journal([this.tag, value]); } return this; } }
+  class JournalMap extends Map { constructor(tag) { super(); this.tag = tag; } set(name, value) { if (!this.has(name) || this.get(name) !== value) journal([this.tag, name, value]); return super.set(name, value); } }
+  const observed = pathsOnly ? new Map() : new JournalMap("observed");
   const seenPathOnly = new Set();
-  const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), workerThreads: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
+  const newSet = tag => pathsOnly ? new Set() : new JournalSet(tag);
+  const state = {reads: newSet("reads"), probes: newSet("probes"), lists: newSet("lists"), trees: newSet("trees"), tools: pathsOnly ? new Map() : new JournalMap("tools"), outside: newSet("outside"), reasons: newSet("reasons"), nodeChildren: newSet("nodeChildren"), workerThreads: newSet("workerThreads"), nestedTraceDirs: newSet("nestedTraceDirs"), commands: newSet("commands")};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
   function classify(value) {
     const raw = toPath(value);
@@ -61,6 +114,17 @@ function install(root, dir) {
   let flushed = false;
   const traceName = `${process.pid}-${crypto.randomUUID()}.json`;
   const parentDirs = JSON.parse(process.env.TQP_TEST_TRACE_PARENT_DIRS || "[]");
+  // Only the owning trace directory carries the journal. Parent trace directories receive final bodies on normal exit;
+  // journaling there causes fixture traces to acquire extra bodies when an outer runner materializes them.
+  const journalName = traceName.replace(/\.json$/, JOURNAL_SUFFIX);
+  if (!pathsOnly) {
+    try {
+      original.mkdirSync(dir, {recursive: true});
+      journalFd = original.openSync(path.join(dir, journalName), "a");
+      journal({header: 1, pid: process.pid, ppid: process.ppid, threadId: workerThreads.threadId, root,
+        entry: typeof process.argv[1] === "string" ? process.argv[1] : null, parentDirs});
+    } catch { journalFd = null; }
+  }
   function flush() {
     try {
       original.mkdirSync(dir, {recursive: true});
@@ -147,7 +211,11 @@ function install(root, dir) {
     // P-stage code identity (paths-only) treats nested tracing as unsafe (p_engine_rebind UNSAFE_TRACE_REASONS); keep that guard there.
     if (source[TRACE_DIR_ENV] && path.resolve(source[TRACE_DIR_ENV]) !== dir && pathsOnly) { state.reasons.add("nested-trace"); return {env: source, traced: false}; }
     if (source[TRACE_DIR_ENV] && path.resolve(source[TRACE_DIR_ENV]) !== dir) {
-      return {env: {...source, TQP_TEST_TRACE_PARENT_DIRS: JSON.stringify([...new Set([dir, ...parentDirs])])}, traced: true};
+      state.nestedTraceDirs.add(path.resolve(source[TRACE_DIR_ENV]));
+      const requestedParents = JSON.parse(source.TQP_TEST_TRACE_PARENT_DIRS || "[]");
+      const options = String(source.NODE_OPTIONS || "");
+      return {env: {...source, TQP_TEST_TRACE_PARENT_DIRS: JSON.stringify([...new Set([dir, ...parentDirs, ...requestedParents])]),
+        NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
     }
     const options = String(source.NODE_OPTIONS || "");
     return {env: {...source, [TRACE_ROOT_ENV]: root, [TRACE_DIR_ENV]: dir, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify([...generatedKeys]), NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
@@ -340,5 +408,9 @@ function install(root, dir) {
   for (const name of ["exec", "execSync"]) wrap(childProcess, name, () => state.reasons.add("shell-exec"));
   { const Worker = workerThreads.Worker; workerThreads.Worker = class TracedWorker extends Worker { constructor(...args) { super(...args); if (pathsOnly) state.reasons.add("worker-thread"); else if (Number.isInteger(this.threadId) && this.threadId > 0) state.workerThreads.add(this.threadId); else state.reasons.add("worker-thread-unidentified"); } }; }
   nodeModule.syncBuiltinESMExports();
-  process.on("exit", () => { flushed = true; flush(); });
+  process.on("exit", () => {
+    flushed = true; flush();
+    if (journalFd !== null) { try { original.closeSync(journalFd); } catch {} journalFd = null; }
+    try { if (original.existsSync(path.join(dir, traceName))) original.rmSync(path.join(dir, journalName), {force: true}); } catch {}
+  });
 }
