@@ -4159,3 +4159,17 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   `bash plan/tools/lane.sh plan/orders/W604/W604-ORDER.md plan/orders/W604/report.md plan/orders/W604/lane.log gpt-6.1-sol`.
 - 40-min preship cause (WALLCLOCK_LEDGER row): serial untraceable chain release_train -> qual genesis -> qual release = 1307 s.
 - Pending: W603 (Google format for other Gemini review routes), W597 (bridge orphans), Gemma retry later, retire worktrees.
+
+## UPDATE 335 (2026-10-15 20:55 SAST) - ship 134 STARTING: W602 judge fix + W591 + W601 + P00 tracer perf
+- FOUND LIVE (P05 on ship 133): every Gemini verdict UNKNOWN -> Haiku judged everything (no Claude saving). Cause: all 463
+  requirements carry structured protected context; Gemini's schema had protectedContextAssessment:{type:object} and Gemini
+  omitted it. Fix eab5646: Gemini answers term rows only (typed schema); engine binds hashes (index AND candidateId match,
+  else fail closed). Live repro 8/8 UNKNOWN -> 8/8 VALUE. Haiku verdicts already cached this run are reused (judgement key).
+- FOUND: P00 568 s (median 142 s): paths-only stage tracer hashed git binary/@git per spawn. Fix ce90949 (observe no-op in
+  paths-only). Also P00-P04 reran because unit identity binds the whole llm_routing.json (OVERBROAD_IDENTITY) -> order W605 TODO.
+- INTEGRATED: W591 ed9007e (trace journal; release-train TRACEABLE 249 s isolated), W601 3bdb3a0 (O(1) retry store; migration
+  runs on first open after the ship stops P05). affected_tests.json conflict resolved by hand (both entries kept).
+- SHIP 134 from 3bdb3a0+this UPDATE: preship likely long (tracer changed -> most traced tests re-run once). Ship stop drains
+  P05 at a boundary (W592) - P05 resumes on the fixed judge. Log plan/orders/W449/ship134_runner.out.
+- NEXT after adoption: verify P05 receipts confirmation=confirmed/overridden/gemini-reject (not haiku-after-gemini-unknown);
+  dispatch W604 (W591 landed); write W605 (per-route config identity for P00-P04 units); W603; W597.
