@@ -13,6 +13,7 @@ import { prepareOmniRouteRequest } from "./lib/omniroute_lifecycle.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib/stage_timing.mjs";
+import {runStaleStateSweep} from "./lib/stale_state.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -199,7 +200,7 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return [];
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
@@ -259,6 +260,10 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     dependencies.upgradeProposals = rankUpgradeProposals(dependencies);
     rateLimits = inspectRateLimits({ routing, catalogs });
   }
+  // W596: watcher start and channel sync prune lifecycle-owned stores; the full unpruned deep sweep runs here once a day.
+  let staleStateFullSweep;
+  try { const sweep = staleSweep({root, deep: true, pruneOwnedStores: false, phase: "maintenance-daily-full"}); staleStateFullSweep = {ok: sweep?.ok === true, inspected: sweep?.inspected ?? null, cleaned: sweep?.cleaned ?? null}; }
+  catch (error) { staleStateFullSweep = {ok: false, error: redact(error?.message || error, secrets).slice(0, 300)}; }
   const findings = [
     ...(skipped ? [{ type: "active-render-skip", severity: "info", message: "Daily maintenance was deferred until no render or delivery stage is active." }] : []),
     ...(liveQualifications.status === "deferred" || liveQualifications.status === "config-invalid" ? [{type: "gemini-live-qualification", severity: "medium", message: "One or more configured Gemini Live models need a current fixture qualification before production can use that lane."}] : []),
@@ -268,11 +273,12 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
     ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
     ...(providerDocsWatch.degraded || []).map(provider => ({type: "provider-contract-degraded", severity: "high", provider, message: `${provider} provider contract watch degraded the route; preflight must skip it.`})),
+    ...(staleStateFullSweep.ok ? [] : [{type: "stale-state-full-sweep-failed", severity: "medium", message: "The daily unpruned stale-state sweep did not complete safely; owned stores were not audited today.", error: staleStateFullSweep.error || null}]),
     ...(routeHealth.findings || []), ...(dependencies.npmAuditProduction?.metadata?.vulnerabilities?.high ? [{ type: "npm-audit-high", severity: "high", message: "Production npm audit reports high vulnerabilities; see dependency evidence." }] : []), ...(rateLimits.findings || []),
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, findings, stageTiming,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

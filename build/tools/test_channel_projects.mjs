@@ -113,6 +113,7 @@ try {
   const diskReport = JSON.parse(run(channelDir, process.execPath, [path.join(ROOT, "build", "tools", "disk_evict.mjs"), "--dry-run", "--json"]));
   assert.equal(path.resolve(diskReport.root), path.resolve(channelDir), "disk budget must scope to the channel cwd");
   writeJson(path.join(channelDir, "build", "config", "llm_routing.json"), { schemaVersion: 1, tasks: {} });
+  const sweepCalls = [];
   const maintenance = await runDaily({
     root: channelDir,
     now: new Date("2026-09-23T04:00:00Z"),
@@ -120,7 +121,9 @@ try {
     routeInspector: async () => ({ schemaVersion: 1, health: [], findings: [], changes: [] }),
     dependencyCollector: () => ({ schemaVersion: 1, failures: [], upgradeProposals: [], npmAuditProduction: { metadata: { vulnerabilities: { high: 0 } } } }),
     registryWatcher: async () => ({ status: "fresh", checkedAt: "2026-09-23T04:00:00.000Z" }),
+    staleSweep: options => { sweepCalls.push(options); return {ok: true, inspected: 0, cleaned: 0}; },
   });
+  assert.deepEqual(sweepCalls.map(row => [row.deep, row.pruneOwnedStores, path.resolve(row.root)]), [[true, false, path.resolve(channelDir)]], "daily maintenance runs the full unpruned stale-state sweep in the channel (W596)");
   assert.equal(maintenance.status, "PASS", JSON.stringify(maintenance.findings));
   assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "maintenance", "daily_report.json")), true, "daily maintenance must write inside the channel project");
 
