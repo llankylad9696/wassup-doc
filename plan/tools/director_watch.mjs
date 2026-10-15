@@ -18,7 +18,7 @@ export const DIRECTOR_WATCH_MAX_SECONDS = 300;
 // poll. EP001 2026-10-15: the registration lapsed at 09:24 when the separate bridge watcher was stopped, and 348 P05 pairs
 // deferred as claude-desktop-unavailable unseen. A lapsed registration is an ALERT.
 export const BRIDGE_REGISTRATION_MINUTES = 15;
-export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, BRIDGE: 10, ALERT: 20, DONE: 30});
+export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, PAUSED: 0, BRIDGE: 10, ALERT: 20, DONE: 30});
 const STAGES = Array.from({length: 14}, (_, i) => `P${String(i).padStart(2, "0")}`);
 const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
 const read = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
@@ -58,6 +58,9 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   const ship = fs.existsSync(path.join(engine, ".tmp/ship_release.active"));
   const state = `live=${live.map(row => row.stage).join(",") || "none"} newest=${newest ? `${newest.stage}:${newest.status}@${Math.round((now - at(newest)) / 60_000)}m` : "none"} bridgePending=${pending} ship=${ship ? "running" : "idle"}`;
   if (attempts.some(row => row.stage === "P13" && row.status === "COMPLETE")) return {verdict: "DONE", line: `P13 COMPLETE ${state}`};
+  if (newest && !live.length && newest.status === "DEFERRED" &&
+      ["STAGE_PAUSED", "PAUSE_CHECKPOINT"].includes(newest.error?.code) && String(newest.error?.message || "").startsWith("STAGE_PAUSED:"))
+    return {verdict: "PAUSED", line: `${newest.stage} PAUSED ${state}`};
   if (newest && !live.length && !["COMPLETE", "RUNNING"].includes(newest.status) && newest.id !== ack)
     return {verdict: "ALERT", line: `${newest.stage} ${newest.status} ${newest.error?.code || ""} retryable=${newest.error?.retryable ?? "?"} "${String(newest.error?.message || "").slice(0, 160)}" ${state}`};
   for (const row of live) {

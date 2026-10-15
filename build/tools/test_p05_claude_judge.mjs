@@ -12,6 +12,8 @@ import {loadMomentPolicy,indexVideoScenes,selectMoments} from "./lib/p05_moment_
 import {acceptedState,selectP05Wave,createP05Limiter,createP05CandidateGate,createP05RelevanceCoordinator} from "./lib/p05_demand.mjs";
 import {checkpointPair} from "./p05_checks.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+import {validatePxx} from "./lib/p_stage_gates.mjs";
+import {writePArtifact,readPArtifact} from "./lib/p_stage_runtime.mjs";
 
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const ffmpeg=resolveHyperframesBinaries().ffmpegPath;
@@ -89,9 +91,10 @@ try{
   const context={root,episode,runId,stageId:"P05",capabilitySnapshot:{schemaVersion:"CapabilitySnapshotV1",registryHash:hash("registry"),treatments:[{id:"still-motion",status:"qualified",requiredDataKinds:[]}]},policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},services:{
     materializeCandidate:async()=>({file:clip,probe:{status:"PASS",measured:{fileSha256:clipHash,mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10},evidenceRef:{sha256:clipHash,source:"fixture"}},rightsReceiptHash:hash("rights"),recipeHash:hash("recipe")}),
     p05Relevance:async()=>{lunaCalls++;throw new Error("P05 must not call Luna relevance");},
-    p05ClaudeTransport:async input=>{haikuCalls++;const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"a hydro powerhouse, place not visible"}))}),requestId:"pair-1"};},
+    p05ClaudeTransport:async input=>{haikuCalls++;const body=JSON.parse(input.userText),props=body.protectedContextAssessmentSchema?.properties;return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"a hydro powerhouse, place not visible",...(props?{protectedContextAssessment:{schemaVersion:props.schemaVersion.const,candidateHash:row.candidateHash,requirementHash:props.requirementHash.const,protectedContextHash:props.protectedContextHash.const,entities:[],places:[],eras:[],exclusions:[]}}:{})}))}),requestId:"pair-1"};},
     estimateClaudeInputTokens:()=>2000}};
-  const pairRequirement={...requirement,opportunityId:"pair-powerhouse",candidateTreatmentIds:["still-motion"],visualPlan:{...requirement.visualPlan,idealShot:"Generator hall floor"}};
+  const fixtureRequirement=JSON.parse(fs.readFileSync(new URL("./fixtures/pages/ep001-legacy-1.json",import.meta.url),"utf8")).requirement;
+  const pairRequirement={...fixtureRequirement,purpose:"show the plant",candidateTreatmentIds:["still-motion"],visualPlan:{...fixtureRequirement.visualPlan,idealShot:"Generator hall floor"},inventoryQuery:{...fixtureRequirement.inventoryQuery,protectedContext:{mode:"structured",exactQuery:null,entities:[],places:[],eras:[],exclusions:[]}}};
   const result=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
   if(result.status==="COMPLETE"){
     assert.equal(lunaCalls,0,"no Luna relevance call in P05");assert.equal(haikuCalls,1);
@@ -99,6 +102,21 @@ try{
     assert.equal(result.reviewed.check.decision,"ELIGIBLE_FOR_EDITORIAL_REVIEW","a generic powerhouse fills the beat");
     assert.deepEqual(validateCandidateCheck(result.reviewed.check),[],"the graded check is schema-valid");
   }else assert.fail(`pair did not complete: ${JSON.stringify(result).slice(0,400)}`);
+  // Commit a judged pair as P05 evidence, then consume that receipt through P06's artifact reader.
+  const checked=result.reviewed.check,measured=result.reviewed.checkedCandidate||candidate,judgeReceipt={...result.reviewed.relevanceReceipt,candidateHash:`sha256:${checked.candidateHash}`};
+  const artifact=(role,kind,items)=>({role,relativePath:`build/runtime/pipeline/${episode}/runs/${runId}/fixture/${role}.json`,payload:{schemaVersion:"PipelineArtifactSetV1",episodeId:episode,runId,kind,items},schema:"PipelineArtifactSetV1"});
+  const option={optionId:`motion-v1-${hash("p05-option").slice(0,32)}`,providerId:"fixture",queryVariantId:"q",pageKey:`page-v1-${hash("p05-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(JSON.stringify(context.capabilitySnapshot))};
+  const outputs=[artifact("candidates","candidates",[measured]),artifact("checks","checks",[checked]),artifact("check-contexts","checkContexts",[result.reviewed.checkContext]),artifact("motion-options","motionOptions",[{runId,requirementId:pairRequirement.opportunityId,options:[option]}]),{role:"demand",relativePath:`build/runtime/pipeline/${episode}/runs/${runId}/fixture/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:episode,runId,summary:{met:1,unmet:0,notNeeded:0,checked:1,reused:0,reason:"options-exhausted"},requirements:[{requirementId:pairRequirement.opportunityId,slots:1,needed:1,footageNeeded:0,acceptRate:1,acceptRateSource:"fixture",accepted:1,footage:1,met:true}],gaps:[],notNeeded:[]},schema:"P05DemandSetV1"},{role:"luna-call-receipts",relativePath:`build/runtime/pipeline/${episode}/runs/${runId}/fixture/judge_receipts.json`,payload:{schemaVersion:"PJudgeReceiptSetV1",episodeId:episode,runId,calls:[judgeReceipt]},schema:"PJudgeReceiptSetV1"}];
+  const gateContext={...context,jobId:"p05-judge-fixture",stageRunId:"p05-judge-fixture",runConfig:{inputHashes:{}},paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")}};
+  const gateRows=outputs.map(row=>({...row,payload:row.payload}));
+  assert.deepEqual(await validatePxx.P05({context:gateContext,outputs:gateRows,phase:"post"}),{ok:true,errors:[]},"Haiku judged pair passes the P05 gate");
+  const forged=structuredClone(gateRows);forged.at(-1).payload.calls[0].envelope={provider:"codex",selectedModel:"gpt-6-luna",requestId:"forged",judgementKey:null};
+  assert.equal((await validatePxx.P05({context:gateContext,outputs:forged,phase:"post"})).ok,false,"a Luna envelope cannot impersonate Haiku evidence");
+  const committed=[];for(const output of outputs){const {manifest,...row}=await writePArtifact({context:gateContext,...output});committed.push(row);}
+  fs.mkdirSync(gateContext.paths.receipts,{recursive:true});fs.writeFileSync(path.join(gateContext.paths.receipts,"P05.json"),JSON.stringify({schemaVersion:"PipelineStageReceiptV1",episodeId:episode,jobId:gateContext.jobId,runId,stageId:"P05",stageRunId:gateContext.stageRunId,producerVersion:"p-stage-v1",inputHashes:{},dependencies:[],outputs:committed,workUnits:[],gate:{id:"p05-gate-v1",version:"1",status:"PASS",validationHash:`sha256:${hash("gate")}`},completedAt:new Date().toISOString()}));
+  assert.equal(readPArtifact({context:gateContext,stageId:"P05",role:"luna-call-receipts",schema:"PJudgeReceiptSetV1"}).calls[0].envelope.selectedModel,P05_JUDGE_MODEL,"P06 reads the committed P05 judge artifact");
+  const p06Read=await validatePxx.P06({context:gateContext,outputs:[],phase:"post"});
+  assert.equal(p06Read.errors.some(message=>message.includes("source P05 judge receipt")),false,"P06 gate accepts the committed P05 judge receipt set");
   const reused=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
   assert.equal(haikuCalls,1,"a saved pair is never judged again");assert.equal(reused.reviewed.check.visualAssessment.grade,"GENERIC");
   // W573 regression (EP001 2026-10-14 deadlock): two pairs of one requirement share a single download slot. The judge waits for
@@ -107,7 +125,7 @@ try{
   {
     const config={downloadHostConcurrency:{default:1},modelRouteConcurrency:{"media-triage-visual":1,"p05-claude-judge":1},maxCandidatesPerJudgeCall:6};
     const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"judge"}),gate=createP05CandidateGate();
-    const lockRequirement={...pairRequirement,opportunityId:"pair-shared-slot",visualPlan:{...pairRequirement.visualPlan,idealShot:"Turbine hall seen from the crane rail"}};
+    const lockRequirement={...requirement,opportunityId:"pair-shared-slot",visualPlan:{...requirement.visualPlan,idealShot:"Turbine hall seen from the crane rail"}};
     const pairs=["slot-a","slot-b"].map(candidateId=>({candidate:{...candidate,candidateId,providerItemId:candidateId},requirement:lockRequirement}));
     let batchCalls=0;
     const lockCache=createP05JudgementCache({root,episode:"EP901"}),batch=createP05ClaudeBatchJudge({context:{root,episode:"EP901",runId},cache:lockCache,estimate:()=>1000,transport:async input=>{batchCalls++;const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"powerhouse"}))}),requestId:"slot"};}});

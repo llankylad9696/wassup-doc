@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {checkpointPair} from "./p05_checks.mjs";
+import {pairIdentity,pairCapabilityProjection} from "./lib/p05_pair.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root=makeTestTempDir("p05-pair-checkpoint"),runId=`run-v1-${"a".repeat(64)}`;
@@ -10,6 +11,19 @@ let calls=0;
 const context={root,episode:"EP937",runId,stageId:"P05",policy:{productionLunaTransport:{policyHash:"fixture"}},capabilitySnapshot:null,services:{candidateChecks:async()=>{calls++;return {check:{decision:"REJECT"},checkContext:{requirement},materialization:null,checkedCandidate:candidate};}}};
 try{
   const pair={candidate,requirement};
+  const capability={schemaVersion:"CapabilitySnapshotV1",registryHash:"a".repeat(64),engineCommit:"b".repeat(40),profileId:"fixture",treatments:[{id:"still",status:"qualified"}]};
+  const withCapability={...context,capabilitySnapshot:capability};
+  const changedRelease={...withCapability,capabilitySnapshot:{...capability,engineCommit:"c".repeat(40)}};
+  assert.deepEqual(pairCapabilityProjection(capability),pairCapabilityProjection(changedRelease.capabilitySnapshot));
+  assert.equal(pairIdentity(withCapability,pair,null),pairIdentity(changedRelease,pair,null),"engine release does not invalidate a checked pair");
+  const changedTreatment={...withCapability,capabilitySnapshot:{...capability,treatments:[{id:"still",status:"unqualified"}]}};
+  assert.notEqual(pairIdentity(withCapability,pair,null),pairIdentity(changedTreatment,pair,null),"treatment change invalidates a checked pair");
+  let capabilityCalls=0;
+  const capabilityServices={candidateChecks:async()=>{capabilityCalls++;return {check:{decision:"REJECT"},checkContext:{requirement},materialization:null,checkedCandidate:candidate};}};
+  await checkpointPair({...withCapability,services:capabilityServices},pair,null);
+  assert.equal((await checkpointPair({...changedRelease,services:capabilityServices},pair,null)).reused,true,"release-only snapshot change reuses the stored work unit");
+  await checkpointPair({...changedTreatment,services:capabilityServices},pair,null);
+  assert.equal(capabilityCalls,2,"treatment change creates a fresh work unit");
   assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
   assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
   assert.equal(calls,1,"a completed exact pair reuses its checkpoint");

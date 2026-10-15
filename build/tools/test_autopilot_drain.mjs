@@ -5,8 +5,10 @@ import path from "node:path";
 import {spawn} from "node:child_process";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
-import {acknowledgeAutopilotDrain, registerAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+import {acknowledgeAutopilotDrain, registerAutopilotWatcher, stopAutopilot, stagePauseRequested, clearStagePauseRequest, stagePauseError} from "./lib/autopilot_drain.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {classifyPFailure,recordPStageFailure} from "./lib/p_stage_runtime.mjs";
+import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("autopilot-drain-");
@@ -63,6 +65,26 @@ try {
   write("boundary/build/stage_journal.json", {schemaVersion: 1, active: {wrapper: {pid: process.pid, stage: "production-autopilot", episode: fixtureEpisode, runId: "wrapper"}}});
   assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid)?.status, "drained", "an idle supervisor drains even though its own wrapper row is live");
 
+  write("boundary/build/runtime/autopilot_pause_request.json", {schemaVersion: 1, requestId: "fixture-pause", requestedAt: new Date().toISOString(), reason: "checkpoint", requesterPid: process.pid});
+  assert.equal(stagePauseRequested(boundaryRoot)?.reason, "checkpoint", "stage sees the durable pause request");
+  assert.equal(stagePauseError(boundaryRoot)?.action, "DEFER", "pause is a deferred stage boundary");
+  const retryStore=openStageRetryStore({root:boundaryRoot});
+  const retryIdentity={episodeId:fixtureEpisode,stageId:"P05",inputIdentityHash:`sha256:${"a".repeat(64)}`};
+  const retryContext={...retryIdentity,episode:fixtureEpisode,retryStore,routeHealthHash:"fixture-route"};
+  const pauseResult=classifyPFailure({error:stagePauseError(boundaryRoot)});
+  assert.equal(pauseResult.status,"DEFERRED");
+  assert.equal(pauseResult.error.code,"STAGE_PAUSED");
+  assert.equal(recordPStageFailure(retryContext,"P05",pauseResult.error.code,1,pauseResult),false);
+  assert.equal(retryStore.readStageAttempt(retryIdentity),null,"pause does not spend a retry attempt");
+  assert.equal(retryStore.parkUnchanged({identity:retryIdentity,routeHealthHash:retryContext.routeHealthHash}).parked,false,"the next pass is not parked");
+  assert.equal(clearStagePauseRequest(boundaryRoot, "other"), false, "a different request cannot clear the pause");
+  assert.equal(clearStagePauseRequest(boundaryRoot, "fixture-pause"), true);
+  assert.equal(stagePauseRequested(boundaryRoot), null, "the next watcher starts without a stale pause");
+  assert.equal(stagePauseError(boundaryRoot),null,"the resumed pass has no pause error");
+  const resumed=classifyPFailure({error:Object.assign(new Error("transport fixture"),{code:"TRANSPORT_FAILURE"}),attempt:1,now:0});
+  assert.equal(recordPStageFailure(retryContext,"P05",resumed.error.code,1,resumed),true);
+  assert.equal(retryStore.readStageAttempt(retryIdentity).attempt,1,"the resumed pass starts with its first retry attempt");
+
   const guardedRoot = path.join(root, "guarded-stop");
   fs.mkdirSync(guardedRoot, {recursive: true});
   registerAutopilotWatcher(guardedRoot, process.pid);
@@ -102,8 +124,42 @@ try {
   assert.equal(result.stageOwners.length, 0);
   assert.equal(treeStopCalls, 1, "stop tears down the supervisor process tree only after drain acknowledgement");
   await new Promise(resolve => child.once("exit", resolve));
+
+  const pauseRoot = path.join(root, "pause"), observedFile = path.join(root, "pause-observed.json");
+  fs.mkdirSync(pauseRoot, {recursive: true});
+  const stageCode = `
+    import fs from "node:fs";
+    import {stagePauseRequested} from ${JSON.stringify(moduleUrl)};
+    const root=${JSON.stringify(pauseRoot)}, observed=${JSON.stringify(observedFile)};
+    setInterval(()=>{const request=stagePauseRequested(root);if(request){fs.writeFileSync(observed,JSON.stringify(request));setTimeout(()=>process.exit(0),50);}},10);
+  `;
+  const stage = spawn(process.execPath, ["--input-type=module", "-e", stageCode], {stdio: "ignore", windowsHide: true, shell: false});
+  const watcherCode = `
+    import {registerAutopilotWatcher,autopilotDrainRequested,acknowledgeAutopilotDrain} from ${JSON.stringify(moduleUrl)};
+    const root=${JSON.stringify(pauseRoot)};
+    registerAutopilotWatcher(root);
+    setInterval(()=>{if(autopilotDrainRequested(root))acknowledgeAutopilotDrain(root);},10);
+  `;
+  const watcher = spawn(process.execPath, ["--input-type=module", "-e", watcherCode], {stdio: "ignore", windowsHide: true, shell: false});
+  write("pause/build/stage_journal.json", {schemaVersion: 1, active: {unit: {pid: stage.pid, stage: "P05", episode: fixtureEpisode, runId: "unit"}}});
+  const pauseReadyUntil = Date.now() + 5000;
+  while (!fs.existsSync(path.join(pauseRoot, "build/runtime/autopilot_watch_owner.json")) && Date.now() < pauseReadyUntil)
+    await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok(fs.existsSync(path.join(pauseRoot, "build/runtime/autopilot_watch_owner.json")));
+  let stageKillCalls = 0;
+  const paused = stopAutopilot({root: pauseRoot, pause: true, reason: "switch account", waitMs: 5000, pollMs: 10, stopTree(pid) {
+    assert.equal(pid, watcher.pid, "only the drained supervisor tree is stopped");
+    stageKillCalls += Number(pid === stage.pid);
+    try { process.kill(pid, "SIGTERM"); } catch {}
+    return true;
+  }});
+  assert.equal(paused.status, "stopped");
+  assert.equal(stageKillCalls, 0, "the P05 owner is never killed");
+  assert.equal(JSON.parse(fs.readFileSync(observedFile, "utf8")).reason, "switch account");
+  assert.equal(stagePauseRequested(pauseRoot), null, "drain completion clears the pause request");
+  await Promise.all([new Promise(resolve => stage.once("exit", resolve)), new Promise(resolve => watcher.once("exit", resolve))]);
 } finally {
   removeTempDirSafe(root);
 }
 
-console.log("autopilot drain: PASS (stop claiming, wait for package boundary, terminate descendants after drain)");
+console.log("autopilot drain: PASS (pause request, stage boundary, no stage kill, clear and stop)");

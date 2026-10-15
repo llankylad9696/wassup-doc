@@ -31,6 +31,9 @@ try {
   assert.equal(snap({bridgeGraceMs: 180_000, now: Date.now() + 200_000}).verdict, "BRIDGE", "a request older than the grace returns to the director");
   write(path.join(channel, "build/runtime/claude_bridge/answers/r1.txt"), "answer");
   assert.equal(snap().verdict, "OK", "an answered request is not pending");
+  write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "DEFERRED", error: {code: "PAUSE_CHECKPOINT", action: "DEFER", message: "STAGE_PAUSED: switch account"}});
+  assert.equal(snap({idleMs: 0, now: Date.now() + 1000}).verdict, "PAUSED", "a checkpointed pause is a state line, even past the idle threshold");
+  assert.match(snap().line, /P05 PAUSED/);
   write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "BLOCKED", error: {code: "TECHNICAL_REJECT", retryable: false, message: "fixture"}});
   const blocked = snap();
   assert.equal(blocked.verdict, "ALERT", "a BLOCKED stage alerts at once");

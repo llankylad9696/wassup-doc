@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/schemas/PJudgeReceiptSetV1.schema.json",
+      "tests": [
+        "build/tools/test_p05_pair_checkpoint.mjs",
+        "build/tools/test_p05_claude_judge.mjs",
+        "build/tools/test_p03_p06_pipeline.mjs",
+        "build/tools/test_p06_production_recovery.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/claude_local_client.mjs",
       "tests": [
         "build/tools/test_claude_session_bridge.mjs",

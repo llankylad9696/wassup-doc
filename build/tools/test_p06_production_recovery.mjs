@@ -117,8 +117,8 @@ test("production recovery requires current PASS P05 receipt and intact artifact 
       {
         role: "luna-call-receipts",
         relativePath: `${artifactBase}/luna-call-receipts.json`,
-        payload: {schemaVersion: "PLunaReceiptSetV1", episodeId: episode, runId, calls: []},
-        schema: "PLunaReceiptSetV1",
+        payload: {schemaVersion: "PJudgeReceiptSetV1", episodeId: episode, runId, calls: []},
+        schema: "PJudgeReceiptSetV1",
       },
     ];
     const outputs = [];

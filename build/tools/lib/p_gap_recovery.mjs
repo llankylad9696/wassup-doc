@@ -16,7 +16,8 @@ export function projectPRecoveryInputs(gap,inputs) {
 
 function readRecoveryInputs(context) {
   const read=(stageId,role)=>readPArtifact({context,stageId,role});
-  return {queries:read("P04","query-ledger").items,candidateLedger:read("P04","candidate-ledger").items,options:read("P04","motion-options").items,discoveredCandidates:read("P04","candidates").items,checks:read("P05","checks").items,contexts:read("P05","check-contexts").items,candidates:read("P05","candidates").items,calls:read("P05","luna-call-receipts").calls};
+  const judgeCalls=readPArtifact({context,stageId:"P05",role:"luna-call-receipts",schema:"PJudgeReceiptSetV1"});
+  return {queries:read("P04","query-ledger").items,candidateLedger:read("P04","candidate-ledger").items,options:read("P04","motion-options").items,discoveredCandidates:read("P04","candidates").items,checks:read("P05","checks").items,contexts:read("P05","check-contexts").items,candidates:read("P05","candidates").items,calls:judgeCalls.calls};
 }
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;

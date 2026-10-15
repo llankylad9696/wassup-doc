@@ -796,6 +796,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/p05_demand.mjs",
   "build/tools/lib/p05_claude_judge.mjs",
   "build/tools/p05_checks.mjs",
+  "build/tools/lib/p05_pair.mjs",
+  "build/schemas/PJudgeReceiptSetV1.schema.json",
   "build/tools/p06_inventory_gate.mjs",
   "build/tools/lib/p_media_adapters.mjs",
   "build/tools/lib/p_editorial_adapters.mjs",

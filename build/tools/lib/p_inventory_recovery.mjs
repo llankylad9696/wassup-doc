@@ -7,7 +7,6 @@ import {qualifyProviderRoutes} from "./p_media_adapters.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
-import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
@@ -20,6 +19,7 @@ const stageReceiptSchema = JSON.parse(fs.readFileSync(
   new URL("../../schemas/PipelineStageReceiptV1.schema.json", import.meta.url),
   "utf8"
 ));
+const judgeReceiptSchema=JSON.parse(fs.readFileSync(new URL("../../schemas/PJudgeReceiptSetV1.schema.json",import.meta.url),"utf8"));
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const contextFor=requirement=>requirement?.inventoryQuery?.protectedContext||requirement?.protectedContext||null;
 
@@ -84,13 +84,15 @@ function loadP05(context) {
     const get = role => readPArtifact({
       context: artifactContext, stageId: "P05", role,
     });
+    const callSet=get("luna-call-receipts");
+    if(validateSchema(callSet,judgeReceiptSchema).length||callSet.episodeId!==context.episode||callSet.runId!==context.runId)throw fail("STALE_CHECKPOINT","current P05 judge receipts are malformed or stale");
     return {
       receipt,
       p05ReceiptHash: crypto.createHash("sha256").update(bytes).digest("hex"),
       checks: get("checks").items || [],
       contexts: get("check-contexts").items || [],
       candidates: get("candidates").items || [],
-      calls: get("luna-call-receipts").calls || [],
+      calls: callSet.calls,
       manifestHashes: receipt.outputs.map(row => `sha256:${row.sha256}`).sort(),
     };
   } catch (error) {
@@ -106,7 +108,7 @@ function eligibleSources({context,requirement,p05,protectedContextHash}){
   for(const check of p05.checks.filter(row=>row.requirementId===requirement.opportunityId)){
     if(!candidateById.has(check.candidateId)||check.decision!=="REJECT"||!check.checkedPair||check.checkedPair.candidateHash!==check.candidateHash||check.checkedPair.contentHash!==candidateById.get(check.candidateId).contentHash||check.checkedPair.requirementHash!==sha(requirement))continue;
     const relevance=check.checks?.find(row=>row.type==="relevance");if(relevance?.status!=="REJECT")continue;
-    const receipt=calls.find(row=>plain(row.candidateHash)===check.candidateHash&&plain(row.requirementHash)===sha(requirement));if(!receipt||!validateLunaReceipt(receipt.envelope,{context,taskName:"p05-relevance",policyHash:context.policy?.productionLunaTransport?.policyHash}).ok)continue;
+    const receipt=calls.find(row=>plain(row.candidateHash)===check.candidateHash&&plain(row.requirementHash)===sha(requirement));if(!receipt||validateSchema({schemaVersion:"PJudgeReceiptSetV1",episodeId:context.episode,runId:context.runId,calls:[receipt]},judgeReceiptSchema).length)continue;
     const checkContext=p05.contexts.find(row=>row.contextHash===check.checkContextHash&&row.requirement?.opportunityId===requirement.opportunityId);if(!checkContext||sha(checkContext.requirement)!==sha(requirement))continue;
     if(contextFor(requirement)?.mode==="structured"){
       const assessment=check.checkedPair?.check?.protectedContextAssessment;

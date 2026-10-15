@@ -10,19 +10,20 @@ import {fileURLToPath} from "node:url";
 
 const tools = path.dirname(fileURLToPath(import.meta.url));
 const runtime = fs.readFileSync(path.join(tools, "lib", "p_stage_runtime.mjs"), "utf8");
-const checks = fs.readFileSync(path.join(tools, "p05_checks.mjs"), "utf8");
+const pair = fs.readFileSync(path.join(tools, "lib", "p05_pair.mjs"), "utf8");
 const services = fs.readFileSync(path.join(tools, "lib", "p_production_media_services.mjs"), "utf8");
 
 assert.match(runtime, /const \{p05VisualJudge:legacyGemmaVisualJudge,\.\.\.productionServices\}=createProductionMediaServices\(\{context\}\);/,
   "the runtime strips the legacy visual judge from the production services");
 assert.match(runtime, /context\.services=\{\.\.\.context\.services,\.\.\.productionServices\};/, "only the stripped services enter the stage");
 assert.doesNotMatch(runtime, /context\.services=\{\.\.\.context\.services,\.\.\.createProductionMediaServices\(/, "the unstripped spread is gone");
-assert.match(checks, /const visualJudge=context\.services\?\.p05VisualJudge\|\|createP05ClaudeVisualJudge\(/, "with no injected judge P05 builds the Haiku judge");
-assert.match(checks, /p05ClaudeJudgeActive:!context\.services\?\.p05VisualJudge/, "the Haiku judge drives acceptance when nothing is injected");
-assert.match(checks, /if\(!context\.services\?\.p05VisualJudge&&reviewed\?\.visualAssessment&&reviewed\.visualAssessment\.model!==P05_JUDGE_MODEL\)throw Object\.assign\(new Error\(`P05 visual verdict came from/,
+assert.match(pair, /const visualJudge=context\.services\?\.p05VisualJudge\|\|createP05ClaudeVisualJudge\(/, "with no injected judge P05 builds the Haiku judge");
+assert.match(pair, /p05ClaudeJudgeActive:!context\.services\?\.p05VisualJudge/, "the Haiku judge drives acceptance when nothing is injected");
+assert.match(pair, /if\(!context\.services\?\.p05VisualJudge&&reviewed\?\.visualAssessment&&reviewed\.visualAssessment\.model!==P05_JUDGE_MODEL\)throw Object\.assign\(new Error\(`P05 visual verdict came from/,
   "a production verdict from another model is route drift");
-assert.match(checks, /\{code:"ROUTE_DRIFT"\}/);
-assert.ok(!/"ROUTE_DRIFT"/.test(checks.match(/const deferredCodes=new Set\(\[[^\]]*\]\)/)?.[0] || ""), "route drift fails the stage; it is never a quiet deferral");
+assert.match(pair, /ROUTE_DRIFT="ROUTE_DRIFT"/);
+assert.match(pair, /\{code:ROUTE_DRIFT\}/);
+assert.ok(!/\bROUTE_DRIFT\b/.test(pair.match(/const deferredCodes=new Set\(\[[^\]]*\]\)/)?.[0] || ""), "route drift fails the stage; it is never a quiet deferral");
 // Every key a production services object exposes, minus the stripped judge, may enter context.services; the judge never does.
 const keys = [...services.matchAll(/^\s{4}(?:async )?([A-Za-z0-9]+)(?:\(|:)/gm)].map(match => match[1]);
 assert.ok(keys.includes("p05VisualJudge"), "the legacy judge still exists for its own legacy tests");

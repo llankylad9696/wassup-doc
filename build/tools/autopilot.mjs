@@ -305,7 +305,7 @@ export function watchDelayFor(result,{nowMs=Date.now()}={}) {
 // ownership-transfer states stop the process.
 // Only an ownership transfer ends a watcher. Repair-required / failed-nonretryable / terminal states used to
 // exit the process, so every self-healable failure needed a manual restart (2026-09-26); they now poll slowly.
-export const WATCH_STOP_STATUSES=["relinquished", "drain-requested"];
+export const WATCH_STOP_STATUSES=["relinquished", "drain-requested", "paused-p-stage"];
 export const WATCH_SLOW_STATUSES=["repair-required","blocked-engine-defect-repair-pending","failed-nonretryable","terminal-repair-ineligible","watch-error"];
 
 export function recordWatcherResumeAudit(root, {audit = buildResumeAudit, log = console.log} = {}) {
@@ -421,11 +421,13 @@ export function recordWatcherStartupTiming({root,supervisor,startedMs,phases}){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
-  if(args.includes("--stop")){
+  if(args.includes("--stop")||args.includes("--pause")){
+    if(args.includes("--stop")&&args.includes("--pause"))throw new Error("--stop and --pause cannot be combined");
+    const pause=args.includes("--pause");
     const waitMs=Number(value("--wait-ms")||15*60*1000);
     if(!Number.isSafeInteger(waitMs)||waitMs<1||waitMs>60*60*1000)throw new Error("--wait-ms must be an integer from 1 to 3600000");
-    try{console.log(JSON.stringify(stopAutopilot({root,waitMs})));}
-    catch(error){console.error(`autopilot stop refused: ${error.message}`);process.exitCode=1;}
+    try{console.log(JSON.stringify(stopAutopilot({root,waitMs,pause,reason:value("--reason")||"operator-requested pause"})));}
+    catch(error){console.error(`autopilot ${pause?"pause":"stop"} refused: ${error.message}`);process.exitCode=1;}
   } else {
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
   const sideLaneConfig=readSupervisorSideLaneConfig(root),activeMap=loadExecutionMap(root);

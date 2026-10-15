@@ -2,8 +2,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {redactSecretText} from "./secret_redaction.mjs";
 
 const REQUEST_FILE = "build/runtime/autopilot_drain_request.json";
+const PAUSE_FILE = "build/runtime/autopilot_pause_request.json";
 const STATUS_FILE = "build/runtime/autopilot_drain_status.json";
 const OWNER_FILE = "build/runtime/autopilot_watch_owner.json";
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -56,11 +58,40 @@ export function autopilotDrainRequested(root, pid = process.pid) {
   const request = readJson(file);
   // A ship owns its request. A ship that has returned (including a timed-out
   // ship) must never keep the watcher from claiming the next stage.
-  if (request?.shipPid && !isProcessAlive(request.shipPid)) {
+  if (request?.action !== "pause-and-stop" && request?.shipPid && !isProcessAlive(request.shipPid)) {
     if (readJson(file)?.requestId === request.requestId) fs.rmSync(file, {force: true});
     return null;
   }
   return request?.schemaVersion === 1 && request.supervisorPid === Number(pid) ? request : null;
+}
+
+const pauseCache = new Map();
+export function stagePauseRequested(root) {
+  const file = path.join(root, ...PAUSE_FILE.split("/"));
+  let stat;
+  try { stat = fs.statSync(file); }
+  catch (error) { if (error?.code !== "ENOENT") throw error; pauseCache.delete(file); return null; }
+  const cached = pauseCache.get(file);
+  if (cached?.mtimeMs === stat.mtimeMs && cached?.size === stat.size) return cached.value;
+  const value = readJson(file);
+  if (value?.schemaVersion !== 1 || typeof value.requestId !== "string" || !value.requestId ||
+      !Number.isInteger(value.requesterPid) || value.requesterPid < 1 || typeof value.requestedAt !== "string" ||
+      typeof value.reason !== "string") throw new Error("autopilot pause request is malformed");
+  pauseCache.set(file, {mtimeMs: stat.mtimeMs, size: stat.size, value});
+  return value;
+}
+
+export function clearStagePauseRequest(root, requestId) {
+  const file = path.join(root, ...PAUSE_FILE.split("/"));
+  if (readJson(file)?.requestId !== requestId) return false;
+  fs.rmSync(file, {force: true});
+  pauseCache.delete(file);
+  return true;
+}
+
+export function stagePauseError(root) {
+  const request = stagePauseRequested(root);
+  return request ? Object.assign(new Error(`STAGE_PAUSED: ${request.reason}`), {code: "STAGE_PAUSED", action: "DEFER", retryable: true}) : null;
 }
 
 export function liveStageOwners(root) { return stageOwners(root); }
@@ -80,6 +111,7 @@ export function acknowledgeAutopilotDrain(root, pid = process.pid) {
   if (owners.length) return null;
   const status = {schemaVersion: 1, requestId: request.requestId, supervisorPid: Number(pid), status: "drained", drainedAt: new Date().toISOString(), stageOwners: []};
   atomicJson(path.join(root, ...STATUS_FILE.split("/")), status);
+  clearStagePauseRequest(root, request.requestId);
   const requestFile = path.join(root, ...REQUEST_FILE.split("/"));
   if (readJson(requestFile)?.requestId === request.requestId) fs.rmSync(requestFile, {force: true});
   return status;
@@ -122,13 +154,14 @@ function stopDescendants(pid) {
 }
 
 export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, pollMs = 250, now = () => Date.now(), stopTree = stopDescendants,
-  retainOnTimeout = process.env.TQP_RETAIN_DRAIN_ON_TIMEOUT === "1"} = {}) {
+  retainOnTimeout = process.env.TQP_RETAIN_DRAIN_ON_TIMEOUT === "1", pause = false, reason = ""} = {}) {
   const started = now(), supervisorPids = liveSupervisorPids(root);
   if (supervisorPids.length > 1) throw new Error(`multiple live autopilot supervisors own this channel (${supervisorPids.join(", ")}); refusing to stop ambiguously`);
   const supervisorPid = supervisorPids[0] || null;
   const requestId = crypto.randomUUID();
+  if (pause) atomicJson(path.join(root, ...PAUSE_FILE.split("/")), {schemaVersion: 1, requestId, requestedAt: new Date().toISOString(), reason: redactSecretText(String(reason), {root}).slice(0, 500), requesterPid: process.pid});
   if (supervisorPid) {
-    atomicJson(path.join(root, ...REQUEST_FILE.split("/")), {schemaVersion: 1, requestId, supervisorPid, shipPid: Number(process.env.TQP_SHIP_PARENT_PID) || process.pid, requestedAt: new Date().toISOString(), action: "drain-and-stop"});
+    atomicJson(path.join(root, ...REQUEST_FILE.split("/")), {schemaVersion: 1, requestId, supervisorPid, shipPid: pause ? process.pid : Number(process.env.TQP_SHIP_PARENT_PID) || process.pid, requestedAt: new Date().toISOString(), action: pause ? "pause-and-stop" : "drain-and-stop"});
   }
   const clearOwnRequest = () => {
     const file = path.join(root, ...REQUEST_FILE.split("/"));
@@ -143,12 +176,15 @@ export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, po
         if (status?.requestId === requestId && status.status === "drained" && owners.length === 0) {
           if (!treeStopped && isProcessAlive(supervisorPid)) treeStopped = stopTree(supervisorPid);
           if (!isProcessAlive(supervisorPid) && stageOwners(root).length === 0) {
+            if (pause) clearStagePauseRequest(root, requestId);
             return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: treeStopped};
           }
         } else if (!isProcessAlive(supervisorPid) && owners.length === 0) {
+          if (pause) clearStagePauseRequest(root, requestId);
           return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: false, reason: "supervisor-exited-after-package-boundary"};
         }
       } else if (!owners.length) {
+        if (pause) clearStagePauseRequest(root, requestId);
         return {status: "stopped", supervisorPid: null, requestId, stageOwners: [], descendantsStopped: false, reason: "no-live-supervisor-or-stage-owner"};
       }
       sleep(Math.min(pollMs, Math.max(1, waitMs - (now() - started))));
@@ -156,7 +192,7 @@ export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, po
     const owners = stageOwners(root);
     timedOut = true;
     throw new Error(`autopilot drain timed out after ${waitMs}ms; no stage owner was killed; liveStageOwners=${JSON.stringify(owners)}`);
-  } finally { if (!timedOut || !retainOnTimeout) clearOwnRequest(); }
+  } finally { if (!timedOut || (!retainOnTimeout && !pause)) clearOwnRequest(); }
 }
 
-export const AUTOPILOT_DRAIN_FILES = Object.freeze({request: REQUEST_FILE, status: STATUS_FILE, owner: OWNER_FILE});
+export const AUTOPILOT_DRAIN_FILES = Object.freeze({request: REQUEST_FILE, pause: PAUSE_FILE, status: STATUS_FILE, owner: OWNER_FILE});

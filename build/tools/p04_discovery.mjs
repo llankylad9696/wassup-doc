@@ -17,6 +17,7 @@ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+import {stagePauseError} from "./lib/autopilot_drain.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -71,7 +72,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const alreadyExhausted=priorSpentMs>=wall;
   const started=wallClock();
   const elapsed=()=>Math.max(0,wallClock()-started);
-  const base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true,stopDispatch:()=>priorSpentMs+elapsed()>=wall};
+  const base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true,stopDispatch:()=>Boolean(stagePauseError(root))||priorSpentMs+elapsed()>=wall};
   let budgetSpentMs=priorSpentMs;
   const saveBudget=()=>{
     if(!alreadyExhausted)budgetSpentMs=Math.max(budgetSpentMs,priorSpentMs+elapsed());
@@ -83,6 +84,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   try {
   // The first pass projects every completed/deferred checkpoint without asking a provider for anything.
   const initial=await runFrontier({...base,pagesPerQuery:config.maxPagesPerQuery,allowQuery:()=>false});
+  if(stagePauseError(root))throw stagePauseError(root);
   const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map();
   const merge=result=>{
     for(const row of result.queryLedger)queryMap.set(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`,row);
@@ -96,6 +98,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const stages=orderDemandQueries(requirements,queries,capabilities,config);
   const pending=[...stages],reqById=new Map(requirements.map(row=>[row.opportunityId||row.requirementId||row.id,row]));
   while(pending.length){
+    if(stagePauseError(root))throw stagePauseError(root);
     if((snapshot.every(row=>row.met)&&mix.met)||priorSpentMs+elapsed()>=wall)break;
     const stage=orderMixDrivenStages(pending,requirements,snapshot,mix)[0];
     pending.splice(pending.indexOf(stage),1);
@@ -105,12 +108,14 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     const before=new Set([...queryMap.values()].filter(row=>row.dispatchedAt).map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
     const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>active.has(query.requirementId)});
     saveBudget();
+    if(stagePauseError(root))throw stagePauseError(root);
     merge(result);
     requests += [...queryMap.values()].filter(row=>row.dispatchedAt&&!before.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)).length;
     snapshot=demandSnapshot(requirements,current(),memory,config);
     mix=projectP04VisualMix(requirements,current(),mixTargets);
   }
   saveBudget();
+  if(stagePauseError(root))throw stagePauseError(root);
   const reason=budgetSpentMs>=wall?"wall-budget": "search-frontier-exhausted";
   const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason,mix});
   const ledger=current();
@@ -403,7 +408,9 @@ export async function produceP04(context){
   const requirements=readPArtifact({context,stageId:"P03",role:"requirements",schema:"VisualRequirementSetV1"});
   const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
   const ownedInventory=await adaptS10OwnedInventory({context,requirements:requirements.requirements});
-  const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+  const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});
+  if(stagePauseError(context.root))throw stagePauseError(context.root);
+  const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
   if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});

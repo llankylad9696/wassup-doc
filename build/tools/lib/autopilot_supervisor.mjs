@@ -39,7 +39,7 @@ import {creativeAuthorRouteRevision, creativeAuthorReuseIdentity} from "./creati
 import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
 import {JOB_STATE_SCHEMA_VERSION, migrateJobStateRecord} from "./job_state.mjs";
-import {autopilotDrainRequested} from "./autopilot_drain.mjs";
+import {autopilotDrainRequested,stagePauseRequested} from "./autopilot_drain.mjs";
 import {applyPendingAdoption} from "./pending_adoption.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -7665,6 +7665,10 @@ export class AutopilotSupervisor {
           if(pRetryRecovered&&job.state?.deferredWorker?.status==="deferred-p-stage"){this.persist(dir,job,{deferredWorker:null,failure:null,status:"claimed"});job=json(path.join(dir,"job.json"));}
         }
         const deferred=job.state?.deferredWorker;
+        if(selected.boundary&&deferred?.status==="paused-p-stage"&&deferred.stage===selected.boundary.id){
+          if(stagePauseRequested(this.root))return {status:"paused-p-stage",stage:selected.boundary.id,reason:"STAGE_PAUSED"};
+          this.persist(dir,job,{deferredWorker:null});job=json(path.join(dir,"job.json"));
+        }
         if(!pRetryRecovered&&selected.boundary&&deferred?.status==="deferred-p-stage"&&deferred.stage===selected.boundary.id){
           const eligibleAt=Date.parse(deferred.nextEligibleAt||"");
           if(!Number.isFinite(eligibleAt)||eligibleAt>this.now())return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:deferred.nextEligibleAt||null,reason:deferred.reason||"P stage is waiting for its recorded eligibility"};
@@ -7732,7 +7736,8 @@ export class AutopilotSupervisor {
             // A crashed stage process pauses; a launcher that never started (engine-not-ready) hands off, and a successful exit without a result is a contract failure.
             action=staleCompletion?.pause?"PAUSE_CHECKPOINT":stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
             reason=redactSecretText(String(staleCompletion?.reason||stageResult?.error?.message||(stageResult?.status==="COMPLETE"?completionRejection:null)||stderr||completionRejection||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
-            deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
+            deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT",
+            paused=validResult&&stageResult.status==="DEFERRED"&&["STAGE_PAUSED","PAUSE_CHECKPOINT"].includes(code)&&reason.startsWith("STAGE_PAUSED:");
           // A launcher that never spawned (engine-not-ready, e.g. NPM_EXECPATH_UNAVAILABLE) ran no stage: parking it would
           // block the unchanged stage after the launcher is fixed (2026-10-11 canary).
           if(processExitedWithoutResult&&result?.classification!=="engine-not-ready"){
@@ -7752,9 +7757,9 @@ export class AutopilotSupervisor {
               return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId,reopened:{seq:reopened.record.seq,cause:reopened.record.cause,firstStage:reopened.record.firstStage}};
             }
           }
-          const classification=deferred?(action==="PAUSE_CHECKPOINT"?"pause-checkpoint":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
+          const classification=paused?"stage-paused":deferred?(action==="PAUSE_CHECKPOINT"?"pause-checkpoint":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
           const stalePatch={pStageStaleCompletion:staleCompletion?{...staleCompletion,reason:reason,recordedAt:this.timestamp()}:null};
-          const patch=deferred?{...stalePatch,status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,action,nextEligibleAt:stageResult?.nextEligibleAt||null,provider:null,recordedAt:this.timestamp(),reason}}:
+          const patch=deferred?{...stalePatch,status:"claimed",failure:null,deferredWorker:{status:paused?"paused-p-stage":"deferred-p-stage",stage:selected.boundary.id,code:paused?"STAGE_PAUSED":code,action,nextEligibleAt:stageResult?.nextEligibleAt||null,provider:null,recordedAt:this.timestamp(),reason}}:
             {...stalePatch,status:"repair-required",failure:{stage:selected.boundary.id,classification,code,action,stderr:stderr||null,message:reason,recordedAt:this.timestamp()}};
           this.persist(dir,job,patch);
           // W309 v2 §4.3 preserves owner-controlled infrastructure handoff for P stages.
@@ -7765,7 +7770,7 @@ export class AutopilotSupervisor {
               return {status:"relinquished",reason:classification,release};
             }
           }
-          return {status:deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
+          return {status:paused?"paused-p-stage":deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
         }
         if(job.state?.pStageStaleCompletion)this.persist(dir,job,{pStageStaleCompletion:null});
         return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};

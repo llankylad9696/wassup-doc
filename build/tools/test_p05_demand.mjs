@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {loadP05DemandConfig,requirementNeed,acceptedState,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter} from "./lib/p05_demand.mjs";
+import {loadP05DemandConfig,requirementNeed,acceptedState,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {validate} from "./lib/schema_check.mjs";
+import {p05DispatchAllowed} from "./p05_checks.mjs";
+import {stagePauseError} from "./lib/autopilot_drain.mjs";
+import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
 
 const config=loadP05DemandConfig(process.cwd());
 const row=(id,mediaType="image")=>({opportunityId:id,shotSlots:1,mediaType});
@@ -41,6 +44,26 @@ assert.deepEqual(validate({schemaVersion:"PipelineArtifactSetV1",episodeId:"EP93
 const demandArtifact={schemaVersion:"P05DemandSetV1",episodeId:"EP937",runId:`run-v1-${"d".repeat(64)}`,summary:{met:0,unmet:1,notNeeded:1,checked:0,reused:0,reason:"budget"},requirements:gap.states,gaps:gap.gaps,notNeeded:[{optionId:option.optionId,...gap.notNeeded[0]}]};
 assert.deepEqual(validate(demandArtifact,schema("P05DemandSetV1")),[]);
 const temp=makeTestTempDir("p05-demand-config");try{fs.mkdirSync(path.join(temp,"build/config"),{recursive:true});fs.writeFileSync(path.join(temp,"build/config/p05_demand.json"),JSON.stringify({...config,downloadHostConcurrency:{default:1},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":1,"p05-claude-judge":1,"p05-requirement-groups":1}}));const loaded=loadP05DemandConfig(temp),limit=createP05Limiter(loaded);let active=0,peak=0;await Promise.all(["a","b","c"].map(id=>limit(pair(id,requirement).candidate,async()=>{active++;peak=Math.max(peak,active);await new Promise(resolve=>setTimeout(resolve,5));active--;})));assert.equal(peak,1);}finally{removeTempDirSafe(temp);}
+const pauseRoot=makeTestTempDir("p05-pause-");try{
+  let completed=0,started=0;const budget={expired:()=>false};
+  assert.equal(p05DispatchAllowed(pauseRoot,budget),true);
+  const inFlight=new Promise(resolve=>setTimeout(()=>{completed++;resolve();},10));started++;
+  const file=path.join(pauseRoot,"build/runtime/autopilot_pause_request.json");fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,JSON.stringify({schemaVersion:1,requestId:"p05-pause",requestedAt:new Date().toISOString(),reason:"switch account",requesterPid:process.pid}));
+  assert.equal(p05DispatchAllowed(pauseRoot,budget),false,"pause stops a new group or pair");
+  if(p05DispatchAllowed(pauseRoot,budget))started++;
+  await inFlight;assert.equal(completed,1,"the in-flight unit completes before the pause boundary");assert.equal(started,1);
+  const error=stagePauseError(pauseRoot),outcome=classifyPFailure({error});
+  assert.equal(outcome.status,"DEFERRED","the stage has no completion receipt or P06 handoff");
+  assert.equal(outcome.error.action,"DEFER");assert.match(outcome.error.message,/^STAGE_PAUSED:/);
+  const pauseRunId=`run-v1-${"a".repeat(64)}`;
+  const pauseHashes={fixture:`sha256:${"b".repeat(64)}`};
+  let clock=10;const firstBudget=createP05WallBudget({root:pauseRoot,runId:pauseRunId,inputHashes:pauseHashes,budgetMs:100,clock:()=>clock});
+  clock=15;assert.equal(firstBudget.close(),5);
+  clock=1000;const resumedBudget=createP05WallBudget({root:pauseRoot,runId:pauseRunId,inputHashes:pauseHashes,budgetMs:100,clock:()=>clock});
+  assert.equal(resumedBudget.priorSpentMs,5,"time between processes is excluded from the wall budget");resumedBudget.close();
+  fs.rmSync(file);assert.equal(p05DispatchAllowed(pauseRoot,budget),true,"restart can dispatch remaining units");
+}finally{removeTempDirSafe(pauseRoot);}
 const hostConfig={...config,downloadHostConcurrency:{default:1},modelRouteConcurrency:{"p05-relevance":2,"media-triage-visual":2}},hostLimit=createP05Limiter(hostConfig);
 let hostActive=0,hostPeak=0;await Promise.all(["a","b"].map(id=>hostLimit(pair(id,requirement).candidate,async()=>{hostActive++;hostPeak=Math.max(hostPeak,hostActive);await new Promise(resolve=>setTimeout(resolve,5));hostActive--;})));assert.equal(hostPeak,1,"download host cap is read from config");
 const routeLimit=createP05Limiter({...hostConfig,downloadHostConcurrency:{default:2},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":2}});

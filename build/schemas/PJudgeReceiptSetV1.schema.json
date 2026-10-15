@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PJudgeReceiptSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "calls"],
+  "properties": {
+    "schemaVersion": {"const": "PJudgeReceiptSetV1"},
+    "episodeId": {"type": "string"},
+    "runId": {"type": "string"},
+    "calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidateHash", "requirementHash", "envelope"],
+        "properties": {
+          "candidateHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "requirementHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "envelope": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["provider", "selectedModel", "requestId", "judgementKey"],
+            "properties": {
+              "provider": {"const": "claude-desktop"},
+              "selectedModel": {"const": "claude-haiku-5-5"},
+              "requestId": {"type": "string", "minLength": 1},
+              "judgementKey": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+              "transport": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }
+}
