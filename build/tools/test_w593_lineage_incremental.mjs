@@ -41,19 +41,20 @@ function extendLineage(fixture,first,last){
   git(root,["update-ref",ref,oid,oldAnchor]);
 }
 
-// 1/10/30 releases: each fixture release is a real commit + annotated tag (150 took 606 s alone and timed out pooled).
-test("qualification lineage warm reads stay near constant cost at one, ten and thirty releases",{timeout:300000},()=>{
+// 1/5/12 releases: each fixture release is a real commit + annotated tag (150 took 606 s alone; 30 replayed the old full read in
+// 221 s under preship pool load and timed out ship 132). Twelve already separates the tail-only warm read from the full read.
+test("qualification lineage warm reads stay near constant cost at one, five and twelve releases",{timeout:300000},()=>{
   const fixture=createAdoptedProviderChannelFixture();
   try{
     let count=1;
-    for(const next of [1,10,30]){
+    for(const next of [1,5,12]){
       if(next>count)extendLineage(fixture,count,next);
       const read=cache=>readQualificationLineage({root:fixture.channelRoot,target:fixture.target,cache});
       const beforeStart=performance.now();assert.equal(read("bypass").rows.length,next);const beforeMs=performance.now()-beforeStart;
       assert.equal(read("use").rows.length,next);
       const afterStart=performance.now();assert.equal(read("use").rows.length,next);const afterMs=performance.now()-afterStart;
       console.log(`W593 readQualificationLineage rows=${next} before=${beforeMs.toFixed(1)}ms after=${afterMs.toFixed(1)}ms`);
-      if(next>=10)assert.ok(afterMs*2<beforeMs,`a warm read of ${next} releases re-verifies only the tail (${afterMs.toFixed(1)}ms vs full ${beforeMs.toFixed(1)}ms)`);
+      if(next>=5)assert.ok(afterMs*2<beforeMs,`a warm read of ${next} releases re-verifies only the tail (${afterMs.toFixed(1)}ms vs full ${beforeMs.toFixed(1)}ms)`);
       count=next;
     }
   }finally{fixture.cleanup();}
