@@ -4071,3 +4071,21 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   W592 (pause + lib/p05_pair.mjs identity split) DONE in .worktrees/W592 except test_w578_p05_judge_route.mjs update; acceptance
   partly unrun. W593 (incremental lineage) and W594 (speed-regression guard) RUNNING (unelevated).
 - SHIP RULE: integrate W589-W594 and ship ONLY at the P05 -> P06 boundary (no ship while P05 runs; W592 changes pair identity).
+
+## UPDATE 330 (2026-10-15 13:35 SAST) - AUTOPILOT STOPPED ON PURPOSE after P05 (no P06); P05 rebuild lanes running
+- P05 (ship 130) 12:48-13:25: met=13 unmet=450 of 463, checked=229, reused=0, 95 CPU-min; then FAILED at commit (nonretryable):
+  luna-call-receipts fail PLunaReceiptSetV1 (Haiku envelopes in a Luna receipt set; P05 never committed on the Haiku route).
+  Director stopped the autopilot 13:25 (`autopilot --stop` -> stopped, no stage owner) so 450 beats do not go to P06 gap fill.
+- ROOT CAUSES + LANES (all Sol 6.1, elevated sandbox, network on):
+  - W600 (plan/orders/W600): P05 judge DIRECT on the logged-in account (lean `claude -p`, inline images), full batches (requests
+    carried 1.5 of 6), ~6 parallel, bridge fallback. Decision row W600 (user verbatim). Bridge median wait was 192 s/request.
+  - W592 part 3 (close-out) running; part 4 queued automatically (background chain): pair identity excludes engineCommit
+    (capability digest changed 7x in 30 h -> 0 reuse every ship) + PJudgeReceiptSetV1 so P05 can commit.
+  - W591 close-out (tracer), W593 (incremental lineage), W594 (speed-regression guard), W596 (flat stale-state sweep) running.
+  - W597 (bridge orphan requests) order written, NOT dispatched (waits for W592 integration: shares director_watch.mjs).
+- SANDBOX: Codex homes share one sandbox identity (junctions to ~/.codex/.sandbox*, W599) - UAC ping-pong fixed; no
+  re-provision since 12:55. Lanes elevated (marker .tmp/codex_elevated_sandbox_ready), net default web (W598).
+- NEXT: collect lanes -> run each acceptance -> integrate (W589/W590 already on HEAD) -> ONE ship -> restart autopilot: rebind
+  reopens P05 (code/config changed) -> P05 on the direct route reusing pairs -> P06+. Re-enable bridge answering only if direct
+  falls back. Director watch + 10-min CronCreate backstop (job 38cd8764) in this session.
+- QUOTA 13:05: 5-hour 42%, weekly 6%.
