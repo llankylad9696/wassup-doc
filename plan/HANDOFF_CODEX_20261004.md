@@ -4004,3 +4004,25 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   Recreate the 10-minute CronCreate backstop in the new session. Scheduled task ep001-pipeline-backstop is DISABLED during
   the pause (no false alerts): RE-ENABLE it (update_scheduled_task enabled=true) when the autopilot resumes.
 - QUOTA (old account) 11:20: 5-hour ~90%, weekly 28%.
+
+## UPDATE 327 (2026-10-15 11:25 SAST) - W588 Haiku efficiency done on the old account; QUOTA STOP 93%; new account: ship + resume
+- DONE 42c45b4 W588 (tests pass: perf_invariants, w581, w583, p05_claude_judge, rule_registry):
+  - build/config/p05_demand.json maxWaveOptionsPerRequirement 3 -> 6 (= maxCandidatesPerJudgeCall): one Haiku call judges a
+    requirement wave (requests carried 2-3 candidates; ~23% accept rate forced 2-3 sequential waves). ~half the requests,
+    fewer waves. Also a new P05 wall-budget identity (includes demand config): the resumed P05 gets a fresh 30 min, so the
+    348 pairs deferred in the bridge outage are judged (deferred units carry a nonce identity, never reused as final).
+  - .claude/agents/bridge-author.md answers 3-6 prompt files per run (fixed agent overhead ~20k was paid per request).
+- NEW ACCOUNT, IN ORDER:
+  1. Ship: `bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship130_runner.out 2>&1` (background;
+     the ship restarts the autopilot -> rebind replay P01-P04 (~12 min) -> P05 resumes from checkpoints + 235 cached
+     judgements).
+  2. Director loop immediately (mandatory): `node plan/tools/director_watch.mjs --channel "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works" --engine "C:/Users/munya/Desktop/TQP hyper/Wassup Doc" --max-seconds 300 --bridge-grace-seconds 240`
+     in background, re-armed on every exit; it renews the bridge registration. Recreate a 10-min CronCreate backstop;
+     re-enable scheduled task ep001-pipeline-backstop (update_scheduled_task enabled=true).
+  3. Bridge answering: `node plan/tools/claude_bridge.mjs pending-groups` -> split the ids into groups of 3-6 per model ->
+     one bridge-author agent per group (model haiku for claude-haiku-5-5, opus for claude-opus-5-5), at most 2 in parallel
+     -> `node plan/tools/claude_bridge.mjs submit-answers`.
+  4. Remaining fix batch (UPDATE 326 items 2, 4, 6, 7, 8): cheap pre-filter before Haiku (perceptual-duplicate verdict reuse;
+     explicit wrong-place metadata reject), checkpointed stage pause, P04 reuse, W579 redo, autopilot restart profiling +
+     log rotation. Ship them at a stage boundary.
+- QUOTA (old account) 11:25: 5-hour 93% (resets 13:20 SAST), weekly 28%. STOPPED.
