@@ -103,7 +103,7 @@
       "rpm": 15,
       "tpm": 237500,
       "rpd": 490,
-      "maxOutputTokens": 8192,
+      "maxOutputTokens": 65536,
       "limitsStatus": "configured-not-live-verified",
       "publishedSource": "user AI Studio dashboard 2026-10-02"
     },
@@ -119,7 +119,7 @@
       "rpm": 5,
       "tpm": 237500,
       "rpd": 19,
-      "maxOutputTokens": 8192,
+      "maxOutputTokens": 65536,
       "limitsStatus": "configured-not-live-verified",
       "publishedSource": "user AI Studio dashboard 2026-10-02"
     },
@@ -545,14 +545,14 @@
       "model": "gemini-3.5-flash-lite",
       "fallbackModels": [],
       "requiresVision": true,
-      "maxTokens": 4000,
+      "maxTokens": 48000,
       "mayAccept": false,
       "allowModelFallback": false,
       "googleRequestFormat": {
         "mediaResolution": "MEDIA_RESOLUTION_HIGH",
-        "thinkingLevel": "low"
+        "thinkingLevel": "high"
       },
-      "rule": "W602: P05 first-pass visual judge (Google request format; 76/80, 0 false accepts on the W566C set). Haiku confirms its accepts."
+      "rule": "W602: P05 first-pass visual judge (Google request format; 76/80, 0 false accepts on the W566C set). Haiku confirms its accepts. Thinking high (user 2026-10-15); maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 (models API 2026-10-15) with the 35% admission headroom; it covers thinking tokens."
     },
     "media-review-strong": {
       "provider": "gemini",

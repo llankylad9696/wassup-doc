@@ -29,5 +29,6 @@ assert.throws(()=>buildGeminiRequestBody({models:["gemma-4-31b-it"],userText:"x"
 
 const route=JSON.parse(fs.readFileSync(new URL("../config/llm_routing.json",import.meta.url),"utf8")).tasks["p05-gemini-judge"];
 assert.equal(route.model,"gemini-3.5-flash-lite");assert.deepEqual(route.fallbackModels,[]);assert.equal(route.allowModelFallback,false);
-assert.deepEqual(route.googleRequestFormat,format,"the P05 judge route uses the bake-off request format (76/80, 0 false accepts)");
+assert.deepEqual(route.googleRequestFormat,{...format,thinkingLevel:"high"},"the P05 judge route uses the bake-off request format with thinking high (user 2026-10-15)");
+assert.equal(route.maxTokens,48000,"the largest request that fits Google outputTokenLimit 65536 with the 35% admission headroom");
 console.log("test_w602_gemini_request_format: PASS");

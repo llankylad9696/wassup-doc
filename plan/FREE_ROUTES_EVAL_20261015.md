@@ -51,6 +51,8 @@ plan/orders/FREE_ROUTES/gemini_judge.mjs.
 | Judge | Agree | False accepts | False rejects | Median / group | Free capacity |
 |---|---|---|---|---|---|
 | Haiku 5.5 (current) | 76/80 | 1 | 3 | ~17 s / 6 | Claude plan |
+| **gemini-3.5-flash-lite, thinking high, optimised (W608: decides alone)** | **77/80** | 1 | **2** | 5.2 s | same; ~6.6k thinking tokens/call |
+| gemini-3.5-flash-lite high + Haiku confirming accepts | 76/80 | 0 | 4 | - | Haiku overturned 2 correct accepts to catch 1 |
 | **gemini-3.5-flash-lite, thinking low, optimised** | **76/80** | **0** | 4 | **9.7 s** | 15 RPM + 500 RPD per key; 19 keys, each its own project => ~9,500 req/day |
 | gemini-3.5-flash-lite, W566C request | 70/80 | 4 | 6 | - | - |
 | gemini-3.8-flash (low/medium), optimised | 23/23 exact grade on the pairs it judged | 0 | 0 | ~14 s | 5 RPM + 20 RPD per key (~380/day) |

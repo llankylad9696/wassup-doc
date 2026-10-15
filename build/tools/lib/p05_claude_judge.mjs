@@ -14,12 +14,18 @@ import {protectedContextAssessmentSchema,validateProtectedContextAssessment,prot
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
-export const P05_JUDGE_EFFORT="low",P05_JUDGE_THINKING_TOKENS=3000;
+// Per-candidate answer budget: protected-context rows made a 3-candidate Haiku answer ~5,300 output tokens (EP001 2026-10-15);
+// the old 250/candidate cap forced CLI auto-continuation and fragment parses.
+export const P05_JUDGE_EFFORT="low",P05_JUDGE_THINKING_TOKENS=3000,P05_JUDGE_TOKENS_PER_CANDIDATE=900;
 // W602: Gemini 3.5 Flash-Lite judges first (route p05-gemini-judge); Haiku confirms accepts. Both models are valid P05 judges.
 export const P05_GEMINI_JUDGE_MODEL="gemini-3.5-flash-lite",P05_GEMINI_JUDGE_TASK="p05-gemini-judge";
 export const P05_JUDGE_PROVIDERS=Object.freeze({[P05_JUDGE_MODEL]:"claude-desktop",[P05_GEMINI_JUDGE_MODEL]:"gemini"});
 export const P05_JUDGE_MODELS=Object.freeze(Object.keys(P05_JUDGE_PROVIDERS));
-export const P05_CONFIRM_GRADES=new Set(["IDEAL","SUBSTITUTE","GENERIC"]);
+// User 2026-10-15 (DECISIONS): Gemini on thinking high decides alone. W566C 80 pairs vs the director reference: Gemini-high alone
+// 77/80 (1 false accept, 2 false rejects, 0 Claude calls); Gemini-high + Haiku confirming accepts 76/80 (0 FA, 4 FR - Haiku
+// overturned 2 correct accepts to catch 1); Haiku alone 76/80. Haiku now judges only what Gemini could not (UNKNOWN) or when the
+// Gemini route is down.
+export const P05_CONFIRM_GRADES=new Set();
 // Claude availability failures after which a Gemini accept stands unconfirmed (typed, recorded on the receipt).
 export const P05_CLAUDE_UNAVAILABLE=new Set(["claude-usage-limit","claude-desktop-unavailable","claude-auth-required","claude-cli-missing","claude-timeout","claude-model-unavailable","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"]);
 export const P05_GRADES=Object.freeze(["IDEAL","SUBSTITUTE","GENERIC","REJECT"]);
@@ -64,9 +70,26 @@ function storeSheet(root,episode,bytes){
   return {path:file,sha256:sheetSha256,width,height};
 }
 
+// Sheet recipe cache (EP001 P05 2026-10-15): a pair re-produced after an identity change (its verdict already cached by sheet)
+// re-ran ffmpeg for every sheet, ~10 pairs/min of pure replay. The same media bytes + recipe always yield the same sheet, so the
+// recipe maps to the stored sheet; a missing or altered sheet file falls back to a rebuild.
+const SHEET_RECIPE_VERSION=1;
+function sheetRecipeFile(root,episode,key){return path.join(path.dirname(sheetDirectory(root,episode)),"judge_sheet_recipes",`${key}.json`);}
 /** One evidence image per candidate: still (<=768 long edge), three-frame strip, or a scene grid (long video). */
-export function buildP05JudgeSheet({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24}={}){
+export function buildP05JudgeSheet(options={}){
+  const {root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24}=options;
   if(typeof file!=="string"||!fs.existsSync(file))throw fail("MISSING_FIELD","P05 judge sheet needs the materialized media file");
+  const sceneFiles=Array.isArray(scenes)&&scenes.length&&sceneDir?scenes.map((_,index)=>path.join(sceneDir,`${String(index).padStart(4,"0")}.jpg`)):[];
+  let key=null;
+  try{key=sha({v:SHEET_RECIPE_VERSION,media:fileSha256(file),mediaKind,durationMs:mediaKind==="video"&&!sceneFiles.length?durationMs:null,maxScenes,scenes:sceneFiles.map(scene=>fs.existsSync(scene)?fileSha256(scene):null)});
+    const recipe=JSON.parse(fs.readFileSync(sheetRecipeFile(root,episode,key),"utf8")),sheetFile=path.join(sheetDirectory(root,episode),`${recipe.sha256}.jpg`);
+    if(fs.existsSync(sheetFile)&&sha(fs.readFileSync(sheetFile))===recipe.sha256)return {path:sheetFile,sha256:recipe.sha256,width:recipe.width,height:recipe.height,layout:recipe.layout,sceneIndexes:recipe.sceneIndexes};
+  }catch{/* no usable recipe: build below */}
+  const sheet=buildP05JudgeSheetUncached(options);
+  if(key){try{const target=sheetRecipeFile(root,episode,key);fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,JSON.stringify({sha256:sheet.sha256,width:sheet.width,height:sheet.height,layout:sheet.layout,sceneIndexes:sheet.sceneIndexes}),{flag:"wx"});fs.renameSync(temp,target);}catch{/* the cache is an optimisation */}}
+  return sheet;
+}
+function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24}={}){
   const cwd=root,fit=(w,h)=>`scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black`;
   const out=["-frames:v","1","-f","image2pipe","-vcodec","mjpeg","-q:v","5","-"];
   if(mediaKind==="image")return {...storeSheet(root,episode,run(["-i",file,"-vf","scale=768:768:force_original_aspect_ratio=decrease:flags=lanczos",...out],{cwd}).stdout),layout:"still",sceneIndexes:null};
@@ -216,7 +239,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       // W600: effort low (measured 2026-10-15, 6 sheets: default effort thought 3940 tokens, overran the cap and returned a
       // fragment; low = 1375 thinking + ~90/candidate answer, 10.5 s API). The cap covers that thinking plus the answer.
       let response;
-      try{response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+250*part.length});}
+      try{response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE*part.length});}
       catch(error){if(error?.code!=="claude-output-truncated"||part.length<2)throw error;const half=Math.ceil(part.length/2);return [...await haiku(part.slice(0,half)),...await haiku(part.slice(half))];}
       if(typeof response?.text!=="string")throw fail("PROVIDER_SHAPE_ERROR","P05 judge transport returned no text");
       const requestId=response.requestId||response.rawEnvelope?.session_id||null;
@@ -226,7 +249,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
     const geminiJudge=async part=>{
       const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet,requirement:row.requirement}));
       const request=buildP05GeminiJudgeRequest({items});
-      const response=await gemini({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",requestedOutputTokens:P05_JUDGE_THINKING_TOKENS+250*part.length,disableCache:true});
+      const response=await gemini({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});
       if(typeof response?.text!=="string")throw fail(response?.errorClass||"PROVIDER_SHAPE_ERROR","P05 Gemini judge returned no text",{geminiUnavailable:true});
       const requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_GEMINI_JUDGE_MODEL,requestId,receipt:{provider:"gemini",selectedModel:P05_GEMINI_JUDGE_MODEL,requestId,usage:response.usage||{available:false},responseHash:sha(response.text),judgedAt:new Date().toISOString()}}));
@@ -246,7 +269,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
     return rows.map((row,index)=>{
       const g=first[index],h=second.get(index),firstPass={model:g.model,grade:g.verdict.grade??null,requestId:g.requestId};
       if(h&&h.verdict.status==="VALUE")return finalize(row,{...h,receipt:{...h.receipt,firstPass}},g.verdict.status!=="VALUE"?"haiku-after-gemini-unknown":h.verdict.grade===g.verdict.grade?"confirmed":"overridden");
-      if(g.verdict.status==="VALUE")return finalize(row,{...g,receipt:{...g.receipt,claudeUnavailable}},confirm.includes(index)?"unconfirmed":"gemini-reject");
+      if(g.verdict.status==="VALUE")return finalize(row,{...g,receipt:{...g.receipt,claudeUnavailable}},confirm.includes(index)?"unconfirmed":"gemini-decided");
       return finalize(row,h||g,"unknown");
     });
   };

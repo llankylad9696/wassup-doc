@@ -1,0 +1,78 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "thinking": "high",
+ "checks": [
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:27329829",
+   "firstGrade": "IDEAL",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "Archival photograph showing the Hoover Dam construction site in Black Canyon, featuring overhead cableways, rugged canyon walls, and construction infrastructure characteristic of the mid-1930s.",
+   "reason": "The image authentically depicts Hoover Dam construction in Black Canyon during the 1930s, fulfilling all mustShow requirements without any visible contradictions.",
+   "ms": 4639
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:27329829",
+   "firstGrade": "IDEAL",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "Archival photograph showing the Black Canyon during the construction of Hoover Dam, featuring overhead cableways, steep canyon walls, and construction site infrastructure.",
+   "reason": "The image accurately depicts the Hoover Dam construction site in Black Canyon during the mid-1930s, fulfilling the requirement of showing the dam construction site and canyon walls while avoiding any forbidden elements.",
+   "ms": 3604
+  },
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394293",
+   "firstGrade": "IDEAL",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "Archival photograph showing steep canyon walls, the Colorado River, workers on cables scaling the cliff, and diversion tunnel portals under construction on the Arizona side of Black Canyon.",
+   "reason": "The image accurately depicts the Arizona side of Black Canyon during Hoover Dam construction in the early 1930s. It clearly shows the required tunnel portals and the Colorado River below, while avoiding any modern structures or the finished dam.",
+   "ms": 3124
+  },
+  {
+   "requirementId": "opp-86f6ac75b93cc3488e135851",
+   "candidateId": "youtube:bfRJupRndiA",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "The image displays the interior of the Hoover Dam powerhouse, featuring the iconic reddish-brown turbine generator housings and Art Deco architectural details.",
+   "reason": "The shot accurately shows the hydropower turbines and powerhouse at Hoover Dam during the present day, satisfying all subject, place, and era criteria with no visible contradictions.",
+   "ms": 4762
+  },
+  {
+   "requirementId": "opp-5a0b2439ef97eaf14aebbb50",
+   "candidateId": "youtube:uiy4an385Oo",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "The image clearly shows Lake Mead with a prominent pale mineralized bathtub ring band on the canyon walls above the current low waterline, along with marina docks.",
+   "reason": "The visual elements accurately depict Lake Mead with its characteristic bathtub ring and low water level, matching all requirements for the beat.",
+   "ms": 4192
+  },
+  {
+   "requirementId": "opp-af38a7dc8dd02f176cb64652",
+   "candidateId": "youtube:PhW2BjFQCZM",
+   "firstGrade": "IDEAL",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "The image shows a large, concrete-lined aqueduct filled with bright blue water winding through arid, hilly desert terrain, perfectly matching the Central Arizona Project canal infrastructure.",
+   "reason": "The candidate visually confirms the Central Arizona Project canal in Arizona, meeting all subject, place, era, and mustShow requirements without any visible contradictions.",
+   "ms": 2930
+  },
+  {
+   "requirementId": "opp-dece13b4960947d04ec9ba1d",
+   "candidateId": "youtube:oQocd2FWiG8",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "REJECT",
+   "contradictions": [
+    "Missing lake water as required by mustShow"
+   ],
+   "evidence": "The aerial view shows desert suburban homes and roads, but completely lacks lake water.",
+   "reason": "The beat requires showing lake water alongside homes or farm fields to illustrate Lake Mead level effects, but the image only shows suburban homes in a desert without any lake water.",
+   "ms": 4187
+  }
+ ]
+}

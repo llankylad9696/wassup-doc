@@ -1,0 +1,76 @@
+{
+ "model": "gemini-3.8-flash",
+ "thinking": "high",
+ "checks": [
+  {
+   "requirementId": "opp-0935d5a8d867748f0f83e183",
+   "candidateId": "commons-agency:27329829",
+   "firstGrade": "IDEAL",
+   "verdict": "REJECT",
+   "contradictions": [
+    "No discernible construction workers are visible in the image"
+   ],
+   "evidence": "The photograph provides a distant, wide-angle overview of Black Canyon and the excavated Hoover Dam construction site, buildings, and cableways, but individual construction workers cannot be identified.",
+   "reason": "The beat specifically requires 'construction workers at the dam site' as both a mustShow element and the primary subject, but this shot is an extreme wide landscape view where workers are not visible.",
+   "ms": 26290
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:27329829",
+   "firstGrade": "IDEAL",
+   "verdict": "ERROR",
+   "reason": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+   "ms": 2455
+  },
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394293",
+   "firstGrade": "IDEAL",
+   "verdict": "REJECT",
+   "contradictions": [
+    "Tunnel portals cut into the canyon wall are not visible in the image."
+   ],
+   "evidence": "The photograph is a high-angle view featuring high scalers working on a rocky ledge in the foreground with safety ropes and a 'Hercules Powder' dynamite box, looking down onto the Colorado River and early road/dam site excavation below.",
+   "reason": "The beat specifically requires the Arizona-side diversion tunnel portals, and 'tunnel portals in canyon wall' is explicitly listed under mustShow. This photograph instead focuses on high scalers on the canyon cliffs and does not show the diversion tunnel portals.",
+   "ms": 39594
+  },
+  {
+   "requirementId": "opp-86f6ac75b93cc3488e135851",
+   "candidateId": "youtube:bfRJupRndiA",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "CONFIRM",
+   "contradictions": [],
+   "evidence": "The image shows the interior of the Hoover Dam powerhouse, featuring the iconic Art Deco maroon generator housing with vertical aluminum striping, station service hydropower equipment, Woodward governors, modern electrical cabinets, and a contemporary utility vehicle on the polished powerhouse floor.",
+   "reason": "Concrete visible evidence confirms the Hoover Dam powerhouse and hydropower generation equipment in the present-day era. There are no elements contradicting the beat's subject, location, era, or mustAvoid constraints.",
+   "ms": 72741
+  },
+  {
+   "requirementId": "opp-5a0b2439ef97eaf14aebbb50",
+   "candidateId": "youtube:uiy4an385Oo",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "ERROR",
+   "reason": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+   "ms": 77306
+  },
+  {
+   "requirementId": "opp-af38a7dc8dd02f176cb64652",
+   "candidateId": "youtube:PhW2BjFQCZM",
+   "firstGrade": "IDEAL",
+   "verdict": "ERROR",
+   "reason": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+   "ms": 4577
+  },
+  {
+   "requirementId": "opp-dece13b4960947d04ec9ba1d",
+   "candidateId": "youtube:oQocd2FWiG8",
+   "firstGrade": "SUBSTITUTE",
+   "verdict": "REJECT",
+   "contradictions": [
+    "No lake water is visible in the shot, violating the mustShow requirement."
+   ],
+   "evidence": "The image shows an aerial view of a desert suburban housing development and roads under construction, but lacks any visible body of water or lake surface.",
+   "reason": "The beat specifically requires showing lake water alongside homes or farm fields to depict Lake Mead's effects, but the footage contains no lake water whatsoever.",
+   "ms": 41688
+  }
+ ]
+}

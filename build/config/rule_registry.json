@@ -500,8 +500,8 @@
     },
     {
       "id": "token-lean-opus",
-      "statement": "Claude direct calls use the lean CLI flags through the canonical client; the desktop bridge remains the typed fallback under W600.",
-      "source": "AGENTS.md: HARD RULE: token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",
+      "statement": "Every Claude call goes through the canonical client, which files a lean request on the logged-in desktop account's session bridge (W607: no Claude CLI anywhere).",
+      "source": "AGENTS.md: HARD RULE: token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which files a lean request (stable instructions, images inline, no tools) on the logged-in desktop account's session bridge. No Claude CLI anywhere (W607, user 2026-10-15): never add a Claude CLI launcher; `test_claude_desktop_only.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",
       "enforcement": [
         {
           "kind": "guard",
@@ -519,22 +519,22 @@
     },
     {
       "id": "claude-desktop-account-only",
-      "statement": "Historical W568 account rule: Claude uses whichever claude.ai account is logged in; W600 permits the canonical client's lean direct path and retains the bridge fallback.",
+      "statement": "Claude uses whichever claude.ai account is logged in on the desktop, through the session bridge only; no file may launch the Claude CLI (W568, restored by W607 2026-10-15).",
       "source": "W568 user work order: anywhere that there is claude cli use it should change to local claude account not cli anymore whatever master account is logged in is the claude quota it should use",
       "enforcement": [
         {"kind": "guard", "file": "build/tools/lib/claude_local_client.mjs", "symbol": "completeViaBridge"},
-        {"kind": "test", "file": "build/tools/test_claude_desktop_only.mjs", "symbol": "only the canonical Claude client may launch the CLI", "assertion": "assert.deepEqual(offenders, [], \"only the canonical Claude client may launch the CLI\")"}
+        {"kind": "test", "file": "build/tools/test_claude_desktop_only.mjs", "symbol": "no file may launch the Claude CLI", "assertion": "assert.deepEqual(offenders, [], \"no file may launch the Claude CLI\")"}
       ],
       "status": "enforced"
     },
     {
       "id": "p05-judge-direct-first-bridge-fallback",
-      "statement": "P05 Haiku judges full mixed-beat batches through the lean direct claude.ai CLI in parallel; a typed availability failure falls back to the serialized desktop bridge, and every receipt records transport and account identity when available.",
-      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 judge calls go direct through the logged-in local account; the desktop bridge is the fallback (W600)",
+      "statement": "P05 Haiku confirmations go through the logged-in desktop account's session bridge, filed concurrently so one bridge-author run answers several; with no desktop answerer the typed unavailability keeps Gemini's verdict as unconfirmed; every receipt records the transport (W607 supersedes the W600 direct CLI).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: No Claude CLI anywhere; every Claude call uses the logged-in desktop account and its quota (W607)",
       "enforcement": [
-        {"kind": "guard", "file": "build/tools/lib/claude_local_client.mjs", "symbol": "authenticatedAccount"},
+        {"kind": "guard", "file": "build/tools/lib/claude_local_client.mjs", "symbol": "completeViaBridge"},
         {"kind": "guard", "file": "build/tools/lib/p05_claude_judge.mjs", "symbol": "transport:response.transport"},
-        {"kind": "test", "file": "build/tools/test_claude_local_direct.mjs", "symbol": "known usage limit bypasses the CLI", "assertion": "assert.equal(calls.length,directCount,\"known usage limit bypasses the CLI until reset\")"},
+        {"kind": "test", "file": "build/tools/test_claude_local_direct.mjs", "symbol": "bridge requests wait in parallel", "assertion": "assert.equal(peak, 4, \"bridge requests wait in parallel\")"},
         {"kind": "test", "file": "build/tools/test_p05_batch_relevance.mjs", "symbol": "realistic staggered single-candidate requirements", "assertion": "assert(sizes[0]>=5,\"realistic staggered single-candidate requirements fill at least five of six batch slots\")"}
       ],
       "status": "enforced"
@@ -5348,8 +5348,8 @@
     },
     {
       "id": "p05-gemini-first-haiku-confirms",
-      "statement": "P05 Gemini 3.5 Flash-Lite judges every batch first through the engine's per-project key ledger; Claude Haiku confirms only its IDEAL/SUBSTITUTE/GENERIC verdicts and unparsed answers and its grade wins; a Gemini REJECT stands; Gemini unavailable means Haiku judges alone and Claude unavailable means the Gemini accept stands unconfirmed, both recorded on the judgement receipt.",
-      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite judges first with Google's recommended request format, keys paced per project; Claude Haiku 5.5 confirms only Gemini's accepts (W602)",
+      "statement": "P05 Gemini 3.5 Flash-Lite (thinking high) judges every batch through the engine's per-project key ledger and its verdict decides; Claude Haiku (desktop bridge) judges only candidates Gemini returned UNKNOWN, or the whole batch when the Gemini route is unavailable; every judgement receipt records who decided (W608).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judging: Gemini 3.5 Flash-Lite (thinking high) decides alone; Haiku judges only what Gemini could not (W608)",
       "enforcement": [
         {
           "kind": "guard",
@@ -5359,8 +5359,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_p05_claude_judge.mjs",
-          "symbol": "Haiku confirms only Gemini's two accepts",
-          "assertion": "assert.equal(JSON.parse(confirmCalls[0].userText).candidates.length,2,\"Haiku confirms only Gemini's two accepts\")"
+          "symbol": "Haiku judges only Gemini's UNKNOWN",
+          "assertion": "assert.deepEqual(JSON.parse(confirmCalls[0].userText).candidates.map(row=>row.candidateId),[\"cand-b\"],\"Haiku judges only Gemini's UNKNOWN\")"
         }
       ],
       "status": "enforced"

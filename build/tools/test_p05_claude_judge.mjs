@@ -33,6 +33,14 @@ try{
   const s2=buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000});
   assert.equal(s2.layout,"three-frames");assert.deepEqual([s2.width,s2.height],[1536,288]);
   assert.equal(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}).sha256,s2.sha256,"a sheet is deterministic");
+  // Sheet recipe cache (EP001 P05 2026-10-15 replay ran ffmpeg per pair): the same media + recipe reuses the stored sheet; a
+  // missing sheet file is rebuilt to the same bytes; a different recipe (duration) is a different sheet.
+  const recipes=path.join(root,"build","runtime","pipeline",episode,"checks_cache","judge_sheet_recipes");
+  assert(fs.existsSync(recipes)&&fs.readdirSync(recipes).length>=2,"each built sheet records its recipe");
+  const t0=performance.now(),cachedSheet=buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}),warmMs=performance.now()-t0;
+  assert.deepEqual(cachedSheet,s2,"a cached recipe returns the stored sheet");assert(warmMs<500,`cached sheet took ${warmMs.toFixed(0)} ms (no ffmpeg)`);
+  fs.rmSync(s2.path);assert.equal(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}).sha256,s2.sha256,"a missing sheet file is rebuilt");
+  assert.notEqual(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:4000}).sha256,s2.sha256,"the recipe binds the frame times");
   const policy=loadMomentPolicy(),longBytes=fs.readFileSync(long),index=indexVideoScenes({root,episode,file:long,sourceHash:hash(longBytes),durationMs:90000,policy});
   const s3=buildP05JudgeSheet({root,episode,file:long,mediaKind:"video",durationMs:90000,scenes:index.scenes,sceneDir:index.dir});
   assert.equal(s3.layout,"scene-grid");assert.deepEqual(s3.sceneIndexes,[0,1,2]);
@@ -142,7 +150,7 @@ try{
     assert.deepEqual(done.map(row=>row.status),["COMPLETE","COMPLETE"],"both pairs complete with one download slot");
     assert.equal(batchCalls,1,"the requirement's pairs are judged together once both have materialized");
   }
-  // W602: Gemini Flash-Lite judges first in Google's layout; Haiku confirms only accepts (its grade wins); REJECT stands.
+  // W602 + 2026-10-15 user decision: Gemini Flash-Lite (thinking high) decides alone; Haiku judges only what Gemini could not.
   const gRequest=buildP05GeminiJudgeRequest({items:items.map(item=>({...item,requirement}))});
   assert.equal(gRequest.media.length,3,"one image per candidate");
   assert(gRequest.media.every((row,i)=>row.label.startsWith(`Candidate ${i+1} (candidateId ${items[i].candidateId}`)&&row.mimeType==="image/jpeg"),"each image follows its own label");
@@ -155,16 +163,16 @@ try{
   const dual=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport,estimate:()=>1000})(geminiRows);
   assert.equal(geminiCalls.length,1,"one Gemini call judges the batch first");
   assert.equal(geminiCalls[0].media.length,3);assert.equal(geminiCalls[0].disableCache,true);
-  assert.equal(confirmCalls.length,1);assert.equal(JSON.parse(confirmCalls[0].userText).candidates.length,2,"Haiku confirms only Gemini's two accepts");
-  assert.deepEqual(dual.map(row=>[row.grade,row.model]),[["IDEAL",P05_JUDGE_MODEL],["REJECT",P05_JUDGE_MODEL],["REJECT",P05_GEMINI_JUDGE_MODEL]],"Haiku's grade wins on confirmation; a Gemini REJECT stands");
-  assert.equal(geminiCache.read(geminiRows[0].judgementKey).receipt.confirmation,"confirmed");
-  assert.equal(geminiCache.read(geminiRows[1].judgementKey).receipt.confirmation,"overridden");
-  assert.equal(geminiCache.read(geminiRows[2].judgementKey).receipt.confirmation,"gemini-reject");
+  assert.equal(confirmCalls.length,0,"no Haiku confirmation of Gemini's verdicts (Gemini-high alone 77/80 beat Gemini+Haiku 76/80 on W566C)");
+  assert.deepEqual(dual.map(row=>[row.grade,row.model]),[["IDEAL",P05_GEMINI_JUDGE_MODEL],["GENERIC",P05_GEMINI_JUDGE_MODEL],["REJECT",P05_GEMINI_JUDGE_MODEL]],"Gemini's verdicts decide");
+  assert(geminiRows.every(row=>geminiCache.read(row.judgementKey).receipt.confirmation==="gemini-decided"),"the receipt records that Gemini decided");
   assert.equal(p05RelevanceFromVisual({visualAssessment:dual[2],candidate:cands[2],requirement}).relevanceReceipt.envelope.provider,"gemini","the receipt names the judge that decided");
   const freshRows=tag=>geminiRows.map(row=>({...row,judgementKey:row.judgementKey+tag}));
-  const unavailable=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:async()=>{throw Object.assign(new Error("limit"),{code:"claude-usage-limit"});},geminiTransport,estimate:()=>1000})(freshRows("-u"));
-  assert.deepEqual(unavailable.map(row=>[row.grade,row.model]),[["IDEAL",P05_GEMINI_JUDGE_MODEL],["GENERIC",P05_GEMINI_JUDGE_MODEL],["REJECT",P05_GEMINI_JUDGE_MODEL]],"with Claude unavailable Gemini's verdicts stand");
-  assert.equal(geminiCache.read(freshRows("-u")[0].judgementKey).receipt.confirmation,"unconfirmed");
+  // A candidate Gemini could not judge (malformed verdict) goes to Haiku alone; the others stand.
+  const partialGemini=async input=>{const body=JSON.parse(input.userText.split(String.fromCharCode(10))[1]);return {text:JSON.stringify({verdicts:body.candidates.map(row=>row.candidateId==="cand-b"?{index:row.index,candidateId:row.candidateId}:{index:row.index,candidateId:row.candidateId,grade:geminiGrades[row.candidateId],score:geminiGrades[row.candidateId]==="REJECT"?10:90,flags:[],reason:"gemini view"})}),routeProvenance:{requestId:"g-2"}};};
+  const partial=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:partialGemini,estimate:()=>1000})(freshRows("-u"));
+  assert.equal(confirmCalls.length,1);assert.deepEqual(JSON.parse(confirmCalls[0].userText).candidates.map(row=>row.candidateId),["cand-b"],"Haiku judges only Gemini's UNKNOWN");
+  assert.deepEqual(partial.map(row=>row.model),[P05_GEMINI_JUDGE_MODEL,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL]);assert.equal(geminiCache.read(freshRows("-u")[1].judgementKey).receipt.confirmation,"haiku-after-gemini-unknown");
   confirmCalls.length=0;
   const geminiDown=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:async()=>({errorClass:"quota-window-exhausted"}),estimate:()=>1000})(freshRows("-d"));
   assert.equal(JSON.parse(confirmCalls[0].userText).candidates.length,3,"Gemini unavailable: Haiku judges the whole batch");

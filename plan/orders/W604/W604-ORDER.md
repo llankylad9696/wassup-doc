@@ -2,7 +2,7 @@
 
 Kind: complex
 
-START FROM: current HEAD after W591 is integrated (W591 = tracer journal for killed children; read its report first).
+START FROM: current HEAD (e3e7f85 or later; W591 tracer journal is integrated as ed9007e - read plan/orders/W591/report2.md first).
 HISTORY: (read, do not redo) User 2026-10-15 (verbatim): "why are pre relesase test taking 40 minutes according to your message
 above that is unacceptable. We setup a system where it should only be redoing new tests all old test should be loaded from cache
 and that goes for every single step ship, test etc in this agent why is it redoing the whoel prerelease test or preflight tests?"

@@ -43,14 +43,14 @@ test("registered session files once, defers, and resumes the answered request", 
   } finally { removeTempDirSafe(root); }
 });
 
-test("callClaudeLocal falls back to the desktop bridge when the direct executable is missing", async () => {
+test("callClaudeLocal answers through the desktop bridge (W607: the bridge is the only Claude route)", async () => {
   const root = makeTestTempDir("bridge-client-");
   try {
     registerBridge(root, {minutes: 10});
     const options = {...call, bridgeRoot: root, command: path.join(root,"missing-claude.exe"), timeoutMs: 30_000};
     await assert.rejects(callClaudeLocal(options), unavailable);
     submitBridgeResponse(root, bridgeRequestId(call), "{\"ok\":1}", {sessionId: "s"});
-    const answer=await callClaudeLocal(options);assert.deepEqual(JSON.parse(answer.text), {ok: 1});assert.equal(answer.transport,"bridge");assert.equal(answer.fallbackReason,"claude-cli-missing");
+    const answer=await callClaudeLocal(options);assert.deepEqual(JSON.parse(answer.text), {ok: 1});assert.equal(answer.transport,"bridge");assert.equal(answer.fallbackReason,null);
   } finally { removeTempDirSafe(root); }
 });
 
