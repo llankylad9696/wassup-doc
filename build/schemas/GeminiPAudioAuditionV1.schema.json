@@ -189,7 +189,7 @@
           "const": "gemini"
         },
         "model": {
-          "const": "gemini-3-flash-preview"
+          "const": "gemini-3.5-flash-lite"
         },
         "endpoint": {
           "const": "generateContent"
@@ -514,7 +514,7 @@
           "const": "gemini"
         },
         "model": {
-          "const": "gemini-3-flash-preview"
+          "const": "gemini-3.5-flash-lite"
         },
         "endpoint": {
           "const": "generateContent"

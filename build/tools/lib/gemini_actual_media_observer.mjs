@@ -6,9 +6,10 @@ import {runLlmTask} from "./llm_client.mjs";
 import {geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
 import {loadEnv} from "./env.mjs";
 import {validateGeminiActualMediaQualification, validateGeminiActualMediaSpendAuthority} from "./gemini_actual_media_qualification.mjs";
+import {escalateGeminiMediaVerdict} from "./gemini_media_escalation.mjs";
 
 export const GEMINI_ACTUAL_MEDIA_ADAPTER_ID = "gemini-generate-content-image-audio-v1";
-const MODEL = "gemini-3-flash-preview";
+const MODEL = "gemini-3.5-flash-lite";
 const HASH = /^[a-f0-9]{64}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/;
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -18,22 +19,26 @@ const ROOT = path.resolve(path.dirname(OBSERVER_FILE), "../../..");
 
 // Field rules stated in every observer and qualification prompt (live 2026-10-12: Gemini returned mayAccept=true on PASS
 // and answered with ordinals instead of media ids; it does not honour enum on booleans).
-export const GEMINI_ACTUAL_MEDIA_FIELD_RULES = "Response field rules: mayAccept is always false (you observe, you never accept). In observations and findings, mediaIds use the media ids named in the ordinal list (the text after '='), never the ordinal numbers.";
+export const GEMINI_ACTUAL_MEDIA_FIELD_RULES = "Response field rules: return only observations, verdict, and findings. The engine binds request identity and non-acceptance. In observations and findings, mediaIds use the media ids named in the ordinal list (the text after '='), never the ordinal numbers.";
 export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["schemaVersion", "requestId", "itemId", "observations", "verdict", "findings", "mayAccept"],
+  required: ["observations", "verdict", "findings"],
   properties: {
     // Wire subset for Gemini structured output: no const or string minLength/maxLength (ai.google.dev keyword list), and no
-    // maxItems (gemini-3-flash-preview returns 400 INVALID_ARGUMENT for it; live keyword bisection 2026-10-10);
+    // maxItems (gemini-3.5-flash-lite returns 400 INVALID_ARGUMENT for it; live keyword bisection 2026-10-10);
     // exact values, array caps and string lengths are enforced by the local response validation below.
-    schemaVersion: {type:"integer", enum:[1]}, requestId: {type:"string"}, itemId: {type:"string"},
     observations: {type:"array", minItems:1, items:{type:"object", additionalProperties:false, required:["questionId","mediaIds","answer"], properties:{questionId:{type:"string"},mediaIds:{type:"array", minItems:1, items:{type:"string"}},answer:{type:"string"}}}},
     verdict: {type:"string", enum:["PASS","FAIL","UNCERTAIN"]},
     findings: {type:"array", items:{type:"object", additionalProperties:false, required:["code","severity","mediaIds","detail"], properties:{code:{type:"string"},severity:{type:"string", enum:["info","warning","error"]},mediaIds:{type:"array", items:{type:"string"}},detail:{type:"string"}}}},
-    // Observation is never acceptance: the schema itself forbids true (live 2026-10-12: the model returned mayAccept=true).
-    mayAccept: {type:"boolean", enum:[false]},
   },
 };
+
+export function bindGeminiActualMediaResponse(wire, request) {
+  exactObject(wire,["observations","verdict","findings"],"Gemini judgment");
+  const observation={schemaVersion:1,requestId:request.requestId,itemId:request.itemId,observations:wire.observations,verdict:wire.verdict,findings:wire.findings,mayAccept:false};
+  validateObservation(observation,request);
+  return observation;
+}
 
 function exactObject(value, keys, label) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join("\0") !== [...keys].sort().join("\0")) throw new TypeError(`${label} must be a closed object`);
@@ -111,8 +116,8 @@ export function inspectGeminiActualMediaObserver({root = process.cwd(), model = 
   try {
     const routing = JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8"));
     const spec = routing.tasks?.["gemini-actual-media-observer"];
-    const expected = {provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID};
-    if (!spec || Object.keys(spec).length !== Object.keys(expected).length || Object.keys(expected).some(key => key !== "fallbackModels" && spec[key] !== expected[key]) || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length) return {...base,code:"TASK_CONFIG_MISMATCH"};
+    const expected = {provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:48000,mayAccept:false,allowModelFallback:false,fallbackModels:[],googleRequestFormat:{mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingLevel:"high"},adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID};
+    if (!spec || canonical(spec)!==canonical(expected)) return {...base,code:"TASK_CONFIG_MISMATCH"};
     const auth = validateGeminiActualMediaSpendAuthority({root,path:spendAuthorityPath,model,now});
     if (!auth.ok) return {...base,code:auth.code || "SPEND_AUTHORITY_REQUIRED"};
     const qualification = validateGeminiActualMediaQualification({root,path:qualificationPath,model,now});
@@ -129,7 +134,7 @@ function validateActualMediaCallResult({result,request,userText,systemText,media
   const validationRequest={...request,requestId:originalRequestId};
   const originalPrompt=userText.replace(`requestId=${request.requestId};`,`requestId=${originalRequestId};`);
   if(result.authoredBy?.promptSha256!==sha(Buffer.from(`${systemText}\n---\n${originalPrompt}`)))throw new TypeError("Gemini actual-media source prompt differs from the current semantic request");
-  const observation=JSON.parse(result.text);validateObservation(observation,validationRequest);
+  const observation=bindGeminiActualMediaResponse(JSON.parse(result.text),validationRequest);
   for(const row of [...request.frames,...request.audio]){const bytes=fs.readFileSync(insideRoot(root,row.path));if(sha(bytes)!==row.sha256)throw new TypeError("media file changed while Gemini was observing it");}
   const allowedBuckets=new Set(currentBuckets),expectedSchemaHash=sha(Buffer.from(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA)));
   if(wire.requestId!==originalRequestId||wire.model!==MODEL||!wire.providerResponseId||wire.endpoint!=="generateContent"||wire.provider!=="gemini"||!allowedBuckets.has(wire.providerProjectKeyBucket)||wire.media.length!==media.length||wire.media.some((m,i)=>m.mediaId!==media[i].mediaId||m.mimeType!==media[i].mimeType||m.sha256!==media[i].sha256||m.byteLength!==media[i].byteLength||m.partIndex!==i+1)||!HASH.test(wire.requestBodySha256||"")||!HASH.test(wire.responseBodySha256||"")||wire.responseSchemaSha256!==expectedSchemaHash||wire.inputTokenSource!=="gemini-countTokens"||!Number.isFinite(wire.tokenCount)||!Number.isFinite(Date.parse(wire.startedAt))||!Number.isFinite(Date.parse(wire.completedAt)))throw new TypeError("Gemini transport evidence does not bind the sent media and route");
@@ -163,19 +168,19 @@ export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
     const mediaQuestions = req.promptQuestions.map(q => `${q.questionId} targets ${q.mediaIds.join(",")}: ${q.question}`).join("\n");
     const ordinalMap = media.map((m,i) => `${i+1}=${m.mediaId}`).join("; ");
     const userText = `Actual-media observation contract v1. Observe only the attached JPEG image and WAV audio bytes. Do not infer from filenames, provenance, or expected answers. Report concrete visible/audible facts and uncertainty. This is observation only; never acceptance. requestId=${req.requestId}; itemId=${req.itemId}; media ordinals: ${ordinalMap}. ${GEMINI_ACTUAL_MEDIA_FIELD_RULES} Questions:\n${mediaQuestions}`;
-    const systemText = "";
+    const systemText = "Observe the attached media independently. Answer the questions from visible and audible evidence only; never accept a production item.";
     const qualificationFingerprint = checked.qualification.fingerprint;
     const currentBuckets = geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId);
     if (!currentBuckets.length) return failure("SPEND_AUTHORITY_REQUIRED","no configured Gemini key/project bucket is currently available",false,null,true);
-    const routeProvenance = {requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:8192,allowedProviderProjectKeyBuckets:currentBuckets,requestedCapability:"actual-media-observation"};
+    const routeProvenance = {requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:65536,allowedProviderProjectKeyBuckets:currentBuckets,requestedCapability:"actual-media-observation"};
     const semanticUserText=userText.replace(`requestId=${req.requestId};`,"requestId=<request-id>;");
     const implementationFiles={observer:OBSERVER_FILE,llmClient:path.resolve(path.dirname(OBSERVER_FILE),"llm_client.mjs"),qualification:path.resolve(path.dirname(OBSERVER_FILE),"gemini_actual_media_qualification.mjs")};
     const implementationHashes=Object.fromEntries(Object.entries(implementationFiles).map(([name,file])=>[name,sha(fs.readFileSync(file))]));
-    const reuseFields={task:"gemini-actual-media-observer",provider:"gemini",model:MODEL,endpoint:"generateContent",role:"observer",scope:req.scope,itemId:req.itemId,producer,media:media.map(({mediaId,mimeType,sha256,byteLength},index)=>({mediaId,mimeType,sha256,byteLength,partIndex:index+1})),semanticPromptSha256:sha(Buffer.from(`${systemText}\n---\n${semanticUserText}`)),questionsSha256:sha(Buffer.from(canonical(req.promptQuestions))),responseSchemaSha256:sha(Buffer.from(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA))),qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,providerProjectKeyBuckets:currentBuckets,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,implementationHashes,attemptLimit:4,countTokenLimit:8};
+    const reuseFields={task:"gemini-actual-media-observer",provider:"gemini",model:MODEL,endpoint:"generateContent",role:"observer",scope:req.scope,itemId:req.itemId,producer,media:media.map(({mediaId,mimeType,sha256,byteLength},index)=>({mediaId,mimeType,sha256,byteLength,partIndex:index+1})),semanticPromptSha256:sha(Buffer.from(`${systemText}\n---\n${semanticUserText}`)),questionsSha256:sha(Buffer.from(canonical(req.promptQuestions))),responseSchemaSha256:sha(Buffer.from(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA))),qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,providerProjectKeyBuckets:currentBuckets,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,implementationHashes,attemptLimit:3,countTokenLimit:8};
     const validatorIdentityHash=`sha256:${sha(Buffer.from(canonical({owner:"gemini-actual-media-observer",version:1,implementationHashes})))}`;
     const validateReusableResult=value=>{try{return validateActualMediaCallResult({result:value,request:req,userText,systemText,media,currentBuckets,qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,root}).observation.verdict==="PASS";}catch{return false;}};
     let result;
-    try { result = await runLlmTask(root,"gemini-actual-media-observer",{episode:req.episode,transmissionPurpose:"actual-media-observation",systemText,userText,media:media.map(m=>({mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance,actualMediaRequestId:req.requestId,actualMediaManifest:media.map(({bytes,...m},index)=>({...m,partIndex:index+1})),modelCallReuse:{owner:"gemini-actual-media-observer",fields:reuseFields,validatorIdentityHash,validate:validateReusableResult,runId:req.runId,stageRunId:null,sessionId:null},disableCache:true}); }
+    try { result = await runLlmTask(root,"gemini-actual-media-observer",{episode:req.episode,transmissionPurpose:"actual-media-observation",systemText,userText,media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance,actualMediaRequestId:req.requestId,actualMediaAttemptLimit:3,actualMediaManifest:media.map(({bytes,...m},index)=>({...m,partIndex:index+1})),modelCallReuse:{owner:"gemini-actual-media-observer",fields:reuseFields,validatorIdentityHash,validate:validateReusableResult,runId:req.runId,stageRunId:null,sessionId:null},disableCache:true}); }
     catch (error) { return failure(error?.code || "TRANSPORT_FAILURE","Gemini actual-media dispatch failed",Boolean(error?.retryable),error?.nextEligibleAt || null,Boolean(error?.preDispatch)); }
     if (!result || result.errorClass || typeof result.text !== "string" || !result.mediaTransportEvidence) {
       const codeMap = {"credential-required":"PROVIDER_DEFERRED","credential-blocked":"PROVIDER_DEFERRED","rate-limit":"PROVIDER_DEFERRED","quota-window-exhausted":"PROVIDER_DEFERRED","rate-limit-predicted":"PROVIDER_DEFERRED","output-budget-rejected":"OUTPUT_BUDGET_REJECTED","OUTPUT_BUDGET_REJECTED":"OUTPUT_BUDGET_REJECTED","token-count-unavailable":"TOKEN_COUNT_UNAVAILABLE","TOKEN_COUNT_UNAVAILABLE":"TOKEN_COUNT_UNAVAILABLE","packet-too-large":"PACKET_TOO_LARGE","PACKET_TOO_LARGE":"PACKET_TOO_LARGE","INVALID_COMPLETION":"INVALID_COMPLETION","qualification-required":"QUALIFICATION_REQUIRED","authorization-required":"SPEND_AUTHORITY_REQUIRED","bad-request":"INVALID_COMPLETION","invalid-completion":"INVALID_COMPLETION","resolved-provider-mismatch":"PROVENANCE_INVALID"};
@@ -185,7 +190,14 @@ export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
     let validated;
     try { validated=validateActualMediaCallResult({result,request:req,userText,systemText,media,currentBuckets,qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,root}); }
     catch (error) { return failure(error.code || "INVALID_COMPLETION", error.message, false, null, false); }
-    return {ok:true,observation:validated.observation,evidence:validated.evidence,...(result.modelCallReuse?{modelCallReuse:result.modelCallReuse}:{})};
+    let observation=validated.observation,evidence=validated.evidence;
+    if(["FAIL","UNCERTAIN"].includes(observation.verdict)){
+      let escalation;try{escalation=await escalateGeminiMediaVerdict({root,episode:req.episode,scope:req.scope,itemId:req.itemId,firstVerdict:observation.verdict,firstReason:observation.findings.map(f=>f.detail).join("; "),media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")}))});}
+      catch(error){return failure(error.code||"route-config-invalid",error.message,false,null,true);}
+      evidence={...evidence,firstPass:observation,firstPassSha256:sha(Buffer.from(canonical(observation))),escalation:escalation.receipt};
+      observation={...observation,verdict:escalation.effectiveVerdict};
+    }
+    return {ok:true,observation,evidence,...(result.modelCallReuse?{modelCallReuse:result.modelCallReuse}:{})};
   };
   return {adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,inspect:options=>inspectGeminiActualMediaObserver({root,...options}),observe};
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "artifact": "GeminiActualMediaBenchmarkV1",
-  "model": "gemini-3-flash-preview",
+  "model": "gemini-3.5-flash-lite",
   "adapterId": "gemini-generate-content-image-audio-v1",
   "approvedBy": "claude-opus-5.5-director (independently adjudicated 2026-10-10)",
   "approvedAt": "2026-10-10T00:05:00.000Z",

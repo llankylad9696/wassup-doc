@@ -37,9 +37,10 @@ const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 // The editorial task set is the routing group list, which validateEditorialModelOptions (p_editorial_options.mjs) pins to
 // P_EDITORIAL_TASKS; a second hard-coded copy here drifted when p03-visual-plan joined the group (W496, 2026-10-12).
 const GEMINI_ACTUAL_MEDIA_TASK = "gemini-actual-media-observer";
+const GEMINI_WATCHTHROUGH_IMAGE_TASK = "gemini-watchthrough-image-observer";
 const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
 const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
-const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9";
+const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef";
 const GEMINI_P_AUDIO_TASKS = new Set(["gemini-p-audio-observer", "gemini-p-audio-reviewer"]);
 const MODEL_CALL_REUSE_HASH = /^sha256:[a-f0-9]{64}$/;
 let cacheWriteCount = 0;
@@ -96,21 +97,24 @@ function strictMediaError(code, message, errorClass = code) {
 }
 
 function validateActualMediaTask({root, taskName, spec, route, input, media}) {
-  if (taskName !== GEMINI_ACTUAL_MEDIA_TASK) return null;
+  if (taskName !== GEMINI_ACTUAL_MEDIA_TASK && taskName !== GEMINI_WATCHTHROUGH_IMAGE_TASK) return null;
   const fail = (code, message) => strictMediaError(code, message);
-  const taskFields=["provider","model","requiresVision","requiresAudio","maxTokens","mayAccept","allowModelFallback","fallbackModels","adapterContractVersion"];
-  if (Object.keys(spec).sort().join("\0")!==taskFields.sort().join("\0") || spec.provider !== "gemini" || spec.model !== "gemini-3-flash-preview" || spec.maxTokens !== 8192 || spec.mayAccept !== false || spec.allowModelFallback !== false || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length || spec.adapterContractVersion !== GEMINI_ACTUAL_MEDIA_ADAPTER || !spec.requiresVision || !spec.requiresAudio) throw fail("resolved-provider-mismatch", "actual-media task configuration does not match the pinned contract");
-  if (route.requestedProvider !== "gemini" || route.requestedModel !== "gemini-3-flash-preview" || route.adapterContractVersion !== GEMINI_ACTUAL_MEDIA_ADAPTER || !/^[a-f0-9]{64}$/.test(route.qualificationFingerprint || "") || route.providerContextWindow !== 1048576 || Number(route.providerMaxOutputTokens) !== 8192 || !Array.isArray(route.allowedProviderProjectKeyBuckets) || !route.allowedProviderProjectKeyBuckets.length) throw fail("resolved-provider-mismatch", "actual-media route is not pinned to its qualified model and capacity");
+  const imageOnly = taskName === GEMINI_WATCHTHROUGH_IMAGE_TASK;
+  const taskFields=["provider","model","requiresVision","requiresAudio","maxTokens","mayAccept","allowModelFallback","fallbackModels","googleRequestFormat","adapterContractVersion"];
+  if (Object.keys(spec).sort().join("\0")!==taskFields.sort().join("\0") || spec.provider !== "gemini" || spec.model !== "gemini-3.5-flash-lite" || spec.maxTokens !== 48000 || spec.mayAccept !== false || spec.allowModelFallback !== false || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length || spec.adapterContractVersion !== (imageOnly ? "gemini-watchthrough-image-v1" : GEMINI_ACTUAL_MEDIA_ADAPTER) || !spec.requiresVision || spec.requiresAudio !== !imageOnly || JSON.stringify(spec.googleRequestFormat)!==JSON.stringify({mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingLevel:"high"})) throw fail("route-config-invalid", "actual-media task configuration does not match the pinned contract");
+  if (route.requestedProvider !== "gemini" || route.requestedModel !== "gemini-3.5-flash-lite" || route.adapterContractVersion !== spec.adapterContractVersion || !/^[a-f0-9]{64}$/.test(route.qualificationFingerprint || "") || route.providerContextWindow !== 1048576 || Number(route.providerMaxOutputTokens) !== 65536 || !Array.isArray(route.allowedProviderProjectKeyBuckets) || !route.allowedProviderProjectKeyBuckets.length) throw fail("resolved-provider-mismatch", "actual-media route is not pinned to its qualified model and capacity");
   const requestId = String(input.actualMediaRequestId || "");
   const manifest = input.actualMediaManifest;
   if (!requestId || !Array.isArray(manifest) || manifest.length !== media.length || !manifest.length) throw fail("actual-media-binding-invalid", "actual-media request identity or manifest is missing");
   if (typeof input.userText !== "string" || !input.userText.includes(`requestId=${requestId};`)) throw fail("actual-media-binding-invalid", "actual-media prompt does not bind the dispatch request identity");
-  if (media.filter(item=>item.mimeType==="image/jpeg").length<1 || media.filter(item=>item.mimeType==="audio/wav").length!==1 || media.some(item=>!["image/jpeg","audio/wav"].includes(item.mimeType))) throw fail("actual-media-binding-invalid", "actual-media task requires JPEG frame(s) and exactly one WAV");
+  if (media.filter(item=>item.mimeType==="image/jpeg").length<1 || media.filter(item=>item.mimeType==="audio/wav").length!==(imageOnly?0:1) || media.some(item=>!["image/jpeg","audio/wav"].includes(item.mimeType))) throw fail("actual-media-binding-invalid", "actual-media task has an invalid JPEG/WAV census");
   if (route.providerContextWindow !== 1048576 || route.allowedProviderProjectKeyBuckets.length===0 || !input.jsonMode || !input.responseJsonSchema || typeof input.responseJsonSchema!=="object") throw fail("actual-media-binding-invalid", "actual-media route, project buckets, or strict response schema is incomplete");
   const configuredBuckets=[...new Set(geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId))].sort();
   if (!configuredBuckets.length || JSON.stringify(route.allowedProviderProjectKeyBuckets.slice().sort())!==JSON.stringify(configuredBuckets)) throw fail("resolved-provider-mismatch", "actual-media route buckets differ from the current configured pool");
-  if (crypto.createHash("sha256").update(canonicalJson(input.responseJsonSchema),"utf8").digest("hex")!==GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256) throw fail("actual-media-binding-invalid", "actual-media response schema differs from the pinned closed contract");
-  if (input.actualMediaAttemptLimit != null && (!Number.isInteger(input.actualMediaAttemptLimit) || input.actualMediaAttemptLimit < 1 || input.actualMediaAttemptLimit > 4)) throw fail("actual-media-binding-invalid", "actual-media attempt limit must be from one through four");
+  const imageSchema={type:"object",additionalProperties:false,required:["verdict","narrationVisualMatch","textOverflow","observedNarration","note"],properties:{verdict:{type:"string",enum:["PASS","FAIL","UNCERTAIN"]},narrationVisualMatch:{type:"boolean"},textOverflow:{type:"boolean"},observedNarration:{type:"string"},note:{type:"string"}}};
+  const expectedSchemaHash=imageOnly?crypto.createHash("sha256").update(canonicalJson(imageSchema)).digest("hex"):GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256;
+  if (crypto.createHash("sha256").update(canonicalJson(input.responseJsonSchema),"utf8").digest("hex")!==expectedSchemaHash) throw fail("actual-media-binding-invalid", "actual-media response schema differs from the pinned closed contract");
+  if (input.actualMediaAttemptLimit != null && (!Number.isInteger(input.actualMediaAttemptLimit) || input.actualMediaAttemptLimit < 1 || input.actualMediaAttemptLimit > 3)) throw fail("actual-media-binding-invalid", "actual-media attempt limit must be from one through three");
   if (input.actualMediaCountTokenLimit != null && (!Number.isInteger(input.actualMediaCountTokenLimit) || input.actualMediaCountTokenLimit < 1 || input.actualMediaCountTokenLimit > 8)) throw fail("actual-media-binding-invalid", "actual-media countTokens limit must be from one through eight");
   const measured = media.map(item => ({mimeType: item.mimeType, sha256: crypto.createHash("sha256").update(Buffer.from(item.base64, "base64")).digest("hex"), byteLength: Buffer.from(item.base64, "base64").length}));
   const seenMediaIds = new Set();
@@ -121,7 +125,7 @@ function validateActualMediaTask({root, taskName, spec, route, input, media}) {
   }
   const ordinalTable = manifest.map((row,index)=>`${index+1}=${row.mediaId}`).join("; ");
   if (!input.userText.includes(`media ordinals: ${ordinalTable}.`)) throw fail("actual-media-binding-invalid", "actual-media prompt does not bind ordered media identifiers");
-  const body = JSON.stringify({contents: [{parts: [{text: input.userText}, ...media.map(item => ({inline_data: {mime_type: item.mimeType, data: item.base64}}))]}], generationConfig: {responseMimeType:"application/json", maxOutputTokens:8192, responseJsonSchema:input.responseJsonSchema}});
+  const body = JSON.stringify(buildGeminiRequestBody({models:[spec.model],userText:input.userText,media,systemText:input.systemText,googleRequestFormat:spec.googleRequestFormat,jsonMode:true,maxTokens:48000,responseJsonSchema:input.responseJsonSchema}));
   if (Buffer.byteLength(body, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw fail("packet-too-large", "serialized actual-media request exceeds the contract byte ceiling");
   return {requestId, manifest, body};
 }
@@ -925,6 +929,7 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
 }
 
 export function geminiReviewRetryPolicy(taskName) {
+  if (taskName === "gemini-media-escalator") return {attemptCap:3,maxPhysicalAttempts:3,continueAfterTransportPair:false,retrySameKeyTransport:false};
   if (taskName === "semantic-frame-review") {
     return {attemptCap: 2, maxPhysicalAttempts: 8, continueAfterTransportPair: true, retrySameKeyTransport: false};
   }
@@ -1044,7 +1049,7 @@ const geminiTokenCountCache = new Map();
 const GEMINI_TOKEN_COUNT_CACHE_TTL_MS = 10 * 60_000;
 
 async function countGeminiInputTokens({ base, model, key, body, userText, media, requireExact = false, onRequest = null }) {
-  const requestBody = { contents: body.contents };
+  const requestBody = { ...(body.systemInstruction ? {systemInstruction:body.systemInstruction} : {}), contents: body.contents };
   const cacheKey = crypto.createHash("sha256").update(JSON.stringify({ model, requestBody })).digest("hex");
   const cached = geminiTokenCountCache.get(cacheKey);
   if (cached && Date.now() - cached.at < GEMINI_TOKEN_COUNT_CACHE_TTL_MS) return cached;
@@ -1096,7 +1101,7 @@ export function buildGeminiRequestBody({ models, userText, media, systemText = n
   const googleFormat = googleRequestFormat && models.every(model => /^gemini-[34]/.test(model)) ? googleRequestFormat : null;
   if (googleRequestFormat && !googleFormat) throw Object.assign(new Error(`llm_client: googleRequestFormat needs Gemini 3+ models, got ${models.join(",")}`), {errorClass: "route-config-invalid", retryable: false, preDispatch: true});
   const mediaPart = item => ({ inline_data: { mime_type: item.mimeType, data: item.base64 },
-    ...(googleFormat?.mediaResolution ? { media_resolution: { level: item.mediaResolution || googleFormat.mediaResolution } } : {}) });
+    ...(googleFormat?.mediaResolution && item.mimeType?.startsWith("image/") ? { media_resolution: { level: item.mediaResolution || googleFormat.mediaResolution } } : {}) });
   const parts = googleFormat
     ? [...(media || []).flatMap(item => [...(item.label ? [{ text: item.label }] : []), mediaPart(item)]), { text: userText }]
     : [{ text: userText }, ...(media || []).map(mediaPart)];
@@ -1354,6 +1359,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // keys and every fallback model entirely -- the exact "stuck on one dead combo" failure the
       // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
       const errorClass = classifyLlmError(error);
+      if (errorClass === "quota-window-exhausted") { error.attempts=attempts; throw error; }
       const networkTransport = ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(errorClass);
       const permanentCredentialFailure = error.status === 401 ||
         (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
@@ -1702,13 +1708,12 @@ export async function runLlmTask(root, taskName, input = {}) {
   // the review postmortem separate provider time from local queue/cooldown time without retaining
   // prompts, media, or response bodies.
   const dispatchStartedAt = Date.now();
-  const strictActualMedia = taskName === GEMINI_ACTUAL_MEDIA_TASK;
+  const strictActualMedia = taskName === GEMINI_ACTUAL_MEDIA_TASK || taskName === GEMINI_WATCHTHROUGH_IMAGE_TASK;
   const strictPAudio = GEMINI_P_AUDIO_TASKS.has(taskName);
   const strictMedia = strictActualMedia || strictPAudio;
-  // Preserve the configured 8192-token provider reservation while applying the shared 35%
-  // headroom gate: 6068 logical tokens reserve exactly 8192 provider tokens.
+  // Preserve the configured 48000-token logical budget with the shared 35% headroom gate.
   const outputBudget = admitOutputBudget({
-    requestedOutputTokens: strictMedia ? 6068 : (input.requestedOutputTokens ?? spec.maxTokens),
+    requestedOutputTokens: input.requestedOutputTokens ?? spec.maxTokens,
     providerMaxOutputTokens: input.providerMaxOutputTokens ?? resolvedRoute.providerMaxOutputTokens ?? null,
     contextWindow: input.providerContextWindow ?? input.contextWindow ?? resolvedRoute.providerContextWindow ?? null,
     inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
@@ -1977,9 +1982,10 @@ export async function runLlmTask(root, taskName, input = {}) {
         ...(strictActualMedia ? {
           actualMediaRequestId: actualMediaBinding.requestId,
           actualMediaManifest: actualMediaBinding.manifest,
+          strictMediaTaskName: taskName,
           actualMediaCountTokenLimit: input.actualMediaCountTokenLimit || 8,
-          attemptCap: 4,
-          maxPhysicalAttempts: Math.min(4, input.actualMediaAttemptLimit || 4),
+          attemptCap: 3,
+          maxPhysicalAttempts: Math.min(3, input.actualMediaAttemptLimit || 3),
           retrySameKeyTransport: false,
         } : {}),
         ...(strictPAudio ? {
@@ -1987,8 +1993,8 @@ export async function runLlmTask(root, taskName, input = {}) {
           pAudioManifest: pAudioBinding.manifest,
           strictMediaTaskName: taskName,
           actualMediaCountTokenLimit: Number(input.pAudioCountTokenLimit || 8),
-          attemptCap: 4,
-          maxPhysicalAttempts: Math.min(4, Number(input.pAudioAttemptLimit || 4)),
+          attemptCap: 3,
+          maxPhysicalAttempts: Math.min(3, Number(input.pAudioAttemptLimit || 3)),
           retrySameKeyTransport: false,
         } : {}),
       });
@@ -2118,7 +2124,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     actualResolvedModel: modelUsed,
     providerProjectKeyBucket: result.providerProjectKeyBucket || null,
   };
-  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, attempts:Number(result.attempts||1), outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
+  const out = { text: outText, finishReason: result.finishReason, responseId: result.responseId || "", usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, attempts:Number(result.attempts||1), outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
   if (strictMedia) out.mediaTransportEvidence = result.mediaTransportEvidence;
 
   appendSpendLedger(root, {

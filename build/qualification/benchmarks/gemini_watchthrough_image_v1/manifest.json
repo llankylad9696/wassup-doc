@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "artifact": "GeminiWatchthroughImageBenchmarkV1",
+  "model": "gemini-3.5-flash-lite",
+  "task": "gemini-watchthrough-image-observer",
+  "source": "build/qualification/benchmarks/gemini_actual_media_v1/manifest.json",
+  "cases": [
+    {
+      "caseId": "visible-two-tones",
+      "frame": {
+        "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_a.jpg",
+        "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda"
+      },
+      "narration": "The frame shows the words TWO TONES.",
+      "expectedVisibleWords": "TWO TONES"
+    },
+    {
+      "caseId": "visible-three-tones",
+      "frame": {
+        "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_b.jpg",
+        "sha256": "5142e931ac4498b07d7482c04978d960c29535ebce554bdd5c31919e71fe308e"
+      },
+      "narration": "The frame shows the words THREE TONES.",
+      "expectedVisibleWords": "THREE TONES"
+    }
+  ]
+}

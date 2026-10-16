@@ -693,6 +693,10 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
+  "build/tools/lib/gemini_media_escalation.mjs",
+  "build/tools/live_model_route_contract_check.mjs",
+  "build/tools/test_w606_model_route_contract_check.mjs",
   "build/tools/test_stage_retry_store.mjs",
   // W506 remains AUTO until the protected baseline can be reapproved at release.
   "build/tools/lib/p_premium_gates.mjs",

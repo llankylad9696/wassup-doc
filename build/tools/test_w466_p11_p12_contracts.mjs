@@ -150,9 +150,9 @@ test("R3: parsed route plus qualification-writer evidence accepts empty fallback
       const body=JSON.parse(options.body);
       if(String(url).includes(":countTokens"))return new Response(JSON.stringify({totalTokens:120}),{status:200});
       assert(String(url).includes(":generateContent"));calls++;
-      const prompt=body.contents[0].parts[0].text,requestId=/requestId=([^;]+)/.exec(prompt)?.[1];
+      const prompt=body.contents[0].parts.at(-1).text,requestId=/requestId=([^;]+)/.exec(prompt)?.[1];
       const definition=benchmark.cases.find(row=>row.request.requestId===requestId);assert(definition);
-      const observation={schemaVersion:1,requestId,itemId:definition.request.itemId,observations:definition.request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:definition.expected.answers[q.questionId][0]})),verdict:definition.expected.verdict,findings:definition.expected.requiredFindingCodes.map(code=>({code,severity:"error",mediaIds:definition.request.promptQuestions[0].mediaIds,detail:"isolated benchmark fixture"})),mayAccept:false};
+      const observation={observations:definition.request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:definition.expected.answers[q.questionId][0]})),verdict:definition.expected.verdict,findings:definition.expected.requiredFindingCodes.map(code=>({code,severity:"error",mediaIds:definition.request.promptQuestions[0].mediaIds,detail:"isolated benchmark fixture"}))};
       return new Response(JSON.stringify({responseId:`w466-offline-${calls}`,candidates:[{content:{parts:[{text:JSON.stringify(observation)}]},finishReason:"STOP"}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200});
     };
     const result=await qualifyGeminiActualMedia({root,manifestPath:benchmarkPath,outDir:"build/qualification/isolated",maxRequests:8,maxUsd:0,live:true});

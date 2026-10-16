@@ -52,9 +52,9 @@ test("W583 findings 2+3: one unmeasurable, unwindowable or unusable-answer candi
     // Binary paths only need to exist; every spawn goes through the injected spawnAudio.
     for(const name of ["HYPERFRAMES_FFMPEG_PATH","HYPERFRAMES_FFPROBE_PATH","HYPERFRAMES_BROWSER_PATH"])setEnv(name,process.execPath);
     const answers=Object.fromEntries(GEMINI_P_AUDIO_QUESTIONS.map(q=>[q.questionId,{answer:q.answerEnum[0]}]));
-    const reply=(request,overrides={},finishReason="STOP")=>new Response(JSON.stringify({responseId:`w583-${crypto.randomUUID()}`,candidates:[{content:{parts:[{text:JSON.stringify({schemaVersion:1,role:request.role,requestId:request.requestId,answers,summary:"synthetic audio observation of a steady fixture bed",findings:[],mayAccept:false,...(request.role==="REVIEWER"?{verdict:"PASS"}:{}),...overrides})}]},finishReason}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200,headers:{"content-type":"application/json"}});
+    const reply=(request,overrides={},finishReason="STOP")=>new Response(JSON.stringify({responseId:`w583-${crypto.randomUUID()}`,candidates:[{content:{parts:[{text:JSON.stringify({answers,summary:"synthetic audio observation of a steady fixture bed",findings:[],...(request.role==="REVIEWER"?{verdict:"PASS"}:{}),...overrides})}]},finishReason}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200,headers:{"content-type":"application/json"}});
     const tokens=()=>new Response(JSON.stringify({totalTokens:120}),{status:200,headers:{"content-type":"application/json"}});
-    const promptOf=body=>JSON.parse(body.contents[0].parts[0].text.split("\n---\n").at(-1));
+    const promptOf=body=>JSON.parse(body.contents[0].parts.at(-1).text.split("\n---\n").at(-1));
     const audioOf=body=>{const part=body.contents[0].parts.find(row=>row.inlineData||row.inline_data);return hex(Buffer.from((part.inlineData||part.inline_data).data,"base64"));};
     // Live qualification on a mocked wire (no network), exactly as test_gemini_p_audio_audition.mjs does.
     let reviewerCalls=0;
@@ -83,8 +83,7 @@ test("W583 findings 2+3: one unmeasurable, unwindowable or unusable-answer candi
     };
     fetchHandler=async(url,options={})=>{const body=JSON.parse(options.body);if(String(url).includes(":countTokens"))return tokens();const request=promptOf(body),behaviour=byWindow.get(audioOf(body));
       if(behaviour==="blocked-answer"&&request.role==="OBSERVER")return reply(request,{},"SAFETY");
-      // llm_client's own schema check turns a schema-violating answer into a dispatched failure (PROVIDER_DEFERRED, like
-      // blocked-answer); an answer that passes the wire schema but breaks the closed role contract is PROVIDER_SHAPE_ERROR.
+      // llm_client's closed wire schema rejects foreign fields and schema-invalid answers before the role validator.
       if(behaviour==="schema-answer"&&request.role==="OBSERVER")return reply(request,{answers:{speech:{answer:"clear"}}});
       if(behaviour==="shape-answer"&&request.role==="OBSERVER")return reply(request,{requestId:"echoed-a-foreign-request-id"});
       if(behaviour==="short-summary"&&request.role==="OBSERVER")return reply(request,{summary:"too short"});
@@ -96,13 +95,13 @@ test("W583 findings 2+3: one unmeasurable, unwindowable or unusable-answer candi
     const result=await auditionPAudioCandidates({context,entries,audioPolicy});
     assert.deepEqual(result.auditions.map(row=>row.candidateId),["candidate-good","candidate-good-2"],"siblings of every bad candidate are auditioned");
     assert.ok(result.auditions.every(row=>row.decision==="PASS"&&row.schemaVersion==="PAudioAuditionV2"));
-    assert.deepEqual(Object.fromEntries(result.dropped.map(row=>[row.candidateId,row.code])),{"candidate-probe-fail":"TECHNICAL_REJECT","candidate-probe-malformed":"TECHNICAL_REJECT","candidate-unmeasurable":"TECHNICAL_REJECT","candidate-window-fail":"TECHNICAL_REJECT","candidate-blocked-answer":"PROVIDER_DEFERRED","candidate-schema-answer":"PROVIDER_DEFERRED","candidate-shape-answer":"PROVIDER_SHAPE_ERROR","candidate-reviewer-fail":"QA_BLOCK","candidate-short-summary":"PROVIDER_SHAPE_ERROR"});
+    assert.deepEqual(Object.fromEntries(result.dropped.map(row=>[row.candidateId,row.code])),{"candidate-probe-fail":"TECHNICAL_REJECT","candidate-probe-malformed":"TECHNICAL_REJECT","candidate-unmeasurable":"TECHNICAL_REJECT","candidate-window-fail":"TECHNICAL_REJECT","candidate-blocked-answer":"PROVIDER_DEFERRED","candidate-schema-answer":"PROVIDER_DEFERRED","candidate-shape-answer":"PROVIDER_DEFERRED","candidate-reviewer-fail":"QA_BLOCK","candidate-short-summary":"PROVIDER_SHAPE_ERROR"});
     assert.ok(result.dropped.every(row=>row.status==="UNKNOWN"&&row.reason.includes(row.candidateId)),"each drop names its candidate and why");
 
     // The adapter itself returns a typed per-candidate UNKNOWN for an unusable answer, never a throw.
     const shapeWindow=path.join(root,"media/shape.wav"),shapeBytes=wavFor(40);fs.writeFileSync(shapeWindow,shapeBytes);byWindow.set(hex(shapeBytes),"shape-answer");
     const unknown=await gemini.observe({candidateId:"candidate-shape-answer",requirementId:"requirement-shape",audioHash:"a".repeat(64),rightsReceiptHash:"b".repeat(64),windowHash:hex(shapeBytes),windowPath:"media/shape.wav",window:{startMs:0,endMs:1000},requirement:{opportunityId:"requirement-shape"},audioPolicy});
-    assert.equal(unknown.status,"UNKNOWN");assert.equal(unknown.code,"PROVIDER_SHAPE_ERROR");assert.equal(unknown.execution,null);
+    assert.equal(unknown.status,"UNKNOWN");assert.equal(unknown.code,"PROVIDER_DEFERRED");assert.equal(unknown.execution,null);
 
     // All candidates for a need failing keeps the existing empty result (no invented audition) rather than a throw.
     const allBad=await auditionPAudioCandidates({context,entries:entries.filter(row=>row.candidate.candidateId.endsWith("probe-fail")||row.candidate.candidateId.endsWith("window-fail")),audioPolicy});

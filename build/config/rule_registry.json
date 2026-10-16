@@ -5683,6 +5683,44 @@
         }
       ],
       "status": "enforced"
+    },
+{
+      "id": "w606-flash-lite-media-review",
+      "statement": "P12 actual-media and watch-through image/audio plus P09 audio use qualified Gemini 3.5 Flash-Lite with Google request format; Gemini 3.8 Flash checks only uncertain or repair-triggering verdicts under a forty-call episode cap, and an unavailable escalation remains typed and recorded.",
+      "source": "user 2026-10-15: so p12 should use the same setup us our upgraded p005 if it is suitable on the models with lots of allowance and 3.8flash for specific use cases",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/gemini_media_escalation.mjs",
+          "symbol": "validateGeminiMediaEscalationRoute"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w606_model_route_contract_check.mjs",
+          "symbol": "maxCallsPerEpisode",
+          "assertion": "assert.equal(route.group.maxCallsPerEpisode,40);"
+        }
+      ],
+      "status": "enforced"
+    },
+{
+      "id": "model-route-live-contract-check",
+      "statement": "A live P12/P09 model-route contract check sends two real benchmark items per route and a forced escalation through production request building, parsing, validation and receipts; it must report VALUE verdicts.",
+      "source": "user W606 work order, DECISIONS wrap-up step 4",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/live_model_route_contract_check.mjs",
+          "symbol": "liveRun"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w606_model_route_contract_check.mjs",
+          "symbol": "DRY_VALID",
+          "assertion": "assert.equal(result.status,\"DRY_VALID\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

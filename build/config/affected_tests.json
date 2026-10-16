@@ -3286,6 +3286,22 @@
       "tests": [
         "build/tools/test_w579_trace_journal.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/gemini_media_escalation.mjs",
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs", "build/tools/test_gemini_actual_media_observer.mjs", "build/tools/test_gemini_p_audio_audition.mjs", "build/tools/test_p_media_observation_packets.mjs"]
+    },
+    {
+      "path": "build/tools/live_model_route_contract_check.mjs",
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
+    },
+    {
+      "path": "build/tools/test_w606_model_route_contract_check.mjs",
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
+    },
+    {
+      "path": "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
     }
   ],
   "excludedTests": [

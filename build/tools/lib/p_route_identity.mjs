@@ -8,7 +8,7 @@ export const P_ROUTE_TASK_STAGES = Object.freeze({
   "p07-overlay-resolution":"P07", "p07-independent-review":"P07", "p07-base-allocation":"P07",
   "p08-independent-review":"P08", "p08-gap-resolution":"P08",
   "p09-audio-selection":"P09", "p09-independent-review":"P09",
-  "p12-independent-review":"P12", "p12-creative-acceptance":"P12", "gemini-actual-media-observer":"P12",
+  "p12-independent-review":"P12", "p12-creative-acceptance":"P12", "gemini-actual-media-observer":"P12", "gemini-watchthrough-image-observer":"P12", "gemini-media-escalator":"P09",
   "gemini-p-audio-observer":"P09", "gemini-p-audio-reviewer":"P09",
   "media-triage-metadata":"P00", "media-triage-visual":"P00", "media-review":"P00",
   "media-review-structured":"P00", "media-review-strong":"P00", "semantic-frame-review":"P00",

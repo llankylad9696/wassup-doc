@@ -216,13 +216,13 @@
           "properties": {
             "schemaVersion": {"const": 1},
             "id": {"const": "p12-split-watchthrough-v1"},
-            "imageTask": {"const": "p12-independent-review"},
-            "imageProvider": {"const": "codex-subscription"},
-            "imageModel": {"const": "gpt-6-luna"},
-            "imageQualificationPath": {"const": "build/qualification/luna_image_watchthrough_v1.json"},
+            "imageTask": {"const": "gemini-watchthrough-image-observer"},
+            "imageProvider": {"const": "gemini"},
+            "imageModel": {"const": "gemini-3.5-flash-lite"},
+            "imageQualificationPath": {"const": "build/qualification/gemini_actual_media_v1.json"},
             "audioTask": {"const": "gemini-actual-media-observer"},
             "audioProvider": {"const": "gemini"},
-            "audioModel": {"const": "gemini-3-flash-preview"},
+            "audioModel": {"const": "gemini-3.5-flash-lite"},
             "audioQualificationPath": {"const": "build/qualification/gemini_actual_media_v1.json"},
             "mayAccept": {"const": false}
           }
@@ -269,7 +269,7 @@
               "const": "gemini"
             },
             "model": {
-              "const": "gemini-3-flash-preview"
+              "const": "gemini-3.5-flash-lite"
             },
             "transport": {
               "const": "generateContent"
@@ -306,14 +306,15 @@
             "mayAccept",
             "allowModelFallback",
             "fallbackModels",
-            "adapterContractVersion"
+            "adapterContractVersion",
+            "googleRequestFormat"
           ],
           "properties": {
             "provider": {
               "const": "gemini"
             },
             "model": {
-              "const": "gemini-3-flash-preview"
+              "const": "gemini-3.5-flash-lite"
             },
             "requiresVision": {
               "const": true
@@ -322,7 +323,7 @@
               "const": true
             },
             "maxTokens": {
-              "const": 8192
+              "const": 48000
             },
             "mayAccept": {
               "const": false
@@ -332,6 +333,9 @@
             },
             "fallbackModels": {
               "const": []
+            },
+            "googleRequestFormat": {
+              "const": {"mediaResolution": "MEDIA_RESOLUTION_HIGH", "thinkingLevel": "high"}
             },
             "adapterContractVersion": {
               "const": "gemini-generate-content-image-audio-v1"
