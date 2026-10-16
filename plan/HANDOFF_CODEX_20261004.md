@@ -4626,3 +4626,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - W625 render 18:25-18:55: us-map, us-map-flow, cut-the-curve PASS; scroll-camera-story real defect (overlap + missing glyph). 8 other
   catalog treatments flipped PASS->FAIL with byte-identical frames: S27 reviewer model changed gemma-4-26b (10-11) -> gemini-3.5-flash-lite
   (today), same prompt. Director judges each sheet before the gate (count-up = false reject; push-in duplicate disclosure label = real).
+
+## UPDATE 371 (2026-10-16 19:35 SAST) - W625 scroll-camera-story fixed (Sonnet); 7 catalog defects queued to the same agent
+- scroll-camera-story: camera holds each chapter, caption band below the window, "SOURCE: <id>" at 32 px; director viewed the sheet
+  (.worktrees/W625/plan/orders/W625/scroll_camera_story_contact.jpg): clean. render_catalog_adopted_fixture.mjs gained --only (one
+  treatment ~48 s vs ~30 min full).
+- Director verdicts on the 8 PASS->FAIL flips (frames identical to 10-11, reviewer gemma-4-26b -> gemini-3.5-flash-lite): REAL push-in +
+  camera-dolly-zoom duplicate disclosure, marker-highlight off the text line, grade-split-reveal different image per side,
+  text-match-cut static/no match, count-up + number-wheel decimal precision; FALSE REJECT yt-circle-pointer. The 7 real ones are sent to
+  the W625 Sonnet agent (still running in .worktrees/W625).
+- NEW FLAW F22: S27 semantic review is flaky - identical frames got FAIL, FAIL, PASS (2/3-vote majority). A gate that flips on identical
+  input is not a gate. Candidate fix (needs design): thinking high (W608 measured it better for P05) and/or more votes; decide before ship.
