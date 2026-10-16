@@ -693,6 +693,8 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "plan/tools/rehearse_ep001_downstream.mjs",
+  "plan/tools/test_rehearse_ep001_downstream.mjs",
   "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
   "build/tools/lib/gemini_media_escalation.mjs",
   "build/tools/live_model_route_contract_check.mjs",

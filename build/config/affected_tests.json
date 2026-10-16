@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "plan/tools/rehearse_ep001_downstream.mjs",
+      "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
+    },
+    {
+      "path": "plan/tools/test_rehearse_ep001_downstream.mjs",
+      "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
+    },
+    {
+      "path": "plan/tools/offline_p00_p13_rehearsal.mjs",
+      "tests": ["plan/tools/test_offline_p00_p13_rehearsal.mjs", "plan/tools/test_rehearse_ep001_downstream.mjs"]
+    },
+    {
       "path": "build/tools/test_w619_claim_levels.mjs",
       "tests": ["build/tools/test_w619_claim_levels.mjs"]
     },
