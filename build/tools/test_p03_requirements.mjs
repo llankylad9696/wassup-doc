@@ -10,7 +10,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
-import {deriveTreatmentOpportunities, deriveVisualRequirementSet, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
+import {deriveTreatmentOpportunities, deriveVisualRequirementSet, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 import {buildShotPacing} from "./lib/shot_pacing.mjs";
@@ -80,7 +80,7 @@ const rule = {
   ruleId: "essential-named-entity", scope: "trigger",
   trigger: {event: "named-entity", requiredFields: ["entity", "era", "place", "action", "claim", "source", "negativeContext"]},
   treatmentFamily: "contextual", preferredTreatmentIds: ["designed-scene", "still-motion"],
-  minCount: 1, maxCount: null, minSpacingMs: 0, maxSpacingMs: null, minDurationMs: 800, cooldownGroup: "context",
+  minCount: 1, maxCount: null, minSpacingMs: 0, maxSpacingMs: null, minDurationMs: 500, cooldownGroup: "context",
   requiredDataKinds: ["entity", "source-claim"], evidenceRefs: ["evidence-fixture"], mustBeMeaningful: true, qualificationRequired: true,
 };
 const optionalRule = {...rule, ruleId: "optional-context-treatment", minDurationMs: 500};
@@ -187,5 +187,33 @@ const staleCatalog=fitCatalogFromRows({registryHash:"0".repeat(64),policy:loadTr
 assert.throws(() => deriveVisualRequirementSet({fitCatalog:staleCatalog,shotPacing,scriptPackage,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot}), error => error.code === "STALE_CHECKPOINT");
 const mismatchedFallback=structuredClone(set.requirements[0]);mismatchedFallback.fallbackTreatmentIds=["designed-scene"];
 assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback],narrationAlignment:alignment,capabilitySnapshot:snapshot}),error=>error.code==="SCHEMA_MISMATCH");
+
+// F20: the profile scheduling fields are enforced. EP001 had chapter_open + phase_change essentials on the same 50 shots.
+{
+  const mk = (ruleId, beatId, startMs, extra = {}) => ({opportunityId: `opp-${ruleId}-${beatId}`, ruleId, beatId, chapterId: extra.chapterId || "c1", kind: extra.kind || "signature", requiredness: "essential",
+    timing: {startWordId: `w-${beatId}`, endWordId: `w-${beatId}e`, startMs, endMs: startMs + (extra.durationMs ?? 2000), durationMs: extra.durationMs ?? 2000}});
+  const opener = {ruleId: "r-open", scope: "chapter", trigger: {event: "chapter_open", requiredFields: ["structure"]}, minSpacingMs: 18000, maxCount: 3, minDurationMs: 900, cooldownGroup: "cutaway"};
+  const phase = {ruleId: "r-phase", scope: "trigger", trigger: {event: "phase_change", requiredFields: ["matching_angle", "place"]}, minSpacingMs: 18000, maxCount: 3, minDurationMs: 900, cooldownGroup: "before-after"};
+  const stat = {ruleId: "r-stat", scope: "trigger", trigger: {event: "numeric_claim", requiredFields: ["source", "unit", "value"]}, minSpacingMs: 18000, maxCount: 3, minDurationMs: 900, cooldownGroup: "stat"};
+  const rules = [opener, phase, stat].map(rule => ({rule, requiredness: "essential"}));
+  const rows = [
+    {kind: "base", opportunityId: "base-1", beatId: "b1"},
+    mk("r-open", "b1", 0), mk("r-phase", "b1", 0), mk("r-stat", "b1", 0),          // one shot, three rules
+    mk("r-open", "b2", 5000), mk("r-phase", "b2", 5000), mk("r-stat", "b2", 5000), // same chapter, inside every spacing window
+    mk("r-phase", "b3", 30000), mk("r-stat", "b3", 30000),
+    mk("r-open", "b4", 40000, {chapterId: "c2"}),
+    mk("r-stat", "b5", 50000, {durationMs: 400}),                                    // below minDurationMs
+  ];
+  const kept = scheduleRuleRequirements(rows, rules, {maxSimultaneousTreatments: 1, defaultMinSpacingMs: 18000});
+  const ids = kept.map(row => row.opportunityId);
+  assert(ids.includes("base-1"), "base rows are never scheduled away");
+  assert.deepEqual(ids.filter(id => id.endsWith("-b1")), ["opp-r-open-b1"], "one rule row per shot; the chapter opener wins the opening shot");
+  assert(!ids.includes("opp-r-open-b2"), "a chapter-scope rule fires once per chapter");
+  assert(ids.includes("opp-r-stat-b2"), "a sourced number (value+unit+source) outranks the place+entity heuristic on a free shot");
+  assert(!ids.includes("opp-r-phase-b2"), "one rule row per shot");
+  assert(ids.includes("opp-r-stat-b3") && !ids.includes("opp-r-phase-b3"), "25 s after the last stat clears its 18 s cooldown; the higher-priority stat takes the shot");
+  assert(ids.includes("opp-r-open-b4"), "the next chapter gets its own opener");
+  assert(!ids.includes("opp-r-stat-b5"), "a shot shorter than minDurationMs is skipped");
+}
 
 console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, and receipt)");

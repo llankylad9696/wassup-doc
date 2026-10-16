@@ -5855,6 +5855,16 @@
         {"kind":"test","file":"build/tools/test_w512_fallback_ladder.mjs","symbol":"assertRequiredGapResolutions","assertion":"assert.equal(found.result.ladder[0].selectedRung,\"location\")"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p03-rule-scheduling-enforced",
+      "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
+      "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p03_requirements.mjs","symbol":"scheduleRuleRequirements"},
+        {"kind":"test","file":"build/tools/test_p03_requirements.mjs","symbol":"F20","assertion":"assert.deepEqual(ids.filter(id => id.endsWith(\"-b1\")), [\"opp-r-open-b1\"], \"one rule row per shot; the chapter opener wins the opening shot\")"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

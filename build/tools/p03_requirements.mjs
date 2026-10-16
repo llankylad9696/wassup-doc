@@ -290,6 +290,46 @@ function validateRule(rule, requiredness, treatmentById) {
   return {requiredness, ruleId: rule.ruleId, rule};
 }
 
+/**
+ * Enforce the profile's own scheduling fields on rule-derived requirements (F20, 2026-10-16). Before this, every beat whose trigger
+ * fields were present got every rule: EP001 had 50 chapter_open and 50 phase_change essentials on the SAME 50 shots, so P07 faced
+ * shots needing a 3D cutaway and a before/after wipe at once. Deterministic (priority below):
+ * a row is kept only when its duration meets minDurationMs; a `scope: "chapter"` rule fires once per chapter (its earliest
+ * eligible beat: the chapter opener); rows of one cooldownGroup are at least minSpacingMs apart; a rule has at most maxCount rows in
+ * any 60 s window (the validator's pacing window); and one shot carries at most globalLimits.maxSimultaneousTreatments rule rows.
+ */
+export function scheduleRuleRequirements(requirements, validatedRules, globalLimits = {}) {
+  // Priority: chapter-scope rules (positional openers), then trigger specificity (more required evidence fields: a sourced number with
+  // value+unit+source outranks a place+entity heuristic), then requiredness and profile order.
+  const rank = ({rule, requiredness}, index) => [rule.scope === "chapter" ? 0 : 1, -rule.trigger.requiredFields.length, requiredness === "essential" ? 0 : 1, index];
+  const ranked = validatedRules.map((row, index) => ({ruleId: row.rule.ruleId, key: rank(row, index)})).sort((x, y) => x.key.reduce((d, v, i) => d || v - y.key[i], 0));
+  const priority = new Map(ranked.map((row, index) => [row.ruleId, index]));
+  const ruleById = new Map(validatedRules.map(({rule}) => [rule.ruleId, rule]));
+  const maxPerShot = Number.isInteger(globalLimits.maxSimultaneousTreatments) && globalLimits.maxSimultaneousTreatments > 0 ? globalLimits.maxSimultaneousTreatments : 1;
+  const defaultSpacing = Number.isFinite(globalLimits.defaultMinSpacingMs) ? globalLimits.defaultMinSpacingMs : 0;
+  const ruleRows = requirements.filter(row => row.kind !== "base");
+  for (const row of ruleRows) if (!ruleById.has(row.ruleId)) throw fail("SCHEMA_MISMATCH", `Requirement ${row.opportunityId} has no validated profile rule`);
+  const ordered = [...ruleRows].sort((a, b) => priority.get(a.ruleId) - priority.get(b.ruleId) || a.timing.startMs - b.timing.startMs || lexical(a.opportunityId, b.opportunityId));
+  const kept = new Set(), perShot = new Map(), byGroup = new Map(), byRule = new Map(), chapterRule = new Set();
+  for (const row of ordered) {
+    const rule = ruleById.get(row.ruleId), start = row.timing.startMs;
+    const shotKey = `${row.beatId}|${row.timing.startWordId}|${row.timing.endWordId}`;
+    const group = text(rule.cooldownGroup) ? rule.cooldownGroup.trim() : rule.ruleId;
+    const spacing = Number.isFinite(rule.minSpacingMs) ? rule.minSpacingMs : defaultSpacing;
+    if (Number.isFinite(rule.minDurationMs) && row.timing.durationMs < rule.minDurationMs) continue;
+    if (rule.scope === "chapter" && chapterRule.has(`${rule.ruleId}|${row.chapterId}`)) continue;
+    if ((byGroup.get(group) || []).some(time => Math.abs(time - start) < spacing)) continue;
+    if (Number.isInteger(rule.maxCount) && (byRule.get(rule.ruleId) || []).filter(time => time > start - 60000 && time <= start).length >= rule.maxCount) continue;
+    if ((perShot.get(shotKey) || 0) >= maxPerShot) continue;
+    kept.add(row.opportunityId);
+    perShot.set(shotKey, (perShot.get(shotKey) || 0) + 1);
+    byGroup.set(group, [...(byGroup.get(group) || []), start]);
+    byRule.set(rule.ruleId, [...(byRule.get(rule.ruleId) || []), start]);
+    if (rule.scope === "chapter") chapterRule.add(`${rule.ruleId}|${row.chapterId}`);
+  }
+  return requirements.filter(row => row.kind === "base" || kept.has(row.opportunityId));
+}
+
 function dataRefIds(kind, beat, chapterId, context) {
   const claimSources = context.claims.flatMap(claim => claim.sourceRefIds);
   const refs = {
@@ -513,7 +553,8 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
 
   // The base visual holds across pauses and chapter silence. Word IDs and sourceSpan remain
   // attached only to spoken words; timing records the presentation interval through the next beat.
-  const shotRequirements=splitBaseShots({requirements,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId});
+  const scheduled=scheduleRuleRequirements(requirements,validatedRules,channelProfile.globalLimits);
+  const shotRequirements=splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId});
   const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
     const row=baseRows[index],next=baseRows[index+1];
