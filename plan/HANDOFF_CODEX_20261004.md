@@ -4814,3 +4814,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   If so: design question for the director (tie-break model with real daily capacity), not a label change.
 - Next: when calibration ends, read .tmp/calibration_20261016.log; then rerun catalog alone
   (`node build/tools/render_catalog_adopted_fixture.mjs > .tmp/catalog_full_20261017.log`), then qualify_treatments.sh.
+
+## UPDATE 385 (2026-10-17 ~01:00 SAST) - tie-break = Claude Haiku (012a571); calibration RESTARTED alone + bridge watcher
+- User: "On tie breaks you can also use haiku surely at low cost". semantic-frame-review-tiebreak = claude-local/claude-haiku-5-5
+  over the desktop bridge (W607). Needed: providerOutputLimits declaration, claude-haiku-5-5 in multimodalModels, attachments staged
+  under build/runtime/semantic_review_frames (bridge refuses paths outside the root), claude_bridge.mjs scans the engine root.
+  Live-proven: one real tie-break request answered by a Haiku agent, parsed PASS. New agent .claude/agents/bridge-haiku.md (Read/Write
+  only) loads next session; until then answer with Agent(general-purpose, model haiku) + the strict brief (~88k tokens: keep 1 request
+  per agent run). Old 3.8-flash calibration stopped (fingerprint changed anyway).
+- RUNNING: calibration (.tmp/calibration_20261017.log, alone on the keys) and `claude_bridge.mjs watch` (exits on BRIDGE_PENDING ->
+  answer: pending-groups, Haiku agent per request, `node plan/tools/claude_bridge.mjs submit-answers`, restart watch).
+- Next: calibration verdict -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001.
