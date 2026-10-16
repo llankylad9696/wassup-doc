@@ -377,10 +377,14 @@ export async function loadTreatmentRenderer(root = process.cwd(), treatment, { a
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`treatment ${treatment.id}: renderer module is missing: ${parsed.file}`);
   const namespace = await import(pathToFileURL(file).href);
   let renderer;
+  // An adapter only claims the legacy specifiers it knows; anything it declines (null) loads through its own export, so a caller
+  // passing the evidence-card adapter can still load catalog factories such as createCatalogAdoptedRenderer (F17).
   if (parsed.exportName && adaptLegacy) renderer = await adaptLegacy({ treatment, namespace, exportName: parsed.exportName, file: parsed.file });
-  else if (parsed.exportName && typeof namespace[parsed.exportName] === "function") renderer = await namespace[parsed.exportName](treatment);
-  else if (parsed.exportName) renderer = namespace[parsed.exportName];
-  else renderer = namespace;
+  if (!renderer) {
+    if (parsed.exportName && typeof namespace[parsed.exportName] === "function") renderer = await namespace[parsed.exportName](treatment);
+    else if (parsed.exportName) renderer = namespace[parsed.exportName];
+    else renderer = namespace;
+  }
   if (!renderer) throw new Error(`treatment ${treatment.id}: renderer export ${parsed.exportName || "default"} is missing`);
   assertRendererContract(treatment, renderer);
   return { treatment, renderer, moduleFile: parsed.file, exportName: parsed.exportName };

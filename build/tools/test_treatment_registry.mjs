@@ -189,4 +189,14 @@ const malformed = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", 
 malformed.treatments[0].renderer = {kind: "unknown", module: "x"};
 assert.ok(validateTreatmentRegistry(malformed).some(error => error.includes("renderer")));
 
+// F17: an adapter that declines a specifier (returns null) must not hide the module export; gen.mjs passes the evidence-card
+// adapter for every treatment, so catalog factories (createCatalogAdoptedRenderer) must still load.
+{
+  const {loadTreatmentRenderer: loadRenderer} = await import("./lib/treatment_registry.mjs");
+  const catalogRow = registry.treatments.find(row => String(row.renderer?.module || "").endsWith("#createCatalogAdoptedRenderer"));
+  assert.ok(catalogRow, "a catalog-adopted treatment is registered");
+  const declined = await loadRenderer(ROOT, catalogRow, {adaptLegacy: () => null});
+  assert.equal(typeof declined.renderer.render, "function", "a declined adapter falls through to the module export");
+}
+
 console.log(`test_treatment_registry: PASS (${registry.treatments.length} treatments; generic=${generic.ids.length}, space=${space.ids.length}, landmark=${landmark.ids.length}; three distinct looks)`);
