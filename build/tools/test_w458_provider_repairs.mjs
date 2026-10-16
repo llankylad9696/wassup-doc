@@ -4,9 +4,9 @@ import path from "node:path";
 import {ProviderAdapterError, searchDpla, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
 
 await assert.rejects(
-  () => searchNoaaPhoto("ocean", {limit: 1}),
-  error => error instanceof ProviderAdapterError && error.code === "catalog-unverified",
-  "NOAA must remain fail-closed while its machine-readable catalog is unverified",
+  () => searchNoaaPhoto("ocean", {limit: 1, requestHtml: async () => "<html><title>Maintenance</title></html>"}),
+  error => error instanceof ProviderAdapterError && error.code === "provider-shape-error",
+  "NOAA must fail closed on any page that is not the Photo Library search (W618 HTML adapter; no network in this test)",
 );
 
 const stateDir = path.join(process.cwd(), ".tmp-w458-loc-state");

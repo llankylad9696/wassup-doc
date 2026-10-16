@@ -1034,7 +1034,7 @@ test("capped providers keep scheduler events bounded with thousands of dirty-sli
   assert.equal(searchCalls, sliceCount * 4, "both capped providers complete the image and fallback-video request for every entity");
   assert.ok(events.length > sliceCount, "the capped run traverses the full scheduler event stream");
   assert.ok(events.length < searchCalls * 2 + sliceCount * 2, "provider-cap saturation does not enqueue idle pump spins while global slots remain");
-  assert.ok(events.every(event => event.totalSlices === sliceCount * 2), "each entity has an image and video review slice");
+  assert.ok(events.every(event => event.totalSlices === sliceCount * 2 * 2), "each entity has an image and video review slice per planner tier (W617 archive-first: pexels is tier 3 for named places, wikimedia earlier)");
   assert.ok(events.every(event => event.visitedSlices <= 4), "a pump visits only its dirty slices, never all slices");
   const schedulerCpuMicros = events.reduce((sum, event) => sum + event.cpuMicros, 0);
   const maxEventCpuMicros = Math.max(...events.map(event => event.cpuMicros));

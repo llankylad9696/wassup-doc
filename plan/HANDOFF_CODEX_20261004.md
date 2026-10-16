@@ -4367,3 +4367,13 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Ship: `bash plan/tools/ship_release.sh titanic-works EP001` in background, log plan/orders/W449/ship_w618_runner.out. Carries
   W615(+readiness) W616 W617 W618 W619 W620. After it: clearStagePauseRequest for request 7bdbc89e-b9fe-4aed-aa16-892756c922af,
   EP001 reopens P03 (claim levels) -> P04 archive-first; measure coverage + false accepts. Quota 5h 69%, weekly 50%.
+
+## UPDATE 355 (2026-10-16 12:45 SAST) - ship (W618 batch) preship FAILED 2 tests, fixed; re-ship STARTING; W622 order written
+- Preship 12:09-12:31 (1345 s pool, critical path 668 s, utilisation 48%): 356 passed, 2 failed, 165 reused. Fixed:
+  test_w458_provider_repairs (asserted the removed NOAA always-refuse stub and hit the live network; now injects a non-library page and
+  asserts provider-shape-error, hermetic); test_pool_slice_stream (W617 tiers pexels at 3 for named places -> one slice per planner tier;
+  expectation updated, scheduler bound assertions unchanged).
+- Re-run cause analysis (.tmp/rerun_cause.cjs): 0 re-runs with unchanged inputs (cache sound); 74 candidate-scope = 41.8 test-min (W604);
+  287 traced re-ran, archival_sources.mjs in all 287 closures (sole cause for 114). -> plan/orders/W622 (closure hygiene + fan-out budget,
+  warm cache before the ship, per-test budget, pool utilisation). W604 then W622 in the next train; director builds if Sol is down.
+- Re-ship log plan/orders/W449/ship_w618b_runner.out. After it: clearStagePauseRequest 7bdbc89e-b9fe-4aed-aa16-892756c922af; EP001 resumes.
