@@ -4580,3 +4580,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Usage at start: 5-hour 1%, weekly 64%.
 - Next: unchanged from UPDATE 365 (collect W625/W627 -> full treatment qualification -> W626 -> rehearsal -> ONE ship), but the
   three orders must be re-run first.
+
+## UPDATE 367 (2026-10-16 18:05 SAST) - W625/W626/W627 re-dispatched on Codex lanes (Sol), no Claude subagents
+- User: "Re-dispatch W625/W626/W627 on Codex lanes via lane.sh; if Codex/Sol is down, build them inline here, one at a time."
+- 7c4e1c9 added Kind: complex / START FROM d5990ca / HISTORY / Acceptance headers. RUNNING: `bash .tmp/lane_retry.sh W62x`
+  (gpt-6.1-sol, capacity retries 12 x 10 min) for W625, W627, W626; all three started on Codex C (B exhausted until 18:43).
+  Logs plan/orders/W62x/lane.log; reports plan/orders/W62x/report.md in each lane worktree (.worktrees/W62x).
+- If a lane ends without a report and not on capacity, or Sol stays at capacity after 12 tries: director builds that order inline,
+  one at a time (no subagents). Collect each with 3-way apply + its Acceptance + `bash plan/tools/collect_lane.sh W62x`.
+- Then UPDATE 365 next steps unchanged.
