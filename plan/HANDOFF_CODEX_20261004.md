@@ -4526,3 +4526,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - W624: no surviving trigger from the old session; this session armed `wait 16:08 -> bash .tmp/lane_retry.sh W624` (background).
   Check plan/orders/W624/lane.log for a ".codex-c" account line.
 - Next: F17 treatment qualification, then collect W624 -> F18 -> warm preship -> ONE ship -> EP001.
+
+## UPDATE 363 (2026-10-16 16:40 SAST) - F17 evidence-card fixed + full qualification RUNNING; W624 running on Codex C
+- F17 (6338d5b): evidence-card was broken in PRODUCTION (gen.mjs put the look into the hashed spec -> every render threw
+  "specSha256 does not match"); fixed with one shared adapter in evidence_card.mjs; source line = source-card brand component at
+  32 px; fixture case added. Narrow renders: evidence-card + callout pixels + S27 PASS.
+- Flaw map F17 row: PROPOSED DEFER (awaiting user) us-map/us-map-flow (no producer), map-choropleth (no P binding, admin-0 only,
+  ramp/glyph/determinism defects), cut-the-curve, scroll-camera-story. Evidence: .tmp/f17/ (old summaries + contact sheets).
+- RUNNING: full qualification `.tmp/f17/qual_full.sh` (log .tmp/f17/qual_full.out; treatment+catalog GPU renders in parallel ->
+  publish -> verdict diff, NO commit). Gate: callout + evidence-card PASS, no PASS lost. Then commit build/qualification +
+  treatment_registry.json and run `node plan/tools/refresh_profile_binding.mjs` (profile registrySnapshotHash changes on publish;
+  see UPDATE 253) in the CHANNEL after adoption if P00 reports the projection stale.
+- W624 running (lane.log shows .codex-c, started 16:08 via this session's background trigger). Collect per UPDATE 361.
+- Still needs the user: promote web-discovery contract to QUALIFIED (classifier refused a director self-promotion).
