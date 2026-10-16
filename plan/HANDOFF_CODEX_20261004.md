@@ -4664,3 +4664,18 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - W625 applied 3-way into main, RIGHTS.md CRLF->LF, 12/12 affected tests + architecture regressions PASS; collect_lane.sh W625 done.
 - Retiring Q-W617-* scratch worktrees (retire_worktrees.sh, background). Disk C: 27 GB free (95%).
 - Still running: W626 + W629 (Sonnet, CLAIMED), W627 (Codex B). User: keep both Sonnet agents; stop at 98% and hand off.
+
+## UPDATE 375 (2026-10-16 21:00 SAST) - HANDOFF: 5h 92% / weekly 76%; director stopped; SAFE TO SWITCH ACCOUNT
+- Committed: everything verified (last c7ceb6d). Nothing uncommitted of the director's except plan/orders/W614/dispatch.out (pre-existing).
+- Possibly still running when you read this (check each; none must be started twice):
+  1. W626 Sonnet subagent -> .worktrees/W626 (CLAIMED). Done when .worktrees/W626/plan/orders/W626/report.md exists. If no report and
+     no process, it died at the limit: its partial diff stays; finish it (new Sonnet agent or Codex lane after removing CLAIMED).
+  2. W629 Sonnet subagent -> .worktrees/W629 (CLAIMED), same rule. W629 needs plan/orders/W629/labels_seed.json from the director.
+  3. W627 Codex lane on B via .tmp/lane_queue.sh (log plan/orders/W627/lane.log, report plan/orders/W627/report.md).
+  4. Q-W617-* worktree retirement (retire_worktrees.sh); verify `git worktree list` no longer lists them.
+- Exact next steps: collect W627 -> W626 -> W629 (3-way apply, each order's Acceptance, commit, collect_lane.sh, remove CLAIMED);
+  wire runTreatmentQaGate into render_catalog_adopted_fixture.mjs + render_treatment_fixture.mjs; label the calibration seed set; run the
+  full treatment qualification (gate: all F17 treatments + callout + evidence-card PASS, no PASS lost; judge flips by frames); W625
+  follow-up (real dated public-domain before/after pair); contained rehearsal P03->P13 with one real GPU chapter; warm preship; ONE ship;
+  clear pause 326f557a; EP001 P04->P13.
+- Quota rule for the next account: max two Sonnet subagents; each build agent ~120-225k tokens; director image reads are expensive.
