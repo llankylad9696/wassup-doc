@@ -5,11 +5,11 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 45,
+  "generation": 46,
   "predecessor": {
-    "generation": 44,
-    "digest": "bf65c84f845f31cf0729e9940698cd79186a71e963c43437391a6855f658c9e3",
-    "adoptionDigest": "d3b92bf94946ae4423a9ab2804d5ced5b1a964f3ccdc87e5004e6853577321ae"
+    "generation": 45,
+    "digest": "cea878a0028ca10de449b6a469a06ad29292ab0f124551472189138a274aab9c",
+    "adoptionDigest": "d53c00ec4048d8fd8b7e65b8fea4002940bcd5682a0daac889d95cfc87067035"
   },
   "inventoryHash": "7449076df147230cf3826d9c9dbe011c307974c917a1f2e6f49304e93907a49a",
   "sourceHashes": {
@@ -19,8 +19,8 @@
     "receipts": "550103fff24b9d3c397ed1e92785dc454165888192d9449c4e93b53cbfb5f2c8"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "de188d2d7e4bce22d5011d09a775736bebdf81c999d4dda7979904c272740325",
-  "issuedAt": "2026-10-15T19:43:17.753Z",
+  "validatorEngineTreeHash": "8dd158e4ffbe5910417a4eba49c7280f4ba845f2571d1a03835d204c06a33d08",
+  "issuedAt": "2026-10-16T00:00:59.210Z",
   "rows": [
     {
       "providerId": "agent-space",
