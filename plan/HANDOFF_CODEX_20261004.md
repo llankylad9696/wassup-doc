@@ -4697,3 +4697,21 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Codex B exhausted until 2026-10-22 11:48.
 - Next: W629 live checks + labels -> collect W629; W627 when its lane reports; wire runTreatmentQaGate into both fixtures; full
   treatment qualification; contained rehearsal; ONE ship; EP001.
+
+## UPDATE 377 (2026-10-16 ~22:00 SAST) - W629 + W627 COLLECTED; all four 16-10 orders integrated; Gemini CLI installed (awaiting sign-in)
+- W629 3c24d9b + 6d1e4ba: director ran Acceptance 2-4 live (check gate on good + known-bad compositions: bad FAILs motion_frozen +
+  probe_duplicate_disclosure with selector/time/snapshot, 92 s; 3/3 pinned gemini-3.5-flash-lite votes 15 s + cache hit 14 ms;
+  test:affected 14/14) and labelled the 46-sheet calibration set (9 FAIL / 37 PASS; labels follow each item's QA-profile checks,
+  deterministic-owned defects in notes; us-map/us-map-flow moved to W625's catalog-us-map-v1 profile).
+- W627 b5856b4 + 0bdfabf (Sol lane on Codex C; its S27 was credential-required only because lane worktrees have no .env).
+- 8b7d8f4 lane.sh now refuses COLLECTED orders (exit 70): the queued Sol retry re-ran W626 after collection (wasted run, overwrote
+  the report; restored). Rule lane-order-claimed extended + test.
+- Gemini CLI 0.63.0 installed globally (user: route work to their Gemini Pro account, model on high, strict instructions; qualify
+  first). Antigravity has no headless CLI on this machine (IDE + language_server only), so Gemini CLI is the route. NOT signed in:
+  user runs `cd ~ && gemini` -> Sign in with Google. Draft repo-owned settings (oauth-personal enforced, web tools off, alias
+  lane-high = gemini-3.1-pro-preview thinking HIGH) parked in the session scratchpad; next: lane.sh `gemini:<alias>` route via
+  GEMINI_CLI_SYSTEM_SETTINGS_PATH with API keys stripped, then qualify_free_lane.sh replay of W617 before any real order.
+- Next (unchanged order): wire runTreatmentQaGate + full-res frame output into render_catalog_adopted_fixture.mjs and
+  render_treatment_fixture.mjs; calibrate the S27 reviewer on full frames (calibrate_treatment_reviewer.mjs --frames-dir); full
+  treatment qualification; W625 follow-up (real dated before/after pair); contained rehearsal; ONE ship; EP001.
+- Usage: 5h 20%, weekly 46%. Codex B exhausted until 10-22 11:48; Codex C used by W627/W626 lane tonight.
