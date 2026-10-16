@@ -4275,3 +4275,15 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   live contract check LIVE_VALUE in 114 s (plan/orders/W614/live_contract_check.json). W614 COLLECTED.
 - Escalation answers fail their schema (ESCALATION_RESPONSE_INVALID, fail closed) -> W616 order (not dispatched yet).
 - Lanes: W615 dispatched (Sol); W604 resumes 08:25 (.tmp/resume_w604_0825.sh); W616 queued.
+
+## UPDATE 346 (2026-10-16 08:35 SAST) - P03 unblocked and running; W604 + W615 lanes running
+- P03 waited 875 s on 5 Claude bridge requests (director watch was pointed at the ship, not the bridge) -> pause QUOTA_EXHAUSTED
+  with nextEligibleAt 06:27Z. Answers written (bridge-author). DEFECT: readiness eligibility.retry (lib/p_readiness.mjs) held it
+  RETRY_CLASSIFICATION_HELD after nextEligibleAt elapsed (parkUnchanged releases on elapsed time; readiness does not). Released
+  operationally: row re-recorded transient-pause-elapsed via recordStageClassification. P03 RUNNING 08:30.
+- FOLLOW-UPS for the next batch ship (director does them after W615 integrates; W615 owns that line):
+  1. p_readiness eligibility.retry: an elapsed nextEligibleAt is RETRY_ELIGIBLE (match parkUnchanged), plus test.
+  2. REUSE_AUDIT OVERBROAD_IDENTITY: llm_routing.json#task/creative-final-qa-verdict (non-P route mapped P00) binds P02/P03.
+- Lanes: W615 re-dispatched 08:27 on Codex B (first try found no free Sol account); W604 resumed 08:25 on Codex B. Codex C exhausted
+  until 11:05. W616 queued (dispatch when a Sol account is free).
+- Director watch loop re-armed (exits on BRIDGE/ALERT/DONE).
