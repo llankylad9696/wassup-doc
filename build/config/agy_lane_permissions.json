@@ -1,37 +1,20 @@
 {
-  "security": {
-    "auth": {
-      "selectedType": "oauth-personal",
-      "enforcedType": "oauth-personal"
-    }
-  },
-  "privacy": {
-    "usageStatisticsEnabled": false
-  },
-  "telemetry": {
-    "enabled": false
-  },
-  "general": {
-    "checkpointing": {
-      "enabled": false
-    }
-  },
-  "tools": {
-    "exclude": ["google_web_search", "web_fetch", "save_memory"]
-  },
-  "modelConfigs": {
-    "customAliases": {
-      "lane-high": {
-        "extends": "chat-base-3",
-        "modelConfig": {
-          "model": "gemini-3.1-pro-preview",
-          "generateContentConfig": {
-            "thinkingConfig": {
-              "thinkingLevel": "HIGH"
-            }
-          }
-        }
-      }
-    }
+  "schemaVersion": 1,
+  "model": "gemini-3.8-flash-high",
+  "effort": "high",
+  "printTimeout": "60m",
+  "permissions": {
+    "allow": [
+      "command(regex:node( .*)?)",
+      "command(regex:npm(\\.cmd)? run test:affected( .*)?)",
+      "command(regex:git (status|diff|ls-files|log|show|grep)( .*)?)",
+      "command(regex:(rg|grep|ls|cat|head|tail|wc|find|dir|type|Get-Content|Select-String|Get-ChildItem)( .*)?)"
+    ],
+    "deny": [
+      "command(regex:git (commit|push|pull|fetch|reset|checkout|switch|stash|clean|rebase|merge|rm|mv|tag|branch|worktree|remote|config).*)",
+      "command(regex:.*(curl|wget|Invoke-WebRequest|Invoke-RestMethod|irm |iwr |Start-BitsTransfer).*)",
+      "command(regex:(npm|npm\\.cmd|npx|pnpm|yarn|pip|pip3|winget|choco) (install|i|add|exec|dlx).*)",
+      "command(regex:.*(Remove-Item|rm -rf|rmdir|del /s|format |shutdown).*)"
+    ]
   }
 }

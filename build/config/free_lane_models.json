@@ -15,10 +15,10 @@
       "route": "OrcaRouter free tier (ORCAROUTER_API_KEY)"
     },
     {
-      "id": "gemini:lane-high",
+      "id": "agy:gemini-3.8-flash-high",
       "status": "not-qualified",
       "kinds": [],
-      "route": "Gemini CLI 0.63.0 headless, user's Google (Gemini Pro) sign-in only, alias lane-high = gemini-3.1-pro-preview thinking HIGH (build/config/gemini_cli_settings.json)"
+      "route": "Antigravity CLI (agy 1.4.0) headless on the user's Google AI Pro sign-in; gemini-3.8-flash-high, --effort high; command policy build/config/agy_lane_permissions.json"
     }
   ],
   "qualifications": [

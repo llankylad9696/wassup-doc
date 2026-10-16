@@ -1136,7 +1136,7 @@ export const GATE_FILES_AUTO = [
   // Free lane models (orca:/omniroute:) and their qualification records (user 2026-10-16).
   "build/config/free_lane_models.json",
   // Gemini CLI lane route settings (user 2026-10-16: Gemini Pro account via CLI, model on high, strict instructions).
-  "build/config/gemini_cli_settings.json",
+  "build/config/agy_lane_permissions.json",
   "build/tools/test_lane_free_route.mjs",
   // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
   // deterministic policy and direct proofs together so their schema and checks cannot drift apart.

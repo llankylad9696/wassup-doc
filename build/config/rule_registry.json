@@ -361,7 +361,7 @@
       "tier": "AUTO"
     },
     {
-      "file": "build/config/gemini_cli_settings.json",
+      "file": "build/config/agy_lane_permissions.json",
       "tier": "AUTO"
     },
     {
@@ -5946,7 +5946,7 @@
     },
     {
       "id": "free-lane-models-qualified",
-      "statement": "plan/tools/lane.sh runs a free or account-CLI model (orca:<id> OrcaRouter direct, omniroute:<id> local OmniRoute, gemini:<alias> Gemini CLI on the user's Google sign-in) only for facts|mechanical|implementation and only when build/config/free_lane_models.json lists it qualified for that kind; a qualification is a replay of a collected order (plan/tools/qualify_free_lane.sh) passing its own and the hidden reference tests. OmniRoute candidates exclude providers we call directly from .env (user 2026-10-16).",
+      "statement": "plan/tools/lane.sh runs a free or account-CLI model (orca:<id> OrcaRouter direct, omniroute:<id> local OmniRoute, agy:<model> Antigravity CLI on the user's Google sign-in) only for facts|mechanical|implementation and only when build/config/free_lane_models.json lists it qualified for that kind; a qualification is a replay of a collected order (plan/tools/qualify_free_lane.sh) passing its own and the hidden reference tests. OmniRoute candidates exclude providers we call directly from .env (user 2026-10-16).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Free lane models",
       "enforcement": [
         {
@@ -5983,9 +5983,9 @@
       "status": "enforced"
     },
     {
-      "id": "config-governance-gemini-cli-settings",
-      "statement": "build/config/gemini_cli_settings.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
-      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/gemini_cli_settings.json: \"selectedType\": \"oauth-personal\",",
+      "id": "config-governance-agy-lane-permissions",
+      "statement": "build/config/agy_lane_permissions.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/agy_lane_permissions.json: \"model\": \"gemini-3.8-flash-high\",",
       "enforcement": [
         {
           "kind": "gate",

@@ -36,7 +36,8 @@ case "$order" in *plan/orders/*/*) order_id="$(basename "$(dirname "$order")")" 
 # An order the director (or a director subagent) is building directly is CLAIMED: no lane may start it, so two builders never
 # edit one worktree (user 2026-10-16: build with Sonnet/Haiku while Codex lanes wait). Remove plan/orders/<ID>/CLAIMED to release.
 # A COLLECTED order is integrated: re-running it wastes a lane (2026-10-16: a queued Sol retry re-ran W626 minutes after collection).
-if [ -n "$order_id" ] && [ -f "$(dirname "$order")/COLLECTED" ]; then
+# A qualification replay (LANE_FREE_QUALIFY=1, its own scratch worktree) deliberately re-runs a collected order.
+if [ -n "$order_id" ] && [ -f "$(dirname "$order")/COLLECTED" ] && [ "${LANE_FREE_QUALIFY:-0}" != 1 ]; then
   echo "lane refused: $order_id is already COLLECTED (integrated); write a new order for follow-up work" >&2; exit 70
 fi
 if [ -n "$order_id" ] && [ -f "$(dirname "$order")/CLAIMED" ]; then
@@ -103,7 +104,7 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
       case "$model" in gpt-6-astra) ;;
         # Free route (user 2026-10-16: "Free models only ... qualify the best free OmniRoute model"): an implementation order
         # whose design the director already froze in the order runs on a qualified free model (checked below).
-        orca:*|omniroute:*|gemini:*) ;;
+        orca:*|omniroute:*|agy:*) ;;
         *luna*)
           design="$(grep -m1 -iE '^Design:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Dd]esign:[[:space:]]*//; s/[[:space:]]+$//')"
           case "$design" in *.astra.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.astra.md' (an Astra decision spec)" >&2; exit 66 ;; esac
@@ -118,7 +119,7 @@ fi
 # Free models (rule free-lane-models-qualified; orca:<id> = OrcaRouter direct, omniroute:<id> = local OmniRoute) take Luna-class kinds only, once
 # build/config/free_lane_models.json lists them qualified for that kind (a replay of a collected order passed its own and the
 # hidden reference tests). LANE_FREE_QUALIFY=1 marks a qualification replay (scratch worktree from LANE_WORKTREE). Fail closed.
-case "$model" in orca:*|omniroute:*|gemini:*)
+case "$model" in orca:*|omniroute:*|agy:*)
   case "${kind:-}" in facts|mechanical|implementation) ;; *) echo "lane refused: free model $model takes facts|mechanical|implementation only (Kind '${kind:-}')" >&2; exit 66 ;; esac
   if [ "${LANE_FREE_QUALIFY:-0}" = 1 ]; then
     [ -n "${LANE_WORKTREE:-}" ] || { echo "lane refused: a qualification replay needs LANE_WORKTREE (scratch worktree at the order's start commit)" >&2; exit 66; }
@@ -351,38 +352,42 @@ run_free_route() {
   [ -n "$lease_pid" ] && kill "$lease_pid" 2>/dev/null
   return $rc
 }
-# Gemini CLI route (user 2026-10-16: "use my gemini pro account through cli ... setting the model you use to high giving it strict
-# instructions so it can't deviate from the task at hand ... check if it can before incorporating it"). Headless `gemini -p` in the
-# order worktree, signed in with the user's Google account only: build/config/gemini_cli_settings.json (system settings) enforces
-# oauth-personal, turns web tools off and defines the thinking-HIGH alias; API keys are stripped so the repo .env cannot switch the
-# account. Same Kind + qualification gate as the free routes above.
-run_gemini_route() {
-  local alias="${model#*:}" gcli out rc
-  gcli="$(command -v gemini || true)"
-  [ -n "$gcli" ] || { echo "[lane] gemini CLI is not installed (npm install -g @google/gemini-cli@0.63.0)" >> "$log"; return 1; }
-  [ -f "$HOME/.gemini/oauth_creds.json" ] || { echo "[lane] gemini CLI is not signed in: run 'cd ~ && gemini' and choose Sign in with Google" >> "$log"; return 1; }
-  out="$(mktemp "${TMPDIR:-/tmp}/lane-gemini.XXXXXX.json")"
-  echo "[lane] gemini-cli route alias=$alias" >> "$log"
+# Antigravity CLI route (user 2026-10-16: "use my gemini pro account through cli ... setting the model you use to high giving it strict
+# instructions so it can't deviate from the task at hand ... check if it can before incorporating it"; Gemini CLI sign-in for Google
+# AI Pro was retired 2026-06-18, so the CLI is `agy`). Headless `agy -p` in the order worktree on the user's Google sign-in (cached
+# by an interactive `agy` login). build/config/agy_lane_permissions.json is the single source of the model, effort and the command
+# allow/deny policy; it is written into ~/.gemini/antigravity-cli/settings.json before every run (agy reads permissions only from
+# there) and the run fails closed if that write does not hold. Same Kind + qualification gate as the free routes above.
+run_agy_route() {
+  local id="${model#*:}" agy policy prompt out rc
+  agy="$(command -v agy || true)"; [ -n "$agy" ] || agy="${LOCALAPPDATA:-$HOME/AppData/Local}/agy/bin/agy.exe"
+  [ -x "$agy" ] || command -v "$agy" >/dev/null 2>&1 || { echo "[lane] agy is not installed (PowerShell: irm https://antigravity.google/cli/install.ps1 | iex)" >> "$log"; return 1; }
+  policy="$root/build/config/agy_lane_permissions.json"
+  node -e 'const fs=require("fs"),path=require("path"),os=require("os");const pol=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const f=path.join(os.homedir(),".gemini","antigravity-cli","settings.json");const s=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};s.permissions=pol.permissions;fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n");const back=JSON.parse(fs.readFileSync(f,"utf8"));if(JSON.stringify(back.permissions)!==JSON.stringify(pol.permissions))process.exit(3);if(process.argv[2]!==pol.model)process.exit(4)' "$policy" "$id" \
+    || { echo "[lane] agy permission policy not applied, or model $id is not the policy model (build/config/agy_lane_permissions.json)" >> "$log"; return 1; }
+  prompt="$wt/plan/orders/${order_id:-custom}/LANE_PROMPT.md"; mkdir -p "$(dirname "$prompt")"
   {
-    printf 'STRICT WORKER RULES (Gemini CLI lane). You implement the frozen order below and nothing else:\n'
+    printf 'STRICT WORKER RULES (Antigravity lane). You implement the frozen order below and nothing else:\n'
     printf -- '- Work only inside %s. Change only the files the order names (Files:/ownership); never touch any other path.\n' "$wt"
     printf -- '- Make no design decisions; if the order is ambiguous or a needed change is outside its files, stop and say so in the report.\n'
-    printf -- '- No network, no package installs, no git commit/push/stash/checkout/reset, no deleting files you did not create.\n'
+    printf -- '- No network, no package installs, no git writes (commit/push/stash/checkout/reset), no deleting files you did not create.\n'
     printf -- '- Run every Acceptance command and paste the real results. Never claim a test passed without running it.\n'
     printf -- '- Your final answer is the report: what changed per file, every Acceptance result, what is left.\n\n'
     cat "$dispatch"
-  } > "$out.prompt"
-  ( cd "$wt" && env -u GEMINI_API_KEY -u GOOGLE_API_KEY -u GOOGLE_GENAI_USE_VERTEXAI -u GOOGLE_CLOUD_PROJECT \
-      GEMINI_CLI_SYSTEM_SETTINGS_PATH="$root/build/config/gemini_cli_settings.json" \
-      timeout "${LANE_GEMINI_TIMEOUT_SEC:-3600}" "$gcli" -m "$alias" --approval-mode yolo -o json \
-      -p "Follow the order on stdin exactly under its STRICT WORKER RULES." < "$out.prompt" ) > "$out" 2>> "$log"
+  } > "$prompt"
+  out="$(mktemp "${TMPDIR:-/tmp}/lane-agy.XXXXXX.json")"
+  echo "[lane] agy route model=$id effort=$(node -p 'require(process.argv[1]).effort' "$policy")" >> "$log"
+  ( cd "$wt" && env -u GEMINI_API_KEY -u GOOGLE_API_KEY "$agy" \
+      -p "Read the file plan/orders/${order_id:-custom}/LANE_PROMPT.md in this workspace and carry out that order exactly under its STRICT WORKER RULES. Your final answer is the report." \
+      --model "$id" --effort "$(node -p 'require(process.argv[1]).effort' "$policy")" --output-format json \
+      --print-timeout "$(node -p 'require(process.argv[1]).printTimeout' "$policy")" ) > "$out" 2>> "$log"
   rc=$?
-  node -e 'const fs=require("fs");const [o,r]=process.argv.slice(1);let j={};try{j=JSON.parse(fs.readFileSync(o,"utf8"))}catch{};fs.writeFileSync(r,String(j.response||"(gemini returned no response)")+"\n");const m=j.stats?.models||{};console.log("[lane] gemini models "+JSON.stringify(Object.fromEntries(Object.entries(m).map(([k,v])=>[k,v.tokens||v]))))' "$out" "$report" >> "$log" 2>&1
-  rm -f "$out" "$out.prompt"
+  node -e 'const fs=require("fs");const [o,r]=process.argv.slice(1);let j={};try{j=JSON.parse(fs.readFileSync(o,"utf8"))}catch{};fs.writeFileSync(r,String(j.response||"(agy returned no response; status "+(j.status||"none")+")")+"\n");console.log("[lane] agy status="+(j.status||"none")+" usage="+JSON.stringify(j.usage||{}));process.exit(j.status==="SUCCESS"&&j.response?0:5)' "$out" "$report" >> "$log" 2>&1 || { [ "$rc" -eq 0 ] && rc=5; }
+  rm -f "$out" "$prompt"
   return $rc
 }
-case "$model" in gemini:*)
-  route=gemini-cli; run_gemini_route; status=$?
+case "$model" in agy:*)
+  route=agy; run_agy_route; status=$?
   echo "[lane] route=$route model=$model exit=$status" >> "$log"
   exit $status ;;
 esac
