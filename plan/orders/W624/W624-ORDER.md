@@ -49,3 +49,8 @@ focused test and a rule_registry row when it is a rule; gate_file_tiers + affect
 affected_tests.json). No live channel writes, no ship, no .env edits.
 Acceptance: node --check every changed file; every changed/new test alone; test_rule_registry; test_architecture_regressions; the
 rehearsal reaching P13 PASS (or a documented blocker with evidence). Do NOT run the full test:affected.
+
+RESUME (director 2026-10-16 15:10): the first run stopped at the Codex B usage limit with a partial diff in this worktree
+(inventory_summary, p_gap_recovery, P06/P07 gates, p06/p07/p08 producers, fallback_ladder, schemas, tests, rehearsal tool). Read
+`git diff` and `git status` first (use `git -c safe.directory=<this worktree>` if git reports dubious ownership), keep what is
+correct, finish items 0a-0d, then the rehearsal items 1-5. Do not restart. Keep CRLF in rule_registry.json and the schemas.
