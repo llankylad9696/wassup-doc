@@ -4432,3 +4432,85 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Warm cache: preship selection for HEAD running in background (.tmp/warm_preship_1.log) so the one ship reuses it.
 - F12: during the EP001 run keep lanes off Codex (production Luna uses Codex A/B/C).
 - Next: collect W624 -> warm preship again -> ONE ship -> clear pause -> EP001 P05-P13 straight through.
+
+## UPDATE 361 (2026-10-16 15:52 SAST) - FULL HANDOFF (Claude 5h at 94%). ONE-SHOT mode. Read this whole entry before acting.
+
+### Mandate (user, verbatim in DECISIONS "One-shot fix", 2026-10-16)
+No incremental ships. Identify ALL flaws, fix all, then ONE batched ship, then run EP001 P05->P13 straight through and deliver
+EP001 today. Every decision: "what would a top professional do". Wrong media must never reach the video. Flaw map (single source of
+truth for scope/status): plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md (F1-F18). DECISIONS rows added today (bottom of DECISIONS.md):
+Fair-use YouTube alongside archives + caps 10 s / 30 s / 10% (user option 1); P10-P12 reviews flash-lite first; One-shot fix; Web
+discovery provider (free core + Parallel primary + Tavily second pool).
+
+### Live EP001 state (channel ../channels/titanic-works)
+- Adopted engine release 27602c0 (shipped 13:34). Run run-v1-ff3d1146...; current receipts: P00 P01 P02 P03 (P03 done 14:16 after
+  45 visual-plan bridge requests were answered). P04 is PARKED (deferred-p-stage) and a director PAUSE is in place:
+  build/runtime/autopilot_pause_request.json requestId 326f557a-c81a-4c16-a353-1c041dc839f5 (copy at .tmp/pause_hold_p06.json).
+  Nothing is running in EP001. Do NOT unpause before the one-shot ship: the YouTube tier change alters P04 demand and the P05 pair
+  identity capability hash, so P04/P05 must run on the NEW engine.
+- After the ship: clear the pause with clearStagePauseRequest(channelRoot, "326f557a-c81a-4c16-a353-1c041dc839f5") from
+  build/tools/lib/autopilot_drain.mjs (.tmp/unpause_ep001.mjs holds the OLD id - edit it). The engine change should release the P04
+  park (W615 engineChanged). If P04 is still held (readiness eligibility.retry FAIL), release it with
+  openStageRetryStore({root:channel}).recordStageClassification({identity:{episodeId:"EP001",stageId:"P04",inputIdentityHash:<value in
+  build/runtime/pipeline/stage_retries.d/stages/**.json>},classification:"transient-pause-elapsed",attempt:p.attempt+1,lastAttemptAt:now,
+  nextEligibleAt:p.nextEligibleAt,routeHealthHash:p.routeHealthHash}) where p=readStageAttempt(identity). F3 (1448566) prevents new
+  pause->crash holds once shipped.
+- Bridge: P05 Claude judge and P07-P09 editorial requests land in build/runtime/claude_bridge/requests. Keep .tmp/director_loop.sh
+  running in the background; when it exits with "NEW: <ids>", run `node plan/tools/claude_bridge.mjs pending` and dispatch
+  bridge-author agents (3-6 prompt files each; model opus for claude-opus requests, haiku for haiku requests; add the ids to
+  .tmp/bridge_inflight.txt). Answers auto-submit while the loop runs; otherwise `node plan/tools/claude_bridge.mjs submit-answers`.
+  NEVER mark bridge requests stale by age: ids are content hashes and a re-run re-files the same id (P03 stalled 30 min today).
+- F12: during the EP001 run keep Codex lanes OFF (production Luna for P05/P06 relevance and P07-P12 reviews uses Codex A/B/C).
+
+### Lanes / background jobs
+- W624 (Sol). DESIGN in plan/orders/W624/W624-ORDER.md items 0a-0d (required gaps flow to the P08 ladder: storyboard first, the run
+  stops only when a slot's ladder is exhausted), then P06-P13 contained rehearsal + one real GPU chapter render. Partial diff (18
+  files: P06-P08 producers/gates, inventory_summary, p_gap_recovery, fallback_ladder, schemas, tests, plan/tools/
+  rehearse_ep001_downstream.mjs) sits in .worktrees/W624 (git needs `-c safe.directory=<path>`: the worktree is owned by the Codex
+  sandbox user). Codex B exhausted until 18:43, Codex C until 16:07. A background trigger in the Claude session that wrote this
+  (waits until 16:08 then `bash .tmp/lane_retry.sh W624`) may not survive an account switch: CHECK plan/orders/W624/lane.log for a
+  "[lane] Codex account: C:/Users/munya/.codex-c" line after 16:08; if absent, run `bash .tmp/lane_retry.sh W624` in the background.
+  The RESUME note is in the order. Collect: apply its diff to main (3-way), keep CRLF in rule_registry.json/schemas/
+  affected_tests.json, run its tests, commit, `bash plan/tools/collect_lane.sh W624`. If Sol stays unavailable, the director builds
+  the remaining items directly (DECISIONS: build directly when Sol is down).
+- W622 (ship speed: closure fan-out, warm cache, stress rounds in parallel with preship) and W621 (hero scene reuse) are DEFERRED
+  until after EP001 (flaw map rows). A warm-cache preship selection for HEAD ran at 15:00 (.tmp/warm_preship_1.log, 29 min, a
+  one-time harness re-run after W604); re-run it after W624 lands so the ship reuses everything.
+
+### Committed today, not yet shipped (all go in the ONE ship)
+d6fb569 W623 P06 fixes; 9eaa06d W604 test reuse; dea2a1b LOC Labs matcher; 330d9c5 fair-use caps + YouTube tier 2 + flash-lite
+P10-P12 reviews; 1448566 F3 STAGE_PAUSED result code; 757b40d F16 web-discovery WIP (INELIGIBLE). Plus W624 when collected.
+
+### F16 web discovery - exact remaining steps (director-built)
+Files: build/tools/lib/providers/web_discovery.mjs, build/tools/test_web_discovery.mjs (PASS), build/config/web_discovery_domains.json.
+Registered: provider_registry (enabled, required:false), provider_clients client map, provider_capabilities tier 2
+(historical/named-landmark), provider_contracts (routeState INELIGIBLE), provider_docs_audit (needs-live-probe, 7 fetched doc
+hashes), source_query_contract, gate_file_tiers; lib/provider_contracts.mjs probe bounds for web-discovery (8 requests, 1 MiB).
+Live smoke (.tmp/wd_smoke.mjs, "Hoover Dam construction 1930s photograph"): 8 real candidates (NPS high scalers, workers on the
+Colorado River, Reclamation photos), public domain via the agency site policy, credit = the agency.
+1. Live qualification: `node build/tools/provider_probe.mjs --live --provider web-discovery` reaches the end (Wikipedia -> nps.gov page
+   -> image HEAD) but FAILS PROVIDER_SHAPE_ERROR "provider response did not match the declared shape", thrown in
+   build/tools/lib/provider_qualification_evidence.mjs collectQualificationEvidence (~line 63). Trace with .tmp/wd_probe2.mjs, fix the
+   contract.response paths (cloned from commons-agency) or the candidate fields, re-run until PASS, then set contract routeState
+   QUALIFIED with ineligibleReasons [] and run build/tools/qualify_provider_protected_context.mjs like NARA if release adoption needs
+   it (W618 report). Add rate-limit/query-profile rows only if a test demands them.
+2. Parallel keys: PARALLEL_API_KEY, PARALLEL_API_KEY2, PARALLEL_API_KEY3 (user added). Make keywordPages pool them like tavilyKeys
+   (TAVILY_KEY, TAVILY_KEY2..4) and add a unit test. Parallel response = {results:[{url,title,publish_date,excerpts}]}.
+3. Register the new files in build/config/affected_tests.json (CRLF!) and add rule_registry row "web-discovery-rights-at-item"
+   (enforcing test build/tools/test_web_discovery.mjs).
+4. v1 scope: images only; open-licence/PD statement or agency site policy only (no web fair use); article evidence cards later
+   (needs evidence-card qualification, F17).
+
+### F17 / F18 (TODO in the one-shot)
+- F17: 7 treatments were never qualified (status blocked): us-map, us-map-flow, map-choropleth (held after the W20-A2 visual review),
+  evidence-card, callout, cut-the-curve, scroll-camera-story. Qualify via fixture render + visual review
+  (build/tools/publish_treatment_qualification.mjs; qualificationRefs in build/config/treatment_registry.json). us-map and
+  us-map-flow matter for the Colorado River seven-state water story.
+- F18: make lib/fallback_ladder.mjs claim-aware (location/data beats try map/data right after archives; literal shots keep it late)
+  AFTER W624 lands (same file).
+
+### Then ONE ship, then run
+`bash plan/tools/ship_release.sh titanic-works EP001` in the background (log plan/orders/W449/ship_<name>_runner.out). The W611 guard
+needs every dirty lane worktree COLLECTED. After adoption: clear the pause, start the director loop, watch P04->P13, answer bridge
+waves, check each stage's wall clock, GPU render goes through the project wrapper (--gpu). Quota at 15:52: Claude 5h 94% (resets
+17:50 SAST), weekly 63%.
