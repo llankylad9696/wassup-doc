@@ -3,6 +3,7 @@
   "maxQueriesPerGap": 24,
   "maxGeneratedShare": 0.05,
   "generatedVisualRoles": ["metaphor", "texture"],
+  "claimAwareEarlyRungs": {"rungIds": ["map-data"], "visualRoles": ["map", "data", "location"], "claimLevels": ["abstract"]},
   "rungs": [
     {"id": "literal", "families": ["archival"], "queryKeys": ["literal"]},
     {"id": "location", "families": ["archival"], "queryKeys": ["location"]},

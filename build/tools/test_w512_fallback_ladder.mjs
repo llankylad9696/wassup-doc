@@ -42,6 +42,11 @@ const modern = planLadder({visualPlan: mkPlan("establishing", {literal: "Lake Me
 assert.equal(modern.some(row => row.id === "location"), false, "the same phrase is not searched twice on the same family");
 assert.equal(modern.some(row => row.id === "era"), false, "a modern shot has no archival-era rung");
 assert.deepEqual(planLadder({}, ladderPolicy), [], "a requirement without a visual plan has no ladder");
+// F18 (user 2026-10-16): map/data/location shots and abstract claims try map/data right after the archives; literal shots keep it late.
+const mapPlan = {...processPlan, visualRole: "map"};
+assert.deepEqual(planLadder({visualPlan: mapPlan, claimLevel: "representative"}, ladderPolicy).map(row => row.id), ["literal", "location", "era", "map-data", "generic-stock"]);
+assert.deepEqual(planLadder({visualPlan: processPlan, claimLevel: "abstract"}, ladderPolicy).map(row => row.id), ["literal", "location", "era", "map-data", "generic-stock"]);
+assert.deepEqual(planLadder({visualPlan: mapPlan, claimLevel: "literal"}, ladderPolicy).map(row => row.id), ["literal", "location", "era", "generic-stock", "map-data"], "a literal shot keeps map/data late");
 
 // ---- generated rung: mood beats only, hard 5% cap -----------------------------------------------------------------------
 assert.equal(generatedAllowance({policy: ladderPolicy, totalShots: 100, alreadyGenerated: 0}), 5);

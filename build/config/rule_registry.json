@@ -5865,6 +5865,16 @@
         {"kind":"test","file":"build/tools/test_p03_requirements.mjs","symbol":"F20","assertion":"assert.deepEqual(ids.filter(id => id.endsWith(\"-b1\")), [\"opp-r-open-b1\"], \"one rule row per shot; the chapter opener wins the opening shot\")"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "ladder-claim-aware-map-data",
+      "statement": "The fallback ladder tries the map/data rung right after the archival rungs for map, data and location shots and abstract claims; a literal shot keeps map/data after generic stock (F18, user 2026-10-16).",
+      "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F18; build/config/fallback_ladder.json claimAwareEarlyRungs",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/fallback_ladder.mjs","symbol":"ladderRungsFor"},
+        {"kind":"test","file":"build/tools/test_w512_fallback_ladder.mjs","symbol":"F18","assertion":"assert.deepEqual(planLadder({visualPlan: mapPlan, claimLevel: \"literal\"}, ladderPolicy).map(row => row.id), [\"literal\", \"location\", \"era\", \"generic-stock\", \"map-data\"], \"a literal shot keeps map/data late\")"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

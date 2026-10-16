@@ -44,6 +44,12 @@ export function loadFallbackLadderPolicy(root) {
     if (!Array.isArray(rung?.queryKeys) || !rung.queryKeys.length || rung.queryKeys.some(key => !LADDER_QUERY_KEYS.includes(key))) errors.push(`rung ${rung?.id} has invalid queryKeys`);
   }
   if (rungs.length < 2 || rungs.at(-1)?.id !== "generated" || rungs.at(-1)?.generated !== true) errors.push("the generated rung must be present and last");
+  const early = policy?.claimAwareEarlyRungs;
+  if (early !== undefined) {
+    const ids = new Set(rungs.filter(rung => rung?.generated !== true).map(rung => rung.id));
+    if (!early || !Array.isArray(early.rungIds) || !early.rungIds.length || early.rungIds.some(id => !ids.has(id))) errors.push("claimAwareEarlyRungs.rungIds must name non-generated policy rungs");
+    for (const key of ["visualRoles", "claimLevels"]) if (!Array.isArray(early?.[key]) || early[key].some(value => typeof value !== "string" || !value)) errors.push(`claimAwareEarlyRungs.${key} must be a string list`);
+  }
   if (errors.length) throw fail("SCHEMA_MISMATCH", `fallback ladder policy is invalid: ${errors.join("; ")}`);
   return policy;
 }
@@ -57,12 +63,25 @@ function keysFor(family, plan) {
   return LADDER_QUERY_KEYS;
 }
 
+/**
+ * Claim-aware rung order (F18, user 2026-10-16): a map/data/location shot or an abstract claim tries the map/data rung right after the
+ * archival rungs, before generic stock; a literal shot keeps the policy order (map/data late). Policy: claimAwareEarlyRungs.
+ */
+export function ladderRungsFor(requirement, policy) {
+  const early = policy?.claimAwareEarlyRungs, plan = requirement?.visualPlan;
+  const applies = early && requirement?.claimLevel !== "literal" && (early.visualRoles.includes(plan?.visualRole) || early.claimLevels.includes(requirement?.claimLevel));
+  if (!applies) return policy.rungs;
+  const moved = policy.rungs.filter(rung => early.rungIds.includes(rung.id)), rest = policy.rungs.filter(rung => !early.rungIds.includes(rung.id));
+  const lastArchival = rest.map(rung => rung.generated !== true && rung.families.every(family => family === "archival")).lastIndexOf(true);
+  return [...rest.slice(0, lastArchival + 1), ...moved, ...rest.slice(lastArchival + 1)];
+}
+
 /** Ordered non-generated rungs for a requirement, each with its (family, key, query) steps; empty when it has no plan. */
 export function planLadder(requirement, policy) {
   const plan = requirement?.visualPlan;
   if (plan?.schemaVersion !== "VisualPlanV1" || !plan.queries || typeof plan.queries !== "object") return [];
   const seen = new Set(), rungs = [];
-  for (const rung of policy.rungs) {
+  for (const rung of ladderRungsFor(requirement, policy)) {
     if (rung.generated) continue;
     const steps = [];
     for (const key of rung.queryKeys) {
