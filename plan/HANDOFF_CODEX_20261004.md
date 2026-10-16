@@ -4221,3 +4221,15 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   untracked payload before integration/retirement). Not collected yet -> next batch. W612 not dispatched yet.
 - NEXT after adoption: verify P05 unblocked and receipts show gemini-decided + corroboration outcomes; measure P05 rate;
   collect W604/W606 -> one batch ship; label EP001 sample (after quota reset).
+
+## UPDATE 340 (2026-10-16 02:40 SAST) - ship 138d ADOPTED engine 8dd158e (02:29); P05 unblocked; lanes re-armed
+- LIVE engine 8dd158e from ff13f1c: W607 (no Claude CLI), W608 (Gemini-high decides alone, 48k), W609 corroboration + 3.8 Flash
+  tie-break, W610 metadata-first waves, W605 route-scoped identity, W611 guard, 429 cooldown fix, malformed-answer fix.
+- Rebind: refreeze P00 (llm_routing top-level changed: geminiModelLimits 65536 from e64e819; W605 maps top-level to P00 by design).
+  P00-P04 re-run on unit caches, then P05 (pairs replay on cached verdicts + corroboration). FOLLOW-UP: project top-level routing
+  fields by consumer (geminiModelLimits is call-time only) so a limits change never refreezes P00.
+- Lanes: Codex C exhausted until 05:13, B until 03:23. nohup .tmp/resume_lanes_2.sh: W606 at 03:24 (B), W604 at 05:14 (C). Both
+  worktrees keep partial diffs (W606 31 files, W604 9 files). W612 (W358 fixture rebuild) dispatched on Luna/default if offered.
+- Eval: background agent labels plan/orders/W609/label_tasks.json (40 random of 183 kept accepts) -> plan/orders/W609/labels.json.
+- Disk: 44 GB free after retiring 11 collected worktrees; .tmp/rehearsal/titanic-works 12 GB (2026-10-04) is a cleanup candidate
+  (link-scan first). Cron e7cf313c ticks :07/:27/:47.

@@ -1,0 +1,904 @@
+{
+ "kept": 183,
+ "sample": [
+  {
+   "requirementId": "opp-57849e9c53881b51bd2462e1",
+   "candidateId": "pexels:8018115",
+   "grade": "GENERIC",
+   "judgeReason": "A single real lattice transmission tower under a dark cloudy sky; the tower is visible but no distance or desert terrain spreading away from the dam is shown.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\eaed0ea564465c3cb5a24073493f4afc3e9fdb4222f1c74c53cd8c3e6156654e.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA's drinking-water intakes for Las Vegas."
+   }
+  },
+  {
+   "requirementId": "opp-283b22786134f216f59d5229",
+   "candidateId": "pexels:36862089",
+   "grade": "GENERIC",
+   "judgeReason": "Open reservoir water with a dry brown shoreline under pale sky, with no dam or canyon visible to confirm the place.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\7e817a7569ac60414c2c444eb6851be7e8da5c514f56a2114a93a269b65d480c.jpg",
+   "beat": {
+    "purpose": "phase_change",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Nevada"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ. Southern Nevada gets about 90 percent of its water supply from the Colorado R"
+   }
+  },
+  {
+   "requirementId": "opp-dae282efe1e4f55f51b31366",
+   "candidateId": "pexels:6951505",
+   "grade": "GENERIC",
+   "judgeReason": "Shows professionals in a conference room meeting, but specific water policy context cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\458294c5df3c00832e7d71e7194cd7b44ec3f08acba249bf6ae4cf51ae984672.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "U.S. Department of the Interior",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "On August 21, 2026, Interior issued a 2027–36 adaptive Decision Framework after the seven Basin States failed to reach consensus on long-term operations. The 2027–36 ROD does not set specific shortage volumes, distributions, or conservation activities without consensus; these are to be established t"
+   }
+  },
+  {
+   "requirementId": "opp-16e279b82b31a75dd04b1c13",
+   "candidateId": "commons-agency:71442966",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Real aerial of Hoover Dam and the Lake Mead canyon with a faint pale shoreline band, but the intake towers rising from water and a clear bathtub ring are not cl",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\246973e73fbbb724aa93cb3dc9318e2fc352373bba4709903a01670bcd1f9023.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026",
+     "2022"
+    ],
+    "claim": "Reclamation’s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final. The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027–28 guidelines say "
+   }
+  },
+  {
+   "requirementId": "opp-05536bc48aed2fe9b9e5b5a1",
+   "candidateId": "pexels:19711740",
+   "grade": "GENERIC",
+   "judgeReason": "A small stone-and-concrete weir with a railing releases white water over a stepped crest, which is managed river infrastructure, but the place cannot be verifie",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\dc4dd569ca6e4daab67dcb637c60808b6c1e888c270f2a9c270b8b27735b3ead.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:36448222",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial three-frame view of a narrow reddish-brown river channel through dry, rocky, sparsely vegetated desert banks; the exact place cannot be verified and noth",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\16c392750876687a3c680fcf623df07885227464d051d847636839b8fe8d5368.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2022"
+    ],
+    "claim": ""
+   }
+  },
+  {
+   "requirementId": "opp-1f75093883d0c156202c7043",
+   "candidateId": "commons-agency:45413707",
+   "grade": "GENERIC",
+   "judgeReason": "High altitude aerial view showing an airplane wing tip and a desert reservoir resembling Lake Mead.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\12abc251c1bc5ce57a4a121043442e620bf8f501bb64f12d6b2612e9c064c04b.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026",
+     "2022"
+    ],
+    "claim": "Reclamation’s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final. The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027–28 guidelines say "
+   }
+  },
+  {
+   "requirementId": "opp-9460ce05ac9de5be2b630d10",
+   "candidateId": "pexels:20594699",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial farmland beside a muddy river lined with riparian trees; the river is real but no border line or fence is visible.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\73837a30e8f3f60956a84bb2f994b24a71fd139ba1a743344f3c6d7d604e6efc.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:30158149",
+   "grade": "GENERIC",
+   "judgeReason": "Wide calm lake under open sky with a flat distant shore; no canyon walls or dam visible, so the exact lake cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\4e178b6383d81a99e5deaa9e9e5359e68d83ad64ac82a829d8c01569fb7bfc0f.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Nevada"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ. Southern Nevada gets about 90 percent of its water supply from the Colorado R"
+   }
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:38994383",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial view of a long concrete dam wall beside open reservoir water under cloudy sky, but the dam and lake cannot be verified as Lake Mead or Hoover Dam and no ",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\0483493bf535641fcf2443ba4b54d1462b487a60461ac41cd44b35dcc275772b.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Nevada"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ. Southern Nevada gets about 90 percent of its water supply from the Colorado R"
+   }
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:27329829",
+   "grade": "GENERIC",
+   "judgeReason": "Steep rock canyon with a river, a concrete powerhouse and construction works; plausibly Black Canyon-era, but no name or dam face confirms the site.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\90c8f677c262307ebb756bc2f4de4ad2b1028b9d265f2dab3c4476051d772c6f.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "concrete dam"
+    ],
+    "eras": [
+     "1935"
+    ],
+    "claim": "Reclamation’s specific on-site industrial-fatality count is 96, excluding illness deaths such as heat, pneumonia, or heart trouble. No workers are buried in the dam’s concrete; Reclamation states that none are buried there and describes monitored block placement that made this virtually impossible."
+   }
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:36862089",
+   "grade": "GENERIC",
+   "judgeReason": "Calm lake with a flat, distant dry shore under clouds; no canyon walls or dam visible, so the exact lake cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\7e817a7569ac60414c2c444eb6851be7e8da5c514f56a2114a93a269b65d480c.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Nevada"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ. Southern Nevada gets about 90 percent of its water supply from the Colorado R"
+   }
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:20598075",
+   "grade": "GENERIC",
+   "judgeReason": "Three frames of an arid valley with a narrow river channel and wide desert terrain under a clear sky; real desert footage, but the exact place cannot be verifie",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\381d4a8ac1386620a480aa092d7db07329b368df5f896e4d08ccdc27d88826c1.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2022"
+    ],
+    "claim": ""
+   }
+  },
+  {
+   "requirementId": "opp-fe3fd653cf489354b9bca905",
+   "candidateId": "pexels:36029895",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial sunset over red canyon terrain with a small river bend; the border location is not visible and cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\6f9cba18176d2cc49b447ade9cb5cf776bc2d8ab054886b34fe9c2ca032c7f5a.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-91b9ff242d4373d9e4e5e263",
+   "candidateId": "pexels:38244488",
+   "grade": "GENERIC",
+   "judgeReason": "Real footage of a rock-faced reservoir dam in arid hills; the exact place cannot be verified and no low-water bathtub ring is clear.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\2d62dad601320cf0fb04bb3179301ef79e2c18689717f0e125e26d1a6e157813.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Hoover Dam",
+     "Nevada"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2022"
+    ],
+    "claim": "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA's drinking-water intakes for Las Vegas. Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built"
+   }
+  },
+  {
+   "requirementId": "opp-7dd036bce1c41b22ba810301",
+   "candidateId": "pexels:11191737",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial footage of a green-watered river beside red cliffs and farmland in a desert setting; the river and location cannot be verified as the Colorado at the Mex",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\39616567cfb57efc437756a216a4f37b481bd40a44c1be1a99eda8f486b8dd67.jpg",
+   "beat": {
+    "purpose": "numeric_claim",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+   "candidateId": "commons-agency:30453656",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Real photo of the Hoover Dam intake towers in Lake Mead; no chart or thirty percent decline shown.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\bd88367e8a6384c0dfd1e2a7103ea29e92a3ce624518753c69c00536d8a3b4e7.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The facility has 17 main turbines; Reclamation describes historical capacity up to 2,074 MW, with drought having reduced generation by about 30% in its 2026 release."
+   }
+  },
+  {
+   "requirementId": "opp-7dd036bce1c41b22ba810301",
+   "candidateId": "pexels:11191736",
+   "grade": "GENERIC",
+   "judgeReason": "A river runs between rocky cliffs and scrub in an arid canyon, but the image gives no way to confirm the Colorado River or the Mexico border.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\382b9316066d8547a0b9d1fa80e3a4d636af554e6f08d2a8b9bb3cbcce5489a6.jpg",
+   "beat": {
+    "purpose": "numeric_claim",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+   "candidateId": "commons-agency:27327774",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Black-and-white archival view of a canyon with diversion-tunnel portals, a dynamite blast, a cable span and a bridge; construction works shown but no concrete b",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\175435c9fc4f00917a3aeb2f84b57d685bc05f08b3bead31d94a29c569e64d85.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "concrete dam",
+     "hydropower turbines"
+    ],
+    "eras": [
+     "1935"
+    ],
+    "claim": "The dam contains about 3.25 million cubic yards of concrete; the dam plus powerplant and appurtenant works used about 4.36 million cubic yards (rounded to 4.4 million in a newer Reclamation sheet). The first concrete was placed June 6, 1933; the last concrete in the dam was placed May 29, 1935. Recl"
+   }
+  },
+  {
+   "requirementId": "opp-e47a771165bd701537ea1f2c",
+   "candidateId": "pexels:20598051",
+   "grade": "GENERIC",
+   "judgeReason": "Olive-brown river winds through red sandstone cliffs and desert scrub in an aerial view, but the specific river and place cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\5d2df6bd746922fd55de8a3db1dfd3e25a7e1c52a78e49d2c885d87f3f0a20e4.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "U.S. Department of the Interior",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "On August 21, 2026, Interior issued a 2027–36 adaptive Decision Framework after the seven Basin States failed to reach consensus on long-term operations. The 2027–36 ROD does not set specific shortage volumes, distributions, or conservation activities without consensus; these are to be established t"
+   }
+  },
+  {
+   "requirementId": "opp-e47a771165bd701537ea1f2c",
+   "candidateId": "pexels:36082410",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial view of a green river meandering across red desert below a mesa, but the specific river and place cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\04ae5b3c98b507c566476f95420af2e71b123c220cf613c7280a36315bb2ba6b.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "U.S. Department of the Interior",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "On August 21, 2026, Interior issued a 2027–36 adaptive Decision Framework after the seven Basin States failed to reach consensus on long-term operations. The 2027–36 ROD does not set specific shortage volumes, distributions, or conservation activities without consensus; these are to be established t"
+   }
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:13448387",
+   "grade": "GENERIC",
+   "judgeReason": "Close view of spillway discharge from a concrete structure with riprap; right kind of thing, exact place not verifiable.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\d21abc232bc1a1d2f42d1f7e35273837a11789c6ed0e598e120782bb7ef78dc9.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "concrete dam",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA's drinking-water intakes for Las Vegas."
+   }
+  },
+  {
+   "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+   "candidateId": "commons-agency:27327774",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Black-and-white archival view of a canyon with diversion-tunnel portals, a dynamite blast, a cable span and a bridge; construction works shown but no concrete b",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\175435c9fc4f00917a3aeb2f84b57d685bc05f08b3bead31d94a29c569e64d85.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "concrete dam",
+     "hydropower turbines"
+    ],
+    "eras": [
+     "1935"
+    ],
+    "claim": "The dam contains about 3.25 million cubic yards of concrete; the dam plus powerplant and appurtenant works used about 4.36 million cubic yards (rounded to 4.4 million in a newer Reclamation sheet). The first concrete was placed June 6, 1933; the last concrete in the dam was placed May 29, 1935. Recl"
+   }
+  },
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394105",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Black and white aerial of a river canyon with construction camp, roads and a steel bridge, with possible tunnel openings at the cliff base but no clear portals ",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\281efb87d825bbbd70bd458a50172bb24ef267d35e150d64c11c85941f6a8e98.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "diversion tunnels"
+    ],
+    "eras": [
+     "1932"
+    ],
+    "claim": "Four diversion tunnels were excavated to 56 ft and lined to a 50-ft diameter; their combined length is 15,946 ft; diversion began through the two Arizona tunnels on November 14, 1932."
+   }
+  },
+  {
+   "requirementId": "opp-951d8d0fa80921003eb9750c",
+   "candidateId": "commons-agency:45408036",
+   "grade": "GENERIC",
+   "judgeReason": "High-altitude aerial view of a narrow water body in a desert canyon.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\e4206a4054f0425775e1b35f83b9b0cfd5b305e64fe4514caba78faaa366f5ec.jpg",
+   "beat": {
+    "purpose": "chapter_open",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026",
+     "2022"
+    ],
+    "claim": "Reclamation’s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final. The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027–28 guidelines say "
+   }
+  },
+  {
+   "requirementId": "opp-b141f506a65b9b82f02c05b4",
+   "candidateId": "commons-agency:45409121",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial view of a deep canyon with a dark water channel and layered mountain walls; no dam is visible, so the named Hoover Dam shot cannot be verified, but nothi",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\bf968c289d9624159fe9b93a6d755471ff9f2242ea3b36787bffa73207859580.jpg",
+   "beat": {
+    "purpose": "named_entity",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "1932"
+    ],
+    "claim": "Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built a third drinking-water intake that can draw water below elevation 1,000 feet. WAPA and Reclamation market Hoover hydropower to customers in Arizona, Southern California, "
+   }
+  },
+  {
+   "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+   "candidateId": "commons-agency:30453536",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Real photo of the Hoover Dam powerhouse and dam face at Lake Mead; no decline chart or thirty percent figure shown.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\407dc6d200c4eba7d72f70cbf994d113722da4f5a0bbf8d219f44c508a4d41bb.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The facility has 17 main turbines; Reclamation describes historical capacity up to 2,074 MW, with drought having reduced generation by about 30% in its 2026 release."
+   }
+  },
+  {
+   "requirementId": "opp-549fac408b1df43dbb68892d",
+   "candidateId": "pexels:11806641",
+   "grade": "GENERIC",
+   "judgeReason": "Concrete piers and a walkway over a weir-like spillway with turbulent water on a grassy riverbank; exact place not verifiable.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\8ac725084b4d46fbcd7eee61b1a2637136bcfcffc7d02e48142682973abb533a.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "concrete dam",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA's drinking-water intakes for Las Vegas."
+   }
+  },
+  {
+   "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+   "candidateId": "commons-agency:2609381",
+   "grade": "GENERIC",
+   "judgeReason": "Black-and-white view of a canyon with a river and rock island; no dam, works or cableway visible.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\fb0dc5ed1188075777f64a54e04b42c64cfbce4e06b944d99e362e6a203fbcd2.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "concrete dam",
+     "hydropower turbines"
+    ],
+    "eras": [
+     "1935"
+    ],
+    "claim": "The dam contains about 3.25 million cubic yards of concrete; the dam plus powerplant and appurtenant works used about 4.36 million cubic yards (rounded to 4.4 million in a newer Reclamation sheet). The first concrete was placed June 6, 1933; the last concrete in the dam was placed May 29, 1935. Recl"
+   }
+  },
+  {
+   "requirementId": "opp-cd2adae714c78d5d29d9b2c2",
+   "candidateId": "pexels:36448301",
+   "grade": "GENERIC",
+   "judgeReason": "Frames show a calm river reach with reflections below arid hills and shrubs; the exact place cannot be verified and nothing visible contradicts the Colorado Riv",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\caa596412968d8624822b769ae66905644ea801b7d002e08febaed362cc71191.jpg",
+   "beat": {
+    "purpose": "phase_change",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water"
+   }
+  },
+  {
+   "requirementId": "opp-a2ce0228a71e80d54fb3bbde",
+   "candidateId": "commons-agency:45409095",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial oblique of ridged canyon terrain with no dam, lake, or water visible.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\83391e166c5062403028064918dd71b753eba70deb63f550dff1e46d67ff7a91.jpg",
+   "beat": {
+    "purpose": "numeric_claim",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "1932"
+    ],
+    "claim": "Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built a third drinking-water intake that can draw water below elevation 1,000 feet. WAPA and Reclamation market Hoover hydropower to customers in Arizona, Southern California, "
+   }
+  },
+  {
+   "requirementId": "opp-cc45762300f8407d5697746c",
+   "candidateId": "commons-agency:123613678",
+   "grade": "GENERIC",
+   "judgeReason": "High-altitude aerial of a dry canyon with a winding dark-blue water arm; no dam or name is visible, so the exact place cannot be verified.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\0d3528d31112193f0784c075fdd2902fbca2b6765291ecefd0e600169c21687d.jpg",
+   "beat": {
+    "purpose": "phase_change",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "1932"
+    ],
+    "claim": "Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built a third drinking-water intake that can draw water below elevation 1,000 feet. WAPA and Reclamation market Hoover hydropower to customers in Arizona, Southern California, "
+   }
+  },
+  {
+   "requirementId": "opp-283b22786134f216f59d5229",
+   "candidateId": "pexels:36862089",
+   "grade": "GENERIC",
+   "judgeReason": "Open reservoir water with a dry brown shoreline under pale sky, with no dam or canyon visible to confirm the place.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\7e817a7569ac60414c2c444eb6851be7e8da5c514f56a2114a93a269b65d480c.jpg",
+   "beat": {
+    "purpose": "phase_change",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead",
+     "Colorado River",
+     "Nevada"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ. Southern Nevada gets about 90 percent of its water supply from the Colorado R"
+   }
+  },
+  {
+   "requirementId": "opp-b553f36bbe8b8c144824b6ff",
+   "candidateId": "pexels:20598080",
+   "grade": "GENERIC",
+   "judgeReason": "A desert river runs past red sandstone under a road bridge, but no diversion canals or irrigated fields are visible.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\1d1d11fc1ccd70af7de4f93ce3d2f145602b8b6cf2c7323f38d205adeefd2839.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Arizona",
+     "Nevada"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2027"
+    ],
+    "claim": "Separate final 2027–28 guidelines provide 6.25 MAF/year for Lower Division consumptive use, a 1.25 MAF reduction from normal, with AZ 2.04 MAF, CA 3.96 MAF, NV 250,000 acre-feet and respective cuts of 760,000 / 440,000 / 50,000 acre-feet; state figures depend on implementing agreement(s), with feder"
+   }
+  },
+  {
+   "requirementId": "opp-16e279b82b31a75dd04b1c13",
+   "candidateId": "commons-agency:71449923",
+   "grade": "GENERIC",
+   "judgeReason": "Aerial of the bypass bridge with a small section of Hoover Dam at the right edge and a distant lake, but the intake towers, bathtub ring and low water are not v",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\abb8371438a4387efb2047c786497452477e24ff70b6d777d91122f7613a7893.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam",
+     "Lake Mead"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026",
+     "2022"
+    ],
+    "claim": "Reclamation’s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final. The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027–28 guidelines say "
+   }
+  },
+  {
+   "requirementId": "opp-b1041f64d885240dc21a78da",
+   "candidateId": "pexels:20151083",
+   "grade": "GENERIC",
+   "judgeReason": "Turquoise reservoir between dry brown hills with a pale bank at the edge; no Lake Mead landmark, dam or river inflow is identifiable.",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\ad854914d60b5da35f9a5365476ad602303dba64e9fb41dfe645423888bcd225.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "concrete dam",
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": ""
+   }
+  },
+  {
+   "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+   "candidateId": "commons-agency:30453682",
+   "grade": "GENERIC",
+   "judgeReason": "A real photo of a copper-accented concrete intake tower and transmission lines, with nothing visible that contradicts Hoover Dam; it shows no generation chart o",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\518b63e754d8c8bf8c0e1378037edd9fc821d579ed436ece536c7c170c7750f9.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "Bureau of Reclamation",
+     "hydropower turbines",
+     "Lake Mead shoreline"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "The facility has 17 main turbines; Reclamation describes historical capacity up to 2,074 MW, with drought having reduced generation by about 30% in its 2026 release."
+   }
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:36082410",
+   "grade": "GENERIC",
+   "judgeReason": "Three frames of a red desert valley with a mesa and a green riparian strip winding across a wide region; it shows a river in arid country, but the exact place c",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\04ae5b3c98b507c566476f95420af2e71b123c220cf613c7280a36315bb2ba6b.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "hydropower turbines",
+     "Lake Mead shoreline",
+     "water intake"
+    ],
+    "eras": [
+     "2022"
+    ],
+    "claim": ""
+   }
+  },
+  {
+   "requirementId": "opp-c320eccfcc4f15c7731eb74f",
+   "candidateId": "pexels:20598075",
+   "grade": "GENERIC",
+   "judgeReason": "Wide aerial of a desert valley with a narrow winding river, distant mesas and a clear sky; no tribal land context is visible and the river cannot be identified ",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\381d4a8ac1386620a480aa092d7db07329b368df5f896e4d08ccdc27d88826c1.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Hoover Dam"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": "Reclamation documents that some Colorado River Basin tribes have unquantified rights and claims, and that specific quantities may be unavailable for technical and political reasons; they must not be treated as zero."
+   }
+  },
+  {
+   "requirementId": "opp-251162f79850865d9b12ed03",
+   "candidateId": "pexels:36029897",
+   "grade": "SUBSTITUTE",
+   "judgeReason": "Aerial at dusk of a muddy river winding through a red desert canyon toward a mesa and horizon, closely matching the ideal shot, though the river's identity cann",
+   "sheet": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\d752402eb8337ecbfb602375be054116504b1fc5baad6e6ea4ac8f5c8e8aa975.jpg",
+   "beat": {
+    "purpose": "Maintain a primary visual for this narrated beat",
+    "places": [
+     "Mexico"
+    ],
+    "entities": [
+     "water agreement"
+    ],
+    "eras": [
+     "2026"
+    ],
+    "claim": ""
+   }
+  }
+ ]
+}
