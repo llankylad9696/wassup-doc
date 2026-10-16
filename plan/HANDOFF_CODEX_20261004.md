@@ -4310,3 +4310,9 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   Live contract check LIVE_VALUE 09:10: escalation (3.8 Flash) now VALUE in 61 s (verdict FAIL, outcome overridden) - W616 verified.
 - P05: one Haiku request (Gemini-unjudgeable pair, W608 design) answered; the watch auto-submitted it (888cdeb works live).
 - Batch waits only for W604 (Codex B). Then ONE ship: W615 + readiness fix + W616 + W604.
+
+## UPDATE 350 (2026-10-16 09:20 SAST) - user back (morning); overnight tick cron e7cf313c DELETED on request
+- Daytime: 10-min backstop cron 38cd8764 + .tmp/director_loop.sh (skips in-flight bridge ids in .tmp/bridge_inflight.txt) stay on.
+- EP001: P00-P04 done, P05 running (Gemini judges; Haiku fallback requests via bridge, auto-submitted). W604 in its final gate.
+- Next: P05 finish + measure (Gemini-decided rate, Haiku fallbacks, corroboration outcomes) -> collect W604 -> ONE batch ship at the
+  P05/P06 boundary (W615 + readiness fix + W616 + W604) -> shadow-rehearse P06-P13 ahead of live.
