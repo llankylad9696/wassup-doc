@@ -4419,3 +4419,16 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   (background trigger; .tmp/lane_retry.sh W624). Codex C exhausted until 16:07; B in use.
 - Batched ship #2 (W623 P06 fixes + W604 + LOC matcher + W624 findings) must land before live P06; adoption queues at the next stage
   boundary if a stage is running.
+
+## UPDATE 360 (2026-10-16 15:00 SAST) - ONE-SHOT mode (user): no ships until the flaw map is closed; then one ship; then EP001
+- User: stop incremental ships; identify all flaws, fix all, one ship, run the episode. Flaw map:
+  plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md (F1-F15). DONE: F2 W623, F3 1448566 (STAGE_PAUSED result code), F4, F5+F6 330d9c5
+  (fair-use YouTube tier 2 + caps 10 s/30 s/10% per user option 1; P10-P12 reviews flash-lite first per user), F13, F14.
+  DIAGNOSED/VERIFIED: F7, F8, F15. DEFERRED to after EP001: F9/F8-parallel-stress (W622), F10 hero reuse (W621).
+  RUNNING: F1+F11 = W624 (Sol, Codex B): required gaps -> P08 ladder (storyboard first) + P06-P13 rehearsal + 1 real GPU chapter.
+- EP001: P04 re-running (released the false P04 hold); background trigger writes the pause the moment P04's receipt lands
+  (pause copy .tmp/pause_hold_p06.json, requestId 326f557a...). P05 must NOT run before the ship: YouTube tier 2 changes P04
+  demand and the capability registry hash in P05 pair identity.
+- Warm cache: preship selection for HEAD running in background (.tmp/warm_preship_1.log) so the one ship reuses it.
+- F12: during the EP001 run keep lanes off Codex (production Luna uses Codex A/B/C).
+- Next: collect W624 -> warm preship again -> ONE ship -> clear pause -> EP001 P05-P13 straight through.
