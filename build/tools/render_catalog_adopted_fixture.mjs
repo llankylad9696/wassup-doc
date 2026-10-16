@@ -189,7 +189,7 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     return base;
   }
   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(["cut-the-curve", "text-match-cut", "directional-wipe", "light-sweep-pass"].includes(id) ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
+  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(["cut-the-curve", "text-match-cut", "directional-wipe", "light-sweep-pass", "fade-through"].includes(id) ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
 }
 
 function mimeSvg() {
@@ -255,9 +255,7 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
     fragment = stageTreatmentFragmentAssets(PROTO_ROOT, PROJECT, item.id, fragment);
     const start = index * DURATION;
     const sourceBearing = ["annotation", "still-camera", "document", "archival-texture"].includes(item.family);
-    const incomingFixture = item.id === "fade-through"
-      ? `<div class="catalog-fixture-incoming" aria-hidden="true"><div class="catalog-fixture-incoming-copy"><small>INCOMING CHAPTER · SYNTHETIC FIXTURE</small><strong>New chapter remains visible</strong><span>Source · ${esc(params.seam.incomingBeatId)}</span></div></div>`
-      : "";
+    const incomingFixture = "";
     clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-source-bearing="${sourceBearing}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${incomingFixture}${fragment.html}</section>`);
     if (fragment.css.trim()) css.push(fragment.css);
     timelines.push(`{const t0=${start.toFixed(3)};${fragment.timeline}\n}`);
@@ -330,7 +328,7 @@ async function frameVariance(file) {
 const CATALOG_TRANSITIONS = {
   "cut-the-curve": {outgoing: "#catalog-cut-the-curve .catalog-curve-outgoing", incoming: "#catalog-cut-the-curve .catalog-curve-incoming"},
   "text-match-cut": {outgoing: "#catalog-text-match-cut .catalog-match-shot-outgoing", incoming: "#catalog-text-match-cut .catalog-match-shot-incoming"},
-  "fade-through": {outgoing: "#catalog-fade-through", incoming: "#fixture-fade-through .catalog-fixture-incoming"},
+  "fade-through": {outgoing: "#catalog-fade-through .catalog-seam-outgoing", incoming: "#catalog-fade-through .catalog-seam-incoming"},
   "match-cut": {outgoing: "#catalog-match-cut .catalog-match-cut-outgoing", incoming: "#catalog-match-cut .catalog-match-cut-incoming"},
   "directional-wipe": {outgoing: "#catalog-directional-wipe .catalog-seam-outgoing", incoming: "#catalog-directional-wipe .catalog-seam-incoming"},
   "light-sweep-pass": {outgoing: "#catalog-light-sweep-pass .catalog-seam-outgoing", incoming: "#catalog-light-sweep-pass .catalog-seam-incoming"},
