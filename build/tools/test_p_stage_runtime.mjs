@@ -18,6 +18,14 @@ test("typed failure classification preserves action and eligibility",()=>{
   const value=classifyPFailure({error:{code:"CAPABILITY_UNAVAILABLE",action:"PAUSE_CHECKPOINT",retryable:true,nextEligibleAt:"2030-01-01T00:00:00.000Z",message:"typed pause"}});
   assert.equal(value.status,"BLOCKED");assert.equal(value.error.code,"CAPABILITY_UNAVAILABLE");assert.equal(value.error.action,"PAUSE_CHECKPOINT");assert.equal(value.error.retryable,true);assert.equal(value.nextEligibleAt,"2030-01-01T00:00:00.000Z");assert.equal(value.error.nextEligibleAt,value.nextEligibleAt);
 });
+test("a director pause mid-stage writes a valid retryable DEFERRED result, never a crash",()=>{
+  // 2026-10-16: STAGE_PAUSED was missing from the result schema's code enum, so the paused P04 wrote no result.json and the
+  // supervisor held it as STAGE_PROCESS_EXITED_WITHOUT_RESULT (nonretryable).
+  const classified=classifyPFailure({error:Object.assign(new Error("STAGE_PAUSED: director hold"),{code:"STAGE_PAUSED"})});
+  assert.equal(classified.status,"DEFERRED");assert.equal(classified.error.retryable,true);
+  const result={schemaVersion:"PipelineStageResultV1",episodeId:"EP901",jobId:"fixture-job",runId:`run-v1-${"a".repeat(64)}`,stageId:"P04",stageRunId:"fixture-run",status:classified.status,receiptPath:null,receiptHash:null,error:classified.error,nextEligibleAt:null};
+  const checked=validatePStageResult(result);assert.equal(checked.ok,true,checked.errors.join("; "));
+});
 const episode=`EP9${String(Date.now()%100).padStart(2,"0")}`;assert.match(episode,FIXTURE_EPISODE_RE);
 const h=`sha256:${"a".repeat(64)}`,input={episodeId:episode,channelId:"fixture-channel",engineCommit:"0".repeat(40),adoptedEngineTreeHash:"1".repeat(64),profileHash:h,policyHash:h,capabilitySnapshotHash:h,deliveryProfileHash:h,providerContractHashes:{},inputHashes:{"script.md":h},reasoningEffort:"medium"};
 assert.equal(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":h}}).runId);assert.notEqual(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":`sha256:${"b".repeat(64)}`}}).runId);
