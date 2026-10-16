@@ -4398,3 +4398,14 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Director loop .tmp/director_loop.sh running (exits on NEW bridge requests -> bridge-author agents, or ALERT/DONE).
 - W623 first run hit Codex C limit (C exhausted until 16:07); resumed on Codex B with a RESUME note (partial
   rehearse_ep001_downstream.mjs in .worktrees/W623). W604 still running on C (may stop at the limit; resume on B/C later).
+
+## UPDATE 358 (2026-10-16 14:12 SAST) - W623 part 1 collected (2 live P06 defects fixed, not shipped yet); P03 bridge stall fixed
+- W623 part 1 d6fb569 COLLECTED: P06 overlay set demanded a routed P04 data source for evidence-fed/non-routed data kinds (live P06
+  would crash on EP001 data shots); P06 gate read provider qualification with no resolved recovery. Rehearsal stopped at P06
+  STALE_CHECKPOINT (archived P00 freeze vs current provider files - guard correct). Part 2 needs a current live P00-P03 chain:
+  re-dispatch after live P03 completes (fresh contained copy, synthetic P04/P05, real P06-P13).
+  These P06 fixes MUST ship before live EP001 reaches P06 (batch with W623 part 2 findings).
+- DIRECTOR ERROR (fixed): at 13:40 I marked 32 pending bridge requests stale by age; they were P03 visual-planner requests
+  (content-addressed ids: the re-run P03 re-uses the 10:00 requests and waits on them). P03 sat 30 min. Unmarked; 5 bridge-author
+  agents (Opus) answering all 32; director watch auto-submits. Rule: never mark bridge requests stale by age - a re-run re-files
+  the same id.
