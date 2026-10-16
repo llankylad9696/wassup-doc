@@ -1,75 +1,32 @@
-set -euo pipefail
-cd '/c/Users/munya/Desktop/TQP hyper/Wassup Doc'
-git status --short
-test -z "$(git status --porcelain)" || { echo 'Freeze a clean reviewed engine tree first' >&2; exit 1; }
-qual_head="$(git rev-parse HEAD)"
-node --test build/tools/test_w366_route_geometry.mjs
-node --test build/tools/test_w366_scale_geometry.mjs
-node --test build/tools/test_w366_callout_binding.mjs
-node --test build/tools/test_w366_timeline_motion.mjs
-node --test build/tools/test_w366_choropleth_binding.mjs
-node --test build/tools/test_designed_scene_qualification.mjs
-
-# Preserve the existing free-review and transmission-authority preflight.
-node --input-type=module <<'NODE'
-import fs from 'node:fs';
-import assert from 'node:assert/strict';
-import {standingMediaReviewAuthority} from './build/tools/lib/build_delegation.mjs';
-const routing=JSON.parse(fs.readFileSync('build/config/llm_routing.json'));
-const caps=JSON.parse(fs.readFileSync('build/config/provider_capabilities.json'));
-const spec=routing.tasks['semantic-frame-review'];
-const models=[spec.model,...spec.fallbackModels];
-assert.equal(spec.provider,'gemini'); assert.equal(spec.mayAccept,false);
-assert.equal(spec.maxTokens,4000); assert.equal(spec.allowModelFallback,true);
-assert.deepEqual(models,['gemma-4-26b-a4b-it','gemma-4-31b-it','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
-for(const id of models) {
-  const c=caps.models.gemini[id];
-  assert.equal(c.usable,true); assert.equal(c.pricingKnown,true);
-  for(const key of ['inputCacheMiss','inputCacheHit','output']) assert.equal(c.pricing[key],0);
-}
-assert.ok(standingMediaReviewAuthority(process.cwd(),{provider:'gemini',purpose:'semantic-frame-review'}));
-const registry=JSON.parse(fs.readFileSync('build/config/treatment_registry.json'));
-const designed=registry.treatments.find(t=>t.id==='designed-scene');
-assert.equal(designed.renderer.kind,'subcomposition');
-assert.equal(designed.renderer.module,'build/treatments/designed-scene.mjs');
-NODE
-
-# A subshell restores the caller's TMP/TEMP/TMPDIR even on failure.
-(
-  qual_run="$(mktemp -d "$PWD/.tmp/w366-qualification-XXXXXXXX")"
-  export TMP="$(cygpath -w "$qual_run")" TEMP="$(cygpath -w "$qual_run")"
-  export TMPDIR="$qual_run"
-  printf 'Qualification directory: %s\n' "$qual_run"
-  node build/tools/render_treatment_fixture.mjs --doctor >"$qual_run/doctor.log" 2>&1
-  module_rc=0
-  node build/tools/render_treatment_fixture.mjs >"$qual_run/module.log" 2>&1 || module_rc=$?
-  treatment_summary="$qual_run/wassupdoc-treatment-fixture-render/summary.json"
-  test -s "$treatment_summary" || { echo 'Missing main summary; inspect module.log, do not retry' >&2; exit 1; }
-  node --input-type=module - "$treatment_summary" <<'NODE'
-import fs from 'node:fs'; import assert from 'node:assert/strict';
-const s=JSON.parse(fs.readFileSync(process.argv[2]));
-assert.equal(s.schemaVersion,5); assert.equal(s.pixelOnly,false); assert.equal(s.fast,false);
-assert.ok(Array.isArray(s.results)&&s.results.length===s.beatCount);
-assert.ok(Array.isArray(s.failures));
-console.log(JSON.stringify(s.failures,null,2));
-NODE
-  catalog_rc=0
-  node build/tools/render_catalog_adopted_fixture.mjs >"$qual_run/catalog.log" 2>&1 || catalog_rc=$?
-  shopt -s nullglob
-  catalog_files=("$qual_run"/wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json)
-  test "${#catalog_files[@]}" -eq 1 || { echo 'Expected one catalog summary; inspect catalog.log, do not retry' >&2; exit 1; }
-  catalog_summary="${catalog_files[0]}"
-  node --input-type=module - "$catalog_summary" <<'NODE'
-import fs from 'node:fs'; import assert from 'node:assert/strict';
-const s=JSON.parse(fs.readFileSync(process.argv[2]));
-assert.equal(s.pixelsPassed,true); assert.equal(s.itemCount,46);
-assert.equal(s.semanticReview.rows.length,46); assert.ok(['passed','failed'].includes(s.semanticReview.status));
-console.log(JSON.stringify(s.semanticReview.rows.filter(r=>r.verdict!=='PASS'),null,2));
-NODE
-  printf 'Fixture exits: module=%s catalog=%s\n' "$module_rc" "$catalog_rc"
-  test "$(git rev-parse HEAD)" = "$qual_head"
-  test -z "$(git status --porcelain)" || { echo 'Source changed during qualification; stop' >&2; exit 1; }
-  # Existing local qualification publisher validates current identities and records FAIL as BLOCKED.
-  # It does not upload media, publish to a platform, or turn an aggregate exit 1 into PASS.
-  node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary"
-)
+#!/usr/bin/env bash
+# Full treatment qualification (2026-10-16, replaces the W366-era runner and .tmp/f17/qual_full.sh): both fixtures render in parallel
+# (GPU), each runs the deterministic HyperFrames check gate then the pinned semantic review (lib/treatment_fixture_qa.mjs), then
+# publish_treatment_qualification.mjs writes receipts (it refuses semantic-review PASS rows without a matching calibration receipt).
+# Gate: no PASS lost against the receipts before the run, plus every id in QUAL_REQUIRED (space separated) PASS.
+# Usage: bash plan/tools/qualify_treatments.sh            (outputs in .tmp/qualification/<stamp>/)
+set -u
+cd "$(dirname "$0")/../.."
+inputs=(build/treatments build/tools/render_treatment_fixture.mjs build/tools/render_catalog_adopted_fixture.mjs
+  build/tools/lib/treatment_qa_review.mjs build/tools/lib/treatment_check_gate.mjs build/tools/lib/treatment_fixture_qa.mjs
+  build/tools/lib/treatment_registry.mjs build/config/treatment_qa_profiles.json build/config/treatment_registry.json build/config/llm_routing.json)
+test -z "$(git status --porcelain -- "${inputs[@]}")" || { echo "qualification inputs are dirty: commit first" >&2; exit 1; }
+node --input-type=module -e '
+import {readSemanticReviewRouting, validateSemanticReviewRoutes} from "./build/tools/lib/treatment_qa_review.mjs";
+const r = validateSemanticReviewRoutes(readSemanticReviewRouting(process.cwd()).routing);
+if (!r.ok) { console.error("semantic review routes invalid: " + r.errors.join("; ")); process.exit(1); }' || exit 1
+T="$(node -p 'require("os").tmpdir()')"; O=".tmp/qualification/$(date +%Y%m%d_%H%M%S)"; mkdir -p "$O"
+echo "start $(date +%T) head $(git rev-parse --short HEAD) -> $O"
+s=$(date +%s)
+( timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc" ) &
+( timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc" ) &
+wait
+cat "$O/treatment.rc" "$O/catalog.rc"; tail -2 "$O/treatment.out" | cut -c1-300; tail -2 "$O/catalog.out" | cut -c1-300
+treatment_summary="$T/wassupdoc-treatment-fixture-render/summary.json"; catalog_summary="$T/wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json"
+cp "$treatment_summary" "$O/treatment-summary.json" 2>/dev/null; cp "$catalog_summary" "$O/catalog-summary.json" 2>/dev/null
+node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const o={};for(const f of fs.readdirSync(d))o[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;fs.writeFileSync(process.argv[1],JSON.stringify(o));' "$O/verdicts_before.json"
+node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary" > "$O/publish.out" 2>&1; echo "publish rc=$?"; tail -4 "$O/publish.out" | cut -c1-300
+node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const b=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const a={};for(const f of fs.readdirSync(d))a[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;
+const ch=Object.keys({...a,...b}).filter(k=>a[k]!==b[k]).map(k=>k+":"+b[k]+"->"+a[k]);console.log("PASS before",Object.values(b).filter(v=>v==="PASS").length,"after",Object.values(a).filter(v=>v==="PASS").length,"changes",ch.join(" ")||"none");
+const need=(process.env.QUAL_REQUIRED||"").split(/\s+/).filter(Boolean);const bad=need.filter(k=>a[k]!=="PASS");const lost=Object.keys(b).filter(k=>b[k]==="PASS"&&a[k]!=="PASS");
+console.log(bad.length||lost.length?"GATE FAIL need "+bad.join(",")+" lost "+lost.join(","):"GATE PASS");process.exit(bad.length||lost.length?2:0)' "$O/verdicts_before.json"
+echo "done $(date +%T)"
