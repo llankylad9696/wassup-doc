@@ -30,7 +30,7 @@ import {
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
-import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
+import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -1364,29 +1364,36 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
   return rows;
 }
 
-async function runS27FixtureReviews(contactSheets) {
+// Overlay treatments draw on top of a base and need only appear + stay in frame; everything else must keep moving (check gate).
+const OVERLAY_TREATMENTS = new Set(["callout", "tracked-annotation", "stat-callout", "evidence-card"]);
+// Deterministic HyperFrames check gate over every fixture case, then the pinned semantic review per treatment on its full-resolution
+// frames (W629). skipSemantic keeps the local-only run offline: the gate still runs, the model review does not.
+async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = false} = {}) {
   const registry = loadTreatmentRegistry(ROOT);
   const qaProfilesPath = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
   const qaProfiles = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
-  const qaProfilesSha256 = sha256(qaProfilesPath);
-  const entries = Object.entries(contactSheets);
-  const rows = await Promise.all(entries.map(async ([treatmentId, relative]) => {
-    const treatment = registry.treatments.find(row => row.id === treatmentId);
-    const profile = qaProfiles.profiles?.[treatment?.qaProfile];
-    const file = path.join(FIXTURE_ROOT, ...relative.split("/"));
-    return reviewTreatmentContactSheet({
-      root: ROOT,
-      episode: FIXTURE_EPISODE,
-      treatmentId,
-      qaProfile: treatment?.qaProfile || null,
-      profile,
-      contactSheetFile: file,
-      contactSheetRelative: relativeRoot(file),
-      contactSheetSha256: fs.existsSync(file) ? sha256(file) : null,
-      qaProfileSha256: qaProfilesSha256,
-    });
-  }));
-  return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
+  const reviewed = cases.map((item, index) => ({item, index})).filter(({item}) => !item.componentFixture);
+  const treatments = {};
+  for (const {item} of reviewed) {
+    if (treatments[item.treatmentId]) continue;
+    const treatment = registry.treatments.find(row => row.id === item.treatmentId);
+    const relative = contactSheets[item.treatmentId];
+    const file = relative ? path.join(FIXTURE_ROOT, ...relative.split("/")) : null;
+    treatments[item.treatmentId] = {qaProfile: treatment?.qaProfile || null, profile: qaProfiles.profiles?.[treatment?.qaProfile], rendererModule: treatment?.renderer?.module || null,
+      contactSheetFile: file, contactSheetRelative: file ? relativeRoot(file) : null, contactSheetSha256: file && fs.existsSync(file) ? sha256(file) : null};
+  }
+  const qa = await runTreatmentFixtureQa({
+    root: ROOT, projectDir: COMPOSITION_DIR, episode: FIXTURE_EPISODE, qaProfileSha256: sha256(qaProfilesPath), treatments, skipSemantic,
+    cases: reviewed.map(({item, index}) => ({
+      caseId: `${item.treatmentId}#${item.variant}`, treatmentId: item.treatmentId, rootSelector: `#fixture-scene-${index}`,
+      motionKind: OVERLAY_TREATMENTS.has(item.treatmentId) ? "overlay" : "motion", startSec: item.startSec, durationSec: item.durationSec, params: item.params,
+      decorativeSelectors: [".fixture-label"],
+      frames: ["10%", "50%", "90%"].map((label, sample) => ({label, file: frameFiles[index * 3 + sample], timeSec: item.startSec + item.durationSec * [.1, .5, .9][sample]})),
+    })),
+  });
+  const rows = qa.rows;
+  const status = skipSemantic ? "not-run" : rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed";
+  return {status, task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), deterministicGate: qa.gate, rows};
 }
 
 export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false, only = null } = {}) {
@@ -1411,9 +1418,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     row.passed = Object.values(row.checks).every(Boolean);
   }
   const contactSheets = await makeContactSheets(built.cases, firstFrames);
-  const s27 = pixelOnly
-    ? { status: "not-run", task: "semantic-frame-review", note: "Skipped by explicit local-only/no-network fixture run.", rows: [] }
-    : await runS27FixtureReviews(contactSheets);
+  const semanticReview = await runFixtureQa(built.cases, firstFrames, contactSheets, {skipSemantic: pixelOnly});
   const failed = results.filter(row => !row.passed);
   const stillRows = results.filter(row => row.treatmentId === "still-motion");
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
@@ -1425,9 +1430,9 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const videoModuleApproved = Boolean(legacyVideo?.passed) && moduleVideoRows.length === 3 && moduleVideoRows.every(row => row.passed && row.checks.videoNotBlack && row.checks.videoMotion && row.checks.videoFrameFilled && row.checks.videoCreditPixels && row.checks.videoAudioStripped && row.dom?.checks.videoContract && row.dom?.checks.videoCreditVisible);
   const componentFixtureResult = results.find(row => row.componentFixture) || null;
   const pixelTreatmentPassed = Object.fromEntries([...new Set(results.filter(row => !row.componentFixture).map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
-  const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
+  const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && semanticReview.rows.find(row => row.treatmentId === id)?.passed === true]));
   const pixelChecksPassed = Object.values(pixelTreatmentPassed).every(Boolean) && Boolean(componentFixtureResult?.passed);
-  const allPassed = pixelChecksPassed && s27.status === "passed" && Object.values(treatmentPassed).every(Boolean);
+  const allPassed = pixelChecksPassed && semanticReview.status === "passed" && Object.values(treatmentPassed).every(Boolean);
   const summary = {
     schemaVersion: 5,
     fixtureId: "treatment-fixture-v5",
@@ -1469,11 +1474,11 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     trackingCacheHit: built.trackingCacheHit,
     contactSheets,
     domEvidence,
-    s27,
+    semanticReview,
     results,
     failures: [
       ...failed.map(row => ({ treatmentId: row.treatmentId, variant: row.variant, kind: "pixel-or-dom", checks: row.checks })),
-      ...s27.rows.filter(row => !row.passed).map(row => ({ treatmentId: row.treatmentId, kind: "s27", verdict: row.verdict, errorClass: row.errorClass || null, reason: row.reason || row.note || null })),
+      ...semanticReview.rows.filter(row => !row.passed).map(row => ({ treatmentId: row.treatmentId, kind: row.deterministic?.passed === false ? "deterministic-gate" : "semantic-review", verdict: row.verdict, errorClass: row.errorClass || null, reason: row.reason || row.note || null })),
     ],
   };
   if (only) { summary.partialOnly = only; fs.writeFileSync(PARTIAL_SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`); return summary; }

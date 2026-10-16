@@ -11,7 +11,7 @@ import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
-import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
+import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -271,6 +271,8 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
       expectedText: fragment.qa.expectText,
       expectedElements: fragment.qa.expectElements,
       syntheticData: true,
+      params,
+      rendererModule: treatment.renderer?.module || null,
     });
   }
   const gsapSource = fs.readFileSync(path.join(ROOT, "assets/vendor/gsap.min.js"), "utf8");
@@ -303,6 +305,7 @@ async function makeSemanticContactSheet(row, video) {
     const header = Buffer.from(`<svg width="480" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#071A2B"/><text x="18" y="28" fill="#fff" font-family="Arial" font-size="22" font-weight="700">${sample.label}</text></svg>`);
     composite.push({input: header, left: index * 480, top: 0});
     sample.timeSec = time;
+    sample.file = frame;
     sample.frameSha256 = sha(fs.readFileSync(frame));
   }
   const output = path.join(CONTACT_DIR, `${row.id}.jpg`);
@@ -317,6 +320,22 @@ async function frameVariance(file) {
   const { data } = await sharp(file).resize(24, 14).greyscale().raw().toBuffer({ resolveWithObject: true });
   const mean = data.reduce((sum, value) => sum + value, 0) / data.length;
   return data.reduce((sum, value) => sum + (value - mean) ** 2, 0) / data.length;
+}
+
+// Gate descriptor per catalog case: root section, probes for numeric precision and marker overlap, and the outgoing/incoming
+// selectors for seam transitions. A transition whose fixture renders no outgoing/incoming subject gets none, and the gate then fails
+// it as gate_input_invalid: the fixture must show both subjects before that transition can qualify.
+const CATALOG_TRANSITIONS = {
+  "cut-the-curve": {outgoing: "#catalog-cut-the-curve .catalog-curve-outgoing", incoming: "#catalog-cut-the-curve .catalog-curve-incoming"},
+  "text-match-cut": {outgoing: "#catalog-text-match-cut .catalog-match-shot-outgoing", incoming: "#catalog-text-match-cut .catalog-match-shot-incoming"},
+  "fade-through": {outgoing: "#catalog-fade-through", incoming: "#fixture-fade-through .catalog-fixture-incoming"},
+};
+export function catalogGateDescriptor(row) {
+  const descriptor = {family: row.family, rootSelector: `#fixture-${row.id}`, startSec: row.startSec, durationSec: row.durationSec, params: row.params};
+  if (["count-up", "number-wheel"].includes(row.id)) descriptor.numeric = {selector: `#catalog-${row.id} .catalog-value`, target: Number(row.params?.value)};
+  if (row.id === "marker-highlight") descriptor.marker = {boxSelector: "#catalog-marker-highlight .catalog-marker-highlight-fill", textSelector: "#catalog-marker-highlight .catalog-marker-highlight-text"};
+  if (CATALOG_TRANSITIONS[row.id]) descriptor.transition = CATALOG_TRANSITIONS[row.id];
+  return descriptor;
 }
 
 export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) {
@@ -341,23 +360,21 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
     results.push(result);
     reviewInputs.push({row, result, sheet});
   }
-  const s27Rows = await Promise.all(reviewInputs.map(input => reviewTreatmentContactSheet({
-      root: ROOT,
-      episode: FIXTURE_EPISODE,
-      treatmentId: input.row.id,
-      qaProfile: input.row.qaProfile,
-      profile: {checks: input.row.qaChecks, completenessFrame: input.row.completenessFrame, legibilityFrames: input.row.legibilityFrames},
-      contactSheetFile: input.sheet.file,
-      contactSheetRelative: input.result.contactSheet,
-      contactSheetSha256: input.result.contactSha256,
-      qaProfileSha256: built.qaProfilesHash,
-    })));
-  const s27 = {status: s27Rows.every(row => row.passed) ? "passed" : s27Rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, rows: s27Rows};
+  // Deterministic HyperFrames check gate over every case, then the pinned semantic review on the full-resolution frames (W629).
+  const qa = await runTreatmentFixtureQa({
+    root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash,
+    cases: reviewInputs.map(({row, sheet}) => ({caseId: row.id, treatmentId: row.id, ...catalogGateDescriptor(row), frames: sheet.samples.map(sample => ({label: sample.label, file: sample.file, timeSec: sample.timeSec}))})),
+    treatments: Object.fromEntries(reviewInputs.map(({row, result, sheet}) => [row.id, {qaProfile: row.qaProfile, rendererModule: row.rendererModule,
+      profile: {checks: row.qaChecks, completenessFrame: row.completenessFrame, legibilityFrames: row.legibilityFrames},
+      contactSheetFile: sheet.file, contactSheetRelative: result.contactSheet, contactSheetSha256: result.contactSha256}])),
+  });
+  const semanticRows = qa.rows;
+  const semanticReview = {status: semanticRows.every(row => row.passed) ? "passed" : semanticRows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, deterministicGate: qa.gate, framesDir: FRAME_DIR, rows: semanticRows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
   const pixelsPassed = results.length === (only?.length || 46) && results.every(row => row.rendered);
-  const summary = { schemaVersion: 1, status: pixelsPassed && s27.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, s27, results, createdAt: new Date().toISOString() };
+  const summary = { schemaVersion: 1, status: pixelsPassed && semanticReview.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, semanticReview, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
-  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; S27=${s27Rows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
+  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; review=${semanticRows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
   return summary;
 }
 

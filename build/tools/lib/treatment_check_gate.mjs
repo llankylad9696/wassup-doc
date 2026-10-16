@@ -1,7 +1,7 @@
 // Deterministic treatment gate (W629, F22): the pinned HyperFrames `check` (lint, runtime, layout, motion sidecar, WCAG contrast,
 // sweep_static) plus project probes, run on every treatment fixture composition BEFORE any model reviews it.
 //
-// WHY. The S27 semantic reviewer flipped on identical frames, and `hyperframes check` - the deterministic layout/motion/contrast
+// WHY. The treatment semantic reviewer flipped on identical frames, and `hyperframes check` - the deterministic layout/motion/contrast
 // gate the P11 chapter render already runs - was never run on treatment qualification fixtures. A measured defect (duplicate
 // disclosure label, frozen timeline, 24 px text, 2.5 vs 2 decimals, a highlight off its text line) must never depend on a model
 // noticing it. Any `check` error or probe failure is a deterministic FAIL with selector, bbox, sample time and snapshot path, and

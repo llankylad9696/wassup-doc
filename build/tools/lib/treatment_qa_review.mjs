@@ -1,4 +1,4 @@
-// S27 treatment semantic reviewer (W629, F22).
+// Treatment semantic reviewer (W629, F22).
 //
 // WHY THIS WAS REBUILT. On 2026-10-16 the same frames got FAIL, FAIL, PASS and eight catalog treatments flipped PASS to FAIL with
 // byte-identical frames. Causes: (a) the review route had a fallback chain, so the judging model silently changed with quota;
@@ -17,7 +17,7 @@
 //      own full-resolution image (media_resolution HIGH), instruction after the media, structured per-check observations;
 //   4. three votes: 3/3 PASS -> PASS, 3/3 FAIL -> FAIL, any split -> one tie-break by the reserved complex model; agreement with
 //      the two-vote majority stands, otherwise UNSURE (not qualified, listed for director adjudication). A split never passes;
-//   5. publish_treatment_qualification.mjs refuses S27 results whose reviewer fingerprint has no passing calibration receipt
+//   5. publish_treatment_qualification.mjs refuses semantic-review results whose reviewer fingerprint has no passing calibration receipt
 //      (calibrate_treatment_reviewer.mjs; set/receipt helpers live here so both tools share one definition).
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -27,12 +27,12 @@ import {assertFixtureEpisode} from "./fixture_episode.mjs";
 import {geminiReviewRetryMaxTokens, runLlmTask} from "./llm_client.mjs";
 import {qualificationInputsHash} from "./qualification_identity.mjs";
 
-export const S27_REVIEW_TASK = "semantic-frame-review";
-export const S27_TIEBREAK_TASK = "semantic-frame-review-tiebreak";
-export const S27_VOTE_COUNT = 3;
-export const S27_MAX_REPLACEMENT_VOTES = 2;
-export const S27_SAMPLE_LABELS = Object.freeze(["10%", "50%", "90%"]);
-export const TREATMENT_QA_REQUEST_FORMAT_VERSION = "s27-per-frame-v2";
+export const SEMANTIC_REVIEW_TASK = "semantic-frame-review";
+export const SEMANTIC_TIEBREAK_TASK = "semantic-frame-review-tiebreak";
+export const SEMANTIC_VOTE_COUNT = 3;
+export const SEMANTIC_MAX_REPLACEMENT_VOTES = 2;
+export const SEMANTIC_SAMPLE_LABELS = Object.freeze(["10%", "50%", "90%"]);
+export const TREATMENT_QA_REQUEST_FORMAT_VERSION = "semantic-per-frame-v2";
 export const TREATMENT_QA_VERDICT_STORE_DIR = "build/runtime/treatment_qa_verdicts";
 export const CALIBRATION_SET_DIR = "build/fixtures/treatment_qa_calibration";
 export const CALIBRATION_RECEIPT_PATH = "build/qualification/treatment_reviewer_calibration/receipt.json";
@@ -57,11 +57,11 @@ const inside = (parent, child) => {
 
 // ---------------------------------------------------------------------------------------------------------------- routes
 
-/** Structural validation of the two S27 routes. The model ids come from config; the pin is "one model, no fallback". */
-export function validateS27Routes(routing) {
+/** Structural validation of the two semantic-review routes. The model ids come from config; the pin is "one model, no fallback". */
+export function validateSemanticReviewRoutes(routing) {
   const errors = [];
-  const review = routing?.tasks?.[S27_REVIEW_TASK];
-  const tiebreak = routing?.tasks?.[S27_TIEBREAK_TASK];
+  const review = routing?.tasks?.[SEMANTIC_REVIEW_TASK];
+  const tiebreak = routing?.tasks?.[SEMANTIC_TIEBREAK_TASK];
   const check = (name, spec) => {
     if (!spec || typeof spec !== "object") { errors.push(`${name} route is missing`); return; }
     if (spec.provider !== "gemini") errors.push(`${name} must use the gemini provider`);
@@ -76,13 +76,13 @@ export function validateS27Routes(routing) {
     if (!Number.isSafeInteger(spec.maxTokens) || spec.maxTokens < 1) errors.push(`${name} needs a positive integer maxTokens`);
     else if (!Number.isSafeInteger(cap) || cap < Math.ceil(spec.maxTokens * 1.35)) errors.push(`${name} model output cap must leave 35 percent headroom over maxTokens`);
   };
-  check(S27_REVIEW_TASK, review);
-  check(S27_TIEBREAK_TASK, tiebreak);
+  check(SEMANTIC_REVIEW_TASK, review);
+  check(SEMANTIC_TIEBREAK_TASK, tiebreak);
   if (review && tiebreak && review.model === tiebreak.model) errors.push("the tie-break must be a different model than the first-pass reviewer");
   return {ok: errors.length === 0, errors, review, tiebreak};
 }
 
-export function readS27Routing(root) {
+export function readSemanticReviewRouting(root) {
   const routingPath = path.join(root, "build", "config", "llm_routing.json");
   const bytes = fs.readFileSync(routingPath);
   return {routing: JSON.parse(bytes.toString("utf8")), routingSha256: digest(bytes)};
@@ -115,7 +115,7 @@ export function buildTreatmentQaReviewPrompt({treatmentId, qaProfile, profile}) 
     ? "Completeness is judged at the 90% final-state frame: all parameter-bound labels and values must be complete there. Judge the 10% and 50% frames for glitches and clipping. In the 10% and 50% frames, values that are still counting, rolling, typing or revealing toward their final value are expected progress, not truncation or incompleteness."
     : "Completeness is judged in every frame: all parameter-bound labels and values must be present at 10%, 50%, and 90%.";
   const legibility = `Judge text legibility and contrast only in these frames: ${legibilityLabels}. In other frames, do not fail low contrast during an entrance; still fail broken, garbled, or malformed glyphs. Ignore transitional mid-flip glyph combinations for spelling, but any settled characters must match their parameter-bound target; all settled text must match exactly in the 90% final-state frame.`;
-  return `You are an independent S27 semantic reviewer for one rendered motion-graphics treatment.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nYou receive full-resolution frames of the same treatment, each preceded by a text label ("10% of the move", "50% of the move", "90% of the move"). The 90% frame is the final settled state.\nChecks (judge every one, using only visible evidence):\n${checks}\n${completeness}\n${legibility}\nFor every check write an observation of what is actually visible in the frames that bears on that check, then set pass to true only if the check is satisfied by what is visible; set pass false if it is violated or cannot be verified from the frames. Do not assume anything that is not visible. Layout, motion and contrast measurements ran in a separate deterministic gate; you judge what is shown and whether it is correct, complete and matches the parameters. This review is an observation only; mayAccept is false and you do not qualify the treatment.`;
+  return `You are an independent treatment semantic reviewer for one rendered motion-graphics treatment.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nYou receive full-resolution frames of the same treatment, each preceded by a text label ("10% of the move", "50% of the move", "90% of the move"). The 90% frame is the final settled state.\nChecks (judge every one, using only visible evidence):\n${checks}\n${completeness}\n${legibility}\nFor every check write an observation of what is actually visible in the frames that bears on that check, then set pass to true only if the check is satisfied by what is visible; set pass false if it is violated or cannot be verified from the frames. Do not assume anything that is not visible. Layout, motion and contrast measurements ran in a separate deterministic gate; you judge what is shown and whether it is correct, complete and matches the parameters. This review is an observation only; mayAccept is false and you do not qualify the treatment.`;
 }
 
 /** The instruction placed AFTER the media (Google recommended order). */
@@ -148,8 +148,8 @@ export const promptTemplateSha256 = () => digest(promptTemplateSource());
 
 /** The reviewer fingerprint a calibration receipt is bound to: model + prompt template + request format + route. */
 export function reviewerFingerprint(routing) {
-  const routes = validateS27Routes(routing);
-  if (!routes.ok) throw Object.assign(new Error(`S27 review routes are invalid: ${routes.errors.join("; ")}`), {errorClass: "review-route-invalid"});
+  const routes = validateSemanticReviewRoutes(routing);
+  if (!routes.ok) throw Object.assign(new Error(`semantic review routes are invalid: ${routes.errors.join("; ")}`), {errorClass: "review-route-invalid"});
   return {
     model: routes.review.model,
     tiebreakModel: routes.tiebreak.model,
@@ -235,7 +235,7 @@ function validateRenderIdentity(identity) {
 /** Cache identity = render input identity, never the contact-sheet or frame bytes. */
 export function buildTreatmentReviewIdentity({renderIdentity, treatmentId, qaProfile, qaProfileSha256, systemText, fingerprint, deterministicSummary}) {
   const identity = {
-    task: S27_REVIEW_TASK,
+    task: SEMANTIC_REVIEW_TASK,
     treatmentId,
     qaProfile,
     qaProfileSha256: String(qaProfileSha256 || "").toLowerCase(),
@@ -315,9 +315,9 @@ export function decideTreatmentReview({votes, tiebreakVerdict = null}) {
   const verdicts = votes.map(vote => vote.verdict);
   const passes = verdicts.filter(verdict => verdict === "PASS").length;
   const fails = verdicts.filter(verdict => verdict === "FAIL").length;
-  if (verdicts.length !== S27_VOTE_COUNT || passes + fails !== S27_VOTE_COUNT) return {outcome: "BLOCKED", split: false, majority: null, needsTiebreak: false};
-  if (passes === S27_VOTE_COUNT) return {outcome: "PASS", split: false, majority: "PASS", needsTiebreak: false};
-  if (fails === S27_VOTE_COUNT) return {outcome: "FAIL", split: false, majority: "FAIL", needsTiebreak: false};
+  if (verdicts.length !== SEMANTIC_VOTE_COUNT || passes + fails !== SEMANTIC_VOTE_COUNT) return {outcome: "BLOCKED", split: false, majority: null, needsTiebreak: false};
+  if (passes === SEMANTIC_VOTE_COUNT) return {outcome: "PASS", split: false, majority: "PASS", needsTiebreak: false};
+  if (fails === SEMANTIC_VOTE_COUNT) return {outcome: "FAIL", split: false, majority: "FAIL", needsTiebreak: false};
   const majority = passes > fails ? "PASS" : "FAIL";
   if (!tiebreakVerdict) return {outcome: null, split: true, majority, needsTiebreak: true};
   return {outcome: tiebreakVerdict === majority ? majority : "UNSURE", split: true, majority, needsTiebreak: false};
@@ -345,7 +345,7 @@ async function castVote({root, episode, task, spec, request, providerMaxOutputTo
   const base = {voteIndex, model, requestId, usage: result?.usage || null, retryCount};
   const invalid = (errorClass, reason, extra = {}) => ({...base, valid: false, verdict: "INVALID", errorClass, reason, ...extra});
   if (truncated(result)) return invalid("truncated-completion", "review completion was truncated after the output-budget retry", {availability: false});
-  if (unavailable(result)) return invalid(result?.errorClass || "provider-error", result?.reason || "S27 review unavailable", {availability: true});
+  if (unavailable(result)) return invalid(result?.errorClass || "provider-error", result?.reason || "semantic review unavailable", {availability: true});
   // The pinned model must have answered. A missing model identity is a mismatch too: the answer's origin is unknown.
   if (model !== spec.model) return invalid("route-model-mismatch", `vote was answered by ${model || "an unknown model"}, the pinned reviewer is ${spec.model}`, {availability: true});
   const parsed = parseTreatmentQaAnswer(result.text, profile);
@@ -365,7 +365,7 @@ function blockedRow(base, errorClass, reason, extra = {}) {
 
 /**
  * Semantic review of one treatment from its full-resolution sample frames: three pinned votes, tie-break on a split.
- * Returns an S27 row (verdict PASS|FAIL|BLOCKED; outcome additionally UNSURE, which is verdict BLOCKED so that publication
+ * Returns a semantic-review row (verdict PASS|FAIL|BLOCKED; outcome additionally UNSURE, which is verdict BLOCKED so that publication
  * keeps its PASS|FAIL|BLOCKED contract while the director adjudication list is explicit).
  */
 export async function reviewTreatmentFrames({
@@ -382,11 +382,11 @@ export async function reviewTreatmentFrames({
   catch (error) { return blockedRow(base, "qa-profile-missing", error.message); }
   let routing, routes, fingerprint;
   try {
-    routing = readS27Routing(root).routing;
-    routes = validateS27Routes(routing);
-    if (!routes.ok) return blockedRow(base, "review-route-invalid", `S27 review routes are invalid: ${routes.errors.join("; ")}`);
+    routing = readSemanticReviewRouting(root).routing;
+    routes = validateSemanticReviewRoutes(routing);
+    if (!routes.ok) return blockedRow(base, "review-route-invalid", `semantic review routes are invalid: ${routes.errors.join("; ")}`);
     fingerprint = reviewerFingerprint(routing);
-  } catch (error) { return blockedRow(base, "review-route-invalid", `S27 review routing is unreadable: ${error.message}`); }
+  } catch (error) { return blockedRow(base, "review-route-invalid", `semantic review routing is unreadable: ${error.message}`); }
   base.reviewerFingerprint = fingerprint;
   let loaded;
   try { loaded = loadReviewFrames({root, frames}); }
@@ -408,35 +408,35 @@ export async function reviewTreatmentFrames({
   const tiebreakCap = Number(routing.geminiModelLimits[routes.tiebreak.model].maxOutputTokens);
   const cast = (task, spec, cap, voteIndex) => castVote({root, episode: fixtureEpisode, task, spec, request, providerMaxOutputTokens: cap, profile, voteIndex, runTask, sleep});
 
-  const attempts = await Promise.all(Array.from({length: S27_VOTE_COUNT}, (_, index) => cast(S27_REVIEW_TASK, routes.review, providerCap, index)));
+  const attempts = await Promise.all(Array.from({length: SEMANTIC_VOTE_COUNT}, (_, index) => cast(SEMANTIC_REVIEW_TASK, routes.review, providerCap, index)));
   // A malformed answer is replaced (bounded); an unavailable or wrong-model answer is not a replaceable outcome.
   let replacements = 0;
   for (const attempt of [...attempts]) {
-    if (attempt.valid || attempt.availability !== false || replacements >= S27_MAX_REPLACEMENT_VOTES) continue;
+    if (attempt.valid || attempt.availability !== false || replacements >= SEMANTIC_MAX_REPLACEMENT_VOTES) continue;
     replacements += 1;
-    attempts.push(await cast(S27_REVIEW_TASK, routes.review, providerCap, S27_VOTE_COUNT + replacements - 1));
+    attempts.push(await cast(SEMANTIC_REVIEW_TASK, routes.review, providerCap, SEMANTIC_VOTE_COUNT + replacements - 1));
   }
   const valid = attempts.filter(attempt => attempt.valid);
   const retryCount = attempts.reduce((sum, attempt) => sum + attempt.retryCount, 0);
   const usage = attempts.map(attempt => attempt.usage);
   const votes = attempts.map(publicVote);
-  if (valid.length < S27_VOTE_COUNT) {
+  if (valid.length < SEMANTIC_VOTE_COUNT) {
     const pinnedUnavailable = attempts.some(attempt => !attempt.valid && attempt.availability === true);
     const lastInvalid = [...attempts].reverse().find(attempt => !attempt.valid);
     // Standing media-transmission authorization is a distinct, actionable class the fixtures report separately.
     if (attempts.some(attempt => attempt.errorClass === "authorization-required")) {
-      return blockedRow({...base, retryCount}, "authorization-required", "media transmission is not authorized for the S27 review", {votes, usage});
+      return blockedRow({...base, retryCount}, "authorization-required", "media transmission is not authorized for the semantic review", {votes, usage});
     }
     return blockedRow({...base, retryCount}, pinnedUnavailable ? "review-unavailable" : "insufficient-valid-votes",
-      pinnedUnavailable ? `the pinned reviewer ${routes.review.model} did not answer all ${S27_VOTE_COUNT} votes (${lastInvalid?.errorClass || "unavailable"}); no substitute model is allowed`
-        : `fewer than ${S27_VOTE_COUNT} valid votes after ${S27_MAX_REPLACEMENT_VOTES} replacements (${lastInvalid?.errorClass || "invalid"})`,
+      pinnedUnavailable ? `the pinned reviewer ${routes.review.model} did not answer all ${SEMANTIC_VOTE_COUNT} votes (${lastInvalid?.errorClass || "unavailable"}); no substitute model is allowed`
+        : `fewer than ${SEMANTIC_VOTE_COUNT} valid votes after ${SEMANTIC_MAX_REPLACEMENT_VOTES} replacements (${lastInvalid?.errorClass || "invalid"})`,
       {votes, usage});
   }
-  const firstThree = valid.slice(0, S27_VOTE_COUNT);
+  const firstThree = valid.slice(0, SEMANTIC_VOTE_COUNT);
   let decision = decideTreatmentReview({votes: firstThree});
   let tiebreak = null;
   if (decision.needsTiebreak) {
-    tiebreak = await cast(S27_TIEBREAK_TASK, routes.tiebreak, tiebreakCap, 100);
+    tiebreak = await cast(SEMANTIC_TIEBREAK_TASK, routes.tiebreak, tiebreakCap, 100);
     if (!tiebreak.valid) {
       return blockedRow({...base, retryCount: retryCount + tiebreak.retryCount}, "tiebreak-unavailable",
         `the votes split and the tie-break by ${routes.tiebreak.model} produced no valid answer (${tiebreak.errorClass}); a split never passes`,
@@ -470,7 +470,7 @@ export async function reviewTreatmentFrames({
 }
 
 /**
- * S27 row for one treatment: the deterministic gate result is mandatory and decisive, then the semantic review of the frames.
+ * semantic-review row for one treatment: the deterministic gate result is mandatory and decisive, then the semantic review of the frames.
  * `deterministic` is that treatment's result from runTreatmentQaGate ({passed, summary, identitySha256}).
  * `contactSheetFile` is evidence only (its sha is recorded and bound to the fixture summary, never part of the cache identity).
  */
@@ -583,15 +583,15 @@ export function validateCalibrationReceipt({receipt, fingerprint, setHash, minIt
 }
 
 /**
- * Publication guard: every PASS S27 row must carry the current reviewer fingerprint and a passing calibration receipt must exist
+ * Publication guard: every PASS semantic-review row must carry the current reviewer fingerprint and a passing calibration receipt must exist
  * for that fingerprint and the committed set. Throws; there is no skip.
  */
-export function assertReviewerCalibrated({root = process.cwd(), s27Rows = [], receipt = undefined, setHash = undefined, minItems = undefined, requireInputKind = undefined} = {}) {
-  const passRows = s27Rows.filter(row => row?.verdict === "PASS");
+export function assertReviewerCalibrated({root = process.cwd(), semanticRows = [], receipt = undefined, setHash = undefined, minItems = undefined, requireInputKind = undefined} = {}) {
+  const passRows = semanticRows.filter(row => row?.verdict === "PASS");
   if (!passRows.length) return {checked: 0};
-  const fail = message => { throw new Error(`S27 reviewer is not calibrated: ${message}`); };
+  const fail = message => { throw new Error(`semantic reviewer is not calibrated: ${message}`); };
   let fingerprint;
-  try { fingerprint = reviewerFingerprint(readS27Routing(root).routing); }
+  try { fingerprint = reviewerFingerprint(readSemanticReviewRouting(root).routing); }
   catch (error) { fail(error.message); }
   const staleRow = passRows.find(row => canonicalJson(row.reviewerFingerprint ?? null) !== canonicalJson(fingerprint));
   if (staleRow) fail(`PASS row for ${staleRow.treatmentId} was not produced by the current pinned reviewer fingerprint`);

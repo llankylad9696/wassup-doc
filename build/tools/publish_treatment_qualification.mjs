@@ -49,7 +49,7 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
       treatmentSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
       !validTimestamp(treatmentSummary.generatedAt) || !Array.isArray(treatmentSummary.results) ||
       !treatmentSummary.pixelTreatmentPassed || typeof treatmentSummary.pixelTreatmentPassed !== "object" ||
-      !Array.isArray(treatmentSummary.s27?.rows)) {
+      !Array.isArray(treatmentSummary.semanticReview?.rows)) {
     throw new Error("treatment fixture summary identity or evidence is incomplete or stale");
   }
   // Per-treatment qualification (user 2026-10-03): a catalog run with some FAIL/BLOCKED reviews still publishes. Only
@@ -65,15 +65,15 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
     throw new Error("catalog-adopted fixture summary identity or render evidence is incomplete or stale");
   }
   const catalogIds = catalogSummary.results.map(row => String(row?.id || ""));
-  const catalogReviews = Array.isArray(catalogSummary.s27?.rows) ? catalogSummary.s27.rows : [];
+  const catalogReviews = Array.isArray(catalogSummary.semanticReview?.rows) ? catalogSummary.semanticReview.rows : [];
   const reviewIds = catalogReviews.map(row => String(row?.treatmentId || ""));
-  if (!["passed", "failed"].includes(catalogSummary.s27?.status) || catalogSummary.s27?.task !== "semantic-frame-review" || catalogSummary.s27?.mayAccept !== false ||
+  if (!["passed", "failed"].includes(catalogSummary.semanticReview?.status) || catalogSummary.semanticReview?.task !== "semantic-frame-review" || catalogSummary.semanticReview?.mayAccept !== false ||
       catalogReviews.length !== catalogSummary.itemCount || new Set(catalogIds).size !== catalogIds.length || new Set(reviewIds).size !== reviewIds.length ||
-      [...catalogIds].sort().join("\n") !== [...reviewIds].sort().join("\n") || catalogSummary.s27.rows.some(row =>
+      [...catalogIds].sort().join("\n") !== [...reviewIds].sort().join("\n") || catalogSummary.semanticReview.rows.some(row =>
         !["PASS", "FAIL", "BLOCKED"].includes(row?.verdict) || row?.mayAccept !== false ||
         (row.verdict === "PASS" && (row?.passed !== true || !validHash(row?.contactSheetSha256) ||
           !validHash(row?.reviewInputSha256) || !row?.authoredBy?.model || row?.authoredBy?.provider !== "gemini")))) {
-    throw new Error("catalog-adopted fixture summary lacks complete, independent S27 review rows");
+    throw new Error("catalog-adopted fixture summary lacks complete, independent semantic review rows");
   }
   const reviewsByTreatment = new Map(catalogReviews.map(row => [row.treatmentId, row]));
   for (const result of catalogSummary.results) {
@@ -177,9 +177,9 @@ function blockedReasons({ treatmentId, treatmentSummary, catalogSummary, outputP
         row.checks && Object.keys(row.checks).length > 0 && Object.values(row.checks).every(value => value === true));
   if (!pixelPassed || (!isCatalogAdopted && treatmentSummary.treatmentPassed?.[treatmentId] !== true)) reasons.push("PIXEL_CHECKS_FAILED_OR_MISSING");
   const semanticRows = isCatalogAdopted
-    ? catalogSummary.s27.rows.filter(row => row?.treatmentId === treatmentId)
-    : treatmentSummary.s27.rows.filter(row => row?.treatmentId === treatmentId);
-  if (semanticRows.length !== 1 || semanticRows[0].passed !== true || semanticRows[0].verdict !== "PASS") reasons.push("S27_SEMANTIC_REVIEW_FAILED_OR_MISSING");
+    ? catalogSummary.semanticReview.rows.filter(row => row?.treatmentId === treatmentId)
+    : treatmentSummary.semanticReview.rows.filter(row => row?.treatmentId === treatmentId);
+  if (semanticRows.length !== 1 || semanticRows[0].passed !== true || semanticRows[0].verdict !== "PASS") reasons.push("SEMANTIC_REVIEW_FAILED_OR_MISSING");
   if (!outputProbe?.passed) reasons.push(outputProbe?.code || "OUTPUT_PROBE_UNAVAILABLE");
   return { reasons, rows, semanticRow: semanticRows[0] || null, pixelPassed, catalogAdopted: isCatalogAdopted };
 }
@@ -210,7 +210,7 @@ function buildBlockedDisposition({ root, treatment, registryHash, engineCommit, 
 function buildQualification({ treatment, registryHash, engineCommit, qualificationInputsHash: inputsHash, treatmentSummary, catalogSummary, outputProbe, evidenceHashes, facts }) {
   const sourceSummaryHash = facts.catalogAdopted ? evidenceHashes.catalogSummaryHash : evidenceHashes.treatmentSummaryHash;
   const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: sourceSummaryHash, rows: facts.rows})];
-  const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: sourceSummaryHash, review: facts.semanticRow})];
+  const semanticRefs = [hashObject({kind: "treatment-semantic-review", treatmentId: treatment.id, summaryHash: sourceSummaryHash, review: facts.semanticRow})];
   const probeRef = outputProbe.evidenceRefs?.[0] || hashObject({kind: "catalog-output-probe", summaryHash: evidenceHashes.catalogSummaryHash, renderHash: catalogSummary.render.sha256});
   const renderHash = hashObject({treatmentId: treatment.id, treatmentSummaryHash: evidenceHashes.treatmentSummaryHash, catalogRenderHash: catalogSummary.render.sha256, pixelRefs, semanticRefs, probeRef});
   const elapsedMs = Number(catalogSummary.render.elapsedSeconds) * 1000;
@@ -358,9 +358,9 @@ export async function publishTreatmentQualifications({ root = ROOT, treatmentSum
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true}).trim();
   const registryHash = computeRegistryHash(registry);
   assertCurrentSummaryIdentity({root, registryHash, engineCommit, treatmentSummary, catalogSummary});
-  // W629: S27 PASS rows only count when the pinned reviewer (model, prompt template, request format, route) that produced them has a
+  // W629: semantic-review PASS rows only count when the pinned reviewer (model, prompt template, request format, route) that produced them has a
   // passing calibration receipt for the committed adjudicated set (calibrate_treatment_reviewer.mjs). No receipt, no publication.
-  assertReviewerCalibrated({root, s27Rows: [...(treatmentSummary.s27?.rows || []), ...(catalogSummary.s27?.rows || [])]});
+  assertReviewerCalibrated({root, semanticRows: [...(treatmentSummary.semanticReview?.rows || []), ...(catalogSummary.semanticReview?.rows || [])]});
   const outputProbe = await probeCatalogOutput({root, catalogSummary});
   const publication = buildTreatmentQualificationPublication({
     root, registry, treatmentSummary, catalogSummary, engineCommit, outputProbe,

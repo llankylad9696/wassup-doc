@@ -9,7 +9,7 @@ import {fileURLToPath} from "node:url";
 import {CONTACT_PANEL, calibrateTreatmentReviewer, cropContactSheetPanels} from "./calibrate_treatment_reviewer.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {
-  CALIBRATION_RECEIPT_PATH, CALIBRATION_SET_DIR, CALIBRATION_THRESHOLDS, loadCalibrationSet, readS27Routing, reviewerFingerprint, validateCalibrationReceipt,
+  CALIBRATION_RECEIPT_PATH, CALIBRATION_SET_DIR, CALIBRATION_THRESHOLDS, loadCalibrationSet, readSemanticReviewRouting, reviewerFingerprint, validateCalibrationReceipt,
 } from "./lib/treatment_qa_review.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,9 +68,9 @@ try {
   assert.ok(seen.every(args => args.frames.length === 3 && args.frames.every(frame => frame.file.endsWith(".png"))));
   assert.equal(perfect.receipt.inputKind, "contact-sheet-panels");
   assert.equal(fs.existsSync(receiptFile), true, "a passing calibration writes the receipt");
-  const fingerprint = reviewerFingerprint(readS27Routing(root).routing);
+  const fingerprint = reviewerFingerprint(readSemanticReviewRouting(root).routing);
   const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
-  assert.deepEqual(receipt.fingerprint, fingerprint, "s27-reviewer-calibrated: the receipt is bound to the model, prompt template, request format and route");
+  assert.deepEqual(receipt.fingerprint, fingerprint, "semantic-reviewer-calibrated: the receipt is bound to the model, prompt template, request format and route");
   assert.equal(receipt.setHash, set.setHash);
   assert.deepEqual(receipt.thresholds, CALIBRATION_THRESHOLDS);
   // 4 sheet-panel items can never certify publication (too small, wrong input kind)

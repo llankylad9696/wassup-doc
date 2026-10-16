@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// W629 (F22): the S27 treatment reviewer. No network: the LLM adapter (runTask) is faked.
+// W629 (F22): the treatment semantic reviewer. No network: the LLM adapter (runTask) is faked.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -9,10 +9,10 @@ import {FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {buildGeminiRequestBody} from "./lib/llm_client.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {
-  CALIBRATION_THRESHOLDS, CALIBRATION_PUBLISH_INPUT_KIND, S27_REVIEW_TASK, S27_TIEBREAK_TASK, TREATMENT_QA_REQUEST_FORMAT_VERSION,
+  CALIBRATION_THRESHOLDS, CALIBRATION_PUBLISH_INPUT_KIND, SEMANTIC_REVIEW_TASK, SEMANTIC_TIEBREAK_TASK, TREATMENT_QA_REQUEST_FORMAT_VERSION,
   assertReviewerCalibrated, buildCalibrationReceipt, buildTreatmentQaRequest, buildTreatmentRenderIdentity, decideTreatmentReview,
-  evaluateCalibration, parseTreatmentQaAnswer, readS27Routing, readStoredVerdict, reviewTreatmentContactSheet, reviewTreatmentFrames,
-  reviewerFingerprint, validateCalibrationReceipt, validateS27Routes,
+  evaluateCalibration, parseTreatmentQaAnswer, readSemanticReviewRouting, readStoredVerdict, reviewTreatmentContactSheet, reviewTreatmentFrames,
+  reviewerFingerprint, validateCalibrationReceipt, validateSemanticReviewRoutes,
 } from "./lib/treatment_qa_review.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,30 +21,30 @@ const episode = FIXTURE_RANGE_LABEL.split("-").at(-1);
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
-const { routing: realRouting } = readS27Routing(realRoot);
-const routes = validateS27Routes(realRouting);
+const { routing: realRouting } = readSemanticReviewRouting(realRoot);
+const routes = validateSemanticReviewRoutes(realRouting);
 assert.equal(routes.ok, true, routes.errors.join("; "));
 const REVIEW_MODEL = routes.review.model, TIEBREAK_MODEL = routes.tiebreak.model;
 
-// --- s27-reviewer-pinned-no-fallback: the shipped config is one model, no fallback, thinking high, and a drift fails closed.
-assert.equal(REVIEW_MODEL, "gemini-3.5-flash-lite", "s27-reviewer-pinned-no-fallback: the first-pass reviewer is gemini-3.5-flash-lite");
+// --- semantic-reviewer-pinned-no-fallback: the shipped config is one model, no fallback, thinking high, and a drift fails closed.
+assert.equal(REVIEW_MODEL, "gemini-3.5-flash-lite", "semantic-reviewer-pinned-no-fallback: the first-pass reviewer is gemini-3.5-flash-lite");
 assert.equal(TIEBREAK_MODEL, "gemini-3.8-flash", "the reserved complex model breaks a split");
-assert.deepEqual(routes.review.fallbackModels, [], "s27-reviewer-pinned-no-fallback: no fallback chain");
+assert.deepEqual(routes.review.fallbackModels, [], "semantic-reviewer-pinned-no-fallback: no fallback chain");
 assert.equal(routes.review.allowModelFallback, false);
 assert.equal(routes.review.googleRequestFormat.thinkingLevel, "high");
 assert.equal(routes.review.googleRequestFormat.mediaResolution, "MEDIA_RESOLUTION_HIGH");
 for (const [name, mutate] of Object.entries({
-  "a fallback chain": r => { r.tasks[S27_REVIEW_TASK].fallbackModels = ["gemini-3.1-flash-lite"]; },
-  "allowModelFallback true": r => { r.tasks[S27_REVIEW_TASK].allowModelFallback = true; },
-  "thinking low": r => { r.tasks[S27_REVIEW_TASK].googleRequestFormat.thinkingLevel = "low"; },
-  "a same-model tie-break": r => { r.tasks[S27_TIEBREAK_TASK].model = r.tasks[S27_REVIEW_TASK].model; },
-  "a missing tie-break": r => { delete r.tasks[S27_TIEBREAK_TASK]; },
-  "mayAccept true": r => { r.tasks[S27_REVIEW_TASK].mayAccept = true; },
+  "a fallback chain": r => { r.tasks[SEMANTIC_REVIEW_TASK].fallbackModels = ["gemini-3.1-flash-lite"]; },
+  "allowModelFallback true": r => { r.tasks[SEMANTIC_REVIEW_TASK].allowModelFallback = true; },
+  "thinking low": r => { r.tasks[SEMANTIC_REVIEW_TASK].googleRequestFormat.thinkingLevel = "low"; },
+  "a same-model tie-break": r => { r.tasks[SEMANTIC_TIEBREAK_TASK].model = r.tasks[SEMANTIC_REVIEW_TASK].model; },
+  "a missing tie-break": r => { delete r.tasks[SEMANTIC_TIEBREAK_TASK]; },
+  "mayAccept true": r => { r.tasks[SEMANTIC_REVIEW_TASK].mayAccept = true; },
 })) {
   const copy = structuredClone(realRouting);
   mutate(copy);
-  assert.equal(validateS27Routes(copy).ok, false, `${name} must be rejected`);
-  assert.throws(() => reviewerFingerprint(copy), /S27 review routes are invalid/, `${name}: no fingerprint for an invalid route`);
+  assert.equal(validateSemanticReviewRoutes(copy).ok, false, `${name} must be rejected`);
+  assert.throws(() => reviewerFingerprint(copy), /semantic review routes are invalid/, `${name}: no fingerprint for an invalid route`);
 }
 
 // --- fixtures
@@ -67,7 +67,7 @@ function fakeModel(script) {
     calls.push({task, input});
     const step = typeof script === "function" ? script({task, index: calls.length - 1, input}) : script[Math.min(calls.length - 1, script.length - 1)];
     if (step.raw) return step.raw;
-    const model = step.model || (task === S27_TIEBREAK_TASK ? TIEBREAK_MODEL : REVIEW_MODEL);
+    const model = step.model || (task === SEMANTIC_TIEBREAK_TASK ? TIEBREAK_MODEL : REVIEW_MODEL);
     return {text: answerFor(step.verdict), authoredBy: {provider: "gemini", model, requestId: `req-${calls.length}`}, usage: {promptTokens: 100, completionTokens: 40}, routeProvenance: {actualResolvedModel: model}};
   };
   return {runTask, calls};
@@ -102,18 +102,18 @@ try {
   assert.equal(decideTreatmentReview({votes: votes("FAIL", "FAIL", "FAIL")}).outcome, "FAIL");
   assert.equal(decideTreatmentReview({votes: votes("PASS", "PASS", "FAIL")}).needsTiebreak, true);
   assert.equal(decideTreatmentReview({votes: votes("PASS", "PASS", "FAIL"), tiebreakVerdict: "PASS"}).outcome, "PASS");
-  assert.equal(decideTreatmentReview({votes: votes("PASS", "PASS", "FAIL"), tiebreakVerdict: "FAIL"}).outcome, "UNSURE", "s27-split-votes-never-pass: a tie-break against the majority is UNSURE");
+  assert.equal(decideTreatmentReview({votes: votes("PASS", "PASS", "FAIL"), tiebreakVerdict: "FAIL"}).outcome, "UNSURE", "semantic-split-votes-never-pass: a tie-break against the majority is UNSURE");
   assert.equal(decideTreatmentReview({votes: votes("FAIL", "FAIL", "PASS"), tiebreakVerdict: "PASS"}).outcome, "UNSURE");
   assert.equal(decideTreatmentReview({votes: votes("FAIL", "FAIL", "PASS"), tiebreakVerdict: "FAIL"}).outcome, "FAIL");
 
-  // --- 3/3 PASS -> PASS, three first-pass calls only, cached by render identity (s27-cache-by-render-identity).
+  // --- 3/3 PASS -> PASS, three first-pass calls only, cached by render identity (semantic-review-cache-by-render-identity).
   const unanimous = fakeModel([{verdict: "PASS"}]);
   const first = await review({runTask: unanimous.runTask});
   assert.equal(first.verdict, "PASS");
   assert.equal(first.passed, true);
   assert.equal(first.cacheHit, false);
   assert.equal(unanimous.calls.length, 3, "three independent first-pass votes");
-  assert.ok(unanimous.calls.every(call => call.task === S27_REVIEW_TASK && call.input.media.length === 3 && call.input.disableCache === true));
+  assert.ok(unanimous.calls.every(call => call.task === SEMANTIC_REVIEW_TASK && call.input.media.length === 3 && call.input.disableCache === true));
   assert.ok(first.votes.every(vote => vote.model === REVIEW_MODEL && vote.verdict === "PASS"));
   assert.deepEqual(first.reviewerFingerprint, reviewerFingerprint(realRouting));
   assert.equal(first.authoredBy.provider, "gemini");
@@ -121,8 +121,8 @@ try {
   assert.ok(readStoredVerdict(root, first.reviewInputSha256), "the verdict is stored under the render identity");
   const reuse = fakeModel([{verdict: "FAIL"}]);
   const second = await review({runTask: reuse.runTask});
-  assert.equal(second.cacheHit, true, "s27-cache-by-render-identity: the same render identity reuses the stored verdict");
-  assert.equal(reuse.calls.length, 0, "s27-cache-by-render-identity: no model call on a cache hit");
+  assert.equal(second.cacheHit, true, "semantic-review-cache-by-render-identity: the same render identity reuses the stored verdict");
+  assert.equal(reuse.calls.length, 0, "semantic-review-cache-by-render-identity: no model call on a cache hit");
   assert.equal(second.verdict, "PASS");
   // Re-rendered frame bytes (a different JPEG/PNG) do NOT change the identity; the render inputs do.
   const rerenderedDir = path.join(root, "rerendered");
@@ -147,30 +147,30 @@ try {
   assert.match(failed.note, /check-1/);
 
   // --- split: tie-break by the reserved model; a tie-break against the majority never passes.
-  const agree = fakeModel(({task, index}) => task === S27_TIEBREAK_TASK ? {verdict: "PASS"} : {verdict: index === 2 ? "FAIL" : "PASS"});
+  const agree = fakeModel(({task, index}) => task === SEMANTIC_TIEBREAK_TASK ? {verdict: "PASS"} : {verdict: index === 2 ? "FAIL" : "PASS"});
   const resolved = await review({runTask: agree.runTask, renderIdentity: {...renderIdentity, params: {label: "Split agree"}}});
-  assert.equal(agree.calls.filter(call => call.task === S27_TIEBREAK_TASK).length, 1, "exactly one tie-break call");
-  assert.equal(agree.calls.find(call => call.task === S27_TIEBREAK_TASK).input.media.length, 3, "the tie-break gets the same request");
+  assert.equal(agree.calls.filter(call => call.task === SEMANTIC_TIEBREAK_TASK).length, 1, "exactly one tie-break call");
+  assert.equal(agree.calls.find(call => call.task === SEMANTIC_TIEBREAK_TASK).input.media.length, 3, "the tie-break gets the same request");
   assert.equal(resolved.verdict, "PASS");
   assert.equal(resolved.unanimous, false);
   assert.equal(resolved.tiebreak.model, TIEBREAK_MODEL);
-  const against = fakeModel(({task, index}) => task === S27_TIEBREAK_TASK ? {verdict: "FAIL"} : {verdict: index === 2 ? "FAIL" : "PASS"});
+  const against = fakeModel(({task, index}) => task === SEMANTIC_TIEBREAK_TASK ? {verdict: "FAIL"} : {verdict: index === 2 ? "FAIL" : "PASS"});
   const unsure = await review({runTask: against.runTask, renderIdentity: {...renderIdentity, params: {label: "Split against"}}});
-  assert.equal(unsure.passed, false, "s27-split-votes-never-pass: a split that the tie-break does not confirm never passes");
+  assert.equal(unsure.passed, false, "semantic-split-votes-never-pass: a split that the tie-break does not confirm never passes");
   assert.equal(unsure.outcome, "UNSURE");
   assert.equal(unsure.verdict, "BLOCKED", "UNSURE publishes as a non-PASS row");
   assert.equal(unsure.directorAdjudication, true);
   assert.equal(unsure.errorClass, "split-vote-unsure");
-  const noTiebreak = fakeModel(({task, index}) => task === S27_TIEBREAK_TASK ? {raw: {fallback: true, available: false, errorClass: "rate-limit", reason: "no capacity"}} : {verdict: index === 2 ? "FAIL" : "PASS"});
+  const noTiebreak = fakeModel(({task, index}) => task === SEMANTIC_TIEBREAK_TASK ? {raw: {fallback: true, available: false, errorClass: "rate-limit", reason: "no capacity"}} : {verdict: index === 2 ? "FAIL" : "PASS"});
   const blockedSplit = await review({runTask: noTiebreak.runTask, renderIdentity: {...renderIdentity, params: {label: "Split no tiebreak"}}});
-  assert.equal(blockedSplit.passed, false, "s27-split-votes-never-pass: an unavailable tie-break never passes");
+  assert.equal(blockedSplit.passed, false, "semantic-split-votes-never-pass: an unavailable tie-break never passes");
   assert.equal(blockedSplit.errorClass, "tiebreak-unavailable");
   assert.equal(readStoredVerdict(root, blockedSplit.reviewInputSha256), null, "an unavailable tie-break stores nothing");
 
   // --- a vote answered by any other model is INVALID; an unavailable pinned model blocks (never a substitute, never a PASS).
   const substitute = fakeModel(() => ({verdict: "PASS", model: "gemma-4-26b-a4b-it"}));
   const mismatched = await review({runTask: substitute.runTask, renderIdentity: {...renderIdentity, params: {label: "Mismatch"}}});
-  assert.equal(mismatched.passed, false, "s27-reviewer-pinned-no-fallback: a substituted model can never produce a PASS");
+  assert.equal(mismatched.passed, false, "semantic-reviewer-pinned-no-fallback: a substituted model can never produce a PASS");
   assert.equal(mismatched.errorClass, "review-unavailable");
   assert.ok(mismatched.votes.every(vote => vote.errorClass === "route-model-mismatch" && vote.verdict === "INVALID"));
   assert.equal(readStoredVerdict(root, mismatched.reviewInputSha256), null);
@@ -228,25 +228,25 @@ try {
   // Changing the evidence sheet bytes does not change the review identity.
   fs.writeFileSync(sheet, Buffer.from("a different re-encoded sheet"));
   const reSheet = await reviewTreatmentContactSheet({...common, contactSheetSha256: digest(fs.readFileSync(sheet)), deterministic: {passed: true, summary: "PASS: no errors"}});
-  assert.equal(reSheet.cacheHit, true, "s27-cache-by-render-identity: a re-encoded contact sheet is a cache hit");
+  assert.equal(reSheet.cacheHit, true, "semantic-review-cache-by-render-identity: a re-encoded contact sheet is a cache hit");
   assert.equal(reSheet.reviewInputSha256, detPass.reviewInputSha256);
 
-  // --- calibration (s27-reviewer-calibrated)
+  // --- calibration (semantic-reviewer-calibrated)
   const fingerprint = reviewerFingerprint(realRouting);
   assert.equal(fingerprint.requestFormatVersion, TREATMENT_QA_REQUEST_FORMAT_VERSION);
   assert.equal(fingerprint.model, REVIEW_MODEL);
   const mutated = structuredClone(realRouting);
-  mutated.tasks[S27_REVIEW_TASK].maxTokens = 40000;
+  mutated.tasks[SEMANTIC_REVIEW_TASK].maxTokens = 40000;
   assert.notEqual(reviewerFingerprint(mutated).routeSha256, fingerprint.routeSha256, "a routing change changes the fingerprint (re-calibrate)");
   const ruleOnly = structuredClone(realRouting);
-  ruleOnly.tasks[S27_REVIEW_TASK].rule = "reworded prose";
+  ruleOnly.tasks[SEMANTIC_REVIEW_TASK].rule = "reworded prose";
   assert.equal(reviewerFingerprint(ruleOnly).routeSha256, fingerprint.routeSha256, "prose in the route rule does not change the fingerprint");
   const goodRows = Array.from({length: 24}, (_, i) => ({id: `i${i}`, label: i % 2 ? "PASS" : "FAIL", verdicts: Array(3).fill(i % 2 ? "PASS" : "FAIL")}));
   const setHash = "9".repeat(64);
   const good = buildCalibrationReceipt({fingerprint, setHash, inputKind: CALIBRATION_PUBLISH_INPUT_KIND, repeats: 3, rows: goodRows});
   assert.equal(good.passed, true);
   assert.deepEqual(validateCalibrationReceipt({receipt: good, fingerprint, setHash}), {ok: true, errors: []});
-  const expectInvalid = (name, receipt, over = {}) => assert.equal(validateCalibrationReceipt({receipt, fingerprint, setHash, ...over}).ok, false, `s27-reviewer-calibrated: ${name} must be refused`);
+  const expectInvalid = (name, receipt, over = {}) => assert.equal(validateCalibrationReceipt({receipt, fingerprint, setHash, ...over}).ok, false, `semantic-reviewer-calibrated: ${name} must be refused`);
   expectInvalid("a changed fingerprint", good, {fingerprint: {...fingerprint, model: "gemini-other"}});
   expectInvalid("a changed set", good, {setHash: "8".repeat(64)});
   expectInvalid("a forged receipt body", {...good, setHash: "8".repeat(64)}, {setHash: "8".repeat(64)});
@@ -266,15 +266,15 @@ try {
 
   // Publication guard: PASS rows need the current fingerprint AND a passing receipt for the committed set.
   const passRow = {treatmentId: "bar-test", verdict: "PASS", reviewerFingerprint: fingerprint};
-  assert.deepEqual(assertReviewerCalibrated({root, s27Rows: [{treatmentId: "x", verdict: "FAIL"}]}), {checked: 0}, "no PASS rows, nothing to certify");
-  assert.throws(() => assertReviewerCalibrated({root, s27Rows: [{treatmentId: "x", verdict: "PASS"}], receipt: good, setHash}), /not produced by the current pinned reviewer fingerprint/, "a PASS row with no fingerprint is refused");
-  assert.throws(() => assertReviewerCalibrated({root, s27Rows: [{...passRow, reviewerFingerprint: {...fingerprint, model: "gemma-4-26b-a4b-it"}}], receipt: good, setHash}), /not produced by the current pinned reviewer fingerprint/, "a PASS row from another model is refused");
-  assert.throws(() => assertReviewerCalibrated({root, s27Rows: [passRow]}), /no calibration receipt/, "s27-reviewer-calibrated: no receipt, no publication");
-  assert.throws(() => assertReviewerCalibrated({root, s27Rows: [passRow], receipt: good, setHash: "8".repeat(64)}), /calibration set .* changed/);
-  assert.equal(assertReviewerCalibrated({root, s27Rows: [passRow], receipt: good, setHash}).checked, 1);
+  assert.deepEqual(assertReviewerCalibrated({root, semanticRows: [{treatmentId: "x", verdict: "FAIL"}]}), {checked: 0}, "no PASS rows, nothing to certify");
+  assert.throws(() => assertReviewerCalibrated({root, semanticRows: [{treatmentId: "x", verdict: "PASS"}], receipt: good, setHash}), /not produced by the current pinned reviewer fingerprint/, "a PASS row with no fingerprint is refused");
+  assert.throws(() => assertReviewerCalibrated({root, semanticRows: [{...passRow, reviewerFingerprint: {...fingerprint, model: "gemma-4-26b-a4b-it"}}], receipt: good, setHash}), /not produced by the current pinned reviewer fingerprint/, "a PASS row from another model is refused");
+  assert.throws(() => assertReviewerCalibrated({root, semanticRows: [passRow]}), /no calibration receipt/, "semantic-reviewer-calibrated: no receipt, no publication");
+  assert.throws(() => assertReviewerCalibrated({root, semanticRows: [passRow], receipt: good, setHash: "8".repeat(64)}), /calibration set .* changed/);
+  assert.equal(assertReviewerCalibrated({root, semanticRows: [passRow], receipt: good, setHash}).checked, 1);
   const publishSource = fs.readFileSync(path.join(realRoot, "build", "tools", "publish_treatment_qualification.mjs"), "utf8");
-  assert.match(publishSource, /assertReviewerCalibrated\(\{root, s27Rows:/, "s27-reviewer-calibrated: publishTreatmentQualifications runs the calibration guard before any write");
-  assert.ok(publishSource.indexOf("assertReviewerCalibrated({root, s27Rows:") < publishSource.lastIndexOf("writePublication(root, publication)"));
+  assert.match(publishSource, /assertReviewerCalibrated\(\{root, semanticRows:/, "semantic-reviewer-calibrated: publishTreatmentQualifications runs the calibration guard before any write");
+  assert.ok(publishSource.indexOf("assertReviewerCalibrated({root, semanticRows:") < publishSource.lastIndexOf("writePublication(root, publication)"));
 
   console.log("test_treatment_qa_review: PASS");
 } finally {

@@ -6053,14 +6053,33 @@
       "status": "enforced"
     },
     {
-      "id": "s27-reviewer-pinned-no-fallback",
-      "statement": "The S27 treatment reviewer is exactly one model (gemini-3.5-flash-lite, thinking high, media resolution high) with allowModelFallback false and an empty fallback list; a vote answered by any other model is INVALID (route-model-mismatch) and an unavailable pinned model blocks the review (review-unavailable), never a substitute and never a PASS.",
+      "id": "treatment-qa-no-legacy-stage-names",
+      "statement": "Treatment QA is part of the P system: the live treatment-QA code (reviewer, check gate, shared fixture QA, calibration, publication, both fixtures, the P12 delivery adapter, qualify_treatments.sh) names no S-era stage (no S27); the model review is the treatment semantic review (user 2026-10-16: \"s27? we are on the new p system why am i seeing mention of s27\"). Both fixtures call runTreatmentFixtureQa, never the reviewer directly.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/treatment_fixture_qa.mjs",
+          "symbol": "runTreatmentFixtureQa"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_fixture_qa.mjs",
+          "symbol": "treatment-qa-no-legacy-stage-names",
+          "assertion": "assert.doesNotMatch(fs.readFileSync(path.join(root, file), \"utf8\"), /s27/i, `treatment-qa-no-legacy-stage-names: ${file} names no S-era stage`);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "semantic-reviewer-pinned-no-fallback",
+      "statement": "The treatment semantic reviewer is exactly one model (gemini-3.5-flash-lite, thinking high, media resolution high) with allowModelFallback false and an empty fallback list; a vote answered by any other model is INVALID (route-model-mismatch) and an unavailable pinned model blocks the review (review-unavailable), never a substitute and never a PASS.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
       "enforcement": [
         {
           "kind": "validator",
           "file": "build/tools/lib/treatment_qa_review.mjs",
-          "symbol": "validateS27Routes"
+          "symbol": "validateSemanticReviewRoutes"
         },
         {
           "kind": "gate",
@@ -6071,14 +6090,14 @@
           "kind": "test",
           "file": "build/tools/test_treatment_qa_review.mjs",
           "symbol": "route-model-mismatch",
-          "assertion": "assert.equal(mismatched.passed, false, \"s27-reviewer-pinned-no-fallback: a substituted model can never produce a PASS\");"
+          "assertion": "assert.equal(mismatched.passed, false, \"semantic-reviewer-pinned-no-fallback: a substituted model can never produce a PASS\");"
         }
       ],
       "status": "enforced"
     },
     {
-      "id": "s27-cache-by-render-identity",
-      "statement": "An S27 verdict is reused by render input identity (renderer source, params, fixture payload, HyperFrames version, engine tree, sample times, QA profile, prompt, pinned model), never by contact-sheet or frame bytes; the same identity makes no model call.",
+      "id": "semantic-review-cache-by-render-identity",
+      "statement": "A semantic-review verdict is reused by render input identity (renderer source, params, fixture payload, HyperFrames version, engine tree, sample times, QA profile, prompt, pinned model), never by contact-sheet or frame bytes; the same identity makes no model call.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
       "enforcement": [
         {
@@ -6090,7 +6109,7 @@
           "kind": "test",
           "file": "build/tools/test_treatment_qa_review.mjs",
           "symbol": "reuse.calls.length",
-          "assertion": "assert.equal(reuse.calls.length, 0, \"s27-cache-by-render-identity: no model call on a cache hit\");"
+          "assertion": "assert.equal(reuse.calls.length, 0, \"semantic-review-cache-by-render-identity: no model call on a cache hit\");"
         },
         {
           "kind": "test",
@@ -6102,8 +6121,8 @@
       "status": "enforced"
     },
     {
-      "id": "s27-split-votes-never-pass",
-      "statement": "Three S27 votes: 3/3 PASS passes and 3/3 FAIL fails; any split gets one tie-break by the reserved complex model, which must agree with the two-vote majority, otherwise the treatment is UNSURE (not qualified, listed for director adjudication). A split with an unavailable tie-break never passes.",
+      "id": "semantic-split-votes-never-pass",
+      "statement": "Three semantic-review votes: 3/3 PASS passes and 3/3 FAIL fails; any split gets one tie-break by the reserved complex model, which must agree with the two-vote majority, otherwise the treatment is UNSURE (not qualified, listed for director adjudication). A split with an unavailable tie-break never passes.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
       "enforcement": [
         {
@@ -6114,15 +6133,15 @@
         {
           "kind": "test",
           "file": "build/tools/test_treatment_qa_review.mjs",
-          "symbol": "s27-split-votes-never-pass",
-          "assertion": "assert.equal(unsure.passed, false, \"s27-split-votes-never-pass: a split that the tie-break does not confirm never passes\");"
+          "symbol": "semantic-split-votes-never-pass",
+          "assertion": "assert.equal(unsure.passed, false, \"semantic-split-votes-never-pass: a split that the tie-break does not confirm never passes\");"
         }
       ],
       "status": "enforced"
     },
     {
-      "id": "s27-reviewer-calibrated",
-      "statement": "publish_treatment_qualification.mjs refuses S27 PASS rows unless the current reviewer fingerprint (model, prompt template, request format, route) has a passing calibration receipt for the committed adjudicated set: zero false accepts, false rejects at most 10 percent, self-agreement at least 95 percent over 3 repeated runs, measured on full-resolution frames. A routing, prompt or label change invalidates the receipt.",
+      "id": "semantic-reviewer-calibrated",
+      "statement": "publish_treatment_qualification.mjs refuses semantic-review PASS rows unless the current reviewer fingerprint (model, prompt template, request format, route) has a passing calibration receipt for the committed adjudicated set: zero false accepts, false rejects at most 10 percent, self-agreement at least 95 percent over 3 repeated runs, measured on full-resolution frames. A routing, prompt or label change invalidates the receipt.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
       "enforcement": [
         {
@@ -6143,8 +6162,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_treatment_qa_review.mjs",
-          "symbol": "s27-reviewer-calibrated",
-          "assertion": "assert.throws(() => assertReviewerCalibrated({root, s27Rows: [passRow]}), /no calibration receipt/, \"s27-reviewer-calibrated: no receipt, no publication\");"
+          "symbol": "semantic-reviewer-calibrated",
+          "assertion": "assert.throws(() => assertReviewerCalibrated({root, semanticRows: [passRow]}), /no calibration receipt/, \"semantic-reviewer-calibrated: no receipt, no publication\");"
         },
         {
           "kind": "test",

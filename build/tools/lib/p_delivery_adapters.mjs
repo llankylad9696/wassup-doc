@@ -114,7 +114,7 @@ function requireService(context, name, services) {
 }
 
 /** Validate a complete independent review for the exact requested media census. */
-export async function adaptS27IndependentQa({context, scope, mediaManifest, reviewer, producerIdentity,chapterUnit=false} = {}) {
+export async function adaptIndependentDeliveryQa({context, scope, mediaManifest, reviewer, producerIdentity,chapterUnit=false} = {}) {
   if (!context?.episode || !context?.runId || !context?.stageRunId || !scope || !Array.isArray(mediaManifest?.items) || !mediaManifest.items.length) throw new TypeError("P12 independent QA requires current stage identity and complete media manifest");
   if (typeof reviewer !== "function") reviewer = requireService(context, "review", context.services?.p12);
   const expectedIds = mediaManifest.items.map(item => item.itemId);
@@ -123,7 +123,7 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
   if(scope==="P12_CHAPTERS"&&!context.policy?.actualMediaReview&&!chapterUnit){
     const parts=[];
     for(const item of mediaManifest.items){
-      const review=await adaptS27IndependentQa({context,scope,mediaManifest:{items:[item]},reviewer,producerIdentity,chapterUnit:true});
+      const review=await adaptIndependentDeliveryQa({context,scope,mediaManifest:{items:[item]},reviewer,producerIdentity,chapterUnit:true});
       const bytes=`${JSON.stringify(review,null,2)}\n`,sha256=hash(bytes),file=safeFile(context.root,`build/runtime/qa_reuse/reviews/${sha256}.json`);
       fs.mkdirSync(path.dirname(file),{recursive:true});
       if(fs.existsSync(file)){if(fileHash(file)!==sha256)throw Object.assign(new Error("immutable chapter review changed"),{code:"STALE_CHECKPOINT"});}else fs.writeFileSync(file,bytes,{flag:"wx"});
@@ -229,7 +229,7 @@ export async function produceP12(context, services = context?.services?.p12) {
   const producerIdentity = services?.producerIdentity || {model: "p-stage-runtime", provider: "engine", sessionId: context.runId, requestId: `${context.runId}:P11`};
   const reviewMedia = requireService(context, "reviewMedia", services);
   const chapterItems = await reviewMedia({context, scope: "P12_CHAPTERS", chapterManifest, graph});
-  const chapterReview = await adaptS27IndependentQa({context, scope: "P12_CHAPTERS", mediaManifest: {items: chapterItems}, reviewer: requireService(context, "review", services), producerIdentity});
+  const chapterReview = await adaptIndependentDeliveryQa({context, scope: "P12_CHAPTERS", mediaManifest: {items: chapterItems}, reviewer: requireService(context, "review", services), producerIdentity});
   const concatResult = await adaptS25GuardedConcat({context, chapters: chapterManifest.chapters, qa: chapterReview, concat: requireService(context, "concat", services)});
   const assemblyCheckpoint = {schemaVersion: "P12AssemblyCheckpointV1", episodeId: episode, stageRunId: context.stageRunId, runId: context.runId,
     assemblyRunId: concatResult.assemblyRunId, graphHash: graph.graphHash, chapterManifestHash: fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)),
@@ -241,7 +241,7 @@ export async function produceP12(context, services = context?.services?.p12) {
   if (fs.existsSync(assemblyCheckpointFile) && fs.readFileSync(assemblyCheckpointFile, "utf8") !== checkpointBytes) throw Object.assign(new Error("P12 assembly checkpoint changed for the same run identity"), {code: "STALE_CHECKPOINT"});
   if (!fs.existsSync(assemblyCheckpointFile)) fs.writeFileSync(assemblyCheckpointFile, checkpointBytes, {flag: "wx"});
   const finalItems = await reviewMedia({context, scope: "P12_FINAL", chapterManifest, graph, finalPath: concatResult.finalPath});
-  const finalReview = await adaptS27IndependentQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
+  const finalReview = await adaptIndependentDeliveryQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
   for(const {review} of readPChapterReviewParts(root,chapterReview))if(review.reviewerIdentity.requestId===finalReview.reviewerIdentity.requestId||review.reviewerIdentity.sessionId&&review.reviewerIdentity.sessionId===finalReview.reviewerIdentity.sessionId)throw Object.assign(new Error("P12 chapter and final reviewers are not independent"),{code:"QA_BLOCK"});
   const supplier = services || context.services?.p12;
   const watchthroughInputs = services?.watchthroughInputs || {

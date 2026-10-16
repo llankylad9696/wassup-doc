@@ -26,7 +26,7 @@
     "comparison": true,
     "still-motion": false
   },
-  "s27": {
+  "semanticReview": {
     "status": "failed",
     "rows": [
       {"treatmentId":"object-3d","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},

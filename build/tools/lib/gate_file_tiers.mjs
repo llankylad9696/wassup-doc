@@ -681,6 +681,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_treatment_registry.mjs",
   "build/tools/lib/treatment_qa_review.mjs",
   "build/tools/lib/treatment_check_gate.mjs",
+  "build/tools/lib/treatment_fixture_qa.mjs",
+  "build/tools/test_treatment_fixture_qa.mjs",
   "build/tools/calibrate_treatment_reviewer.mjs",
   "build/fixtures/treatment_qa_calibration/labels.json",
   "build/tools/test_treatment_check_gate.mjs",

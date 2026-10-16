@@ -63,8 +63,8 @@ NODE
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 const s=JSON.parse(fs.readFileSync(process.argv[2]));
 assert.equal(s.pixelsPassed,true); assert.equal(s.itemCount,46);
-assert.equal(s.s27.rows.length,46); assert.ok(['passed','failed'].includes(s.s27.status));
-console.log(JSON.stringify(s.s27.rows.filter(r=>r.verdict!=='PASS'),null,2));
+assert.equal(s.semanticReview.rows.length,46); assert.ok(['passed','failed'].includes(s.semanticReview.status));
+console.log(JSON.stringify(s.semanticReview.rows.filter(r=>r.verdict!=='PASS'),null,2));
 NODE
   printf 'Fixture exits: module=%s catalog=%s\n' "$module_rc" "$catalog_rc"
   test "$(git rev-parse HEAD)" = "$qual_head"

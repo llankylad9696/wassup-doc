@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Calibration gate for the S27 treatment reviewer (W629, F22).
+// Calibration gate for the treatment semantic reviewer (W629, F22).
 //
 // A reviewer that has never been measured against director verdicts is not a gate. This tool runs the exact production reviewer
 // (reviewTreatmentFrames: three pinned votes, tie-break on a split) K=3 times over an adjudicated set and writes a calibration
 // receipt bound to {model, prompt template, request format, route} and the committed set hash. Hard thresholds:
 //   false accepts = 0 | false rejects <= 10% of PASS-labelled runs | self-agreement (same verdict on all K runs) >= 95%
-// publish_treatment_qualification.mjs refuses S27 PASS rows unless a passing receipt matches the current fingerprint and set.
+// publish_treatment_qualification.mjs refuses semantic-review PASS rows unless a passing receipt matches the current fingerprint and set.
 //
 // Set: build/fixtures/treatment_qa_calibration/labels.json (director verdicts) + sheets/<id>.jpg (the labelled contact sheets).
 // Frames: --frames-dir <dir> supplies the full-resolution samples as <dir>/<id>-10.png, -50.png, -90.png (the fixture's frame
@@ -21,8 +21,8 @@ import {fileURLToPath} from "node:url";
 import {execFileSync} from "node:child_process";
 import {FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {
-  CALIBRATION_RECEIPT_PATH, CALIBRATION_SET_DIR, CALIBRATION_THRESHOLDS, S27_SAMPLE_LABELS,
-  buildCalibrationReceipt, evaluateCalibration, loadCalibrationSet, readS27Routing, reviewTreatmentFrames, reviewerFingerprint,
+  CALIBRATION_RECEIPT_PATH, CALIBRATION_SET_DIR, CALIBRATION_THRESHOLDS, SEMANTIC_SAMPLE_LABELS,
+  buildCalibrationReceipt, evaluateCalibration, loadCalibrationSet, readSemanticReviewRouting, reviewTreatmentFrames, reviewerFingerprint,
 } from "./lib/treatment_qa_review.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -36,7 +36,7 @@ export async function cropContactSheetPanels({sheetFile, outDir, id}) {
   const {default: sharp} = await import("sharp");
   fs.mkdirSync(outDir, {recursive: true});
   const frames = [];
-  for (const [index, label] of S27_SAMPLE_LABELS.entries()) {
+  for (const [index, label] of SEMANTIC_SAMPLE_LABELS.entries()) {
     const file = path.join(outDir, `${id}-${label.replace("%", "")}.png`);
     await sharp(sheetFile).extract({left: index * CONTACT_PANEL.width, top: CONTACT_PANEL.top, width: CONTACT_PANEL.width, height: CONTACT_PANEL.height}).png().toFile(file);
     frames.push({label, file});
@@ -45,7 +45,7 @@ export async function cropContactSheetPanels({sheetFile, outDir, id}) {
 }
 
 function framesFromDirectory(framesDir, id) {
-  return S27_SAMPLE_LABELS.map(label => {
+  return SEMANTIC_SAMPLE_LABELS.map(label => {
     const file = path.join(framesDir, `${id}-${label.replace("%", "")}.png`);
     if (!fs.existsSync(file)) throw new Error(`calibration frame is missing: ${file}`);
     return {label, file};
@@ -64,7 +64,7 @@ export async function calibrateTreatmentReviewer({
   if (!Number.isInteger(repeats) || repeats < CALIBRATION_THRESHOLDS.repeats) throw new Error(`calibration needs at least ${CALIBRATION_THRESHOLDS.repeats} repeated runs per item`);
   const set = loadCalibrationSet(setDir);
   const profiles = JSON.parse(fs.readFileSync(qaProfilesFile, "utf8")).profiles || {};
-  const fingerprint = reviewerFingerprint(readS27Routing(root).routing);
+  const fingerprint = reviewerFingerprint(readSemanticReviewRouting(root).routing);
   const selected = only?.length ? set.items.filter(item => only.includes(item.id)) : set.items;
   if (only?.length && selected.length !== only.length) throw new Error(`calibration --only names an unknown item: ${only.filter(id => !set.items.some(item => item.id === id)).join(", ")}`);
   if (only?.length) writeReceipt = false; // a partial run can never produce a receipt for the whole set

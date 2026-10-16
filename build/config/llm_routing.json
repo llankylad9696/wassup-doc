@@ -627,7 +627,7 @@
         "mediaResolution": "MEDIA_RESOLUTION_HIGH",
         "thinkingLevel": "high"
       },
-      "rule": "W629: the S27 treatment reviewer is exactly one model with no fallback chain (the judging model silently changed with quota, gemma-4-26b on 10-11 and flash-lite on 10-16, so identical frames flipped PASS to FAIL). A vote answered by any other model is INVALID (route-model-mismatch); an unavailable model blocks (review-unavailable), never a silent substitute. Google request format as the P05 judge: per-frame full-resolution images, thinking high; maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 with the 35% admission headroom and covers thinking tokens."
+      "rule": "W629: the treatment semantic reviewer is exactly one model with no fallback chain (the judging model silently changed with quota, gemma-4-26b on 10-11 and flash-lite on 10-16, so identical frames flipped PASS to FAIL). A vote answered by any other model is INVALID (route-model-mismatch); an unavailable model blocks (review-unavailable), never a silent substitute. Google request format as the P05 judge: per-frame full-resolution images, thinking high; maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 with the 35% admission headroom and covers thinking tokens."
     },
     "semantic-frame-review-tiebreak": {
       "provider": "gemini",
@@ -641,7 +641,7 @@
         "mediaResolution": "MEDIA_RESOLUTION_HIGH",
         "thinkingLevel": "high"
       },
-      "rule": "W629: one tie-break vote by the reserved complex model when the three S27 votes split. If it agrees with the two-vote majority that verdict stands; otherwise the treatment is UNSURE, not qualified, and listed for director adjudication. 3.8 Flash is ~20 RPD per key: it is called only on a split, never as a first vote."
+      "rule": "W629: one tie-break vote by the reserved complex model when the three semantic-review votes split. If it agrees with the two-vote majority that verdict stands; otherwise the treatment is UNSURE, not qualified, and listed for director adjudication. 3.8 Flash is ~20 RPD per key: it is called only on a split, never as a first vote."
     },
     "snapshot-smoke-review": {
       "provider": "gemini",

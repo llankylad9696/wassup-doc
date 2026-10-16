@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {produceP12, produceP13, adaptS27IndependentQa, acceptsP12ConcatCache} from "./lib/p_delivery_adapters.mjs";
+import {produceP12, produceP13, adaptIndependentDeliveryQa, acceptsP12ConcatCache} from "./lib/p_delivery_adapters.mjs";
 import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
 import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
@@ -166,7 +166,7 @@ try {
   assert.deepEqual(p12Result.outputs.find(row => row.role === "chapter-audit").payload.findings, []);
   const finalReview=p12Result.outputs.find(row=>row.role==="reviews").payload.reviews.find(row=>row.scope==="P12_FINAL");
   let repeatedReviewCalls=0;
-  const reusedFinalReview=await adaptS27IndependentQa({context:p12Context,scope:"P12_FINAL",mediaManifest:{items:[{itemId:"assembled-final",sha256:`sha256:${fileSha(finalRelative)}`,path:finalRelative}]},reviewer:async()=>{repeatedReviewCalls++;throw new Error("exact final QA should reuse its authenticated review");},producerIdentity:p12AdapterServices.producerIdentity});
+  const reusedFinalReview=await adaptIndependentDeliveryQa({context:p12Context,scope:"P12_FINAL",mediaManifest:{items:[{itemId:"assembled-final",sha256:`sha256:${fileSha(finalRelative)}`,path:finalRelative}]},reviewer:async()=>{repeatedReviewCalls++;throw new Error("exact final QA should reuse its authenticated review");},producerIdentity:p12AdapterServices.producerIdentity});
   assert.equal(repeatedReviewCalls,0,"identical final media and policy reuse P12 QA without another reviewer call");
   assert.equal(reusedFinalReview.requestId,finalReview.requestId);
   const p12Gate = await validateP12({context: {...p12Context, paths: {receipts: path.join(root, "build/runtime/pipeline", episode, "receipts")}},

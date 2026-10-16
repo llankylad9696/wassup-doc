@@ -18,16 +18,16 @@ const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal
 assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
 const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
 const semantic=routing.tasks["semantic-frame-review"];
-// W629 (F22): the S27 reviewer is exactly one pinned model; a fallback chain made identical frames flip with quota.
-assert.equal(semantic.model,"gemini-3.5-flash-lite","the S27 treatment reviewer is pinned to flash-lite");
-assert.deepEqual(semantic.fallbackModels,[],"the S27 reviewer has no fallback chain");
+// W629 (F22): the semantic reviewer is exactly one pinned model; a fallback chain made identical frames flip with quota.
+assert.equal(semantic.model,"gemini-3.5-flash-lite","the treatment semantic reviewer is pinned to flash-lite");
+assert.deepEqual(semantic.fallbackModels,[],"the semantic reviewer has no fallback chain");
 assert.equal(routing.tasks["media-triage-visual"].model,"gemma-4-26b-a4b-it");
 assert.deepEqual(routing.tasks["media-triage-visual"].fallbackModels,["gemma-4-31b-it","gemini-3.5-flash-lite"]);
-assert.equal(semantic.maxTokens,48000,"the pinned S27 reviewer runs thinking high inside the largest request the output ceiling admits");
+assert.equal(semantic.maxTokens,48000,"the pinned semantic reviewer runs thinking high inside the largest request the output ceiling admits");
 assert.equal(semantic.allowModelFallback,false);
 assert.deepEqual(semantic.googleRequestFormat,{mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingLevel:"high"});
 assert.equal(semantic.mayAccept,false);
-assert.equal(routing.tasks["semantic-frame-review-tiebreak"].model,"gemini-3.8-flash","a split S27 vote is tie-broken by the reserved complex model");
+assert.equal(routing.tasks["semantic-frame-review-tiebreak"].model,"gemini-3.8-flash","a split semantic review vote is tie-broken by the reserved complex model");
 assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),48545,"the truncation retry stays under the flash-lite ceiling with thirty-five percent headroom");
 // Output ceilings are the provider-reported outputTokenLimit (Google models API 2026-10-15: 3.5 Flash-Lite 65536).
 const declaredCeilings={"gemma-4-31b-it":8192,"gemma-4-26b-a4b-it":8192,"gemini-3.5-flash-lite":65536,"gemini-3.1-flash-lite":8192};

@@ -17,7 +17,7 @@ import {renderPChapterSet,validateChapterManifest} from "./p11_render_chapters.m
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {preparePMediaObservationPackets,runPMediaObservationPackets,validatePMediaObservationCoverage} from "./lib/p_media_observation_packets.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
-import {adaptS27IndependentQa} from "./lib/p_delivery_adapters.mjs";
+import {adaptIndependentDeliveryQa} from "./lib/p_delivery_adapters.mjs";
 import {validatePActualMediaReviewRecord} from "./lib/p_actual_media_review.mjs";
 import {assertFixtureEpisode,FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 
@@ -154,13 +154,13 @@ test("P12 native QA: independently authenticated chapter reviews merge 3 -> 0 ->
    const receipt=result.routeEvidence;assert.ok(receipt,JSON.stringify(result));
    return {episodeId:context.episode,runId:context.runId,scope,reviewId:`review-${receipt.requestId}`,producerIdentity,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,transport:receipt.transport,accountId:receipt.accountId,reasoningEffort:receipt.reasoningEffort},routeEvidence:receipt,inputHashes:{media:`sha256:${reuseValueHash(mediaManifest)}`},observedMediaHashes:mediaManifest.items.map(item=>`sha256:${item.sha256}`),findings,verdict:"PASS",requestId:receipt.requestId,responseId:receipt.responseId,usage:{available:false},reviewedAt:receipt.completedAt};
   };
-  const run=()=>adaptS27IndependentQa({context,scope:"P12_CHAPTERS",mediaManifest:{items},reviewer,producerIdentity});
+  const run=()=>adaptIndependentDeliveryQa({context,scope:"P12_CHAPTERS",mediaManifest:{items},reviewer,producerIdentity});
   const first=await run();assert.equal(calls,3);const files=snapshot(path.join(root,"build/runtime/qa_reuse"));await run();assert.equal(calls,3);retained(files,snapshot(path.join(root,"build/runtime/qa_reuse")));
   items[1].sha256=sha("changed chapter");const changed=await run();assert.equal(calls,4);retained(files,snapshot(path.join(root,"build/runtime/qa_reuse")));
   const check=validatePActualMediaReviewRecord({context,scope:"P12_CHAPTERS",review:changed,items,producerIdentity});assert.equal(check.ok,true,check.errors.join("; "));
   for(const id of ["chapter:0","chapter:2"])assert.equal(changed.inputHashes[`chapterReview/${id}`],first.inputHashes[`chapterReview/${id}`]);
   const finalItems=[{itemId:"assembled-final",sha256:sha("whole final"),kind:"video"}];
-  const finalRun=()=>adaptS27IndependentQa({context,scope:"P12_FINAL",mediaManifest:{items:finalItems},reviewer,producerIdentity});
+  const finalRun=()=>adaptIndependentDeliveryQa({context,scope:"P12_FINAL",mediaManifest:{items:finalItems},reviewer,producerIdentity});
   await finalRun();assert.equal(calls,5);await finalRun();assert.equal(calls,5);finalItems[0].sha256=sha("changed whole final");await finalRun();assert.equal(calls,6,"final QA remains bound to the complete assembled final");
   const bad=structuredClone(changed);bad.findings.pop();assert.equal(validatePActualMediaReviewRecord({context,scope:"P12_CHAPTERS",review:bad,items,producerIdentity}).ok,false);
  }finally{fixture.cleanup();}

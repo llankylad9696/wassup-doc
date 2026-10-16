@@ -110,7 +110,7 @@ try {
       treatmentId: "designed-scene", variant: "authored-copy", samples: ["10%", "50%", "90%"],
       checks: {frame10: true, frame50: true, frame90: true, dom: true}, passed: true,
     }],
-    s27: {...fixtureSummary.s27, rows: [...fixtureSummary.s27.rows.filter(row => row.treatmentId !== "designed-scene"), {
+    semanticReview: {...fixtureSummary.semanticReview, rows: [...fixtureSummary.semanticReview.rows.filter(row => row.treatmentId !== "designed-scene"), {
       treatmentId: "designed-scene", verdict: "PASS", passed: true,
     }]},
   };
@@ -122,7 +122,7 @@ try {
       const row = isolatedRegistry.treatments.find(candidate => candidate.id === id);
       return {id, rendered: true, contactSha256: "d".repeat(64), qaProfile: row.qaProfile, qaChecks: ["pixels"], contactFrameSamples: ["10%", "50%", "90%"].map(label => ({label}))};
     }),
-    s27: {status: "passed", task: "semantic-frame-review", mayAccept: false, rows: CATALOG_TREATMENT_IDS.map(id => ({
+    semanticReview: {status: "passed", task: "semantic-frame-review", mayAccept: false, rows: CATALOG_TREATMENT_IDS.map(id => ({
       treatmentId: id, verdict: "PASS", passed: true, mayAccept: false, qaProfile: isolatedRegistry.treatments.find(row => row.id === id).qaProfile,
       contactSheetSha256: "d".repeat(64), reviewInputSha256: "e".repeat(64), authoredBy: {model: "gemini-fixture", provider: "gemini"},
     }))},
@@ -132,9 +132,9 @@ try {
   const noResult = structuredClone(treatmentSummary);
   noResult.results = noResult.results.filter(row => row.treatmentId !== "designed-scene");
   assert.equal(buildTreatmentQualificationPublication({root: publicationRoot, registry: isolatedRegistry, treatmentSummary: noResult, catalogSummary, engineCommit: testEngineCommit, outputProbe}).index.treatments.find(row => row.treatmentId === "designed-scene").verdict, "BLOCKED");
-  const noS27 = structuredClone(treatmentSummary);
-  noS27.s27.rows = noS27.s27.rows.filter(row => row.treatmentId !== "designed-scene");
-  assert.equal(buildTreatmentQualificationPublication({root: publicationRoot, registry: isolatedRegistry, treatmentSummary: noS27, catalogSummary, engineCommit: testEngineCommit, outputProbe}).index.treatments.find(row => row.treatmentId === "designed-scene").verdict, "BLOCKED");
+  const noSemanticReview = structuredClone(treatmentSummary);
+  noSemanticReview.semanticReview.rows = noSemanticReview.semanticReview.rows.filter(row => row.treatmentId !== "designed-scene");
+  assert.equal(buildTreatmentQualificationPublication({root: publicationRoot, registry: isolatedRegistry, treatmentSummary: noSemanticReview, catalogSummary, engineCommit: testEngineCommit, outputProbe}).index.treatments.find(row => row.treatmentId === "designed-scene").verdict, "BLOCKED");
   const publication = buildTreatmentQualificationPublication({root: publicationRoot, registry: isolatedRegistry, treatmentSummary, catalogSummary, engineCommit: testEngineCommit, outputProbe});
   const sceneEntry = publication.index.treatments.find(row => row.treatmentId === "designed-scene");
   assert.equal(sceneEntry.verdict, "PASS");

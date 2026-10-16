@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// Rules treatment-deterministic-check-gate + treatment-qa-no-legacy-stage-names (W629 wiring, 2026-10-16): both treatment fixtures run
+// the deterministic gate over every case, then the semantic review per treatment with the deterministic result, full frames and render
+// identity; the live treatment-QA code carries no S-era stage name.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const frames = id => ["10%", "50%", "90%"].map((label, i) => ({label, file: `${id}-${i}.png`, timeSec: i}));
+const cases = [
+  {caseId: "map#a", treatmentId: "map", rootSelector: "#s0", startSec: 0, durationSec: 6, motionKind: "motion", params: {a: 1}, frames: frames("a")},
+  {caseId: "map#b", treatmentId: "map", rootSelector: "#s1", startSec: 6, durationSec: 6, motionKind: "motion", params: {b: 1}, frames: frames("b")},
+  {caseId: "count-up", treatmentId: "count-up", rootSelector: "#s2", startSec: 12, durationSec: 6, family: "data-viz", params: {value: 47}, numeric: {selector: ".v", target: 47}, frames: frames("c")},
+];
+const treatments = {
+  map: {qaProfile: "p", profile: {checks: ["x"]}, rendererModule: "build/tools/lib/treatment_fixture_qa.mjs"},
+  "count-up": {qaProfile: "p", profile: {checks: ["x"]}, rendererModule: "build/tools/lib/treatment_fixture_qa.mjs"},
+};
+const gateCalls = [], reviewCalls = [];
+const runGate = async args => { gateCalls.push(args); return {gateVersion: "g1", hyperframesVersion: "0.8.67", passed: false, projects: [],
+  results: args.treatments.map(t => ({treatmentId: t.id, passed: t.id !== "map#b", summary: t.id === "map#b" ? "FAIL motion_frozen" : "PASS", identitySha256: "a".repeat(64), findings: t.id === "map#b" ? [{code: "motion_frozen"}] : []}))}; };
+const runReview = async args => { reviewCalls.push(args); return {treatmentId: args.treatmentId, passed: args.deterministic.passed, verdict: args.deterministic.passed ? "PASS" : "FAIL", deterministic: {passed: args.deterministic.passed, summary: args.deterministic.summary}}; };
+
+const out = await runTreatmentFixtureQa({root, projectDir: root, episode: "EP999", cases, treatments, qaProfileSha256: "b".repeat(64), runGate, runReview});
+assert.equal(gateCalls.length, 1, "treatment-deterministic-check-gate: one gate run covers every fixture case");
+assert.deepEqual(gateCalls[0].treatments.map(t => t.id), ["map#a", "map#b", "count-up"]);
+assert.deepEqual(gateCalls[0].treatments[2].numeric, {selector: ".v", target: 47}, "probe descriptors reach the gate");
+assert.equal(reviewCalls.length, 2, "one semantic review per treatment, not per variant");
+const map = reviewCalls.find(call => call.treatmentId === "map");
+assert.equal(map.deterministic.passed, false, "a treatment fails the deterministic gate when any of its variants fails");
+assert.match(map.deterministic.summary, /map#b: FAIL motion_frozen/);
+assert.equal(map.frames.length, 6, "the review sees every variant's full-resolution frames");
+assert.equal(map.renderIdentity.hyperframesVersion, "0.8.67");
+assert.deepEqual(map.renderIdentity.sampleTimesSec, [0, 1, 2, 0, 1, 2]);
+assert.equal(out.rows.find(row => row.treatmentId === "map").deterministic.findings[0].caseId, "map#b", "findings keep their case id");
+assert.equal(out.rows.find(row => row.treatmentId === "count-up").passed, true);
+
+const offline = await runTreatmentFixtureQa({root, projectDir: root, episode: "EP999", cases, treatments, runGate, runReview: () => { throw new Error("no model call offline"); }, skipSemantic: true});
+assert(offline.rows.every(row => row.passed === false && row.semantic === "not-run"), "an offline run still gates but never passes without the semantic review");
+await assert.rejects(() => runTreatmentFixtureQa({root, projectDir: root, cases: [cases[0], cases[0]], treatments, runGate, runReview}), /duplicated/);
+
+// Both fixtures call the shared helper (no direct reviewer call that could skip the gate).
+for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  assert.match(source, /runTreatmentFixtureQa\(/, `${file} runs the shared fixture QA`);
+  assert.doesNotMatch(source, /reviewTreatmentContactSheet\(/, `${file} never calls the reviewer around the gate`);
+}
+// treatment-qa-no-legacy-stage-names: the P-system treatment QA code carries no S-era stage name (user 2026-10-16: "s27? we are on the new p system").
+for (const file of ["build/tools/lib/treatment_qa_review.mjs", "build/tools/lib/treatment_check_gate.mjs", "build/tools/lib/treatment_fixture_qa.mjs",
+  "build/tools/calibrate_treatment_reviewer.mjs", "build/tools/publish_treatment_qualification.mjs", "build/tools/render_catalog_adopted_fixture.mjs",
+  "build/tools/render_treatment_fixture.mjs", "build/tools/lib/p_delivery_adapters.mjs", "plan/tools/qualify_treatments.sh"]) {
+  assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /s27/i, `treatment-qa-no-legacy-stage-names: ${file} names no S-era stage`);
+}
+console.log("test_treatment_fixture_qa: PASS");
