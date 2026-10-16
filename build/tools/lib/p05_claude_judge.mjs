@@ -11,6 +11,7 @@ import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {protectedContextAssessmentSchema,validateProtectedContextAssessment,protectedContextRowsSchema,bindProtectedContextAssessment} from "./provider_protected_context.mjs";
+import {claimLevelOf} from "./p03_visual_plan.mjs";
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
@@ -209,10 +210,12 @@ export const P05_TIEBREAK_TASK="p05-gemini-tiebreak",P05_TIEBREAK_MODEL="gemini-
 export const P05_HARD_REJECT_FLAGS=Object.freeze(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated"]);
 export const P05_TIEBREAK_SYSTEM=P05_JUDGE_SYSTEM+String.fromCharCode(10,10)+"STRICT SECOND CHECK. The candidate's catalogue record (title/keywords) does not match this beat well, so a first look may have been fooled by a look-alike. Grade IDEAL or SUBSTITUTE only when the frames themselves clearly show the named subject or place and nothing visible contradicts it (landscape, vegetation, colour of water, structures, signage, era). When in doubt, REJECT: a wrong image in a factual documentary is worse than no image.";
 const ACCEPT_GRADES=new Set(["IDEAL","SUBSTITUTE","GENERIC"]);
-export function p05CorroborationRule({assessment,candidate,strongCoverage,stockProvider=false}){
+export function p05CorroborationRule({assessment,candidate,strongCoverage,stockProvider=false,claimLevel="literal"}){
   if(!(strongCoverage>0))throw fail("SCHEMA_MISMATCH","P05 corroboration needs p05_demand.json metadataBands.strongCoverage");
   if(!ACCEPT_GRADES.has(assessment?.grade))return {action:"keep"};
   if((assessment.flags||[]).some(flag=>P05_HARD_REJECT_FLAGS.includes(flag)))return {action:"reject",outcome:"hard-flag"};
+  // W619: a literal shot shows the viewer THE named place, object or record; a GENERIC stand-in there misleads however well tagged.
+  if(assessment.grade==="GENERIC"&&claimLevel==="literal")return {action:"reject",outcome:"generic-literal"};
   // W613 (EP001 label audit 2026-10-16, 40 kept accepts by a strict editor): GENERIC with only medium catalogue support was 1 correct
   // vs 21 wrong (Lake Hollywood, green European weirs, red-rock canyons for Mexico beats); with strong support 8 vs 3. GENERIC therefore
   // needs a strong catalogue match (no warning and coverage >= p05_demand.json metadataBands.strongCoverage).
@@ -243,7 +246,7 @@ export function buildP05TiebreakRequest({candidate,requirement,sheet}){
 }
 /** Apply the W609 corroboration rules to one vision assessment; tie-break answers are cached per judgement key and capped per episode. */
 export async function corroborateP05Assessment({assessment,candidate,requirement,sheet,context,transport=null,counter=null}){
-  const rule=p05CorroborationRule({assessment,candidate,strongCoverage:demandConfig(context.root).metadataBands?.strongCoverage,stockProvider:stockProviderIds(context.root).has(candidate?.providerId)});
+  const rule=p05CorroborationRule({assessment,candidate,strongCoverage:demandConfig(context.root).metadataBands?.strongCoverage,stockProvider:stockProviderIds(context.root).has(candidate?.providerId),claimLevel:claimLevelOf(requirement)});
   if(rule.action==="keep")return assessment;
   if(rule.action==="reject")return corroborationReject(assessment,rule.outcome);
   const dir=tiebreakDir(context.root,context.episode),key=sha({version:P05_TIEBREAK_VERSION,judgementKey:assessment.judgementKey,metadata:candidate.relevance||null}),file=path.join(dir,key+".json");

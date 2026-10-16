@@ -111,7 +111,7 @@ try{
     p05ClaudeTransport:async input=>{haikuCalls++;const body=JSON.parse(input.userText);return {text:JSON.stringify({verdicts:body.candidates.map(row=>{const props=row.protectedContextAssessmentSchema?.properties;return ({candidateId:row.candidateId,grade:"GENERIC",score:66,flags:[],reason:"a hydro powerhouse, place not visible",...(props?{protectedContextAssessment:{schemaVersion:props.schemaVersion.const,candidateHash:row.candidateHash,requirementHash:props.requirementHash.const,protectedContextHash:props.protectedContextHash.const,entities:[],places:[],eras:[],exclusions:[]}}:{})});})}),requestId:"pair-1"};},
     estimateClaudeInputTokens:()=>2000}};
   const fixtureRequirement=JSON.parse(fs.readFileSync(new URL("./fixtures/pages/ep001-legacy-1.json",import.meta.url),"utf8")).requirement;
-  const pairRequirement={...fixtureRequirement,purpose:"show the plant",candidateTreatmentIds:["still-motion"],visualPlan:{...fixtureRequirement.visualPlan,idealShot:"Generator hall floor"},inventoryQuery:{...fixtureRequirement.inventoryQuery,protectedContext:{mode:"structured",exactQuery:null,entities:[],places:[],eras:[],exclusions:[]}}};
+  const pairRequirement={...fixtureRequirement,claimLevel:"representative",purpose:"show the plant",candidateTreatmentIds:["still-motion"],visualPlan:{...fixtureRequirement.visualPlan,idealShot:"Generator hall floor"},inventoryQuery:{...fixtureRequirement.inventoryQuery,protectedContext:{mode:"structured",exactQuery:null,entities:[],places:[],eras:[],exclusions:[]}}};
   const result=await checkpointPair(context,{candidate,requirement:pairRequirement},null);
   if(result.status==="COMPLETE"){
     assert.equal(lunaCalls,0,"no Luna relevance call in P05");assert.equal(haikuCalls,1);
@@ -208,19 +208,25 @@ try{
     const accept=(grade,flags=[])=>({schemaVersion:"VisualAssessmentV1",verdict:grade==="IDEAL"?"MATCH":"PARTIAL",score:grade==="IDEAL"?90:grade==="SUBSTITUTE"?75:65,caption:"x",shotScale:null,violated:[],imageSha256:s1.sha256,model:P05_GEMINI_JUDGE_MODEL,requestId:"g1",grade,flags,judgementKey:hash(grade+flags.join())});
     const warned={candidateId:"warned",providerId:"youtube",relevance:{queryTerms:["aqueduct","canal","desert"],matchedTerms:["aqueduct"],coverage:0.33,score:40,warning:true}};
     const clean={...warned,candidateId:"clean",relevance:{...warned.relevance,coverage:1,warning:false}};
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("IDEAL"),candidate:clean}),{action:"keep"});
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("IDEAL",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"});
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:warned}),{action:"reject",outcome:"generic-uncorroborated"});
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:warned}),{action:"tiebreak"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("IDEAL"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("IDEAL",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("GENERIC"),candidate:warned}),{action:"reject",outcome:"generic-uncorroborated"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:warned}),{action:"tiebreak"});
     // W613: GENERIC needs a strong catalogue match; medium support (no warning, coverage below strongCoverage) rejects.
     const medium={...clean,relevance:{...clean.relevance,coverage:0.5}};
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:medium}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC with medium catalogue support is rejected");
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"keep"});
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:medium}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("GENERIC"),candidate:medium}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC with medium catalogue support is rejected");
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:medium}),{action:"keep"});
     assert.throws(()=>p05CorroborationRule({assessment:accept("GENERIC"),candidate:clean}),/strongCoverage/);
-    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,stockProvider:true,assessment:accept("GENERIC"),candidate:clean}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC stock footage is never corroborated by its tags");
+    assert.deepEqual(p05CorroborationRule({claimLevel:"representative",strongCoverage:0.67,stockProvider:true,assessment:accept("GENERIC"),candidate:clean}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC stock footage is never corroborated by its tags");
     assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,stockProvider:true,assessment:accept("SUBSTITUTE"),candidate:clean}),{action:"keep"});
-    const req={opportunityId:"opp-w609",purpose:"Central Arizona Project canal",context:{places:[{label:"Central Arizona Project"}]}},ctx={root,episode:"EP909",runId};
+    // W619 claim levels: a literal shot (and an unstated level, fail closed) never takes a GENERIC stand-in, however well tagged.
+    assert.deepEqual(p05CorroborationRule({claimLevel:"literal",strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"reject",outcome:"generic-literal"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"reject",outcome:"generic-literal"},"a missing claim level is literal");
+    assert.deepEqual(p05CorroborationRule({claimLevel:"abstract",strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({claimLevel:"literal",strongCoverage:0.67,assessment:accept("IDEAL"),candidate:clean}),{action:"keep"},"literal shots still take IDEAL footage");
+    assert.deepEqual(p05CorroborationRule({claimLevel:"literal",strongCoverage:0.67,assessment:accept("GENERIC",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"},"hard flags are reported before the claim level");
+    const req={opportunityId:"opp-w609",claimLevel:"representative",purpose:"Central Arizona Project canal",context:{places:[{label:"Central Arizona Project"}]}},ctx={root,episode:"EP909",runId};
     fs.writeFileSync(path.join(root,"build/config/p05_demand.json"),JSON.stringify({metadataBands:{strongCoverage:0.67},metadataTiebreak:{cap:2}}));
     const generic=await corroborateP05Assessment({assessment:accept("GENERIC"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:async()=>{throw new Error("no tie-break for GENERIC");}});
     assert.equal(generic.grade,"REJECT");assert.equal(generic.corroboration.outcome,"generic-uncorroborated","GENERIC + P04 warning is rejected without a tie-break");

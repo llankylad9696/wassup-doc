@@ -170,6 +170,13 @@
               "namedEntityRequired": {
                 "type": "boolean"
               },
+              "claimLevel": {
+                "enum": [
+                  "literal",
+                  "representative",
+                  "abstract"
+                ]
+              },
               "visualPlan": {
                 "type": "object",
                 "additionalProperties": false,
@@ -913,6 +920,13 @@
               },
               "namedEntityRequired": {
                 "type": "boolean"
+              },
+              "claimLevel": {
+                "enum": [
+                  "literal",
+                  "representative",
+                  "abstract"
+                ]
               },
               "visualPlan": {
                 "type": "object",
@@ -3025,6 +3039,7 @@
                       "outcome": {
                         "enum": [
                           "hard-flag",
+                          "generic-literal",
                           "generic-uncorroborated",
                           "tiebreak-confirmed",
                           "tiebreak-rejected",
@@ -5111,6 +5126,13 @@
                       "namedEntityRequired": {
                         "type": "boolean"
                       },
+                      "claimLevel": {
+                        "enum": [
+                          "literal",
+                          "representative",
+                          "abstract"
+                        ]
+                      },
                       "visualPlan": {
                         "type": "object",
                         "additionalProperties": false,
@@ -5844,6 +5866,13 @@
                       },
                       "namedEntityRequired": {
                         "type": "boolean"
+                      },
+                      "claimLevel": {
+                        "enum": [
+                          "literal",
+                          "representative",
+                          "abstract"
+                        ]
                       },
                       "visualPlan": {
                         "type": "object",

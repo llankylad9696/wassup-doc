@@ -18,6 +18,15 @@ export const VISUAL_PLAN_VERSION = "visual-plan-v2";
 export const VISUAL_REPLAN_VERSION = "visual-replan-v2";
 const LEGACY_VISUAL_PLAN_VERSION = "visual-plan-v1", LEGACY_VISUAL_REPLAN_VERSION = "visual-replan-v1";
 export const VISUAL_ROLES = Object.freeze(["evidence", "establishing", "location", "process", "person", "object", "archival", "document", "map", "data", "metaphor", "texture"]);
+// W619 claim levels (user 2026-10-16 archive-first sourcing): what a shot asserts to the viewer, derived from the planner's visual role so
+// cached plans are reused (no re-plan). literal = the viewer is shown THE named place, object, record or moment (no GENERIC stand-in);
+// representative = the beat's subject type in a consistent region and era (GENERIC only through W613 corroboration); abstract = numbers
+// and geography, served first by a data or map treatment. An unknown role or missing plan is literal (fail closed).
+export const CLAIM_LEVELS = Object.freeze(["literal", "representative", "abstract"]);
+export const CLAIM_LEVEL_BY_ROLE = Object.freeze({evidence: "literal", establishing: "literal", location: "literal", archival: "literal", document: "literal",
+  process: "representative", person: "representative", object: "representative", metaphor: "representative", texture: "representative", data: "abstract", map: "abstract"});
+export const claimLevelForPlan = plan => CLAIM_LEVEL_BY_ROLE[plan?.visualRole] || "literal";
+export const claimLevelOf = requirement => CLAIM_LEVELS.includes(requirement?.claimLevel) ? requirement.claimLevel : "literal";
 const QUERY_KEYS = ["literal", "location", "action", "era", "generic"];
 const sha = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 function canonical(value) {

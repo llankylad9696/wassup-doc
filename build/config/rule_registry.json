@@ -5745,6 +5745,18 @@
         {"kind":"test","file":"build/tools/test_p04_demand.mjs","symbol":"archives rank before stock","assertion":"assert.ok(Math.min(...stock.map(tierOf))>Math.min(...archives.map(tierOf))"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p03-beat-claim-levels",
+      "statement": "Every P03 requirement carries a claim level derived from its visual plan role (literal / representative / abstract; no plan, unknown role or missing level = literal), and P05 never accepts a GENERIC stand-in for a literal shot (W619, user 2026-10-16 archive-first sourcing).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W619/W619-ORDER.md",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p03_visual_plan.mjs","symbol":"claimLevelForPlan"},
+        {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"generic-literal"},
+        {"kind":"test","file":"build/tools/test_w619_claim_levels.mjs","symbol":"every planner role has exactly one claim level","assertion":"assert.equal(claimLevelForPlan(null), \"literal\""},
+        {"kind":"test","file":"build/tools/test_p05_claude_judge.mjs","symbol":"W619 claim levels","assertion":"{action:\"reject\",outcome:\"generic-literal\"},\"a missing claim level is literal\""}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

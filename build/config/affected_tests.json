@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/test_w619_claim_levels.mjs",
+      "tests": ["build/tools/test_w619_claim_levels.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p03_visual_plan.mjs",
+      "tests": ["build/tools/test_w619_claim_levels.mjs"]
+    },
+    {
       "path": "build/tools/test_w605_run_config_schema.mjs",
       "tests": ["build/tools/test_w605_run_config_schema.mjs"]
     },

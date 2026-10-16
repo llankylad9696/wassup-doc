@@ -151,7 +151,7 @@
         "judgeReason": {"type":"string","maxLength":400},
         "bestScenes": {"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["sceneIndex","score"],"properties":{"sceneIndex":{"type":"integer","minimum":0},"score":{"type":"integer","minimum":0,"maximum":100}}}},
         "protectedContextAssessment": {"type":"object"},
-        "corroboration": {"type":"object","additionalProperties":false,"required":["rule","outcome","firstGrade"],"properties":{"rule":{"enum":["metadata-corroboration"]},"outcome":{"enum":["hard-flag","generic-uncorroborated","tiebreak-confirmed","tiebreak-rejected","tiebreak-unavailable","tiebreak-cap","tiebreak-unparsed"]},"firstGrade":{"enum":["IDEAL","SUBSTITUTE","GENERIC"]},"tiebreakGrade":{"enum":["IDEAL","SUBSTITUTE","GENERIC","REJECT",null]},"tiebreakModel":{"type":["string","null"]},"tiebreakRequestId":{"type":["string","null"]}}},
+        "corroboration": {"type":"object","additionalProperties":false,"required":["rule","outcome","firstGrade"],"properties":{"rule":{"enum":["metadata-corroboration"]},"outcome":{"enum":["hard-flag","generic-literal","generic-uncorroborated","tiebreak-confirmed","tiebreak-rejected","tiebreak-unavailable","tiebreak-cap","tiebreak-unparsed"]},"firstGrade":{"enum":["IDEAL","SUBSTITUTE","GENERIC"]},"tiebreakGrade":{"enum":["IDEAL","SUBSTITUTE","GENERIC","REJECT",null]},"tiebreakModel":{"type":["string","null"]},"tiebreakRequestId":{"type":["string","null"]}}},
         "schemaVersion": {
           "const": "VisualAssessmentV1"
         },

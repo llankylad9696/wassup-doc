@@ -1018,6 +1018,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/release_train.mjs",
   "build/tools/test_release_train.mjs",
   "build/tools/test_w605_run_config_schema.mjs",
+  "build/tools/test_w619_claim_levels.mjs",
   "build/tools/lib/temporal_frame_verdict.mjs",
   "build/tools/lib/temporal_frame_packet.mjs",
   "build/tools/test_gemini_live_temporal.mjs",

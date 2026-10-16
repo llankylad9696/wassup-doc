@@ -116,6 +116,9 @@
     "namedEntityRequired": {
       "type": "boolean"
     },
+    "claimLevel": {
+      "enum": ["literal", "representative", "abstract"]
+    },
     "visualPlan": {
       "type": "object",
       "additionalProperties": false,
