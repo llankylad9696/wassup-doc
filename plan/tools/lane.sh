@@ -33,6 +33,11 @@ fi
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
 # a missing worktree is created fresh from HEAD. LANE_WORKTREE overrides the path (still never the main checkout).
 case "$order" in *plan/orders/*/*) order_id="$(basename "$(dirname "$order")")" ;; *) order_id= ;; esac
+# An order the director (or a director subagent) is building directly is CLAIMED: no lane may start it, so two builders never
+# edit one worktree (user 2026-10-16: build with Sonnet/Haiku while Codex lanes wait). Remove plan/orders/<ID>/CLAIMED to release.
+if [ -n "$order_id" ] && [ -f "$(dirname "$order")/CLAIMED" ]; then
+  echo "lane refused: $order_id is CLAIMED by the director ($(head -1 "$(dirname "$order")/CLAIMED"))" >&2; exit 70
+fi
 wt="${LANE_WORKTREE:-}"
 if [ -z "$wt" ]; then
   [ -n "$order_id" ] || { echo "lane refused: order path must be plan/orders/<ID>/<file> (got $order)" >&2; exit 68; }
@@ -92,6 +97,9 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
     facts|mechanical) ;;
     implementation)
       case "$model" in gpt-6-astra) ;;
+        # Free route (user 2026-10-16: "Free models only ... qualify the best free OmniRoute model"): an implementation order
+        # whose design the director already froze in the order runs on a qualified free model (checked below).
+        orca:*|omniroute:*) ;;
         *luna*)
           design="$(grep -m1 -iE '^Design:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Dd]esign:[[:space:]]*//; s/[[:space:]]+$//')"
           case "$design" in *.astra.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.astra.md' (an Astra decision spec)" >&2; exit 66 ;; esac
@@ -103,6 +111,17 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
     *) case "$model" in gpt-6-astra|gpt-6.1-sol) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra or gpt-6.1-sol (requested $model)" >&2; exit 66 ;; esac ;;
   esac
 fi
+# Free models (rule free-lane-models-qualified; orca:<id> = OrcaRouter direct, omniroute:<id> = local OmniRoute) take Luna-class kinds only, once
+# build/config/free_lane_models.json lists them qualified for that kind (a replay of a collected order passed its own and the
+# hidden reference tests). LANE_FREE_QUALIFY=1 marks a qualification replay (scratch worktree from LANE_WORKTREE). Fail closed.
+case "$model" in orca:*|omniroute:*)
+  case "${kind:-}" in facts|mechanical|implementation) ;; *) echo "lane refused: free model $model takes facts|mechanical|implementation only (Kind '${kind:-}')" >&2; exit 66 ;; esac
+  if [ "${LANE_FREE_QUALIFY:-0}" = 1 ]; then
+    [ -n "${LANE_WORKTREE:-}" ] || { echo "lane refused: a qualification replay needs LANE_WORKTREE (scratch worktree at the order's start commit)" >&2; exit 66; }
+  elif ! node -e 'const [f,m,k]=process.argv.slice(1);const j=JSON.parse(require("fs").readFileSync(f,"utf8"));const r=(j.models||[]).find(x=>x.id===m);process.exit(r&&r.status==="qualified"&&(r.kinds||[]).includes(k)?0:1)' "$root/build/config/free_lane_models.json" "$model" "${kind:-}" 2>/dev/null; then
+    echo "lane refused: free model $model is not qualified for Kind '${kind:-}' in build/config/free_lane_models.json" >&2; exit 66
+  fi ;;
+esac
 if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
   # Repair workers stay network-isolated whatever the lane default is.
   [ "$net" = "1" ] && { echo "repair workers are always network-isolated" >&2; exit 64; }
@@ -300,6 +319,39 @@ run_codex_or_agent_space() {
 }
 
 : > "$log"
+# Free route: the same Codex CLI, sandbox and dispatch, pointed at an OpenAI Responses-compatible free endpoint.
+run_free_route() {
+  local prefix="${model%%:*}" id="${model#*:}" base envk value lease_pid=""
+  case "$prefix" in
+    orca) base="https://api.orcarouter.ai/v1"; envk=ORCAROUTER_API_KEY ;;
+    omniroute) base="http://localhost:20128/v1"; envk=OMNIROUTE_KEY
+      # OmniRoute runs on demand; start it and keep its idle lease fresh while the lane works (idle stop is 30 min).
+      # Judge readiness over HTTP: node can abort on exit after spawning the daemon (libuv UV_HANDLE_CLOSING assertion on Windows).
+      ( cd "$root" && node -e 'import("./build/tools/lib/omniroute_lifecycle.mjs").then(async m=>{await m.ensureOmniRoute({root:process.cwd()});m.touchOmniRouteLease(process.cwd())})' ) >/dev/null 2>&1
+      [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://localhost:20128/)" != "000" ] || { echo "[lane] OmniRoute did not start" >> "$log"; return 1; }
+      ( while sleep 300; do ( cd "$root" && node -e 'import("./build/tools/lib/omniroute_lifecycle.mjs").then(m=>m.touchOmniRouteLease(process.cwd()))' ) >/dev/null 2>&1; done ) &
+      lease_pid=$! ;;
+    *) echo "[lane] unknown free route $prefix" >> "$log"; return 64 ;;
+  esac
+  value="$(grep -E "^${envk}=" "$root/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^["'"'"']|["'"'"']$//g')"
+  [ -n "$value" ] || { echo "[lane] $envk missing in .env" >> "$log"; [ -n "$lease_pid" ] && kill "$lease_pid" 2>/dev/null; return 1; }
+  export "$envk=$value"
+  echo "[lane] free route $prefix model=$id" >> "$log"
+  "$codex_bin" exec -C "$wt" \
+    -c model_providers.free.name="free-$prefix" -c model_providers.free.base_url="$base" \
+    -c model_providers.free.wire_api="responses" -c model_providers.free.env_key="$envk" \
+    -c model_providers.free.request_max_retries="${LANE_FREE_RETRIES:-12}" -c model_providers.free.stream_max_retries="${LANE_FREE_RETRIES:-12}" \
+    -c model_provider="free" -m "$id" "${common[@]}" -c web_search="disabled" "${extra[@]}" \
+    -o "$report" - < "$dispatch" >> "$log" 2>&1
+  local rc=$?
+  [ -n "$lease_pid" ] && kill "$lease_pid" 2>/dev/null
+  return $rc
+}
+case "$model" in orca:*|omniroute:*)
+  route=free; run_free_route; status=$?
+  echo "[lane] route=$route model=$model net=$net exit=$status" >> "$log"
+  exit $status ;;
+esac
 if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"

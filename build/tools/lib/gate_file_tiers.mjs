@@ -1124,6 +1124,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w512_fallback_ladder.mjs",
   // Subagents never run on Opus/Fable except bridge-author (user 2026-10-16, rule subagents-never-opus).
   "build/tools/test_subagent_model_guard.mjs",
+  // Free lane models (orca:/omniroute:) and their qualification records (user 2026-10-16).
+  "build/config/free_lane_models.json",
+  "build/tools/test_lane_free_route.mjs",
   // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
   // deterministic policy and direct proofs together so their schema and checks cannot drift apart.
   "build/schemas/OverlayResolutionV1.schema.json",

@@ -357,6 +357,10 @@
       "tier": "AUTO"
     },
     {
+      "file": "build/config/free_lane_models.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/vo_master_policy.json",
       "tier": "HARDCODED"
     },
@@ -5899,6 +5903,64 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "free-lane-models-qualified",
+      "statement": "plan/tools/lane.sh runs a free model (orca:<id> OrcaRouter direct, omniroute:<id> local OmniRoute) only for facts|mechanical|implementation and only when build/config/free_lane_models.json lists it qualified for that kind; a qualification is a replay of a collected order (plan/tools/qualify_free_lane.sh) passing its own and the hidden reference tests. OmniRoute candidates exclude providers we call directly from .env (user 2026-10-16).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Free lane models",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "free-lane-models-qualified"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_lane_free_route.mjs",
+          "symbol": "free-lane-models-qualified",
+          "assertion": "assert.equal(refused.status, 66, `free-lane-models-qualified: an unqualified free model is refused (${refused.stderr})`);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "lane-order-claimed",
+      "statement": "An order with plan/orders/<ID>/CLAIMED is being built by the director or a director subagent; plan/tools/lane.sh refuses it (exit 70) so two builders never edit one worktree.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Free lane models",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/lane.sh",
+          "symbol": "is CLAIMED by the director"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_lane_free_route.mjs",
+          "symbol": "lane-order-claimed",
+          "assertion": "assert.equal(claimed.status, 70, \"lane-order-claimed: a CLAIMED order is refused before any route runs\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-free-lane-models",
+      "statement": "build/config/free_lane_models.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/free_lane_models.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
     }
   ],
   "memoryCoverage": {

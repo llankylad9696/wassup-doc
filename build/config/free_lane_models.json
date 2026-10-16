@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "rule": "Free lane models (user 2026-10-16: \"Free models only: don't use the paid DeepSeek key; qualify the best free OmniRoute model instead.\"). plan/tools/lane.sh runs orca:<id> / omniroute:<id> only for a listed kind with status qualified. A model qualifies by replaying a collected order from its start commit (plan/tools/qualify_free_lane.sh): its own Acceptance tests and the hidden reference tests from the collected commit must pass, with no file outside the order's ownership changed.",
+  "models": [
+    {
+      "id": "orca:deepseek/deepseek-v4-flash-free",
+      "status": "not-qualified",
+      "kinds": [],
+      "route": "OrcaRouter free tier (ORCAROUTER_API_KEY)"
+    },
+    {
+      "id": "orca:z-ai/glm-5.3-flash-free",
+      "status": "not-qualified",
+      "kinds": [],
+      "route": "OrcaRouter free tier (ORCAROUTER_API_KEY)"
+    }
+  ],
+  "qualifications": [
+    {
+      "order": "W617",
+      "start": "8774c6a^",
+      "reference": "8774c6a",
+      "model": "orca:deepseek/deepseek-v4-flash-free",
+      "pass": false,
+      "reason": "OrcaRouter free tier 429 Too Many Requests after 110 s (parallel) and 228 s alone with 12 retries; no file written",
+      "date": "2026-10-16"
+    },
+    {
+      "order": "W617",
+      "start": "8774c6a^",
+      "reference": "8774c6a",
+      "model": "orca:z-ai/glm-5.3-flash-free",
+      "pass": false,
+      "reason": "OrcaRouter free tier 429 Too Many Requests after 80 s; no file written",
+      "date": "2026-10-16"
+    }
+  ],
+  "directKeyRule": "User 2026-10-16 (verbatim): \"ignore the gemini keys in omniroute because they are the same in fact ignore everything in omniroute that we already have direct access for through keys in the .env in wassup doc only anything that isn't directly called on you should pay attention to or validate\". omniroute: candidates are only providers with no direct .env key.",
+  "referenceCalibration": {
+    "order": "W617",
+    "reference": "8774c6a",
+    "tests": {
+      "test_p04_budget_carry": 0,
+      "test_p04_demand": 0,
+      "test_perf_invariants": 0,
+      "test_rule_registry": 0,
+      "test_architecture_regressions": 0
+    }
+  }
+}

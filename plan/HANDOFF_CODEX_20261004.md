@@ -4611,3 +4611,18 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   NVIDIA: OmniRoute catalog stale (410 Gone). opencode-go needs an opencode session header (not usable as a raw API).
   The other 20 connections (groq, cerebras, sambanova, cloudflare, cohere, zai, openrouter, ...) have no key in .env: user dashboard.
 - Proposal to user pending: OmniRoute lane route (Codex CLI against localhost:20128/v1), qualified on a past frozen order first.
+
+## UPDATE 370 (2026-10-16 19:20 SAST) - free lane route built; OrcaRouter free not qualified; Sonnet subagents on W626 + W625
+- User: free models only (paid DeepSeek unused); ignore OmniRoute providers we call directly from .env; use Sonnet/Haiku to finish
+  the work while Codex lanes wait. DECISIONS row "Free lane models"; rules free-lane-models-qualified, lane-order-claimed.
+- lane.sh: free route orca:<id> / omniroute:<id> (Luna-class kinds, qualified only, fail closed; OmniRoute readiness by HTTP; retries);
+  CLAIMED orders refused (exit 70). plan/tools/qualify_free_lane.sh replays a collected order (W617: 8774c6a^ -> 8774c6a; reference
+  passes all 5 hidden tests). Results in build/config/free_lane_models.json: OrcaRouter free deepseek-v4-flash / glm-5.3-flash 429
+  within 2-4 min -> not qualified. OmniRoute-only providers (groq, cerebras, sambanova, cloudflare, cohere, zai, openrouter, ...) have
+  no key since the encryption reset: user must re-add them in the dashboard before any qualification.
+- RUNNING: Sonnet subagent building W626 in .worktrees/W626 (plan/orders/W626/CLAIMED); Sonnet subagent fixing W625
+  scroll-camera-story in .worktrees/W625 (adds --only to the catalog fixture render); Codex B lane W627 (.tmp/lane_queue.sh; W626 in
+  that queue is refused by CLAIMED). Each writes its report in its worktree; collect with 3-way apply + Acceptance.
+- W625 render 18:25-18:55: us-map, us-map-flow, cut-the-curve PASS; scroll-camera-story real defect (overlap + missing glyph). 8 other
+  catalog treatments flipped PASS->FAIL with byte-identical frames: S27 reviewer model changed gemma-4-26b (10-11) -> gemini-3.5-flash-lite
+  (today), same prompt. Director judges each sheet before the gate (count-up = false reject; push-in duplicate disclosure label = real).
