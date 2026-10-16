@@ -4288,3 +4288,11 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Lanes: W615 re-dispatched 08:27 on Codex B (first try found no free Sol account); W604 resumed 08:25 on Codex B. Codex C exhausted
   until 11:05. W616 queued (dispatch when a Sol account is free).
 - Director watch loop re-armed (exits on BRIDGE/ALERT/DONE).
+
+## UPDATE 347 (2026-10-16 08:52 SAST) - P03 COMPLETE (08:50); P04 next
+- Second P03 pause had the same cause one level up: the 5 answers were written but never submitted (claude_bridge.mjs
+  submit-answers), and director_watch counted answer files as closed (bridgePending=0 while P03 waited). Fixed 888cdeb (director
+  tooling, no ship): only responses close a request; the running watch submits written answers each poll. Hold released again
+  operationally (readiness follow-up 1 from UPDATE 346 still stands).
+- Bridge procedure now: BRIDGE -> pending-groups -> bridge-author agents write answers -> the watch submits them (or run submit-answers).
+- Lanes unchanged: W604 + W615 on Codex B; W616 queued.
