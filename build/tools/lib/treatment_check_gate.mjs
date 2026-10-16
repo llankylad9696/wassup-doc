@@ -279,7 +279,13 @@ export async function collectProbeFacts(args) {
     const box = rect(node);
     const own = [...node.childNodes].filter(child => child.nodeType === 3).map(child => child.textContent || "").join(" ").replace(/\s+/g, " ").trim();
     // The liveness signature covers geometry, opacity, transform AND own text, so a counter or flap board that only changes digits is alive.
-    if (signature.length < 400) signature.push(`${pathOf(node)}|${Math.round(box.x)}|${Math.round(box.y)}|${Math.round(box.width)}|${Math.round(box.height)}|${opacityOf(node).toFixed(2)}|${style(node).transform}|${own}`);
+    // It also covers paint-only motion that leaves the bounding box unchanged: SVG stroke draws (stroke-dashoffset), clip/mask reveals,
+    // filters, and animated SVG geometry attributes (2026-10-16: a growing river polyline and drawn chart lines read as frozen).
+    const s = style(node);
+    const paint = `${s.strokeDashoffset}|${s.strokeDasharray}|${s.clipPath}|${s.maskImage || ""}|${s.filter}`;
+    const geometry = ["d", "points", "width", "height", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "offset", "stroke-dashoffset"]
+      .map(name => node.getAttribute?.(name) ?? "").join(",");
+    if (signature.length < 400) signature.push(`${pathOf(node)}|${Math.round(box.x)}|${Math.round(box.y)}|${Math.round(box.width)}|${Math.round(box.height)}|${opacityOf(node).toFixed(2)}|${s.transform}|${paint}|${geometry}|${own}`);
     if (!own || box.width <= 0 || box.height <= 0) continue;
     const fontPx = Number.parseFloat(style(node).fontSize) * scaleOf(node);
     facts.texts.push({selector: pathOf(node), text: own, fontPx: Math.round(fontPx * 100) / 100, bbox: box, opacity: Math.round(opacityOf(node) * 1000) / 1000, decorative: isDecorative(node)});
@@ -451,11 +457,23 @@ export function deterministicSummary(findings, {samples}) {
   return `FAIL: ${findings.length} deterministic finding(s): ${shown}${findings.length > 8 ? ` | and ${findings.length - 8} more` : ""}`;
 }
 
-function belongsTo(finding, treatment, ownSelectors, shared) {
+// In a shared fixture project a finding belongs to the treatment its selector names (root, own selectors, or an id/class token ending
+// in the treatment id, e.g. #catalog-before-after-wipe). A lint/runtime finding that names no treatment is project-wide and belongs to
+// every treatment (2026-10-16: one treatment's `left` tween failed all 46 catalog treatments).
+const selectorNames = (selector, treatment, ownSelectors) => {
+  if (!selector) return false;
+  if ([...ownSelectors].some(own => selector === own || selector.includes(own))) return true;
+  const id = String(treatment.id).split("#")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`[#.][\\w-]*-${id}(?![\\w-])`).test(selector);
+};
+function belongsTo(finding, treatment, ownSelectors, shared, everyone = []) {
   if (!shared) return true;
-  if (["lint", "runtime", "check"].includes(finding.section)) return true;
   const selector = String(finding.selector || "");
-  if (selector && [...ownSelectors].some(own => selector === own || selector.includes(own))) return true;
+  if (["lint", "runtime", "check"].includes(finding.section)) {
+    const owners = everyone.filter(other => selectorNames(selector, other.treatment, other.own));
+    return owners.length === 0 || owners.some(other => other.treatment.id === treatment.id);
+  }
+  if (selectorNames(selector, treatment, ownSelectors)) return true;
   if (finding.timeSec !== null && finding.timeSec > 0) return finding.timeSec >= treatment.startSec - 1e-6 && finding.timeSec <= treatment.startSec + treatment.durationSec + 1e-6;
   return false;
 }
@@ -544,9 +562,11 @@ export async function runTreatmentQaGate({
     const htmlSha256 = digest(fs.readFileSync(indexFile));
     const sidecarSha256 = digest(sidecarText);
     projects.push({projectDir, ok: envelope.ok, shared, args, checkSummary, hyperframesVersion, htmlSha256, sidecarSha256});
+    const ownOf = t => new Set([t.rootSelector, ...t.overlaySelectors, ...(t.transition ? [t.transition.outgoing, t.transition.incoming] : [])]);
+    const everyone = group.map(t => ({treatment: t, own: ownOf(t)}));
     for (const t of group) {
-      const own = new Set([t.rootSelector, ...t.overlaySelectors, ...(t.transition ? [t.transition.outgoing, t.transition.incoming] : [])]);
-      const findings = checkFindings.filter(finding => belongsTo(finding, t, own, shared));
+      const own = ownOf(t);
+      const findings = checkFindings.filter(finding => belongsTo(finding, t, own, shared, everyone));
       if (probeError) findings.push(gateFinding("probe_run_failed", `the project probes did not run: ${probeError.message}`));
       else {
         const facts = probeResult?.byTreatment?.[t.id];

@@ -177,10 +177,10 @@ for (const id of ["push-in", "camera-dolly-zoom"]) {
   const grade = createCatalogAdoptedRenderer({ id: "grade-split-reveal" }).render({ params: { source: source("grade"), label: "Synthetic archival frame", states, sameSourceId: "SYNTH-grade", colorSpace: "srgb" }, beat: { durationSec: 6 } });
   assert.equal([...grade.html.matchAll(/<img src="same\.jpg"/g)].length, 2, "both grade plates render the same image");
   assert.match(grade.css, /#catalog-grade-split-reveal \.catalog-state-0 img\{filter/, "original and adjusted grades are real CSS filters on their own plate");
-  assert.match(grade.timeline, /catalog-wipe-line',\{left:'0%'\},\{left:'100%'/, "grade split divider sweeps across with the reveal");
+  assert.match(grade.timeline, /catalog-wipe-line',\{x:0\},\{x:1920,/, "grade split divider sweeps across with the reveal (transform only, never left)");
   const wipeStates = ["Before state", "After state"].map((label, index) => ({ file: `state-${index}.jpg`, sha256: hash, label, date: String(2020 + index), sourceId: `SYNTH-wipe:${index}`, colorSpace: "srgb" }));
   const wipe = createCatalogAdoptedRenderer({ id: "before-after-wipe" }).render({ params: { source: source("wipe"), label: "Synthetic before / after", states: wipeStates, colorSpace: "srgb", transitionDurationSec: .5, transitionEasing: "power1.inOut" }, beat: { durationSec: 6 } });
-  assert.match(wipe.timeline, /catalog-wipe-line',\{left:'0%'\},\{left:'100%',duration:0\.500,ease:'power1\.inOut'\},t0\+2\.750\)/, "before/after holds the before state and wipes at mid-beat with its divider, never parked at 50%");
+  assert.match(wipe.timeline, /catalog-wipe-line',\{x:0\},\{x:1920,duration:0\.500,ease:'power1\.inOut'\},t0\+2\.750\)/, "before/after holds the before state and wipes at mid-beat with its divider, never parked at 50%");
 }
 {
   const seam = { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "text", transitionWindowSec: .4, textMatch: true, exactText: "SYNTHETIC LABEL", matchEvidence: "Same text, same place.", cutAtMotionFraction: .5, outgoingSubject: { label: "Before", sourceId: "SYNTH-before", file: "before.svg", sha256: hash }, incomingSubject: { label: "After", sourceId: "SYNTH-after", file: "after.svg", sha256: hash } };
