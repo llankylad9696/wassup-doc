@@ -4825,3 +4825,11 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: calibration (.tmp/calibration_20261017.log, alone on the keys) and `claude_bridge.mjs watch` (exits on BRIDGE_PENDING ->
   answer: pending-groups, Haiku agent per request, `node plan/tools/claude_bridge.mjs submit-answers`, restart watch).
 - Next: calibration verdict -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001.
+
+## UPDATE 386 (2026-10-17 01:35 SAST) - bridge-haiku agent live (30k tokens/request); calibration still running
+- bridge-haiku agent type loaded this session: one tie-break request (3 images) answered in ~30k tokens (vs ~88k general-purpose).
+  Answer with Agent(subagent_type bridge-haiku, model haiku, brief with Files:/Budget:/Stop:), then
+  `node plan/tools/claude_bridge.mjs submit-answers`, then restart `claude_bridge.mjs watch --interval 20 --max-minutes 240`.
+- RUNNING: calibration (.tmp/calibration_20261017.log, started 01:06, writes at end; verdict cache build/runtime/treatment_qa_verdicts)
+  and bridge watch.
+- Next: unchanged (calibration verdict -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001).
