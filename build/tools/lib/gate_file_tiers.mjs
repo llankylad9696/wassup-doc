@@ -1122,6 +1122,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/fallback_ladder.mjs",
   "build/tools/lib/coverage_feedback.mjs",
   "build/tools/test_w512_fallback_ladder.mjs",
+  // Subagents never run on Opus/Fable except bridge-author (user 2026-10-16, rule subagents-never-opus).
+  "build/tools/test_subagent_model_guard.mjs",
   // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
   // deterministic policy and direct proofs together so their schema and checks cannot drift apart.
   "build/schemas/OverlayResolutionV1.schema.json",

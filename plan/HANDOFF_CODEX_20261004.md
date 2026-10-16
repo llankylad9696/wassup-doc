@@ -4567,3 +4567,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   changed today: treatment_registry.mjs, render_treatment_fixture.mjs); expected, clears with the republish before the ship.
 - Next once lanes report: collect W625 + W627 (+ 3-way), run `.tmp/f17/qual_full.sh` (gate: all 7 F17 treatments + callout + evidence-card
   PASS, no PASS lost), commit receipts; collect W626; contained rehearsal P03->P13 with one real GPU chapter; warm preship; ONE ship.
+
+## UPDATE 366 (2026-10-16 ~19:00 SAST) - quota burn root-caused: Opus build subagents now blocked
+- User (new account): last session burned the 5-hour window fast. Cause: UPDATE 364's W625/W626/W627 ran as three parallel
+  background Claude **Opus 5.5** subagents; all hit the limit and left ZERO output (their .claude/worktrees/agent-* have no
+  changes, no report.md). W625/W626/W627 are NOT done: re-dispatch on Codex lanes (plan/tools/lane.sh) first; if Codex/Sol is
+  down, director builds inline or uses Sonnet subagents (max two at once).
+- Enforced (rule subagents-never-opus): .claude/settings.json (committed) sets CLAUDE_CODE_SUBAGENT_MODEL=sonnet and a PreToolUse
+  hook plan/tools/subagent_model_guard.mjs denies Agent/Task/Workflow calls asking for opus/fable or a fork; bridge-author is the
+  only Opus agent. Live-proven: an Agent call with model opus was denied by the hook. DECISIONS row added; test
+  build/tools/test_subagent_model_guard.mjs; test_rule_registry + test_architecture_regressions PASS.
+- Usage at start: 5-hour 1%, weekly 64%.
+- Next: unchanged from UPDATE 365 (collect W625/W627 -> full treatment qualification -> W626 -> rehearsal -> ONE ship), but the
+  three orders must be re-run first.

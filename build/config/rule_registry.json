@@ -5875,6 +5875,30 @@
         {"kind":"test","file":"build/tools/test_w512_fallback_ladder.mjs","symbol":"F18","assertion":"assert.deepEqual(planLadder({visualPlan: mapPlan, claimLevel: \"literal\"}, ladderPolicy).map(row => row.id), [\"literal\", \"location\", \"era\", \"generic-stock\", \"map-data\"], \"a literal shot keeps map/data late\")"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "subagents-never-opus",
+      "statement": "Claude subagents (Agent/Task/Workflow) never run on Opus or Fable and never fork the Opus parent; the project default subagent model is sonnet (haiku for small tasks). Only bridge-author runs Opus, for production creative answers. Build lanes go to Codex first; when Codex/Sol is down the director builds inline or uses sonnet subagents (user 2026-10-16: three Opus build agents W625-W627 emptied the 5-hour window with zero output).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Subagents never run on Opus",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/subagent_model_guard.mjs",
+          "symbol": "subagentModelDecision"
+        },
+        {
+          "kind": "guard",
+          "file": ".claude/settings.json",
+          "symbol": "CLAUDE_CODE_SUBAGENT_MODEL"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_subagent_model_guard.mjs",
+          "symbol": "subagents-never-opus",
+          "assertion": "assert.equal(agent({subagent_type: \"general-purpose\", model: \"opus\"}).allow, false, \"subagents-never-opus: an Opus build subagent is denied\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
