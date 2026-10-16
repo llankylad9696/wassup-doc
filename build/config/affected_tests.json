@@ -3,106 +3,67 @@
   "mappings": [
     {
       "path": "build/tools/lib/designed_candidate.mjs",
-      "tests": [
-        "build/tools/test_designed_assets.mjs",
-        "build/tools/test_inventory_summary.mjs",
-        "build/tools/test_p07_base_allocation.mjs"
-      ]
+      "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_inventory_summary.mjs", "build/tools/test_p07_base_allocation.mjs"]
     },
     {
       "path": "build/tools/lib/p_designed_assets.mjs",
-      "tests": [
-        "build/tools/test_designed_assets.mjs",
-        "build/tools/test_render_graph_compile.mjs"
-      ]
+      "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_render_graph_compile.mjs"]
     },
     {
       "path": "build/tools/test_designed_assets.mjs",
-      "tests": [
-        "build/tools/test_designed_assets.mjs"
-      ]
+      "tests": ["build/tools/test_designed_assets.mjs"]
     },
     {
       "path": "plan/tools/rehearse_ep001_downstream.mjs",
-      "tests": [
-        "plan/tools/test_rehearse_ep001_downstream.mjs"
-      ]
+      "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
     },
     {
       "path": "plan/tools/test_rehearse_ep001_downstream.mjs",
-      "tests": [
-        "plan/tools/test_rehearse_ep001_downstream.mjs"
-      ]
+      "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
     },
     {
       "path": "plan/tools/offline_p00_p13_rehearsal.mjs",
-      "tests": [
-        "plan/tools/test_offline_p00_p13_rehearsal.mjs",
-        "plan/tools/test_rehearse_ep001_downstream.mjs"
-      ]
+      "tests": ["plan/tools/test_offline_p00_p13_rehearsal.mjs", "plan/tools/test_rehearse_ep001_downstream.mjs"]
     },
     {
       "path": "build/tools/test_w619_claim_levels.mjs",
-      "tests": [
-        "build/tools/test_w619_claim_levels.mjs"
-      ]
+      "tests": ["build/tools/test_w619_claim_levels.mjs"]
     },
     {
       "path": "build/tools/lib/p03_visual_plan.mjs",
-      "tests": [
-        "build/tools/test_w619_claim_levels.mjs"
-      ]
+      "tests": ["build/tools/test_w619_claim_levels.mjs"]
     },
     {
       "path": "build/tools/test_w605_run_config_schema.mjs",
-      "tests": [
-        "build/tools/test_w605_run_config_schema.mjs"
-      ]
+      "tests": ["build/tools/test_w605_run_config_schema.mjs"]
     },
     {
       "path": "build/schemas/RunConfigV1.schema.json",
-      "tests": [
-        "build/tools/test_w605_run_config_schema.mjs"
-      ]
+      "tests": ["build/tools/test_w605_run_config_schema.mjs"]
     },
     {
       "path": "build/tools/lib/release_train.mjs",
-      "tests": [
-        "build/tools/test_release_train.mjs"
-      ]
+      "tests": ["build/tools/test_release_train.mjs"]
     },
     {
       "path": "build/tools/test_release_train.mjs",
-      "tests": [
-        "build/tools/test_release_train.mjs"
-      ]
+      "tests": ["build/tools/test_release_train.mjs"]
     },
     {
       "path": "build/tools/test_gemini_rate_limit_cooldown.mjs",
-      "tests": [
-        "build/tools/test_gemini_rate_limit_cooldown.mjs"
-      ]
+      "tests": ["build/tools/test_gemini_rate_limit_cooldown.mjs"]
     },
     {
       "path": "build/tools/lib/p_route_identity.mjs",
-      "tests": [
-        "build/tools/test_p_engine_rebind.mjs",
-        "build/tools/test_p_stage_reuse_ledger.mjs",
-        "build/tools/test_rule_registry.mjs"
-      ]
+      "tests": ["build/tools/test_p_engine_rebind.mjs", "build/tools/test_p_stage_reuse_ledger.mjs", "build/tools/test_rule_registry.mjs"]
     },
     {
       "path": "build/tools/lib/stage_retry_store.mjs",
-      "tests": [
-        "build/tools/test_stage_retry_store.mjs",
-        "build/tools/test_perf_invariants.mjs"
-      ]
+      "tests": ["build/tools/test_stage_retry_store.mjs", "build/tools/test_perf_invariants.mjs"]
     },
     {
       "path": "build/tools/test_stage_retry_store.mjs",
-      "tests": [
-        "build/tools/test_stage_retry_store.mjs"
-      ]
+      "tests": ["build/tools/test_stage_retry_store.mjs"]
     },
     {
       "path": "build/schemas/PJudgeReceiptSetV1.schema.json",
@@ -124,9 +85,7 @@
     },
     {
       "path": "build/tools/test_claude_local_direct.mjs",
-      "tests": [
-        "build/tools/test_claude_local_direct.mjs"
-      ]
+      "tests": ["build/tools/test_claude_local_direct.mjs"]
     },
     {
       "path": "build/tools/lib/claude_session_bridge.mjs",
@@ -1584,36 +1543,19 @@
     },
     {
       "path": "build/tools/lib/treatment_check_gate.mjs",
-      "tests": [
-        "build/tools/test_treatment_check_gate.mjs",
-        "build/tools/test_treatment_qa_review.mjs",
-        "build/tools/test_treatment_fixture_qa.mjs"
-      ]
+      "tests": ["build/tools/test_treatment_check_gate.mjs", "build/tools/test_treatment_qa_review.mjs", "build/tools/test_treatment_fixture_qa.mjs"]
     },
     {
       "path": "build/tools/lib/treatment_fixture_qa.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_qa.mjs",
-        "build/tools/test_treatment_check_gate.mjs",
-        "build/tools/test_catalog_adopted_treatments.mjs"
-      ]
+      "tests": ["build/tools/test_treatment_fixture_qa.mjs", "build/tools/test_treatment_check_gate.mjs", "build/tools/test_catalog_adopted_treatments.mjs"]
     },
     {
       "path": "build/tools/test_treatment_fixture_qa.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_qa.mjs"
-      ]
+      "tests": ["build/tools/test_treatment_fixture_qa.mjs"]
     },
     {
       "path": "build/tools/lib/treatment_qa_review.mjs",
-      "tests": [
-        "build/tools/test_treatment_qa_review.mjs",
-        "build/tools/test_treatment_qa_profiles.mjs",
-        "build/tools/test_calibrate_treatment_reviewer.mjs",
-        "build/tools/test_gemini_routing.mjs",
-        "build/tools/test_designed_scene_qualification.mjs",
-        "build/tools/test_treatment_fixture_qa.mjs"
-      ]
+      "tests": ["build/tools/test_treatment_qa_review.mjs", "build/tools/test_treatment_qa_profiles.mjs", "build/tools/test_calibrate_treatment_reviewer.mjs", "build/tools/test_gemini_routing.mjs", "build/tools/test_designed_scene_qualification.mjs", "build/tools/test_treatment_fixture_qa.mjs"]
     },
     {
       "path": "build/tools/calibrate_treatment_reviewer.mjs",
@@ -1654,9 +1596,7 @@
     },
     {
       "path": "build/tools/render_catalog_adopted_fixture.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_qa.mjs"
-      ]
+      "tests": ["build/tools/test_treatment_fixture_qa.mjs"]
     },
     {
       "path": "build/config/domain_strategies.json",
@@ -3414,30 +3354,19 @@
     },
     {
       "path": "build/tools/test_w593_lineage_incremental.mjs",
-      "tests": [
-        "build/tools/test_w593_lineage_incremental.mjs"
-      ]
+      "tests": ["build/tools/test_w593_lineage_incremental.mjs"]
     },
     {
       "path": "build/tools/test_w602_gemini_request_format.mjs",
-      "tests": [
-        "build/tools/test_w602_gemini_request_format.mjs"
-      ]
+      "tests": ["build/tools/test_w602_gemini_request_format.mjs"]
     },
     {
       "path": "build/tools/lib/p05_claude_judge.mjs",
-      "tests": [
-        "build/tools/test_w602_gemini_request_format.mjs",
-        "build/tools/test_p05_claude_judge.mjs"
-      ]
+      "tests": ["build/tools/test_w602_gemini_request_format.mjs", "build/tools/test_p05_claude_judge.mjs"]
     },
     {
       "path": "build/tools/lib/provider_qualification_release.mjs",
-      "tests": [
-        "build/tools/test_w593_lineage_incremental.mjs",
-        "build/tools/test_provider_qualification_genesis.mjs",
-        "build/tools/test_provider_protected_context.mjs"
-      ]
+      "tests": ["build/tools/test_w593_lineage_incremental.mjs", "build/tools/test_provider_qualification_genesis.mjs", "build/tools/test_provider_protected_context.mjs"]
     },
     {
       "path": "build/tools/test_w579_trace_journal.mjs",
@@ -3447,48 +3376,31 @@
     },
     {
       "path": "build/tools/lib/gemini_media_escalation.mjs",
-      "tests": [
-        "build/tools/test_w606_model_route_contract_check.mjs",
-        "build/tools/test_gemini_actual_media_observer.mjs",
-        "build/tools/test_gemini_p_audio_audition.mjs",
-        "build/tools/test_p_media_observation_packets.mjs"
-      ]
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs", "build/tools/test_gemini_actual_media_observer.mjs", "build/tools/test_gemini_p_audio_audition.mjs", "build/tools/test_p_media_observation_packets.mjs"]
     },
     {
       "path": "build/tools/live_model_route_contract_check.mjs",
-      "tests": [
-        "build/tools/test_w606_model_route_contract_check.mjs"
-      ]
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
     },
     {
       "path": "build/tools/test_w606_model_route_contract_check.mjs",
-      "tests": [
-        "build/tools/test_w606_model_route_contract_check.mjs"
-      ]
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
     },
     {
       "path": "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
-      "tests": [
-        "build/tools/test_w606_model_route_contract_check.mjs"
-      ]
+      "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
     },
     {
       "path": "build/tools/lib/providers/web_discovery.mjs",
-      "tests": [
-        "build/tools/test_web_discovery.mjs"
-      ]
+      "tests": ["build/tools/test_web_discovery.mjs"]
     },
     {
       "path": "build/tools/test_web_discovery.mjs",
-      "tests": [
-        "build/tools/test_web_discovery.mjs"
-      ]
+      "tests": ["build/tools/test_web_discovery.mjs"]
     },
     {
       "path": "build/config/web_discovery_domains.json",
-      "tests": [
-        "build/tools/test_web_discovery.mjs"
-      ]
+      "tests": ["build/tools/test_web_discovery.mjs"]
     }
   ],
   "excludedTests": []
