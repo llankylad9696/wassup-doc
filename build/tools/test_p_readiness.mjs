@@ -9,6 +9,7 @@ import {inspectPActualMediaReviewCapability} from "./lib/p_actual_media_review.m
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {assertFixtureEpisode,FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {openStageRetryStore,stageRouteHealthHash} from "./lib/stage_retry_store.mjs";
 
 const episode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 const hash=b=>`sha256:${crypto.createHash("sha256").update(b).digest("hex")}`;
@@ -17,6 +18,28 @@ function frontier(id){const states=Array.from({length:14},(_,i)=>({id:`P${String
 function collect(f,id="P13",checks={}){return collectPReadiness({root:f.root,episode,jobDir:f.jobDir,now:Date.parse("2026-01-01T00:00:00Z")},{resolveBoundary:()=>frontier(id),checks});}
 function treeHash(root){const files=[];const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const full=path.join(dir,entry.name);if(entry.isDirectory())walk(full);else if(entry.isFile())files.push([path.relative(root,full).replaceAll("\\","/"),hash(fs.readFileSync(full))]);}};walk(root);return hash(Buffer.from(JSON.stringify(files)));}
 test("multiple independent failures are all reported",()=>{const f=setup();try{const r=collect(f,"P00",{"policy.persistence":()=>({})});assert.ok(r.rows.some(x=>x.id==="frontier.validation"));assert.ok(r.rows.some(x=>x.id==="profile.approval"));assert.ok(r.rows.some(x=>x.id==="route.actual-media:p12-independent-review"));assert.equal(new Set(r.rows.map(x=>x.id)).size,r.rows.length);}finally{removeTempDirSafe(f.root);}});
+test("P00 retry readiness releases a held classification after adoption and holds a recurrence",()=>{
+  const f=setup();
+  try{
+    const oldTree="a".repeat(64),newTree="b".repeat(64),adoption=path.join(f.root,"build/runtime/engine_release_adoption.json");
+    fs.mkdirSync(path.dirname(adoption),{recursive:true});fs.writeFileSync(adoption,JSON.stringify({engineTreeHash:oldTree}));
+    const identity={episodeId:episode,stageId:"P00",inputIdentityHash:`sha256:${"c".repeat(64)}`},store=openStageRetryStore({root:f.root});
+    const routeHash=stageRouteHealthHash({}, {root:f.root,env:{}});
+    const readiness=()=>collectPReadiness({root:f.root,episode,jobDir:f.jobDir,boundary:frontier("P00"),inputIdentityHash:identity.inputIdentityHash},{resolveBoundary:()=>frontier("P00")}).rows.find(row=>row.id==="eligibility.retry");
+    store.recordStageClassification({identity,classification:"CAPABILITY_BLOCK",attempt:1,routeHealthHash:routeHash});
+    assert.equal(readiness().code,"RETRY_CLASSIFICATION_HELD");
+    fs.writeFileSync(adoption,JSON.stringify({engineTreeHash:newTree}));
+    assert.equal(readiness().code,"RETRY_IDENTITY_CHANGED","new adoption makes P00 retry eligible");
+    store.recordStageClassification({identity,classification:"CAPABILITY_BLOCK",attempt:2,routeHealthHash:stageRouteHealthHash({}, {root:f.root,env:{}})});
+    assert.equal(readiness().code,"RETRY_CLASSIFICATION_HELD","same failure on the new tree is held");
+    // EP001 P03 2026-10-16: a typed pause (QUOTA_EXHAUSTED) carries its own retry time; once it elapses the stage is eligible, as
+    // parkUnchanged already treats it. Before the fix readiness held it RETRY_CLASSIFICATION_HELD forever.
+    store.recordStageClassification({identity,classification:"QUOTA_EXHAUSTED",attempt:3,nextEligibleAt:"2025-12-31T23:00:00Z",routeHealthHash:stageRouteHealthHash({}, {root:f.root,env:{}})});
+    assert.equal(readiness().code,"RETRY_ELIGIBLE","an elapsed typed retry time releases the hold");
+    store.recordStageClassification({identity,classification:"QUOTA_EXHAUSTED",attempt:4,nextEligibleAt:"2999-01-01T00:00:00Z",routeHealthHash:stageRouteHealthHash({}, {root:f.root,env:{}})});
+    assert.equal(readiness().code,"RETRY_NOT_ELIGIBLE","a future retry time defers");
+  }finally{removeTempDirSafe(f.root);}
+});
 test("policy builder is shared with P00 and validates closed schema",()=>{const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8")),schema=JSON.parse(fs.readFileSync("build/schemas/PipelinePolicyV1.schema.json","utf8")),p=buildPipelinePolicy({routing});assert.equal(p.schemaVersion,"PipelinePolicyV1");assert.equal(p.paidApiBudgetUsd,0);assert.deepEqual(validateSchema(p,schema),[]);});
 test("unqualified optional providers do not block qualified discovery",()=>{const f=setup();try{const r=collect(f,"P13");assert.equal(r.rows.find(x=>x.id==="provider.discovery-set").status,"NOT_APPLICABLE");}finally{removeTempDirSafe(f.root);}});
 test("missing future outputs do not block",()=>{const f=setup();try{const r=collect(f,"P13");assert.equal(r.rows.find(x=>x.id==="tools.render-binaries").status,"NOT_APPLICABLE");}finally{removeTempDirSafe(f.root);}});

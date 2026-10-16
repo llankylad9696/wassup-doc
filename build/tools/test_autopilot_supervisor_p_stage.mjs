@@ -29,6 +29,11 @@ test("crashed P stage parks unchanged inputs and persists redacted stderr",()=>{
   }finally{removeTempDirSafe(root);}
 });
 
+test("supervisor P00 parking consumes adopted engine release identity",()=>{
+  assert.match(source,/parkUnchanged\(\{identity:.*adoptedEngineTreeHash:this\.adoptedReleaseEngineTreeHash\(\)/);
+  assert.match(source,/pRetryRecovered=Boolean\(park\.routeChanged\|\|park\.engineChanged\|\|park\.inputChanged/);
+});
+
 test("same invocation-bound stale COMPLETE reason pauses on the second result",()=>{
   const identity={stageId:"P00",inputIdentityHash:`sha256:${"c".repeat(64)}`,reason:"P00 approved profile registrySnapshotHash is stale"};
   const first=nextPStageStaleCompletion(null,identity);

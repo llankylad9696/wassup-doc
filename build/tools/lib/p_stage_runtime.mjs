@@ -24,7 +24,7 @@ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {execFileSync} from "node:child_process";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {readEngineGateMode} from "./engine_gate.mjs";
-import {openStageRetryStore,stageInputIdentity,stageRouteHealthHash,computePStageInputIdentity,reuseOrCreateWorkUnit,stageGateContentHash} from "./stage_retry_store.mjs";
+import {openStageRetryStore,stageInputIdentity,stageRouteHealthHash,computePStageInputIdentity,reuseOrCreateWorkUnit,stageGateContentHash,currentAdoptedEngineTreeHash} from "./stage_retry_store.mjs";
 import {latestPEngineRebind,rebindLedgerFile} from "./p_engine_rebind_ledger.mjs";
 import {writePreRunStageResult} from "./p_pre_run_result.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./p_luna_routes.mjs";
@@ -136,7 +136,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
   fs.mkdirSync(runDir,{recursive:true});
   const inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobRel}),routeHealthHash=stageRouteHealthHash(contextPolicy||{},{root,env}),retryStore=openStageRetryStore({root}),priorRetry=retryStore.readStageAttempt({episodeId:episode,stageId,inputIdentityHash});
-  const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,inputIdentityHash,routeHealthHash,retryStore,attempt:(priorRetry?.attempt||0)+1,
+  const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,inputIdentityHash,routeHealthHash,adoptedEngineTreeHash:currentAdoptedEngineTreeHash(root),retryStore,attempt:(priorRetry?.attempt||0)+1,
     serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
     paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId,stageId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
   // These lane-owned modules are installed by W358A/W358B in the combined checkout.
@@ -546,7 +546,7 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
 export const TRANSIENT_FAILURE_CODES=new Set(["ETIMEDOUT","ECONNRESET","ECONNREFUSED","ECONNABORTED","EPIPE","EAI_AGAIN","ENETUNREACH","EHOSTUNREACH","EBUSY","EPERM","EACCES","TIMEOUT","UND_ERR_CONNECT_TIMEOUT","UND_ERR_HEADERS_TIMEOUT","UND_ERR_BODY_TIMEOUT","UND_ERR_SOCKET","PROVIDER_REQUEST_FAILED","PROVIDER_DEFERRED"]);
 export function recordPStageFailure(context,stageId,code,attempt,classified){
   if(code==="STAGE_PAUSED")return false;
-  context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});
+  context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash,adoptedEngineTreeHash:context.adoptedEngineTreeHash});
   return true;
 }
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {

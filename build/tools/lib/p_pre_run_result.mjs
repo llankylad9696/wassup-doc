@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
-import {computePStageInputIdentity,stageRouteHealthHash,openStageRetryStore} from "./stage_retry_store.mjs";
+import {computePStageInputIdentity,stageRouteHealthHash,openStageRetryStore,currentAdoptedEngineTreeHash} from "./stage_retry_store.mjs";
 
 const STAGES=new Set(Array.from({length:14},(_,i)=>`P${String(i).padStart(2,"0")}`));
 const schema=()=>JSON.parse(fs.readFileSync(new URL("../../schemas/PipelineStageResultV1.schema.json",import.meta.url),"utf8"));
@@ -27,6 +27,6 @@ export function writePreRunStageResult({root=process.cwd(),stageId,argv=[],env=p
   const failure=classified||{status:"BLOCKED",nextEligibleAt:null,error:{schemaVersion:"CommonErrorV1",code:error?.code||"MISSING_FIELD",action:error?.code==="STALE_CHECKPOINT"?"REOPEN_CHECKPOINT":"REPAIR_INPUT",message:String(error?.message||"P stage context resolution failed"),retryable:false}};
   const payload={schemaVersion:"PipelineStageResultV1",episodeId:/^EP\d{3,}$/.test(episode)?episode:null,jobId:jobId||null,runId:null,stageId,stageRunId,status:failure.status,receiptPath:null,receiptHash:null,error:{...failure.error,message:redactSecretText(String(failure.error?.message||"P stage context resolution failed"),{root,env}).slice(0,500)},nextEligibleAt:failure.nextEligibleAt||null,inputIdentityHash,routeHealthHash,invocation:{episodeArg:args["--episode"]||null,jobPath:jobPath||null}};
   const errors=validateSchema(payload,schema());if(errors.length)throw new Error(`pre-run stage result is invalid: ${errors.join("; ")}`);
-  if(inputIdentityHash&&/^EP\d{3,}$/.test(episode)){const retryStore=openStageRetryStore({root}),identity={episodeId:episode,stageId,inputIdentityHash},prior=retryStore.readStageAttempt(identity);retryStore.recordStageClassification({identity,classification:payload.error.code,attempt:(prior?.attempt||0)+1,lastAttemptAt:new Date().toISOString(),nextEligibleAt:payload.nextEligibleAt,routeHealthHash});}
+  if(inputIdentityHash&&/^EP\d{3,}$/.test(episode)){const retryStore=openStageRetryStore({root}),identity={episodeId:episode,stageId,inputIdentityHash},prior=retryStore.readStageAttempt(identity);retryStore.recordStageClassification({identity,classification:payload.error.code,attempt:(prior?.attempt||0)+1,lastAttemptAt:new Date().toISOString(),nextEligibleAt:payload.nextEligibleAt,routeHealthHash,adoptedEngineTreeHash:currentAdoptedEngineTreeHash(root)});}
   const rel=preRunAttemptPath({root,episode,stageId,stageRunId});atomic(contained(root,rel),`${JSON.stringify(payload,null,2)}\n`);return {path:rel,payload};
 }

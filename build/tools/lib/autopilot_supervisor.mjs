@@ -7659,9 +7659,9 @@ export class AutopilotSupervisor {
         }
         let pRetryRecovered=false;
         if(selected.boundary){
-          const inputIdentityHash=preStageIdentity,routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,now:this.now()});
+          const inputIdentityHash=preStageIdentity,routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,adoptedEngineTreeHash:this.adoptedReleaseEngineTreeHash(),now:this.now()});
           if(park.parked){this.releaseLease(dir,"unchanged-P-stage-result-parked");return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:park.record?.nextEligibleAt||null,reason:"unchanged P stage failure remains parked until input, route health, or typed eligibility changes"};}
-          pRetryRecovered=Boolean(park.routeChanged||park.inputChanged||park.timeEligible);
+          pRetryRecovered=Boolean(park.routeChanged||park.engineChanged||park.inputChanged||park.timeEligible);
           if(pRetryRecovered&&job.state?.deferredWorker?.status==="deferred-p-stage"){this.persist(dir,job,{deferredWorker:null,failure:null,status:"claimed"});job=json(path.join(dir,"job.json"));}
         }
         const deferred=job.state?.deferredWorker;

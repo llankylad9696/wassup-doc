@@ -11,6 +11,12 @@ const digest=value=>`sha256:${crypto.createHash("sha256").update(typeof value===
 const storeFile=root=>path.join(root,"build","runtime","pipeline","stage_retries.json");
 const storeDir=root=>path.join(root,"build","runtime","pipeline","stage_retries.d");
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+export function currentAdoptedEngineTreeHash(root=process.cwd()){
+  try{
+    const value=JSON.parse(fs.readFileSync(path.join(root,"build","runtime","engine_release_adoption.json"),"utf8"))?.engineTreeHash;
+    return /^[0-9a-f]{64}$/i.test(String(value||""))?value.toLowerCase():null;
+  }catch{return null;}
+}
 function checkParents(file){const dir=path.dirname(file);if(dir===file)return;checkParents(dir);try{if(!fs.lstatSync(dir).isDirectory())throw new Error(`stage retry store directory is not a regular directory: ${dir}`);}catch(error){if(error.code!=="ENOENT")throw error;}}
 function safeDir(dir){const parent=path.dirname(dir);if(parent!==dir)safeDir(parent);try{if(!fs.existsSync(dir))fs.mkdirSync(dir);}catch(error){if(error.code!=="EEXIST")throw error;}if(!fs.lstatSync(dir).isDirectory())throw new Error(`stage retry store directory is not a regular directory: ${dir}`);}
 function regular(file){checkParents(file);try{if(!fs.lstatSync(file).isFile())throw new Error(`stage retry store path is not a regular file: ${file}`);return true;}catch(error){if(error.code==="ENOENT")return false;throw error;}}
@@ -32,11 +38,12 @@ export function openStageRetryStore({root=process.cwd(),readOnly=false}={}){
   const filtered=(rows,prefix)=>Object.fromEntries(Object.entries(rows).filter(([key])=>key.startsWith(prefix)));
   return Object.freeze({root:path.resolve(root),
     readStageAttempt(identity){const key=stageKey(identity);return legacy?legacy.stages[key]||null:readRow(dir,"stages",key);},
-    recordStageClassification({identity,classification,attempt,firstSeenAt=new Date().toISOString(),lastAttemptAt=new Date().toISOString(),nextEligibleAt=null,routeHealthHash=null}={}){
+    recordStageClassification({identity,classification,attempt,firstSeenAt=new Date().toISOString(),lastAttemptAt=new Date().toISOString(),nextEligibleAt=null,routeHealthHash=null,adoptedEngineTreeHash=currentAdoptedEngineTreeHash(base)}={}){
       writable();const key=stageKey(identity);if(typeof classification!=="string"||!classification||!Number.isSafeInteger(attempt)||attempt<1)throw new TypeError("typed stage classification and positive attempt are required");
-      const prior=readRow(dir,"stages",key);const row={episodeId:identity.episodeId,stageId:identity.stageId,inputIdentityHash:identity.inputIdentityHash,attempt,firstSeenAt:prior?.firstSeenAt||firstSeenAt,lastAttemptAt,lastClassification:classification,nextEligibleAt,routeHealthHash};writeRow(dir,"stages",key,row);return row;
+      if(adoptedEngineTreeHash!==null&&!/^[0-9a-f]{64}$/i.test(String(adoptedEngineTreeHash)))throw new TypeError("adopted engine tree hash is malformed");
+      const prior=readRow(dir,"stages",key);const row={episodeId:identity.episodeId,stageId:identity.stageId,inputIdentityHash:identity.inputIdentityHash,attempt,firstSeenAt:prior?.firstSeenAt||firstSeenAt,lastAttemptAt,lastClassification:classification,nextEligibleAt,routeHealthHash,adoptedEngineTreeHash:adoptedEngineTreeHash?.toLowerCase()||null};writeRow(dir,"stages",key,row);return row;
     },
-    parkUnchanged({identity,routeHealthHash,now=Date.now()}={}){const key=stageKey(identity),row=legacy?legacy.stages[key]||null:readRow(dir,"stages",key);if(!row){const prior=Object.values(legacy?filtered(legacy.stages,`${identity.episodeId}:${identity.stageId}:`):listRows(dir,"stages",`${identity.episodeId}:${identity.stageId}:`)).sort((a,b)=>String(b.lastAttemptAt).localeCompare(String(a.lastAttemptAt)))[0]||null;return {parked:false,reason:"input-identity-changed",inputChanged:Boolean(prior),routeChanged:false,timeEligible:false,record:prior};}const eligible=Date.parse(row.nextEligibleAt||"");const routeChanged=row.routeHealthHash!==routeHealthHash,timeEligible=Number.isFinite(eligible)&&eligible<=now;return {parked:!routeChanged&&!timeEligible,inputChanged:false,routeChanged,timeEligible,record:row};},
+    parkUnchanged({identity,routeHealthHash,adoptedEngineTreeHash=currentAdoptedEngineTreeHash(base),now=Date.now()}={}){const key=stageKey(identity),row=legacy?legacy.stages[key]||null:readRow(dir,"stages",key);if(!row){const prior=Object.values(legacy?filtered(legacy.stages,`${identity.episodeId}:${identity.stageId}:`):listRows(dir,"stages",`${identity.episodeId}:${identity.stageId}:`)).sort((a,b)=>String(b.lastAttemptAt).localeCompare(String(a.lastAttemptAt)))[0]||null;return {parked:false,reason:"input-identity-changed",inputChanged:Boolean(prior),routeChanged:false,engineChanged:false,timeEligible:false,record:prior};}const eligible=Date.parse(row.nextEligibleAt||"");const routeChanged=row.routeHealthHash!==routeHealthHash,engineChanged=Boolean(row.adoptedEngineTreeHash&&adoptedEngineTreeHash&&row.adoptedEngineTreeHash!==adoptedEngineTreeHash),timeEligible=Number.isFinite(eligible)&&eligible<=now;return {parked:!routeChanged&&!engineChanged&&!timeEligible,inputChanged:false,routeChanged,engineChanged,timeEligible,record:row};},
     listStageAttempts({episode,stageId}={}){const prefix=episode?`${episode}:${stageId||""}`:"";return legacy?filtered(legacy.stages,prefix):listRows(dir,"stages",prefix);},
     readWorkUnit(key){return legacy?legacy.workUnits[key]||null:readRow(dir,"units",key);},
     listWorkUnits({episode,stageId,prefix}={}){const match=prefix||`${episode||""}${episode?":":""}${stageId||""}${stageId?":":""}`;return legacy?filtered(legacy.workUnits,match):listRows(dir,"units",match);},
@@ -129,6 +136,6 @@ export function stageRouteHealthHash(_policy={}, {root=process.cwd(),env=process
   // The adopted engine is part of the route: an engine release is the repair path for a nonretryable engine defect, so a hold
   // recorded under one release must not survive the release that fixes it (2026-10-13 ship 112: P00's REBIND_UNDECLARED_COMPONENT
   // hold outlived its fix because P00's inputs were unchanged). Only the tree hash is read, never adoption timestamps.
-  let engineTreeHash=null;try{engineTreeHash=JSON.parse(fs.readFileSync(path.join(base,"build","runtime","engine_release_adoption.json"),"utf8"))?.engineTreeHash||null;}catch{engineTreeHash=null;}
+  const engineTreeHash=currentAdoptedEngineTreeHash(base);
   return digest({routeHashes,credentials,codexAccounts:codexAccountRouteState(base,homeDir),engineTreeHash});
 }

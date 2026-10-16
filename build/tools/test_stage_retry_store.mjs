@@ -31,6 +31,27 @@ test("legacy retry state migrates once, preserves rows, and remains archived",()
   }finally{removeTempDirSafe(root);}
 });
 
+test("held P00 failure releases once for a newly adopted engine tree and holds again after recurrence",()=>{
+  const root=makeTestTempDir("stage-retry-adoption-");
+  try{
+    const store=openStageRetryStore({root}),identity={episodeId:"EP999",stageId:"P00",inputIdentityHash:`sha256:${"a".repeat(64)}`},routeHealthHash="same-route";
+    const adoption=path.join(root,"build/runtime/engine_release_adoption.json");
+    fs.mkdirSync(path.dirname(adoption),{recursive:true});
+    const oldTree="a".repeat(64),newTree="b".repeat(64);
+    fs.writeFileSync(adoption,JSON.stringify({engineTreeHash:oldTree}));
+    const first=store.recordStageClassification({identity,classification:"CAPABILITY_BLOCK",attempt:1,routeHealthHash});
+    assert.equal(first.adoptedEngineTreeHash,oldTree,"classification records the adopted release identity");
+    assert.equal(store.parkUnchanged({identity,routeHealthHash}).parked,true);
+    fs.writeFileSync(adoption,JSON.stringify({engineTreeHash:newTree}));
+    const released=store.parkUnchanged({identity,routeHealthHash});
+    assert.equal(released.engineChanged,true,"adoption releases the held failure with unchanged input and route hashes");
+    assert.equal(released.parked,false);
+    const repeated=store.recordStageClassification({identity,classification:"CAPABILITY_BLOCK",attempt:2,routeHealthHash});
+    assert.equal(repeated.adoptedEngineTreeHash,newTree);
+    assert.equal(store.parkUnchanged({identity,routeHealthHash}).parked,true,"same failure is held again on the adopted release");
+  }finally{removeTempDirSafe(root);}
+});
+
 test("work-unit replacement protects unchanged identity and sharded updates leave other rows intact",()=>{
   const root=makeTestTempDir("stage-retry-units-");
   try{

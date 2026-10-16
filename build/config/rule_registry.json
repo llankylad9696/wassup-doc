@@ -5721,6 +5721,19 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "held-failure-releases-on-adopted-engine",
+      "statement": "A held P-stage classification records its adopted engine tree, retries once after a different tree is adopted, and is held again if the failure recurs on that tree. A typed retry time that has elapsed is eligible in readiness exactly as in parkUnchanged (EP001 P03 2026-10-16).",
+      "source": "plan/orders/W615/W615-ORDER.md: A held P-stage failure is released when the adopted engine tree changes",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/stage_retry_store.mjs","symbol":"engineChanged"},
+        {"kind":"validator","file":"build/tools/lib/p_readiness.mjs","symbol":"eligibility.retry"},
+        {"kind":"test","file":"build/tools/test_stage_retry_store.mjs","symbol":"held P00 failure releases once","assertion":"assert.equal(released.engineChanged,true"},
+        {"kind":"test","file":"build/tools/test_p_readiness.mjs","symbol":"P00 retry readiness releases","assertion":"assert.equal(readiness().code,\"RETRY_CLASSIFICATION_HELD\",\"same failure on the new tree is held\")"},
+        {"kind":"test","file":"build/tools/test_p_readiness.mjs","symbol":"elapsed typed retry time","assertion":"assert.equal(readiness().code,\"RETRY_ELIGIBLE\",\"an elapsed typed retry time releases the hold\")"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
