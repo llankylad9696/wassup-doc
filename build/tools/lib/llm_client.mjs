@@ -1139,7 +1139,7 @@ export function geminiRateLimitCooldownMs({providerObservation = null, error = n
   return Math.max(1_000, providerWait, observationWait);
 }
 
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null, systemText = null, googleRequestFormat = null }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null, systemText = null, googleRequestFormat = null, maxDispatchWaitMs = Infinity }) {
   const strictActualMedia = Boolean(actualMediaRequestId);
   const strictPAudio = Boolean(pAudioRequestId);
   const strictMedia = strictActualMedia || strictPAudio;
@@ -1309,6 +1309,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     if (!reserved) {
       sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"});
       continue; // both the shared authority and the legacy predictor must admit the attempt
+    }
+    // A caller may bound how long a paced slot may wait (W606 live check 2026-10-16: a 3.8 Flash escalation slept until the
+    // exhausted daily window reopened and hung its stage). A slot beyond the bound is released untried; the call then fails typed.
+    if (Number(reserved?.dispatchAt || 0) - Date.now() > maxDispatchWaitMs) {
+      releaseReservation(reserved);
+      sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"});
+      lastError = Object.assign(new Error(`${model} slot is beyond the caller's dispatch wait bound`), {status: 429, errorClass: "rate-limit-predicted", code: "rate-limit-predicted", retryable: true, nextEligibleAt: new Date(Number(reserved.dispatchAt)).toISOString()});
+      continue;
     }
     attempts += 1;
     await waitForDispatchSlot(reserved);
@@ -1979,6 +1987,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         ...(spec.googleRequestFormat ? { systemText: input.systemText, googleRequestFormat: spec.googleRequestFormat } : {}), maxTokens: outputBudget.providerOutputTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode, responseFormat: structured.responseFormat,
         responseJsonSchema: input.responseJsonSchema,
+        ...(Number.isFinite(input.maxDispatchWaitMs) ? { maxDispatchWaitMs: Number(input.maxDispatchWaitMs) } : {}),
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),

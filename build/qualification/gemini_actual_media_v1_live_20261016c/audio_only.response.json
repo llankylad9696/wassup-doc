@@ -1,0 +1,27 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-audio_only-flashlite35-b",
+    "itemId": "audio_only",
+    "observations": [
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "three"
+      },
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "THREE TONES"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [],
+    "mayAccept": false
+  },
+  "sha256": "28745df38e271f06b9c1424463fe485ecd0481bf6d9a7e5d166413c16fcd45d9"
+}

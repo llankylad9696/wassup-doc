@@ -82,6 +82,9 @@ function finish(root,episode,value){
 }
 
 /** A second model judges the same bytes only for an uncertain or repair-triggering first verdict. */
+// 3.8 Flash is ~20 RPD per key: when no slot opens within this bound the escalation is unconfirmed (first verdict stands, typed
+// rate-limit-predicted with nextEligibleAt) instead of sleeping until the daily window reopens.
+export const ESCALATION_MAX_DISPATCH_WAIT_MS=120_000;
 export async function escalateGeminiMediaVerdict({root=process.cwd(),episode,scope,itemId,firstVerdict,firstReason="",media=[]}={}){
   const route=validateGeminiMediaEscalationRoute(root);
   if(!route.group.triggerVerdicts.includes(firstVerdict))return {effectiveVerdict:firstVerdict,outcome:"not-required",receipt:null};
@@ -92,7 +95,7 @@ export async function escalateGeminiMediaVerdict({root=process.cwd(),episode,sco
   const systemText="Independently review the attached media. Judge only what is visible or audible; return the closed JSON verdict.";
   const userText=`Scope: ${scope}. Item: ${itemId}. First observer verdict: ${firstVerdict}. First observer concern: ${String(firstReason).slice(0,1000)}. Independently decide PASS, FAIL or UNCERTAIN. Explain the visible or audible evidence briefly.`;
   let result;
-  try{result=await runLlmTask(root,TASK,{episode,transmissionPurpose:"media-review-escalation",systemText,userText,media:media.map((x,i)=>({label:x.label||`Media ${i+1} (${x.mimeType})`,mimeType:x.mimeType,base64:x.base64})),jsonMode:true,responseJsonSchema:SCHEMA,disableCache:true});}
+  try{result=await runLlmTask(root,TASK,{episode,transmissionPurpose:"media-review-escalation",maxDispatchWaitMs:ESCALATION_MAX_DISPATCH_WAIT_MS,systemText,userText,media:media.map((x,i)=>({label:x.label||`Media ${i+1} (${x.mimeType})`,mimeType:x.mimeType,base64:x.base64})),jsonMode:true,responseJsonSchema:SCHEMA,disableCache:true});}
   catch(error){
     if(["route-config-invalid","resolved-provider-mismatch","SCHEMA_MISMATCH"].includes(error.code||error.errorClass))throw Object.assign(new Error("Gemini escalation route is invalid"),{code:"route-config-invalid"});
     return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:error.code||error.errorClass||"ESCALATION_TRANSPORT_FAILURE",nextEligibleAt:error.nextEligibleAt||null}});
