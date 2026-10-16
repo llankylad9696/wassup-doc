@@ -4514,3 +4514,15 @@ Colorado River, Reclamation photos), public domain via the agency site policy, c
 needs every dirty lane worktree COLLECTED. After adoption: clear the pause, start the director loop, watch P04->P13, answer bridge
 waves, check each stage's wall clock, GPU render goes through the project wrapper (--gpu). Quota at 15:52: Claude 5h 94% (resets
 17:50 SAST), weekly 63%.
+
+## UPDATE 362 (2026-10-16 16:07 SAST) - new Claude account (5h 1%, weekly 30%); F16 probe bug fixed; W624 retry armed
+- F16 step 1: live probe failure was a real adapter bug, not contract shape: `/^image//i` in web_discovery.mjs parsed as division by
+  `i` (ReferenceError at the qualification HEAD), caught by provider_probe as PROVIDER_SHAPE_ERROR. Fixed + test (2655758). Live probe
+  trace (.tmp/wd_probe2.mjs) now PASS. REMAINING: promote contract routeState INELIGIBLE->QUALIFIED (ineligibleReasons []) in
+  build/config/provider_contracts.json, THEN `node build/tools/provider_probe.mjs --live --provider web-discovery` (contract hash includes
+  routeState, so promote first). The auto-mode classifier refused the director self-promoting this gate data: needs the user's OK.
+- F16 step 3 DONE (e76357e): affected_tests rows; rule rows web-discovery-rights-at-item + config-governance-web-discovery-domains
+  (test_rule_registry had been failing since 757b40d). test_rule_registry, test_architecture_regressions, test_provider_probe_receipt PASS.
+- W624: no surviving trigger from the old session; this session armed `wait 16:08 -> bash .tmp/lane_retry.sh W624` (background).
+  Check plan/orders/W624/lane.log for a ".codex-c" account line.
+- Next: F17 treatment qualification, then collect W624 -> F18 -> warm preship -> ONE ship -> EP001.
