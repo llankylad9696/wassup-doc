@@ -4770,3 +4770,24 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   %TEMP%/w69-catalog-fixture-*/catalog-adopted-fixture-summary.json, frames in its frames dir for calibration --frames-dir).
 - Next: read both; fix gate findings in batch; calibrate_treatment_reviewer.mjs --frames-dir <frames>; treatment fixture run;
   publish qualification; rehearsal; ONE ship; EP001.
+
+## UPDATE 382 (2026-10-16 ~23:20 SAST) - OVERNIGHT MANDATE; agy closed; catalog fixture + reviewer calibration RUNNING
+- User 23:05 (verbatim): "im leaving you to work overnight. Continue to work as a top professional in this field would and continue
+  when quota resets do as much as you can with what is available I know codex quota is out so use local lanes like sonnet or haiku
+  preferably haiku because it is much cheaper approach every task and problem with the though "what would a top professional in this
+  field do" keep working on efficiency, reliability and speed and get episode 1 done as fast as possible get tehe system fully working
+  as well from top to bottom with everything working as intended". (Subagents stay Haiku-only per rule subagents-haiku-only.)
+- agy verdicts (b96f2cd): Gemini Flash try 3 with edit permissions changed 6 owned files but failed hidden test_p04_demand after 44 min;
+  Claude on agy quota ~400k tokens. Neither is a lane route; Q- worktrees retired.
+- Gate/catalog fixes committed: 2e01b52 (paint/SVG-aware motion fingerprint; lint attributed by selector owner; transform-only wipe
+  line; no undeclared font fallbacks; 32px+ labels; us-map staged reveal), f812314 (edge seams directional-wipe/light-sweep-pass render
+  optional bound outgoing/incoming shots with real timelines; production cut seams need no subject copies).
+- RUNNING (background, read results when they finish):
+  1. catalog fixture full run started 22:37 on 2e01b52 code (before f812314): .tmp/catalog_full_20261016b.log; summary in the
+     newest %TEMP%/w69-catalog-fixture-*/catalog-adopted-fixture-summary.json. Edge seams in it predate f812314 -> rerun after triage.
+  2. calibrate_treatment_reviewer.mjs --frames-dir %TEMP%/w69-catalog-fixture-7QuwFm/catalog_fixture_project/frames --repeats 3
+     (138 frames hash-match the labelled sheets) -> .tmp/calibration_20261016.log, receipt build/qualification/treatment_reviewer_calibration/receipt.json.
+- Next: triage catalog findings -> fix batch -> catalog rerun; if calibration fails thresholds, analyse false accepts/rejects per item
+  (prompt/profile, not labels, unless a label is wrong); treatment fixture full run; publish qualification; rehearsal; ONE ship; EP001.
+- Hygiene note: every import of render_catalog_adopted_fixture.mjs creates a %TEMP%/w69-catalog-fixture-* dir (module-level
+  mkdtemp); --build-only runs leave ~30 MB each. Outside the repo, so not deleted (mandate); fix the class: lazy PROTO_ROOT.
