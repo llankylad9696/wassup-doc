@@ -4597,3 +4597,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: `.tmp/lane_queue.sh W627 W626` (output .tmp/lane_queue_W627_W626.out) - one lane at a time on Sol, waits out the B/C
   exhaustion markers between tries. Do not start a second dispatcher for these orders.
 - Director builds W625 inline in .worktrees/W625 (user: "if Codex/Sol is down, build them inline here, one at a time").
+
+## UPDATE 369 (2026-10-16 18:50 SAST) - OmniRoute restored with a fresh encryption key; 26 connections loaded from .env
+- User: start OmniRoute fresh and load the provider keys from the repo .env. The old STORAGE_ENCRYPTION_KEY is lost, so the 46 saved
+  connections could not be decrypted (every provider returned 401). New ~/.omniroute/.env holds a new STORAGE_ENCRYPTION_KEY plus
+  JWT_SECRET/API_KEY_SECRET copied from the npm package .env, so an npm update cannot lose them again. DB backup:
+  ~/.omniroute/backup-20261016-before-new-key/. Client key = repo OMNIROUTE_KEY (same as ~/.omniroute/.env.txt).
+- Loaded via OmniRoute's own bin/cli encryption.mjs + provider-store.mjs with the server stopped (values never printed; script in
+  the session scratchpad): 19 gemini (main..main-19 <- GEMINI_API_KEY..._23), agentrouter <- AGENTROUTER_KEY (the _API_KEY one
+  was 401), bluesminds, nvidia, opencode-go, orcarouter, pollinations, deepseek.
+- Live probes: OK gemini 2.5-flash/3.5-flash-lite (3.8-flash 503 overloaded), deepseek v4-flash/v4-pro, pollinations. Auth OK but
+  503 no channel: agentrouter gpt-5.6-sol, bluesminds (sol/luna/deepseek). OrcaRouter: OmniRoute base URL wrong (404 GET /v1).
+  NVIDIA: OmniRoute catalog stale (410 Gone). opencode-go needs an opencode session header (not usable as a raw API).
+  The other 20 connections (groq, cerebras, sambanova, cloudflare, cohere, zai, openrouter, ...) have no key in .env: user dashboard.
+- Proposal to user pending: OmniRoute lane route (Codex CLI against localhost:20128/v1), qualified on a past frozen order first.
