@@ -4659,3 +4659,8 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Lesson: one Sonnet build agent ~120-225k tokens; two in parallel + director image reads took the 5h window 33% -> 80% in ~1 h.
 - Next: collect W625 (3-way, Acceptance, collect_lane), then W627/W626/W629 as they report; wire runTreatmentQaGate into both fixtures;
   director labels plan/orders/W629/labels_seed.json; full qualification; rehearsal; ONE ship; EP001.
+
+## UPDATE 374 (2026-10-16 20:55 SAST) - W625 COLLECTED (2ae61b8); qualification worktrees retiring; disk 95%
+- W625 applied 3-way into main, RIGHTS.md CRLF->LF, 12/12 affected tests + architecture regressions PASS; collect_lane.sh W625 done.
+- Retiring Q-W617-* scratch worktrees (retire_worktrees.sh, background). Disk C: 27 GB free (95%).
+- Still running: W626 + W629 (Sonnet, CLAIMED), W627 (Codex B). User: keep both Sonnet agents; stop at 98% and hand off.
