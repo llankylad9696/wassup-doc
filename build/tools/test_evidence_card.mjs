@@ -5,6 +5,7 @@ import path from "node:path";
 
 import {
   EVIDENCE_CARD_TIER,
+  adaptEvidenceCardTreatment,
   createEvidenceCardSpec,
   evidenceCardEligibility,
   evidenceCardSpecHash,
@@ -89,5 +90,12 @@ assert.match(html, /Source: Ingredient record/);
 assert.match(html, /Example Publisher/);
 assert.match(html, /2026-01-15/);
 assert.match(html, /smoke_claim/);
+
+// F17: production renders through the registry adapter with a look profile; the look must never enter the hashed spec.
+const adapted = adaptEvidenceCardTreatment({ treatment: { id: "evidence-card", paramsSchema: {} }, namespace: { renderEvidenceCardHtml }, exportName: "renderEvidenceCardHtml" }, { episode: spec.episode });
+assert.equal(adapted.validateParams(spec).valid, true);
+const fragment = adapted.render({ params: spec, look: { palette: { ink: "#101010", signal: "#FFAA00" }, typography: { display: "Inter" } }, beat: { id: "b1", durationSec: 3 }, canvas: { width: 1920, height: 1080 } });
+assert.match(fragment.html, /tr-evidence-card/);
+assert.match(fragment.html, /#FFAA00/, "the look reaches the rendered card");
 
 console.log("test_evidence_card: PASS (eligibility, ladder, terminal routing, registration, renderer smoke)");

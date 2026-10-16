@@ -194,7 +194,7 @@ export function evidenceCardManifestEntry(manifest, name) {
  * resolves a provider asset, or invents attribution/copy.  The scene wrapper/timeline lives in
  * build/gen.mjs; keeping this body pure makes the renderer smoke-testable without a browser.
  */
-export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
+export function renderEvidenceCardHtml(spec, { id = "evidence-card", lookProfile = null } = {}) {
   const errors = validateEvidenceCardSpec(spec);
   if (errors.length) throw new Error(`cannot render invalid evidence-card: ${errors.join("; ")}`);
   const esc = (value) => String(value ?? "")
@@ -203,7 +203,8 @@ export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
   const source = spec.source || spec.sources?.[0] || {};
-  const look = spec.lookProfile || null;
+  // The look is a render option, never spec data: the spec hash covers only the sourced claim card (F17).
+  const look = lookProfile;
   const palette = look?.palette || {};
   const typography = look?.typography || {};
   const canvas = look?.canvas || { width: 1920, height: 1080 };
@@ -224,5 +225,46 @@ export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
     <div id="${esc(id)}_rule" style="position:absolute;left:120px;top:150px;width:10px;height:650px;background:${signal};"></div>
     ${assetTag}${still ? `<div id="${esc(id)}_photo-tint" style="position:absolute;inset:0;background:linear-gradient(120deg,rgba(7,19,31,.76),rgba(7,19,31,.55));"></div>` : ""}${logo}
     <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:150px;top:185px;font-family:'${display}';font-weight:800;font-size:58px;line-height:1.12;color:${esc(palette.text || "#fff")};">${esc(spec.claimText)}</div>
-    <div id="${esc(id)}_source" style="position:absolute;left:190px;right:150px;bottom:155px;font-family:'${body}';font-weight:500;font-size:28px;line-height:1.25;color:${esc(palette.muted || "#d7e0ea")};">Source: ${esc(sourceLine)}</div>`;
+    <div id="${esc(id)}_source" data-brand-component-id="source-card" data-brand-component-version="1" style="position:absolute;left:190px;bottom:155px;max-width:1580px;box-sizing:border-box;padding:10px 18px;background:${ink};font-family:'${body}';font-weight:500;font-size:32px;line-height:1.25;color:${esc(palette.muted || "#d7e0ea")};">Source: ${esc(sourceLine)}</div>`;
+}
+
+/**
+ * Registry adapter for the legacy `evidence_card.mjs#renderEvidenceCardHtml` specifier. gen.mjs and the treatment
+ * fixture both load the evidence card through this one adapter, so the qualified fixture renders exactly what
+ * production renders (before F17 the adapter lived only inside gen.mjs and the fixture could not load the treatment).
+ */
+export function adaptEvidenceCardTreatment({ treatment, namespace, exportName }, { episode, root = process.cwd() } = {}) {
+  if (treatment?.id !== "evidence-card" || exportName !== "renderEvidenceCardHtml" || typeof namespace?.[exportName] !== "function") return null;
+  const cssAttr = value => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  const htmlAttr = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return {
+    TREATMENT_ID: treatment.id,
+    PARAMS_SCHEMA: treatment.paramsSchema,
+    validateParams(params) {
+      const errors = validateEvidenceCardSpec(params, { episode, root });
+      return { valid: errors.length === 0, errors };
+    },
+    render({ params, look, beat, canvas }) {
+      const beatId = String(beat?.id || "beat");
+      const duration = Math.max(0.1, Number(beat?.durationSec) || 0.1);
+      const enterDuration = Math.min(0.48, duration * 0.35);
+      const exitDuration = Math.min(0.32, duration * 0.3);
+      const selector = `.tr-evidence-card[data-beat="${cssAttr(beatId)}"]`;
+      const body = namespace[exportName](params, { id: `evidence-${beatId.replace(/[^a-zA-Z0-9_-]/g, "-")}`, lookProfile: look || null });
+      const assets = [["still", params?.optionalAssets?.still], ["logo", params?.optionalAssets?.logo]].filter(([, asset]) => asset).map(([role, asset]) => ({
+        role,
+        file: String(asset.file || "").replaceAll("\\", "/"),
+        ...(asset.fileSha256 ? { sha256: String(asset.fileSha256) } : {}),
+      }));
+      const source = params?.source || params?.sources?.[0] || {};
+      const sourceText = [source.name, source.publisher, source.date].map(value => String(value || "").trim()).filter(Boolean);
+      return {
+        html: `<div class="tr-evidence-card" data-treatment="evidence-card" data-beat="${htmlAttr(beatId)}" style="position:absolute;inset:0;width:${Number(canvas?.width) || 1920}px;height:${Number(canvas?.height) || 1080}px;overflow:hidden">${body}</div>`,
+        css: `${selector}{position:absolute;inset:0;overflow:hidden}`,
+        timeline: `tl.fromTo(${JSON.stringify(selector)},{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:${enterDuration.toFixed(4)},ease:'power3.out'},t0);tl.to(${JSON.stringify(selector)},{opacity:0,duration:${exitDuration.toFixed(4)},ease:'power2.in'},t0+${Math.max(0, duration - exitDuration).toFixed(4)});`,
+        assets,
+        qa: { expectText: [...new Set([String(params.claimText || "").trim(), ...sourceText].filter(Boolean))], expectElements: ["evidence-card", "claim", "source"] },
+      };
+    },
+  };
 }

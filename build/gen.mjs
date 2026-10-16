@@ -9,7 +9,7 @@ import {readJson} from "./tools/lib/files.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
-import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
+import { adaptEvidenceCardTreatment } from "./tools/lib/evidence_card.mjs";
 import {validateReviewedStillAsset} from "./tools/lib/reviewed_still_asset.mjs";
 import {normalizeDesignedSceneParams} from "./treatments/designed-scene.mjs";
 import {render as renderVideoTreatment} from "./treatments/video.mjs";
@@ -570,41 +570,8 @@ const EPISODE_ID = process.env.EPISODE_ID;
 if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
 const treatmentIdForMedia = media => media?.treatmentId || (media?.sourceType === "evidence-card" ? "evidence-card" : null);
 const cssAttr = value => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-const htmlAttr = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-function adaptLegacyTreatment({ treatment, namespace, exportName }) {
-  if (treatment.id !== "evidence-card" || exportName !== "renderEvidenceCardHtml" || typeof namespace[exportName] !== "function") return null;
-  return {
-    TREATMENT_ID: treatment.id,
-    PARAMS_SCHEMA: treatment.paramsSchema,
-    validateParams(params) {
-      const errors = validateEvidenceCardSpec(params, { episode: EPISODE_ID, root: ROOT });
-      return { valid: errors.length === 0, errors };
-    },
-    render({ params, look, beat, canvas }) {
-      const beatId = String(beat?.id || "beat");
-      const duration = Math.max(0.1, Number(beat?.durationSec) || 0.1);
-      const enterDuration = Math.min(0.48, duration * 0.35);
-      const exitDuration = Math.min(0.32, duration * 0.3);
-      const selector = `.tr-evidence-card[data-beat="${cssAttr(beatId)}"]`;
-      const body = namespace[exportName]({ ...params, lookProfile: look }, { id: `evidence-${beatId.replace(/[^a-zA-Z0-9_-]/g, "-")}` });
-      const assets = [["still", params?.optionalAssets?.still], ["logo", params?.optionalAssets?.logo]].filter(([, asset]) => asset).map(([role, asset]) => ({
-        role,
-        file: String(asset.file || "").replaceAll("\\", "/"),
-        ...(asset.fileSha256 ? { sha256: String(asset.fileSha256) } : {}),
-      }));
-      const source = params?.source || params?.sources?.[0] || {};
-      const sourceText = [source.name, source.publisher, source.date].map(value => String(value || "").trim()).filter(Boolean);
-      return {
-        html: `<div class="tr-evidence-card" data-treatment="evidence-card" data-beat="${htmlAttr(beatId)}" data-brand-component-id="source-card" data-brand-component-version="1" style="position:absolute;inset:0;width:${Number(canvas?.width) || 1920}px;height:${Number(canvas?.height) || 1080}px;overflow:hidden">${body}</div>`,
-        css: `${selector}{position:absolute;inset:0;overflow:hidden}`,
-        timeline: `tl.fromTo(${JSON.stringify(selector)},{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:${enterDuration.toFixed(4)},ease:'power3.out'},t0);tl.to(${JSON.stringify(selector)},{opacity:0,duration:${exitDuration.toFixed(4)},ease:'power2.in'},t0+${Math.max(0, duration - exitDuration).toFixed(4)});`,
-        assets,
-        qa: { expectText: [...new Set([String(params.claimText || "").trim(), ...sourceText].filter(Boolean))], expectElements: ["evidence-card", "claim", "source"] },
-      };
-    },
-  };
-}
+const adaptLegacyTreatment = legacy => adaptEvidenceCardTreatment(legacy, { episode: EPISODE_ID, root: ROOT });
 
 const SUBCOMPOSITION_RENDERERS = new Map();
 const TREATMENT_REGISTRY = loadTreatmentRegistry(ROOT);

@@ -31,6 +31,7 @@ import {
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
 import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
+import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
@@ -514,6 +515,8 @@ function makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {f
     verdict: { variant: "verdict", label: "PASS", tone: "safe" },
   };
   for (const [variant, params] of Object.entries(statCases)) add("stat-callout", variant, params);
+  // Evidence card (F17): the ladder rung for a sourced claim with no truthful media; same spec builder as production.
+  add("evidence-card", "default", createEvidenceCardSpec({ episode: FIXTURE_EPISODE, beatId: "fixture-evidence-card", allocationId: "fixture-evidence-card", timelineStartSec: 0, timelineEndSec: DURATION, sources: [{ id: "SYNTH-F17-evidence", name: "Synthetic Fixture Record", publisher: "Fixture Archive", date: "1931", url: "https://example.org/fixture-record", claimText: "Synthetic fixture claim: the record states the bounded sample value." }] }));
   const comparisonPairId = `${FIXTURE_EPISODE}:fixture-comparison-pair`;
   const comparisonItems = images.map((image, index) => ({
     label: `Sample ${index + 1}`,
@@ -687,7 +690,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline && !item.componentFixture).map(item => item.treatmentId))]) {
     const treatment = registry.treatments.find(row => row.id === id);
     if (!treatment) throw new Error(`fixture: unregistered treatment ${id}`);
-    loaded.set(id, await loadTreatmentRenderer(ROOT, treatment));
+    loaded.set(id, await loadTreatmentRenderer(ROOT, treatment, { adaptLegacy: legacy => adaptEvidenceCardTreatment(legacy, { episode: FIXTURE_EPISODE, root: ROOT }) }));
   }
   for (const item of cases.filter(row => row.treatmentId === "camera-dolly-zoom")) {
     const input = { params: item.params, look: LOOK, media: item.media, beat: { id: "fixture-camera-dolly-zoom", durationSec: item.fixtureDurationSec || DURATION, heroMoment: true }, canvas: CANVAS };
