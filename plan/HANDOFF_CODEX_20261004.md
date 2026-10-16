@@ -4329,3 +4329,17 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - EP001: P05 running (let it finish). Then one batch ship (W604, W615 + readiness fix, W616, W617-W620), then reopen P03/P04 for
   EP001; cached P05 verdicts are reused (literal beats keep their judge key).
 - Bridge: .tmp/director_loop.sh batches new requests 90 s; in-flight ids in .tmp/bridge_inflight.txt; the watch auto-submits answers.
+
+## UPDATE 352 (2026-10-16 10:30 SAST) - W617 + W619 built by director (Sol outage); production PAUSED on purpose; disk recovered
+- P05 finished 09:44: 494 pairs judged (wall budget) covering 161/466 requirements; 33 eligible, ALL commons-agency, 0 from Pexels.
+  P06 COVERAGE_BLOCK -> W515 reopened P03 (16 Opus requests). PAUSED via channel build/runtime/autopilot_pause_request.json
+  (requestId 7bdbc89e-...) so the old-engine re-plan is not paid for; remove that file (clearStagePauseRequest) after the batch ship.
+- OpenAI Sol "model at capacity" killed W604/W618/W619; Codex B now exhausted until 13:25, C until 11:05. Luna refused W617 (needs an
+  Astra design spec). Director built: W617 8774c6a (per-provider expected accepts, stock named-landmark tier 3) and W619 c451569
+  (claim level DERIVED from visual role - no re-plan; P05 generic-literal reject; DECISIONS "W619 as built"). Both COLLECTED.
+- W620 rescoped b2877ee (existing W515 loop is the judged-only widen loop): abstract catalog coverage, requirement-fair P05 budget,
+  hero scene reuse. Armed 11:06 on Codex C via .tmp/lane_retry.sh: W618 then W620. W604 resumes after (Codex B 13:25).
+- Disk: free fell to 8.8 GB (collected W606/W612 worktrees ~30 GB never retired). Retired W566/W606/W612/W617/W619 via
+  retire_worktrees.sh (patches in archive/worktree-patches-20261016) -> 49 GB. New plan/tools/collect_lane.sh = COLLECTED + retire.
+- Next batch ship: W604 + W615(+readiness fix) + W616 + W617 + W618 + W619 + W620, then clear the pause; EP001 P03 reopens with claim
+  levels, P04 archive-first.
