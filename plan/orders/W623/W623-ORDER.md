@@ -28,3 +28,7 @@ affected_tests.json for new files (keep line endings). No live channel writes, n
 Acceptance: node --check every changed file; every changed/new test alone; test_rule_registry; test_architecture_regressions;
 the rehearsal command reaching P13 PASS (or a documented external blocker with evidence). Do NOT run the full test:affected
 (the batched-ship preship runs it).
+
+RESUME (director 2026-10-16 13:45): the first run stopped at the Codex C usage limit after starting
+plan/tools/rehearse_ep001_downstream.mjs and edits to p06_inventory_gate.mjs / offline_p00_p13_rehearsal.mjs. This worktree holds
+that partial diff - read `git diff` and `git status` first, keep what is correct, continue from where it stopped. Do not restart.

@@ -4391,3 +4391,10 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Lanes: W604 (Codex C, test reuse; running its preship proof) and W623 (NEW: EP001 P06-P13 contained rehearsal with real producers,
   synthetic P05 accepts, one real GPU chapter render; fixes downstream defects before live reaches them). Both via .tmp/lane_retry.sh.
 - Next: clear pause 7bdbc89e (.tmp/unpause_ep001.mjs), re-arm .tmp/director_loop.sh (bridge answers for P05), watch P03->P06.
+
+## UPDATE 357 (2026-10-16 13:50 SAST) - EP001 LIVE again (P01 done, P02 done, P03 running); W623 resumed on Codex B
+- EP001 unpaused 13:38 (pause 7bdbc89e cleared); supervisor rebind kept run-v1-ff3d1146, reopened P01 (44 engine paths changed).
+  P02 reuse hit=17 miss=123. 32 stale bridge requests (old P05, 09:00-10:00) marked in .tmp/bridge_inflight.txt, not answered.
+- Director loop .tmp/director_loop.sh running (exits on NEW bridge requests -> bridge-author agents, or ALERT/DONE).
+- W623 first run hit Codex C limit (C exhausted until 16:07); resumed on Codex B with a RESUME note (partial
+  rehearse_ep001_downstream.mjs in .worktrees/W623). W604 still running on C (may stop at the limit; resume on B/C later).
