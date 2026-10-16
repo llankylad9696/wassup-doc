@@ -54,6 +54,24 @@
       "pass": false,
       "reason": "Two replays (695 s + 1019 s, ~550k tokens + 8M cache reads): zero code edits both times. Try 1 started its own background test tasks and spent the turn waiting, report = waiting lines. Try 2 (foreground-only rule added) explored 99 steps without editing; the step-100 ReplaceFileContent was soft-denied. Hidden test_p04_demand FAIL both times; nothing outside ownership.",
       "date": "2026-10-16"
+    },
+    {
+      "order": "W617",
+      "start": "8774c6a^",
+      "reference": "8774c6a",
+      "model": "agy:gemini-3.8-flash-high",
+      "pass": false,
+      "reason": "Try 3 with workspace edit permissions: 6 owned files changed, nothing outside ownership, but hidden test_p04_demand fails (missing the stock-candidate sufficiency rule: 20 candidates at ~4% must not suffice for 2); 2634 s wall, 520k tokens + 17.5M cache reads; ended on a soft-denied command. Not qualified: incorrect and 44 min per order.",
+      "date": "2026-10-16"
+    },
+    {
+      "order": "W617",
+      "start": "8774c6a^",
+      "reference": "8774c6a",
+      "model": "agy:claude-opus-4-6-thinking",
+      "pass": false,
+      "reason": "Edits work after the write_file allow rules, but the Antigravity Claude quota is exhausted after ~400k tokens (429 Individual quota reached, resets ~5 h). User 2026-10-16: only Gemini has adequate limits on this CLI. Not a lane route.",
+      "date": "2026-10-16"
     }
   ],
   "directKeyRule": "User 2026-10-16 (verbatim): \"ignore the gemini keys in omniroute because they are the same in fact ignore everything in omniroute that we already have direct access for through keys in the .env in wassup doc only anything that isn't directly called on you should pay attention to or validate\". omniroute: candidates are only providers with no direct .env key.",
