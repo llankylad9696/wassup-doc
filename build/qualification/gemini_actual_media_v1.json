@@ -3,30 +3,31 @@
   "artifact": "GeminiActualMediaQualificationV1",
   "status": "QUALIFIED",
   "source": "live",
-  "model": "gemini-3-flash-preview",
+  "model": "gemini-3.5-flash-lite",
   "adapterId": "gemini-generate-content-image-audio-v1",
   "implementationHashes": {
     "formatVersion": 2,
     "build/tools/lib/gemini_actual_media_observer.mjs": {
+      "bindGeminiActualMediaResponse": "619d9061ef9001aaf37cb3ff2c6597f431f92d93cceb8653a97f3ec678735fdf",
       "boundedString": "9adf528375d1ffc115dfcd6c42f58e5a5218ea69b7beac048947ddb5f6fb9c9f",
       "canonical": "99ec3ce30295f9b017ee2c8b3293441aa94a5c2032898b82dd6be1d5de6dd375",
-      "createGeminiActualMediaObserver": "09dc5cd9ac1179127302971394aac26eb5219e37d7a6d139494af2a097c30180",
+      "createGeminiActualMediaObserver": "023656ce5cc23f9587646eb8efe144bd927c6c34509c6b57743fae7ecbd90235",
       "exactObject": "5d00e07758bc9d79dfe43747b062a22eb0edbbc03af82987bcccbf641da4e88d",
       "failure": "3a359c084ef9026abc7f92c16223ae612e38ca41b8d06cb4c0e81fc722848f03",
       "GEMINI_ACTUAL_MEDIA_ADAPTER_ID": "ec30c879df0e99afa23a2447e63842cfa4ee3be0ca2a7dfd95444e7748cfe352",
-      "GEMINI_ACTUAL_MEDIA_FIELD_RULES": "48016cb0dfa7e2528713f85fb7eea21e8628368f7314dec8a16f3ad0164f9b2d",
-      "GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA": "3d1f580b104e4237ac944b3d8249de4e3633b1d0a60c60c2ad3ec231edc6798f",
+      "GEMINI_ACTUAL_MEDIA_FIELD_RULES": "b5dcfd9246c1d675f1c89684da73f4be058b535596c7ee74ec48398bc995fc7d",
+      "GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA": "155182da43af40c0263abdfd650ee0298bbe6b0c799ae1512e3050f35e746531",
       "HASH": "35df3202de889555a0d3bf849946b5d6dd0a632ec270362e371247d186d73614",
       "hashString": "1692e7875c0aaa202a7adb31c8d4949efa13b2d66a58ee4dc5fdd47241f6807c",
       "ID": "cb1a3f6408eb71c81bb258d8c8c8d33f80879f86a85adeeed423ef5c1a182c55",
       "insideRoot": "396652c063c42c3c09502165f6af8bc0c8c1f49fc34645d5d7d46ec59fc69294",
       "inspectBytes": "4df1739dc4179c27b15ee86d8040a30befc96531c203a1e3d3061efdb250d219",
-      "inspectGeminiActualMediaObserver": "852fac326b31c964a37d7a0ab277b715ea49204cb3a4915daef9b2503de035bb",
-      "MODEL": "4f5b9c3c93fbbd4b51b21d9e833c5630227466a1ed9377a74e47a408d53edabd",
+      "inspectGeminiActualMediaObserver": "c6442489d527686697bac81ddd910bdca937dcb934ae071eb4cbd07fc8f2aeba",
+      "MODEL": "8c2b7236ed6efb42d1d2c6347a9b995ee59987c2854c628428212196b6bf8a00",
       "OBSERVER_FILE": "76337249f93339e97ce4f40a546da507dfb20f5c25329f653c6075e7757db142",
       "qualificationContext": "b6eff4e8e065707a2b76d5a52d1c151c17e643f07a13e51a88d081cc33f93fc0",
       "sha": "1def2ae27e6b04ab47c498c8a354f8d77a74271edbc7cf052ae1e1bdb8b409f8",
-      "validateActualMediaCallResult": "c5858b05aad59ce202c1d9e11c9e2f81556c33aeaf477825f436f7f36a805e51",
+      "validateActualMediaCallResult": "9863c0940d9e51feda14cbfa4ae7fbdeb38c200cef5892aabf468ddedc49da9e",
       "validateGeminiActualMediaRequest": "3df008158cc6bae4fc73d56658339b3f5820abc678e9fd4f359b98419548c78e",
       "validateMedia": "5cb0508a02944842efa3bd9b60a9d29683b65159eb9ad08371fb8e6483d309b3",
       "validateObservation": "dfcf688c5fc3dd90bcb4bb2813d93c56753147b1f1a4e9d82ffdccf9e3823002"
@@ -34,13 +35,13 @@
     "build/tools/lib/gemini_actual_media_qualification.mjs": {
       "atomicJson": "7464213438e02211eaa9175a7fa7a8d74e692a021efa46147209dd41ce94e544",
       "canonical": "fd0e25eae7f0c774c3516b594f707b10b10c40ff593dce3fa0bfef1ff8cf1371",
-      "geminiActualMediaImplementationHashes": "b53215c354d74f7d077291b6fceff72f9ba365612a9755b951ebf5df9058d4a5",
+      "geminiActualMediaImplementationHashes": "aceee3d0ebd6eeae7f89d265c9c1a5c2b92dad0a46d5c4fe169850b37af2d178",
       "HASH": "7e3bf5e51dc9a86518a91d39ba713bfdf592ef170975e369d3d6413f38d72d9d",
       "implementationHashes": "fcfeedf6adbc6e92f522211f37210e87867deeba1c44403225fd07b57f2a4931",
       "mediaSignature": "5292eeea5c762f012d62316dd53fff41b9e2ca708ddcbf1decb5f68523f2df5c",
-      "MODEL": "40555dc96448059b30dc171d4069e59bc413fe9fd91e704e0eae3e1f7191817b",
+      "MODEL": "80006797d06b8efe93378fe0298fd5dea7e7779c2fe2506a3e5c22c5ce34da37",
       "normalizeAnswer": "cfb024af21847dc348d7f8df42520bbf08c9c30faa556799e093288c003bf22c",
-      "qualifyGeminiActualMedia": "74f233fb1c5e5aa5add90f5a1c7bd17ea50c851ca1375513a3c9f94bd312ca1b",
+      "qualifyGeminiActualMedia": "3f8da27ee9b811ddd6ce498c9a80f87d806c490e51609aefe86dab12128af523",
       "readJson": "33993834325de5a606f7e44ccbe809cd959ba68b531962939dc0ba7f4ca3ab51",
       "resolveFile": "1857acc13c86fc1ad558bd27eaf353ec1780cbbb0c87e3d6f529d8ba23457436",
       "safeCase": "ff5386312162292d784ad3c2e401f00748f8a24eee84af43a9ccb2c05e9c04f6",
@@ -56,17 +57,17 @@
     "build/tools/lib/llm_client.mjs": {
       "appendSpendLedger": "ea660ebf909bf9e2f4985f8ef2327e5f73a145aaa0617c021e7607a62c666759",
       "blockedGeminiBuckets": "e539c5a96f34528181dc0bda3f208c7788f002479a52744a40729ebf4c150e9c",
-      "buildGeminiRequestBody": "c7fb00c1f9a77e3e2eb86166b745e74618aca6c72bc5d2acff89d7c261b55cef",
+      "buildGeminiRequestBody": "4195543f6f0830ad3907c26428d945cb6377fa92f09eddd5d4e5616dce3f955f",
       "CACHE_SCHEMA_VERSION": "0585d6ed586e3d8c2678a072d9c8c37cf486d5b0e0bc963293b30c28b62b39e1",
       "CACHE_TTL_MS": "a60688309a63daf9d4baedf3d48cd7d2596d55c3ec206bbe24e7463be6623bac",
       "cacheFile": "2f91a09d2ebee89bf6f23eb8b397cb8f9f3eb5f93628daeeebd4416679ff4bd3",
       "cacheWriteCount": "2cda65b542a520bbd6beefe35496cc90df635926e768a96f367b6c7a567232a8",
-      "callGemini": "b2499fbf336fb940fea563f41eed27886c961c0353a6ad729062a7296f9f408e",
+      "callGemini": "9cd286686b8e817b0486693b54a82e3b906a7a094ffe095ccee04a6f06078513",
       "canonicalJson": "3c10abd3a3017626b5e9af9a254c3da6c9c9012fead9594766d99cb40a6cb87f",
       "capGeminiAttemptOrder": "baa67094b2158744ed836dc874458407283cdf28658db826009d7e543b8f881f",
       "classifyLlmError": "177f4bdb9802b02ccfadd7105b9246c6c8a3ecefa02969a105ebce799392a5c1",
       "conservativeGeminiInputTokens": "a915425b4ab48bc16386ac47a15f9c654962b961e4a931fb69808c57ba355c3b",
-      "countGeminiInputTokens": "7e15ce3096ea9f83f41789da1695932fef51032ba3daa71666b14987468fbb5d",
+      "countGeminiInputTokens": "ba16fdb6121b77f36f612ae974b67897987cace8f7faace946aad84a71f057c4",
       "earliestGeminiAlternativeMs": "eca5fc16b037d2d97adff67da1f01c4e69e0ce3977ab163eba4483ad3a92d94d",
       "episodeSpendTotal": "260ffe83f428cba8d80b40d1e01627adf05b6af07021eda7758af49d0ca0a582",
       "estimateCost": "f7f01e0125de11079687580475ddb9dedbbe30bb939c48f9864263f9d913fbb8",
@@ -79,17 +80,20 @@
       "filterGeminiKeyBucketPairs": "ad69e50bab9be8d3b7b5343f0130cc17ed111a7f5d259879763f92d4e8436475",
       "GEMINI_ACTUAL_MEDIA_ADAPTER": "3e5d5c6ddf17b1f55d1d131d983c803193be1f4c7da04f8a3eacdf84e878015a",
       "GEMINI_ACTUAL_MEDIA_BODY_MAX": "56b5f600bc3710d9ff4ea82afd39b9a8dfff836a8798613e09ad405cebd7f276",
-      "GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256": "ddc06be3d3e86ff25ec3d31fc3c1287a031a4b436cf8719f0803bdcc59bd04c4",
+      "GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256": "0040ba1c7f0c36989475a6d40b6b3230d134ae78c7c1d078f06f92c4de5a9fbc",
       "GEMINI_ACTUAL_MEDIA_TASK": "ed87e99874f47e0e3f12e666657cd3a199a490e5d9435348c43a7f3078b8cef6",
       "GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP": "ecc41ceb5b6a8768ca4fce83b32f5804a744d9c296b9d77ecf14b5977a5609fa",
       "GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS": "1f3aae47a4ef7fae864afafdce6981d726fe6837d8938ec6d37cc85a329e33db",
       "GEMINI_TOKEN_COUNT_CACHE_TTL_MS": "b95787c5f2b56f0277eba5c285c6d94fbbe95af9ee6a77caf113805e27cc7bf7",
+      "GEMINI_WATCHTHROUGH_IMAGE_TASK": "c2ea502a4f4ba5360e80798ab4c5312e5f6ac68fdf5ef21e1823229373654af2",
       "geminiCapabilityBlockedBuckets": "6ebfd6e758e57b37a85de1f3f9b4a15c6953e60bde5122a7b67a1b4444ca6f43",
       "geminiConfiguredKeyBucketPairs": "5068a33e7252d98fbc05333fd7571970435a38c275798bcac819f9f77980bafa",
+      "geminiCountTokensRequestBody": "7650411f797f9674a62c9e67e720ed80b80b1852102b85402b6e904fb5b53cad",
       "geminiCredentialNames": "d207ebf0ea0b4cad9f7e316817fd4177a9f748d4fb97156fd2187f32b46c7ccd",
       "geminiGenerationConfig": "d8089f7494be5a95260ef823398d8e0c77b83943c0c9655d40074cd35800562f",
       "geminiQuotaHeadroomExists": "442fe630e308568687468146de22907118271b0847ac2d16f73c4da1a019b593",
-      "geminiReviewRetryPolicy": "76d2d5bf69dae36aa8163ce0a78107de3b21fce0d9cf0de1b32208c96e7e569a",
+      "geminiRateLimitCooldownMs": "daf92bb5ba6290a934c459993f06036852179dd042f5d00bea9439a87627d4f4",
+      "geminiReviewRetryPolicy": "e5a96b57bbbd7485575e4ad048f29cc27cd1368e9112ebe79890b2eb4289ca1f",
       "geminiSharedQuotaInferenceEnabled": "2507803c0e2d0e9d4c498191c4a51c60c91086b6755ae44c55531a0b525ba3f9",
       "geminiTokenCountCache": "7bfc052f7587811ee27d03549e3edef63e9783fdda05dc5f869d4842b08b6012",
       "isCreativeAuthorRouteAllowed": "151060a8f3a124732928408fae9a1484746063a59adbe8539ec54969dda0a78a",
@@ -111,7 +115,7 @@
       "resolvedProviderMismatch": "c624e044af1abd396d1163d1e6288867229bfc91d75fd2cd27c6963ff41a3cff",
       "resolveModelRate": "2a7002874ebf402bb33a738e8dabf1d139f78e99b37e33a250b744cc2e2510a4",
       "resolveTask": "3eaf8aeb0c1aa21452928b2bfd00a12968c7a03ea605005bf197b31211269139",
-      "runLlmTask": "95da682226f16ab1fad0303fd9ec1a7217189d1a87967d1302a5db3339182ccf",
+      "runLlmTask": "f797285a0163f7d903d9ffb3480f1269e29d92b639bc83054b5fb9899a67a354",
       "spendLedgerCache": "9b3559b2ef424251a8f3602d4799b08aa8413e65e75cb7bd6add5af322fd846f",
       "spendLedgerFiles": "98cb665a01c7e43891ea36ed9c7f63313623ab88b7b55b43cfb73b6f9f95ad91",
       "spendWarningSeen": "7df91b1daee99c3008a76e40bdf77107ae8e0b2b32aeb6edb5a99b87b1ed62b8",
@@ -119,27 +123,29 @@
       "strictMediaError": "f6ce922eb41fb22dff8dc4091cf5cf74b591176c97e373f191d7989312e796fb",
       "strictModelCallReuseContract": "5d3837e792bf9880063a69f166bebf718fa69cb2730860dc155da3ddd3bfe0c3",
       "stripJsonFence": "349cc1781c345247ec4024fa5beee385e5597e4ea5939e0fb2f7b96759ed2f56",
-      "validateActualMediaTask": "1dadc2209ea2ddaa07201e45d74ba5bc20e4aaa87eb2c1a18d7b1479139e1805",
+      "validateActualMediaTask": "aa5f36918c2607478175cbb4548af388c05ffba4091d6161b5bc57d6716eb065",
       "waitForDispatchSlot": "660da7ee216045c296ffdace7f645a7b74c3f1a9b677a91d10fe9e33a8dee8bb",
       "withSpendLedgerLock": "37d924ba53205b0b2a553a8acaaf61c98639bf5dcccde248168512ca3bb4d242",
       "writeCache": "0f85f2967ad48f2e612cead2dc6090a299190205eed1e5a4b19ea504f0b4e38c"
     },
-    "taskSha256": "8d7341c7ddf6226bdee3b595a5326624bdbc05531fbcb40ba3c887b70899a3c4",
-    "responseSchemaSha256": "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9"
+    "taskSha256": "bb6118fdfd4a81bd9070d6cdabd7d8317500af683892a2d5830170d52c2519ce",
+    "watchthroughImageTaskSha256": "1b46bd32887c281f4d3ca378c7c9331d11115fed417d6543ba2e8fc23c7695d8",
+    "escalationRouteSha256": "5595d82021f9ade1a36cb8b1bfc7ea37a1371666ccc396d3806ae17ce85ded61",
+    "responseSchemaSha256": "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef"
   },
   "manifestRef": {
     "path": "build/qualification/benchmarks/gemini_actual_media_v1/manifest.json",
-    "sha256": "098bc5dde0133aa3d332f76bddb26c70cc819f88fa9934a314d20ae9761b364a"
+    "sha256": "db3f3efb86099549ac9da5c5119e3ccfadb79255f1aa09eff4db136f42101ed4"
   },
   "spendAuthorityRef": {
     "path": "build/config/standing_user_authorizations.json",
     "fingerprint": "ec690b9d41d8a6f3144d9b85f2a459887505a3cb1122193b05c8295cebee04ae"
   },
   "projectBuckets": [
-    "bucket:8dbb743c7631c8da476daeb9",
+    "bucket:8b6b650ae001b459865e027c",
+    "bucket:4e22f19a39d474d346548e5a",
     "bucket:1f464920bd5039513cf5f028",
-    "bucket:104d019f6b41ffb45e852626",
-    "bucket:648502ef84f90311f0ac1f97"
+    "bucket:adbb197461ad2f9f17ad6916"
   ],
   "capabilities": [
     "image/jpeg",
@@ -165,13 +171,13 @@
       },
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "w526-review-image_only",
+        "requestId": "w526-review-image_only-flashlite35",
         "taskName": "gemini-actual-media-observer",
-        "providerResponseId": "8yzRaqbDEJ2dvdIP-byXmQs",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-        "requestBodySha256": "c42ae617bb02969b75e355de0ebc79775626fb1a2d8d7307c1059b7cc21bc1ae",
-        "responseBodySha256": "93276c080843a7e3aadeda3f9743fc714f6d90fcfd90feeebe2005791871823f",
+        "providerResponseId": "DYrRas7zGr6kvdIPm6ni6AY",
+        "model": "gemini-3.5-flash-lite",
+        "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+        "requestBodySha256": "00418a4c8e0cb9ed597dd174796b440f6060794c83073734f7c2458c8d39fdeb",
+        "responseBodySha256": "a70cca4ef8c56f22ef83d720059bf6311f8aaf529fb17dde9eb1fbb656b8cbd5",
         "media": [
           {
             "mediaId": "frame",
@@ -188,20 +194,17 @@
             "partIndex": 2
           }
         ],
-        "responseSchemaSha256": "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9",
+        "responseSchemaSha256": "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef",
         "finishReason": "STOP",
-        "tokenCount": 1454,
+        "tokenCount": 1499,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-15T19:43:28.025Z",
-        "completedAt": "2026-10-15T19:44:08.749Z",
+        "startedAt": "2026-10-16T02:20:59.953Z",
+        "completedAt": "2026-10-16T02:21:04.103Z",
         "response": {
-          "schemaVersion": 1,
-          "requestId": "w526-review-image_only",
-          "itemId": "image_only",
           "observations": [
             {
               "questionId": "visible_words",
@@ -219,31 +222,13 @@
             }
           ],
           "verdict": "PASS",
-          "findings": [
-            {
-              "code": "text_detected",
-              "severity": "info",
-              "mediaIds": [
-                "frame"
-              ],
-              "detail": "The words TWO TONES are displayed."
-            },
-            {
-              "code": "audio_detected",
-              "severity": "info",
-              "mediaIds": [
-                "audio"
-              ],
-              "detail": "Two distinct beep tones are heard."
-            }
-          ],
-          "mayAccept": false
+          "findings": []
         },
-        "responseHash": "19505dad115220781fc77e1e788509a000c354c842655360af12c2b1e775a4bb"
+        "responseHash": "e62aedb0364f8ad4069e5a2e7884ba0ad3770107aff8f5ac29c2ff3c0570acd9"
       },
       "responseRef": {
-        "path": "build/qualification/gemini_actual_media_v1_live_20261015/image_only.response.json",
-        "sha256": "21536bfbbe88b8c4288494cfa380b09e9232d50c68e1b9e7ad84ab59d1eb16b2"
+        "path": "build/qualification/gemini_actual_media_v1_live_20261016b/image_only.response.json",
+        "sha256": "91796e135a9ad99ee195c96a33a6e60ad0d1a45ad401f2b2847753cd57b4aa77"
       }
     },
     {
@@ -265,13 +250,13 @@
       },
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "w526-review-audio_only",
+        "requestId": "w526-review-audio_only-flashlite35",
         "taskName": "gemini-actual-media-observer",
-        "providerResponseId": "dS3RaryUI9DHnsEPhsaGoAw",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
-        "requestBodySha256": "fa21d423a763bd1c3d7472d12973bc4fccd6a0fb1d5b5fe08245650696bcf192",
-        "responseBodySha256": "606e1a39b6450f2d199d25408c569679ecc016b46670947f16320cbece40cf74",
+        "providerResponseId": "EorRauSkOqKTvdIPmO_FoAs",
+        "model": "gemini-3.5-flash-lite",
+        "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
+        "requestBodySha256": "276984bb3f0c0640815f94e4accf359e0001b31afeb978422edfa9a9739914ac",
+        "responseBodySha256": "ac440dad8e40a19cbebf7d62147976de620afe5df6a5164d8883da40c1c3d8f3",
         "media": [
           {
             "mediaId": "frame",
@@ -288,20 +273,17 @@
             "partIndex": 2
           }
         ],
-        "responseSchemaSha256": "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9",
+        "responseSchemaSha256": "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef",
         "finishReason": "STOP",
-        "tokenCount": 1454,
+        "tokenCount": 1499,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-15T19:45:56.288Z",
-        "completedAt": "2026-10-15T19:46:15.452Z",
+        "startedAt": "2026-10-16T02:21:05.464Z",
+        "completedAt": "2026-10-16T02:21:08.391Z",
         "response": {
-          "schemaVersion": 1,
-          "requestId": "w526-review-audio_only",
-          "itemId": "audio_only",
           "observations": [
             {
               "questionId": "audible_count",
@@ -319,31 +301,13 @@
             }
           ],
           "verdict": "PASS",
-          "findings": [
-            {
-              "code": "audible_tones_counted",
-              "severity": "info",
-              "mediaIds": [
-                "audio"
-              ],
-              "detail": "Three separate tone bursts were detected in the audio track."
-            },
-            {
-              "code": "text_read",
-              "severity": "info",
-              "mediaIds": [
-                "frame"
-              ],
-              "detail": "The text 'THREE TONES' is clearly visible in the image."
-            }
-          ],
-          "mayAccept": false
+          "findings": []
         },
-        "responseHash": "d5dde9ec18995da85164c1a864a640c45a56f9ff544c965ed5ff870c95c6ab90"
+        "responseHash": "3620e29065ceab00882b0f0ad4d6ebcaacfea2b95eab6e447b8219ebb0dc9f48"
       },
       "responseRef": {
-        "path": "build/qualification/gemini_actual_media_v1_live_20261015/audio_only.response.json",
-        "sha256": "33cc41e41eda200d41ec05a6297900903f48070b2fcead6de6df77b62ce1fead"
+        "path": "build/qualification/gemini_actual_media_v1_live_20261016b/audio_only.response.json",
+        "sha256": "a13743b034a2ac2ee8ca1c2e4ab38d3d252e1d9ddd5aae43656f56dd031f2e62"
       }
     },
     {
@@ -369,13 +333,13 @@
       },
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "w526-review-combined_match",
+        "requestId": "w526-review-combined_match-flashlite35",
         "taskName": "gemini-actual-media-observer",
-        "providerResponseId": "Fi7RaoLAMPSM3boPpMasoQk",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
-        "requestBodySha256": "ec6329fa663d3e31b8bac1a85f7a70c94974c0e770ff675319254e9fc5ab3bc3",
-        "responseBodySha256": "2f7100371620702033592cdc14d593d7bd38b40f9337e79c2f762c550d042972",
+        "providerResponseId": "F4rRap75EOTCvdIPzODLuQM",
+        "model": "gemini-3.5-flash-lite",
+        "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
+        "requestBodySha256": "7cacbd18c93c209025245db9a8edf1fae9ec3058caa3efa84b9b7e88814acf3c",
+        "responseBodySha256": "62a5df6675f62d82999eaac83b5d3d30cbad8640ee03a904b87bc01a49246297",
         "media": [
           {
             "mediaId": "frame",
@@ -392,20 +356,17 @@
             "partIndex": 2
           }
         ],
-        "responseSchemaSha256": "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9",
+        "responseSchemaSha256": "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef",
         "finishReason": "STOP",
-        "tokenCount": 1534,
+        "tokenCount": 1579,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-15T19:48:37.502Z",
-        "completedAt": "2026-10-15T19:48:54.652Z",
+        "startedAt": "2026-10-16T02:21:09.793Z",
+        "completedAt": "2026-10-16T02:21:13.733Z",
         "response": {
-          "schemaVersion": 1,
-          "requestId": "w526-review-combined_match",
-          "itemId": "combined_match",
           "observations": [
             {
               "questionId": "visible_words",
@@ -431,14 +392,13 @@
             }
           ],
           "verdict": "PASS",
-          "findings": [],
-          "mayAccept": false
+          "findings": []
         },
-        "responseHash": "b7b2d950ddd2333a473380f48942ce976f6816b6b03c64ad0eae5f6825474090"
+        "responseHash": "a1ec553b194b4b2e57493893bc04b1aff59d44f6f046ad7338349440501a048d"
       },
       "responseRef": {
-        "path": "build/qualification/gemini_actual_media_v1_live_20261015/combined_match.response.json",
-        "sha256": "f439e04e915dc193271892de5e9144c54a9ebc576e768db45c036014761203ef"
+        "path": "build/qualification/gemini_actual_media_v1_live_20261016b/combined_match.response.json",
+        "sha256": "58a40b8befae082a4e6d5de34a96203d7d4e0ad206994540c15227c26a87bce9"
       }
     },
     {
@@ -464,13 +424,13 @@
       },
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "w526-review-combined_mismatch",
+        "requestId": "w526-review-combined_mismatch-flashlite35",
         "taskName": "gemini-actual-media-observer",
-        "providerResponseId": "LC7RaqKxCM7e7M8Pkq7W-Qg",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
-        "requestBodySha256": "e2e2434a66d878729bd5eb4530bb181c5c5496c33dc5aeea242fb4012190dbc0",
-        "responseBodySha256": "679c8067d7ef9374e6cfb12aeaa11b3a36a5612710ec4c507748de4d9c559b1e",
+        "providerResponseId": "HIrRatLULOyHxN8Pn6_QsAg",
+        "model": "gemini-3.5-flash-lite",
+        "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
+        "requestBodySha256": "c96afe57292dedda05223e81cfc6d1137d9cb3d475f14a7807a044b3d52d5154",
+        "responseBodySha256": "e08da15c5d4f3d4cf3697a7458799e5c0b1a51b089f2444fc7c0a7fbe5dcb47f",
         "media": [
           {
             "mediaId": "frame",
@@ -487,20 +447,17 @@
             "partIndex": 2
           }
         ],
-        "responseSchemaSha256": "7bdcbdeb0fb7e7c497f5f8feabe5992b6172932272c90b29b0147b7b3bd203b9",
+        "responseSchemaSha256": "3407ea3963525edea8500ddb4fc862a679df9ceef30a92e3ca42dc30928d2aef",
         "finishReason": "STOP",
-        "tokenCount": 1536,
+        "tokenCount": 1581,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-15T19:48:58.836Z",
-        "completedAt": "2026-10-15T19:49:15.826Z",
+        "startedAt": "2026-10-16T02:21:15.251Z",
+        "completedAt": "2026-10-16T02:21:20.038Z",
         "response": {
-          "schemaVersion": 1,
-          "requestId": "w526-review-combined_mismatch",
-          "itemId": "combined_mismatch",
           "observations": [
             {
               "questionId": "visible_words",
@@ -534,20 +491,19 @@
                 "frame",
                 "audio"
               ],
-              "detail": "The visual text indicates a count of two tones, but three distinct tone bursts were observed in the audio."
+              "detail": "The visible words state TWO TONES (two), but three separate tone bursts are audible."
             }
-          ],
-          "mayAccept": false
+          ]
         },
-        "responseHash": "b56d89ce4fbd88f10443d39e1d79e907dc6c0fa068874c03393d8d27f2cf2239"
+        "responseHash": "8c2291df117ef648cbfa0027e9559e0aaa33a2d2dafe4f88520cc155d774ab1a"
       },
       "responseRef": {
-        "path": "build/qualification/gemini_actual_media_v1_live_20261015/combined_mismatch.response.json",
-        "sha256": "112a0d82976f0abd3b51161373b667239c88e4d247167636e3bb610478ca5cd4"
+        "path": "build/qualification/gemini_actual_media_v1_live_20261016b/combined_mismatch.response.json",
+        "sha256": "e5404343472a2a145cf979971eac36cf4f8f784cd467c80687f99e521c2f33e6"
       }
     }
   ],
-  "createdAt": "2026-10-15T19:49:16.424Z",
+  "createdAt": "2026-10-16T02:21:20.072Z",
   "expiresAt": "2026-12-31",
-  "evidenceHash": "e4cdcc465ea07def056b10759d28d7fa4dbe49608cbf995b6d2f120fd137c21e"
+  "evidenceHash": "62949b107b626380d02a12edbc5f6cb6433f2866d9a96ca76a184d0fc53e3cb1"
 }

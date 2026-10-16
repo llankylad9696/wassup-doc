@@ -1045,11 +1045,21 @@ export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAud
   ];
 }
 
+/**
+ * countTokens body for one generateContent payload. The endpoint rejects a top-level systemInstruction ("Unknown name
+ * systemInstruction", live 2026-10-16: every strict-media P12/P09 count failed TOKEN_COUNT_UNAVAILABLE); a payload with a system
+ * instruction is counted as a full generateContentRequest so the measurement covers exactly what is sent.
+ */
+export function geminiCountTokensRequestBody({ model, body }) {
+  if (!body?.systemInstruction) return { contents: body.contents };
+  return { generateContentRequest: { model: String(model).startsWith("models/") ? model : `models/${model}`, systemInstruction: body.systemInstruction, contents: body.contents } };
+}
+
 const geminiTokenCountCache = new Map();
 const GEMINI_TOKEN_COUNT_CACHE_TTL_MS = 10 * 60_000;
 
 async function countGeminiInputTokens({ base, model, key, body, userText, media, requireExact = false, onRequest = null }) {
-  const requestBody = { ...(body.systemInstruction ? {systemInstruction:body.systemInstruction} : {}), contents: body.contents };
+  const requestBody = geminiCountTokensRequestBody({ model, body });
   const cacheKey = crypto.createHash("sha256").update(JSON.stringify({ model, requestBody })).digest("hex");
   const cached = geminiTokenCountCache.get(cacheKey);
   if (cached && Date.now() - cached.at < GEMINI_TOKEN_COUNT_CACHE_TTL_MS) return cached;
