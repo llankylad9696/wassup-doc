@@ -5882,7 +5882,7 @@
     },
     {
       "id": "subagents-never-opus",
-      "statement": "Claude subagents (Agent/Task/Workflow) never run on Opus or Fable and never fork the Opus parent; the project default subagent model is sonnet (haiku for small tasks). Only bridge-author runs Opus, for production creative answers. Build lanes go to Codex first; when Codex/Sol is down the director builds inline or uses sonnet subagents (user 2026-10-16: three Opus build agents W625-W627 emptied the 5-hour window with zero output).",
+      "statement": "Claude subagents (Agent/Task/Workflow) never run on Opus or Fable and never fork the Opus parent; the project default subagent model is haiku (rule subagents-haiku-only). Only bridge-author runs Opus, for production creative answers. Build lanes go to Codex first; when Codex/Sol is down the director builds inline or hands small strict-brief pieces to haiku subagents (user 2026-10-16: three Opus build agents W625-W627 emptied the 5-hour window with zero output).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Subagents never run on Opus",
       "enforcement": [
         {
@@ -5900,6 +5900,30 @@
           "file": "build/tools/test_subagent_model_guard.mjs",
           "symbol": "subagents-never-opus",
           "assertion": "assert.equal(agent({subagent_type: \"general-purpose\", model: \"opus\"}).allow, false, \"subagents-never-opus: an Opus build subagent is denied\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "subagents-haiku-only",
+      "statement": "Every Claude subagent except bridge-author runs on Haiku 5.5 (.claude/settings.json CLAUDE_CODE_SUBAGENT_MODEL=haiku; a sonnet/opus/fable model is denied) and its prompt is a strict brief with Files:, Budget: and Stop: lines (template plan/tools/HAIKU_BRIEF.md) so each request stays in Haiku's under-100k-token band; big orders are split into one-to-three-file briefs (user 2026-10-16: Sonnet build agents burned the 5-hour quota).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Subagents run on Haiku only",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/subagent_model_guard.mjs",
+          "symbol": "BRIEF_FIELDS"
+        },
+        {
+          "kind": "guard",
+          "file": ".claude/settings.json",
+          "symbol": "CLAUDE_CODE_SUBAGENT_MODEL"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_subagent_model_guard.mjs",
+          "symbol": "subagents-haiku-only",
+          "assertion": "assert.equal(agent({model: \"sonnet\"}).allow, false, \"subagents-haiku-only: a Sonnet subagent is denied\");"
         }
       ],
       "status": "enforced"
