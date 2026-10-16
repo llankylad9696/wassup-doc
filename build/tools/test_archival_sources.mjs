@@ -221,6 +221,14 @@ assert.equal(labsSearch.candidates.length, 1, "local keyword/date/location filte
 assert.equal(labsSearch.candidates[0].providerId, "https://www.loc.gov/item/bridge-1/");
 assert.match(labsSearch.candidates[0].downloadUrl, /image-services\/iiif\/service:pnp:test:bridge_v\/full\/pct:100\/0\/default\.jpg/);
 assert.equal(labsSearch.candidates[0].rightsStatement, "No known restrictions on publication.");
+const falseFriendRecords = [
+  {...locLabsData["free-to-use"][0], Id: "https://www.loc.gov/item/ff-1/", Url: "https://www.loc.gov/item/ff-1/", Title: "Damage to Fort Sumter after bombardment"},
+  {...locLabsData["free-to-use"][0], Id: "https://www.loc.gov/item/ff-2/", Url: "https://www.loc.gov/item/ff-2/", Title: "Landing field / Wilbur Henry Adams"},
+  {...locLabsData["free-to-use"][0], Id: "https://www.loc.gov/item/ff-3/", Url: "https://www.loc.gov/item/ff-3/", Title: "Mill dam on the river"},
+  {...locLabsData["free-to-use"][0], Id: "https://www.loc.gov/item/ff-4/", Url: "https://www.loc.gov/item/ff-4/", Title: "Hoover Dam spillway"},
+];
+const wordSearch = await searchLocLabs("hoover dam", {records: falseFriendRecords, limit: 10});
+assert.deepEqual(wordSearch.candidates.map(row => row.providerId), ["https://www.loc.gov/item/ff-4/"], "LOC Labs matches whole words and needs both terms of a two-word query: no 'Damage', 'Adams' or one-word 'dam' hits");
 let conditionalHeaders = [];
 const weekLater = locLabsNow + 8 * 24 * 60 * 60 * 1000;
 const conditionalRefresh = await refreshLocLabsIndex({root: locLabsRoot, now: weekLater, fetchImpl: async (url, options) => {

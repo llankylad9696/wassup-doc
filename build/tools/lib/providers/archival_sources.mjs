@@ -828,6 +828,7 @@ function locDateBounds({dates, startDate, endDate} = {}) {
   return {start, end};
 }
 
+export const locLabsRequiredTerms = termCount => termCount <= 2 ? termCount : Math.ceil(termCount * 2 / 3);
 export async function searchLocLabs(query, {limit = 10, mediaType = "image", location = "", dates = "", startDate = "", endDate = "", root = process.cwd(), now = Date.now(), fetchImpl = globalThis.fetch, records = null, packageIds = LOC_LABS_PACKAGES.map(item => item.id)} = {}) {
   const index = Array.isArray(records) ? {records, packages: [], recordCount: records.length, complete: true} : await refreshLocLabsIndex({root, now, fetchImpl, packageIds});
   const count = limitOf(limit, 100);
@@ -849,9 +850,11 @@ export async function searchLocLabs(query, {limit = 10, mediaType = "image", loc
     const image = locImageOptions(record);
     const downloadUrl = locFullResolutionUrl(image.largest);
     if (!title || !recordUrl || !downloadUrl) continue;
+    // Whole words only ("dam" must not match "damage"/"Adams"), and most query terms must be present: one shared word is not a match.
     const searchable = `${title} ${description} ${recordUrl}`.toLowerCase();
-    const matched = terms.filter(term => searchable.includes(term));
-    if (terms.length && !matched.length) continue;
+    const words = new Set(`${title} ${description}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+    const matched = terms.filter(term => words.has(term));
+    if (terms.length && matched.length < locLabsRequiredTerms(terms.length)) continue;
     if (wantedLocation && !`${description} ${searchable}`.includes(wantedLocation)) continue;
     const year = locDateYear(record);
     if ((bounds.start || bounds.end) && (!year || (bounds.start && year < bounds.start) || (bounds.end && year > bounds.end))) continue;

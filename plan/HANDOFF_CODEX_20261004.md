@@ -4377,3 +4377,17 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   287 traced re-ran, archival_sources.mjs in all 287 closures (sole cause for 114). -> plan/orders/W622 (closure hygiene + fan-out budget,
   warm cache before the ship, per-test budget, pool utilisation). W604 then W622 in the next train; director builds if Sol is down.
 - Re-ship log plan/orders/W449/ship_w618b_runner.out. After it: clearStagePauseRequest 7bdbc89e-b9fe-4aed-aa16-892756c922af; EP001 resumes.
+
+## UPDATE 356 (2026-10-16 13:40 SAST) - batch SHIPPED (27602c0 adopted in titanic-works); EP001 unpausing
+- Ship 12:36-13:34: preship 13:09 PASS; engine:release 13:10-13:31 (1110 s vs baseline 93 s - reuse defect, W604/W622 scope);
+  test_engine_release_train 3677 s under contention with W604's own preship runs. Resume audit: P00-P03 REUSE valid, P04/P06
+  FAILED_RETRYABLE, P05 COMPLETED_STALE (unclassified-stale), P07-P13 NOT_STARTED.
+- Archive research (user asked to check 2026 docs): LOC JSON API requests already match loc.gov/apis docs; Cloudflare managed
+  challenge on every API request from this connection (egress ZW); LOC Labs packages reachable but 0 Hoover/Boulder Dam/Lake Mead
+  items; USGS photo library is a front end over www.sciencebase.gov (same challenge); USGS Water Data API reachable (NIMS gage
+  cameras, none at Hoover Dam; new provider -> needs user OK, not for EP001); NOAA photo pages CloudFront 403. User: no
+  VPN/rerouting (bot-detection bypass), no emails; EP001 archives = NARA + Commons + DPLA.
+- LOC Labs matcher fix (this commit): whole words + most query terms ("dam" no longer matches "damage"/"Adams"); test added.
+- Lanes: W604 (Codex C, test reuse; running its preship proof) and W623 (NEW: EP001 P06-P13 contained rehearsal with real producers,
+  synthetic P05 accepts, one real GPU chapter render; fixes downstream defects before live reaches them). Both via .tmp/lane_retry.sh.
+- Next: clear pause 7bdbc89e (.tmp/unpause_ep001.mjs), re-arm .tmp/director_loop.sh (bridge answers for P05), watch P03->P06.
