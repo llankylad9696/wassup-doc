@@ -1,0 +1,25 @@
+{
+  "order": "W617",
+  "model": "agy:gemini-3.8-flash-high",
+  "start": "8774c6a^",
+  "reference": "8774c6a",
+  "laneExit": 5,
+  "wallSec": 1019,
+  "pass": false,
+  "outsideOwnership": [],
+  "tests": [
+    {
+      "test": "build/tools/test_p04_budget_carry.mjs",
+      "exit": 0
+    },
+    {
+      "test": "build/tools/test_p04_demand.mjs",
+      "exit": 1
+    },
+    {
+      "test": "build/tools/test_perf_invariants.mjs",
+      "exit": 0
+    }
+  ],
+  "finishedAt": "2026-10-16T22:12:28+02:00"
+}

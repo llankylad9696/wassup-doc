@@ -371,6 +371,8 @@ run_agy_route() {
     printf -- '- Work only inside %s. Change only the files the order names (Files:/ownership); never touch any other path.\n' "$wt"
     printf -- '- Make no design decisions; if the order is ambiguous or a needed change is outside its files, stop and say so in the report.\n'
     printf -- '- No network, no package installs, no git writes (commit/push/stash/checkout/reset), no deleting files you did not create.\n'
+    printf -- '- Never start background tasks, background commands or subagents. Run every command in the foreground and wait for it to exit.\n'
+    printf -- '- Edit the code first; run the Acceptance commands only after the edits are complete.\n'
     printf -- '- Run every Acceptance command and paste the real results. Never claim a test passed without running it.\n'
     printf -- '- Your final answer is the report: what changed per file, every Acceptance result, what is left.\n\n'
     cat "$dispatch"

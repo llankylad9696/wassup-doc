@@ -39,6 +39,15 @@
       "pass": false,
       "reason": "OrcaRouter free tier 429 Too Many Requests after 80 s; no file written",
       "date": "2026-10-16"
+    },
+    {
+      "order": "W617",
+      "start": "8774c6a^",
+      "reference": "8774c6a",
+      "model": "agy:gemini-3.8-flash-high",
+      "pass": false,
+      "reason": "Two replays (695 s + 1019 s, ~550k tokens + 8M cache reads): zero code edits both times. Try 1 started its own background test tasks and spent the turn waiting, report = waiting lines. Try 2 (foreground-only rule added) explored 99 steps without editing; the step-100 ReplaceFileContent was soft-denied. Hidden test_p04_demand FAIL both times; nothing outside ownership.",
+      "date": "2026-10-16"
     }
   ],
   "directKeyRule": "User 2026-10-16 (verbatim): \"ignore the gemini keys in omniroute because they are the same in fact ignore everything in omniroute that we already have direct access for through keys in the .env in wassup doc only anything that isn't directly called on you should pay attention to or validate\". omniroute: candidates are only providers with no direct .env key.",
