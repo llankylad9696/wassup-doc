@@ -10,9 +10,9 @@
     },
     "downloadTool": "yt-dlp"
   },
-  "maximumClipSeconds": 6,
-  "maximumTotalSecondsPerSourcePerEpisode": 12,
-  "maximumEpisodeRuntimeShare": 0.02,
+  "maximumClipSeconds": 10,
+  "maximumTotalSecondsPerSourcePerEpisode": 30,
+  "maximumEpisodeRuntimeShare": 0.10,
   "sourceAudioDefault": "strip-always",
   "allowedRightsBasis": [
     "channel-owned",

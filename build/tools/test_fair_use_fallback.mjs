@@ -21,6 +21,7 @@ import {buildP12ClipUseRecords} from "./lib/p12_delivery_supplier.mjs";
 import {createProductionMediaServices} from "./lib/p_production_media_services.mjs";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const CAPS=(()=>{const {policy}=loadFairUsePolicy(ROOT);const clip=policy.maximumClipSeconds*1000,perSource=policy.maximumTotalSecondsPerSourcePerEpisode*1000,episode=Math.floor(policy.maximumEpisodeRuntimeShare*600000),unit=Math.min(5000,clip);return {clip,perSource,episode,unit,overSource:Math.floor(perSource/unit)+1,overEpisode:Math.floor(episode/unit)+1};})();
 const HASH=value=>crypto.createHash("sha256").update(value).digest("hex");
 const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),"fair-use-w437-"));
 function fixtureEpisode(){const ids=[...Array(100)].map((_,i)=>`EP${String(900+i).slice(-3)}`);const id=ids.find(value=>FIXTURE_EPISODE_RE.test(value));assert.ok(id);return id;}
@@ -44,7 +45,7 @@ test("rights licences keep fair-use out of the open-licence list",()=>{
 });
 
 test("credited excerpt policy declares the fair-use fallback",()=>{
-  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[6,12,0.02]);
+  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[10,30,0.10]);
 });
 
 test("fair-use fallback is denied when an open-licence candidate covers the requirement",()=>{
@@ -53,7 +54,7 @@ test("fair-use fallback is denied when an open-licence candidate covers the requ
 });
 
 test("fair-use fallback admission requires a short claim-backed visual requirement",()=>{
-  const c=candidate();assert.match(buildFairUseAdmission({root:ROOT,candidate:c,requirement:requirement({timing:{durationMs:6001}})}).reason,/6001 ms/);assert.equal(buildFairUseAdmission({root:ROOT,candidate:c,requirement:requirement({sourceSpan:{claimIds:[]}})}).reason,"fair-use fallback denied: requirement supports no script claim");assert.equal(buildFairUseAdmission({root:ROOT,candidate:candidate({mediaType:"audio"}),requirement:requirement()}).reason,"fair-use fallback admits video and still-image excerpts only");
+  const c=candidate();assert.match(buildFairUseAdmission({root:ROOT,candidate:c,requirement:requirement({timing:{durationMs:CAPS.clip+1}})}).reason,new RegExp(`${CAPS.clip+1} ms`));assert.equal(buildFairUseAdmission({root:ROOT,candidate:c,requirement:requirement({sourceSpan:{claimIds:[]}})}).reason,"fair-use fallback denied: requirement supports no script claim");assert.equal(buildFairUseAdmission({root:ROOT,candidate:candidate({mediaType:"audio"}),requirement:requirement()}).reason,"fair-use fallback admits video and still-image excerpts only");
 });
 
 test("non-open provider records use the fallback basis, retain raw rights, and keep explicit prohibitions invalid",()=>{
@@ -74,8 +75,8 @@ test("non-free stills require no open coverage and their on-screen time consumes
   const asset={assetId:"asset-image",candidateId:image.candidateId,assetKind:"image"},graph={nodes:[{nodeId:"still-1",assetId:asset.assetId,kind:"visual",wordStartMs:0,wordEndMs:5000}]};
   assert.equal(enforceFairUseCaps({root:ROOT,renderGraph:graph,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}).totalMs,5000);
   const credits=excerptCreditsForGraph({renderGraph:graph,assetManifest:{assets:[asset]},candidates:[image]});assert.deepEqual(credits.get(asset.assetId),{text:"CREDIT: Fixture Institution / Wikimedia Commons",position:"bottom-left",rightsBasis:FAIR_USE_RIGHTS_BASIS});
-  const over={nodes:[{...graph.nodes[0],wordEndMs:6001}]};assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:over,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK");
-  const repeated={nodes:[0,1,2].map(i=>({nodeId:`still-${i}`,assetId:asset.assetId,kind:"visual",wordStartMs:i*5000,wordEndMs:(i+1)*5000}))};assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:repeated,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK");
+  const over={nodes:[{...graph.nodes[0],wordEndMs:CAPS.clip+1}]};assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:over,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK");
+  const repeated={nodes:[...Array(CAPS.overSource).keys()].map(i=>({nodeId:`still-${i}`,assetId:asset.assetId,kind:"visual",wordStartMs:i*CAPS.unit,wordEndMs:(i+1)*CAPS.unit}))};assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:repeated,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK");
 });
 
 test("youtube rights map CC BY to an open licence",()=>{
@@ -93,8 +94,8 @@ test("P06 filter drops fair-use pairs when open-licence coverage exists",()=>{
 });
 
 test("P10 enforces fair-use excerpt caps",()=>{
-  const c=candidate(),asset={assetId:"asset-a",candidateId:c.candidateId,assetKind:"video"},graph={nodes:[{nodeId:"node-a",assetId:"asset-a",kind:"visual",wordStartMs:0,wordEndMs:6000}]};assert.equal(enforceFairUseCaps({root:ROOT,renderGraph:graph,assetManifest:{assets:[asset]},candidates:[c],alignment:{audio:{durationMs:600000}}}).totalMs,6000);
-  const cases=[[{...graph.nodes[0],wordEndMs:6001}],[1,2,3].map(i=>({nodeId:`node-${i}`,assetId:"asset-a",kind:"visual",wordStartMs:0,wordEndMs:5000})),[1,2,3].map(i=>({nodeId:`node-${i}`,assetId:`asset-${i}`,kind:"visual",wordStartMs:0,wordEndMs:5000}))];
+  const c=candidate(),asset={assetId:"asset-a",candidateId:c.candidateId,assetKind:"video"},graph={nodes:[{nodeId:"node-a",assetId:"asset-a",kind:"visual",wordStartMs:0,wordEndMs:CAPS.clip}]};assert.equal(enforceFairUseCaps({root:ROOT,renderGraph:graph,assetManifest:{assets:[asset]},candidates:[c],alignment:{audio:{durationMs:600000}}}).totalMs,CAPS.clip);
+  const cases=[[{...graph.nodes[0],wordEndMs:CAPS.clip+1}],[...Array(CAPS.overSource).keys()].map(i=>({nodeId:`node-${i}`,assetId:"asset-a",kind:"visual",wordStartMs:0,wordEndMs:CAPS.unit})),[...Array(CAPS.overEpisode).keys()].map(i=>({nodeId:`node-${i}`,assetId:`asset-${i}`,kind:"visual",wordStartMs:0,wordEndMs:CAPS.unit}))];
   for(const nodes of cases){const assets=nodes.map(node=>({assetId:node.assetId,candidateId:c.candidateId,assetKind:"video"}));assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:{nodes},assetManifest:{assets},candidates:[c],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK",JSON.stringify(nodes));}
 });
 

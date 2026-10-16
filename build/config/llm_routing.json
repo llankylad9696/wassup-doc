@@ -617,11 +617,11 @@
     },
     "semantic-frame-review": {
       "provider": "gemini",
-      "model": "gemma-4-26b-a4b-it",
+      "model": "gemini-3.5-flash-lite",
       "fallbackModels": [
+        "gemini-3.1-flash-lite",
         "gemma-4-31b-it",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite"
+        "gemma-4-26b-a4b-it"
       ],
       "requiresVision": true,
       "maxTokens": 4000,
@@ -630,8 +630,10 @@
     },
     "snapshot-smoke-review": {
       "provider": "gemini",
-      "model": "gemma-4-31b-it",
+      "model": "gemini-3.5-flash-lite",
       "fallbackModels": [
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it",
         "gemma-4-26b-a4b-it"
       ],
       "requiresVision": true,
@@ -640,8 +642,10 @@
     },
     "generated-image-review": {
       "provider": "gemini",
-      "model": "gemma-4-31b-it",
+      "model": "gemini-3.5-flash-lite",
       "fallbackModels": [
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it",
         "gemma-4-26b-a4b-it"
       ],
       "requiresVision": true,
