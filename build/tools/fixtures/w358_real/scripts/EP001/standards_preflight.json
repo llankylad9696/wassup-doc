@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 1,
+  "kind": "channel-standards-script-preflight",
+  "episode": "EP001",
+  "channel": "engineering-megaprojects",
+  "standards": {
+    "file": "research/channels/engineering-megaprojects/channel_standards.json",
+    "version": 1,
+    "sha256": "f0a678fa14906eaf9baed222614716f6545968a099d0906dc5fa948139ae03a3"
+  },
+  "status": "PASS",
+  "inputHashes": {
+    "scripts/EP001/script.md": "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0",
+    "scripts/EP001/narration.txt": "f3fa66f0f394213997cc80ad70a441f12816d9d315287a83deee485da5e412ee",
+    "scripts/EP001/beats.json": "a68728eef192efa6b66ce9cfa30759a920e7d8f8021356e9619aa76316967943",
+    "scripts/EP001/sources.json": "2ad9cfc6bd33497794e0fd75954e183a40094c1b605599ce8e8abb5cf39fec04",
+    "research/channels/engineering-megaprojects/channel_standards.json": "f0a678fa14906eaf9baed222614716f6545968a099d0906dc5fa948139ae03a3"
+  },
+  "observed": {
+    "script.hook.firstStakeWords": 23,
+    "script.hook.numberCount": 0,
+    "script.hook.anatomyPass": 1,
+    "script.hook.titlePromiseOverlap": 0.625,
+    "script.firstMechanismPayoffSec": 104.538,
+    "script.rehookMaxGapSec": 74.04700000000003,
+    "script.openLoopCount": 4,
+    "script.openLoopClosureRate": 1,
+    "script.sectionCount": 8,
+    "script.sectionMedianWords": 333.5,
+    "script.sentenceLengthMedianWords": 11,
+    "script.sentenceLengthMaxWords": 25,
+    "script.spokenWpm": null,
+    "script.numbersAsNumerals": 0,
+    "script.verifiedClaimCoverage": 1,
+    "script.endingTeasePresent": 1,
+    "packaging.titleLengthChars": 64,
+    "packaging.titleFormulaConformance": 1,
+    "packaging.thumbnailConceptCoverage": null,
+    "packaging.chaptersCoverage": null
+  },
+  "metrics": {
+    "script.hook.firstStakeWords": {
+      "name": "script.hook.firstStakeWords",
+      "value": 23,
+      "unit": "words",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 30
+      },
+      "target": 18,
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 24
+      },
+      "status": "soft-warn"
+    },
+    "script.hook.numberCount": {
+      "name": "script.hook.numberCount",
+      "value": 0,
+      "unit": "number mentions",
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "status": "soft-warn"
+    },
+    "script.hook.anatomyPass": {
+      "name": "script.hook.anatomyPass",
+      "value": 1,
+      "unit": "boolean",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "status": "pass"
+    },
+    "script.hook.titlePromiseOverlap": {
+      "name": "script.hook.titlePromiseOverlap",
+      "value": 0.63,
+      "unit": "ratio",
+      "hardGate": {
+        "floor": 0.15,
+        "ceiling": 1
+      },
+      "target": 0.35,
+      "variationBand": {
+        "floor": 0.2,
+        "ceiling": 0.8
+      },
+      "status": "soft-warn"
+    },
+    "script.firstMechanismPayoffSec": {
+      "name": "script.firstMechanismPayoffSec",
+      "value": 104.54,
+      "unit": "seconds",
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 180
+      },
+      "target": 120,
+      "variationBand": {
+        "floor": 60,
+        "ceiling": 150
+      },
+      "status": "soft-warn"
+    },
+    "script.rehookMaxGapSec": {
+      "name": "script.rehookMaxGapSec",
+      "value": 74.05,
+      "unit": "seconds",
+      "hardGate": {
+        "floor": 35,
+        "ceiling": 90
+      },
+      "target": 60,
+      "variationBand": {
+        "floor": 45,
+        "ceiling": 75
+      },
+      "status": "soft-warn"
+    },
+    "script.openLoopCount": {
+      "name": "script.openLoopCount",
+      "value": 4,
+      "unit": "loops",
+      "hardGate": {
+        "floor": 2,
+        "ceiling": 6
+      },
+      "target": 4,
+      "variationBand": {
+        "floor": 3,
+        "ceiling": 5
+      },
+      "status": "pass"
+    },
+    "script.openLoopClosureRate": {
+      "name": "script.openLoopClosureRate",
+      "value": 1,
+      "unit": "ratio",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "status": "pass"
+    },
+    "script.sectionCount": {
+      "name": "script.sectionCount",
+      "value": 8,
+      "unit": "sections",
+      "hardGate": {
+        "floor": 6,
+        "ceiling": 10
+      },
+      "target": 8,
+      "variationBand": {
+        "floor": 7,
+        "ceiling": 9
+      },
+      "status": "pass"
+    },
+    "script.sectionMedianWords": {
+      "name": "script.sectionMedianWords",
+      "value": 333.5,
+      "unit": "words",
+      "hardGate": {
+        "floor": 80,
+        "ceiling": 1200
+      },
+      "target": {
+        "range": [
+          180,
+          420
+        ]
+      },
+      "variationBand": {
+        "floor": 120,
+        "ceiling": 650
+      },
+      "status": "pass"
+    },
+    "script.sentenceLengthMedianWords": {
+      "name": "script.sentenceLengthMedianWords",
+      "value": 11,
+      "unit": "words",
+      "hardGate": {
+        "floor": 5,
+        "ceiling": 22
+      },
+      "target": {
+        "range": [
+          9,
+          16
+        ]
+      },
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 17
+      },
+      "status": "pass"
+    },
+    "script.sentenceLengthMaxWords": {
+      "name": "script.sentenceLengthMaxWords",
+      "value": 25,
+      "unit": "words",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 30
+      },
+      "target": 18,
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 26
+      },
+      "status": "soft-warn"
+    },
+    "script.spokenWpm": {
+      "name": "script.spokenWpm",
+      "value": null,
+      "status": "deferred"
+    },
+    "script.numbersAsNumerals": {
+      "name": "script.numbersAsNumerals",
+      "value": 0,
+      "unit": "numeral tokens",
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0
+      },
+      "target": 0,
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0
+      },
+      "status": "pass"
+    },
+    "script.verifiedClaimCoverage": {
+      "name": "script.verifiedClaimCoverage",
+      "value": 1,
+      "unit": "ratio",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "status": "pass"
+    },
+    "script.endingTeasePresent": {
+      "name": "script.endingTeasePresent",
+      "value": 1,
+      "unit": "boolean",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "status": "pass"
+    },
+    "packaging.titleLengthChars": {
+      "name": "packaging.titleLengthChars",
+      "value": 64,
+      "unit": "characters",
+      "hardGate": {
+        "floor": 35,
+        "ceiling": 100
+      },
+      "target": {
+        "range": [
+          50,
+          85
+        ]
+      },
+      "variationBand": {
+        "floor": 50,
+        "ceiling": 90
+      },
+      "status": "pass"
+    },
+    "packaging.titleFormulaConformance": {
+      "name": "packaging.titleFormulaConformance",
+      "value": 1,
+      "unit": "boolean",
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "target": 1,
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "status": "pass"
+    },
+    "packaging.thumbnailConceptCoverage": {
+      "name": "packaging.thumbnailConceptCoverage",
+      "value": null,
+      "status": "deferred"
+    },
+    "packaging.chaptersCoverage": {
+      "name": "packaging.chaptersCoverage",
+      "value": null,
+      "status": "deferred"
+    }
+  },
+  "warnings": [
+    "script.hook.firstStakeWords: soft-warn",
+    "script.hook.numberCount: soft-warn",
+    "script.hook.titlePromiseOverlap: soft-warn",
+    "script.firstMechanismPayoffSec: soft-warn",
+    "script.rehookMaxGapSec: soft-warn",
+    "script.sentenceLengthMaxWords: soft-warn",
+    "script.spokenWpm: deferred",
+    "packaging.thumbnailConceptCoverage: deferred",
+    "packaging.chaptersCoverage: deferred",
+    "script.hook.firstStakeWords: soft-warn",
+    "script.hook.numberCount: soft-warn",
+    "script.hook.titlePromiseOverlap: soft-warn",
+    "script.firstMechanismPayoffSec: soft-warn",
+    "script.rehookMaxGapSec: soft-warn",
+    "script.sentenceLengthMaxWords: soft-warn",
+    "script.spokenWpm: deferred",
+    "packaging.thumbnailConceptCoverage: deferred",
+    "packaging.chaptersCoverage: deferred"
+  ],
+  "findings": [],
+  "similarity": []
+}

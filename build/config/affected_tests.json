@@ -3304,7 +3304,5 @@
       "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
     }
   ],
-  "excludedTests": [
-    {"test": "build/tools/test_w358_p00_p03_real.mjs", "reason": "Fixture source .tmp/audit/titanic-works (retained W358 channel snapshot: 8 chapters, 50 beats, 2961 words) was swept from .tmp; the test cannot run without it. Not an engine fault. Follow-up W612 rebuilds it as a committed fixture; remove this exclusion then (2026-10-16 ship 137)."}
-  ]
+  "excludedTests": []
 }

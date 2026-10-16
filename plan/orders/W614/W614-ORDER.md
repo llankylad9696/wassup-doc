@@ -21,3 +21,5 @@ Ownership: build/tools/lib/gemini_media_escalation.mjs, build/tools/lib/llm_clie
 build/tools/lib/p_actual_media_review.mjs (watch-through call bounds only), build/tools/live_model_route_contract_check.mjs, their
 tests, build/config/llm_routing.json (escalation group timeout field only). Never print key values. No ship, no channel run.
 Acceptance: node --check; changed tests alone; test_rule_registry; test_architecture_regressions; the live contract check output.
+
+DIRECTOR SCOPE ADDITION (2026-10-16 07:05, answering the lane request): you may edit build/tools/lib/p_pipeline_policy.mjs ONLY to admit the new escalation/media timeout field in its frozen comparison (and its test). Do NOT regenerate qualifications - the director re-qualifies P12/P09 from the main checkout (it has the 19-key pool) after integration; leave them stale and say so. RESUME: your worktree holds the draft; finish and run every Acceptance line except the live contract check.

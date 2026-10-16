@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "s06-script-authoring-identity",
+  "episode": "EP001",
+  "inputs": {
+    "build/intelligence/channel_profile.json": "054229ec85e89aeaf993ac14cd798ac331708f509497addf737f5e7af00730e5",
+    "research/EP001/evidence_queries.json": "41bb3671de6da8ea3ae9138e1ab563bd15ce9b1325f0387297358cad1c8e2bc8",
+    "research/EP001/evidence_research.json": "047117cb20b6ad848a391c3767e5a42bbaf4b2986fc916f1a5d3e877320e8d7c",
+    "research/channels/engineering-megaprojects/channel_standards.json": "f0a678fa14906eaf9baed222614716f6545968a099d0906dc5fa948139ae03a3",
+    "research/episodes/EP001/claims.json": "82c3560c20ae23ebc269cbcb1b720eba275587811df31bd063b2f6423635236f",
+    "research/episodes/EP001/sources.json": "1b1aeb96d96c55fa3a529f285862e0ac4be0ccb8d8d0c6e122df3e8c480e8870",
+    "scripts/EP001/script.md": "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0",
+    "scripts/EP001/structure.json": "34d1e733e760f98276cdfc480643f3ec01d12f422b22f7d083af4e3381c63195",
+    "videos/EP001/build/transcript/audio.json": "71b28bb7574ac3eb56998c4a128fe52327d6aa668c61fad21ffbec76ce9c9853"
+  },
+  "outputs": {
+    "scripts/EP001/narration.txt": "f3fa66f0f394213997cc80ad70a441f12816d9d315287a83deee485da5e412ee",
+    "scripts/EP001/beats.json": "a68728eef192efa6b66ce9cfa30759a920e7d8f8021356e9619aa76316967943",
+    "scripts/EP001/sources.json": "2ad9cfc6bd33497794e0fd75954e183a40094c1b605599ce8e8abb5cf39fec04",
+    "scripts/EP001/pronunciations.json": "dbc21cc2932de93580b4f8304582b7ed2f38923ed2eccfe401b51bf6222a8109",
+    "metadata/EP001/youtube.md": "5b2b1ee9548752e2421e61e5b6d50ab780ff4e85521eea74a04225b63f3a0391"
+  },
+  "boundAt": "2026-09-27T04:51:55.866Z"
+}

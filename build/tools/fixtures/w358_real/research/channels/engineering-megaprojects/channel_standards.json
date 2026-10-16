@@ -1,0 +1,2284 @@
+{
+  "schemaVersion": 1,
+  "kind": "channel-quality-standards",
+  "version": 1,
+  "status": "active",
+  "generatedAt": "2026-09-25T08:38:32.549Z",
+  "channel": {
+    "channelId": "titanic-works",
+    "slug": "engineering-megaprojects",
+    "name": "Titanic Works — Engineering & Megaprojects",
+    "domainStrategy": null
+  },
+  "audience": {
+    "profile": {
+      "age_range": null,
+      "knowledge_level": null,
+      "region": null,
+      "language": null,
+      "reading_speed": null,
+      "visual_sensitivity": null
+    },
+    "status": "channel-profile-required",
+    "provenance": [
+      {
+        "path": "build/intelligence/channel_profile.json",
+        "sha256": "2ad226c2d9b40e451330cb727ff115c3edf7cd94052afaf13196c54135c7a261",
+        "claim": "channel identity and audience profile"
+      },
+      {
+        "path": "production/AUDIENCE_STYLE.md",
+        "sha256": "9edf45478b160844581e89ec2fac360b69aa326e0bf7f47d3aafaf19a4522e7d",
+        "claim": "unset audience template is not evidence"
+      }
+    ]
+  },
+  "sampleCounts": {
+    "winningTranscripts": 11,
+    "totalTranscripts": 12,
+    "lowPerformersExcluded": 12,
+    "visualVideos": 9
+  },
+  "sourceEvidence": [
+    {
+      "path": "research/channels/engineering-megaprojects/summary.json",
+      "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "research/channels/engineering-megaprojects/edit_dna.json",
+      "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+      "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "research/channels/engineering-megaprojects/packaging.md",
+      "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+      "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "research/channels/engineering-megaprojects/video1_brief.md",
+      "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "build/intelligence/channel_profile.json",
+      "sha256": "2ad226c2d9b40e451330cb727ff115c3edf7cd94052afaf13196c54135c7a261",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "production/AUDIENCE_STYLE.md",
+      "sha256": "9edf45478b160844581e89ec2fac360b69aa326e0bf7f47d3aafaf19a4522e7d",
+      "claim": "hash-bound channel standards input"
+    },
+    {
+      "path": "plan/orders/W37/W37-ADAPT.report.md",
+      "sha256": "a4116c5f2c0a4b88baedd768c8c6f62d186786631eaa14a8873e5fc6101730b0",
+      "claim": "W37 adaptive contract and bounded channel override"
+    },
+    {
+      "path": "plan/orders/W48/W48-SPOKEN.report.md",
+      "sha256": "9fd599746da06e7e1c9b708de3627cc667d674db751472595bb0d3d07ef99abc",
+      "claim": "W48 spoken-number gate"
+    }
+  ],
+  "metrics": {
+    "script.hook.firstStakeWords": {
+      "unit": "words",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 18,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 30
+      },
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 24
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Editorial target; first-stake word timing was not separately coded."
+    },
+    "script.hook.numberCount": {
+      "unit": "number mentions",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.hook.anatomyPass": {
+      "unit": "boolean",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.hook.titlePromiseOverlap": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0.35,
+      "hardGate": {
+        "floor": 0.15,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 0.2,
+        "ceiling": 0.8
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+          "claim": "Channel title formulas and package rules"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.firstMechanismPayoffSec": {
+      "unit": "seconds",
+      "competitorDistribution": {
+        "p25": 142,
+        "median": 199,
+        "p75": 227.5,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": 120,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 180
+      },
+      "variationBand": {
+        "floor": 60,
+        "ceiling": 150
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Target beats the winning-sample median; two competitor payoffs were estimated."
+    },
+    "script.rehookMaxGapSec": {
+      "unit": "seconds",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 60,
+      "hardGate": {
+        "floor": 35,
+        "ceiling": 90
+      },
+      "variationBand": {
+        "floor": 45,
+        "ceiling": 75
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": "45–75 seconds is the episode brief recommendation, not a measured competitor distribution."
+    },
+    "script.openLoopCount": {
+      "unit": "loops",
+      "competitorDistribution": {
+        "p25": 4,
+        "median": 4,
+        "p75": 4,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": 4,
+      "hardGate": {
+        "floor": 2,
+        "ceiling": 6
+      },
+      "variationBand": {
+        "floor": 3,
+        "ceiling": 5
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.openLoopClosureRate": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+          "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+          "claim": "W50 phrase-matched viewer rules, not verified claims"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.sectionCount": {
+      "unit": "sections",
+      "competitorDistribution": {
+        "p25": 8,
+        "median": 8,
+        "p75": 8,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": 8,
+      "hardGate": {
+        "floor": 6,
+        "ceiling": 10
+      },
+      "variationBand": {
+        "floor": 7,
+        "ceiling": 9
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.sectionMedianWords": {
+      "unit": "words",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          180,
+          420
+        ]
+      },
+      "hardGate": {
+        "floor": 80,
+        "ceiling": 1200
+      },
+      "variationBand": {
+        "floor": 120,
+        "ceiling": 650
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        }
+      ],
+      "hardness": "soft",
+      "note": "Competitor section boundaries are approximate."
+    },
+    "script.sentenceLengthMedianWords": {
+      "unit": "words",
+      "competitorDistribution": {
+        "p25": 9.25,
+        "median": 12,
+        "p75": 14,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          9,
+          16
+        ]
+      },
+      "hardGate": {
+        "floor": 5,
+        "ceiling": 22
+      },
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 17
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.sentenceLengthMaxWords": {
+      "unit": "words",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 18,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 30
+      },
+      "variationBand": {
+        "floor": 8,
+        "ceiling": 26
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "soft",
+      "note": "Director 2026-09-25: not measured from competitors (brief target only) and inflated by the numbers-as-words hard rule (spelled-out figures add 4-8 words); soft, ceiling 30. The measured median sentence gate stays hard."
+    },
+    "script.spokenWpm": {
+      "unit": "words/minute",
+      "competitorDistribution": {
+        "p25": 128.8,
+        "median": 139.7,
+        "p75": 158.65,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          135,
+          150
+        ]
+      },
+      "hardGate": {
+        "floor": 132,
+        "ceiling": 158
+      },
+      "variationBand": {
+        "floor": 135,
+        "ceiling": 150
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Episode pace is measured from voice full-read timing; competitor WPM includes non-speech runtime."
+    },
+    "script.numbersAsNumerals": {
+      "unit": "numeral tokens",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0
+      },
+      "provenance": [
+        {
+          "path": "plan/orders/W48/W48-SPOKEN.report.md",
+          "sha256": "9fd599746da06e7e1c9b708de3627cc667d674db751472595bb0d3d07ef99abc",
+          "claim": "W48 spoken-number gate"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.verifiedClaimCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+          "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+          "claim": "W50 phrase-matched viewer rules, not verified claims"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "script.endingTeasePresent": {
+      "unit": "boolean",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+          "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+          "claim": "W50 phrase-matched viewer rules, not verified claims"
+        }
+      ],
+      "hardness": "soft",
+      "note": ""
+    },
+    "visual.firstPlaceLocatorSec": {
+      "unit": "seconds",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 30,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 30
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 30
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        }
+      ],
+      "hardness": "hard",
+      "note": "W49 observed locators in one of nine sampled hooks; require one when a place is named."
+    },
+    "visual.numericCalloutSourceContext": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.chartEvidenceChangeMaxGapSec": {
+      "unit": "seconds",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 6,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 6
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 6
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.factualEventSourceCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+          "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+          "claim": "W50 phrase-matched viewer rules, not verified claims"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.reconstructionLabelCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.routeSupportCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/video1_brief.md",
+          "sha256": "4b10959c36d6813471759aa9f4a2f39b57fd5bfe0ae8e1401e95f7ddd405e035",
+          "claim": "Channel episode brief and editorial targets"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.trackedAnnotationCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.stockShare": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0.25,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "variationBand": {
+        "floor": 0.1,
+        "ceiling": 0.3
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+          "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+          "claim": "W50 phrase-matched viewer rules, not verified claims"
+        }
+      ],
+      "hardness": "soft",
+      "note": "Fewer generic stock shots follows sampled generic establishing imagery; each shot still needs claim-specific fit."
+    },
+    "visual.textCardsPerMinute": {
+      "unit": "cards/minute",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 6,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 24
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 12
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "soft",
+      "note": "Text cards were not classified; W49 says edge density is not OCR."
+    },
+    "visual.transitionsPerMinute": {
+      "unit": "transitions/minute",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0.5,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.75
+      },
+      "provenance": [
+        {
+          "path": "plan/orders/W37/W37-ADAPT.report.md",
+          "sha256": "a4116c5f2c0a4b88baedd768c8c6f62d186786631eaa14a8873e5fc6101730b0",
+          "claim": "W37 adaptive contract and bounded channel override"
+        }
+      ],
+      "hardness": "soft",
+      "note": "W49 transition types were unclassified; W37 channel cap is used."
+    },
+    "visual.musicChangesPerMinute": {
+      "unit": "changes/minute",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0.5,
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.75
+      },
+      "provenance": [
+        {
+          "path": "plan/orders/W37/W37-ADAPT.report.md",
+          "sha256": "a4116c5f2c0a4b88baedd768c8c6f62d186786631eaa14a8873e5fc6101730b0",
+          "claim": "W37 adaptive contract and bounded channel override"
+        }
+      ],
+      "hardness": "soft",
+      "note": "W49 could not isolate music from mixed audio."
+    },
+    "visual.sfxPerMinute": {
+      "unit": "cues/minute",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 0.8,
+      "hardGate": {
+        "floor": 0.4,
+        "ceiling": 1.2
+      },
+      "variationBand": {
+        "floor": 0.4,
+        "ceiling": 1.2
+      },
+      "provenance": [
+        {
+          "path": "plan/orders/W37/W37-ADAPT.report.md",
+          "sha256": "a4116c5f2c0a4b88baedd768c8c6f62d186786631eaa14a8873e5fc6101730b0",
+          "claim": "W37 adaptive contract and bounded channel override"
+        }
+      ],
+      "hardness": "soft",
+      "note": "W37 engineering adaptive preset; competitor SFX were not classified."
+    },
+    "packaging.titleLengthChars": {
+      "unit": "characters",
+      "competitorDistribution": {
+        "p25": 59,
+        "median": 67,
+        "p75": 80,
+        "n": 11,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          50,
+          85
+        ]
+      },
+      "hardGate": {
+        "floor": 35,
+        "ceiling": 100
+      },
+      "variationBand": {
+        "floor": 50,
+        "ceiling": 90
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+          "claim": "Channel title formulas and package rules"
+        }
+      ],
+      "hardness": "soft",
+      "note": ""
+    },
+    "packaging.titleFormulaConformance": {
+      "unit": "boolean",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+          "claim": "Channel title formulas and package rules"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "packaging.thumbnailConceptCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+          "claim": "Channel title formulas and package rules"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "packaging.chaptersCoverage": {
+      "unit": "ratio",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": 1,
+      "hardGate": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "variationBand": {
+        "floor": 1,
+        "ceiling": 1
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d",
+          "claim": "Channel title formulas and package rules"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/summary.json",
+          "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+          "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+        }
+      ],
+      "hardness": "hard",
+      "note": ""
+    },
+    "visual.cutsPerMinute.hook_0_30s": {
+      "unit": "cuts/minute",
+      "competitorDistribution": {
+        "p25": 12,
+        "median": 18,
+        "p75": 20,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": 18,
+      "hardGate": {
+        "floor": 10,
+        "ceiling": 22
+      },
+      "variationBand": {
+        "floor": 12,
+        "ceiling": 20
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "W49 sample-window detector may count motion or encoding changes."
+    },
+    "visual.shotLengthSec.hook_0_30s": {
+      "unit": "detected-gap-seconds",
+      "competitorDistribution": {
+        "p25": 1.53,
+        "median": 3,
+        "p75": 5.03,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          1.53,
+          5.03
+        ]
+      },
+      "hardGate": {
+        "floor": 0.53,
+        "ceiling": 7.03
+      },
+      "variationBand": {
+        "floor": 1.53,
+        "ceiling": 5.03
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Detector gaps are not hand-labelled shot lengths."
+    },
+    "visual.cutsPerMinute.build_30_120s": {
+      "unit": "cuts/minute",
+      "competitorDistribution": {
+        "p25": 6.7,
+        "median": 14.7,
+        "p75": 15.3,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": 14.7,
+      "hardGate": {
+        "floor": 4.7,
+        "ceiling": 17.3
+      },
+      "variationBand": {
+        "floor": 6.7,
+        "ceiling": 15.3
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "W49 sample-window detector may count motion or encoding changes."
+    },
+    "visual.shotLengthSec.build_30_120s": {
+      "unit": "detected-gap-seconds",
+      "competitorDistribution": {
+        "p25": 3.63,
+        "median": 3.8,
+        "p75": 6.27,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          3.63,
+          6.27
+        ]
+      },
+      "hardGate": {
+        "floor": 2.63,
+        "ceiling": 8.27
+      },
+      "variationBand": {
+        "floor": 3.63,
+        "ceiling": 6.27
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Detector gaps are not hand-labelled shot lengths."
+    },
+    "visual.cutsPerMinute.body": {
+      "unit": "cuts/minute",
+      "competitorDistribution": {
+        "p25": 7.5,
+        "median": 13,
+        "p75": 14,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": 13,
+      "hardGate": {
+        "floor": 5.5,
+        "ceiling": 16
+      },
+      "variationBand": {
+        "floor": 7.5,
+        "ceiling": 14
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "W49 sample-window detector may count motion or encoding changes."
+    },
+    "visual.shotLengthSec.body": {
+      "unit": "detected-gap-seconds",
+      "competitorDistribution": {
+        "p25": 3.57,
+        "median": 4.53,
+        "p75": 6.2,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          3.57,
+          6.2
+        ]
+      },
+      "hardGate": {
+        "floor": 2.57,
+        "ceiling": 8.2
+      },
+      "variationBand": {
+        "floor": 3.57,
+        "ceiling": 6.2
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Detector gaps are not hand-labelled shot lengths."
+    },
+    "visual.cutsPerMinute.final_60s": {
+      "unit": "cuts/minute",
+      "competitorDistribution": {
+        "p25": 9,
+        "median": 11.1,
+        "p75": 15,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": 11.1,
+      "hardGate": {
+        "floor": 7,
+        "ceiling": 17
+      },
+      "variationBand": {
+        "floor": 9,
+        "ceiling": 15
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "W49 sample-window detector may count motion or encoding changes."
+    },
+    "visual.shotLengthSec.final_60s": {
+      "unit": "detected-gap-seconds",
+      "competitorDistribution": {
+        "p25": 3.5,
+        "median": 5.2,
+        "p75": 8,
+        "n": 9,
+        "status": "measured"
+      },
+      "target": {
+        "range": [
+          3.5,
+          8
+        ]
+      },
+      "hardGate": {
+        "floor": 2.5,
+        "ceiling": 10
+      },
+      "variationBand": {
+        "floor": 3.5,
+        "ceiling": 8
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Detector gaps are not hand-labelled shot lengths."
+    },
+    "visual.sourceClassShare.archival": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.55
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.55
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.55
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.sourceClassShare.stock": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.25
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.25
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.25
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.sourceClassShare.generated": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.08
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.08
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.08
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.sourceClassShare.sot": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.15
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.15
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.15
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.sourceClassShare.designed": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.35
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.sourceClassShare.evidence": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.75
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.75
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.75
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Channel source-class ceiling; W49 did not classify frame source classes."
+    },
+    "visual.familyShare.map": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.4
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.chart": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.4
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.tracked-annotation": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.35
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.3d": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.35
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.diagram": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.4
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.4
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.stock-video": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.35
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.35
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.archival-still": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.5
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.5
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.5
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    },
+    "visual.familyShare.text-card": {
+      "unit": "share",
+      "competitorDistribution": {
+        "p25": null,
+        "median": null,
+        "p75": null,
+        "n": 0,
+        "status": "not_measured"
+      },
+      "target": {
+        "range": [
+          0,
+          0.2
+        ]
+      },
+      "hardGate": {
+        "floor": 0,
+        "ceiling": 0.2
+      },
+      "variationBand": {
+        "floor": 0,
+        "ceiling": 0.2
+      },
+      "provenance": [
+        {
+          "path": "research/channels/engineering-megaprojects/edit_dna.json",
+          "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+          "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e",
+          "claim": "W49 window-sampled measurements with detector caveats"
+        }
+      ],
+      "hardness": "hard",
+      "note": "Treatment-family cap protects visual variety; competitor family census was not measured."
+    }
+  },
+  "beatThem": [
+    {
+      "weakness": "City Files (5jDETzXYhpk) reuses the same Burj skyline under 829.8 m, $1.5B and 26,000 overlays in sampled hook/body frames; source/date and definitions are not visible.",
+      "engineAnswer": [
+        "chart",
+        "evidence-card",
+        "tracked-annotation"
+      ],
+      "qualityBar": "100% of numeric callouts show source, date, unit and definition while the claim is on screen; if the evidence state does not change, change the supporting visual within 6 seconds."
+    },
+    {
+      "weakness": "Eight of nine sampled hooks show no geographic locator; several open with generic dam, desert or city imagery.",
+      "engineAnswer": [
+        "map-locator",
+        "map-route",
+        "tracked-annotation"
+      ],
+      "qualityBar": "Show a source-grounded locator for the first named place within 30 seconds; 100% of route/distance claims bind endpoints, direction and labels to the displayed map."
+    },
+    {
+      "weakness": "Make Tech Future (h3OG5VgcxY0) holds a static ?Arizona cattle numbers surged? chart for about 12?14 seconds in the sampled early body without visible source/date context.",
+      "engineAnswer": [
+        "chart",
+        "evidence-card",
+        "diagram"
+      ],
+      "qualityBar": "Every chart carries source/date/units; each hold of 6 seconds or longer reveals a new sourced value, causal step or annotation."
+    },
+    {
+      "weakness": "Mega Engineering (ZgLG6Sx8-kw) and CONSTRUCT X (CoX8r-98kfU) use repeated render-like dam imagery in sampled windows without an on-screen reconstruction label; this is not a claim about how it was made.",
+      "engineAnswer": [
+        "object-3d",
+        "diagram",
+        "evidence-card"
+      ],
+      "qualityBar": "Zero unlabelled reconstructions used as event proof; 100% of factual event shots are source-bound and every explanatory reconstruction is labelled ?Illustrative reconstruction.?"
+    }
+  ],
+  "packaging": {
+    "titleFormulas": [
+      "How [country] built [$X / scale] [structure] across an impossible place",
+      "How [country] built it — then a sharply timed failure",
+      "A surprising intervention — then an unexpected result",
+      "The landmark can neither be repaired nor removed",
+      "A failure with a death toll and a cover-up",
+      "The familiar threat is the wrong threat",
+      "A hidden defense and a threatened landmark",
+      "CONSTRUCT X",
+      "Make Tech Future",
+      "City Files / Dubai Unfiltered",
+      "Mega Engineering",
+      "Dennis Farley",
+      "Kiln Studio"
+    ],
+    "thumbnailRules": [
+      "| Channel / format | Described convention | Packaging implication |",
+      "|---|---|---|",
+      "| **CONSTRUCT X** | Saturated, hyper-real AI structure at impossible scale; blue sky; tiny workers; usually no text, occasionally one red arrow. The Venice low-performer thumbnail is described as gray/flat with no focal subject. | The silhouette/engineering object must read at phone size. One high-contrast focal point can carry the title’s scale claim. |",
+      "| **Make Tech Future** | Real or realistic site image, red arrow, small country flag, and a lower banner with a red number box plus a short claim; occasional before/after triptych. | Show the unusual intervention in context; keep banner copy to a number and a result. |",
+      "| **City Files / Dubai Unfiltered** | Burj image, wrecking-ball imagery, pensive ruler cut-out, dark storm sky and warm highlights; two-part black/red “CAN’T REPAIR / CAN’T REMOVE” text. | Visual contradiction should mirror the title and focus on the landmark rather than generic city B-roll. |",
+      "| **Mega Engineering** | Photoreal dam/gorge with water breaking over a spillway; no text. | Choose a single dramatic structure state and let title supply the timeline reversal. |",
+      "| **Dennis Farley** | AI storm/flood render, heavy stacked white/red warning text; flag icon on the Three Gorges thumbnail. | Disaster titles use an explicit danger cue, but the visual should not fabricate a real historic scene without labeling it as a reconstruction. |",
+      "| **Kiln Studio** | Giant pipe and water spilling into a desert trench, white “40,000 YEAR OLD WATER” text. | Hidden infrastructure needs a cutaway or a readable underground cue; date/age claim must be sourced. |"
+    ],
+    "chapterRules": []
+  },
+  "antiTemplate": {
+    "windowEpisodes": 5,
+    "maxNgramJaccard": 0.42,
+    "maxStructureSimilarity": 0.88,
+    "shingleWords": 5,
+    "provenance": [
+      {
+        "path": "research/channels/engineering-megaprojects/summary.json",
+        "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+        "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+      },
+      {
+        "path": "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+        "sha256": "ad7e80215ac7d545283bc22bd04f998e51e6e8ef2dd27a6e3df067d1615b2e2f",
+        "claim": "W50 phrase-matched viewer rules, not verified claims"
+      }
+    ]
+  },
+  "variation": {
+    "windowEpisodes": 4,
+    "minimumDistinct": 2,
+    "features": [
+      "hookDevice",
+      "sectionOrderVariant",
+      "visualOpener"
+    ],
+    "provenance": [
+      {
+        "path": "research/channels/engineering-megaprojects/summary.json",
+        "sha256": "75780afc39780c0fdeb54dcd36abcaaad98c6f54cfae71ec5eced3281bc9cf6a",
+        "claim": "W42 competitor transcript and structure measures; marked low performer excluded"
+      },
+      {
+        "path": "research/channels/engineering-megaprojects/edit_dna.json",
+        "sha256": "08e29a0bf3959ceac32a8e531616f305580fe12e05ddf07ca2f2d223f4515af9",
+        "claim": "W49 edit DNA and measured weakness-to-craft quality bars"
+      }
+    ]
+  },
+  "drift": {
+    "windowEpisodes": 5,
+    "metrics": [
+      "script.spokenWpm",
+      "script.firstMechanismPayoffSec",
+      "visual.cutsPerMinute.body",
+      "visual.stockShare"
+    ]
+  },
+  "variationRequirements": {
+    "hookDevice": {
+      "distinctWithinWindow": 2,
+      "windowEpisodes": 4
+    },
+    "sectionOrderVariant": {
+      "distinctWithinWindow": 2,
+      "windowEpisodes": 4
+    },
+    "visualOpener": {
+      "distinctWithinWindow": 2,
+      "windowEpisodes": 4
+    }
+  },
+  "evolution": {
+    "minimumSamples": {
+      "retentionVideos": 5,
+      "retentionEvents": 20,
+      "commentVideos": 5,
+      "comments": 100
+    },
+    "preserveHistory": true
+  },
+  "adaptiveContract": {
+    "sections": {
+      "hook": {
+        "visual": {
+          "cutsPerMinute": [
+            10,
+            22
+          ],
+          "minShotSec": 1.25,
+          "maxShotSec": 7.03
+        },
+        "sourceClassMix": {
+          "archival": 0.55,
+          "stock": 0.25,
+          "generated": 0.08,
+          "sot": 0.15,
+          "designed": 0.35,
+          "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
+        }
+      },
+      "build": {
+        "visual": {
+          "cutsPerMinute": [
+            4.7,
+            17.3
+          ],
+          "minShotSec": 2.7225,
+          "maxShotSec": 8.27
+        },
+        "sourceClassMix": {
+          "archival": 0.55,
+          "stock": 0.25,
+          "generated": 0.08,
+          "sot": 0.15,
+          "designed": 0.35,
+          "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
+        }
+      },
+      "body": {
+        "visual": {
+          "cutsPerMinute": [
+            5.5,
+            16
+          ],
+          "minShotSec": 2.6774999999999998,
+          "maxShotSec": 8.2
+        },
+        "sourceClassMix": {
+          "archival": 0.55,
+          "stock": 0.25,
+          "generated": 0.08,
+          "sot": 0.15,
+          "designed": 0.35,
+          "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
+        }
+      },
+      "finale": {
+        "visual": {
+          "cutsPerMinute": [
+            7,
+            17
+          ],
+          "minShotSec": 2.625,
+          "maxShotSec": 10
+        },
+        "sourceClassMix": {
+          "archival": 0.55,
+          "stock": 0.25,
+          "generated": 0.08,
+          "sot": 0.15,
+          "designed": 0.35,
+          "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
+        }
+      }
+    }
+  },
+  "warnings": [
+    "W42 WPM includes pauses and non-speech runtime; two mechanism times are estimated.",
+    "W49 data is window-sampled; shot gaps are not true shot lengths; text and sound classifications remain unmeasured.",
+    "W50 comment categories are phrase matches, not verified audience judgments."
+  ]
+}

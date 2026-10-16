@@ -1,0 +1,141 @@
+{
+    "schemaVersion":  1,
+    "snapshotDate":  "2026-10-16",
+    "sourceCheckout":  "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works",
+    "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+    "files":  [
+                  {
+                      "path":  "build/intake/current_input_binding.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "b828a54bd389a633379b627fe7f751ccecb35b58",
+                      "sha256":  "fb6f97b75f363f49c5769ab99f6b14ffa208c7f69a49346a7f0297ce2caf5570",
+                      "bytes":  862
+                  },
+                  {
+                      "path":  "build/intake/EP001.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "b828a54bd389a633379b627fe7f751ccecb35b58",
+                      "sha256":  "560d6c9d25eaea3c5a782dd57569e7f13fd3a755cf60eaa36ee4fa547737cbbb",
+                      "bytes":  1560
+                  },
+                  {
+                      "path":  "build/channel_project.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "cfb6d1f775aa029673f1d4b2fae9f54c8b91e30e",
+                      "sha256":  "b0bf1ee23feb608e228410f0b7cadcf97f929b1b02ec4904720e2f6e986d75e3",
+                      "bytes":  362
+                  },
+                  {
+                      "path":  "build/config/channel_profiles.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "14092c3f3ccbafe9bc031e26239d29b8ead12eaf",
+                      "sha256":  "444f8d8b07667bac3066f4c124e8c2ed074a9d7250be4eb1146b7240da30be0a",
+                      "bytes":  11357
+                  },
+                  {
+                      "path":  "build/config/narration_profile.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "024e54d1456e2ce486f012b719f13782244d397b",
+                      "sha256":  "0db6f013c7f52d26c53b9d1fdeae144c68daef28fd4496ed0e5697d99e0dbeea",
+                      "bytes":  653
+                  },
+                  {
+                      "path":  "build/config/titanic_works_audio_policy.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "dfdfbab53f4592ccc5a3138989e6d322a2571e90",
+                      "sha256":  "4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8",
+                      "bytes":  1156
+                  },
+                  {
+                      "path":  "build/intelligence/channel_profile.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "15b5dedbdec62573d407c87f6565fe11e68ff9bd",
+                      "sha256":  "054229ec85e89aeaf993ac14cd798ac331708f509497addf737f5e7af00730e5",
+                      "bytes":  6674
+                  },
+                  {
+                      "path":  "research/channels/engineering-megaprojects/channel_standards.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "c437c1270f9c79ee8f8bd8422d73b2d887550e21",
+                      "sha256":  "f0a678fa14906eaf9baed222614716f6545968a099d0906dc5fa948139ae03a3",
+                      "bytes":  69284
+                  },
+                  {
+                      "path":  "production/reservations/EP001/reservation.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "b402cec95a0bfd934884ce5640a81cba53167b04efa672c24eedfc1abc9523c0",
+                      "bytes":  111
+                  },
+                  {
+                      "path":  "scripts/EP001/script.md",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "3ba7f7207ba12bd6257f4161153615e011eb3383",
+                      "sha256":  "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0",
+                      "bytes":  24685
+                  },
+                  {
+                      "path":  "scripts/EP001/narration.txt",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "3ba7f7207ba12bd6257f4161153615e011eb3383",
+                      "sha256":  "f3fa66f0f394213997cc80ad70a441f12816d9d315287a83deee485da5e412ee",
+                      "bytes":  18937
+                  },
+                  {
+                      "path":  "scripts/EP001/beats.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "024e54d1456e2ce486f012b719f13782244d397b",
+                      "sha256":  "a68728eef192efa6b66ce9cfa30759a920e7d8f8021356e9619aa76316967943",
+                      "bytes":  150090
+                  },
+                  {
+                      "path":  "scripts/EP001/sources.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "024e54d1456e2ce486f012b719f13782244d397b",
+                      "sha256":  "2ad9cfc6bd33497794e0fd75954e183a40094c1b605599ce8e8abb5cf39fec04",
+                      "bytes":  68792
+                  },
+                  {
+                      "path":  "scripts/EP001/pronunciations.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  "024e54d1456e2ce486f012b719f13782244d397b",
+                      "sha256":  "dbc21cc2932de93580b4f8304582b7ed2f38923ed2eccfe401b51bf6222a8109",
+                      "bytes":  1563
+                  },
+                  {
+                      "path":  "scripts/EP001/authoring_manifest.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "9b228625acad90e54cb7f1feaa1576b61a86e86045c7bac62e65ad0b498e6589",
+                      "bytes":  1706
+                  },
+                  {
+                      "path":  "scripts/EP001/standards_preflight.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "a178a882503d7590e784fee94387061db3387c485ab4f3a837d6bd631943deae",
+                      "bytes":  8699
+                  },
+                  {
+                      "path":  "scripts/EP001/structure.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "34d1e733e760f98276cdfc480643f3ec01d12f422b22f7d083af4e3381c63195",
+                      "bytes":  4505
+                  },
+                  {
+                      "path":  "production/jobs/titanic-works-v1/job.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "67e8e54b3b681447b56ea0490e9e23e41bda86addc23c82d27caba5121149bcd",
+                      "bytes":  118044
+                  },
+                  {
+                      "path":  "videos/EP001/build/transcript/audio.json",
+                      "sourceCommit":  "4885a70c5eb9a0eb9da3a47cae68c2175cea4af9",
+                      "lastPathCommit":  null,
+                      "sha256":  "71b28bb7574ac3eb56998c4a128fe52327d6aa668c61fad21ffbec76ce9c9853",
+                      "bytes":  353510
+                  }
+              ]
+}

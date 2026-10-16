@@ -28,9 +28,8 @@ import {validateProductionLunaPolicy,lunaPolicyHash} from "./lib/p_luna_routes.m
 import {makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-// The audit copy lives in the main checkout; this test also runs from lane/release worktrees under .worktrees/<id>.
-const audit = [path.resolve(here, ".tmp/audit/titanic-works"), path.resolve(here, "../..", ".tmp/audit/titanic-works")].find(dir => fs.existsSync(dir)) || path.resolve(here, ".tmp/audit/titanic-works");
-assert.ok(fs.existsSync(audit), "retained audit input root is available");
+const fixtureRoot = path.join(here, "build/tools/fixtures/w358_real");
+assert.ok(fs.existsSync(fixtureRoot), "committed retained rehearsal inputs are available");
 const temp = makeTestTempDir("w358a-p00-p03-real-");
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const copy = (sourceRoot, relative, destinationRoot = temp) => {
@@ -49,22 +48,22 @@ const put = (relative, value) => {
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 
 try {
-  const sourceBinding = JSON.parse(fs.readFileSync(path.join(audit,"build/intake/current_input_binding.json"),"utf8"));
+  const sourceBinding = JSON.parse(fs.readFileSync(path.join(fixtureRoot,"build/intake/current_input_binding.json"),"utf8"));
   const episode = sourceBinding.episode;
-  const jobEntries=fs.readdirSync(path.join(audit,"production/jobs"),{withFileTypes:true}).filter(row=>row.isDirectory());
+  const jobEntries=fs.readdirSync(path.join(fixtureRoot,"production/jobs"),{withFileTypes:true}).filter(row=>row.isDirectory());
   const sourceJobDir=jobEntries.map(row=>path.join("production/jobs",row.name)).find(relative=>{
-    try{return JSON.parse(fs.readFileSync(path.join(audit,relative,"job.json"),"utf8")).jobId===sourceBinding.jobId;}catch{return false;}
+    try{return JSON.parse(fs.readFileSync(path.join(fixtureRoot,relative,"job.json"),"utf8")).jobId===sourceBinding.jobId;}catch{return false;}
   });
-  assert.ok(sourceJobDir,"audit contains the retained job named by the intake binding");
+  assert.ok(sourceJobDir,"fixture contains the retained job named by the intake binding");
   const declared = [
     "build/intake/current_input_binding.json", `build/intake/${episode}.json`,
-    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json",
+    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json", "build/config/titanic_works_audio_policy.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json",
     `production/reservations/${episode}/reservation.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json","structure.json"].map(name=>`scripts/${episode}/${name}`),
-    `${sourceJobDir}/job.json`, `${sourceJobDir}/revisions/r1/narration.mp3`,
+    `${sourceJobDir}/job.json`,
     `videos/${episode}/build/transcript/audio.json`,
   ];
-  for (const relative of declared) copy(audit, relative);
-  const binding = read(temp, "build/intake/current_input_binding.json");
+  for (const relative of declared) copy(fixtureRoot, relative);
+  let binding = read(temp, "build/intake/current_input_binding.json");
   assert.equal(binding.episode, episode);
   assert.match(episode, /^EP\d{3}$/);
   assert.equal(isFixtureEpisode(episode), false, "real rehearsal identity is outside the synthetic fixture range");
@@ -91,7 +90,8 @@ try {
 
   const profileConfig = read(temp, "build/config/channel_profiles.json");
   const profileIds = Object.keys(profileConfig.profiles || {});
-  assert.equal(profileIds.length, 1, "audit profile has one explicitly approved migration candidate");
+  // Snapshot date: current retained Titanic Works EP001 inputs, captured 2026-10-16.
+  assert.deepEqual(profileIds, ["titanic-works"], "snapshot has one explicitly approved migration candidate");
   const profileId = profileConfig.profiles[profileIds[0]].profileId;
   assert.equal(profileId, profileIds[0]);
   const channel = read(temp, "build/channel_project.json");
@@ -120,21 +120,37 @@ try {
 
   const audioPath = "assets/TH_Converted.mp3";
   const revisionAudio = `${sourceJobDir}/revisions/r1/narration.mp3`;
+  // The real narration is over the fixture size limit. Stage a tiny deterministic MP3-header stub,
+  // then rebind only the temporary intake copies so P02 still proves exact byte-to-hash binding.
+  const stubAudio = Buffer.alloc(417);
+  stubAudio.set([0xff,0xfb,0x90,0x64]);
+  const stubAudioSha256 = digest(stubAudio);
+  binding.audio.sha256 = stubAudioSha256;
+  put("build/intake/current_input_binding.json", binding);
+  const stagedIntake = read(temp, `build/intake/${episode}.json`);
+  stagedIntake.inputs.audio.sha256 = stubAudioSha256;
+  stagedIntake.inputs.audio.bytes = stubAudio.length;
+  put(`build/intake/${episode}.json`, stagedIntake);
+  const stagedRevisionAudio = path.join(temp, revisionAudio);
+  fs.mkdirSync(path.dirname(stagedRevisionAudio), {recursive:true});
+  fs.writeFileSync(stagedRevisionAudio, stubAudio);
   fs.mkdirSync(path.dirname(path.join(temp, audioPath)), {recursive:true});
   fs.copyFileSync(path.join(temp, revisionAudio), path.join(temp, audioPath));
+  binding = read(temp, "build/intake/current_input_binding.json");
   assert.equal(digest(fs.readFileSync(path.join(temp, audioPath))), binding.audio.sha256, "transiently staged narration matches the retained intake hash");
+  assert.deepEqual(profile.audioPolicyRef, {path:"build/config/titanic_works_audio_policy.json",sha256:"4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8"}, "snapshot keeps its approved audio policy reference");
 
   const transcriptRelative = `videos/${episode}/build/transcript/audio.json`;
   const transcriptBytes = fs.readFileSync(path.join(temp,transcriptRelative));
   const transcript = JSON.parse(transcriptBytes.toString("utf8"));
-  assert.equal(transcript.segments.flatMap(segment=>segment.words||[]).length,2961);
+  assert.equal(transcript.segments.flatMap(segment=>segment.words||[]).length,2961); // Snapshot date 2026-10-16.
   assert.equal(transcript.audioDurationMs,read(temp,`build/intake/${episode}.json`).inputs.audio.durationMs);
   assert.equal(Object.hasOwn(transcript,"audioFile"),false);
   assert.equal(Object.hasOwn(transcript,"audioSha256"),false);
 
   const runInputHashes = {};
   const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
-  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/media_review_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/media_review_policy.json", "build/config/titanic_works_audio_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
   // W540: the freeze binds the gate manifest as P00's pinned gate content (release re-pins do not change run identity).
   fs.cpSync(path.join(here,"build/tools/lib/p_stage_gates"),path.join(temp,"build/tools/lib/p_stage_gates"),{recursive:true});
   for(let number=0;number<=13;number++){const stage=`P${String(number).padStart(2,"0")}`;runInputHashes[`build/tools/lib/p_stage_gates/${stage}.mjs`]=stageGateContentHash(temp,stage);}
@@ -142,6 +158,8 @@ try {
   runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
   const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
   const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true,relevanceRubric:{...P05_RELEVANCE_RUBRIC}};
+  policy.audioPolicyRef = profile.audioPolicyRef;
+  policy.audioPolicyHash = `sha256:${profile.audioPolicyRef.sha256}`;
   const lunaRouting=read(temp,"build/config/llm_routing.json"),lunaPolicyCheck=validateProductionLunaPolicy(lunaRouting);assert.equal(lunaPolicyCheck.ok,true);policy.productionLunaTransport={group:lunaPolicyCheck.group,taskSpecs:lunaPolicyCheck.taskSpecs,policyHash:lunaPolicyHash(lunaPolicyCheck)};
   const {loadDeliveryProfile} = await import("./lib/delivery_profiles.mjs");
   const delivery = loadDeliveryProfile(temp, channel.deliveryProfileId || null);
@@ -201,10 +219,10 @@ try {
   const alignment=JSON.parse(fs.readFileSync(path.join(temp,`videos/${episode}/build/transcript/narration_alignment.v1.json`),"utf8"));
   const bindingArtifact=p02Rows.find(row=>row.role==="alignment-binding").payload;
   const opportunities=p03Rows.find(row=>row.role==="opportunities").payload.items;
-  assert.equal(scriptPackage.chapters.length,8);
-  assert.equal(scriptPackage.beats.length,50);
+  assert.equal(scriptPackage.chapters.length,8); // Snapshot date 2026-10-16.
+  assert.equal(scriptPackage.beats.length,50); // Snapshot date 2026-10-16.
   assert.ok(scriptPackage.entities.length>0&&scriptPackage.beats.every(beat=>beat.entityIds.every(id=>scriptPackage.entities.some(row=>row.entityId===id))),"typed context rows are projected from retained S06 anchors");
-  assert.equal(alignment.words.length,2961);
+  assert.equal(alignment.words.length,2961); // Snapshot date 2026-10-16.
   assert.equal(bindingArtifact.chapterWordSpans.length,8);
   assert.equal(bindingArtifact.beatWordSpans.length,50);
   assert.equal(bindingArtifact.audioInput.audioSha256,binding.audio.sha256);
@@ -213,7 +231,7 @@ try {
   assert.ok(opportunities.some(row=>/:shot-\d{2,}$/.test(row.ruleId)),"long retained beats split into measured-pacing shots");
   assert.ok(opportunities.every(row=>row.status==="DERIVED"&&Array.isArray(row.dataRefs)));
   assert.equal(fs.existsSync(path.join(temp,"build/runtime/pipeline",episode,"receipts/P04.json")),false);
-  console.log("W358A real-data P00-P03 rehearsal PASS: approved profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.");
+  console.log("W358A real-data P00-P03 rehearsal PASS: titanic-works profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.");
 } finally {
   removeTempDirSafe(temp);
 }

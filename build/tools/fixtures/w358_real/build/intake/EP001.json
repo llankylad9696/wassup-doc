@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "channel": "Titanic Works",
+  "episode": "EP001",
+  "preparedAt": "2026-09-26T10:14:55.008Z",
+  "inputs": {
+    "audio": {
+      "originalPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\production\\jobs\\titanic-works-v1\\revisions\\r1\\narration.mp3",
+      "file": "assets/TH_Converted.mp3",
+      "bytes": 15306322,
+      "sha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+      "durationMs": 1242149
+    },
+    "script": {
+      "originalPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\production\\jobs\\titanic-works-v1\\revisions\\r1\\script.md",
+      "file": "scripts/EP001/script.md",
+      "narrationFile": "scripts/EP001/narration.txt",
+      "bytes": 24685,
+      "characters": 24680,
+      "sha256": "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0"
+    },
+    "structure": {
+      "file": "scripts/EP001/structure.json",
+      "sha256": "34d1e733e760f98276cdfc480643f3ec01d12f422b22f7d083af4e3381c63195",
+      "sourceSha256": "34d1e733e760f98276cdfc480643f3ec01d12f422b22f7d083af4e3381c63195"
+    }
+  },
+  "rights": {
+    "script": {
+      "basis": "operator-supplied-input"
+    },
+    "narration": {
+      "basis": "operator-supplied-input"
+    }
+  },
+  "supervisor": {
+    "jobId": "titanic-works-v1-hoover-dam",
+    "binding": "build/intake/current_input_binding.json"
+  },
+  "allowedModes": [
+    "claude-only",
+    "codex-only",
+    "claude+codex"
+  ],
+  "suggestedMode": "claude+codex",
+  "status": "staged-not-declared"
+}

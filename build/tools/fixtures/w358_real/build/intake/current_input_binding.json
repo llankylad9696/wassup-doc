@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "status": "bound",
+  "episode": "EP001",
+  "jobId": "titanic-works-v1-hoover-dam",
+  "audio": {
+    "path": "assets/TH_Converted.mp3",
+    "sha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+    "source": "revisions/r1/narration.mp3"
+  },
+  "script": {
+    "path": "scripts/EP001/script.md",
+    "sha256": "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0",
+    "source": "revisions/r1/script.md"
+  },
+  "structure": {
+    "path": "scripts/EP001/structure.json",
+    "sha256": "34d1e733e760f98276cdfc480643f3ec01d12f422b22f7d083af4e3381c63195",
+    "source": "revisions/r1/structure.json"
+  },
+  "reservation": "production/reservations/EP001/reservation.json",
+  "preparedAt": "2026-09-26T12:40:42.240Z",
+  "engineIdentity": "fa39590b92235845d8d3d949f3769c057326da2d0cc5ebeb977f999b26e8c4b3"
+}

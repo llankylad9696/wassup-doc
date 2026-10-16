@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "locked",
+  "voiceId": "elevenlabs_csPujZH2YrfFvthjB8ed",
+  "voiceName": "Titanic Works narrator (user-selected AI33 ElevenLabs voice)",
+  "language": "en-GB",
+  "source": "channel bootstrap",
+  "notes": "Titanic Works: user-selected AI33 v3 ElevenLabs voice (2026-09-24). Workflow: one full read with transcript (word timings), cut at sentence boundaries around media/SOT; re-read only edited paragraphs. Calibrated 139.9 wpm at speed 1.0.",
+  "speed": 1,
+  "selectedBy": "user",
+  "selectedAt": "2026-09-24",
+  "calibratedWpm": 139.9,
+  "chunkMaxChars": 100000,
+  "withTranscript": true,
+  "interChunkPauseMs": 0
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "slug": "titanic-works",
+  "name": "Titanic Works",
+  "profileId": "titanic-works",
+  "domainStrategy": "engineering-megaprojects",
+  "formatOverlay": null,
+  "engineRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+  "envFile": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.env",
+  "envPolicy": "read-through-no-copy"
+}

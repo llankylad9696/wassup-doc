@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "PAudioPolicyV1",
+  "policyId": "titanic-works-audio-v1",
+  "locale": "en",
+  "sourceClasses": [
+    "suno-ai33-ambience",
+    "owned-sfx-kit",
+    "hyperframes-sfx",
+    "openverse-cc0-cc-by",
+    "freesound-sfx"
+  ],
+  "allowedSilenceReasons": {
+    "music": [
+      {
+        "kind": "music",
+        "requirementId": "*",
+        "reason": "cold-open-impact"
+      },
+      {
+        "kind": "music",
+        "requirementId": "*",
+        "reason": "archival-sound-priority"
+      },
+      {
+        "kind": "music",
+        "requirementId": "*",
+        "reason": "emotional-pause"
+      }
+    ],
+    "sfx": [
+      {
+        "kind": "sfx",
+        "requirementId": "*",
+        "reason": "narration-density"
+      },
+      {
+        "kind": "sfx",
+        "requirementId": "*",
+        "reason": "archival-sound-priority"
+      }
+    ]
+  },
+  "bedDensityByChapter": {
+    "default": 1
+  },
+  "sfxDensityLimitPerMinute": 6,
+  "narrationGainDb": 0,
+  "bedGainDb": -22,
+  "sfxGainDb": -12,
+  "duckingDb": -10,
+  "maxIncrementalCostUsd": 0,
+  "userAuthorityHash": "391999559b71aa5792eb06ff019311ae48ec70e67ce5f136abd8362550ac5e97"
+}

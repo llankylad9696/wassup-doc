@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "locale": "en-GB",
+  "entries": [
+    {
+      "term": "Hoover Dam",
+      "pronunciation": "HOO-v?r dam",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Lake Mead",
+      "pronunciation": "Lake meed",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Colorado River",
+      "pronunciation": "kol-?-RAD-oh RIV-?r",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Boulder City",
+      "pronunciation": "BOHL-d?r SIT-ee",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Black Canyon",
+      "pronunciation": "black KAN-y?n",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Hualapai",
+      "pronunciation": "WAL-?-py",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Ragtown",
+      "pronunciation": "RAG-town",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Six Companies",
+      "pronunciation": "six KUM-p?n-eez",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Reclamation",
+      "pronunciation": "rek-l?-MAY-sh?n",
+      "locale": "en-GB"
+    },
+    {
+      "term": "NASA",
+      "pronunciation": "NASS-?",
+      "locale": "en-GB"
+    },
+    {
+      "term": "USGS",
+      "pronunciation": "you-ess-gee-ess",
+      "locale": "en-GB"
+    },
+    {
+      "term": "SNWA",
+      "pronunciation": "ess-en-double-you-ay",
+      "locale": "en-GB"
+    },
+    {
+      "term": "Minute 334",
+      "pronunciation": "Minute three hundred and thirty-four",
+      "locale": "en-GB"
+    },
+    {
+      "term": "acre-feet",
+      "pronunciation": "AY-k?r feet",
+      "locale": "en-GB"
+    }
+  ]
+}
