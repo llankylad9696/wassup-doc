@@ -4494,7 +4494,7 @@ Colorado River, Reclamation photos), public domain via the agency site policy, c
    contract.response paths (cloned from commons-agency) or the candidate fields, re-run until PASS, then set contract routeState
    QUALIFIED with ineligibleReasons [] and run build/tools/qualify_provider_protected_context.mjs like NARA if release adoption needs
    it (W618 report). Add rate-limit/query-profile rows only if a test demands them.
-2. Parallel keys: PARALLEL_API_KEY, PARALLEL_API_KEY2, PARALLEL_API_KEY3 (user added). Make keywordPages pool them like tavilyKeys
+2. DONE (commit after 2080a1a): Parallel keys PARALLEL_API_KEY, _2, _3 pooled like tavilyKeys; live-verified. (was: pool them like tavilyKeys
    (TAVILY_KEY, TAVILY_KEY2..4) and add a unit test. Parallel response = {results:[{url,title,publish_date,excerpts}]}.
 3. Register the new files in build/config/affected_tests.json (CRLF!) and add rule_registry row "web-discovery-rights-at-item"
    (enforcing test build/tools/test_web_discovery.mjs).
