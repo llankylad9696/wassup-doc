@@ -198,7 +198,7 @@ export async function searchWebDiscovery(query, {limit = 10, mediaType = "image"
     const top = output[0];
     const head = requestHead ? await requestHead(top.downloadUrl) : await httpRequest(top.downloadUrl, {method: "HEAD", headers: {accept: "image/*", "user-agent": USER_AGENT}}, 30000);
     const mimeType = head.headers.get("content-type"), bytes = Number(head.headers.get("content-length")) || null;
-    if (/^image//i.test(String(mimeType || ""))) { top.mimeType = top.mime = mimeType; top.sizeBytes = bytes; top.technicalEvidence = {...top.technicalEvidence, mimeType, bytes}; }
+    if (/^image\//i.test(String(mimeType || ""))) { top.mimeType = top.mime = mimeType; top.sizeBytes = bytes; top.technicalEvidence = {...top.technicalEvidence, mimeType, bytes}; }
   }
   return {candidates: output, totalAvailable: output.length, next: null, responseShape: "institutional web pages -> page image + page-stated rights", diagnostics};
 }

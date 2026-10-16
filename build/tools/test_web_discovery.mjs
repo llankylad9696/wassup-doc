@@ -89,3 +89,14 @@ test("parallel key pool: PARALLEL_API_KEY, PARALLEL_API_KEY2.. in order; an exha
   assert.deepEqual(seen, ["p1", "p2"]);
   assert.equal(result.candidates[0].providerMetadata.discoverySource, "parallel");
 });
+
+test("qualification probe measures the top image by HEAD; a non-image content type adds no technical evidence", async () => {
+  const requestJson = async url => String(url).includes("api.parallel.ai") ? {results: [{url: "https://www.usbr.gov/lc/hooverdam/x.html", title: "x", excerpts: []}]} : {query: {search: []}};
+  const html = page(bigImg("/images/H010.jpg", "Concrete pour, Hoover Dam"));
+  const head = type => async () => ({headers: new Headers({"content-type": type, "content-length": "123456"})});
+  const measured = await searchWebDiscovery("Hoover Dam", {limit: 1, env: {PARALLEL_API_KEY: "p1"}, requestJson, requestHtml: async () => html, qualificationProbe: true, requestHead: head("image/jpeg")});
+  assert.equal(measured.candidates[0].technicalEvidence.mimeType, "image/jpeg");
+  assert.equal(measured.candidates[0].technicalEvidence.bytes, 123456);
+  const notImage = await searchWebDiscovery("Hoover Dam", {limit: 1, env: {PARALLEL_API_KEY: "p1"}, requestJson, requestHtml: async () => html, qualificationProbe: true, requestHead: head("text/html")});
+  assert.notEqual(notImage.candidates[0].technicalEvidence?.mimeType, "text/html");
+});
