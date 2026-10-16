@@ -4409,3 +4409,13 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   (content-addressed ids: the re-run P03 re-uses the 10:00 requests and waits on them). P03 sat 30 min. Unmarked; 5 bridge-author
   agents (Opus) answering all 32; director watch auto-submits. Rule: never mark bridge requests stale by age - a re-run re-files
   the same id.
+
+## UPDATE 359 (2026-10-16 14:20 SAST) - W604 COLLECTED; P03 answering visual-plan waves; W624 armed
+- W604 9eaa06d COLLECTED: zero candidate-scope tests; allowlist 3; release-train test 1087->264 s; repeat preship selection reuses
+  all 358 (78.6 s / 73.3 s). Next ship measures it live.
+- P03 visual planner: 32 + 2 + 11 requests so far (waves); bridge-author agents (Opus) answer each wave; submit with
+  `node plan/tools/claude_bridge.mjs submit-answers` if the director loop is not running (it auto-submits while running).
+- W624 (= W623 part 2, fresh contained copy with the current P00-P03 chain) auto-dispatches when live P03 writes its receipt
+  (background trigger; .tmp/lane_retry.sh W624). Codex C exhausted until 16:07; B in use.
+- Batched ship #2 (W623 P06 fixes + W604 + LOC matcher + W624 findings) must land before live P06; adoption queues at the next stage
+  boundary if a stage is running.
