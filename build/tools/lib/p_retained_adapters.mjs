@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {isRouteProjectionKey,currentRouteProjectionHash} from "./p_route_identity.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
@@ -47,6 +48,7 @@ export const adaptP00Readiness=({context,retained}={})=>{
     // W540 freezes the gate manifest as P00's pinned gate content (attribution changes on every release re-pin), so compare
     // the same projection; raw manifest bytes made every fresh P00 fail ENGINE_GATE_STALE after an adoption (2026-10-14).
     if(key==="build/gate_manifest.json"){let current=null;try{current=stageGateContentHash(path.resolve(context.root),"P00");}catch{current=null;}if(current!==expected)reasonsByCheck["config-inputs"].push("ENGINE_GATE_STALE");continue;}
+    if(isRouteProjectionKey(key)){if(currentRouteProjectionHash(root,key)!==expected)reasonsByCheck["config-inputs"].push("CONFIG_INPUT_CHANGED");continue;}
     const normalized=key.replaceAll("\\","/");
     if(normalized.startsWith("/")||normalized.split("/").some(part=>!part||part==="."||part==="..")){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
     const file=path.resolve(root,normalized);

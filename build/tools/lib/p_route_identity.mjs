@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {canonicalizeForHash, sha256Hex} from "./stage_input_fingerprint.mjs";
 
 // P-stage consumers are explicit. Historical/non-P routes have no P-stage consumer,
@@ -45,4 +47,14 @@ export function pPolicyIdentityHash(policy) {
     delete projected[name].policyHash; // Derived from the task specs above.
   }
   return sha256Hex(canonicalizeForHash(projected));
+}
+
+// Every reader of run-config/checkpoint inputHashes shares these (2026-10-16: the RunConfigV1 schema, the work-unit checkpoint key
+// check and P00 readiness each treated a projection key as a file path and failed every live P00 refreeze).
+export const INPUT_HASH_KEY_PATTERN = /^(?:[A-Za-z0-9][A-Za-z0-9._/-]*|build\/config\/llm_routing\.json#(?:top-level|task\/[a-z0-9-]+))$/;
+export const isRouteProjectionKey = key => typeof key === "string" && key.startsWith(ROUTE_PREFIX);
+/** Current hash of one route projection key in this checkout (null when the routing file or the task is absent). */
+export function currentRouteProjectionHash(root, key) {
+  try { return pRouteInputHashes(JSON.parse(fs.readFileSync(path.join(root, "build/config/llm_routing.json"), "utf8")))[key] ?? null; }
+  catch { return null; }
 }

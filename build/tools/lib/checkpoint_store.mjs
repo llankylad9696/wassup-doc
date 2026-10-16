@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {INPUT_HASH_KEY_PATTERN} from "./p_route_identity.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {isWorkUnitKey} from "./work_unit_key.mjs";
@@ -34,7 +35,7 @@ function validateRecord(record, runId) {
   if (record.stageId != null && (typeof record.stageId !== "string" || !/^P(?:0\d|1[0-3])$/.test(record.stageId))) throw new TypeError("checkpoint stageId is invalid");
   if (!record.inputHashes || typeof record.inputHashes !== "object" || Array.isArray(record.inputHashes)) throw new TypeError("checkpoint inputHashes must be an object");
   for (const [name, hash] of Object.entries(record.inputHashes)) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name) || typeof hash !== "string" || !HASH.test(hash)) throw new TypeError(`checkpoint input hash is invalid: ${name}`);
+    if (!INPUT_HASH_KEY_PATTERN.test(name) || typeof hash !== "string" || !HASH.test(hash)) throw new TypeError(`checkpoint input hash is invalid: ${name}`);
   }
   if (!STATUSES.has(record.status)) throw new TypeError("checkpoint status is invalid");
   if (!Number.isInteger(record.attempt) || record.attempt < 1 || record.attempt > MAX_ATTEMPTS) throw new TypeError(`checkpoint attempt must be between 1 and ${MAX_ATTEMPTS}`);
