@@ -1542,6 +1542,60 @@
       ]
     },
     {
+      "path": "build/tools/lib/treatment_check_gate.mjs",
+      "tests": [
+        "build/tools/test_treatment_check_gate.mjs",
+        "build/tools/test_treatment_qa_review.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/treatment_qa_review.mjs",
+      "tests": [
+        "build/tools/test_treatment_qa_review.mjs",
+        "build/tools/test_treatment_qa_profiles.mjs",
+        "build/tools/test_calibrate_treatment_reviewer.mjs",
+        "build/tools/test_gemini_routing.mjs",
+        "build/tools/test_designed_scene_qualification.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/calibrate_treatment_reviewer.mjs",
+      "tests": [
+        "build/tools/test_calibrate_treatment_reviewer.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/treatment_qa_calibration/labels.json",
+      "tests": [
+        "build/tools/test_calibrate_treatment_reviewer.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/publish_treatment_qualification.mjs",
+      "tests": [
+        "build/tools/test_treatment_qa_review.mjs",
+        "build/tools/test_designed_scene_qualification.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_treatment_check_gate.mjs",
+      "tests": [
+        "build/tools/test_treatment_check_gate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_treatment_qa_review.mjs",
+      "tests": [
+        "build/tools/test_treatment_qa_review.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_calibrate_treatment_reviewer.mjs",
+      "tests": [
+        "build/tools/test_calibrate_treatment_reviewer.mjs"
+      ]
+    },
+    {
       "path": "build/tools/render_catalog_adopted_fixture.mjs",
       "tests": []
     },
@@ -1641,6 +1695,8 @@
       "path": "build/config/llm_routing.json",
       "tests": [
         "build/tools/test_w602_gemini_request_format.mjs",
+        "build/tools/test_gemini_routing.mjs",
+        "build/tools/test_treatment_qa_review.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]

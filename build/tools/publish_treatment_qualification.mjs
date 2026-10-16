@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
 import { validateTreatmentRegistry } from "./lib/treatment_registry.mjs";
+import { assertReviewerCalibrated } from "./lib/treatment_qa_review.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
@@ -357,6 +358,9 @@ export async function publishTreatmentQualifications({ root = ROOT, treatmentSum
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true}).trim();
   const registryHash = computeRegistryHash(registry);
   assertCurrentSummaryIdentity({root, registryHash, engineCommit, treatmentSummary, catalogSummary});
+  // W629: S27 PASS rows only count when the pinned reviewer (model, prompt template, request format, route) that produced them has a
+  // passing calibration receipt for the committed adjudicated set (calibrate_treatment_reviewer.mjs). No receipt, no publication.
+  assertReviewerCalibrated({root, s27Rows: [...(treatmentSummary.s27?.rows || []), ...(catalogSummary.s27?.rows || [])]});
   const outputProbe = await probeCatalogOutput({root, catalogSummary});
   const publication = buildTreatmentQualificationPublication({
     root, registry, treatmentSummary, catalogSummary, engineCommit, outputProbe,

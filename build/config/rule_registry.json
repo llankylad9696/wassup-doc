@@ -5997,6 +5997,139 @@
       ],
       "status": "enforced",
       "configTier": "AUTO"
+    },
+    {
+      "id": "treatment-deterministic-check-gate",
+      "statement": "Every treatment fixture composition runs the pinned HyperFrames `check` (lint, runtime, layout, motion sidecar, sweep_static, WCAG contrast) plus project probes (one visible disclosure label, text at or above the 32 px house minimum, numeric precision, marker overlap at or above 80 percent) before any model review; any error is a deterministic FAIL with selector, bbox, sample time and snapshot path, and the semantic reviewer neither runs after it nor overrides it. A missing gate result blocks the review.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_check_gate.mjs",
+          "symbol": "runTreatmentQaGate"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "deterministic-gate-missing"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_check_gate.mjs",
+          "symbol": "treatment-deterministic-check-gate",
+          "assertion": "assert.equal(failed.passed, false, \"treatment-deterministic-check-gate: any check error is a deterministic FAIL\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "deterministic-gate-missing",
+          "assertion": "assert.equal(detMissing.errorClass, \"deterministic-gate-missing\", \"treatment-deterministic-check-gate: no deterministic result, no review\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s27-reviewer-pinned-no-fallback",
+      "statement": "The S27 treatment reviewer is exactly one model (gemini-3.5-flash-lite, thinking high, media resolution high) with allowModelFallback false and an empty fallback list; a vote answered by any other model is INVALID (route-model-mismatch) and an unavailable pinned model blocks the review (review-unavailable), never a substitute and never a PASS.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "validateS27Routes"
+        },
+        {
+          "kind": "gate",
+          "file": "build/config/llm_routing.json",
+          "symbol": "semantic-frame-review-tiebreak"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "route-model-mismatch",
+          "assertion": "assert.equal(mismatched.passed, false, \"s27-reviewer-pinned-no-fallback: a substituted model can never produce a PASS\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s27-cache-by-render-identity",
+      "statement": "An S27 verdict is reused by render input identity (renderer source, params, fixture payload, HyperFrames version, engine tree, sample times, QA profile, prompt, pinned model), never by contact-sheet or frame bytes; the same identity makes no model call.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "buildTreatmentReviewIdentity"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "reuse.calls.length",
+          "assertion": "assert.equal(reuse.calls.length, 0, \"s27-cache-by-render-identity: no model call on a cache hit\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_profiles.mjs",
+          "symbol": "buildTreatmentReviewIdentity",
+          "assertion": "assert.notEqual(buildTreatmentReviewIdentity(mutate(identityBase)).sha256, reviewIdentity, `${name} changes invalidate the semantic review identity`);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s27-split-votes-never-pass",
+      "statement": "Three S27 votes: 3/3 PASS passes and 3/3 FAIL fails; any split gets one tie-break by the reserved complex model, which must agree with the two-vote majority, otherwise the treatment is UNSURE (not qualified, listed for director adjudication). A split with an unavailable tie-break never passes.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "decideTreatmentReview"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "s27-split-votes-never-pass",
+          "assertion": "assert.equal(unsure.passed, false, \"s27-split-votes-never-pass: a split that the tie-break does not confirm never passes\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s27-reviewer-calibrated",
+      "statement": "publish_treatment_qualification.mjs refuses S27 PASS rows unless the current reviewer fingerprint (model, prompt template, request format, route) has a passing calibration receipt for the committed adjudicated set: zero false accepts, false rejects at most 10 percent, self-agreement at least 95 percent over 3 repeated runs, measured on full-resolution frames. A routing, prompt or label change invalidates the receipt.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/publish_treatment_qualification.mjs",
+          "symbol": "assertReviewerCalibrated"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "validateCalibrationReceipt"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/calibrate_treatment_reviewer.mjs",
+          "symbol": "calibrateTreatmentReviewer"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "s27-reviewer-calibrated",
+          "assertion": "assert.throws(() => assertReviewerCalibrated({root, s27Rows: [passRow]}), /no calibration receipt/, \"s27-reviewer-calibrated: no receipt, no publication\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_calibrate_treatment_reviewer.mjs",
+          "symbol": "falseAccepts",
+          "assertion": "assert.equal(falseAccept.passed, false, \"one false accept fails calibration\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

@@ -1,0 +1,162 @@
+{
+ "wallClockMs": 91627,
+ "hyperframesVersion": "0.8.67",
+ "passed": false,
+ "projects": [
+  {
+   "dir": "good",
+   "ok": true,
+   "checkSummary": {
+    "ok": true,
+    "errors": {
+     "lint": 0,
+     "runtime": 0,
+     "layout": 0,
+     "motion": 0,
+     "contrast": 0
+    },
+    "warnings": {
+     "lint": 1,
+     "runtime": 0,
+     "layout": 0,
+     "motion": 0,
+     "contrast": 0
+    },
+    "layoutSamples": 11,
+    "transitionSamples": 3,
+    "layoutTruncated": false,
+    "motion": {
+     "enabled": true,
+     "samples": 121,
+     "specPath": "C:\\Users\\munya\\AppData\\Local\\Temp\\w629-live-lKb4je\\good\\index.motion.json"
+    },
+    "contrast": {
+     "enabled": true,
+     "checked": 10,
+     "passed": 10
+    },
+    "snapshotFiles": 5,
+    "findingCropFiles": 0
+   }
+  },
+  {
+   "dir": "bad",
+   "ok": false,
+   "checkSummary": {
+    "ok": false,
+    "errors": {
+     "lint": 0,
+     "runtime": 0,
+     "layout": 0,
+     "motion": 1,
+     "contrast": 0
+    },
+    "warnings": {
+     "lint": 1,
+     "runtime": 0,
+     "layout": 0,
+     "motion": 0,
+     "contrast": 0
+    },
+    "layoutSamples": 10,
+    "transitionSamples": 1,
+    "layoutTruncated": false,
+    "motion": {
+     "enabled": true,
+     "samples": 121,
+     "specPath": "C:\\Users\\munya\\AppData\\Local\\Temp\\w629-live-lKb4je\\bad\\index.motion.json"
+    },
+    "contrast": {
+     "enabled": true,
+     "checked": 15,
+     "passed": 15
+    },
+    "snapshotFiles": 5,
+    "findingCropFiles": 0
+   }
+  }
+ ],
+ "results": [
+  {
+   "id": "live-good",
+   "passed": true,
+   "findings": []
+  },
+  {
+   "id": "live-bad",
+   "passed": false,
+   "findings": [
+    {
+     "code": "motion_frozen",
+     "selector": "#root",
+     "timeSec": 0,
+     "msg": "nothing moves within #root between 0s and 6s (6s static) — should keep moving",
+     "snapshot": "frame-00-at-0.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 0.333,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-00-at-0.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 1,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-00-at-0.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 1.667,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-01-at-1.7s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 2.333,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-01-at-1.7s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 3,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-02-at-3.0s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 3.667,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-03-at-4.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 4.333,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-03-at-4.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 5,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-03-at-4.3s.png"
+    },
+    {
+     "code": "probe_duplicate_disclosure",
+     "selector": "section#root > div.disc:nth-of-type(4)",
+     "timeSec": 5.667,
+     "msg": "2 visible copies of the disclosure label \"RECONSTRUCTION\" (section#root > div.disc:nth-of-type(3); section#root > div.disc:nth-of-type(4)); exactly one is allow",
+     "snapshot": "frame-04-at-6.0s.png"
+    }
+   ]
+  }
+ ]
+}

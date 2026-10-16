@@ -1,0 +1,92 @@
+{
+ "firstMs": 15382,
+ "secondMs": 14,
+ "first": {
+  "verdict": "PASS",
+  "outcome": "PASS",
+  "cacheHit": false,
+  "unanimous": true,
+  "votes": [
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   },
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   },
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   }
+  ],
+  "usage": [
+   {
+    "promptTokens": 3857,
+    "completionTokens": 123,
+    "totalTokens": 4994,
+    "thoughtsTokens": 1014,
+    "inputTokenSource": "gemini-countTokens"
+   },
+   {
+    "promptTokens": 3857,
+    "completionTokens": 184,
+    "totalTokens": 4736,
+    "thoughtsTokens": 695,
+    "inputTokenSource": "gemini-countTokens"
+   },
+   {
+    "promptTokens": 3857,
+    "completionTokens": 213,
+    "totalTokens": 4482,
+    "thoughtsTokens": 412,
+    "inputTokenSource": "gemini-countTokens"
+   }
+  ],
+  "reviewInputSha256": "2120f9acdc153817cdc5be6340e34363165d42546585af412dbd5188e7b37fae"
+ },
+ "second": {
+  "verdict": "PASS",
+  "outcome": "PASS",
+  "cacheHit": true,
+  "unanimous": true,
+  "votes": [
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   },
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   },
+   {
+    "verdict": "PASS",
+    "model": "gemini-3.5-flash-lite"
+   }
+  ],
+  "usage": [
+   {
+    "promptTokens": 3857,
+    "completionTokens": 123,
+    "totalTokens": 4994,
+    "thoughtsTokens": 1014,
+    "inputTokenSource": "gemini-countTokens"
+   },
+   {
+    "promptTokens": 3857,
+    "completionTokens": 184,
+    "totalTokens": 4736,
+    "thoughtsTokens": 695,
+    "inputTokenSource": "gemini-countTokens"
+   },
+   {
+    "promptTokens": 3857,
+    "completionTokens": 213,
+    "totalTokens": 4482,
+    "thoughtsTokens": 412,
+    "inputTokenSource": "gemini-countTokens"
+   }
+  ],
+  "reviewInputSha256": "2120f9acdc153817cdc5be6340e34363165d42546585af412dbd5188e7b37fae"
+ }
+}

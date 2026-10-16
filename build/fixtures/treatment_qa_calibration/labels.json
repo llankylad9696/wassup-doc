@@ -1,0 +1,375 @@
+{
+  "schemaVersion": 1,
+  "status": "director-labelled",
+  "instructions": "Director verdicts 2026-10-16 (Opus, by eye on each sheet). Labels follow each item's QA-profile checks because calibration runs the semantic reviewer alone; defects the deterministic HyperFrames gate owns (duplicate disclosure, decimal precision, marker overlap, frozen motion) are recorded in the note, not the label. 9 FAIL / 37 PASS.",
+  "items": [
+    {
+      "id": "hw-arrow",
+      "treatmentId": "hw-arrow",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/hw-arrow.jpg"
+    },
+    {
+      "id": "hw-box-label",
+      "treatmentId": "hw-box-label",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/hw-box-label.jpg"
+    },
+    {
+      "id": "hw-callout-circle",
+      "treatmentId": "hw-callout-circle",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/hw-callout-circle.jpg"
+    },
+    {
+      "id": "outline-draw",
+      "treatmentId": "outline-draw",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/outline-draw.jpg"
+    },
+    {
+      "id": "vox-annotate",
+      "treatmentId": "vox-annotate",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/vox-annotate.jpg"
+    },
+    {
+      "id": "hw-path-text",
+      "treatmentId": "hw-path-text",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/hw-path-text.jpg"
+    },
+    {
+      "id": "yt-circle-pointer",
+      "treatmentId": "yt-circle-pointer",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/yt-circle-pointer.jpg"
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "treatmentId": "freeze-frame-dressing",
+      "qaProfile": "catalog-annotation-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/freeze-frame-dressing.jpg"
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "treatmentId": "camera-rig-depth-stack",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/camera-rig-depth-stack.jpg"
+    },
+    {
+      "id": "parallax-zoom",
+      "treatmentId": "parallax-zoom",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/parallax-zoom.jpg"
+    },
+    {
+      "id": "parallax-unzoom",
+      "treatmentId": "parallax-unzoom",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/parallax-unzoom.jpg"
+    },
+    {
+      "id": "push-in",
+      "treatmentId": "push-in",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/push-in.jpg"
+    },
+    {
+      "id": "pull-back-reveal",
+      "treatmentId": "pull-back-reveal",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/pull-back-reveal.jpg"
+    },
+    {
+      "id": "rack-focus",
+      "treatmentId": "rack-focus",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/rack-focus.jpg"
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "treatmentId": "camera-dolly-zoom",
+      "qaProfile": "catalog-still-camera-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile; deterministic gate owns the duplicate disclosure label (two 'Illustrative reconstruction' labels)",
+      "sheet": "sheets/camera-dolly-zoom.jpg"
+    },
+    {
+      "id": "decline-chart",
+      "treatmentId": "decline-chart",
+      "qaProfile": "catalog-data-viz-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/decline-chart.jpg"
+    },
+    {
+      "id": "count-up",
+      "treatmentId": "count-up",
+      "qaProfile": "catalog-data-viz-reveal-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile (partial count legible, final 47 MW correct); deterministic gate owns decimal precision (20.56/44.06 for an integer target)",
+      "sheet": "sheets/count-up.jpg"
+    },
+    {
+      "id": "number-wheel",
+      "treatmentId": "number-wheel",
+      "qaProfile": "catalog-data-viz-reveal-v1",
+      "label": "PASS",
+      "note": "semantic PASS by profile (partial count legible, final 47 MW correct); deterministic gate owns decimal precision (20.56/44.06 for an integer target)",
+      "sheet": "sheets/number-wheel.jpg"
+    },
+    {
+      "id": "split-flap-board",
+      "treatmentId": "split-flap-board",
+      "qaProfile": "catalog-data-viz-reveal-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/split-flap-board.jpg"
+    },
+    {
+      "id": "mk-line-graph",
+      "treatmentId": "mk-line-graph",
+      "qaProfile": "catalog-data-viz-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/mk-line-graph.jpg"
+    },
+    {
+      "id": "animated-bar-chart",
+      "treatmentId": "animated-bar-chart",
+      "qaProfile": "catalog-data-viz-reveal-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/animated-bar-chart.jpg"
+    },
+    {
+      "id": "nyt-graph",
+      "treatmentId": "nyt-graph",
+      "qaProfile": "catalog-data-viz-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/nyt-graph.jpg"
+    },
+    {
+      "id": "bar-chart-race",
+      "treatmentId": "bar-chart-race",
+      "qaProfile": "catalog-data-viz-reveal-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/bar-chart-race.jpg"
+    },
+    {
+      "id": "comparison-split",
+      "treatmentId": "comparison-split",
+      "qaProfile": "catalog-data-viz-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/comparison-split.jpg"
+    },
+    {
+      "id": "before-after-wipe",
+      "treatmentId": "before-after-wipe",
+      "qaProfile": "catalog-data-viz-v1",
+      "label": "FAIL",
+      "note": "wipe divider holds the same position at 10/50/90%; no before-state label and no source credit; later state is grey placeholder boxes",
+      "sheet": "sheets/before-after-wipe.jpg"
+    },
+    {
+      "id": "us-map-flow",
+      "treatmentId": "us-map-flow",
+      "qaProfile": "catalog-us-map-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/us-map-flow.jpg"
+    },
+    {
+      "id": "us-map",
+      "treatmentId": "us-map",
+      "qaProfile": "catalog-us-map-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/us-map.jpg"
+    },
+    {
+      "id": "marker-highlight",
+      "treatmentId": "marker-highlight",
+      "qaProfile": "catalog-document-v1",
+      "label": "FAIL",
+      "note": "the highlight box sits beside/below the source text line instead of on it",
+      "sheet": "sheets/marker-highlight.jpg"
+    },
+    {
+      "id": "strikethrough-replace",
+      "treatmentId": "strikethrough-replace",
+      "qaProfile": "catalog-document-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/strikethrough-replace.jpg"
+    },
+    {
+      "id": "grain-overlay",
+      "treatmentId": "grain-overlay",
+      "qaProfile": "catalog-archival-texture-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/grain-overlay.jpg"
+    },
+    {
+      "id": "warm-grain",
+      "treatmentId": "warm-grain",
+      "qaProfile": "catalog-archival-texture-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/warm-grain.jpg"
+    },
+    {
+      "id": "vignette",
+      "treatmentId": "vignette",
+      "qaProfile": "catalog-archival-texture-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/vignette.jpg"
+    },
+    {
+      "id": "grade-split-reveal",
+      "treatmentId": "grade-split-reveal",
+      "qaProfile": "catalog-archival-texture-v1",
+      "label": "FAIL",
+      "note": "the two sides show different images (photo vs diagram), so before/after are not the same source",
+      "sheet": "sheets/grade-split-reveal.jpg"
+    },
+    {
+      "id": "pan-stations",
+      "treatmentId": "pan-stations",
+      "qaProfile": "catalog-structure-v1",
+      "label": "FAIL",
+      "note": "source line shows mojibake 'SOURCE \u00c2\u00b7' and the Works station marker/label collides with the source line",
+      "sheet": "sheets/pan-stations.jpg"
+    },
+    {
+      "id": "scroll-camera-story",
+      "treatmentId": "scroll-camera-story",
+      "qaProfile": "catalog-structure-v1",
+      "label": "FAIL",
+      "note": "pre-W625 render: first and second stage images overlap at 50% and the source separator renders as a missing glyph '?'",
+      "sheet": "sheets/scroll-camera-story.jpg"
+    },
+    {
+      "id": "titlecard-calm",
+      "treatmentId": "titlecard-calm",
+      "qaProfile": "catalog-structure-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/titlecard-calm.jpg"
+    },
+    {
+      "id": "vignelli",
+      "treatmentId": "vignelli",
+      "qaProfile": "catalog-structure-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/vignelli.jpg"
+    },
+    {
+      "id": "swiss-grid",
+      "treatmentId": "swiss-grid",
+      "qaProfile": "catalog-structure-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/swiss-grid.jpg"
+    },
+    {
+      "id": "lt-side-rule",
+      "treatmentId": "lt-side-rule",
+      "qaProfile": "catalog-structure-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/lt-side-rule.jpg"
+    },
+    {
+      "id": "lt-accent-underline",
+      "treatmentId": "lt-accent-underline",
+      "qaProfile": "catalog-structure-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/lt-accent-underline.jpg"
+    },
+    {
+      "id": "cut-the-curve",
+      "treatmentId": "cut-the-curve",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/cut-the-curve.jpg"
+    },
+    {
+      "id": "match-cut",
+      "treatmentId": "match-cut",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "FAIL",
+      "note": "only a static band inside a frame; no matched outgoing/incoming subjects",
+      "sheet": "sheets/match-cut.jpg"
+    },
+    {
+      "id": "text-match-cut",
+      "treatmentId": "text-match-cut",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "FAIL",
+      "note": "one static SYNTHETIC LABEL at every sample; no text match between two subjects",
+      "sheet": "sheets/text-match-cut.jpg"
+    },
+    {
+      "id": "directional-wipe",
+      "treatmentId": "directional-wipe",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "FAIL",
+      "note": "only the wipe band is visible, identical at all samples; no outgoing or incoming subject",
+      "sheet": "sheets/directional-wipe.jpg"
+    },
+    {
+      "id": "fade-through",
+      "treatmentId": "fade-through",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "PASS",
+      "note": "",
+      "sheet": "sheets/fade-through.jpg"
+    },
+    {
+      "id": "light-sweep-pass",
+      "treatmentId": "light-sweep-pass",
+      "qaProfile": "catalog-seam-transition-v1",
+      "label": "FAIL",
+      "note": "only the sweep band is visible, identical at all samples; no outgoing or incoming subject",
+      "sheet": "sheets/light-sweep-pass.jpg"
+    }
+  ]
+}

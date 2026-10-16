@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
-import {buildSemanticFrameReviewCacheIdentity, buildTreatmentQaReviewPrompt} from "./lib/treatment_qa_review.mjs";
+import {buildTreatmentQaReviewPrompt, buildTreatmentReviewIdentity} from "./lib/treatment_qa_review.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "validate treatment QA profile coverage");
@@ -46,10 +46,10 @@ assert.match(revealProfile.checks.join(" "), /settled row text exactly matches e
 const archivalProfile = qa.profiles["catalog-archival-texture-v1"];
 const contrastPrompt = buildTreatmentQaReviewPrompt({treatmentId: "grain-overlay", qaProfile: "catalog-archival-texture-v1", profile: archivalProfile});
 assert.match(archivalProfile.checks.join(" "), /readable contrast/i, "archival texture profile retains its contrast requirement");
-assert.match(contrastPrompt, /Judge text legibility and contrast only in these columns: 90% \(final-state\)/,
+assert.match(contrastPrompt, /Judge text legibility and contrast only in these frames: 90% \(final-state\)/,
   "low contrast at the 10% entrance is excluded from legibility failure while 90% remains checked");
 const explicitSamplesPrompt = buildTreatmentQaReviewPrompt({treatmentId: "grain-overlay", qaProfile: "custom", profile: {...archivalProfile, legibilityFrames: ["10%"]}});
-assert.match(explicitSamplesPrompt, /only in these columns: 10%, 90% \(final-state\)/,
+assert.match(explicitSamplesPrompt, /only in these frames: 10%, 90% \(final-state\)/,
   "explicit sample labels are supported while final-state legibility stays mandatory");
 const revealPrompt = buildTreatmentQaReviewPrompt({treatmentId: "split-flap-board", qaProfile: "catalog-data-viz-reveal-v1", profile: revealProfile});
 assert.match(revealPrompt, /broken, garbled, or malformed glyphs/i,
@@ -78,29 +78,27 @@ assert.match(qa.profiles["object-3d-v1"].checks.join(" ").toLowerCase(), /at lea
 assert.match(qa.profiles["tracked-annotation-v1"].checks.join(" ").toLowerCase(), /at or below 45 percent/);
 assert.match(qa.profiles["annotation-v1"].checks.join(" ").toLowerCase(), /no more than 24 pixels of gap/);
 
-const reviewIdentityBase = {
-  contactSheetSha256: "a".repeat(64), qaProfile: "fixture-profile", qaProfileSha256: "b".repeat(64),
-  profile: {checks: ["Visible labels are legible."], completenessFrame: "final"},
-  routingSha256: "c".repeat(64), modelIds: ["gemini-fixture"], prompt: "Review the final frame.",
+// W629: the S27 cache identity is the render input identity (never contact-sheet bytes); each input below must invalidate it.
+const fingerprint = {model: "gemini-fixture", tiebreakModel: "gemini-tiebreak", promptTemplateSha256: "1".repeat(64), requestFormatVersion: "fixture-v1", routeSha256: "2".repeat(64)};
+const identityBase = {
+  renderIdentity: {rendererSourceSha256: "a".repeat(64), params: {label: "x"}, fixturePayload: {rows: 2}, hyperframesVersion: "0.8.67", engineTreeSha256: "b".repeat(64), sampleTimesSec: [1, 3, 5]},
+  treatmentId: "fixture-treatment", qaProfile: "fixture-profile", qaProfileSha256: "c".repeat(64), systemText: "Review the final frame.", fingerprint, deterministicSummary: "PASS",
 };
-const reviewIdentity = buildSemanticFrameReviewCacheIdentity(reviewIdentityBase).sha256;
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, voteIndex: 1}).sha256, reviewIdentity,
-  "semantic-frame votes must use independent cache identities");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfile: "other-profile"}).sha256, reviewIdentity,
-  "QA profile changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfileSha256: "d".repeat(64)}).sha256, reviewIdentity,
-  "QA profile content changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, prompt: "Review every frame."}).sha256, reviewIdentity,
-  "review prompt changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, contactSheetSha256: "e".repeat(64)}).sha256, reviewIdentity,
-  "contact-sheet render changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, profile: {...reviewIdentityBase.profile, completenessFrame: "all"}}).sha256, reviewIdentity,
-  "completeness policy changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, profile: {...reviewIdentityBase.profile, legibilityFrames: ["10%"]}}).sha256, reviewIdentity,
-  "legibility frame policy changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, modelIds: ["gemini-other"]}).sha256, reviewIdentity,
-  "review model changes invalidate semantic-frame review cache entries");
-assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, routingSha256: "f".repeat(64)}).sha256, reviewIdentity,
-  "routing config changes invalidate semantic-frame review cache entries");
+const reviewIdentity = buildTreatmentReviewIdentity(identityBase).sha256;
+assert.equal(buildTreatmentReviewIdentity({...identityBase}).sha256, reviewIdentity, "the same render identity gives the same review identity");
+for (const [name, mutate] of Object.entries({
+  "QA profile": base => ({...base, qaProfile: "other-profile"}),
+  "QA profile content": base => ({...base, qaProfileSha256: "d".repeat(64)}),
+  "review prompt": base => ({...base, systemText: "Review every frame."}),
+  "renderer source": base => ({...base, renderIdentity: {...base.renderIdentity, rendererSourceSha256: "e".repeat(64)}}),
+  "treatment params": base => ({...base, renderIdentity: {...base.renderIdentity, params: {label: "y"}}}),
+  "engine tree": base => ({...base, renderIdentity: {...base.renderIdentity, engineTreeSha256: "f".repeat(64)}}),
+  "sample times": base => ({...base, renderIdentity: {...base.renderIdentity, sampleTimesSec: [1, 3, 6]}}),
+  "HyperFrames version": base => ({...base, renderIdentity: {...base.renderIdentity, hyperframesVersion: "0.9.0"}}),
+  "pinned model": base => ({...base, fingerprint: {...fingerprint, model: "gemini-other"}}),
+  "deterministic findings": base => ({...base, deterministicSummary: "FAIL: x"}),
+})) {
+  assert.notEqual(buildTreatmentReviewIdentity(mutate(identityBase)).sha256, reviewIdentity, `${name} changes invalidate the semantic review identity`);
+}
 
 console.log(`test_treatment_qa_profiles: PASS (${registry.treatments.length} treatments resolve a profile)`);
