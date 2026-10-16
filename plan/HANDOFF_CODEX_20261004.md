@@ -4303,3 +4303,10 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   test + registry row extended. Worktree retired. Not shipped yet (batch).
 - W616 (escalation schema, Sol diagnosis) dispatched 08:57 on Codex B. W604 still running (preship reuse work).
 - EP001: P03 COMPLETE 08:50; P04 next. Batch ship when W604 + W616 are collected; re-qualify P12/P09 if W616 changes callGemini.
+
+## UPDATE 349 (2026-10-16 09:12 SAST) - W616 integrated dd50ded; EP001 P04 done, P05 running
+- W616 COLLECTED: escalation binder required finishReason "STOP" but runLlmTask normalizes it to "stop", so every 3.8 Flash
+  escalation answer was rejected. Binder now accepts both; malformed answers still fail. No callGemini change -> no re-qualification.
+  Live contract check rerunning in background -> plan/orders/W616/live_contract_check.json (.tmp/w616_contract.err).
+- P05: one Haiku request (Gemini-unjudgeable pair, W608 design) answered; the watch auto-submitted it (888cdeb works live).
+- Batch waits only for W604 (Codex B). Then ONE ship: W615 + readiness fix + W616 + W604.
