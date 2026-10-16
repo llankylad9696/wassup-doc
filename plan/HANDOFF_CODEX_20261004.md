@@ -4539,3 +4539,20 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   see UPDATE 253) in the CHANNEL after adoption if P00 reports the projection stale.
 - W624 running (lane.log shows .codex-c, started 16:08 via this session's background trigger). Collect per UPDATE 361.
 - Still needs the user: promote web-discovery contract to QUALIFIED (classifier refused a director self-promotion).
+
+## UPDATE 364 (2026-10-16 17:25 SAST) - user: FIX ALL (no defer); F16 DONE; W624 COLLECTED; W625/W626/W627 running (Claude agents)
+- User answers 16:45: (1) promote web-discovery -> DONE f770d29 + d21851e (QUALIFIED, live PASS receipt, docs audit healthy, keyless
+  qualification canary). (2) F17 deferral REJECTED: "Fix all before the ship" (flaw map F21).
+- W624 COLLECTED 3306319 (P06 LADDER_PENDING -> P07 slots -> P08 ladder; P07 blocks impossible same-shot sets). Its contained rehearsal
+  stops at P07: P03 put two essential requirements with disjoint treatment sets in one shot (F20, director builds as W628).
+- New flaws: F19 designed (no-media) beats have no P07-P10 path and map PMTiles bundles are never built in P stages (W626);
+  F20 (above). 0abc665: loadTreatmentRenderer ignored the module export when an adapter declined -> production gen could not load ANY
+  catalog-adopted treatment; fixed + test.
+- RUNNING (background Claude Opus agents in their own worktrees under .claude/worktrees/, orders plan/orders/W62x/W62x-ORDER.md):
+  W625 catalog treatments (cut-the-curve, scroll-camera-story, us-map, us-map-flow), W626 designed beats end to end (F19),
+  W627 map-choropleth renderer + US-state admin-1 joins. Each writes plan/orders/W62x/report.md in its worktree and commits nothing.
+  If this session ends, find them with `git worktree list` and collect like a lane (3-way apply, tests, commit).
+- The 16:23 full qualification failed (treatment fixture hit the loader bug in 17 s; catalog 864 s). Re-run `.tmp/f17/qual_full.sh`
+  ONLY after W625 + W627 are collected (treatment files change); then gate + commit + profile rebind note (UPDATE 253).
+- Director next: F20 (P03 same-shot conflicts, W628), F18 (claim-aware ladder), then re-run the contained rehearsal P07->P13 with a
+  real GPU chapter, warm preship, ONE ship, clear pause 326f557a, EP001 P04->P13.
