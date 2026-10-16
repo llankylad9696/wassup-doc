@@ -4296,3 +4296,10 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   operationally (readiness follow-up 1 from UPDATE 346 still stands).
 - Bridge procedure now: BRIDGE -> pending-groups -> bridge-author agents write answers -> the watch submits them (or run submit-answers).
 - Lanes unchanged: W604 + W615 on Codex B; W616 queued.
+
+## UPDATE 348 (2026-10-16 09:00 SAST) - W615 integrated f8584a7 (+ elapsed-retry readiness fix); W616 dispatched
+- W615 COLLECTED: stage retry rows record the adopted engine tree; readiness + parkUnchanged release a hold once per new adopted
+  tree. Director added on top: readiness eligibility.retry treats an elapsed typed nextEligibleAt as RETRY_ELIGIBLE (the P03 bug),
+  test + registry row extended. Worktree retired. Not shipped yet (batch).
+- W616 (escalation schema, Sol diagnosis) dispatched 08:57 on Codex B. W604 still running (preship reuse work).
+- EP001: P03 COMPLETE 08:50; P04 next. Batch ship when W604 + W616 are collected; re-qualify P12/P09 if W616 changes callGemini.
