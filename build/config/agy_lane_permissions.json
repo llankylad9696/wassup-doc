@@ -14,7 +14,10 @@
       "command(regex:node( .*)?)",
       "command(regex:npm(\\.cmd)? run test:affected( .*)?)",
       "command(regex:git (status|diff|ls-files|log|show|grep)( .*)?)",
-      "command(regex:(rg|grep|ls|cat|head|tail|wc|find|dir|type|Get-Content|Select-String|Get-ChildItem)( .*)?)"
+      "command(regex:(rg|grep|ls|cat|head|tail|wc|find|dir|type|Get-Content|Select-String|Get-ChildItem)( .*)?)",
+      "write_file(build/)",
+      "write_file(plan/orders/)",
+      "write_file(assets/)"
     ],
     "deny": [
       "command(regex:git (commit|push|pull|fetch|reset|checkout|switch|stash|clean|rebase|merge|rm|mv|tag|branch|worktree|remote|config).*)",
