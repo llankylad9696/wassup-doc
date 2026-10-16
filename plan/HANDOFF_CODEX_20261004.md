@@ -4715,3 +4715,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   render_treatment_fixture.mjs; calibrate the S27 reviewer on full frames (calibrate_treatment_reviewer.mjs --frames-dir); full
   treatment qualification; W625 follow-up (real dated before/after pair); contained rehearsal; ONE ship; EP001.
 - Usage: 5h 20%, weekly 46%. Codex B exhausted until 10-22 11:48; Codex C used by W627/W626 lane tonight.
+
+## UPDATE 378 (2026-10-16 ~22:20 SAST) - Gemini CLI lane route built (75f620e), gated not-qualified; waiting for the user's sign-in
+- lane.sh `gemini:lane-high`: headless Gemini CLI in the order worktree, system settings build/config/gemini_cli_settings.json
+  (oauth-personal enforced, web tools off, alias lane-high = gemini-3.1-pro-preview thinking HIGH), API keys stripped, STRICT WORKER
+  RULES preamble, JSON output -> report + per-model token line in lane.log. Refused (exit 66) until free_lane_models.json marks it
+  qualified. DECISIONS row "Gemini CLI lane route"; test_lane_free_route asserts the refusal.
+- NEXT once ~/.gemini/oauth_creds.json exists: (1) probe `gemini -m lane-high -o json -p "say ok"` from ~ with the system settings
+  (confirm the answering model + that it is the Pro account, not an API key); if gemini-3.1-pro-preview is unavailable on the account,
+  repoint the alias to the best available 3.x Pro model. (2) `bash plan/tools/qualify_free_lane.sh plan/orders/W617/W617-ORDER.md
+  8774c6a^ 8774c6a gemini:lane-high` (background; verdict .tmp/qual/W617/gemini-lane-high/verdict.json). (3) record the result in
+  free_lane_models.json qualifications; status qualified + kinds only on pass.
+- Then: fixture wiring of runTreatmentQaGate (+ full-res frames), S27 calibration on full frames, full qualification, rehearsal, ship.
