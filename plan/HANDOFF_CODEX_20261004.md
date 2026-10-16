@@ -4283,7 +4283,8 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   operationally: row re-recorded transient-pause-elapsed via recordStageClassification. P03 RUNNING 08:30.
 - FOLLOW-UPS for the next batch ship (director does them after W615 integrates; W615 owns that line):
   1. p_readiness eligibility.retry: an elapsed nextEligibleAt is RETRY_ELIGIBLE (match parkUnchanged), plus test.
-  2. REUSE_AUDIT OVERBROAD_IDENTITY: llm_routing.json#task/creative-final-qa-verdict (non-P route mapped P00) binds P02/P03.
+  2. (dropped) REUSE_AUDIT OVERBROAD_IDENTITY creative-final-qa-verdict on P02/P03 is the one-time W605 key migration (old receipts
+     carry the whole-file key, so every projection reads changed; the audit names the first). No fix.
 - Lanes: W615 re-dispatched 08:27 on Codex B (first try found no free Sol account); W604 resumed 08:25 on Codex B. Codex C exhausted
   until 11:05. W616 queued (dispatch when a Sol account is free).
 - Director watch loop re-armed (exits on BRIDGE/ALERT/DONE).
