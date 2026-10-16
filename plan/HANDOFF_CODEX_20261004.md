@@ -4307,6 +4307,6 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 ## UPDATE 349 (2026-10-16 09:12 SAST) - W616 integrated dd50ded; EP001 P04 done, P05 running
 - W616 COLLECTED: escalation binder required finishReason "STOP" but runLlmTask normalizes it to "stop", so every 3.8 Flash
   escalation answer was rejected. Binder now accepts both; malformed answers still fail. No callGemini change -> no re-qualification.
-  Live contract check rerunning in background -> plan/orders/W616/live_contract_check.json (.tmp/w616_contract.err).
+  Live contract check LIVE_VALUE 09:10: escalation (3.8 Flash) now VALUE in 61 s (verdict FAIL, outcome overridden) - W616 verified.
 - P05: one Haiku request (Gemini-unjudgeable pair, W608 design) answered; the watch auto-submitted it (888cdeb works live).
 - Batch waits only for W604 (Codex B). Then ONE ship: W615 + readiness fix + W616 + W604.
