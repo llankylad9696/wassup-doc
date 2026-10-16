@@ -4316,3 +4316,16 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - EP001: P00-P04 done, P05 running (Gemini judges; Haiku fallback requests via bridge, auto-submitted). W604 in its final gate.
 - Next: P05 finish + measure (Gemini-decided rate, Haiku fallbacks, corroboration outcomes) -> collect W604 -> ONE batch ship at the
   P05/P06 boundary (W615 + readiness fix + W616 + W604) -> shadow-rehearse P06-P13 ahead of live.
+
+## UPDATE 351 (2026-10-16 09:45 SAST) - user approved archive-first sourcing; W617-W620 orders; W617/W618/W619 dispatched
+- USER (verbatim, DECISIONS row 689a9ef): "Yes, go ahead with the archive-first sourcing plan: judged-only demand, qualify
+  LOC/NARA/USGS/NOAA, beat claim levels in P03, hero reuse. Let P05 finish first."
+- Evidence: P04 pool 76% pexels; demand.json skipped ~3800 archive query variants as requirement-met (pooled accept rate in
+  lib/p04_demand.mjs); pexels named-landmark tier 1 in provider_capabilities.json; LOC/USGS qualification TRANSPORT_FAILURE, NOAA
+  PROVIDER_SHAPE_ERROR, NARA PASS but not eligible (binding); namedEntityRequired = any entity mention (all 463 beats).
+- Lanes: W617 (P04 per-provider expected accepts + tier order, Luna default), W618 (qualify 4 archives, Sol B), W619 (P03 claim
+  levels, Sol B) dispatched 09:41 as tracked background tasks. W620 (judged-only widen loop + hero scene reuse) waits for W617+W619.
+  W604 still in its final gate on B. Codex C free 11:05.
+- EP001: P05 running (let it finish). Then one batch ship (W604, W615 + readiness fix, W616, W617-W620), then reopen P03/P04 for
+  EP001; cached P05 verdicts are reused (literal beats keep their judge key).
+- Bridge: .tmp/director_loop.sh batches new requests 90 s; in-flight ids in .tmp/bridge_inflight.txt; the watch auto-submits answers.
