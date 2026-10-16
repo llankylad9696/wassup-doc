@@ -4556,3 +4556,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   ONLY after W625 + W627 are collected (treatment files change); then gate + commit + profile rebind note (UPDATE 253).
 - Director next: F20 (P03 same-shot conflicts, W628), F18 (claim-aware ladder), then re-run the contained rehearsal P07->P13 with a
   real GPU chapter, warm preship, ONE ship, clear pause 326f557a, EP001 P04->P13.
+
+## UPDATE 365 (2026-10-16 18:05 SAST) - F20 + F18 DONE; waiting on W625/W626/W627 agents
+- F20 501133b: root cause was P03 ignoring the profile rule scheduling fields (scope, cooldown spacing, maxCount/min, minDurationMs,
+  maxSimultaneousTreatments). scheduleRuleRequirements enforces them (priority: chapter scope, trigger specificity, requiredness, profile
+  order). EP001 simulation on live P03 output: 0 impossible shots (was 50); 8 openers, 24 key stats, 17 before/after, 1 optional.
+  EP001 P03 must re-derive on the new engine (deterministic; visual-plan bridge answers are content-addressed and reused).
+- F18 32c329f: ladderRungsFor + fallback_ladder.json claimAwareEarlyRungs.
+- Known: test_w358_p00_p03_real fails "no qualified profile treatment" until the full qualification is republished (qualification inputs
+  changed today: treatment_registry.mjs, render_treatment_fixture.mjs); expected, clears with the republish before the ship.
+- Next once lanes report: collect W625 + W627 (+ 3-way), run `.tmp/f17/qual_full.sh` (gate: all 7 F17 treatments + callout + evidence-card
+  PASS, no PASS lost), commit receipts; collect W626; contained rehearsal P03->P13 with one real GPU chapter; warm preship; ONE ship.
