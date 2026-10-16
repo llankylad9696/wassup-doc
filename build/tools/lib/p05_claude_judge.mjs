@@ -43,8 +43,8 @@ Evidence: a still is one image; a short video is three frames side by side (20/5
 Grades:
 - IDEAL: shows the required subject at the required place and era, every mustShow item, nothing in mustAvoid.
 - SUBSTITUTE: real footage of the right subject or place that serves the beat's purpose but misses part of the ideal shot.
-- GENERIC: real footage of the right kind of thing (for example a hydroelectric powerhouse, a desert canal, concrete dam face) whose exact place cannot be verified from the image, where nothing visible contradicts the named place or era. Better on screen than no image.
-- REJECT: identifiably a different place or subject (a different named dam, lake, canal, city, country or landscape type), shows a mustAvoid item, AI-generated or fabricated imagery, a clickbait composite or text overlay covering the frame, a persistent watermark, or too little visible evidence.
+- GENERIC: real footage of the beat's own subject type (the same kind of structure, machine, activity or landscape the beat is about - for example a dam face of the named dam's type for a dam beat, a powerhouse for a turbine beat) whose exact place cannot be verified, AND whose landscape, vegetation, climate, architecture and era are consistent with the named place. A viewer must not be misled about what or where they are seeing.
+- REJECT: identifiably a different place or subject (a different named dam, lake, canal, city, country or landscape type; terrain, vegetation, climate or architecture inconsistent with the named place - for example lush green hills for an arid region, or snow peaks for a lowland delta; a different structural type than the one the beat names; a recognisable landmark of somewhere else), footage of a related but different subject (a stream or valley for a beat about a specific structure or machine; a generic meeting room presented as a named event), the wrong era, shows a mustAvoid item, AI-generated or fabricated imagery, a clickbait composite or text overlay covering the frame, a persistent watermark, or too little visible evidence.
 Never infer facts that are not visible; a title or caption is not evidence of place.`;
 
 function ffmpegPath(){return resolveHyperframesBinaries().ffmpegPath;}
@@ -119,7 +119,8 @@ export function p05JudgeShot(requirement){
 const protectedOf=requirement=>{const value=requirement?.inventoryQuery?.protectedContext||requirement?.protectedContext||null;return value?.mode==="structured"?value:null;};
 
 /** Cache key for one judgement: the exact sheet bytes and the exact shot (not the requirement id). */
-export function p05JudgementKey({sheet,requirement}){return sha({version:P05_JUDGE_VERSION,model:P05_JUDGE_MODEL,sheet:sheet.sha256,layout:sheet.layout,shot:p05JudgeShot(requirement),protectedContext:protectedOf(requirement)});}
+// The rubric is part of a verdict: a changed system prompt must never reuse verdicts judged under the old one (W613, 2026-10-16).
+export function p05JudgementKey({sheet,requirement}){return sha({version:P05_JUDGE_VERSION,model:P05_JUDGE_MODEL,rubric:sha(P05_JUDGE_SYSTEM),sheet:sheet.sha256,layout:sheet.layout,shot:p05JudgeShot(requirement),protectedContext:protectedOf(requirement)});}
 
 /** Build one Haiku request; every candidate carries its own shot and protected context. */
 export function buildP05JudgeRequest({requirement,items}){
@@ -148,7 +149,7 @@ Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index
 export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","flags","reason"]}}},required:["verdicts"]});
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
 export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,tiebreak:{version:P05_TIEBREAK_VERSION,system:P05_TIEBREAK_SYSTEM,model:P05_TIEBREAK_MODEL,hardFlags:P05_HARD_REJECT_FLAGS},models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
-  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
+  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
 /** Bind engine-held identity fields onto Gemini's term rows (matched by index + candidateId); unmatched rows stay unbound and fail validation. */
@@ -208,11 +209,19 @@ export const P05_TIEBREAK_TASK="p05-gemini-tiebreak",P05_TIEBREAK_MODEL="gemini-
 export const P05_HARD_REJECT_FLAGS=Object.freeze(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated"]);
 export const P05_TIEBREAK_SYSTEM=P05_JUDGE_SYSTEM+String.fromCharCode(10,10)+"STRICT SECOND CHECK. The candidate's catalogue record (title/keywords) does not match this beat well, so a first look may have been fooled by a look-alike. Grade IDEAL or SUBSTITUTE only when the frames themselves clearly show the named subject or place and nothing visible contradicts it (landscape, vegetation, colour of water, structures, signage, era). When in doubt, REJECT: a wrong image in a factual documentary is worse than no image.";
 const ACCEPT_GRADES=new Set(["IDEAL","SUBSTITUTE","GENERIC"]);
-export function p05CorroborationRule({assessment,candidate}){
+export function p05CorroborationRule({assessment,candidate,strongCoverage,stockProvider=false}){
+  if(!(strongCoverage>0))throw fail("SCHEMA_MISMATCH","P05 corroboration needs p05_demand.json metadataBands.strongCoverage");
   if(!ACCEPT_GRADES.has(assessment?.grade))return {action:"keep"};
   if((assessment.flags||[]).some(flag=>P05_HARD_REJECT_FLAGS.includes(flag)))return {action:"reject",outcome:"hard-flag"};
+  // W613 (EP001 label audit 2026-10-16, 40 kept accepts by a strict editor): GENERIC with only medium catalogue support was 1 correct
+  // vs 21 wrong (Lake Hollywood, green European weirs, red-rock canyons for Mexico beats); with strong support 8 vs 3. GENERIC therefore
+  // needs a strong catalogue match (no warning and coverage >= p05_demand.json metadataBands.strongCoverage).
+  // Stock libraries (provider_registry tier stock-api) tag clips generically ("desert", "river"), so their catalogue never evidences a
+  // place: label audit GENERIC stock with strong tags 3 correct vs 3 wrong, archives 5 vs 0. Stock must earn IDEAL/SUBSTITUTE visibly.
+  if(assessment.grade==="GENERIC"&&stockProvider)return {action:"reject",outcome:"generic-uncorroborated"};
+  if(assessment.grade==="GENERIC"&&!(candidate?.relevance?.warning!==true&&Number.isFinite(candidate?.relevance?.coverage)&&candidate.relevance.coverage>=strongCoverage))return {action:"reject",outcome:"generic-uncorroborated"};
   if(candidate?.relevance?.warning!==true)return {action:"keep"};
-  return assessment.grade==="GENERIC"?{action:"reject",outcome:"generic-uncorroborated"}:{action:"tiebreak"};
+  return {action:"tiebreak"};
 }
 function corroborationReject(assessment,outcome,extra={}){
   const reason=outcome==="hard-flag"?"judge flagged the accept itself":outcome==="generic-uncorroborated"?"GENERIC grade and the catalogue metadata does not corroborate the place":"catalogue metadata conflicts and the strict tie-break did not confirm ("+outcome+")";
@@ -221,7 +230,11 @@ function corroborationReject(assessment,outcome,extra={}){
 }
 const TIEBREAK_SPENT=new Map();/* one in-process counter per episode cache, so concurrent tie-breaks cannot overshoot the cap */
 function tiebreakDir(root,episode){return path.join(root,"build","runtime","pipeline",episode,"checks_cache","tiebreaks");}
-function tiebreakCap(root){const value=JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8")).metadataTiebreak?.cap;
+const STOCK_IDS=new Map();
+/** Provider ids whose registry tier is stock-api (read from build/config/provider_registry.json, never a literal list). */
+function stockProviderIds(root){if(!STOCK_IDS.has(root)){let ids=new Set();try{const registry=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8"));const rows=Array.isArray(registry.providers)?registry.providers:Object.entries(registry.providers||{}).map(([id,row])=>({id,...row}));ids=new Set(rows.filter(row=>row.tier==="stock-api").map(row=>row.id));}catch{/* no registry in this root: no stock providers */}STOCK_IDS.set(root,ids);}return STOCK_IDS.get(root);}
+function demandConfig(root){return JSON.parse(fs.readFileSync(path.join(root,"build/config/p05_demand.json"),"utf8"));}
+function tiebreakCap(root){const value=demandConfig(root).metadataTiebreak?.cap;
   if(!Number.isSafeInteger(value)||value<0)throw fail("SCHEMA_MISMATCH","build/config/p05_demand.json metadataTiebreak.cap must be a non-negative integer");return value;}
 export function buildP05TiebreakRequest({candidate,requirement,sheet}){
   const base=buildP05GeminiJudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
@@ -230,7 +243,7 @@ export function buildP05TiebreakRequest({candidate,requirement,sheet}){
 }
 /** Apply the W609 corroboration rules to one vision assessment; tie-break answers are cached per judgement key and capped per episode. */
 export async function corroborateP05Assessment({assessment,candidate,requirement,sheet,context,transport=null,counter=null}){
-  const rule=p05CorroborationRule({assessment,candidate});
+  const rule=p05CorroborationRule({assessment,candidate,strongCoverage:demandConfig(context.root).metadataBands?.strongCoverage,stockProvider:stockProviderIds(context.root).has(candidate?.providerId)});
   if(rule.action==="keep")return assessment;
   if(rule.action==="reject")return corroborationReject(assessment,rule.outcome);
   const dir=tiebreakDir(context.root,context.episode),key=sha({version:P05_TIEBREAK_VERSION,judgementKey:assessment.judgementKey,metadata:candidate.relevance||null}),file=path.join(dir,key+".json");

@@ -23,6 +23,7 @@ const root=fs.realpathSync(makeTestTempDir("p05-claude-judge")),episode="EP901",
 try{
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
   fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));
+  fs.writeFileSync(path.join(root,"build/config/p05_demand.json"),JSON.stringify({metadataBands:{strongCoverage:0.67},metadataTiebreak:{cap:60}}));
   const work=path.join(root,"videos",episode,"_work",runId);fs.mkdirSync(work,{recursive:true});
   const make=(file,args)=>{const made=spawnSync(ffmpeg,["-hide_banner","-loglevel","error",...args,"-y",file],{shell:false});assert.equal(made.status,0,String(made.stderr));return file;};
   const still=make(path.join(work,"still.jpg"),["-f","lavfi","-i","color=c=0x336699:s=1280x720","-frames:v","1"]);
@@ -102,7 +103,7 @@ try{
 
   // Full pair path: checkpointPair judges with Haiku (no Luna relevance call) and the check binds the grade.
   const clipBytes=fs.readFileSync(clip),clipHash=hash(clipBytes);
-  const candidate={schemaVersion:"2.0.0",candidateId:"pair-clip",providerId:"fixture",providerItemId:"clip",mediaType:"open-video",sourceUrl:"https://fixture.invalid/clip",directUrl:"https://fixture.invalid/clip.mp4",thumbnailUrl:null,rights:{status:"KNOWN",license:"cc-by",statement:"Fixture attribution",evidenceUri:"https://fixture.invalid/rights"},technical:{mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10,colorSpace:null,audioChannels:null},relevance:{queryTerms:["powerhouse"],matchedTerms:[],coverage:null,score:null,warning:false},contentHash:clipHash,requestHash:hash("request"),fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"VALUE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"VALUE",frameRate:"VALUE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},provenance:{contractHash:hash("contract"),requestHash:hash("request"),rawRecordHash:hash("raw"),queryVariantId:"q",retrievedAt:"2026-10-14T00:00:00.000Z"},transferRecipe:{providerId:"fixture",providerItemId:"clip",recordUri:"https://fixture.invalid/clip",adapterHash:hash("adapter"),contractHash:hash("contract"),sourceKind:"video",renditionPolicy:"provider-default",providerMetadata:{}}};
+  const candidate={schemaVersion:"2.0.0",candidateId:"pair-clip",providerId:"fixture",providerItemId:"clip",mediaType:"open-video",sourceUrl:"https://fixture.invalid/clip",directUrl:"https://fixture.invalid/clip.mp4",thumbnailUrl:null,rights:{status:"KNOWN",license:"cc-by",statement:"Fixture attribution",evidenceUri:"https://fixture.invalid/rights"},technical:{mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10,colorSpace:null,audioChannels:null},relevance:{queryTerms:["powerhouse"],matchedTerms:["powerhouse"],coverage:1,score:80,warning:false},contentHash:clipHash,requestHash:hash("request"),fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"VALUE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"VALUE",frameRate:"VALUE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},provenance:{contractHash:hash("contract"),requestHash:hash("request"),rawRecordHash:hash("raw"),queryVariantId:"q",retrievedAt:"2026-10-14T00:00:00.000Z"},transferRecipe:{providerId:"fixture",providerItemId:"clip",recordUri:"https://fixture.invalid/clip",adapterHash:hash("adapter"),contractHash:hash("contract"),sourceKind:"video",renditionPolicy:"provider-default",providerMetadata:{}}};
   let lunaCalls=0,haikuCalls=0;
   const context={root,episode,runId,stageId:"P05",capabilitySnapshot:{schemaVersion:"CapabilitySnapshotV1",registryHash:hash("registry"),treatments:[{id:"still-motion",status:"qualified",requiredDataKinds:[]}]},policy:{relevanceRubric:{minimumScore:60,minimumCoverage:0.5}},services:{
     materializeCandidate:async()=>({file:clip,probe:{status:"PASS",measured:{fileSha256:clipHash,mimeType:"video/mp4",codec:"h264",bytes:clipBytes.length,width:640,height:360,durationMs:8000,frameRate:10},evidenceRef:{sha256:clipHash,source:"fixture"}},rightsReceiptHash:hash("rights"),recipeHash:hash("recipe")}),
@@ -207,12 +208,20 @@ try{
     const accept=(grade,flags=[])=>({schemaVersion:"VisualAssessmentV1",verdict:grade==="IDEAL"?"MATCH":"PARTIAL",score:grade==="IDEAL"?90:grade==="SUBSTITUTE"?75:65,caption:"x",shotScale:null,violated:[],imageSha256:s1.sha256,model:P05_GEMINI_JUDGE_MODEL,requestId:"g1",grade,flags,judgementKey:hash(grade+flags.join())});
     const warned={candidateId:"warned",providerId:"youtube",relevance:{queryTerms:["aqueduct","canal","desert"],matchedTerms:["aqueduct"],coverage:0.33,score:40,warning:true}};
     const clean={...warned,candidateId:"clean",relevance:{...warned.relevance,coverage:1,warning:false}};
-    assert.deepEqual(p05CorroborationRule({assessment:accept("IDEAL"),candidate:clean}),{action:"keep"});
-    assert.deepEqual(p05CorroborationRule({assessment:accept("IDEAL",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"});
-    assert.deepEqual(p05CorroborationRule({assessment:accept("GENERIC"),candidate:warned}),{action:"reject",outcome:"generic-uncorroborated"});
-    assert.deepEqual(p05CorroborationRule({assessment:accept("SUBSTITUTE"),candidate:warned}),{action:"tiebreak"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("IDEAL"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("IDEAL",["wrong-place"]),candidate:clean}),{action:"reject",outcome:"hard-flag"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:warned}),{action:"reject",outcome:"generic-uncorroborated"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:warned}),{action:"tiebreak"});
+    // W613: GENERIC needs a strong catalogue match; medium support (no warning, coverage below strongCoverage) rejects.
+    const medium={...clean,relevance:{...clean.relevance,coverage:0.5}};
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:medium}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC with medium catalogue support is rejected");
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("GENERIC"),candidate:clean}),{action:"keep"});
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,assessment:accept("SUBSTITUTE"),candidate:medium}),{action:"keep"});
+    assert.throws(()=>p05CorroborationRule({assessment:accept("GENERIC"),candidate:clean}),/strongCoverage/);
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,stockProvider:true,assessment:accept("GENERIC"),candidate:clean}),{action:"reject",outcome:"generic-uncorroborated"},"GENERIC stock footage is never corroborated by its tags");
+    assert.deepEqual(p05CorroborationRule({strongCoverage:0.67,stockProvider:true,assessment:accept("SUBSTITUTE"),candidate:clean}),{action:"keep"});
     const req={opportunityId:"opp-w609",purpose:"Central Arizona Project canal",context:{places:[{label:"Central Arizona Project"}]}},ctx={root,episode:"EP909",runId};
-    fs.writeFileSync(path.join(root,"build/config/p05_demand.json"),JSON.stringify({metadataTiebreak:{cap:2}}));
+    fs.writeFileSync(path.join(root,"build/config/p05_demand.json"),JSON.stringify({metadataBands:{strongCoverage:0.67},metadataTiebreak:{cap:2}}));
     const generic=await corroborateP05Assessment({assessment:accept("GENERIC"),candidate:warned,requirement:req,sheet:s1,context:ctx,transport:async()=>{throw new Error("no tie-break for GENERIC");}});
     assert.equal(generic.grade,"REJECT");assert.equal(generic.corroboration.outcome,"generic-uncorroborated","GENERIC + P04 warning is rejected without a tie-break");
     let calls=0;const tiebreak=grade=>async input=>{calls++;assert.match(input.systemText,/STRICT SECOND CHECK/);assert.match(input.userText,/Catalogue record/);return {text:JSON.stringify({verdicts:[{index:1,candidateId:"warned",grade,score:grade==="REJECT"?20:80,flags:[],reason:"blue spillway on green hills"}]}),routeProvenance:{requestId:"tb-"+calls}};};

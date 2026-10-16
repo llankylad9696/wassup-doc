@@ -1,0 +1,1050 @@
+[
+ {
+  "group": 1,
+  "requirementId": "opp-57849e9c53881b51bd2462e1",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "metaphor",
+   "idealShot": "High-voltage transmission towers marching across desert terrain away from Black Canyon at dusk, lines carrying the dam's output outward",
+   "subject": "Hoover Dam electrical network",
+   "place": "Hoover Dam region",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "transmission towers and lines",
+    "sense of distance spreading away from the dam"
+   ],
+   "mustAvoid": [
+    "urban power cables unrelated to the dam",
+    "wind or solar farms presented as the source",
+    "power outage or blackout imagery not in narration",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:8018115",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\eaed0ea564465c3cb5a24073493f4afc3e9fdb4222f1c74c53cd8c3e6156654e.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 2,
+  "requirementId": "opp-283b22786134f216f59d5229",
+  "beat": {
+   "purpose": "phase_change",
+   "visualRole": "establishing",
+   "idealShot": "Wide aerial of Lake Mead stretching away behind Hoover Dam, pale bathtub ring visible on canyon walls",
+   "subject": "Lake Mead reservoir",
+   "place": "Lake Mead, Nevada",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Lake Mead open water",
+    "canyon walls"
+   ],
+   "mustAvoid": [
+    "a different lake or reservoir",
+    "Hoover Dam construction-era footage",
+    "city skyline",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:36862089",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\7e817a7569ac60414c2c444eb6851be7e8da5c514f56a2114a93a269b65d480c.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 3,
+  "requirementId": "opp-dae282efe1e4f55f51b31366",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "process",
+   "idealShot": "Water officials around a conference table reviewing documents and river charts, no visible agreement or signing",
+   "subject": "Adaptive operating framework decision process",
+   "place": "Colorado River Basin",
+   "era": {
+    "label": "2026",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "officials reviewing documents or charts"
+   ],
+   "mustAvoid": [
+    "handshakes or signing ceremony implying final consensus",
+    "office workers unrelated to water policy",
+    "specific dates or numbers on screen not in narration",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:6951505",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\458294c5df3c00832e7d71e7194cd7b44ec3f08acba249bf6ae4cf51ae984672.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 4,
+  "requirementId": "opp-16e279b82b31a75dd04b1c13",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "evidence",
+   "idealShot": "Hoover Dam intake towers rising from low Lake Mead water with the broad white bathtub ring showing the falling level",
+   "subject": "Hoover Dam intake towers and bathtub ring",
+   "place": "Hoover Dam and Lake Mead, Black Canyon",
+   "era": {
+    "label": "present day",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Hoover Dam intake towers",
+    "bathtub ring",
+    "low water"
+   ],
+   "mustAvoid": [
+    "charts or graphs",
+    "a different dam",
+    "full reservoir",
+    "1930s construction footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:71442966",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\246973e73fbbb724aa93cb3dc9318e2fc352373bba4709903a01670bcd1f9023.jpg"
+    ]
+   },
+   {
+    "candidateId": "commons-agency:71449923",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\abb8371438a4387efb2047c786497452477e24ff70b6d777d91122f7613a7893.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 5,
+  "requirementId": "opp-05536bc48aed2fe9b9e5b5a1",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "metaphor",
+   "idealShot": "Water released through a dam or canal gate, the river moving on under managed control",
+   "subject": "responsibilities under the agreements",
+   "place": "Colorado River",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "managed river infrastructure"
+   ],
+   "mustAvoid": [
+    "a different river",
+    "naming specific agencies not in the narration",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:19711740",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\dc4dd569ca6e4daab67dcb637c60808b6c1e888c270f2a9c270b8b27735b3ead.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 6,
+  "requirementId": "opp-d2941007b99b69c3a27f9c44",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Aerial of the river below Hoover Dam winding through desert country, a single river serving many users",
+   "subject": "River shared by many users",
+   "place": "Colorado River below Hoover Dam",
+   "era": {
+    "label": "2022 drought",
+    "fromYear": 2022,
+    "toYear": 2022
+   },
+   "mustShow": [
+    "the river in desert landscape",
+    "sense of one river crossing a wide region"
+   ],
+   "mustAvoid": [
+    "lush green rivers outside the arid West",
+    "invented maps with specific allocation numbers",
+    "a different dam",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:36448222",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\16c392750876687a3c680fcf623df07885227464d051d847636839b8fe8d5368.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:20598075",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\381d4a8ac1386620a480aa092d7db07329b368df5f896e4d08ccdc27d88826c1.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:36082410",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\04ae5b3c98b507c566476f95420af2e71b123c220cf613c7280a36315bb2ba6b.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 7,
+  "requirementId": "opp-1f75093883d0c156202c7043",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Present-day wide view of Lake Mead with low water and exposed shoreline, Hoover Dam region",
+   "subject": "Lake Mead surface level",
+   "place": "Lake Mead, Nevada-Arizona",
+   "era": {
+    "label": "present day",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Lake Mead",
+    "exposed shoreline"
+   ],
+   "mustAvoid": [
+    "full reservoir",
+    "a different lake",
+    "1930s archival footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:45413707",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\12abc251c1bc5ce57a4a121043442e620bf8f501bb64f12d6b2612e9c064c04b.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 8,
+  "requirementId": "opp-9460ce05ac9de5be2b630d10",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Aerial shot of the Colorado River crossing the US-Mexico border, border fence visible beside the water",
+   "subject": "river crossing the border",
+   "place": "Colorado River, US-Mexico border",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "border line or fence",
+    "river crossing it"
+   ],
+   "mustAvoid": [
+    "Rio Grande border scenes",
+    "migrant enforcement footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:20594699",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\73837a30e8f3f60956a84bb2f994b24a71fd139ba1a743344f3c6d7d604e6efc.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 9,
+  "requirementId": "opp-c3a47081b2547175ff164b71",
+  "beat": {
+   "purpose": "chapter_open",
+   "visualRole": "establishing",
+   "idealShot": "Wide aerial of Lake Mead stretching away behind Hoover Dam, pale bathtub ring visible on canyon walls",
+   "subject": "Lake Mead reservoir",
+   "place": "Lake Mead, Nevada",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Lake Mead open water",
+    "canyon walls"
+   ],
+   "mustAvoid": [
+    "a different lake or reservoir",
+    "Hoover Dam construction-era footage",
+    "city skyline",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:30158149",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\4e178b6383d81a99e5deaa9e9e5359e68d83ad64ac82a829d8c01569fb7bfc0f.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:38994383",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\0483493bf535641fcf2443ba4b54d1462b487a60461ac41cd44b35dcc275772b.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:36862089",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\7e817a7569ac60414c2c444eb6851be7e8da5c514f56a2114a93a269b65d480c.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 10,
+  "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "archival",
+   "idealShot": "Archival photo of Hoover Dam construction crews working on the canyon wall or dam face, showing the hazardous on-site conditions",
+   "subject": "Hoover Dam construction workers on site",
+   "place": "Hoover Dam, Black Canyon, Nevada-Arizona border",
+   "era": {
+    "label": "Hoover Dam construction, mid-1930s",
+    "fromYear": 1931,
+    "toYear": 1936
+   },
+   "mustShow": [
+    "construction workers at the dam site",
+    "Black Canyon walls or dam structure"
+   ],
+   "mustAvoid": [
+    "office workers",
+    "modern machinery",
+    "a different dam",
+    "graves or cemeteries not tied to Hoover Dam",
+    "modern hard-hat crews",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:27329829",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\90c8f677c262307ebb756bc2f4de4ad2b1028b9d265f2dab3c4476051d772c6f.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 11,
+  "requirementId": "opp-fe3fd653cf489354b9bca905",
+  "beat": {
+   "purpose": "chapter_open",
+   "visualRole": "establishing",
+   "idealShot": "Aerial view of the Colorado River approaching the US-Mexico border",
+   "subject": "Colorado River at the Mexico border",
+   "place": "Colorado River, US-Mexico border",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River",
+    "border region landscape"
+   ],
+   "mustAvoid": [
+    "Rio Grande",
+    "Grand Canyon scenery presented as the border",
+    "a different river",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:36029895",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\6f9cba18176d2cc49b447ade9cb5cf776bc2d8ab054886b34fe9c2ca032c7f5a.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 12,
+  "requirementId": "opp-91b9ff242d4373d9e4e5e263",
+  "beat": {
+   "purpose": "chapter_open",
+   "visualRole": "establishing",
+   "idealShot": "Wide view of Lake Mead at low water with the pale bathtub ring and newly exposed shoreline",
+   "subject": "Lake Mead falling water level and exposed shoreline",
+   "place": "Lake Mead, Nevada",
+   "era": {
+    "label": "2022 drought",
+    "fromYear": 2022,
+    "toYear": 2022
+   },
+   "mustShow": [
+    "low lake level",
+    "bathtub ring on canyon walls"
+   ],
+   "mustAvoid": [
+    "full reservoir at high water",
+    "a different lake or reservoir",
+    "historic 1930s construction footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:38244488",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\2d62dad601320cf0fb04bb3179301ef79e2c18689717f0e125e26d1a6e157813.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 13,
+  "requirementId": "opp-7dd036bce1c41b22ba810301",
+  "beat": {
+   "purpose": "numeric_claim",
+   "visualRole": "establishing",
+   "idealShot": "Aerial view of the Colorado River approaching the US-Mexico border",
+   "subject": "Colorado River at the Mexico border",
+   "place": "Colorado River, US-Mexico border",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River",
+    "border region landscape"
+   ],
+   "mustAvoid": [
+    "Rio Grande",
+    "Grand Canyon scenery presented as the border",
+    "a different river",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:11191737",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\39616567cfb57efc437756a216a4f37b481bd40a44c1be1a99eda8f486b8dd67.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:11191736",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\382b9316066d8547a0b9d1fa80e3a4d636af554e6f08d2a8b9bb3cbcce5489a6.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 14,
+  "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "data",
+   "idealShot": "Simple chart showing Hoover Dam generation falling by about thirty percent from its historical level",
+   "subject": "Hoover Dam electricity generation decline",
+   "place": "Hoover Dam",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "a decline of about thirty percent"
+   ],
+   "mustAvoid": [
+    "invented yearly data points",
+    "a total shutdown or zero output",
+    "capacity figures not in the claim",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:30453656",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\bd88367e8a6384c0dfd1e2a7103ea29e92a3ce624518753c69c00536d8a3b4e7.jpg"
+    ]
+   },
+   {
+    "candidateId": "commons-agency:30453536",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\407dc6d200c4eba7d72f70cbf994d113722da4f5a0bbf8d219f44c508a4d41bb.jpg"
+    ]
+   },
+   {
+    "candidateId": "commons-agency:30453682",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\518b63e754d8c8bf8c0e1378037edd9fc821d579ed436ece536c7c170c7750f9.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 15,
+  "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "archival",
+   "idealShot": "Archival view of the powerplant and appurtenant works under construction at the dam's base, then a large concrete bucket swinging on a cableway",
+   "subject": "Hoover Dam powerplant, associated works and concrete buckets",
+   "place": "Hoover Dam, Black Canyon, Nevada-Arizona border",
+   "era": {
+    "label": "Hoover Dam construction, 1930s",
+    "fromYear": 1933,
+    "toYear": 1935
+   },
+   "mustShow": [
+    "powerplant or associated structures",
+    "concrete bucket on cableway"
+   ],
+   "mustAvoid": [
+    "modern turbine hall interior",
+    "modern cranes",
+    "a different dam",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:27327774",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\175435c9fc4f00917a3aeb2f84b57d685bc05f08b3bead31d94a29c569e64d85.jpg"
+    ]
+   },
+   {
+    "candidateId": "commons-agency:2609381",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\fb0dc5ed1188075777f64a54e04b42c64cfbce4e06b944d99e362e6a203fbcd2.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 16,
+  "requirementId": "opp-e47a771165bd701537ea1f2c",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "metaphor",
+   "idealShot": "Slow aerial over the Colorado River flowing through desert canyon below Lake Mead, conveying an unresolved shared resource",
+   "subject": "Colorado River",
+   "place": "Arizona–Nevada",
+   "era": {
+    "label": "2026",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River in desert landscape"
+   ],
+   "mustAvoid": [
+    "a different river",
+    "flooding or high-water imagery",
+    "signing ceremony implying resolution",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:20598051",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\5d2df6bd746922fd55de8a3db1dfd3e25a7e1c52a78e49d2c885d87f3f0a20e4.jpg"
+    ]
+   },
+   {
+    "candidateId": "pexels:36082410",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\04ae5b3c98b507c566476f95420af2e71b123c220cf613c7280a36315bb2ba6b.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 17,
+  "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "establishing",
+   "idealShot": "Side-on view of Hoover Dam that shows the high reservoir level behind it and the much lower river at its base, making the height difference clear",
+   "subject": "Water level difference held by Hoover Dam",
+   "place": "Hoover Dam",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Lake Mead level behind the dam",
+    "river level at the dam's base"
+   ],
+   "mustAvoid": [
+    "invented numeric overlays",
+    "drought bathtub-ring shots presented as the main point",
+    "a different dam",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:13448387",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\d21abc232bc1a1d2f42d1f7e35273837a11789c6ed0e598e120782bb7ef78dc9.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 18,
+  "requirementId": "opp-8de14be8c03130cc5c108a85",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Archival wide shot of the canyon showing tunnel portals cut into the Arizona-side wall",
+   "subject": "Arizona-side diversion tunnel portals",
+   "place": "Black Canyon, Arizona side",
+   "era": {
+    "label": "Hoover Dam construction, 1932",
+    "fromYear": 1931,
+    "toYear": 1932
+   },
+   "mustShow": [
+    "tunnel portals in canyon wall",
+    "Colorado River below"
+   ],
+   "mustAvoid": [
+    "Grand Canyon scenery",
+    "modern bypass bridge",
+    "finished dam",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:17394105",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\281efb87d825bbbd70bd458a50172bb24ef267d35e150d64c11c85941f6a8e98.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 19,
+  "requirementId": "opp-951d8d0fa80921003eb9750c",
+  "beat": {
+   "purpose": "chapter_open",
+   "visualRole": "evidence",
+   "idealShot": "Lake Mead at its 2022 low: exposed pale mineral bathtub ring above shrunken water near Hoover Dam",
+   "subject": "Lake Mead 2022 low water level",
+   "place": "Lake Mead, Nevada-Arizona",
+   "era": {
+    "label": "2022 drought low",
+    "fromYear": 2022,
+    "toYear": 2022
+   },
+   "mustShow": [
+    "Lake Mead low water",
+    "white bathtub ring on canyon walls"
+   ],
+   "mustAvoid": [
+    "full reservoir",
+    "a different lake or dam",
+    "1930s construction footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:45408036",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\e4206a4054f0425775e1b35f83b9b0cfd5b305e64fe4514caba78faaa366f5ec.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 20,
+  "requirementId": "opp-b141f506a65b9b82f02c05b4",
+  "beat": {
+   "purpose": "named_entity",
+   "visualRole": "establishing",
+   "idealShot": "Wide view of Hoover Dam in Black Canyon with Lake Mead behind it and the Colorado River below, framing the canyon as the origin point",
+   "subject": "Hoover Dam and the Colorado River",
+   "place": "Hoover Dam, Black Canyon, Colorado River",
+   "era": {
+    "label": "present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Hoover Dam",
+    "canyon walls"
+   ],
+   "mustAvoid": [
+    "a different dam",
+    "Glen Canyon Dam",
+    "construction-era archival footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:45409121",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\bf968c289d9624159fe9b93a6d755471ff9f2242ea3b36787bffa73207859580.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 21,
+  "requirementId": "opp-549fac408b1df43dbb68892d",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "The Colorado River flowing downstream from the base of Hoover Dam through Black Canyon",
+   "subject": "Water continuing downstream of Hoover Dam",
+   "place": "Colorado River below Hoover Dam",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "river downstream of the dam",
+    "base of Hoover Dam"
+   ],
+   "mustAvoid": [
+    "Lake Mead's upstream side",
+    "a different river or canyon",
+    "spillway flooding footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:11806641",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\8ac725084b4d46fbcd7eee61b1a2637136bcfcffc7d02e48142682973abb533a.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 22,
+  "requirementId": "opp-cd2adae714c78d5d29d9b2c2",
+  "beat": {
+   "purpose": "phase_change",
+   "visualRole": "establishing",
+   "idealShot": "Aerial view of the Colorado River approaching the US-Mexico border",
+   "subject": "Colorado River at the Mexico border",
+   "place": "Colorado River, US-Mexico border",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River",
+    "border region landscape"
+   ],
+   "mustAvoid": [
+    "Rio Grande",
+    "Grand Canyon scenery presented as the border",
+    "a different river",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:36448301",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\caa596412968d8624822b769ae66905644ea801b7d002e08febaed362cc71191.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 23,
+  "requirementId": "opp-a2ce0228a71e80d54fb3bbde",
+  "beat": {
+   "purpose": "numeric_claim",
+   "visualRole": "establishing",
+   "idealShot": "Wide view of Hoover Dam in Black Canyon with Lake Mead behind it and the Colorado River below, framing the canyon as the origin point",
+   "subject": "Hoover Dam and the Colorado River",
+   "place": "Hoover Dam, Black Canyon, Colorado River",
+   "era": {
+    "label": "present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Hoover Dam",
+    "canyon walls"
+   ],
+   "mustAvoid": [
+    "a different dam",
+    "Glen Canyon Dam",
+    "construction-era archival footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:45409095",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\83391e166c5062403028064918dd71b753eba70deb63f550dff1e46d67ff7a91.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 24,
+  "requirementId": "opp-cc45762300f8407d5697746c",
+  "beat": {
+   "purpose": "phase_change",
+   "visualRole": "establishing",
+   "idealShot": "Wide view of Hoover Dam in Black Canyon with Lake Mead behind it and the Colorado River below, framing the canyon as the origin point",
+   "subject": "Hoover Dam and the Colorado River",
+   "place": "Hoover Dam, Black Canyon, Colorado River",
+   "era": {
+    "label": "present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Hoover Dam",
+    "canyon walls"
+   ],
+   "mustAvoid": [
+    "a different dam",
+    "Glen Canyon Dam",
+    "construction-era archival footage",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "commons-agency:123613678",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\0d3528d31112193f0784c075fdd2902fbca2b6765291ecefd0e600169c21687d.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 25,
+  "requirementId": "opp-b553f36bbe8b8c144824b6ff",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Aerial of the lower Colorado River with canals diverting water to farms and cities, illustrating consumptive use in the Lower Division",
+   "subject": "Lower Division consumptive water use",
+   "place": "Lower Colorado River Basin",
+   "era": {
+    "label": "modern",
+    "fromYear": 2026,
+    "toYear": 2028
+   },
+   "mustShow": [
+    "Colorado River diversion canals or irrigated fields"
+   ],
+   "mustAvoid": [
+    "Upper Basin mountain headwaters",
+    "a different river",
+    "dam construction scenes",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:20598080",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\1d1d11fc1ccd70af7de4f93ce3d2f145602b8b6cf2c7323f38d205adeefd2839.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 26,
+  "requirementId": "opp-b1041f64d885240dc21a78da",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Colorado River flowing into a shrunken Lake Mead with exposed dry shoreline, showing the dam's dependence on inflow it cannot command",
+   "subject": "Colorado River inflow to a low Lake Mead",
+   "place": "Colorado River, Lake Mead",
+   "era": {
+    "label": "Present day",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River or reservoir inflow",
+    "exposed Lake Mead shoreline"
+   ],
+   "mustAvoid": [
+    "flooding or high-water river",
+    "a different river",
+    "full reservoir",
+    "dam spillway releases",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:20151083",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\ad854914d60b5da35f9a5365476ad602303dba64e9fb41dfe645423888bcd225.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 27,
+  "requirementId": "opp-c320eccfcc4f15c7731eb74f",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "location",
+   "idealShot": "Present-day Colorado River flowing through tribal reservation land in the desert Southwest, wide landscape view",
+   "subject": "Colorado River Basin tribal nations",
+   "place": "Colorado River Basin tribal lands",
+   "era": {
+    "label": "modern",
+    "fromYear": 2020,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River in desert landscape",
+    "tribal land context"
+   ],
+   "mustAvoid": [
+    "stereotyped costumes or staged ceremonies",
+    "a named tribe not stated in the narration",
+    "a different river",
+    "1930s dam construction crews",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:20598075",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\381d4a8ac1386620a480aa092d7db07329b368df5f896e4d08ccdc27d88826c1.jpg"
+    ]
+   }
+  ]
+ },
+ {
+  "group": 28,
+  "requirementId": "opp-251162f79850865d9b12ed03",
+  "beat": {
+   "purpose": "Maintain a primary visual for this narrated beat",
+   "visualRole": "establishing",
+   "idealShot": "Wide aerial following the Colorado River through desert canyon toward the horizon, suggesting a long planning horizon",
+   "subject": "long-term river planning",
+   "place": "Colorado River",
+   "era": {
+    "label": "modern",
+    "fromYear": 2026,
+    "toYear": 2026
+   },
+   "mustShow": [
+    "Colorado River in desert landscape"
+   ],
+   "mustAvoid": [
+    "tropical or green river valleys",
+    "a different dam",
+    "1930s construction scenes",
+    "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark."
+   ]
+  },
+  "candidates": [
+   {
+    "candidateId": "pexels:36029897",
+    "evidence": "evidence-sheet",
+    "frames": [
+     "C:\\Users\\munya\\Desktop\\TQP hyper\\channels\\titanic-works\\build\\runtime\\pipeline\\EP001\\checks_cache\\judge_sheets\\d752402eb8337ecbfb602375be054116504b1fc5baad6e6ea4ac8f5c8e8aa975.jpg"
+    ]
+   }
+  ]
+ }
+]

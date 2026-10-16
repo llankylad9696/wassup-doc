@@ -5386,7 +5386,7 @@
     },
     {
       "id": "p05-metadata-corroboration",
-      "statement": "A P05 vision accept must be corroborated by P04's independent catalogue metadata relevance: GENERIC with a P04 warning is rejected; IDEAL/SUBSTITUTE with a warning needs a strict gemini-3.8-flash tie-break (cached, capped per episode by p05_demand.json metadataTiebreak.cap) and every non-confirm (reject, unavailable, cap, unparsed) rejects with a typed outcome (W609).",
+      "statement": "A P05 vision accept must be corroborated by P04's independent catalogue metadata relevance: GENERIC needs a strong catalogue match and is never corroborated by stock-api tags (W613); IDEAL/SUBSTITUTE with a warning needs a strict gemini-3.8-flash tie-break (cached, capped per episode by p05_demand.json metadataTiebreak.cap) and every non-confirm (reject, unavailable, cap, unparsed) rejects with a typed outcome (W609).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Top-professional baseline + wrong media must never reach the finished video (W609)",
       "enforcement": [
         {

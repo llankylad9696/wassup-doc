@@ -4233,3 +4233,11 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
 - Eval: background agent labels plan/orders/W609/label_tasks.json (40 random of 183 kept accepts) -> plan/orders/W609/labels.json.
 - Disk: 44 GB free after retiring 11 collected worktrees; .tmp/rehearsal/titanic-works 12 GB (2026-10-04) is a cleanup candidate
   (link-scan first). Cron e7cf313c ticks :07/:27/:47.
+
+## UPDATE 341 (2026-10-16 03:05 SAST) - W613 false-accept fix; hotfix ship 139
+- Label audit (plan/orders/W609/labels.json, strict editor, 40 random kept accepts): 25 WRONG. W613: GENERIC needs strong catalogue
+  match; stock-api GENERIC rejected; stricter rubric (subject type + landscape/era consistency, misleading = REJECT); rubric hash in
+  judgementKey (all EP001 pairs re-judge on Gemini - expected, cheap). Measured new rubric + rules on 33 labelled: FA 1 (IDEAL pexels
+  red sandstone for a Mexico beat; P12 watch-through W606 is the last line). Eval files plan/orders/W609/w613_*.json.
+- Hotfix ship 139 (SHIP_HOTFIX_REASON: live P05 accepting wrong media). Log plan/orders/W449/ship139_runner.out.
+- Lanes: W606 resumes 03:24 (Codex B), W604 05:14 (Codex C) via .tmp/resume_lanes_2.sh; W612 on Luna/default (check dispatch.out).

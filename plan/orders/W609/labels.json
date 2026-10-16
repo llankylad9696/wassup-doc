@@ -1,0 +1,326 @@
+{
+  "labeler": "claude (director-delegated, by eye)",
+  "standard": "strict documentary editor",
+  "labels": [
+    {
+      "requirementId": "opp-57849e9c53881b51bd2462e1",
+      "candidateId": "pexels:8018115",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "A single European-style lattice power pylon silhouetted against dark storm clouds; no dam, lake or desert.",
+      "why": "Beat is the intake towers; a generic pylon is the wrong subject and nothing ties it to Hoover Dam."
+    },
+    {
+      "requirementId": "opp-283b22786134f216f59d5229",
+      "candidateId": "pexels:36862089",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Flat calm lake with a low, flat scrub-covered shoreline and faint distant mountains.",
+      "why": "Flat steppe-type lakeshore contradicts Lake Mead's rugged canyon-and-mountain desert shoreline."
+    },
+    {
+      "requirementId": "opp-dae282efe1e4f55f51b31366",
+      "candidateId": "pexels:6951505",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Corporate stock footage of a man and woman in a modern conference room with microphones and laptops.",
+      "why": "Staged business meeting would be read as the actual Interior/Basin States talks; no Lake Mead or Arizona/Nevada content."
+    },
+    {
+      "requirementId": "opp-16e279b82b31a75dd04b1c13",
+      "candidateId": "commons-agency:71442966",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Aerial of Hoover Dam, the bypass bridge, powerhouse and Lake Mead with a bathtub ring in Black Canyon.",
+      "why": "Unmistakably Hoover Dam and Lake Mead."
+    },
+    {
+      "requirementId": "opp-05536bc48aed2fe9b9e5b5a1",
+      "candidateId": "pexels:19711740",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Small stone weir with railing on a river in green grassy farmland with bare deciduous trees.",
+      "why": "Temperate European-looking countryside contradicts the Colorado River at Mexico."
+    },
+    {
+      "requirementId": "opp-d2941007b99b69c3a27f9c44",
+      "candidateId": "pexels:36448222",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Top-down aerial of a narrow muddy creek between scrubby dry banks.",
+      "why": "A small desert creek is not a dam, intake or reservoir and does not depict Hoover Dam."
+    },
+    {
+      "requirementId": "opp-1f75093883d0c156202c7043",
+      "candidateId": "commons-agency:45413707",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "High aerial from an airliner window of a desert reservoir arm among barren ridges.",
+      "why": "Consistent with Lake Mead/Black Canyon region desert reservoir; nothing contradicts."
+    },
+    {
+      "requirementId": "opp-9460ce05ac9de5be2b630d10",
+      "candidateId": "pexels:20594699",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Aerial of lush green orchards/farm plots beside a muddy tree-lined river with red-roofed houses.",
+      "why": "Green intensive farmland and village look European/Mediterranean, not the Colorado River in Mexico."
+    },
+    {
+      "requirementId": "opp-c3a47081b2547175ff164b71",
+      "candidateId": "pexels:30158149",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Lake Hollywood reservoir with the Mulholland Dam arches and the Hollywood Sign on the hill behind.",
+      "why": "Identifiably Los Angeles, not Hoover Dam/Lake Mead."
+    },
+    {
+      "requirementId": "opp-c3a47081b2547175ff164b71",
+      "candidateId": "pexels:38994383",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Aerial of a long straight buttressed/multi-arch dam on flat dark terrain beside a wide reservoir.",
+      "why": "A straight dam on flat land is identifiably not Hoover's curved arch in Black Canyon."
+    },
+    {
+      "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+      "candidateId": "commons-agency:27329829",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Black-and-white 1930s view down Black Canyon with cableway, construction works and buildings.",
+      "why": "Right place and era for Hoover Dam construction."
+    },
+    {
+      "requirementId": "opp-c3a47081b2547175ff164b71",
+      "candidateId": "pexels:36862089",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Flat calm lake with a low, flat scrub-covered shoreline and faint distant mountains.",
+      "why": "Flat steppe-type lakeshore contradicts Lake Mead's rugged canyon setting."
+    },
+    {
+      "requirementId": "opp-d2941007b99b69c3a27f9c44",
+      "candidateId": "pexels:20598075",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Aerial of a wide arid badlands valley with a narrow winding creek.",
+      "why": "Open badlands creek is not a dam, intake or reservoir and does not depict Hoover Dam."
+    },
+    {
+      "requirementId": "opp-fe3fd653cf489354b9bca905",
+      "candidateId": "pexels:36029895",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Sunset aerial over dark red sandstone canyon country with a small glinting river bend.",
+      "why": "Colorado Plateau slickrock canyon contradicts the flat lower Colorado/delta at Mexico."
+    },
+    {
+      "requirementId": "opp-91b9ff242d4373d9e4e5e263",
+      "candidateId": "pexels:38244488",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "A rock/earthfill embankment dam face with green reservoir water and arid hills.",
+      "why": "An earthfill embankment dam is visibly not Hoover's concrete arch-gravity dam."
+    },
+    {
+      "requirementId": "opp-7dd036bce1c41b22ba810301",
+      "candidateId": "pexels:11191737",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Green river under red sandstone cliffs next to harvested farm fields on a high plateau.",
+      "why": "Red-rock Colorado Plateau scenery contradicts the Mexico border reach of the river."
+    },
+    {
+      "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+      "candidateId": "commons-agency:30453656",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Hoover Dam's intake towers standing in Lake Mead with the bathtub ring behind.",
+      "why": "Exactly the named facility."
+    },
+    {
+      "requirementId": "opp-7dd036bce1c41b22ba810301",
+      "candidateId": "pexels:11191736",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "River in a rocky sandstone canyon with tamarisk/brush banks under clouds.",
+      "why": "Upstream canyon-country river, not the Colorado at the Mexico border."
+    },
+    {
+      "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+      "candidateId": "commons-agency:27327774",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Black-and-white 1930s Black Canyon with diversion tunnel portals, a blast, cableway and bridges.",
+      "why": "Right place and construction era; acceptable substitute for concrete-placement beat."
+    },
+    {
+      "requirementId": "opp-e47a771165bd701537ea1f2c",
+      "candidateId": "pexels:20598051",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Aerial of a small greenish creek beside red-and-white badlands and desert scrub.",
+      "why": "Generic Southwest desert river; nothing contradicts Arizona/Nevada."
+    },
+    {
+      "requirementId": "opp-e47a771165bd701537ea1f2c",
+      "candidateId": "pexels:36082410",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Aerial of red desert with a sandstone butte and a green riparian strip winding across.",
+      "why": "Generic Southwest desert; nothing contradicts Arizona."
+    },
+    {
+      "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+      "candidateId": "pexels:13448387",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Turbulent outflow from a small concrete outlet structure with riprap and a green grass bank.",
+      "why": "Small outlet on a green grassy bank contradicts Hoover's desert intake towers."
+    },
+    {
+      "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+      "candidateId": "commons-agency:27327774",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Black-and-white 1930s Black Canyon with diversion tunnel portals, a blast, cableway and bridges.",
+      "why": "Right place and construction era."
+    },
+    {
+      "requirementId": "opp-8de14be8c03130cc5c108a85",
+      "candidateId": "commons-agency:17394105",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Black-and-white 1930s aerial of Black Canyon construction yard, tunnel openings and steel bridge.",
+      "why": "Right place and era for diversion tunnels."
+    },
+    {
+      "requirementId": "opp-951d8d0fa80921003eb9750c",
+      "candidateId": "commons-agency:45408036",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "High aerial of a desert reservoir arm among barren brown ridges.",
+      "why": "Consistent with Lake Mead; nothing contradicts."
+    },
+    {
+      "requirementId": "opp-b141f506a65b9b82f02c05b4",
+      "candidateId": "commons-agency:45409121",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "High aerial of a deep narrow gorge with water at the bottom cutting a green vegetated plateau.",
+      "why": "Green forested plateau gorge (Black Canyon of the Gunnison type) is not Hoover's Black Canyon or Lake Mead."
+    },
+    {
+      "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+      "candidateId": "commons-agency:30453536",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "CORRECT",
+      "visible": "Hoover Dam visitor centre, intake towers, transmission tower and dam crest with Lake Mead.",
+      "why": "Unmistakably Hoover Dam."
+    },
+    {
+      "requirementId": "opp-549fac408b1df43dbb68892d",
+      "candidateId": "pexels:11806641",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Concrete weir with piers and walkway, ferns and green vegetation along the bank.",
+      "why": "Small green-banked weir is not Hoover Dam or its intakes."
+    },
+    {
+      "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+      "candidateId": "commons-agency:2609381",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Nineteenth-century survey photo of an undammed Black Canyon with a boulder in the river.",
+      "why": "Pre-dam 1870s canyon is the wrong era for a 1933-35 concrete-placement beat."
+    },
+    {
+      "requirementId": "opp-cd2adae714c78d5d29d9b2c2",
+      "candidateId": "pexels:36448301",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Calm river below red-banded, sagebrush-covered sedimentary hills.",
+      "why": "High-plateau sagebrush canyon contradicts the Mexico border reach."
+    },
+    {
+      "requirementId": "opp-a2ce0228a71e80d54fb3bbde",
+      "candidateId": "commons-agency:45409095",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "High aerial of a rugged canyon cutting a green vegetated plateau, no water visible.",
+      "why": "Green plateau gorge is not Hoover Dam/Lake Mead country."
+    },
+    {
+      "requirementId": "opp-cc45762300f8407d5697746c",
+      "candidateId": "commons-agency:123613678",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Very high aerial of green-grey vegetated uplands with a narrow canyon reservoir.",
+      "why": "Green vegetated plateau does not match the barren Lake Mead/Black Canyon desert."
+    },
+    {
+      "requirementId": "opp-283b22786134f216f59d5229",
+      "candidateId": "pexels:36862089",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Flat calm lake with a low, flat scrub-covered shoreline and faint distant mountains.",
+      "why": "Flat steppe-type lakeshore contradicts Lake Mead's rugged canyon setting."
+    },
+    {
+      "requirementId": "opp-b553f36bbe8b8c144824b6ff",
+      "candidateId": "pexels:20598080",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Aerial of a small creek under a dirt-road bridge in red badlands and desert scrub.",
+      "why": "Generic Southwest desert water; nothing contradicts Arizona/Nevada."
+    },
+    {
+      "requirementId": "opp-16e279b82b31a75dd04b1c13",
+      "candidateId": "commons-agency:71449923",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Aerial of the Hoover Dam bypass bridge with the dam at right and Lake Mead beyond.",
+      "why": "Unmistakably Hoover Dam/Lake Mead."
+    },
+    {
+      "requirementId": "opp-b1041f64d885240dc21a78da",
+      "candidateId": "pexels:20151083",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Low-resolution view of a green-teal lake between smooth vegetated green hills.",
+      "why": "Smooth green hills contradict the barren rocky Black Canyon/Lake Mead setting."
+    },
+    {
+      "requirementId": "opp-3f34092f42bc4c4b3c518d18",
+      "candidateId": "commons-agency:30453682",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Hoover Dam visitor centre tower, concrete penstock tower and transmission towers on canyon rock.",
+      "why": "Unmistakably Hoover Dam."
+    },
+    {
+      "requirementId": "opp-d2941007b99b69c3a27f9c44",
+      "candidateId": "pexels:36082410",
+      "judgeGrade": "GENERIC",
+      "label": "WRONG",
+      "visible": "Aerial of red desert with a sandstone butte and a green riparian strip.",
+      "why": "Open desert valley is not a dam, intake or reservoir and does not depict Hoover Dam."
+    },
+    {
+      "requirementId": "opp-c320eccfcc4f15c7731eb74f",
+      "candidateId": "pexels:20598075",
+      "judgeGrade": "GENERIC",
+      "label": "CORRECT",
+      "visible": "Aerial of a wide arid badlands valley with a narrow winding creek.",
+      "why": "Generic Colorado Basin desert for a basin-tribes rights beat; nothing contradicts."
+    },
+    {
+      "requirementId": "opp-251162f79850865d9b12ed03",
+      "candidateId": "pexels:36029897",
+      "judgeGrade": "SUBSTITUTE",
+      "label": "WRONG",
+      "visible": "Dusk view of a small creek through red sandstone canyon country under a mesa.",
+      "why": "Colorado Plateau red-rock scenery contradicts the Mexico reach."
+    }
+  ]
+}

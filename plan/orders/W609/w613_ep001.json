@@ -1,0 +1,972 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "thinking": "high",
+ "resolution": "MEDIA_RESOLUTION_HIGH",
+ "calls": [
+  {
+   "group": 1,
+   "status": 200,
+   "ms": 11246,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1752,
+    "candidatesTokenCount": 118,
+    "totalTokenCount": 3107,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 674
+     }
+    ],
+    "thoughtsTokenCount": 1237,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 2,
+   "status": 200,
+   "ms": 6734,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1725,
+    "candidatesTokenCount": 121,
+    "totalTokenCount": 2270,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 647
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     }
+    ],
+    "thoughtsTokenCount": 424,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 3,
+   "status": 200,
+   "ms": 11110,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1738,
+    "candidatesTokenCount": 115,
+    "totalTokenCount": 2645,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 660
+     }
+    ],
+    "thoughtsTokenCount": 792,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 4,
+   "status": 200,
+   "ms": 12742,
+   "verdicts": 2,
+   "expected": 2,
+   "usage": {
+    "promptTokenCount": 2838,
+    "candidatesTokenCount": 205,
+    "totalTokenCount": 3850,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 2146
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 692
+     }
+    ],
+    "thoughtsTokenCount": 807,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 5,
+   "status": 200,
+   "ms": 7336,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1718,
+    "candidatesTokenCount": 124,
+    "totalTokenCount": 2690,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 640
+     }
+    ],
+    "thoughtsTokenCount": 848,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 6,
+   "status": 200,
+   "ms": 15055,
+   "verdicts": 3,
+   "expected": 3,
+   "usage": {
+    "promptTokenCount": 3945,
+    "candidatesTokenCount": 294,
+    "totalTokenCount": 6514,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 3234
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 711
+     }
+    ],
+    "thoughtsTokenCount": 2275,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 7,
+   "status": 200,
+   "ms": 8799,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1714,
+    "candidatesTokenCount": 107,
+    "totalTokenCount": 2250,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1064
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 650
+     }
+    ],
+    "thoughtsTokenCount": 429,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 8,
+   "status": 200,
+   "ms": 9027,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1727,
+    "candidatesTokenCount": 124,
+    "totalTokenCount": 2490,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 649
+     }
+    ],
+    "thoughtsTokenCount": 639,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 9,
+   "status": 200,
+   "ms": 6198,
+   "verdicts": 3,
+   "expected": 3,
+   "usage": {
+    "promptTokenCount": 3925,
+    "candidatesTokenCount": 339,
+    "totalTokenCount": 5036,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 691
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 3234
+     }
+    ],
+    "thoughtsTokenCount": 772,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 10,
+   "status": 200,
+   "ms": 4084,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1774,
+    "candidatesTokenCount": 116,
+    "totalTokenCount": 2444,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1080
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 694
+     }
+    ],
+    "thoughtsTokenCount": 554,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 11,
+   "status": 200,
+   "ms": 4641,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1720,
+    "candidatesTokenCount": 127,
+    "totalTokenCount": 2774,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 642
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     }
+    ],
+    "thoughtsTokenCount": 927,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 12,
+   "status": 200,
+   "ms": 3719,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1738,
+    "candidatesTokenCount": 110,
+    "totalTokenCount": 2575,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 660
+     }
+    ],
+    "thoughtsTokenCount": 727,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 13,
+   "status": 429,
+   "ms": 93462,
+   "verdicts": 0,
+   "expected": 2,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 14,
+   "status": 429,
+   "ms": 95161,
+   "verdicts": 0,
+   "expected": 3,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 15,
+   "status": 200,
+   "ms": 7623,
+   "verdicts": 2,
+   "expected": 2,
+   "usage": {
+    "promptTokenCount": 2879,
+    "candidatesTokenCount": 224,
+    "totalTokenCount": 4577,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 2172
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 707
+     }
+    ],
+    "thoughtsTokenCount": 1474,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 16,
+   "status": 200,
+   "ms": 5311,
+   "verdicts": 2,
+   "expected": 2,
+   "usage": {
+    "promptTokenCount": 2830,
+    "candidatesTokenCount": 211,
+    "totalTokenCount": 4017,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 674
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 2156
+     }
+    ],
+    "thoughtsTokenCount": 976,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 17,
+   "status": 200,
+   "ms": 2700,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1755,
+    "candidatesTokenCount": 127,
+    "totalTokenCount": 2199,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 677
+     }
+    ],
+    "thoughtsTokenCount": 317,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 18,
+   "status": 200,
+   "ms": 5270,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1750,
+    "candidatesTokenCount": 121,
+    "totalTokenCount": 2529,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1092
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 658
+     }
+    ],
+    "thoughtsTokenCount": 658,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 19,
+   "status": 200,
+   "ms": 5864,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1748,
+    "candidatesTokenCount": 67,
+    "totalTokenCount": 2667,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1080
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 668
+     }
+    ],
+    "thoughtsTokenCount": 852,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 20,
+   "status": 200,
+   "ms": 3078,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1724,
+    "candidatesTokenCount": 131,
+    "totalTokenCount": 2293,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1064
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 660
+     }
+    ],
+    "thoughtsTokenCount": 438,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 21,
+   "status": 200,
+   "ms": 2956,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1734,
+    "candidatesTokenCount": 124,
+    "totalTokenCount": 2118,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 656
+     }
+    ],
+    "thoughtsTokenCount": 260,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 22,
+   "status": 200,
+   "ms": 5570,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1720,
+    "candidatesTokenCount": 69,
+    "totalTokenCount": 3138,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 642
+     }
+    ],
+    "thoughtsTokenCount": 1349,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 23,
+   "status": 200,
+   "ms": 5974,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1724,
+    "candidatesTokenCount": 118,
+    "totalTokenCount": 2565,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1064
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 660
+     }
+    ],
+    "thoughtsTokenCount": 723,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 24,
+   "status": 200,
+   "ms": 5020,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1725,
+    "candidatesTokenCount": 82,
+    "totalTokenCount": 2818,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 661
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1064
+     }
+    ],
+    "thoughtsTokenCount": 1011,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 25,
+   "status": 200,
+   "ms": 6478,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1733,
+    "candidatesTokenCount": 133,
+    "totalTokenCount": 3492,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 655
+     }
+    ],
+    "thoughtsTokenCount": 1626,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  },
+  {
+   "group": 26,
+   "status": 429,
+   "ms": 92729,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 27,
+   "status": 429,
+   "ms": 94999,
+   "verdicts": 0,
+   "expected": 1,
+   "usage": null,
+   "modelVersion": null,
+   "err": "429 Resource has been exhausted (e.g. check quota)."
+  },
+  {
+   "group": 28,
+   "status": 200,
+   "ms": 3264,
+   "verdicts": 1,
+   "expected": 1,
+   "usage": {
+    "promptTokenCount": 1727,
+    "candidatesTokenCount": 97,
+    "totalTokenCount": 2389,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1078
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 649
+     }
+    ],
+    "thoughtsTokenCount": 565,
+    "serviceTier": "standard"
+   },
+   "modelVersion": "gemini-3.5-flash-lite",
+   "err": null
+  }
+ ],
+ "verdicts": [
+  {
+   "requirementId": "opp-57849e9c53881b51bd2462e1",
+   "candidateId": "pexels:8018115",
+   "grade": "REJECT",
+   "score": 40,
+   "flags": [
+    "wrong-place"
+   ],
+   "reason": "Candidate 1 shows a close-up of a transmission tower against an overcast sky, lacking the desert terrain, landscape context, and specific infrastructure of the Hoover Dam region."
+  },
+  {
+   "requirementId": "opp-283b22786134f216f59d5229",
+   "candidateId": "pexels:36862089",
+   "grade": "REJECT",
+   "score": 20,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows a flat body of water with low banks and distant low hills, entirely lacking the steep canyon walls and characteristic landscape of Lake Mead."
+  },
+  {
+   "requirementId": "opp-dae282efe1e4f55f51b31366",
+   "candidateId": "pexels:6951505",
+   "grade": "REJECT",
+   "score": 40,
+   "flags": [
+    "wrong-place"
+   ],
+   "reason": "The candidate shows a generic corporate boardroom meeting rather than specific water officials in the Colorado River Basin, making it a generic meeting room presented as a named event."
+  },
+  {
+   "requirementId": "opp-16e279b82b31a75dd04b1c13",
+   "candidateId": "commons-agency:71442966",
+   "grade": "IDEAL",
+   "score": 95,
+   "flags": [],
+   "reason": "Shows Hoover Dam from an aerial angle clearly displaying the intake towers, low water levels, and the prominent white bathtub ring along the canyon walls of Lake Mead."
+  },
+  {
+   "requirementId": "opp-16e279b82b31a75dd04b1c13",
+   "candidateId": "commons-agency:71449923",
+   "grade": "SUBSTITUTE",
+   "score": 75,
+   "flags": [],
+   "reason": "Shows the right place and subject with low water and bathtub ring visible in the distance, but the composition heavily emphasizes the bypass bridge rather than the required intake towers."
+  },
+  {
+   "requirementId": "opp-05536bc48aed2fe9b9e5b5a1",
+   "candidateId": "pexels:19711740",
+   "grade": "REJECT",
+   "score": 30,
+   "flags": [
+    "wrong-place",
+    "must-avoid"
+   ],
+   "reason": "The candidate shows a temperate river with lush green grass and deciduous trees, which is inconsistent with the arid landscape of the Colorado River and depicts a different river entirely."
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:36448222",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [],
+   "reason": "Aerial view of a winding river in an arid landscape, serving as valid generic B-roll for a desert river, though exact location on the lower Colorado cannot be verified."
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:20598075",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [],
+   "reason": "Aerial view of a river winding through dry terrain fitting the landscape type of the arid West, though exact location below Hoover Dam is unverified."
+  },
+  {
+   "requirementId": "opp-d2941007b99b69c3a27f9c44",
+   "candidateId": "pexels:36082410",
+   "grade": "REJECT",
+   "score": 40,
+   "flags": [
+    "wrong-place"
+   ],
+   "reason": "Shows red rock sandstone topography characteristic of the upper Colorado plateau, which is geographically inconsistent with the landscape below Hoover Dam."
+  },
+  {
+   "requirementId": "opp-1f75093883d0c156202c7043",
+   "candidateId": "commons-agency:45413707",
+   "grade": "IDEAL",
+   "score": 90,
+   "flags": [],
+   "reason": "The aerial view clearly shows Lake Mead with low water levels and a prominent exposed shoreline in an arid mountain region, perfectly matching the beat's requirements."
+  },
+  {
+   "requirementId": "opp-9460ce05ac9de5be2b630d10",
+   "candidateId": "pexels:20594699",
+   "grade": "REJECT",
+   "score": 30,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows a muddy river alongside green agricultural fields and vineyards, lacking the required border fence and the characteristic arid landscape of the Colorado River US-Mexico border."
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:30158149",
+   "grade": "REJECT",
+   "score": 0,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The candidate shows Lake Hollywood in Los Angeles, California, identifiable by the Hollywood sign on the hill, which is completely the wrong place and subject for Lake Mead, Nevada."
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:38994383",
+   "grade": "REJECT",
+   "score": 25,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "Shows a long dam and reservoir in a landscape without the characteristic deep canyon walls of Lake Mead, identifying it as a different location."
+  },
+  {
+   "requirementId": "opp-c3a47081b2547175ff164b71",
+   "candidateId": "pexels:36862089",
+   "grade": "REJECT",
+   "score": 20,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "insufficient-evidence"
+   ],
+   "reason": "Shows a flat lake with low banks and trees, lacking the required canyon walls and distinct setting of Lake Mead."
+  },
+  {
+   "requirementId": "opp-08b5898d1ac72c353c6dbd2a",
+   "candidateId": "commons-agency:27329829",
+   "grade": "IDEAL",
+   "score": 92,
+   "flags": [],
+   "reason": "Authentic archival photograph showing the Hoover Dam construction site in Black Canyon during the 1930s, featuring the rugged canyon walls, cableways, and early infrastructure fitting all beat requirements."
+  },
+  {
+   "requirementId": "opp-fe3fd653cf489354b9bca905",
+   "candidateId": "pexels:36029895",
+   "grade": "REJECT",
+   "score": 40,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The footage shows a deep canyon landscape, which is inconsistent with the flat desert plains, agricultural lands, and delta region of the lower Colorado River near the US-Mexico border."
+  },
+  {
+   "requirementId": "opp-91b9ff242d4373d9e4e5e263",
+   "candidateId": "pexels:38244488",
+   "grade": "REJECT",
+   "score": 30,
+   "flags": [
+    "wrong-place"
+   ],
+   "reason": "The footage shows an embankment dam and dry hills that do not match the canyon walls and distinctive landscape of Lake Mead, Nevada."
+  },
+  {
+   "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+   "candidateId": "commons-agency:27327774",
+   "grade": "SUBSTITUTE",
+   "score": 78,
+   "flags": [],
+   "reason": "Authentic archival photograph of Hoover Dam construction in Black Canyon during the 1930s, though it lacks a clearly visible concrete bucket on a cableway."
+  },
+  {
+   "requirementId": "opp-f0f13b87c6685c6033f37e4d",
+   "candidateId": "commons-agency:2609381",
+   "grade": "REJECT",
+   "score": 10,
+   "flags": [
+    "wrong-era",
+    "wrong-subject"
+   ],
+   "reason": "Shows Black Canyon in 1871 (by Timothy O'Sullivan), long before Hoover Dam construction, lacking the powerplant, associated works, and cableways."
+  },
+  {
+   "requirementId": "opp-e47a771165bd701537ea1f2c",
+   "candidateId": "pexels:20598051",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [],
+   "reason": "Shows an aerial view of a river winding through a desert red-rock canyon, fitting the general landscape of the Colorado River region, but the exact location cannot be verified as the Colorado River."
+  },
+  {
+   "requirementId": "opp-e47a771165bd701537ea1f2c",
+   "candidateId": "pexels:36082410",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [],
+   "reason": "Shows a wide aerial perspective of a desert landscape with red-rock mesas and a river, matching the general visual context of the American Southwest without verifiable specific location on the Colorado River."
+  },
+  {
+   "requirementId": "opp-c214bc4f0f7ccb7381797c93",
+   "candidateId": "pexels:13448387",
+   "grade": "REJECT",
+   "score": 10,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows a generic small concrete spillway or water outflow structure, not Hoover Dam, and completely misses the required Lake Mead and Colorado River at the dam's base."
+  },
+  {
+   "requirementId": "opp-8de14be8c03130cc5c108a85",
+   "candidateId": "commons-agency:17394105",
+   "grade": "IDEAL",
+   "score": 95,
+   "flags": [],
+   "reason": "Archival wide shot of the canyon clearly showing tunnel portals cut into the wall, the Colorado River below, and construction activity during the Hoover Dam construction era, fully meeting all must-show requirements and avoiding all prohibited elements."
+  },
+  {
+   "requirementId": "opp-951d8d0fa80921003eb9750c",
+   "candidateId": "commons-agency:45408036",
+   "grade": "IDEAL",
+   "score": 88,
+   "flags": [],
+   "reason": "High-altitude aerial view clearly shows Lake Mead at a low water level with the distinctive pale mineral bathtub ring exposed along the canyon walls."
+  },
+  {
+   "requirementId": "opp-b141f506a65b9b82f02c05b4",
+   "candidateId": "commons-agency:45409121",
+   "grade": "REJECT",
+   "score": 0,
+   "flags": [
+    "wrong-place",
+    "wrong-subject",
+    "must-avoid"
+   ],
+   "reason": "The image shows an aerial view of a canyon and river, but Hoover Dam is completely absent, failing the must-show requirement for the specific named entity."
+  },
+  {
+   "requirementId": "opp-549fac408b1df43dbb68892d",
+   "candidateId": "pexels:11806641",
+   "grade": "REJECT",
+   "score": 0,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows a small low-head weir structure with a pedestrian bridge and concrete piers, which is completely different from the massive scale of Hoover Dam and Black Canyon."
+  },
+  {
+   "requirementId": "opp-cd2adae714c78d5d29d9b2c2",
+   "candidateId": "pexels:36448301",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [],
+   "reason": "Ground-level shot of a river in an arid landscape consistent with the US-Mexico border region, but exact location on the Colorado River cannot be verified."
+  },
+  {
+   "requirementId": "opp-a2ce0228a71e80d54fb3bbde",
+   "candidateId": "commons-agency:45409095",
+   "grade": "REJECT",
+   "score": 30,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows an aerial view of a canyon, but Hoover Dam is not visible, missing the essential mustShow subject."
+  },
+  {
+   "requirementId": "opp-cc45762300f8407d5697746c",
+   "candidateId": "commons-agency:123613678",
+   "grade": "REJECT",
+   "score": 10,
+   "flags": [
+    "wrong-place",
+    "wrong-subject"
+   ],
+   "reason": "The image shows an aerial view of Black Canyon of the Gunnison in Colorado rather than Hoover Dam and Black Canyon on the Colorado River, and does not show Hoover Dam."
+  },
+  {
+   "requirementId": "opp-b553f36bbe8b8c144824b6ff",
+   "candidateId": "pexels:20598080",
+   "grade": "GENERIC",
+   "score": 65,
+   "flags": [
+    "wrong-place"
+   ],
+   "reason": "Shows an arid landscape with a canal and stream in the American Southwest, consistent with the Lower Colorado River region's environment, but the exact location along the Colorado River cannot be verified and lacks the scale of major diversion canals or irrigated fields."
+  },
+  {
+   "requirementId": "opp-251162f79850865d9b12ed03",
+   "candidateId": "pexels:36029897",
+   "grade": "IDEAL",
+   "score": 90,
+   "flags": [],
+   "reason": "Wide aerial shot following a winding river through a desert canyon, matching the Colorado River landscape and beat requirements."
+  }
+ ]
+}
