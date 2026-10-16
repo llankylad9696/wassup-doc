@@ -4589,3 +4589,11 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - If a lane ends without a report and not on capacity, or Sol stays at capacity after 12 tries: director builds that order inline,
   one at a time (no subagents). Collect each with 3-way apply + its Acceptance + `bash plan/tools/collect_lane.sh W62x`.
 - Then UPDATE 365 next steps unchanged.
+
+## UPDATE 368 (2026-10-16 18:30 SAST) - Codex C exhausted at 18:23 (until 21:08); lanes now serial; W625 built inline
+- All three Sol lanes ran 18:03-18:23 on Codex C and hit its usage limit (213k tokens each); default account has no Sol, B until 18:43.
+  Each left a PARTIAL DIFF in .worktrees/W62x (W625 5 files + build/fixtures/maps/us/; W626 14 files; W627 8 files). Orders now say
+  continue the partial diff, do not discard.
+- RUNNING: `.tmp/lane_queue.sh W627 W626` (output .tmp/lane_queue_W627_W626.out) - one lane at a time on Sol, waits out the B/C
+  exhaustion markers between tries. Do not start a second dispatcher for these orders.
+- Director builds W625 inline in .worktrees/W625 (user: "if Codex/Sol is down, build them inline here, one at a time").
