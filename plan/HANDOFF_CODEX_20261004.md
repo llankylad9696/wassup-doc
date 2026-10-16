@@ -4679,3 +4679,21 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   follow-up (real dated public-domain before/after pair); contained rehearsal P03->P13 with one real GPU chapter; warm preship; ONE ship;
   clear pause 326f557a; EP001 P04->P13.
 - Quota rule for the next account: max two Sonnet subagents; each build agent ~120-225k tokens; director image reads are expensive.
+
+## UPDATE 376 (2026-10-16 ~21:15 SAST) - new account (5h 8%, weekly 44%); subagents now HAIKU ONLY; W626 COLLECTED
+- User: "stick to routing with haiku given strict instructions to follow. sonnet may be too expensive and burns through the quota".
+  653591f rule subagents-haiku-only: .claude/settings.json CLAUDE_CODE_SUBAGENT_MODEL=haiku; subagent_model_guard.mjs denies
+  sonnet/opus/fable (bridge-author exempt) and any Agent prompt missing Files:/Budget:/Stop: lines (template plan/tools/HAIKU_BRIEF.md).
+  Live-proven: an Agent call with model sonnet was denied by the hook. DECISIONS row; registry row; test PASS. Haiku = frozen 1-3 file
+  pieces only, max two at once; design/diagnosis stays with the director or a Sol lane.
+- W626 and W629 Sonnet agents died at the old account's limit with work done but no report.
+- W626 COLLECTED a793583 + 7edce5d: director re-ran every Acceptance item on the partial diff and then on main after a 3-way apply
+  (17 tests PASS, crlf OK); live Hoover bundle 105 s; GPU chapter render 60 s, frame viewed (pin + label at the beat's real P04 value
+  "Nevada", correct). Worktree retired; disk C: 51 GB free.
+- W629: code + 5 registry rows present, its 5 focused tests + registry + architecture PASS in .worktrees/W629. Remaining: Acceptance 2-3
+  live checks (check gate on 2 compositions + known-bad; 3 reviewer votes + cache hit), test:affected, report; director labels
+  build/fixtures/treatment_qa_calibration/labels.json (46 sheets, status awaiting-director-labels). Director doing these now.
+- W627: .tmp/lane_queue.sh still waiting for Codex C (reset 21:08), retries W627 on Sol; partial diff in .worktrees/W627 (8 files).
+  Codex B exhausted until 2026-10-22 11:48.
+- Next: W629 live checks + labels -> collect W629; W627 when its lane reports; wire runTreatmentQaGate into both fixtures; full
+  treatment qualification; contained rehearsal; ONE ship; EP001.
