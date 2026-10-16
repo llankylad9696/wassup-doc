@@ -4644,3 +4644,18 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Order plan/orders/W629/W629-ORDER.md + DECISIONS row. NOT STARTED: starts in the first free Sonnet slot (max two; W626 + W625 agents
   running) or Codex lane. Director must write plan/orders/W629/labels_seed.json (adjudicated verdicts for the 46 catalog sheets) and
   wire runTreatmentQaGate into both fixtures after W625 is collected.
+
+## UPDATE 373 (2026-10-16 20:40 SAST) - QUOTA 5h 80% / weekly 74%: director paused; W625 ready to collect; W626 + W629 Sonnet running
+- W625 DONE in .worktrees/W625 (uncommitted, collect it): cut-the-curve, us-map, us-map-flow, scroll-camera-story + 7 catalog
+  defects (push-in/camera-dolly-zoom single disclosure, marker-highlight on text, grade-split same photo + real grades, text-match-cut,
+  count-up/number-wheel precision) all S27 3/3 on final renders, director viewed sheets; director added catalog-us-map-v1 capability
+  derivation (test_treatment_capabilities PASS) and before-after-wipe hold/wipe/hold + divider (frames correct; S27 still FAIL on the
+  synthetic later-state -> follow-up: real dated public-domain pair, e.g. NASA Earth Observatory Lake Mead 2000 vs 2022).
+  Notes + sheets: .worktrees/W625/plan/orders/W625/scroll_camera_story_fix.md, *_contact.jpg. test_catalog_adopted_treatments PASS.
+  test_w358_p00_p03_real fails on base too (republish pending, UPDATE 365).
+- RUNNING (Sonnet subagents, max two): W626 in .worktrees/W626 (CLAIMED); W629 in .worktrees/W629 (CLAIMED). Each writes
+  plan/orders/W62x/report.md in its worktree. If they die at the limit, their partial diff stays in the worktree; resume from it.
+- Codex: W627 on Codex B (.tmp/lane_queue.sh); Codex C back 21:08.
+- Lesson: one Sonnet build agent ~120-225k tokens; two in parallel + director image reads took the 5h window 33% -> 80% in ~1 h.
+- Next: collect W625 (3-way, Acceptance, collect_lane), then W627/W626/W629 as they report; wire runTreatmentQaGate into both fixtures;
+  director labels plan/orders/W629/labels_seed.json; full qualification; rehearsal; ONE ship; EP001.
