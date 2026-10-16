@@ -9,7 +9,7 @@ const SCHEMA={type:"object",additionalProperties:false,required:["verdict","reas
 const canonical=v=>Array.isArray(v)?`[${v.map(canonical).join(",")}]`:v&&typeof v==="object"?`{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`:JSON.stringify(v);
 const sha=v=>crypto.createHash("sha256").update(v).digest("hex");
 const expectedTask={provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:48000,mayAccept:false,allowModelFallback:false,fallbackModels:[],googleRequestFormat:{mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingLevel:"high"},adapterContractVersion:"gemini-media-escalation-v1"};
-const expectedPolicy={schemaVersion:1,id:"p09-p12-media-escalation-v1",task:TASK,provider:"gemini",model:MODEL,maxCallsPerEpisode:40,triggerVerdicts:["FAIL","UNCERTAIN"]};
+const expectedPolicy={schemaVersion:1,id:"p09-p12-media-escalation-v1",task:TASK,provider:"gemini",model:MODEL,maxCallsPerEpisode:40,totalWallTimeMs:180000,triggerVerdicts:["FAIL","UNCERTAIN"]};
 
 export function parseGeminiMediaEscalationAnswer(result){
   let answer;try{answer=JSON.parse(result?.text||"null");}catch{return null;}
@@ -43,11 +43,11 @@ export function validateGeminiMediaEscalationReceipt({root,receipt,scope,itemId,
   }catch{return false;}
 }
 
-async function reserve(root,episode,requestId,limit){
+async function reserve(root,episode,requestId,limit,deadlineAt=Infinity){
   if(!/^[A-Za-z0-9_-]{1,80}$/.test(episode))throw new TypeError("episode identity is invalid");
   const dir=path.join(root,"build/runtime/media_escalation",episode),file=path.join(dir,"calls.json"),lock=`${file}.lock`;
   fs.mkdirSync(dir,{recursive:true});let held=false;
-  for(let i=0;i<100;i++){try{fs.mkdirSync(lock);held=true;break;}catch(error){if(error.code!=="EEXIST")throw error;await new Promise(resolve=>setTimeout(resolve,100));}}
+  for(let i=0;i<100&&Date.now()<deadlineAt;i++){try{fs.mkdirSync(lock);held=true;break;}catch(error){if(error.code!=="EEXIST")throw error;await new Promise(resolve=>setTimeout(resolve,Math.min(100,Math.max(1,deadlineAt-Date.now()))));}}
   if(!held)throw Object.assign(new Error("media escalation cap lock is unavailable"),{code:"ESCALATION_LEDGER_UNAVAILABLE"});
   try{
     const rows=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):[];
@@ -61,11 +61,11 @@ async function reserve(root,episode,requestId,limit){
 }
 
 /** Return unused retry slots only after a completed call reports its actual physical attempt count. */
-export async function settleGeminiMediaEscalationReservation({root,episode,requestId,attempts}){
+export async function settleGeminiMediaEscalationReservation({root,episode,requestId,attempts,deadlineAt=Infinity}){
   if(!Number.isInteger(attempts)||attempts<1||attempts>3)return false;
   const file=path.join(root,"build/runtime/media_escalation",episode,"calls.json"),lock=`${file}.lock`;
   let held=false;
-  for(let i=0;i<100;i++){try{fs.mkdirSync(lock);held=true;break;}catch(error){if(error.code!=="EEXIST")throw error;await new Promise(resolve=>setTimeout(resolve,100));}}
+  for(let i=0;i<100&&Date.now()<deadlineAt;i++){try{fs.mkdirSync(lock);held=true;break;}catch(error){if(error.code!=="EEXIST")throw error;await new Promise(resolve=>setTimeout(resolve,Math.min(100,Math.max(1,deadlineAt-Date.now()))));}}
   if(!held)return false;
   try{
     const rows=JSON.parse(fs.readFileSync(file,"utf8"));
@@ -86,21 +86,27 @@ function finish(root,episode,value){
 // rate-limit-predicted with nextEligibleAt) instead of sleeping until the daily window reopens.
 export const ESCALATION_MAX_DISPATCH_WAIT_MS=120_000;
 export async function escalateGeminiMediaVerdict({root=process.cwd(),episode,scope,itemId,firstVerdict,firstReason="",media=[]}={}){
+  const startedAt=Date.now();
   const route=validateGeminiMediaEscalationRoute(root);
+  const deadlineAt=startedAt+route.group.totalWallTimeMs;
   if(!route.group.triggerVerdicts.includes(firstVerdict))return {effectiveVerdict:firstVerdict,outcome:"not-required",receipt:null};
   if(!Array.isArray(media)||!media.length||media.some(x=>!["image/jpeg","audio/wav"].includes(x.mimeType)||typeof x.base64!=="string"))throw new TypeError("escalation requires bound JPEG/WAV media");
   const requestId=crypto.randomUUID(),mediaIdentity=media.map((x,i)=>({partIndex:i+1,mimeType:x.mimeType,sha256:sha(Buffer.from(x.base64,"base64"))}));
   const base={schemaVersion:1,scope,itemId,firstPass:{verdict:firstVerdict,reasonSha256:sha(String(firstReason))},route:{provider:"gemini",model:MODEL,requestFormat:"googleRequestFormat",policyHash:route.policyHash},media:mediaIdentity,requestId};
-  if(!await reserve(root,episode,requestId,route.group.maxCallsPerEpisode))return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:"ESCALATION_CAP_REACHED"}});
+  let admitted;
+  try{admitted=await reserve(root,episode,requestId,route.group.maxCallsPerEpisode,deadlineAt);}
+  catch(error){return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:Date.now()>=deadlineAt?"MEDIA_WALL_TIMEOUT":error.code||"ESCALATION_LEDGER_UNAVAILABLE"}});}
+  if(!admitted)return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:"ESCALATION_CAP_REACHED"}});
   const systemText="Independently review the attached media. Judge only what is visible or audible; return the closed JSON verdict.";
   const userText=`Scope: ${scope}. Item: ${itemId}. First observer verdict: ${firstVerdict}. First observer concern: ${String(firstReason).slice(0,1000)}. Independently decide PASS, FAIL or UNCERTAIN. Explain the visible or audible evidence briefly.`;
   let result;
-  try{result=await runLlmTask(root,TASK,{episode,transmissionPurpose:"media-review-escalation",maxDispatchWaitMs:ESCALATION_MAX_DISPATCH_WAIT_MS,systemText,userText,media:media.map((x,i)=>({label:x.label||`Media ${i+1} (${x.mimeType})`,mimeType:x.mimeType,base64:x.base64})),jsonMode:true,responseJsonSchema:SCHEMA,disableCache:true});}
+  try{result=await runLlmTask(root,TASK,{episode,transmissionPurpose:"media-review-escalation",maxDispatchWaitMs:ESCALATION_MAX_DISPATCH_WAIT_MS,maxTotalWallTimeMs:Math.max(1,route.group.totalWallTimeMs-(Date.now()-startedAt)),systemText,userText,media:media.map((x,i)=>({label:x.label||`Media ${i+1} (${x.mimeType})`,mimeType:x.mimeType,base64:x.base64})),jsonMode:true,responseJsonSchema:SCHEMA,disableCache:true});}
   catch(error){
     if(["route-config-invalid","resolved-provider-mismatch","SCHEMA_MISMATCH"].includes(error.code||error.errorClass))throw Object.assign(new Error("Gemini escalation route is invalid"),{code:"route-config-invalid"});
     return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:error.code||error.errorClass||"ESCALATION_TRANSPORT_FAILURE",nextEligibleAt:error.nextEligibleAt||null}});
   }
-  await settleGeminiMediaEscalationReservation({root,episode,requestId,attempts:result?.attempts}).catch(()=>false);
+  await settleGeminiMediaEscalationReservation({root,episode,requestId,attempts:result?.attempts,deadlineAt}).catch(()=>false);
+  if(Date.now()>=deadlineAt)return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:"MEDIA_WALL_TIMEOUT"}});
   if(result?.errorClass){
     if(["route-config-invalid","resolved-provider-mismatch","SCHEMA_MISMATCH"].includes(result.errorClass))throw Object.assign(new Error("Gemini escalation route is invalid"),{code:"route-config-invalid",reason:result.errorClass});
     return finish(root,episode,{effectiveVerdict:firstVerdict,outcome:"unconfirmed",receipt:{...base,outcome:"unconfirmed",code:result.errorClass,nextEligibleAt:result.nextEligibleAt||null}});

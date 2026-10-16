@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {request, requestJson} from "./http.mjs";
+import {request, requestJson, withRequestPolicy} from "./http.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {loadEnv, credential} from "./env.mjs";
@@ -1093,9 +1093,10 @@ async function countGeminiInputTokens({ base, model, key, body, userText, media,
   }
 }
 
-async function waitForDispatchSlot(handle) {
+export async function waitForDispatchSlot(handle, deadlineAt = Infinity) {
   const dispatchAt = Number(handle?.dispatchAt || 0);
   const waitMs = dispatchAt - Date.now();
+  if (dispatchAt > deadlineAt) throw Object.assign(new Error("Gemini media dispatch slot exceeds the total wall-time bound"), {code:"MEDIA_WALL_TIMEOUT",errorClass:"media-wall-timeout",retryable:true});
   if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
 }
 
@@ -1139,7 +1140,9 @@ export function geminiRateLimitCooldownMs({providerObservation = null, error = n
   return Math.max(1_000, providerWait, observationWait);
 }
 
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null, systemText = null, googleRequestFormat = null, maxDispatchWaitMs = Infinity }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, actualMediaDeadlineAt = Infinity, strictMediaTaskName = null, systemText = null, googleRequestFormat = null, maxDispatchWaitMs = Infinity }) {
+  const assertWallTime=()=>{if(Date.now()>=actualMediaDeadlineAt)throw Object.assign(new Error("Gemini media total wall-time bound expired"),{code:"MEDIA_WALL_TIMEOUT",errorClass:"media-wall-timeout",retryable:true});};
+  const trace=phase=>{if(process.env.GEMINI_MEDIA_TRACE==="1"&&Number.isFinite(actualMediaDeadlineAt))console.error(`GEMINI_MEDIA_STEP ${new Date().toISOString()} ${strictMediaTaskName||"gemini-media-escalator"} ${phase}`);};
   const strictActualMedia = Boolean(actualMediaRequestId);
   const strictPAudio = Boolean(pAudioRequestId);
   const strictMedia = strictActualMedia || strictPAudio;
@@ -1263,6 +1266,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // different things about quota health, and the ledger could not tell them apart.
   let json, lastError, modelUsed, providerProjectKeyBucket = null, attempts = 0, countTokensCalls = 0, inputTokenSource = "unknown", exactInputTokens = 0, actualMediaStartedAt = null;
   for (let n = 0; n < attemptOrder.length && attempts < physicalAttemptLimit; n++) {
+    assertWallTime();
+    trace("countTokens");
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
     if (modelCooldownActive(model, buckets[keyIndex])) continue;
@@ -1286,7 +1291,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // unavailable; it remains an upper bound and is never silently treated as exact.
     let tokenCount;
     try { tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media, requireExact: strictMedia, onRequest: strictMedia ? () => { if (countTokensCalls >= actualMediaCountTokenLimit) throw strictMediaError("token-count-unavailable", "strict-media countTokens invocation cap was reached", "TOKEN_COUNT_UNAVAILABLE"); countTokensCalls += 1; } : null }); }
-    catch (error) { if (strictMedia) { error.attempts = attempts; error.countTokensCalls = countTokensCalls; } throw error; }
+    catch (error) { assertWallTime(); if (strictMedia) { error.attempts = attempts; error.countTokensCalls = countTokensCalls; } throw error; }
+    assertWallTime();
+    trace("admission");
     if (strictMedia && tokenCount.source !== "gemini-countTokens") throw strictMediaError("token-count-unavailable", "strict-media dispatch requires exact countTokens", "TOKEN_COUNT_UNAVAILABLE");
     const contextWindow = strictMedia ? 1_048_576 : 0;
     const requestTokenBudget = tokenCount.tokens;
@@ -1312,14 +1319,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
     // A caller may bound how long a paced slot may wait (W606 live check 2026-10-16: a 3.8 Flash escalation slept until the
     // exhausted daily window reopened and hung its stage). A slot beyond the bound is released untried; the call then fails typed.
-    if (Number(reserved?.dispatchAt || 0) - Date.now() > maxDispatchWaitMs) {
+    if (Number(reserved?.dispatchAt || 0) - Date.now() > maxDispatchWaitMs || Number(reserved?.dispatchAt || 0) > actualMediaDeadlineAt) {
       releaseReservation(reserved);
       sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"});
       lastError = Object.assign(new Error(`${model} slot is beyond the caller's dispatch wait bound`), {status: 429, errorClass: "rate-limit-predicted", code: "rate-limit-predicted", retryable: true, nextEligibleAt: new Date(Number(reserved.dispatchAt)).toISOString()});
       continue;
     }
     attempts += 1;
-    await waitForDispatchSlot(reserved);
+    trace("dispatch-wait");
+    try { await waitForDispatchSlot(reserved, actualMediaDeadlineAt); assertWallTime(); }
+    catch(error){releaseReservation(reserved);sharedAdmission.reconcile({reservationId:admissionReservation.reservationId,outcome:"not-dispatched"});throw error;}
     // Re-read the configured key/bucket pair immediately before network execution. A sealed
     // exact route may rotate across the allowed set, but it may never use a foreign, missing, or
     // stale key/bucket pairing after the local boundary has admitted the unit. This check is
@@ -1340,6 +1349,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     try {
       sharedAdmission.markDispatched({reservationId: admissionReservation.reservationId});
       if (strictMedia) actualMediaStartedAt = new Date().toISOString();
+      trace("generateContent");
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
@@ -1351,6 +1361,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "success", actualInputTokens: Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), actualOutputTokens: Number(json?.usageMetadata?.candidatesTokenCount ?? maxTokens), actualMediaTokens: 0, providerRequestId: json?.responseId || null});
       if (reserved) releaseReservation(reserved);
       lastError = null;
+      trace("complete");
       modelUsed = model;
       providerProjectKeyBucket = livePair.bucketId || null;
       inputTokenSource = tokenCount.source;
@@ -1370,6 +1381,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }
       if (reserved) releaseReservation(reserved);
       lastError = error;
+      trace(`transport-error status=${Number(error?.status||0)} class=${classifyLlmError(error)} code=${String(error?.code||"none")}`);
+      assertWallTime();
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
       // disabled (confirmed live 2026-07-30 -- ACCOUNT_STATE_INVALID) returns 401 on EVERY call,
       // not a transient auth glitch. Without this, callGemini's `!rotatable` branch threw on the
@@ -1478,6 +1491,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
+  assertWallTime();
   if (!modelUsed && !lastError) {
     const retryAfterMs = Math.max(1_000, earliestGeminiAlternativeMs(root, models, keys.length, geminiModelLimits, buckets, "gemini", estimatedRequestTokens));
     const eligibleAt = new Date(Date.now() + retryAfterMs).toISOString();
@@ -1981,13 +1995,19 @@ export async function runLlmTask(root, taskName, input = {}) {
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
       const retryPolicy = geminiReviewRetryPolicy(taskName);
-      result = await callGemini({
+      const mediaTaskBounded = strictMedia || taskName === "gemini-media-escalator";
+      const configuredMediaWallMs = Number(routing.pMediaEscalation?.totalWallTimeMs);
+      if(mediaTaskBounded && (!Number.isInteger(configuredMediaWallMs)||configuredMediaWallMs<=0))throw Object.assign(new Error("Gemini media total wall-time policy is missing"),{errorClass:"route-config-invalid"});
+      const mediaWallMs = mediaTaskBounded ? Math.min(configuredMediaWallMs,Number.isFinite(input.maxTotalWallTimeMs)?Number(input.maxTotalWallTimeMs):configuredMediaWallMs) : Infinity;
+      const mediaDeadlineAt = Number.isFinite(mediaWallMs)?Date.now()+Math.max(1,mediaWallMs):Infinity;
+      result = await withRequestPolicy({totalDeadlineMs:mediaWallMs},()=>callGemini({
         root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media,
         ...(spec.googleRequestFormat ? { systemText: input.systemText, googleRequestFormat: spec.googleRequestFormat } : {}), maxTokens: outputBudget.providerOutputTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode, responseFormat: structured.responseFormat,
         responseJsonSchema: input.responseJsonSchema,
         ...(Number.isFinite(input.maxDispatchWaitMs) ? { maxDispatchWaitMs: Number(input.maxDispatchWaitMs) } : {}),
+        actualMediaDeadlineAt:mediaDeadlineAt,
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
@@ -2016,7 +2036,7 @@ export async function runLlmTask(root, taskName, input = {}) {
           maxPhysicalAttempts: Math.min(3, Number(input.pAudioAttemptLimit || 3)),
           retrySameKeyTransport: false,
         } : {}),
-      });
+      }));
     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {
     // A creative call the model never received (credential missing / provider rate-limited before dispatch) must not

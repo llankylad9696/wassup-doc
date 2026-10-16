@@ -19,6 +19,13 @@ test("configured Gemini observer route freezes the exact W379 contract",()=>{
   assert.equal(checked.ok,true);assert.equal(policy.actualMediaReview.policyHash,checked.policyHash);assert.deepEqual(policy.actualMediaReview.group,routing.pActualMediaReview);assert.deepEqual(policy.actualMediaReview.taskSpec,routing.tasks[routing.pActualMediaReview.task]);assert.deepEqual(validateSchema(policy,read("schemas/PipelinePolicyV1.schema.json")),[]);
 });
 
+test("media escalation wall-time bound is frozen into the pipeline policy",()=>{
+  const routing=read("config/llm_routing.json");
+  assert.equal(routing.pMediaEscalation.totalWallTimeMs,180000);
+  const bad=structuredClone(routing);delete bad.pMediaEscalation.totalWallTimeMs;
+  assert.throws(()=>buildPipelinePolicy({routing:bad}),/media escalation route or cap differs/);
+});
+
 test("malformed Gemini policy hash, task, model fallback, and unsafe paths fail closed",()=>{
   const routing=read("config/llm_routing.json");
   for(const mutate of [x=>{x.pActualMediaReview={...x.pActualMediaReview,mayAccept:true};},x=>{x.tasks["gemini-actual-media-observer"]={...x.tasks["gemini-actual-media-observer"],maxTokens:8192,allowModelFallback:true};},x=>{x.pActualMediaReview={...x.pActualMediaReview,qualificationPath:"../qualification.json"};}]){const bad=structuredClone(routing);mutate(bad);assert.equal(validatePActualMediaPolicy({routing:bad}).ok,false);}

@@ -385,6 +385,7 @@
     "provider": "gemini",
     "model": "gemini-3.8-flash",
     "maxCallsPerEpisode": 40,
+    "totalWallTimeMs": 180000,
     "triggerVerdicts": ["FAIL", "UNCERTAIN"]
   },
   "pFinalWatchthrough": {

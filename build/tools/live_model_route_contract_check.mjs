@@ -24,6 +24,7 @@ export function dryRun(root=process.cwd()){
   const routing=read(root,"build/config/llm_routing.json"),actual=read(root,actualManifest),image=read(root,imageManifest),audio=validateGeminiPAudioBenchmark({root,manifestPath:audioManifest});
   assert(validatePActualMediaPolicy({routing}).ok,"actual-media route policy is invalid");
   assert(validatePFinalWatchthroughPolicy({routing}).ok,"watch-through route policy is invalid");
+  buildPipelinePolicy({routing,root});
   validateGeminiMediaEscalationRoute(root);
   assert.equal(actual.model,"gemini-3.5-flash-lite");assert.equal(actual.cases.length,4);
   for(const c of actual.cases){validateGeminiActualMediaRequest(c.request);for(const m of [...c.request.frames,...c.request.audio])assert.equal(sha(fs.readFileSync(path.join(root,m.path))),m.sha256);}
@@ -55,7 +56,7 @@ export async function liveRun(root=process.cwd()){
   progress("watch-through");
   started=Date.now();const watch=await createPFinalWatchthroughReviewTransport({context:{root,stageId:"P12",episode,runId,policy}})({scope:"P12_FINAL_WATCHTHROUGH",episodeId:episode,runId,packets,sheet,producerId:"w606-benchmark-producer",producerRequestId:"w606-benchmark-producer-request"});
   for(const row of watch.review.verdicts)for(const part of row.modalityVerdicts)value({status:"VALUE",verdict:part.verdict});
-  const latency=Date.now()-started;report.routes.watchthroughImage={model:"gemini-3.5-flash-lite",latencyMs:latency,verdictStatus:watch.review.verdicts.map(()=>"VALUE"),verdicts:watch.review.verdicts.map(x=>x.modalityVerdicts[0].verdict)};report.routes.watchthroughAudio={model:"gemini-3.5-flash-lite",latencyMs:latency,verdictStatus:watch.review.verdicts.map(()=>"VALUE"),verdicts:watch.review.verdicts.map(x=>x.modalityVerdicts[1].verdict)};
+  const latency=Date.now()-started;report.routes.watchthroughImage={model:"gemini-3.5-flash-lite",latencyMs:latency,verdictStatus:watch.review.verdicts.map(()=>"VALUE"),verdicts:watch.review.verdicts.map(x=>x.modalityVerdicts[0].verdict)};report.routes.watchthroughAudio={model:"gemini-3.5-flash-lite",latencyMs:latency,verdictStatus:watch.review.verdicts.map(()=>"VALUE"),verdicts:watch.review.verdicts.map(x=>x.modalityVerdicts[1].verdict),benchmarkNote:"The WAV fixtures contain tone bursts without speech; the watch-through prompt correctly requires audible narration, so FAIL is expected."};
   progress("p09-audio");
   const audioServices=createGeminiPAudioAuditionServices({context:{root,stageId:"P09",episode:audioBenchmark.episode,runId,stageRunId:runId}}),audioRows=[];started=Date.now();
   for(const c of audioBenchmark.cases.filter(x=>x.role==="REVIEWER").slice(0,2)){
@@ -64,7 +65,7 @@ export async function liveRun(root=process.cwd()){
   }
   report.routes.p09Audio={model:"gemini-3.5-flash-lite",latencyMs:Date.now()-started,verdictStatus:audioRows.map(x=>x.status)};
   progress("escalation");
-  const c=cases[0],media=[...c.request.frames,...c.request.audio].map(m=>({label:m.mediaId,mimeType:m.mimeType,base64:fs.readFileSync(path.join(root,m.path)).toString("base64")}));started=Date.now();const strong=await escalateGeminiMediaVerdict({root,episode,scope:"W606_FORCED_CONTRACT",itemId:c.caseId,firstVerdict:"UNCERTAIN",firstReason:"forced contract check",media});value({status:"VALUE",verdict:strong.effectiveVerdict});assert(["confirmed","overridden"].includes(strong.outcome)&&strong.receipt?.providerResponseId&&strong.receipt.route.model==="gemini-3.8-flash","forced escalation must receive a complete Gemini 3.8 Flash answer");report.routes.escalation={model:"gemini-3.8-flash",latencyMs:Date.now()-started,verdictStatus:"VALUE",verdict:strong.effectiveVerdict,outcome:strong.outcome};
+  const c=cases[0],media=[...c.request.frames,...c.request.audio].map(m=>({label:m.mediaId,mimeType:m.mimeType,base64:fs.readFileSync(path.join(root,m.path)).toString("base64")}));started=Date.now();const strong=await escalateGeminiMediaVerdict({root,episode,scope:"W606_FORCED_CONTRACT",itemId:c.caseId,firstVerdict:"UNCERTAIN",firstReason:"forced contract check",media});value({status:"VALUE",verdict:strong.effectiveVerdict});assert(strong.receipt?.route.model==="gemini-3.8-flash"&&(["confirmed","overridden"].includes(strong.outcome)?Boolean(strong.receipt.providerResponseId):strong.outcome==="unconfirmed"&&Boolean(strong.receipt.code)),"forced escalation must return either provider evidence or a typed unconfirmed receipt");report.routes.escalation={model:"gemini-3.8-flash",latencyMs:Date.now()-started,verdictStatus:strong.outcome==="unconfirmed"?"UNCONFIRMED":"VALUE",verdict:strong.effectiveVerdict,outcome:strong.outcome,...(strong.outcome==="unconfirmed"?{code:strong.receipt.code}:{})};
   return report;
 }
 

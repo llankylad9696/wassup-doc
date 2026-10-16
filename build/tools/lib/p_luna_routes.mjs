@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {ROUTE_PREFIX,currentRouteProjectionHash} from "./p_route_identity.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {admitOutputBudget, validateLlmCompletion} from "./llm_limits.mjs";
@@ -100,7 +101,11 @@ export async function admitLunaOutputBudget({context,taskName,accountId,transpor
 export async function runLunaCompletion({context,taskName,input={},routing,accountSelector,transport,clock=Date.now}={}){
  const rule=P_LUNA_TASKS[taskName],check=validateProductionLunaPolicy(routing);if(!rule||!check.ok)return fail("SCHEMA_MISMATCH",check.reason||"task is outside production Luna scope");
  if(!context?.root||!context.episode||!context.runId||context.stageId!==rule.stageId||!context.policy?.productionLunaTransport)return fail("AUTH_UNAVAILABLE","Luna call lacks matching frozen P-stage context");
- const frozenRoutingHash=context.runConfig?.inputHashes?.["build/config/llm_routing.json"];try{const liveRoutingHash=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(path.join(context.root,"build","config","llm_routing.json"))).digest("hex")}`;if(!frozenRoutingHash||liveRoutingHash!==frozenRoutingHash)return fail("STALE_CHECKPOINT","live llm_routing.json differs from the frozen P00 input identity");}catch{return fail("STALE_CHECKPOINT","frozen llm_routing.json input identity cannot be verified");}
+ // W605 runs freeze per-task route projections: verify this task's projection and the top-level fields (a run frozen before W605
+ // still carries the whole-file hash and is verified that way).
+ {const frozen=context.runConfig?.inputHashes||{},taskKey=`${ROUTE_PREFIX}task/${taskName}`,topKey=`${ROUTE_PREFIX}top-level`;
+  if(frozen[taskKey]||frozen[topKey]){for(const key of [taskKey,topKey])if(!frozen[key]||currentRouteProjectionHash(context.root,key)!==frozen[key])return fail("STALE_CHECKPOINT",`live ${key} differs from the frozen P00 input identity`);}
+  else{const frozenRoutingHash=frozen["build/config/llm_routing.json"];try{const liveRoutingHash=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(path.join(context.root,"build","config","llm_routing.json"))).digest("hex")}`;if(!frozenRoutingHash||liveRoutingHash!==frozenRoutingHash)return fail("STALE_CHECKPOINT","live llm_routing.json differs from the frozen P00 input identity");}catch{return fail("STALE_CHECKPOINT","frozen llm_routing.json input identity cannot be verified");}}}
  const expectedHash=context.policy.productionLunaTransport.policyHash,liveHash=lunaPolicyHash(check);if(expectedHash!==liveHash)return fail("STALE_CHECKPOINT","live Luna route policy differs from frozen P00 policy");
  const spec=check.taskSpecs[taskName],requested=input.requestedOutputTokens??spec.maxTokens;if(!Number.isInteger(requested)||requested<1||requested>spec.maxTokens)return fail("output-budget-rejected","requested Luna output exceeds configured task ceiling");
  if(check.group.outputAdmissionClass==="bounded-response-v1"&&((input.modality&&input.modality!=="text"&&input.modality!=="image/jpeg")||["media","mediaRequest","actualMedia","image","images","audio","video","files","attachments"].some(key=>input[key]!==undefined)||(input.imageAttachments!==undefined&&taskName!=="p12-independent-review")))return fail("output-budget-rejected","bounded Luna admission does not qualify this media request",{preDispatch:true,admissionReason:"MODALITY_MEASUREMENT_UNQUALIFIED"});
