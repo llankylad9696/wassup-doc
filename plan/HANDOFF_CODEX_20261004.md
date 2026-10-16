@@ -4805,3 +4805,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   predates 4504fba so no wallClock block) and the reviewer calibration (.tmp/calibration_20261016.log).
 - Next: read both; if the catalog is 46/46 and calibration passes -> `bash plan/tools/qualify_treatments.sh` (publishes receipts;
   needs a passing calibration receipt) -> review the verdict diff -> commit receipts -> contained rehearsal -> ONE ship -> EP001.
+
+## UPDATE 384 (2026-10-17 00:25 SAST) - catalog rerun TIMED OUT (3600 s) on Gemini key contention; calibration still RUNNING
+- Cause: catalog fixture + calibration ran in parallel on the same 19 Gemini keys: flash-lite 429s, tie-break gemini-3.8-flash 503/429
+  (20 RPD per key). Lesson: never run two semantic-review consumers at once; review cache by render identity keeps finished verdicts
+  (build/runtime/treatment_qa_verdicts, 94 so far), so the catalog rerun reuses them.
+- Watch: tie-break on 3.8-flash (20 RPD/key) may run dry during calibration -> tiebreak-unavailable -> BLOCKED voids calibration.
+  If so: design question for the director (tie-break model with real daily capacity), not a label change.
+- Next: when calibration ends, read .tmp/calibration_20261016.log; then rerun catalog alone
+  (`node build/tools/render_catalog_adopted_fixture.mjs > .tmp/catalog_full_20261017.log`), then qualify_treatments.sh.
