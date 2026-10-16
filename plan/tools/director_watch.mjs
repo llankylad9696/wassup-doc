@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
-import {bridgeRegistration, registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
+import {bridgeDirectory, bridgeRegistration, pendingBridgeRequests, registerBridge, submitBridgeResponse} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 export const DIRECTOR_WATCH_MAX_SECONDS = 300;
 // W587: the director is what answers Claude bridge requests, so the director watch renews the bridge registration on every
@@ -25,6 +25,22 @@ const read = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); }
 const mtime = file => { try { return fs.statSync(file).mtimeMs; } catch { return 0; } };
 const list = dir => { try { return fs.readdirSync(dir); } catch { return []; } };
 const tail = (file, bytes) => { try { const fd = fs.openSync(file, "r"), size = fs.fstatSync(fd).size, start = Math.max(0, size - bytes), buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); fs.closeSync(fd); return buffer.toString("utf8"); } catch { return ""; } };
+
+// EP001 2026-10-16: five P03 answers were written but never submitted; the watch counted answer files as closed, so it showed
+// bridgePending=0 while P03 waited, timed out and paused twice. Only a submitted response closes a request, and the watch submits
+// every written answer on each poll (a JSON-mode answer that does not parse stays pending, so it returns as BRIDGE).
+export function submitWrittenAnswers(root, {sessionId = "desktop-subagent", log = () => {}} = {}) {
+  const submitted = [], invalid = [];
+  for (const request of pendingBridgeRequests(root)) {
+    const answerFile = path.join(bridgeDirectory(root), "answers", `${request.requestId}.txt`);
+    if (!fs.existsSync(answerFile)) continue;
+    const text = fs.readFileSync(answerFile, "utf8");
+    if (request.jsonMode) { try { JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { invalid.push(request.requestId); log(`INVALID_JSON ${request.requestId}`); continue; } }
+    try { submitBridgeResponse(root, request.requestId, text, {sessionId}); submitted.push(request.requestId); log(`submitted ${request.requestId}`); }
+    catch (error) { invalid.push(request.requestId); log(`SUBMIT_FAILED ${request.requestId} ${error.code || error.message}`); }
+  }
+  return {submitted, invalid};
+}
 
 /** One read of the episode's pipeline: verdict ALERT | BRIDGE | DONE | OK and a one-line state summary. */
 export function directorSnapshot({channel, engine, episode, ack = null, idleMs = 600_000, bridgeGraceMs = 0, now = Date.now()}) {
@@ -52,7 +68,7 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   attempts.sort((a, b) => at(b) - at(a));
   const live = attempts.filter(row => row.status === "RUNNING" && now - row.started < LIVE_ATTEMPT_MAX_MS), newest = attempts[0];
   const bridge = path.join(channel, "build/runtime/claude_bridge");
-  const closed = new Set([...list(path.join(bridge, "answers")), ...list(path.join(bridge, "responses"))].map(name => name.replace(/\.(txt|json)$/, "")));
+  const closed = new Set(list(path.join(bridge, "responses")).map(name => name.replace(/\.json$/, "")));
   const open = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id));
   const pending = open.length, oldestPendingMs = open.reduce((oldest, id) => Math.max(oldest, now - mtime(path.join(bridge, "requests", `${id}.json`))), 0);
   const ship = fs.existsSync(path.join(engine, ".tmp/ship_release.active"));
@@ -81,7 +97,7 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
 export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, bridgeGraceSeconds = 0, log = console.log}) {
   const maxMs = Math.min(maxSeconds, DIRECTOR_WATCH_MAX_SECONDS) * 1000, started = Date.now(), stamp = () => new Date().toTimeString().slice(0, 8);
   for (;;) {
-    if (!readOnly) registerBridge(channel, {minutes: BRIDGE_REGISTRATION_MINUTES});
+    if (!readOnly) { registerBridge(channel, {minutes: BRIDGE_REGISTRATION_MINUTES}); submitWrittenAnswers(channel); }
     const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000, bridgeGraceMs: bridgeGraceSeconds * 1000});
     if (value.verdict !== "OK") { log(`${value.verdict} ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT[value.verdict]; }
     if (Date.now() - started >= maxMs) { log(`HEARTBEAT ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT.HEARTBEAT; }

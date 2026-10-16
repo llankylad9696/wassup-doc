@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch} from "./director_watch.mjs";
+import {DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch, submitWrittenAnswers} from "./director_watch.mjs";
 import {bridgeRegistration, registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w584-")), channel = path.join(root, "channel"), engine = path.join(root, "engine");
@@ -30,7 +30,20 @@ try {
   assert.equal(snap({bridgeGraceMs: 180_000}).verdict, "OK", "a fresh request inside the grace is left to the answering agent");
   assert.equal(snap({bridgeGraceMs: 180_000, now: Date.now() + 200_000}).verdict, "BRIDGE", "a request older than the grace returns to the director");
   write(path.join(channel, "build/runtime/claude_bridge/answers/r1.txt"), "answer");
-  assert.equal(snap().verdict, "OK", "an answered request is not pending");
+  assert.equal(snap().verdict, "BRIDGE", "a written but unsubmitted answer still leaves the request pending (EP001 P03 2026-10-16)");
+  // The running watch submits written answers itself; only the submitted response closes the request.
+  const reqId = "a".repeat(32), jsonId = "b".repeat(32);
+  fs.rmSync(path.join(channel, "build/runtime/claude_bridge"), {recursive: true}); registerBridge(channel, {minutes: 15});
+  write(path.join(channel, `build/runtime/claude_bridge/requests/${reqId}.json`), {requestId: reqId, requestHash: "h", model: "claude-opus-5-5"});
+  write(path.join(channel, `build/runtime/claude_bridge/requests/${jsonId}.json`), {requestId: jsonId, requestHash: "h", model: "claude-opus-5-5", jsonMode: true});
+  write(path.join(channel, `build/runtime/claude_bridge/answers/${reqId}.txt`), "answer");
+  write(path.join(channel, `build/runtime/claude_bridge/answers/${jsonId}.txt`), "not json");
+  assert.deepEqual(submitWrittenAnswers(channel), {submitted: [reqId], invalid: [jsonId]}, "valid answers submit; an unparsable JSON answer stays pending");
+  assert.ok(fs.existsSync(path.join(channel, `build/runtime/claude_bridge/responses/${reqId}.json`)));
+  assert.equal(snap().verdict, "BRIDGE", "the invalid JSON answer returns to the director");
+  write(path.join(channel, `build/runtime/claude_bridge/answers/${jsonId}.txt`), "{\"ok\":true}");
+  submitWrittenAnswers(channel);
+  assert.equal(snap().verdict, "OK", "a submitted response is not pending");
   write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "DEFERRED", error: {code: "PAUSE_CHECKPOINT", action: "DEFER", message: "STAGE_PAUSED: switch account"}});
   assert.equal(snap({idleMs: 0, now: Date.now() + 1000}).verdict, "PAUSED", "a checkpointed pause is a state line, even past the idle threshold");
   assert.match(snap().line, /P05 PAUSED/);
