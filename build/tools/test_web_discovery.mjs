@@ -100,3 +100,12 @@ test("qualification probe measures the top image by HEAD; a non-image content ty
   const notImage = await searchWebDiscovery("Hoover Dam", {limit: 1, env: {PARALLEL_API_KEY: "p1"}, requestJson, requestHtml: async () => html, qualificationProbe: true, requestHead: head("text/html")});
   assert.notEqual(notImage.candidates[0].technicalEvidence?.mimeType, "text/html");
 });
+
+test("qualification canary (pageHosts) stays keyless: no Parallel/Tavily call even when keys are configured", async () => {
+  const calls = [];
+  const requestJson = async url => { calls.push(String(url)); if (String(url).includes("action=query")) return {query: {search: [{title: "Hoover Dam"}]}}; if (String(url).includes("action=parse")) return {parse: {externallinks: ["https://www.usbr.gov/lc/hooverdam/x.html"]}}; throw new Error(`unexpected ${url}`); };
+  const html = page(bigImg("/images/H010.jpg", "Concrete pour, Hoover Dam"));
+  const result = await searchWebDiscovery("Hoover Dam", {limit: 1, env: {PARALLEL_API_KEY: "p1", TAVILY_KEY: "t1"}, requestJson, requestHtml: async () => html, pageHosts: ["www.usbr.gov"], maxPages: 1});
+  assert.equal(calls.some(url => /parallel|tavily/.test(url)), false);
+  assert.equal(result.candidates.length, 1);
+});

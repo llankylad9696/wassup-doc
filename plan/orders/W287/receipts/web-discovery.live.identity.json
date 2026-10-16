@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "web-discovery",
+  "receiptSha256": "7c5dd88a8091589e9de7c2ed51c7d0816175c9c3a0f17e5a09be5a08d9bd734f",
+  "credentialFingerprint": "7dd90581ed870f2bc6fc1a7b64a080f36635719babc64d47b5a2b1a20e5f30f9",
+  "recordedAt": "2026-10-16T14:25:37.931Z"
+}

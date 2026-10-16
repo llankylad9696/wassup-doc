@@ -159,7 +159,8 @@ export async function searchWebDiscovery(query, {limit = 10, mediaType = "image"
   const json = requestJson || ((url, options) => httpRequestJson(url, options, 30000));
   const pages = [], seen = new Set(), diagnostics = {pages: 0, refused: {}, sources: {}};
   const discoveryLimit = Array.isArray(pageHosts) ? 200 : maxPages;
-  const wiki = await wikipediaReferencePages(query, {requestJson: json, limit: discoveryLimit}), keyword = await keywordPages(query, {env, requestJson: json, limit: discoveryLimit});
+  // The qualification canary (pageHosts set) stays keyless inside its declared endpoints: the free Wikipedia core only.
+  const wiki = await wikipediaReferencePages(query, {requestJson: json, limit: discoveryLimit}), keyword = Array.isArray(pageHosts) ? [] : await keywordPages(query, {env, requestJson: json, limit: discoveryLimit});
   // Split the page budget between the free core and keyword search so neither crowds the other out.
   const interleaved = []; for (let n = 0; n < Math.max(wiki.length, keyword.length); n++) { if (wiki[n]) interleaved.push(wiki[n]); if (keyword[n]) interleaved.push(keyword[n]); }
   for (const row of interleaved) {

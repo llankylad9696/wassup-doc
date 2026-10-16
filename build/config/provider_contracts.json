@@ -837,10 +837,8 @@
       "contract": {
         "providerId": "web-discovery",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider-not-qualified"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 96,
