@@ -117,7 +117,15 @@ export function discoverHardeningTests(root) {
       engineTests.push(path.posix.join("build/tools/tests", name));
     }
   }
-  return [...new Set([...toolTests, ...engineTests])].sort((a, b) => a.localeCompare(b));
+  // build/config/affected_tests.json excludedTests (each with a written reason) is the single exclusion list: discovery is the
+  // shared root of the preship pool, validation evidence and release suites, so all of them agree (ship 138c, 2026-10-16).
+  let excluded = new Set();
+  try {
+    excluded = new Set((JSON.parse(fs.readFileSync(path.join(root, "build/config/affected_tests.json"), "utf8")).excludedTests || [])
+      .filter(row => typeof row?.test === "string" && typeof row?.reason === "string" && row.reason.trim().length >= 20)
+      .map(row => row.test.replaceAll("\\", "/").split("build/tools/").join("")));
+  } catch { /* no map in this root: nothing excluded */ }
+  return [...new Set([...toolTests, ...engineTests])].filter(name => !excluded.has(name)).sort((a, b) => a.localeCompare(b));
 }
 
 export function planHardeningSuite(root, suite, {includeLive = false} = {}) {
