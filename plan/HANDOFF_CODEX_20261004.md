@@ -4355,3 +4355,15 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   director builds it if Sol is down), W604 (worktree .worktrees/W604 near its final gate; resume when a Sol account is free or director
   finishes it). Pre-validation: npm run test:affected --base aa09e89 -> .tmp/batch_affected.log.
 - After the ship: remove channel build/runtime/autopilot_pause_request.json; EP001 reopens P03 (claim levels) -> P04 archive-first.
+
+## UPDATE 354 (2026-10-16 12:15 SAST) - W618 collected (director); W604 parked to next train; batched ship STARTING
+- USER asked why everything is slow. Causes: Sol capacity outage + Codex B/C quota (W604 dispatched 5x since 22:23, never finished);
+  lanes re-running the full `test:affected` (~32 min) that the ship preship runs again. Cuts made: stopped W618 lane in its duplicate
+  full run and integrated its diff (8ab83d7); W604 (test-speed only, not on EP001's path) parked as commit 52421e5 on its worktree
+  branch, NOT collected, resumes next train; future orders drop the per-lane full `test:affected` line (focused tests only, preship
+  runs the full set - feedback_fast_lane_orders).
+- W618: NARA class fix (receipt identity rewritten after protected-context merge) + fresh keyed live PASS + protected-context PASS
+  from main checkout; LOC/USGS/NOAA DEFERRED (upstream HTTP 403, Cloudflare challenge on LOC/USGS; never bypassed).
+- Ship: `bash plan/tools/ship_release.sh titanic-works EP001` in background, log plan/orders/W449/ship_w618_runner.out. Carries
+  W615(+readiness) W616 W617 W618 W619 W620. After it: clearStagePauseRequest for request 7bdbc89e-b9fe-4aed-aa16-892756c922af,
+  EP001 reopens P03 (claim levels) -> P04 archive-first; measure coverage + false accepts. Quota 5h 69%, weekly 50%.
