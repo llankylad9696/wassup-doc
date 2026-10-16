@@ -4343,3 +4343,15 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   retire_worktrees.sh (patches in archive/worktree-patches-20261016) -> 49 GB. New plan/tools/collect_lane.sh = COLLECTED + retire.
 - Next batch ship: W604 + W615(+readiness fix) + W616 + W617 + W618 + W619 + W620, then clear the pause; EP001 P03 reopens with claim
   levels, P04 archive-first.
+
+## UPDATE 353 (2026-10-16 11:02 SAST) - W620 built (director); batch nearly collected; production still PAUSED
+- USER (verbatim, DECISIONS be85d2d): "you can build the rest here aswell if sol is ever unavailable i give you permission to work on it
+  directly and the other accounts" -> director builds frozen orders directly when Sol is down (memory feedback_build_directly_when_sol_down).
+- W620 0fcfa9a COLLECTED: abstract shots covered at P06 by data-fed chart/map treatments (lib/inventory_summary.mjs abstractDataFed);
+  breadth-first P05 waves (unjudged requirement -> 1 strongest option; abstract last). Measured cause: EP001 P04 marked 466/466 met
+  (195 requests); P05 judged 494 pairs then budget, 26929 options unjudged across 456 requirements. Hero scene reuse -> W621 order
+  (not dispatched; next train).
+- Collected for the batch: W615(+readiness fix) W616 W617 W619 W620. Pending: W618 (Sol, Codex C at 11:06 via .tmp/lane_retry.sh;
+  director builds it if Sol is down), W604 (worktree .worktrees/W604 near its final gate; resume when a Sol account is free or director
+  finishes it). Pre-validation: npm run test:affected --base aa09e89 -> .tmp/batch_affected.log.
+- After the ship: remove channel build/runtime/autopilot_pause_request.json; EP001 reopens P03 (claim levels) -> P04 archive-first.
