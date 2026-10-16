@@ -170,7 +170,7 @@
       ]
     },
     "web-discovery": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://www.mediawiki.org/wiki/API:Search",
         "https://www.mediawiki.org/wiki/API:Parse",
