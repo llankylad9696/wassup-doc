@@ -19,6 +19,12 @@
       "status": "not-qualified",
       "kinds": [],
       "route": "Antigravity CLI (agy 1.4.0) headless on the user's Google AI Pro sign-in; gemini-3.8-flash-high, --effort high; command policy build/config/agy_lane_permissions.json"
+    },
+    {
+      "id": "agy:claude-opus-4-6-thinking",
+      "status": "not-qualified",
+      "kinds": [],
+      "route": "Antigravity CLI (agy 1.4.0) headless on the user's Google AI Pro sign-in; Claude Opus 4.6 (Thinking), --effort high; command policy build/config/agy_lane_permissions.json"
     }
   ],
   "qualifications": [

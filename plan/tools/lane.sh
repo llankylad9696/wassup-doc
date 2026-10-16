@@ -363,8 +363,8 @@ run_agy_route() {
   agy="$(command -v agy || true)"; [ -n "$agy" ] || agy="${LOCALAPPDATA:-$HOME/AppData/Local}/agy/bin/agy.exe"
   [ -x "$agy" ] || command -v "$agy" >/dev/null 2>&1 || { echo "[lane] agy is not installed (PowerShell: irm https://antigravity.google/cli/install.ps1 | iex)" >> "$log"; return 1; }
   policy="$root/build/config/agy_lane_permissions.json"
-  node -e 'const fs=require("fs"),path=require("path"),os=require("os");const pol=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const f=path.join(os.homedir(),".gemini","antigravity-cli","settings.json");const s=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};s.permissions=pol.permissions;fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n");const back=JSON.parse(fs.readFileSync(f,"utf8"));if(JSON.stringify(back.permissions)!==JSON.stringify(pol.permissions))process.exit(3);if(process.argv[2]!==pol.model)process.exit(4)' "$policy" "$id" \
-    || { echo "[lane] agy permission policy not applied, or model $id is not the policy model (build/config/agy_lane_permissions.json)" >> "$log"; return 1; }
+  node -e 'const fs=require("fs"),path=require("path"),os=require("os");const pol=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const f=path.join(os.homedir(),".gemini","antigravity-cli","settings.json");const s=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};s.permissions=pol.permissions;fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n");const back=JSON.parse(fs.readFileSync(f,"utf8"));if(JSON.stringify(back.permissions)!==JSON.stringify(pol.permissions))process.exit(3);if(!(pol.models||[]).includes(process.argv[2]))process.exit(4)' "$policy" "$id" \
+    || { echo "[lane] agy permission policy not applied, or model $id is not a policy model (build/config/agy_lane_permissions.json models)" >> "$log"; return 1; }
   prompt="$wt/plan/orders/${order_id:-custom}/LANE_PROMPT.md"; mkdir -p "$(dirname "$prompt")"
   {
     printf 'STRICT WORKER RULES (Antigravity lane). You implement the frozen order below and nothing else:\n'

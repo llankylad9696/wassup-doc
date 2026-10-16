@@ -5985,7 +5985,7 @@
     {
       "id": "config-governance-agy-lane-permissions",
       "statement": "build/config/agy_lane_permissions.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
-      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/agy_lane_permissions.json: \"model\": \"gemini-3.8-flash-high\",",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/agy_lane_permissions.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
           "kind": "gate",
