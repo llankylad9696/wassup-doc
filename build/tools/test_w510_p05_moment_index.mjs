@@ -13,7 +13,7 @@ import {checkpointPair} from "./p05_checks.mjs";
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const root=fs.realpathSync(makeTestTempDir("w510-moments")),episode="EP901",runId=`run-v1-${hash("w510")}`,otherRun=`run-v1-${hash("w510-next")}`;
 after(()=>removeTempDirSafe(root));
-fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));
+fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));fs.copyFileSync(path.join(process.cwd(),"build/config/p05_demand.json"),path.join(root,"build/config/p05_demand.json"));
 // W567: P05 pairs are judged by Haiku from one evidence sheet; a long video's sheet is its scene grid and Haiku names the best scenes.
 function claudeStub(){const calls=[];const transport=async input=>{calls.push(input);const body=JSON.parse(input.userText);
   return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"IDEAL",score:92,flags:[],reason:"white scene shows the dam",bestScenes:[{scene:2,score:92},{scene:3,score:30},{scene:1,score:10}]}))}),requestId:`claude-${calls.length}`};};return {calls,transport};}
