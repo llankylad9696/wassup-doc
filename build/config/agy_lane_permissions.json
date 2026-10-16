@@ -4,7 +4,10 @@
     "gemini-3.8-flash-high",
     "claude-opus-4-6-thinking"
   ],
-  "effort": "high",
+  "effort": {
+    "gemini-3.8-flash-high": "high",
+    "claude-opus-4-6-thinking": null
+  },
   "printTimeout": "60m",
   "permissions": {
     "allow": [

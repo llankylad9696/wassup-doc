@@ -378,10 +378,14 @@ run_agy_route() {
     cat "$dispatch"
   } > "$prompt"
   out="$(mktemp "${TMPDIR:-/tmp}/lane-agy.XXXXXX.json")"
-  echo "[lane] agy route model=$id effort=$(node -p 'require(process.argv[1]).effort' "$policy")" >> "$log"
+  # Effort is per model: agy rejects --effort for models without the setting (claude-opus-4-6-thinking); null = flag omitted.
+  local effort effort_args=()
+  effort="$(node -p 'String(require(process.argv[1]).effort?.[process.argv[2]] ?? "")' "$policy" "$id")"
+  [ -n "$effort" ] && [ "$effort" != null ] && effort_args=(--effort "$effort")
+  echo "[lane] agy route model=$id effort=${effort:-none}" >> "$log"
   ( cd "$wt" && env -u GEMINI_API_KEY -u GOOGLE_API_KEY "$agy" \
       -p "Read the file plan/orders/${order_id:-custom}/LANE_PROMPT.md in this workspace and carry out that order exactly under its STRICT WORKER RULES. Your final answer is the report." \
-      --model "$id" --effort "$(node -p 'require(process.argv[1]).effort' "$policy")" --output-format json \
+      --model "$id" "${effort_args[@]}" --output-format json \
       --print-timeout "$(node -p 'require(process.argv[1]).printTimeout' "$policy")" ) > "$out" 2>> "$log"
   rc=$?
   node -e 'const fs=require("fs");const [o,r]=process.argv.slice(1);let j={};try{j=JSON.parse(fs.readFileSync(o,"utf8"))}catch{};fs.writeFileSync(r,String(j.response||"(agy returned no response; status "+(j.status||"none")+")")+"\n");console.log("[lane] agy status="+(j.status||"none")+" usage="+JSON.stringify(j.usage||{}));process.exit(j.status==="SUCCESS"&&j.response?0:5)' "$out" "$report" >> "$log" 2>&1 || { [ "$rc" -eq 0 ] && rc=5; }
