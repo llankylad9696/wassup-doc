@@ -4637,3 +4637,10 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   the W625 Sonnet agent (still running in .worktrees/W625).
 - NEW FLAW F22: S27 semantic review is flaky - identical frames got FAIL, FAIL, PASS (2/3-vote majority). A gate that flips on identical
   input is not a gate. Candidate fix (needs design): thinking high (W608 measured it better for P05) and/or more votes; decide before ship.
+
+## UPDATE 372 (2026-10-16 19:55 SAST) - F22 designed as W629 (deterministic HyperFrames check gate + pinned calibrated S27)
+- Root causes: llm_routing semantic-frame-review fallback chain (model silently changes with quota), cache keyed by JPEG bytes
+  (every re-render = new random votes), 480 px frames, thinking off, 2/3 majority; `hyperframes check` never run on treatment fixtures.
+- Order plan/orders/W629/W629-ORDER.md + DECISIONS row. NOT STARTED: starts in the first free Sonnet slot (max two; W626 + W625 agents
+  running) or Codex lane. Director must write plan/orders/W629/labels_seed.json (adjudicated verdicts for the 46 catalog sheets) and
+  wire runTreatmentQaGate into both fixtures after W625 is collected.
