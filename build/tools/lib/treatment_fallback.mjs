@@ -12,7 +12,7 @@ export function carryParameters(parameterOptions, registered) {
   return (Array.isArray(parameterOptions) ? parameterOptions : []).filter(row => allowed.has(row.name));
 }
 
-export function resolveTreatmentFallbacks({allocation, opportunities, inventory, registry, capabilitySnapshot, episodeId, runId, prepareBeat = beat => beat} = {}) {
+export async function resolveTreatmentFallbacks({allocation, opportunities, inventory, registry, capabilitySnapshot, episodeId, runId, prepareBeat = beat => beat} = {}) {
   const capability = new Map((capabilitySnapshot?.treatments || []).map(row => [row.id, row]));
   const registered = new Map((registry?.treatments || []).map(row => [row.id, row]));
   const opportunityById = new Map((opportunities || []).map(row => [row.opportunityId, row]));
@@ -20,20 +20,20 @@ export function resolveTreatmentFallbacks({allocation, opportunities, inventory,
   for (const beat of allocation?.beats || []) {
     const options = [{treatmentId: beat.treatmentId, candidateId: beat.candidateId, source: "selected"}, ...(beat.fallbackChain || []).map(row => ({treatmentId: row.treatmentId, candidateId: row.candidateId, source: "ranked-fallback"}))];
     const attempts = [];
-    const tryOption = option => {
+    const tryOption = async option => {
       const trial = {...beat, treatmentId: option.treatmentId, candidateId: option.candidateId, parameterOptions: option.source === "selected" ? beat.parameterOptions : carryParameters(beat.parameterOptions, registered.get(option.treatmentId))};
       const current = capability.get(option.treatmentId), treatment = registered.get(option.treatmentId);
       if (!current || current.status !== "qualified") { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNQUALIFIED", reason: `treatment ${option.treatmentId} is not qualified in the current capability snapshot`}); return null; }
       if (!treatment) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNREGISTERED", reason: `treatment ${option.treatmentId} is not registered`}); return null; }
       let prepared;
-      try { prepared = prepareBeat(trial); } catch (error) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "DATA_BINDING_FAILED", reason: String(error?.message || error).slice(0, 500)}); return null; }
+      try { prepared = await prepareBeat(trial); } catch (error) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "DATA_BINDING_FAILED", reason: String(error?.message || error).slice(0, 500)}); return null; }
       const errors = validateTreatmentParams(treatment, Object.fromEntries((prepared.parameterOptions || []).map(row => [row.name, row.value])));
       if (errors.length) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "PARAMS_INVALID", reason: errors.join("; ").slice(0, 500)}); return null; }
       attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "PASS", code: null, reason: null});
       return {beat: prepared, final: {treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source}};
     };
     let passed = null;
-    for (const option of options) { passed = tryOption(option); if (passed) break; }
+    for (const option of options) { passed = await tryOption(option); if (passed) break; }
     if (!passed) {
       const ids = beat.opportunityIds || [];
       const affected = ids.map(id => opportunityById.get(id));
@@ -41,7 +41,7 @@ export function resolveTreatmentFallbacks({allocation, opportunities, inventory,
       const defaultQualified = capability.get(defaultTreatmentId)?.status === "qualified";
       const alreadyUsed = options.some(option => option.treatmentId === defaultTreatmentId && option.candidateId === beat.candidateId);
       const allowed = affected.length > 0 && affected.every(op => op && (op.kind === "base" || op.requiredness === "optional")) && defaultQualified && !alreadyUsed && (inventory?.usable || []).some(row => ids.includes(row.opportunityId) && row.candidateId === beat.candidateId && (row.treatmentOptions || []).includes(defaultTreatmentId));
-      if (allowed) passed = tryOption({treatmentId: defaultTreatmentId, candidateId: beat.candidateId, source: "safety-net"});
+      if (allowed) passed = await tryOption({treatmentId: defaultTreatmentId, candidateId: beat.candidateId, source: "safety-net"});
     }
     if (!passed) throw fail("COVERAGE_BLOCK", `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}`).join(", ")}) and no safety net applies`, {attempts});
     beats.push(passed.beat);

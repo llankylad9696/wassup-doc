@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/lib/designed_candidate.mjs",
+      "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_inventory_summary.mjs", "build/tools/test_p07_base_allocation.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p_designed_assets.mjs",
+      "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_render_graph_compile.mjs"]
+    },
+    {
+      "path": "build/tools/test_designed_assets.mjs",
+      "tests": ["build/tools/test_designed_assets.mjs"]
+    },
+    {
       "path": "plan/tools/rehearse_ep001_downstream.mjs",
       "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
     },

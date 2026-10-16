@@ -18,6 +18,7 @@ import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_reques
 import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
 import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
+import {isDesignedCandidateId} from "./designed_candidate.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
 import {p05RelevanceFromVisual} from "./p05_claude_judge.mjs";
 
@@ -307,7 +308,7 @@ export function adaptS18SelectedCensus({context,allocation,overlays,assets}={}){
   const rolePath=(stage,role)=>{const row=receipt(stage).outputs.find(item=>item.role===role);return row?.path;};
   const selected=new Map(assets.assets.map(row=>[row.candidateId,row]));
   const measured=asset=>asset?.geometry&&Number.isInteger(asset.geometry.width)&&asset.geometry.width>0&&Number.isInteger(asset.geometry.height)&&asset.geometry.height>0;
-  const rows=[],rowCounts=beatRowCounts(allocation.beats);for(const beat of allocation.beats){const asset=selected.get(beat.candidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected beat ${beat.beatId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:allocationUnitId(beat,rowCounts),candidateId:asset.candidateId,beatId:beat.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
+  const rows=[],rowCounts=beatRowCounts(allocation.beats);for(const beat of allocation.beats){if(isDesignedCandidateId(beat.candidateId))continue;const asset=selected.get(beat.candidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected beat ${beat.beatId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:allocationUnitId(beat,rowCounts),candidateId:asset.candidateId,beatId:beat.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
   for(const overlay of overlays?.overlays||[]){const asset=selected.get(overlay.selectedCandidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected overlay ${overlay.optionId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:overlay.optionId,candidateId:asset.candidateId,beatId:overlay.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
   const registry="build/config/treatment_registry.json",contracts="build/config/provider_contracts.json",docs="build/config/provider_docs_audit.json";
   const plan=rolePath("P03","opportunities"),preflight=rolePath("P04","provider-preflight");if(!plan||!preflight||!p00||!p02)throw Object.assign(new Error("P selected census has no frozen plan, alignment, or provider binding"),{code:"MISSING_FIELD"});
@@ -320,7 +321,7 @@ export function adaptS18SelectedCensus({context,allocation,overlays,assets}={}){
 
 export function adaptS16SelectedAssets({context,allocation,overlays,sourceManifest}={}){
   if(!context?.episode||allocation?.episodeId!==context.episode||!Array.isArray(sourceManifest?.assets))throw Object.assign(new Error("P08 selected asset adapter requires current allocation and source manifest"),{code:"MISSING_FIELD"});
-  const ids=new Set([...allocation.beats.map(row=>row.candidateId),...(overlays?.overlays||[]).map(row=>row.selectedCandidateId)]),assets=sourceManifest.assets.filter(row=>ids.has(row.candidateId));
+  const ids=new Set([...allocation.beats.map(row=>row.candidateId).filter(id=>!isDesignedCandidateId(id)),...(overlays?.overlays||[]).map(row=>row.selectedCandidateId)]),assets=sourceManifest.assets.filter(row=>ids.has(row.candidateId));
   if(assets.length!==ids.size)throw Object.assign(new Error("P08 selected media cannot be materialized from the current candidate manifest"),{code:"COVERAGE_BLOCK"});
   for(const asset of assets){const file=path.resolve(context.root,asset.path),workspace=path.resolve(context.root,"videos",context.episode,"_work",context.runId);if(!file.startsWith(`${workspace}${path.sep}`)||!fs.existsSync(file)||!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error(`P08 selected asset ${asset.assetId} is stale or outside transient episode storage`),{code:"STALE_CHECKPOINT"});}
   return {schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets};

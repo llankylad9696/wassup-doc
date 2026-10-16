@@ -128,6 +128,22 @@ import {adaptS22RenderGraphInputs} from "./lib/p_render_adapters.mjs";
 import {resolveTreatmentFallbacks} from "./lib/treatment_fallback.mjs";
 import {buildTreatmentUsageRecord,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {materializeDesignedBeat} from "./lib/p_designed_assets.mjs";
+import {isDesignedCandidateId} from "./lib/designed_candidate.mjs";
+// W626: P10 binds P04 data values, materializes each selected designed (source-free) beat into a hash-bound asset row, and walks the ranked
+// treatment fallbacks. Shared by produceP10 and the contained rehearsal so the two cannot drift. `geodataOptions` are test/rehearsal fixtures only.
+export async function bindAndMaterializeAllocation({context,allocation,opportunities,inventory,registry,dataValuesFor,geodataOptions={}}={}){
+  const designedById=new Map();
+  const treatmentFallbacks=await resolveTreatmentFallbacks({allocation,opportunities,inventory,registry,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId,prepareBeat:async beat=>{
+    const bound=allocationNeedsDataValues({allocation:{beats:[beat]},capabilitySnapshot:context.capabilitySnapshot})?bindAllocationDataValues({allocation:{...allocation,beats:[beat]},opportunities,dataValues:dataValuesFor(),capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId}).beats[0]:beat;
+    if(!isDesignedCandidateId(bound.candidateId))return bound;
+    const materialized=await materializeDesignedBeat({root:context.root,episodeId:context.episode,runId:context.runId,beat:bound,inventory,dataValues:(bound.parameterOptions||[]).some(row=>row.name==="dataValueBinding")?dataValuesFor():null,registry,geodataOptions});
+    designedById.set(materialized.asset.candidateId,materialized.asset);
+    return materialized.beat;
+  }});
+  const selected=new Set(treatmentFallbacks.allocation.beats.map(row=>row.candidateId).filter(isDesignedCandidateId));
+  return {treatmentFallbacks,designedAssets:[...designedById.values()].filter(row=>selected.has(row.candidateId))};
+}
 // W515: `generation` (>=1) redirects the stage outputs to compile/g<N>/ so the P12 targeted repair can republish a recompiled P10 beside the original
 // without ever rewriting a committed artifact; the default (null) is the unchanged first-pass layout.
 export async function produceP10(context,{generation=null}={}){
@@ -145,8 +161,10 @@ export async function produceP10(context,{generation=null}={}){
   const alignmentBinding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
   if(!alignmentBinding?.audioInput||!Array.isArray(alignmentBinding.chapterWordSpans)||!alignmentBinding.chapterWordSpans.length)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and chapter spans"),{code:"MISSING_FIELD"});
   const p03Opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;let p04DataValues=null;const dataValuesFor=()=>p04DataValues??=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});
-  const treatmentFallbacks=resolveTreatmentFallbacks({allocation,opportunities:p03Opportunities,inventory:readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"}),registry:loadTreatmentRegistry(context.root),capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId,prepareBeat:beat=>allocationNeedsDataValues({allocation:{beats:[beat]},capabilitySnapshot:context.capabilitySnapshot})?bindAllocationDataValues({allocation:{...allocation,beats:[beat]},opportunities:p03Opportunities,dataValues:dataValuesFor(),capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId}).beats[0]:beat});const boundAllocation=treatmentFallbacks.allocation;
-  const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
+  const inventory=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
+  const {treatmentFallbacks,designedAssets}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor});
+  const boundAllocation=treatmentFallbacks.allocation;
+  const assetById=new Map([...assets.assets,...audioAssets.assets,...designedAssets].map(row=>[row.assetId,row]));
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});

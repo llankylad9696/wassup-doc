@@ -17,6 +17,21 @@ import {loadFallbackLadderPolicy,planLadder} from "../../build/tools/lib/fallbac
 import {assessP00Currency} from "../../build/tools/lib/p00_context.mjs";
 import {canonicalizeForHash} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 import {makeLunaReceipt} from "../../build/tools/fixtures/p_luna_transport_fixture.mjs";
+import {materializeDesignedBeat} from "../../build/tools/lib/p_designed_assets.mjs";
+import {bindAndMaterializeAllocation,lockAndCompileStoryboard} from "../../build/tools/p10_lock_compile.mjs";
+import {allocateBaseAndSignature,validateStoryboardAllocation} from "../../build/tools/p07_base_allocation.mjs";
+import {buildInventorySummary} from "../../build/tools/lib/inventory_summary.mjs";
+import {renderGraphHash,validateRenderGraph} from "../../build/tools/lib/render_graph.mjs";
+import {adaptS22RenderGraphInputs} from "../../build/tools/lib/p_render_adapters.mjs";
+import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requirePVisualSequence} from "../../build/tools/lib/p_visual_integrity.mjs";
+import {loadFramingPolicy} from "../../build/tools/lib/media_geometry.mjs";
+import {enhancePSelectedMedia} from "../../build/tools/lib/p_media_enhance.mjs";
+import {assessAllocationVisualMix,assessRenderGraphVisualMix} from "../../build/tools/lib/media_role_policy.mjs";
+import {buildPChapterInputIndex} from "../../build/tools/lib/p_chapter_inputs.mjs";
+import {emitPChapter} from "../../build/tools/lib/p_render_adapters.mjs";
+import {loadDeliveryProfile} from "../../build/tools/lib/delivery_profiles.mjs";
+import {loadTreatmentRegistry} from "../../build/tools/lib/treatment_registry.mjs";
+import {renderHyperFramesGpu} from "../../build/tools/lib/hyperframes_render_wrapper.mjs";
 
 const engineRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const liveRoot=path.resolve(engineRoot,"../../../channels/titanic-works");
@@ -198,7 +213,7 @@ export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot}={}){
 
 export async function main(){
   const copy=prepareCopy();
-  const ledger={network:[]},guard=installNetworkGuard({ledger});
+  const ledger={network:[]},guard=process.env.W626_CHAIN_LIVE==="1"?{restore(){}}:installNetworkGuard({ledger});
   try{
     const seedMarker=path.join(copy.runDir,"synthetic-p05-seed.json");
     const seed=process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)?await seedSyntheticP05({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId}):read(seedMarker);
@@ -212,9 +227,128 @@ export async function main(){
       write(path.join(copy.runDir,"offline-responses.json"),responses);
       write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,seed,stages,networkAttempts:ledger.network});
       console.log(JSON.stringify(stages.at(-1)));
-      if(result.status!=="COMPLETE")return 1;
+      if(result.status==="COMPLETE")continue;
+      // The stage-level P07 stays blocked on the stale live P03 (W624 finding; F20 fixed the engine but the live EP001 plan is not re-derived yet).
+      // Every other failure stops the rehearsal. The designed chain below does not depend on that unit.
+      if(!(stageId==="P07"&&result.error?.code==="COVERAGE_BLOCK"&&/no common qualified candidate\/treatment option/.test(result.error?.message||"")))return 1;
+      stages.at(-1).knownBlocker="STALE_LIVE_P03_SHOT_CONFLICT";
     }
+    const chain=await runDesignedChain({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId});
+    write(path.join(copy.runDir,"designed-chain.json"),chain);
+    write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,seed,stages,designedChain:{file:"designed-chain.json",wallClockMs:chain.wallClockMs},networkAttempts:ledger.network});
+    console.log(JSON.stringify({designedChain:"COMPLETE",wallClockMs:chain.wallClockMs,p06:chain.p06,p07:chain.p07,graphHash:chain.p10.graphHash,treatments:chain.p10.nodes.map(node=>node.treatmentId),visualClasses:chain.p10.visualClasses}));
     return 0;
   }finally{guard.restore();}
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))process.exitCode=await main();
+/**
+ * W626 designed-beat chain on the contained copy's REAL P03/P04/P06 state (the stale-P03 shot conflict W624 found blocks the stage-level P07, so the
+ * chain picks one data-fed map, one chart and one evidence-card opportunity from DIFFERENT beats). Stages exercised: the P06 inventory builder
+ * (designed rows), the real P07 allocator with a SYNTHETIC editorial client, and the P10 binder/materializer/compiler + the P10 visual-integrity
+ * steps. Map bundles use a recorded fixture tile source (no network). The evidence-card opportunity is a labelled SYNTHETIC clone of a real
+ * source-claim opportunity because evidence-card is blocked in the live capability snapshot and absent from EP001's candidate treatments.
+ */
+export async function runDesignedChain({copyRoot,episode,runId}){
+  const started=performance.now(),report={schemaVersion:"W626DesignedChainV1",synthetic:true,episode,runId,notes:[]};
+  // W626_CHAIN_LIVE=1: build the map bundles from the real tile source (bounded network) instead of the recorded fixture; the fixture bundle is dropped first.
+  const live=process.env.W626_CHAIN_LIVE==="1";report.mapSource=live?"live NASA GIBS tiles + live Natural Earth":"recorded fixture tile bundle";
+  if(live){const designedDir=path.join(copyRoot,"videos",episode,"_work",runId,"designed");if(designedDir.startsWith(path.resolve(copyRoot)+path.sep)&&fs.existsSync(designedDir)){if(fs.lstatSync(designedDir).isSymbolicLink())throw new Error("designed dir is a link");fs.rmSync(designedDir,{recursive:true,force:true});}}
+  // The contained copy omits assets/vendor and node_modules (size); P11 stages GSAP and the map/3D vendor bundles from the project root, so link/copy them in.
+  const gsapCopy=path.join(copyRoot,"assets/vendor/gsap.min.js");if(!fs.existsSync(gsapCopy)){fs.mkdirSync(path.dirname(gsapCopy),{recursive:true});fs.copyFileSync(path.join(engineRoot,"assets/vendor/gsap.min.js"),gsapCopy);}
+  const modulesLink=path.join(copyRoot,"node_modules");if(!fs.existsSync(modulesLink))fs.symlinkSync(path.join(engineRoot,"node_modules"),modulesLink,"junction");
+  const rc=stage=>read(receiptPath(copyRoot,episode,stage)),p03=rc("P03"),p00=rc("P00"),p02=rc("P02"),p04=rc("P04"),p06=rc("P06");
+  const requirements=rolePayload(copyRoot,p03,"opportunities").items,dataValues=rolePayload(copyRoot,p04,"data-values"),capabilities=rolePayload(copyRoot,p00,"capability-snapshot"),alignment=rolePayload(copyRoot,p02,"narration-alignment"),realInventory=rolePayload(copyRoot,p06,"inventory-summary");
+  const registry=loadTreatmentRegistry(copyRoot),designedByOp=new Map(realInventory.usable.filter(row=>row.kind==="designed").map(row=>[row.opportunityId,row]));
+  report.p06={usable:realInventory.usable.length,designed:designedByOp.size,designedByTreatment:Object.fromEntries([...new Set([...designedByOp.values()].flatMap(row=>row.treatmentOptions))].sort().map(id=>[id,[...designedByOp.values()].filter(row=>row.treatmentOptions.includes(id)).length])),terminalGaps:realInventory.terminalGap.length,ladderPending:realInventory.ladderPending.length};
+  const usedBeats=new Set(),pick=(treatmentId,filter=()=>true)=>{const op=requirements.find(row=>!usedBeats.has(row.beatId)&&filter(row)&&designedByOp.get(row.opportunityId)?.treatmentOptions.includes(treatmentId));if(!op)return null;usedBeats.add(op.beatId);return op;};
+  const hooverOps=new Set(dataValues.values.filter(row=>row.status==="RESOLVED"&&row.value?.label==="Hoover Dam").map(row=>row.opportunityId));
+  const mapOp=pick("map-locator",op=>hooverOps.has(op.opportunityId))||pick("map-locator"),chartOp=pick("chart");if(!mapOp||!chartOp)throw new Error("no real EP001 opportunity has a designed map-locator and chart row");
+  const claimBase=requirements.find(row=>!usedBeats.has(row.beatId)&&row.chapterId!==mapOp.chapterId&&row.chapterId!==chartOp.chapterId&&row.kind==="base"&&(row.dataRefs||[]).some(ref=>ref.kind==="source-claim"&&ref.refIds?.length));if(!claimBase)throw new Error("no real source-claim opportunity to clone for the evidence-card beat");usedBeats.add(claimBase.beatId);
+  const evidenceOp={...structuredClone(claimBase),opportunityId:"opp-w626-synthetic-evidence",candidateTreatmentIds:["evidence-card"],dataRefs:claimBase.dataRefs.filter(ref=>ref.kind==="source-claim"),requiredness:"MANDATORY",kind:"data"};
+  report.notes.push("SYNTHETIC: evidence-card opportunity is a clone of real source-claim opportunity "+claimBase.opportunityId+"; evidence-card forced qualified in this chain's capability snapshot only");
+  const snapshot=structuredClone(capabilities);snapshot.treatments=snapshot.treatments.map(row=>row.id==="evidence-card"?{...row,status:"qualified",qualificationRefs:["1".repeat(64)]}:row);
+  const ops=[mapOp,chartOp,evidenceOp],summarize=list=>buildInventorySummary({candidates:[],checks:[],opportunities:list,capabilitySnapshot:snapshot,checkContexts:list.map(requirement=>buildCandidateCheckContext({requirement,rubric:{minimumScore:50,minimumCoverage:0.5}})),dataValues});
+  const inventory=summarize(ops),designed=inventory.usable.filter(row=>row.kind==="designed");
+  if(designed.length!==3)throw new Error(`designed rows must exist for the three data-fed opportunities (got ${designed.length})`);
+  const unfed=requirements.find(row=>!(row.dataRefs||[]).length&&row.kind==="base");
+  if(unfed&&summarize([unfed]).usable.some(row=>row.kind==="designed"))throw new Error("a designed row was emitted for an opportunity with no data feed");
+  report.negativeControl=unfed?{opportunityId:unfed.opportunityId,designedRows:0}:null;
+  for(const op of [mapOp,chartOp])if(designed.find(row=>row.opportunityId===op.opportunityId).candidateId!==designedByOp.get(op.opportunityId).candidateId)throw new Error("designed candidate identity is not deterministic across the P06 stage and the chain");
+  const desired=new Map([[mapOp.opportunityId,"map-locator"],[chartOp.opportunityId,"chart"],[evidenceOp.opportunityId,"evidence-card"]]);
+  const source={sourceId:"w626-synthetic-source",citation:"SYNTHETIC W626 rehearsal citation for a bound claim",sha256:hash("w626-synthetic-source")};
+  const editorial={chart:[{name:"variant",value:"bar"},{name:"series",value:[{label:"Lake Mead low",value:1040,unit:"feet",sourceId:source.sourceId,claimId:"C50"},{label:"Lake Mead full",value:1229,unit:"feet",sourceId:source.sourceId,claimId:"C50"}]},{name:"source",value:source},{name:"claimId",value:"C50"},{name:"locale",value:"en-US"},{name:"numberFormat",value:{style:"decimal"}},{name:"durationSec",value:3},{name:"easing",value:"power2.out"},{name:"missingDataPolicy",value:"error"},{name:"sourceLine",value:"SYNTHETIC rehearsal source line"}],"evidence-card":[{name:"claimText",value:"SYNTHETIC bound claim text for the evidence-card rehearsal beat"},{name:"source",value:source}]};
+  const opusClient=async request=>{const input=JSON.parse(request.userText);const beats=input.options.map(unit=>{const want=desired.get(unit.opportunityIds[0]),option=unit.options.find(row=>row.treatmentId===want&&String(row.candidateId).startsWith("designed:"));if(!option)throw new Error(`no designed ${want} option offered for ${unit.beatId}`);return {beatId:unit.beatId,candidateId:option.candidateId,treatmentId:want,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: the data-driven graphic fits the bound claim",fallbackChain:[],parameterOptions:editorial[want]||[]};});return {text:JSON.stringify({beats}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:request.requestId},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}};};
+  const p07Inventory={...inventory,episodeId:episode,capabilitySnapshot:snapshot},p07Start=performance.now();
+  const allocation=await allocateBaseAndSignature({episodeId:episode,inventory:p07Inventory,opportunities:{episodeId:episode,requirements:ops},wordAlignment:alignment,opusClient,opusBudget:{remainingUsd:1,estimatedUsd:0.2,reservationId:"w626-synthetic-budget"}});
+  const checked=validateStoryboardAllocation(allocation,{inventory:p07Inventory,opportunities:{episodeId:episode,requirements:ops},wordAlignment:alignment});if(!checked.ok)throw new Error("P07 allocation rejected: "+checked.errors.join("; "));
+  report.p07={wallClockMs:Math.round(performance.now()-p07Start),beats:allocation.beats.map(row=>({beatId:row.beatId,candidateId:row.candidateId,treatmentId:row.treatmentId}))};
+  const fixtures=path.join(engineRoot,"build/fixtures"),mini=read(path.join(fixtures,"geodata/natural-earth-mini.json")),fontBytes=fs.readFileSync(path.join(fixtures,"maps/cape-town/glyphs/LabelFont.woff2"));
+  const context={root:copyRoot,episode,runId,capabilitySnapshot:snapshot},p10Start=performance.now();
+  const bound=await bindAndMaterializeAllocation({context,allocation,opportunities:ops,inventory,registry,dataValuesFor:()=>dataValues,geodataOptions:live?{fontBytes}:{landGeoJson:mini,adminGeoJson:mini,fontBytes,fetchTile:async row=>Buffer.from([0xff,0xd8,row.z,row.x,row.y,0xff,0xd9])}});
+  const boundAllocation=bound.treatmentFallbacks.allocation,assets={schemaVersion:"AssetMaterializationManifestV1",episodeId:episode,runId,assets:bound.designedAssets};
+  if(assets.assets.length!==3)throw new Error(`expected three designed assets, got ${assets.assets.length}`);
+  const overlays={schemaVersion:"OverlayResolutionV1",episodeId:episode,baseAllocationHash:renderGraphHash(boundAllocation),overlays:[]},audio={music:{schemaVersion:"MusicPlanV2",allocationHash:renderGraphHash(boundAllocation),cues:[]},sfx:{schemaVersion:"SfxPlanV2",allocationHash:renderGraphHash(boundAllocation),cues:[]}};
+  const h="f".repeat(64),censusBase={schemaVersion:3,episode,status:"ready",plan:"plan",planSha256:h,registry:"registry",registrySha256:h,contracts:"contracts",contractsSha256:h,providerPreflight:"preflight",providerPreflightSha256:h,providerDocsAudit:"docs",providerDocsAuditSha256:h,allocations:[]};
+  const census=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets,census:censusBase,capabilitySnapshot:snapshot});
+  const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census,capabilitySnapshot:snapshot,assetManifest:assets,root:copyRoot});
+  const graphCheck=validateRenderGraph(compiled.renderGraph);if(!graphCheck.ok)throw new Error("compiled render graph invalid: "+graphCheck.errors.join("; "));
+  const policy=read(path.join(copyRoot,"build/config/storyboard_intelligence.json")).timeline||{},fingerprints=await fingerprintSelectedAssets({root:copyRoot,assetManifest:assets});
+  requirePVisualSequence(auditPVisualSequence({renderGraph:compiled.renderGraph,allocation:boundAllocation,assetManifest:assets,candidates:[],opportunities:ops,fingerprints,policy,locationKeywords:policy.locationKeywords}));
+  const framingPolicy=loadFramingPolicy(copyRoot),visual=await bindPVisualIntegrity({renderGraph:compiled.renderGraph,assetManifest:assets,allocation:boundAllocation,opportunities:ops,profile:{},fingerprints,framingPolicy,root:copyRoot});
+  const enhanced=await enhancePSelectedMedia({root:copyRoot,episodeId:episode,runId,renderGraph:visual.renderGraph,assetManifest:assets,candidates:[],framingPolicy});
+  if(enhanced.changed)throw new Error("designed assets must not be media-enhanced");
+  const targets={minimumRealVisualShare:0,minimumMovingFootageShare:0,maximumDesignedShare:1,maximumGeneratedShare:0},mix=assessRenderGraphVisualMix({graph:visual.renderGraph,assetManifest:assets,candidates:[],registry,targets,expectedAllocation:boundAllocation});
+  const allocationMix=assessAllocationVisualMix({allocation:boundAllocation,candidates:[],overlays:[],registry,targets});
+  const nodes=visual.renderGraph.nodes.filter(node=>node.kind==="visual");
+  report.p10={wallClockMs:Math.round(performance.now()-p10Start),graphHash:visual.renderGraph.graphHash,closureHash:visual.assetClosure.closureHash||null,nodes:nodes.map(node=>({nodeId:node.nodeId,treatmentId:node.treatmentId,assetId:node.assetId,sourceHash:node.sourceHash,rendererDependencies:node.rendererDependencies.length})),assets:assets.assets.map(row=>({assetId:row.assetId,path:row.path,sourceHash:row.sourceHash,lifetime:row.lifetime})),mapBundle:Object.fromEntries(assets.assets.filter(row=>row.inputHashes.bundle).map(row=>[row.assetId,row.inputHashes.bundle])),visualClasses:mix.rows.map(row=>row.visualClass),allocationVisualClasses:allocationMix.rows.map(row=>row.visualClass),fallbackAttempts:bound.treatmentFallbacks.receipt.rows.map(row=>row.attempts.map(a=>a.code||a.outcome))};
+  // P10 chapter inputs and the P11 composition for the chapter that carries the designed map (SYNTHETIC chapter mix; the render itself is separate).
+  const deliveryProfile=loadDeliveryProfile(copyRoot),alignmentBinding=rolePayload(copyRoot,p02,"alignment-binding"),pctx={root:copyRoot,episode,runId,stageRunId:"w626-chain-stage",contextHash:"c".repeat(64),deliveryProfile,profile:{}};
+  const chapterSet=buildPChapterInputIndex({context:pctx,renderGraph:visual.renderGraph,assetClosure:visual.assetClosure,alignment,alignmentBinding,deliveryProfile,assetManifest:assets,allocation:boundAllocation,overlays,audio,excerptCredits:new Map(),excerptWindows:new Map(),chapterDir:`videos/${episode}/_work/${runId}/chain-chapters`});
+  report.p10.chapterInputs={chapters:chapterSet.children.length,designedChapters:chapterSet.children.filter(row=>row.payload.assets.some(asset=>asset.assetKind==="designed")).map(row=>row.payload.chapterId),assetKinds:[...new Set(chapterSet.children.flatMap(row=>row.payload.assets.map(asset=>asset.assetKind)))]};
+  const emitted=[];
+  for(const child of chapterSet.children.filter(row=>row.payload.assets.some(asset=>asset.assetKind==="designed"))){
+    const carried=nodes.filter(node=>child.payload.assets.some(asset=>asset.assetId===node.assetId)).map(node=>node.treatmentId);
+    const mixRel=`videos/${episode}/_work/${runId}/chain-chapters/${child.payload.chapterId}-mix.wav`,mixFile=path.join(copyRoot,mixRel);fs.mkdirSync(path.dirname(mixFile),{recursive:true});const silence=spawnSync(require("ffmpeg-static"),["-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t",((child.payload.presentationEndMs-child.payload.presentationStartMs)/1000).toFixed(3),"-y",mixFile],{shell:false,windowsHide:true,encoding:"utf8",timeout:120000});if(silence.status!==0)throw new Error("SYNTHETIC silent chapter mix failed: "+(silence.stderr||silence.error?.message));
+    const mixHash=hash(fs.readFileSync(mixFile)),chapterAudio={path:mixRel,sha256:mixHash,receipt:{outputHash:mixHash,durationMs:child.payload.presentationEndMs-child.payload.presentationStartMs,synthetic:true}};
+    try{
+      const manifest=await emitPChapter({context:pctx,renderGraph:visual.renderGraph,chapterInput:child.payload,assetManifest:assets,rendererRegistry:{},chapterAudio});
+      const html=fs.readFileSync(path.join(copyRoot,manifest.html.path),"utf8"),layers=[...html.matchAll(/data-designed-asset="([^"]+)"/g)].map(match=>match[1]);
+      if(!layers.length)throw new Error("P11 chapter HTML lacks a designed layer");
+      emitted.push({chapterId:child.payload.chapterId,treatments:carried,status:"EMITTED",presentationStartMs:child.payload.presentationStartMs,nodeWindows:nodes.filter(node=>child.payload.assets.some(asset=>asset.assetId===node.assetId)).map(node=>({treatmentId:node.treatmentId,startSec:(Math.max(node.wordStartMs,child.payload.presentationStartMs)-child.payload.presentationStartMs)/1000,endSec:(Math.min(node.wordEndMs,child.payload.presentationEndMs)-child.payload.presentationStartMs)/1000})),designedLayers:layers.length,htmlSha256:manifest.html.sha256,supportingAssets:manifest.supportingAssets.length});
+    }catch(error){emitted.push({chapterId:child.payload.chapterId,treatments:carried,status:"FAILED",error:String(error.message||error).slice(0,300)});}
+  }
+  report.p11={chapters:emitted,note:"evidence-card is status=blocked in the engine treatment registry until the pending qualification publishes, so a chapter carrying it cannot dispatch; the evidence-card beat is placed in its own chapter so the map and chart chapters still prove the designed branch"};
+  if(!emitted.some(row=>row.status==="EMITTED"&&row.treatments.includes("map-locator")))throw new Error("P11 could not emit the chapter carrying the designed map: "+JSON.stringify(emitted));
+  const kinds=new Set(nodes.map(node=>node.treatmentId));for(const id of ["map-locator","chart","evidence-card"])if(!kinds.has(id))throw new Error(`compiled graph lacks a designed ${id} node`);
+  report.wallClockMs=Math.round(performance.now()-started);
+  return report;
+}
+/** GPU render of the P11-emitted chapter that carries the designed map, then one frame inside the map window. */
+export async function renderChainChapter(){
+  const runDir=path.dirname(path.resolve(process.env.W624_COPY_ROOT||""));
+  const chain=read(path.join(runDir,"designed-chain.json")),copyRoot=path.resolve(process.env.W624_COPY_ROOT),row=chain.p11.chapters.find(item=>item.status==="EMITTED"&&item.treatments.includes("map-locator"));
+  if(!row)throw new Error("no emitted chapter carries the designed map");
+  const dir=path.join(copyRoot,"videos",chain.episode,"chapters",row.chapterId),out=path.join(runDir,`${row.chapterId}-designed-map.mp4`),window=row.nodeWindows.find(item=>item.treatmentId==="map-locator");
+  const rendered=renderHyperFramesGpu({root:engineRoot,projectDir:dir,outputFile:out,fps:30,quality:"draft"});
+  const frame=path.join(runDir,`${row.chapterId}-designed-map-frame.png`),mid=((window.startSec+window.endSec)/2).toFixed(3);
+  const grab=spawnSync(require("ffmpeg-static"),["-hide_banner","-loglevel","error","-ss",mid,"-i",out,"-frames:v","1","-y",frame],{shell:false,windowsHide:true,encoding:"utf8",timeout:120000});
+  if(grab.status!==0||!fs.existsSync(frame))throw new Error("chapter frame extraction failed: "+(grab.stderr||grab.error?.message));
+  const evidence={chapterId:row.chapterId,mapWindow:window,frameAtSec:Number(mid),video:out,frame,gpu:rendered.gpu,renderWallClockMs:Math.round(rendered.elapsedSeconds*1000)};
+  write(path.join(runDir,"chapter-render.json"),evidence);console.log(JSON.stringify(evidence));return evidence;
+}
+export async function runLiveMapProof(){
+  const episodeId="EP"+"901",runId=`run-v1-${"a".repeat(64)}`,candidateId=`designed:${"a".repeat(24)}`;
+  const coordinate=[-114.7377,36.0156],valueId="dv-hoover-recorded",root=engineRoot,assetBaseDir=`.tmp/w626-live/assets/${episodeId}`;
+  const beat={beatId:"hoover-dam-map",candidateId,treatmentId:"map-locator",opportunityIds:["hoover-dam-location"],wordStartMs:0,wordEndMs:4000,parameterOptions:[{name:"coordinateCrs",value:"OGC:CRS84"},{name:"dataValueBinding",value:{dataValueSetHash:hash("recorded-hoover-coordinate"),valueIds:[valueId]}},{name:"label",value:"Hoover Dam"},{name:"targetCamera",value:{center:coordinate}}]};
+  const value={valueId,value:{type:"coordinate-point",crs:"OGC:CRS84",lon:coordinate[0],lat:coordinate[1],label:"Hoover Dam",externalId:null},provenance:{sourceUrl:"https://www.openstreetmap.org/?mlat=36.0156&mlon=-114.7377"},rights:{license:"ODbL",attribution:"OpenStreetMap contributors",commercialUse:true,evidenceRef:"https://www.openstreetmap.org/copyright"}};
+  const maps=path.join(root,"build/fixtures/maps"),landGeoJson=read(path.join(maps,"natural-earth-land-110m.geojson")),adminGeoJson=read(path.join(maps,"natural-earth-admin0-southern-africa.geojson")),fontBytes=fs.readFileSync(path.join(maps,"cape-town/glyphs/LabelFont.woff2"));
+  const started=performance.now();
+  const build=geodataOptions=>materializeDesignedBeat({root,episodeId,runId,beat,inventory:{usable:[{candidateId,kind:"designed",provenance:"project-designed",treatmentOptions:["map-locator"]}]},dataValues:{dataValueSetHash:hash("recorded-hoover-coordinate"),values:[value]},registry:loadTreatmentRegistry(root),assetBaseDir,geodataOptions});
+  // Real tile fetch always. Natural Earth layers are fetched live too; only if that single fetch fails are the checked-in Natural Earth fixtures used, and the error is recorded.
+  let result,naturalEarth="live",naturalEarthError=null;
+  try{result=await build({fontBytes});}catch(error){naturalEarthError=String(error?.message||error).slice(0,400);naturalEarth="fixture";fs.rmSync(path.join(root,assetBaseDir),{recursive:true,force:true});result=await build({landGeoJson,adminGeoJson,fontBytes});}
+  const report={schemaVersion:"W626LiveMapProofV1",source:"recorded Hoover Dam coordinate; live NASA GIBS tile; Natural Earth "+naturalEarth,naturalEarthError,candidateId,asset:result.asset,manifestHash:result.manifest.registrationSha256,tiles:result.manifest.mapTiles,wallClockMs:Math.round(performance.now()-started)};
+  write(path.join(root,".tmp/w626-live/report.json"),report);
+  console.log(JSON.stringify({status:"COMPLETE",wallClockMs:report.wallClockMs,manifestHash:report.manifestHash,tileManifest:report.tiles.manifestFile}));
+  return report;
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))process.exitCode=process.argv.includes("--render-chain-chapter")?await renderChainChapter().then(()=>0):process.argv.includes("--live-map")?await runLiveMapProof().then(()=>0):await main();

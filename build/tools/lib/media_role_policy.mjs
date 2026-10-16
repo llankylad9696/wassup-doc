@@ -4,6 +4,7 @@ import {assessCandidateRelevance} from "./provider_clients.mjs";
 import {candidateIdentitySha256} from "./candidate_identity.mjs";
 import {TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 import crypto from "node:crypto";
+import {isDesignedCandidateId, designedSourceRow} from "./designed_candidate.mjs";
 
 const DESIGN_INTENT = /\b(?:motion graphic|animate\w*|designed (?:scene|card|treatment)|stat(?:istic)? callout|number callout|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|diagram|chart|graph|data card|infographic|map and section|map (?:route|locator|choropleth)|trace (?:the )?(?:route|sections?))\b/i;
 const EXACT_VISUAL = /\b(?:actual|exact|specific|identifiable|named|original|nps|nara|national archives|library of congress|bureau of reclamation)\b.{0,80}\b(?:person|portrait|document|record|photograph|photo|event|place|site|letter|film|footage|artifact|blueprint|subject)\b|\b(?:show|display|inspect|zoom in on|highlight)\s+(?:the\s+)?(?:actual|exact|specific|original|named|archival)\s+(?:person|portrait|document|record|photograph|photo|event|place|site|letter|film|footage|artifact|blueprint)\b|\bexact (?:site|location|person|event|document|record)\b|\bspecific event moment\b|\bproof of\b/i;
@@ -404,7 +405,7 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
   const sources = new Map(candidates.map(row => [row.candidateId, row]));
   const selectedOverlays = Array.isArray(overlays?.overlays) ? overlays.overlays : Array.isArray(overlays) ? overlays : [];
   const rows = [...allocation.beats].sort((a,b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId))).map(beat => {
-    const source = sources.get(beat.candidateId);
+    const source = sources.get(beat.candidateId) || (isDesignedCandidateId(beat.candidateId) ? designedSourceRow(beat.candidateId) : undefined);
     const base = treatments.get(beat.treatmentId);
     if (!source || !base || !base.category) throw new Error(`visual mix cannot classify selected beat ${beat.beatId}`);
     const attached = selectedOverlays.filter(row => row.beatId === beat.beatId).map(row => {

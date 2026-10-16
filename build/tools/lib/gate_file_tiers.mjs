@@ -1039,6 +1039,9 @@ export const GATE_FILES_AUTO = [
   "build/schemas/RenderGraphV2.schema.json",
   "build/schemas/AssetClosureV1.schema.json",
   "build/tools/p10_lock_compile.mjs",
+  "build/tools/lib/designed_candidate.mjs",
+  "build/tools/lib/p_designed_assets.mjs",
+  "build/tools/test_designed_assets.mjs",
   // W513 media enhancement: P10-only content-addressed derivatives (crop, overlay treatment, archival restore, still upscale).
   "build/tools/lib/p_media_enhance.mjs",
   "build/schemas/MediaEnhancementV1.schema.json",

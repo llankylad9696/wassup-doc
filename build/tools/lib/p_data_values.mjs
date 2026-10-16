@@ -13,6 +13,7 @@ const byId = (a, b) => a.valueId.localeCompare(b.valueId);
 export const COORDINATE_TREATMENT_BINDINGS = Object.freeze({
   "map-locator": Object.freeze({minPoints: 1, maxPoints: null, names: Object.freeze(["coordinateCrs", "dataValueBinding", "label", "targetCamera", "wideCamera"])}),
   "map-route": Object.freeze({minPoints: 2, maxPoints: 128, names: Object.freeze(["coordinateCrs", "dataValueBinding", "coordinates", "startLabel", "endLabel"])}),
+  "map-choropleth": Object.freeze({minPoints: 1, maxPoints: 96, names: Object.freeze(["coordinateCrs", "dataValueBinding", "regions", "regionIdProperty", "legendTitle", "sourceLine"])}),
   "globe-corridor": Object.freeze({minPoints: 2, maxPoints: 17, names: Object.freeze(["coordinateCrs", "dataValueBinding", "arcs", "regions"])})
 });
 
@@ -127,6 +128,7 @@ function coordinateParametersFor({treatmentId, rows, existing = {}, dataValueSet
   const common = {coordinateCrs: "OGC:CRS84", dataValueBinding: {dataValueSetHash, valueIds: rows.map(row => row.valueId)}};
   if (treatmentId === "map-locator") return {...common, label: rows[0].value.label.slice(0, 80), targetCamera: {...(isObject(existing.targetCamera) ? existing.targetCamera : {}), center: point(rows[0])}, wideCamera: {...(isObject(existing.wideCamera) ? existing.wideCamera : {}), center: point(rows[0])}};
   if (treatmentId === "map-route") return {...common, coordinates: rows.map(point), startLabel: rows[0].value.label.slice(0, 60), endLabel: rows.at(-1).value.label.slice(0, 60)};
+  if (treatmentId === "map-choropleth") return {...common, regions: existing.regions, regionIdProperty: existing.regionIdProperty || "ISO_A3", legendTitle: existing.legendTitle || "Sourced values", sourceLine: existing.sourceLine};
   return {...common, arcs: rows.slice(0, -1).map((row, index) => ({from: point(row), to: point(rows[index + 1]), label: `${row.value.label} to ${rows[index + 1].value.label}`.slice(0, 100)})), regions: rows.map(row => ({coordinate: point(row), label: row.value.label.slice(0, 80)}))};
 }
 
@@ -152,6 +154,12 @@ export function bindAllocationDataValues({allocation, opportunities, dataValues,
     }
     if (rows.length < binding.minPoints || binding.maxPoints !== null && rows.length > binding.maxPoints) throw fail("COVERAGE_BLOCK", `beat ${beat.beatId} ${beat.treatmentId} needs ${binding.minPoints}..${binding.maxPoints ?? "n"} resolved coordinates, has ${rows.length}`);
     const existing = Object.fromEntries((beat.parameterOptions || []).map(row => [row.name, row.value]));
+    if (beat.treatmentId === "map-choropleth") {
+      const sourced=(beat.opportunityIds || []).flatMap(id=>byOpportunity.get(id)?.sourcedRegionValues || []);
+      if (!sourced.length || sourced.some(row=>!row?.id||!Number.isFinite(row.value)||!row.sourceLine||!Array.isArray(row.coordinate)||row.coordinate.length!==2)) throw fail("COVERAGE_BLOCK",`beat ${beat.beatId} has no complete sourced region values`);
+      existing.regions=sourced.map(row=>({id:row.id,label:row.label||row.id,value:row.value,sourceLine:row.sourceLine,coordinate:row.coordinate}));
+      existing.sourceLine=[...new Set(sourced.map(row=>row.sourceLine))].join("; ").slice(0,240);
+    }
     const params = coordinateParametersFor({treatmentId: beat.treatmentId, rows, existing, dataValueSetHash: dataValues.dataValueSetHash});
     return {...beat, parameterOptions: [...(beat.parameterOptions || []).filter(row => !binding.names.includes(row.name)), ...binding.names.map(name => ({name, value: params[name]}))]};
   })};

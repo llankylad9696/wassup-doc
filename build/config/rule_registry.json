@@ -379,6 +379,18 @@
   ],
   "rules": [
     {
+      "id": "designed-beats-materialize",
+      "statement": "A data-fed or sourced evidence graphic has a current designed candidate, bound treatment parameters, and a hash-bound selected asset before graph compilation, and P11 stages its assets, vendors and timeline into the chapter.",
+      "source": "plan/orders/W626: Designed (no-media) beats end to end",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/inventory_summary.mjs", "symbol": "const dataFedTreatments = op"},
+        {"kind": "validator", "file": "build/tools/lib/p_designed_assets.mjs", "symbol": "materializeDesignedBeat"},
+        {"kind": "validator", "file": "build/tools/lib/p_render_adapters.mjs", "symbol": "W626: a project-designed asset is a bound treatment with no source media"},
+        {"kind": "test", "file": "build/tools/test_designed_assets.mjs", "symbol": "DESIGNED ASSETS PASS", "assertion": "assert.equal(validateRenderGraph(compiled.renderGraph).ok,true"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "titanic-works-visual-target-lock",
       "statement": "Titanic Works visual targets are locked to the resolved channel policy and enforced at P00, P07, and P12 using treatment registry categories.",
       "source": "build/config/media_review_policy.json: \"visualMixTargets\": {",
@@ -2964,7 +2976,7 @@
           "kind": "test",
           "file": "build/tools/test_treatment_fallback.mjs",
           "symbol": "every ranked treatment failed",
-          "assertion": "assert.throws(()=>resolve({treatmentId:\"push-in\",fallbackChain:[{treatmentId:\"parallax-zoom\",candidateId:\"cand-1\"}]},{opportunities:[{opport"
+          "assertion": "await assert.rejects(()=>resolve({treatmentId:\"push-in\",fallbackChain:[{treatmentId:\"parallax-zoom\",candidateId:\"cand-1\"}]},{opportunities:[{opport"
         }
       ],
       "status": "enforced"

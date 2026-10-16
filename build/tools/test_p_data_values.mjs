@@ -102,7 +102,10 @@ test("P10 binding blocks unresolved, insufficient, unsupported, and stale data",
   assert.throws(() => bindAllocationDataValues({allocation: {beats: [{beatId: "b", treatmentId: "map-locator", opportunityIds: ["op"]}]}, opportunities: [{opportunityId: "op", dataRefs: [{kind: "coordinates", refIds: ["one"]}]}], dataValues: gap, capabilitySnapshot: capabilities(), episodeId: fixtureEpisode, runId}), error => error.code === "COVERAGE_BLOCK");
   assert.throws(() => bindAllocationDataValues({allocation: {beats: [{beatId: "b", treatmentId: "map-route", opportunityIds: ["op"]}]}, opportunities: [{opportunityId: "op", dataRefs: [{kind: "coordinates", refIds: ["one"]}]}], dataValues: one, capabilitySnapshot: capabilities(), episodeId: fixtureEpisode, runId}), error => error.code === "COVERAGE_BLOCK");
   const extra = capabilities([...capabilities().treatments, {id: "map-choropleth", status: "qualified", qualificationRefs: ["1".repeat(64)], requiredDataKinds: ["coordinates"], rendererDependencies: [], fallbackTreatmentIds: []}]);
-  assert.throws(() => bindAllocationDataValues({allocation: {beats: [{beatId: "b", treatmentId: "map-choropleth", opportunityIds: ["op"]}]}, opportunities: [{opportunityId: "op", dataRefs: [{kind: "coordinates", refIds: ["one"]}]}], dataValues: one, capabilitySnapshot: extra, episodeId: fixtureEpisode, runId}), error => error.code === "CAPABILITY_UNAVAILABLE");
+  assert.throws(() => bindAllocationDataValues({allocation: {beats: [{beatId: "b", treatmentId: "map-choropleth", opportunityIds: ["op"]}]}, opportunities: [{opportunityId: "op", dataRefs: [{kind: "coordinates", refIds: ["one"]}]}], dataValues: one, capabilitySnapshot: extra, episodeId: fixtureEpisode, runId}), error => error.code === "COVERAGE_BLOCK");
+  const sourced=[{id:"AAA",label:"Fixtureland",value:7,sourceLine:"Bound claim line",coordinate:[1,2]}];
+  const choropleth=bindAllocationDataValues({allocation:{beats:[{beatId:"b",treatmentId:"map-choropleth",opportunityIds:["op"],parameterOptions:[]}]},opportunities:[{opportunityId:"op",dataRefs:[{kind:"coordinates",refIds:["one"]}],sourcedRegionValues:sourced}],dataValues:one,capabilitySnapshot:extra,episodeId:fixtureEpisode,runId});
+  assert.deepEqual(choropleth.beats[0].parameterOptions.find(row=>row.name==="regions").value,sourced,"choropleth regions come from sourced opportunity values");
   assert.throws(() => bindAllocationDataValues({allocation: {beats: []}, opportunities: [], dataValues: one, capabilitySnapshot: capabilities(), episodeId: fixtureEpisode, runId: "run-v1-" + "0".repeat(64)}), error => error.code === "STALE_CHECKPOINT");
 });
 
@@ -117,5 +120,5 @@ test("P11 re-verifies render graph bindings against P04 data values", () => {
   assert.equal(verifyDataValueBindings({renderGraph: tampered, dataValues, capabilitySnapshot: capabilities(), episodeId: fixtureEpisode, runId}).errors.some(error => error.includes("targetCamera")), true);
   assert.equal(verifyDataValueBindings({renderGraph: graph, dataValues: {...dataValues, dataValueSetHash: "0".repeat(64)}, capabilitySnapshot: capabilities(), episodeId: fixtureEpisode, runId}).errors.some(error => error.includes("stale")), true);
   assert.equal(renderGraphNeedsDataValues({renderGraph: {nodes: [{nodeId: "still", kind: "visual", treatmentId: "still-motion"}]}, capabilitySnapshot: capabilities()}), false);
-  assert.equal(Object.keys(COORDINATE_TREATMENT_BINDINGS).length, 3);
+  assert.equal(Object.keys(COORDINATE_TREATMENT_BINDINGS).length, 4);
 });

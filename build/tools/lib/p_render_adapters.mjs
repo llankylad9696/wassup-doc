@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
+import {DESIGNED_PROVENANCE} from "./designed_candidate.mjs";
+import {loadTreatmentCategories} from "./media_role_policy.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {loadTreatmentRenderer,renderTreatmentFragment,resolveTreatment} from "./treatment_registry.mjs";
+import {loadTreatmentRenderer,renderTreatmentFragment,resolveTreatment,stageTreatmentFragmentAssets,stageTreatmentVendors,treatmentVendorHead} from "./treatment_registry.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {renderGraphHash} from "./render_graph.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
@@ -132,6 +134,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   const mixRel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),mixFile).replaceAll("\\","/");
   timeline.push({id:`chapter-mix-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:chapterAudio.receipt.durationMs,sourceOffsetMs:0,gainDb:0,sourceHash:chapterAudio.sha256,receiptHash:crypto.createHash("sha256").update(JSON.stringify(chapterAudio.receipt)).digest("hex")});
   clips.push(`<audio class="clip" data-role="chapter-audio-mix" data-start="0" data-duration="${(chapterAudio.receipt.durationMs/1000).toFixed(3)}" data-media-start="0" data-volume="1" data-track-index="0" src="${escape(mixRel)}"></audio>`);
+  const designedTimelines=[],designedFps=Number(context.deliveryProfile?.profile?.video?.fps)||30;let designedVendors=null;
   for(const node of renderGraph.nodes){
     const declaredAsset=declared.get(node.assetId),nodeWindow=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId),windowBound=Number.isInteger(nodeWindow?.sourceOffsetMs);
     const start=Math.max(node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
@@ -139,7 +142,19 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
     const visualFile=node.kind==="visual"?resolvePVisualSource({root,episode:ep,runId:context.runId,asset,node}):file;
     const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),visualFile).replaceAll("\\","/");let html="";
     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
-    if(kind==="data"||kind==="designed"){
+    if(kind==="designed"&&asset.recipe?.providerId===DESIGNED_PROVENANCE){
+      // W626: a project-designed asset is a bound treatment with no source media; the staged treatment fragment is the whole full-frame layer.
+      // Its assets (pmtiles, style, fonts), vendor bundles (maplibre, pmtiles, three) and GSAP timeline are staged into the chapter directory.
+      const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs}),loaded=await loadTreatmentRenderer(root,treatment),chapterDir=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}`);
+      fs.mkdirSync(chapterDir,{recursive:true});
+      const localStartSec=(start-chapterInput.presentationStartMs)/1000;
+      let fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId,startSec:localStartSec,endSec:(end-chapterInput.presentationStartMs)/1000,durationSec:(end-start)/1000},params:node.treatmentParameters||{},media:null,look:{},canvas:{width,height,fps:designedFps},context:{node,asset,chapter:chapterInput,sourcePath:null,sourceHash:node.sourceHash,sourceGrade:asset.geometry||null}});
+      fragment=stageTreatmentFragmentAssets(root,chapterDir,node.treatmentId,fragment);
+      if(["maps","threeDimensional"].includes(loadTreatmentCategories(root)[node.treatmentId]?.category))designedVendors??=stageTreatmentVendors(root,chapterDir);
+      designedTimelines.push(`{const t0=${localStartSec.toFixed(4)};${fragment.timeline}\n}`);
+      html=`<div data-registered-treatment="${escape(node.treatmentId)}" data-designed-asset="${escape(asset.assetId)}" style="position:absolute;inset:0;overflow:hidden">${fragment.html}</div>`;if(fragment.css)styles.push(fragment.css);
+      if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
+    }else if(kind==="data"||kind==="designed"){
       const row=(node.rendererDependencies||[]).find(dep=>rendererRegistry[dep.rendererId]);
       if(!row)throw new TypeError(`no qualified renderer is registered for ${kind} asset ${node.assetId}`);
       const renderer=rendererRegistry[row.rendererId];
@@ -165,6 +180,17 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const name=`support-${item.sha256}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
   const compositionId=`p11-${ep}-${chapterInput.chapterId}`;
   let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}.p-safe-zone{position:absolute;inset:8%;overflow:hidden}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-no-timeline data-duration="${((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
+  if(designedTimelines.length){
+    // W626: a chapter with designed layers carries the staged vendor head, a local GSAP and one paused master timeline (the fixture-render contract).
+    const gsapSource=fs.readFileSync(projectFile(root,"assets/vendor/gsap.min.js"),"utf8"),strictSafeGsap=gsapSource.replace("e((t=t||self).window=t.window||{})","e((t=t||self).window||{})");
+    if(strictSafeGsap===gsapSource)throw new TypeError("designed chapter GSAP compatibility wrapper was not found");
+    const gsapTarget=path.join(dir,"assets","vendor","gsap.min.js");fs.mkdirSync(path.dirname(gsapTarget),{recursive:true});fs.writeFileSync(gsapTarget,strictSafeGsap);
+    const totalSec=((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(4),vendorHead=designedVendors?treatmentVendorHead(designedVendors):"";
+    html=html.replace(/<meta name="viewport"[^>]*>/,match=>match+vendorHead)
+      .replace(" data-no-timeline",()=>` data-start="0" data-fps="${designedFps}"`)
+      .replace("</main>",()=>`<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${designedTimelines.join("\n")}tl.set({},{},${totalSec});window.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(compositionId)}]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main>`);
+    if(html.includes(" data-no-timeline"))throw new TypeError("designed chapter root still declares no timeline");
+  }
   for(const [oldPath,newPath] of rewrite)html=html.replaceAll(escape(oldPath),escape(newPath));
   const index=path.join(dir,"index.html"),tmp=`${index}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,html,{flag:"wx"});renameWithRetry(tmp,index,{removeSourceOnFailure:true});
   const timelineDoc={schemaVersion:"PChapterTimelineV1",compositionId,canvas:{width,height},durationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,items:timeline};
@@ -184,7 +210,7 @@ export function adaptS22RenderGraphInputs({context,allocation,overlays,audio,ass
   const assetById=new Map(assets.assets.map(row=>[row.candidateId,row]));
   const cueAssets=[...(audio?.music?.cues||[]),...(audio?.sfx?.cues||[])].filter(row=>row.candidateId!==null);
   for(const cue of cueAssets)if(!assetById.has(cue.candidateId))throw Object.assign(new Error(`P10 non-silent audio asset ${cue.candidateId} is absent from current selected materializations`),{code:"COVERAGE_BLOCK"});
-  const rows=[...census.allocations];for(const asset of assets.assets){if(!rows.some(row=>row.candidateId===asset.candidateId)){if(asset.kind!=="audio"&&(!asset.geometry||!Number.isInteger(asset.geometry.width)||!Number.isInteger(asset.geometry.height)))throw Object.assign(new Error(`P10 visual asset ${asset.candidateId} lacks measured geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:asset.assetId,candidateId:asset.candidateId,beatId:allocation.beats[0]?.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry||null});}}
+  const rows=[...census.allocations];for(const asset of assets.assets){if(!rows.some(row=>row.candidateId===asset.candidateId)){if(asset.kind!=="audio"&&(!asset.geometry||!Number.isInteger(asset.geometry.width)||!Number.isInteger(asset.geometry.height)))throw Object.assign(new Error(`P10 visual asset ${asset.candidateId} lacks measured geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:asset.assetId,candidateId:asset.candidateId,beatId:(allocation.beats.find(beat=>beat.candidateId===asset.candidateId)||allocation.beats[0])?.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry||null});}}
   const readyCensus={...census,allocations:rows};delete readyCensus.censusHash;const hashPayload={...readyCensus};delete hashPayload.generatedAt;readyCensus.censusHash=crypto.createHash("sha256").update(JSON.stringify(hashPayload)).digest("hex");
   return readyCensus;
 }

@@ -59,6 +59,12 @@ const valid = await allocateBaseAndSignature({inventory, opportunities, wordAlig
 assert.deepEqual([allocationRoute.task,allocationRoute.provider,allocationRoute.model,allocationRoute.reasoningEffort],["p07-base-allocation","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
+const designedId="designed:"+"a".repeat(24);
+const designedOp={episodeId,requirements:[{opportunityId:"op-designed",beatId:"beat-designed",kind:"data",requiredness:"MANDATORY",candidateTreatmentIds:["map-locator"],wordIds:["w-000001"],dataRefs:[{kind:"coordinates",refIds:["place"]}]}]};
+const designedInventory={...inventory,usable:[{candidateId:designedId,opportunityId:"op-designed",kind:"designed",provenance:"project-designed",treatmentOptions:["map-locator"]}],qualifiedTreatmentCoverage:{covered:1,total:1,opportunities:[{opportunityId:"op-designed",status:"COVERED"}]},capabilitySnapshot:{...capabilities,treatments:[{id:"map-locator",status:"qualified"}]}};
+const designedDecision=decision([{beatId:"beat-designed",candidateId:designedId,treatmentId:"map-locator",opportunityIds:["op-designed"]}]);
+const designedAllocation=await allocateBaseAndSignature({inventory:designedInventory,opportunities:designedOp,wordAlignment,opusClient:clientFor(designedDecision),opusBudget:budget});
+assert.equal(designedAllocation.beats[0].candidateId,designedId,"P07 allocates a designed map without a media candidate");
 assert.deepEqual(valid.beats.map(row => [row.wordStartMs, row.wordEndMs]), [[0, 500], [500, 1000]], "timing comes from word alignment");
 assert.equal(valid.beats[1].opusDecisionReceipt.model, "claude-opus-5-5");
 const barePayload = JSON.parse(allocationRoute.userText);

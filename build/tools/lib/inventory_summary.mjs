@@ -10,6 +10,7 @@ import {EVIDENCE_FED_DATA_KINDS} from "./data_source_router.mjs";
 import {COORDINATE_TREATMENT_BINDINGS, validateDataValueSet, valueIdFor} from "./p_data_values.mjs";
 import {claimLevelOf} from "./p03_visual_plan.mjs";
 import {planLadder} from "./fallback_ladder.mjs";
+import {DESIGNED_PROVENANCE} from "./designed_candidate.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -158,17 +159,8 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     }
   }
 
-  const coverage = (predicate, satisfy) => {
-    const rows = opportunities.filter(object).filter(predicate).map(opportunity => {
-      const entries = usableByOpportunity.get(opportunity.opportunityId) || [];
-      const covered = satisfy(opportunity, entries);
-      const isReq = required(opportunity);
-      return {opportunityId: opportunity.opportunityId, required: isReq, status: covered ? "COVERED" : isReq ? "GAP" : "OMITTED", candidateIds: sorted(entries.map(entry => entry.candidateId)), ...(!covered && !isReq ? {omissionEligible: true} : {})};
-    });
-    return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
-  };
-  // A data requirement is fed when every evidence kind carries retained refIds and every other kind is RESOLVED in the P04
-  // data values; coordinate treatments also need a binding with enough resolved points.
+  // A designed option is generated from current evidence, not from a P05 media candidate.
+  // Give it a stable identity so P07 can allocate it without laundering it through a media check.
   const dataFedTreatments = op => {
     const refs = Array.isArray(op.dataRefs) ? op.dataRefs : [];
     if (!refs.length) return [];
@@ -189,6 +181,28 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
       return Boolean(binding && coordinateCount >= binding.minPoints && (binding.maxPoints === null || coordinateCount <= binding.maxPoints));
     });
   };
+  for (const op of opportunities) {
+    const dataTreatments = dataFedTreatments(op);
+    const evidenceCard = (op.candidateTreatmentIds || []).includes("evidence-card") && (op.dataRefs || []).some(ref => ref.kind === "source-claim" && ref.refIds?.length) && capabilities?.get("evidence-card")?.status === "qualified";
+    const treatmentOptions = sorted([...dataTreatments, ...(evidenceCard ? ["evidence-card"] : [])]);
+    if (!treatmentOptions.length) continue;
+    const candidateId = `designed:${hash({opportunityId: op.opportunityId, treatmentIds: treatmentOptions, dataValueSetHash: dataValues?.dataValueSetHash || null}).slice(0, 24)}`;
+    const entry = {candidateId, opportunityId: op.opportunityId, kind: "designed", provenance: DESIGNED_PROVENANCE, rightsState: "VALUE", technicalState: "NOT_APPLICABLE", relevanceState: "VALUE", fieldStates: [], durationMs: null, treatmentOptions};
+    usable.push(entry);
+    if (!usableByOpportunity.has(op.opportunityId)) usableByOpportunity.set(op.opportunityId, []);
+    usableByOpportunity.get(op.opportunityId).push(entry);
+  }
+  const coverage = (predicate, satisfy) => {
+    const rows = opportunities.filter(object).filter(predicate).map(opportunity => {
+      const entries = usableByOpportunity.get(opportunity.opportunityId) || [];
+      const covered = satisfy(opportunity, entries);
+      const isReq = required(opportunity);
+      return {opportunityId: opportunity.opportunityId, required: isReq, status: covered ? "COVERED" : isReq ? "GAP" : "OMITTED", candidateIds: sorted(entries.map(entry => entry.candidateId)), ...(!covered && !isReq ? {omissionEligible: true} : {})};
+    });
+    return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
+  };
+  // A data requirement is fed when every evidence kind carries retained refIds and every other kind is RESOLVED in the P04
+  // data values; coordinate treatments also need a binding with enough resolved points.
   const abstractDataFed = op => claimLevelOf(op) === "abstract" && dataFedTreatments(op).length > 0;
   const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (op, rows) => rows.length > 0 || abstractDataFed(op));
   const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
