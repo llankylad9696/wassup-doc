@@ -14,7 +14,7 @@ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
-const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
+const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2,expectedAcceptsPerSlot:1,providerPriorWeight:10};
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const budget={budgetIdentity:`sha256:${hash("p04-demand-fixture")}`,budgetSpentMs:1,priorSpentMs:0,budgetRemainingMs:1};
 const requirement=id=>({opportunityId:id,mediaType:"image",contentClass:"modern-generic"});
@@ -25,6 +25,42 @@ test("P04 need uses channel P05 verdicts by media class and a declared cold-star
   const decisions=[{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"REJECT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"ACCEPT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"two",verdict:"REJECT"}];
   assert.equal(needForRequirement({...requirement("two"),shotSlots:2},{decisions},config).need,4);
   assert.equal(needForRequirement(requirement("two"),{decisions},config).acceptRateSource,"channel-p05-ledger");
+});
+
+// W617 (EP001 2026-10-16): 2785 Pexels candidates with zero P05 accepts closed named-place requirements before any archive was queried.
+test("P04 weighs candidates by their provider's measured accept rate before a requirement is met",()=>{
+  const strict={...config,spareCandidates:0,expectedAcceptsPerSlot:1.5};
+  const decisions=[
+    ...Array.from({length:60},(_,i)=>({providerId:"stock",contentClass:"image",episodeId:"EP900",itemId:`s${i}`,verdict:i<2?"ACCEPT":"REJECT"})),
+    ...Array.from({length:20},(_,i)=>({providerId:"archive",contentClass:"image",episodeId:"EP900",itemId:`a${i}`,verdict:i<10?"ACCEPT":"REJECT"}))];
+  const pool=(providerId,count)=>Array.from({length:count},(_,i)=>({...candidate(`${providerId}-${i}`),providerId}));
+  const frontierOf=records=>({candidateRecords:records,candidateLedger:records.map((row,index)=>({status:"completed",requirementId:"one",providerId:row.providerId,candidateIds:[row.candidateId],pageKey:`page-${index}`}))});
+  const stock=demandSnapshot([requirement("one")],frontierOf(pool("stock",20)),{decisions},strict)[0];
+  assert.equal(stock.have,20);
+  assert.ok(stock.expectedAccepts<1.5,`20 stock candidates at a measured ~4% rate are not enough (expected ${stock.expectedAccepts})`);
+  assert.equal(stock.met,false,"many weak-provider candidates never close a requirement");
+  const archive=demandSnapshot([requirement("one")],frontierOf(pool("archive",8)),{decisions},strict)[0];
+  assert.ok(archive.expectedAccepts>=1.5);
+  assert.equal(archive.met,true,"a few strong-provider candidates do");
+  const unmeasured=demandSnapshot([requirement("one")],frontierOf(pool("fresh",4)),{decisions},strict)[0];
+  assert.equal(unmeasured.expectedAccepts,Math.round(4*unmeasured.acceptRate*1e6)/1e6,"an unmeasured provider counts at the class rate");
+  const cold=demandSnapshot([requirement("one")],frontierOf(pool("stock",4)),{decisions:[]},strict)[0];
+  assert.equal(cold.expectedAccepts,2,"a cold-start channel uses the declared default rate");
+  const declared=JSON.parse(fs.readFileSync(path.join(root,"build/config/p04_demand.json"),"utf8"));
+  assert.ok(declared.expectedAcceptsPerSlot>=1&&declared.providerPriorWeight>0,"the shipped config declares both W617 fields");
+});
+
+test("archives rank before stock for named-landmark beats",()=>{
+  const capabilities=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_capabilities.json"),"utf8"));
+  const profiles=capabilities.mediaProviders?.profiles||capabilities.providers;
+  const registry=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8"));
+  const rows=Array.isArray(registry.providers)?registry.providers:Object.entries(registry.providers||registry).map(([id,row])=>({id,...row}));
+  const tierOf=id=>profiles[id]?.tierOrder?.["named-landmark"];
+  const stock=rows.filter(row=>row.tier==="stock-api"&&Number.isSafeInteger(tierOf(row.id))).map(row=>row.id);
+  const archives=rows.filter(row=>row.tier==="historical-api"&&Number.isSafeInteger(tierOf(row.id))).map(row=>row.id);
+  assert.ok(stock.length&&archives.length);
+  assert.ok(Math.min(...stock.map(tierOf))>Math.min(...archives.map(tierOf)),"every stock-api provider ranks after the best archive for named places");
+  for(const id of stock)assert.ok(tierOf(id)>=3,`${id} is not a first-tier source for a named place`);
 });
 
 test("P04 counts distinct reviewable assets and excludes rights or technical misses",()=>{
@@ -90,7 +126,7 @@ test("P04 handoff records typed gaps and marks queued work not-needed",()=>{
 });
 
 test("P04 demand artifact validates typed gaps and rejects a missing gap",()=>{
-  const snapshot=[{requirementId:"gap",contentClass:"visual",tierClass:"historical",slots:1,need:2,acceptRate:0.5,acceptRateSource:"declared-default",accepted:0,rejected:0,have:0,met:false}];
+  const snapshot=[{requirementId:"gap",contentClass:"visual",tierClass:"historical",slots:1,need:2,acceptRate:0.5,acceptRateSource:"declared-default",accepted:0,rejected:0,have:0,expectedAccepts:0,met:false}];
   const handoff=demandHandoff({requirements:[requirement("gap")],snapshot,frontier:{queryLedger:[]},queries:[],reason:"wall-budget"});
   const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1,...budget}});
   const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));

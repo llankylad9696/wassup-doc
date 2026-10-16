@@ -29,7 +29,7 @@ async function p04Rerun(){
   try{
     copyConfig(temp,["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"]);
     const durationPath=path.join(temp,"build/config/duration_budgets.json"),duration=JSON.parse(fs.readFileSync(durationPath,"utf8"));duration.stages.P04.budgetMs=5;fs.writeFileSync(durationPath,JSON.stringify(duration));
-    fs.writeFileSync(path.join(temp,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1}));
+    fs.writeFileSync(path.join(temp,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10}));
     const contract=loadProviderContract(root,"fixture-local"),requirements=[{opportunityId:"alpha",mediaType:"image",contentClass:"modern-generic"}],queries=["one","two"].map(query=>buildQueryVariant({contract,query,requirementId:"alpha"}));
     let tick=0,calls=0;const provider={adapterFingerprint:hash("perf-adapter"),corpusFingerprint:hash("perf-corpus"),searchPage:async()=>{calls++;tick+=5;return {rawResponseHash:hash(`page-${calls}`),page:{nextCursor:null,rawResponseHash:hash(`page-${calls}`)},candidates:[]};}};
     const options={root:temp,runId:`run-v1-${hash("perf-rerun")}`,reuseIdentity:hash("perf-reuse"),requirements,queries,providers:{"fixture-local":provider},wallClock:()=>tick};

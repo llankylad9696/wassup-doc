@@ -4,5 +4,7 @@
   "minimumHistoricalAcceptRate": 0.1,
   "spareCandidates": 2,
   "maxPagesPerQuery": 3,
-  "rule": "W552/W552B: distinct reviewable candidates close each requirement only with its required media kind; the projected primary allocation must also meet resolved channel visual mix targets. Remaining requirement and mix gaps hand off at the P04 wall budget."
+  "expectedAcceptsPerSlot": 1.5,
+  "providerPriorWeight": 10,
+  "rule": "W552/W552B: distinct reviewable candidates close each requirement only with its required media kind; the projected primary allocation must also meet resolved channel visual mix targets. Remaining requirement and mix gaps hand off at the P04 wall budget. W617: a requirement is also met only when expected accepts (each candidate weighted by its provider P05 accept rate for the class, smoothed toward the class rate with providerPriorWeight pseudo-verdicts) reach slots x expectedAcceptsPerSlot."
 }

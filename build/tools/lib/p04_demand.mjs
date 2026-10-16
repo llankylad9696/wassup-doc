@@ -22,22 +22,41 @@ const slotsFor = row => row.shotSlots ?? row.slotCount ?? row.shotCount ?? (Arra
 
 export function loadP04DemandConfig(root) {
   const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/p04_demand.json"), "utf8"));
-  if (config.schemaVersion !== "P04DemandV1" || !(config.defaultAcceptRate > 0 && config.defaultAcceptRate <= 1) || !(config.minimumHistoricalAcceptRate > 0 && config.minimumHistoricalAcceptRate <= 1) || !Number.isSafeInteger(config.spareCandidates) || config.spareCandidates < 0 || !Number.isSafeInteger(config.maxPagesPerQuery) || config.maxPagesPerQuery < 1) throw new TypeError("P04 demand config is malformed");
+  if (config.schemaVersion !== "P04DemandV1" || !(config.defaultAcceptRate > 0 && config.defaultAcceptRate <= 1) || !(config.minimumHistoricalAcceptRate > 0 && config.minimumHistoricalAcceptRate <= 1) || !Number.isSafeInteger(config.spareCandidates) || config.spareCandidates < 0 || !Number.isSafeInteger(config.maxPagesPerQuery) || config.maxPagesPerQuery < 1 || !(Number.isFinite(config.expectedAcceptsPerSlot) && config.expectedAcceptsPerSlot >= 1) || !(Number.isFinite(config.providerPriorWeight) && config.providerPriorWeight > 0)) throw new TypeError("P04 demand config is malformed");
   return config;
 }
 
-export function acceptRateForClass(memory, contentClass, config) {
+function classVerdicts(memory, contentClass) {
   if (!nonempty(contentClass)) throw new TypeError("P04 content class is missing");
   const verdicts = new Map();
   for (const row of memory?.decisions || []) {
     const sameClass=row.contentClass===contentClass || contentClass==="visual" && ["image","video","still","open-video","open-photo"].includes(row.contentClass);
     if (!sameClass || !["ACCEPT", "REJECT"].includes(row.verdict)) continue;
     const key = [row.providerId, row.contentClass, row.episodeId, row.itemId].join("\0");
-    if (!verdicts.has(key) || row.verdict === "ACCEPT") verdicts.set(key, row.verdict);
+    if (!verdicts.has(key) || row.verdict === "ACCEPT") verdicts.set(key, {providerId: row.providerId, verdict: row.verdict});
   }
+  return verdicts;
+}
+
+export function acceptRateForClass(memory, contentClass, config) {
+  const verdicts = new Map([...classVerdicts(memory, contentClass)].map(([key, row]) => [key, row.verdict]));
   if (!verdicts.size) return {rate: config.defaultAcceptRate, source: "declared-default", accepted: 0, rejected: 0};
   const accepted = [...verdicts.values()].filter(value => value === "ACCEPT").length;
   return {rate: Math.max(config.minimumHistoricalAcceptRate, accepted / verdicts.size), source: "channel-p05-ledger", accepted, rejected: verdicts.size - accepted};
+}
+
+// W617 (EP001 2026-10-16): one pooled rate let 2785 Pexels candidates (0 P05 accepts) close requirements before any archive was
+// queried. Each provider's measured rate is smoothed toward the class rate with config.providerPriorWeight pseudo-verdicts, so an
+// unmeasured provider counts at the class rate and a provider that keeps failing a class sinks toward its real yield. No floor here:
+// the class floor (minimumHistoricalAcceptRate) only sizes the candidate count (need).
+export function providerAcceptRates(memory, contentClass, config) {
+  const prior = acceptRateForClass(memory, contentClass, config).rate, stats = new Map();
+  for (const row of classVerdicts(memory, contentClass).values()) {
+    const value = stats.get(row.providerId) || {accepted: 0, total: 0};
+    value.total++; if (row.verdict === "ACCEPT") value.accepted++;
+    stats.set(row.providerId, value);
+  }
+  return {prior, rate(providerId) { const value = stats.get(providerId); return value ? (value.accepted + prior * config.providerPriorWeight) / (value.total + config.providerPriorWeight) : prior; }};
 }
 
 export function needForRequirement(requirement, memory, config) {
@@ -85,11 +104,15 @@ export function demandSnapshot(requirements, frontier, memory, config) {
       if (reviewableCandidate(candidate, requirement)) identities.get(row.requirementId).set(canonicalAssetIdentity(candidate),candidate);
     }
   }
+  const rates = new Map();
   return requirements.map(row => {
     const need = needForRequirement(row, memory, config), candidates=[...identities.get(need.requirementId).values()];
+    if (!rates.has(need.contentClass)) rates.set(need.contentClass, providerAcceptRates(memory, need.contentClass, config));
     const counts=emptyCounts();for(const candidate of candidates)counts[visualKind(candidate)]++;
-    const kind=requiredKind(row),have=candidates.length;
-    return {...need,have,counts,requiredKind:kind,met:have>=need.need&&(!kind||counts[kind]>=need.slots)};
+    const kind=requiredKind(row),have=candidates.length,rate=rates.get(need.contentClass);
+    const expectedAccepts=Math.round(candidates.reduce((sum,candidate)=>sum+rate.rate(candidate.providerId),0)*1e6)/1e6;
+    // Met = enough candidates, enough expected accepts by provider yield (W617), and the required media kind.
+    return {...need,have,expectedAccepts,counts,requiredKind:kind,met:have>=need.need&&expectedAccepts>=need.slots*config.expectedAcceptsPerSlot&&(!kind||counts[kind]>=need.slots)};
   });
 }
 
