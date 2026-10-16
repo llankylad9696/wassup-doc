@@ -4248,3 +4248,13 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   test, test_w358, is excluded pending W612). Fix: schema pattern for projection keys + test_w605_run_config_schema.
 - Hotfix ship 140 (P00 failing = production stopped). Log plan/orders/W449/ship140_runner.out.
 - W606 lane running on Codex B since 03:24; W604 at 05:14 (C); W612 status: check plan/orders/W612/lane.log.
+
+## UPDATE 343 (2026-10-16 06:00 SAST) - W606 collected (Flash-Lite P12/P09 QUALIFIED); P00 still blocked -> hotfix ship 141
+- W606 integrated 37d0e49; countTokens bug fixed (systemInstruction must go in generateContentRequest) f512ed7; P12 actual-media and
+  P09 audio QUALIFIED on gemini-3.5-flash-lite; bounded paced-dispatch wait aa30ea3. Live contract check: actual-media OK (11 s);
+  watch-through escalation (3.8 Flash) hangs -> W614 (Sol, diagnosis) dispatched. P12 is hours away.
+- P00 after ship 140: CAPABILITY_BLOCK "P00 readiness FAIL: CONFIG_INPUT_CHANGED" - readiness hashed llm_routing.json#top-level as a
+  file; checkpoint_store key regex also rejected '#'. Class fix: shared INPUT_HASH_KEY_PATTERN + currentRouteProjectionHash. Held P00
+  retry rows were re-recorded eligible via the retry-store API (classification transient-engine-repaired). FOLLOW-UP W615: a held
+  nonretryable classification must release when the adopted engine tree changes (supervisor parkUnchanged ignores engine identity).
+- Ship 141 hotfix (P00 blocked). W604 on Codex B (resumed 05:14), W612 Luna (rebuild fixture from live inputs), W614 Sol.
