@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {dryRun} from "./live_model_route_contract_check.mjs";
 import {buildGeminiRequestBody} from "./lib/llm_client.mjs";
+import {validateLlmCompletion} from "./lib/llm_limits.mjs";
 import {validateGeminiMediaEscalationRoute,validateGeminiMediaEscalationReceipt,parseGeminiMediaEscalationAnswer,settleGeminiMediaEscalationReservation} from "./lib/gemini_media_escalation.mjs";
 import {bindGeminiActualMediaResponse} from "./lib/gemini_actual_media_observer.mjs";
 
@@ -19,6 +20,16 @@ const route=validateGeminiMediaEscalationRoute(process.cwd());
 assert.equal(route.group.maxCallsPerEpisode,40);
 const strongAnswer={text:JSON.stringify({verdict:"PASS",reason:"The frame is legible."}),authoredBy:{provider:"gemini",model:"gemini-3.8-flash"},finishReason:"STOP",responseId:"provider-response"};
 assert.equal(parseGeminiMediaEscalationAnswer(strongAnswer)?.verdict,"PASS");
+// The shared completion validator normalizes Gemini's STOP into lowercase stop before this binder sees it.
+const reconstructedShape={...strongAnswer,text:JSON.stringify({verdict:"UNCERTAIN",reason:"The media does not establish a clear match."})};
+const normalized=validateLlmCompletion({response:reconstructedShape,provider:"gemini",model:"gemini-3.8-flash",strictJson:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","reason"],properties:{verdict:{type:"string",enum:["PASS","FAIL","UNCERTAIN"]},reason:{type:"string"}}}});
+assert.equal(normalized.ok,true);
+assert.equal(normalized.finishReason,"stop");
+const normalizedLiveAnswer={...reconstructedShape,text:normalized.text,finishReason:normalized.finishReason};
+assert.equal(parseGeminiMediaEscalationAnswer(normalizedLiveAnswer)?.verdict,"UNCERTAIN");
+assert.equal(parseGeminiMediaEscalationAnswer({...normalizedLiveAnswer,finishReason:"length"}),null);
+assert.equal(parseGeminiMediaEscalationAnswer({...normalizedLiveAnswer,text:JSON.stringify({verdict:"PASS",reason:""})}),null);
+assert.equal(parseGeminiMediaEscalationAnswer({...normalizedLiveAnswer,text:JSON.stringify({verdict:"PASS",reason:"clear",extra:true})}),null);
 assert.equal(parseGeminiMediaEscalationAnswer({...strongAnswer,responseId:""}),null);
 assert.equal(parseGeminiMediaEscalationAnswer({...strongAnswer,authoredBy:{provider:"gemini",model:"gemini-3.5-flash-lite"}}),null);
 const capRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w606-escalation-cap-"));

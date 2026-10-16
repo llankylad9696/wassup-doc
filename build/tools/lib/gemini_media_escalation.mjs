@@ -13,7 +13,8 @@ const expectedPolicy={schemaVersion:1,id:"p09-p12-media-escalation-v1",task:TASK
 
 export function parseGeminiMediaEscalationAnswer(result){
   let answer;try{answer=JSON.parse(result?.text||"null");}catch{return null;}
-  if(!answer||Object.keys(answer).sort().join("|")!=="reason|verdict"||!["PASS","FAIL","UNCERTAIN"].includes(answer.verdict)||typeof answer.reason!=="string"||!answer.reason.trim()||answer.reason.length>2000||result.authoredBy?.provider!=="gemini"||result.authoredBy?.model!==MODEL||result.finishReason!=="STOP"||!result.responseId)return null;
+  // runLlmTask validates Gemini's STOP completion, then normalizes its finish reason to "stop".
+  if(!answer||Object.keys(answer).sort().join("|")!=="reason|verdict"||!["PASS","FAIL","UNCERTAIN"].includes(answer.verdict)||typeof answer.reason!=="string"||!answer.reason.trim()||answer.reason.length>2000||result.authoredBy?.provider!=="gemini"||result.authoredBy?.model!==MODEL||!(["STOP","stop"].includes(result.finishReason))||!result.responseId)return null;
   return answer;
 }
 
