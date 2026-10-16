@@ -186,7 +186,7 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     return base;
   }
   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(id === "cut-the-curve" || id === "text-match-cut" ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
+  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(["cut-the-curve", "text-match-cut", "directional-wipe", "light-sweep-pass"].includes(id) ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
 }
 
 function mimeSvg() {
@@ -323,12 +323,14 @@ async function frameVariance(file) {
 }
 
 // Gate descriptor per catalog case: root section, probes for numeric precision and marker overlap, and the outgoing/incoming
-// selectors for seam transitions. A transition whose fixture renders no outgoing/incoming subject gets none, and the gate then fails
-// it as gate_input_invalid: the fixture must show both subjects before that transition can qualify.
+// selectors for seam transitions (every catalog seam renders both shots it joins).
 const CATALOG_TRANSITIONS = {
   "cut-the-curve": {outgoing: "#catalog-cut-the-curve .catalog-curve-outgoing", incoming: "#catalog-cut-the-curve .catalog-curve-incoming"},
   "text-match-cut": {outgoing: "#catalog-text-match-cut .catalog-match-shot-outgoing", incoming: "#catalog-text-match-cut .catalog-match-shot-incoming"},
   "fade-through": {outgoing: "#catalog-fade-through", incoming: "#fixture-fade-through .catalog-fixture-incoming"},
+  "match-cut": {outgoing: "#catalog-match-cut .catalog-match-cut-outgoing", incoming: "#catalog-match-cut .catalog-match-cut-incoming"},
+  "directional-wipe": {outgoing: "#catalog-directional-wipe .catalog-seam-outgoing", incoming: "#catalog-directional-wipe .catalog-seam-incoming"},
+  "light-sweep-pass": {outgoing: "#catalog-light-sweep-pass .catalog-seam-outgoing", incoming: "#catalog-light-sweep-pass .catalog-seam-incoming"},
 };
 export function catalogGateDescriptor(row) {
   const descriptor = {family: row.family, rootSelector: `#fixture-${row.id}`, startSec: row.startSec, durationSec: row.durationSec, params: row.params};

@@ -58,6 +58,13 @@ assert.equal(invalidSeries.valid, false, "factual series rows cannot omit source
 const invalidDateSource = source("lower-third"); delete invalidDateSource.dateSourceId;
 const invalidDate = validateCatalogAdoptedParams("lt-side-rule", { title: "Chapter", place: "Test place", date: "20XX", source: invalidDateSource }, { beat: { durationSec: 4 } });
 assert.equal(invalidDate.valid, false, "date labels require a date source binding");
+for (const id of ["directional-wipe", "light-sweep-pass"]) {
+  const seam = {incomingBeatId: "b2", outgoingBeatId: "b1", matchAxis: "direction", direction: "forward", transitionWindowSec: .4, motionAligned: true, speedRatio: 1};
+  const onCut = validateCatalogAdoptedParams(id, {seam, sparingApproval: true});
+  assert.ok(!onCut.errors.some(error => /subject requires/.test(error)), `${id} on a production cut needs no subject copies (the adjacent beats are the shots)`);
+  const half = validateCatalogAdoptedParams(id, {seam: {...seam, outgoingSubject: {label: "Out", sourceId: "S1", file: "a.jpg", sha256: "a".repeat(64)}}, sparingApproval: true});
+  assert.ok(half.errors.some(error => /incoming subject requires/.test(error)), `${id} standalone subjects must be complete pairs`);
+}
 const invalidRecon = validateCatalogAdoptedParams("titlecard-calm", { title: "Rebuilt sequence", reconstruction: true }, { beat: { durationSec: 5 } });
 assert.equal(invalidRecon.valid, false, "reconstructions must carry the exact visible label");
 const invalidDolly = validateCatalogAdoptedParams("camera-dolly-zoom", { source: source("dolly"), label: "Hero", depthMap: { file: "depth.svg", sha256: hash, maskConfidence: .95 }, heroMoment: false }, { media: { mediaType: "image", file: "image.svg" }, beat: { durationSec: 5 } });
