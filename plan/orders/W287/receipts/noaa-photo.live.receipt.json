@@ -2,10 +2,10 @@
   "schemaVersion": "1.0.0",
   "providerId": "noaa-photo",
   "probeType": "live",
-  "endpointLabel": "www.photolib.noaa.gov",
-  "contractHash": "6b771eb6a76337fae9752a37178b131e258629f7d82aafdb87de36db772e732d",
-  "requestHash": "e0e1c34b8bd58aca3af0aee446cfb9a26c185dee2b8a5692ecdd2868b8ec54d4",
-  "responseHash": null,
+  "endpointLabel": "www.noaa.gov",
+  "contractHash": "38a040ba836cb7e3169e8ce59a16cb3a4ef2ffc29fb25dfcaaacf7c505ba4b44",
+  "requestHash": "68248d30f31ff729fcb7562bbf6681616ed1d129ff117ef44df2a392ca41f0a8",
+  "responseHash": "7c9b0d7fb21bcd14f28ecad0cd940ecea3548326cee2cef3958aff332cba8577",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -16,10 +16,10 @@
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "FAIL",
+  "verdict": "DEFERRED",
   "error": {
-    "code": "PROVIDER_SHAPE_ERROR",
-    "message": "provider response did not match the declared shape"
+    "code": "TRANSPORT_FAILURE",
+    "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-13T05:50:34.725Z"
+  "recordedAt": "2026-10-16T09:51:21.416Z"
 }

@@ -217,7 +217,7 @@
     {
       "id": "noaa-photo",
       "name": "NOAA Photo Library / Ocean Exploration",
-      "host": "www.photolib.noaa.gov",
+      "host": "www.noaa.gov",
       "keys": [],
       "enabled": true,
       "required": true,

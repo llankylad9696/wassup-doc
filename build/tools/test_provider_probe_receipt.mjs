@@ -4,8 +4,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {runFixtureProbe, runLiveProbe, writeProviderQualificationReceipt} from "./provider_probe.mjs";
+import {runFixtureProbe, runLiveProbe, writeProviderQualificationReceipt, writeProviderReceiptIdentity} from "./provider_probe.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
+import {providerCredentialFingerprint,receiptReuseWindow} from "./lib/provider_qualification_release.mjs";
 import {searchProvider} from "./lib/provider_clients.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -113,6 +114,14 @@ try {
   assert.ok(target.endsWith(path.join("receipts", "fixture-local.fixture.receipt.json")));
   const saved = JSON.parse(fs.readFileSync(target, "utf8"));
   assert.deepEqual(saved, pass);
+  const liveFile=path.join(path.dirname(target),"fixture-local.live.receipt.json"),provider={id:"fixture-local",keys:[]},env={};
+  fs.writeFileSync(liveFile,JSON.stringify({...pass,probeType:"live"}));
+  writeProviderReceiptIdentity({receiptFile:liveFile,provider,env});
+  fs.writeFileSync(liveFile,JSON.stringify({...pass,probeType:"live",protectedContextQualification:{verdict:"PASS"}}));
+  const reuse=()=>{const receiptBytes=fs.readFileSync(liveFile);return receiptReuseWindow({receiptsDir:path.dirname(liveFile),providerId:provider.id,receiptBytes,receipt:JSON.parse(receiptBytes),currentCredentialFingerprint:providerCredentialFingerprint({provider,env})});};
+  assert.equal(reuse().reason,"identity-mismatch","a merged receipt invalidates its old byte identity");
+  writeProviderReceiptIdentity({receiptFile:liveFile,provider,env});
+  assert.equal(reuse().reason,"identity-current","refreshing the identity preserves the credential-bound reuse window");
 } finally {
   fs.rmSync(receiptRoot, {recursive: true, force: true});
 }

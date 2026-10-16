@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "nara",
-  "receiptSha256": "791ed020861c8dbe7ce179d2ec325d6b66b5479f6804605e4859a3129dcce1d7",
+  "receiptSha256": "60b6efcc13225fdc4f05cf769381a956eb60433ab3212f80f66fb41494911cbe",
   "credentialFingerprint": "710804b89fd0270c0a3480055ec0b386ac905e928ef43de5d1375905ca2aff0f",
-  "recordedAt": "2026-10-11T20:38:38.560Z"
+  "recordedAt": "2026-10-16T10:05:40.770Z"
 }

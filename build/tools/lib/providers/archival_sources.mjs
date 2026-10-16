@@ -1233,8 +1233,49 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; explicit item-level usable rights required"});
 }
 
-export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
-  throw new ProviderAdapterError("noaa-photo","catalog-unverified","Official NOAA digital-library page was blocked during documentation review and exposes no verified machine-readable endpoint; no catalog URL was inferred.",{query,mediaType});
+const NOAA_PHOTO_SEARCH = "https://www.noaa.gov/noaa-collections/search/photo-library";
+function noaaPhotoLinks(html) {
+  const links = [], seen = new Set();
+  for (const match of String(html).matchAll(/href=["']([^"']*\/noaa-collections\/photo-library\/[^"'?#]+)[^"']*["']/gi)) {
+    const url = new URL(match[1].replaceAll("&amp;", "&"), NOAA_PHOTO_SEARCH).toString();
+    if (new URL(url).hostname === "www.noaa.gov" && !seen.has(url)) { seen.add(url); links.push(url); }
+  }
+  return links;
+}
+async function noaaPhotoHtml(url, requestHtml) {
+  try {
+    if (requestHtml) return await requestHtml(url);
+    const response = await httpRequest(url, {headers: {accept: "text/html", "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only NOAA Photo Library client)"}}, 30000);
+    return await response.text();
+  } catch(error) {
+    const status=Number(error?.status||0);
+    throw new ProviderAdapterError("noaa-photo",status===429?"rate-limited":status===403?"provider-blocked-bot-challenge":"provider-request-failed","NOAA Photo Library request failed",{status,retryAfterMs:Number(error?.retryAfterMs||0)});
+  }
+}
+export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", nativeQuery = null, requestHtml = null, requestHead = null, qualificationProbe = false} = {}) {
+  if (mediaType !== "image") return providerResult([], {totalAvailable: 0, responseShape: "NOAA photo collection; image only"});
+  const count = limitOf(limit, 10), searchUrl = asUrl(NOAA_PHOTO_SEARCH, {search_api_fulltext: nativeQuery?.params?.search_api_fulltext || query});
+  const html = await noaaPhotoHtml(searchUrl, requestHtml);
+  if (/access denied|just a moment|cf-chl-|verify you are human/i.test(html)) throw new ProviderAdapterError("noaa-photo", "provider-blocked-bot-challenge", "NOAA returned an HTML access challenge", {url: searchUrl});
+  if (!/photo library/i.test(html)) throw new ProviderAdapterError("noaa-photo", "provider-shape-error", "NOAA response is not a photo-library search page", {url: searchUrl});
+  const output = [];
+  for (const recordUrl of noaaPhotoLinks(html).slice(0, count)) {
+    const detail = await noaaPhotoHtml(recordUrl, requestHtml);
+    const image = [...detail.matchAll(/href=["']([^"']+\.(?:jpe?g|png|tiff?)(?:\?[^"']*)?)["']/gi)].map(match => new URL(match[1].replaceAll("&amp;", "&"), recordUrl).toString()).find(url => {const host=new URL(url).hostname;return host==="noaa.gov"||host.endsWith(".noaa.gov");});
+    const description = text(detail.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "");
+    const credit = text(detail.match(/(?:<h[2-6][^>]*>\s*Credit\s*<\/h[2-6]>|<[^>]*>\s*Credit\s*<\/[^>]*>)\s*<[^>]*>([\s\S]*?)<\//i)?.[1] || "");
+    if (!image || !description) continue;
+    let mimeType=null,sizeBytes=null;
+    if(qualificationProbe){
+      const head=requestHead?await requestHead(image):await httpRequest(image,{method:"HEAD",headers:{accept:"image/*","user-agent":"TQP-hyper-media-pipeline/1.0 (read-only NOAA Photo Library client)"}},30000);
+      mimeType=head.headers.get("content-type");sizeBytes=Number(head.headers.get("content-length"));
+      if(!/^image\//i.test(mimeType||"")||!Number.isSafeInteger(sizeBytes)||sizeBytes<=0)throw new ProviderAdapterError("noaa-photo","provider-shape-error","NOAA image response lacks measured media type or size");
+    }
+    const agencyCredit = /^\s*(?:NOAA|National Oceanic and Atmospheric Administration)(?:\b|\/)/i.test(credit);
+    const restricted = /all rights reserved|permission required|third.party copyright|copyrighted by/i.test(text(detail));
+    addCandidate(output, "noaa-photo", query, {providerId: recordUrl.split("/").at(-1), title: description, description, mediaType: "image", previewUrl: image, downloadUrl: image, recordUrl, creator: credit, mimeType, sizeBytes, rawRights: agencyCredit && !restricted ? "NOAA public domain" : "rights require item review", attribution: credit || "NOAA Photo Library; item rights require review"});
+  }
+  return providerResult(output, {totalAvailable: output.length, responseShape: "NOAA HTML Photo Library search and item pages"});
 }
 
 export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
@@ -1248,7 +1289,7 @@ export async function searchUsgs(query, {limit = 10, mediaType = "image", native
   for (const item of items.slice(0, count)) {
     const direct = findMediaUrl(item.previewImage || item.image || item.files || item.onlineResources || item, mediaType);
     const id = item.id || item.identifier || item.name;
-    const recordUrl = absoluteUrl(item.webLink || item.link || item.url || item.selfLink);
+    const recordUrl = absoluteUrl(item.webLink || item.link?.url || item.link?.href || item.url || item.selfLink) || (/^[a-f0-9]{24}$/i.test(String(id)) ? `https://www.sciencebase.gov/catalog/item/${id}` : "");
     if (!direct || !id || !recordUrl) continue;
     const rawRights = [item.rights, item.license, item.usage, item.copyright === true ? "copyrighted" : item.copyright, item.credits, !item.rights && !item.license && !item.usage && !item.copyright ? "public-domain" : null].map(rightsText).filter(Boolean).join(" | ");
     addCandidate(output, "usgs", query, {

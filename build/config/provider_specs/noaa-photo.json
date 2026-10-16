@@ -3,10 +3,10 @@
   "provider": "noaa-photo",
   "sources": [
     {
-      "url": "https://www.photolib.noaa.gov/",
+      "url": "https://www.noaa.gov/noaa-collections/search/photo-library",
       "kind": "documentation",
       "status": "blocked",
-      "error": "HTTP 403 bot challenge"
+      "error": "HTTP 403 access block from the current qualification environment; official search and item pages are indexed publicly"
     }
   ]
 }

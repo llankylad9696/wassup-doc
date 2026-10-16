@@ -7,6 +7,7 @@ import {widenQueryVariant} from "./lib/query_builder.mjs";
 import {readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
 import {providerAdapterFingerprint,searchProtectedContextQualification} from "./lib/provider_clients.mjs";
 import {loadEnv} from "./lib/env.mjs";
+import {writeProviderReceiptIdentity} from "./provider_probe.mjs";
 import {PROTECTED_CONTEXT_PROFILE_V1,PROTECTED_TEXT_QUERY_KINDS,protectedContextProfileHash,validateProtectedContextQualification,validateProtectedWireRequest} from "./lib/provider_protected_context.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(Buffer.isBuffer(value)?value:JSON.stringify(value)).digest("hex");
@@ -80,7 +81,16 @@ export async function qualifyProviderProtectedContext({root,providerId,baseVaria
   if(verdict==="PASS"&&!validation.ok)throw typed("CAPABILITY_UNAVAILABLE",validation.errors.join("; "));
   safeWrite(project,outputFile,capability);
   // The export reads the capability from the provider's live receipt (receipt.protectedContextQualification).
-  if(mergeIntoLiveReceipt&&verdict==="PASS"){const target=currentLiveReceiptBaseline({project,providerId,contract,now});safeWrite(project,target.file,{...target.receipt,protectedContextQualification:capability});}
+  if(mergeIntoLiveReceipt&&verdict==="PASS"){
+    const target=currentLiveReceiptBaseline({project,providerId,contract,now});
+    safeWrite(project,target.file,{...target.receipt,protectedContextQualification:capability});
+    // The merged bytes supersede the W287 receipt. Refresh the credential-bound
+    // identity too, or export silently falls back to the four-hour legacy window.
+    const registry=JSON.parse(fs.readFileSync(path.join(project,"build/config/provider_registry.json"),"utf8"));
+    const provider=registry.providers.find(row=>row.id===providerId);
+    if(!provider)throw typed("SCHEMA_MISMATCH","merged receipt provider is not registered");
+    writeProviderReceiptIdentity({receiptFile:target.file,provider,env:{...loadEnv(project),...process.env}});
+  }
   return capability;
 }
 

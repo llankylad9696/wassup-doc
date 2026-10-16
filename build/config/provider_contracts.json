@@ -3273,9 +3273,9 @@
       }
     },
     "noaa-photo": {
-      "endpoint": "https://www.photolib.noaa.gov/search",
+      "endpoint": "https://www.noaa.gov/noaa-collections/search/photo-library",
       "officialDocs": [
-        "https://www.photolib.noaa.gov/"
+        "https://www.noaa.gov/noaa-collections/collections/photo-library"
       ],
       "auth": "keyless public read; descriptive User-Agent",
       "mediaTypes": [
@@ -3284,7 +3284,7 @@
         "document",
         "public-domain-photo"
       ],
-      "responseShape": "search results/items[] with direct image URL",
+      "responseShape": "HTML search links to NOAA Photo Library item pages and downloads",
       "pagination": "page/items_per_page; bounded by acquisition limit",
       "directMedia": "item image/original URL; retain record page separately",
       "rightsPolicy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
@@ -3302,8 +3302,8 @@
         "engineSafetyClass": "archival",
         "request": {
           "method": "GET",
-          "endpoint": "https://www.photolib.noaa.gov/search",
-          "authentication": "none; official NOAA Photo Library JSON search"
+          "endpoint": "https://www.noaa.gov/noaa-collections/search/photo-library",
+          "authentication": "none; official NOAA Photo Library HTML search"
         },
         "query": {
           "parameter": "search_api_fulltext",
@@ -3390,7 +3390,7 @@
           ],
           "totalPath": "totalAvailable",
           "cursorPath": "next",
-          "sourceShape": "search results/items[] with direct image URL",
+          "sourceShape": "HTML search links to NOAA Photo Library item pages and downloads",
           "allowedFields": [
             "assetType",
             "attribution",
@@ -3582,8 +3582,8 @@
           "deadlineMs": 30000,
           "pageSize": 1,
           "allowedEndpoints": [
-            "https://www.photolib.noaa.gov/search",
-            "https://www.noaa.gov/digital-library"
+            "https://www.noaa.gov/noaa-collections/search/photo-library",
+            "https://www.noaa.gov/noaa-collections/photo-library/"
           ]
         }
       }

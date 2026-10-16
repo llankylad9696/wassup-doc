@@ -5,7 +5,7 @@
   "endpointLabel": "www.sciencebase.gov",
   "contractHash": "a7dee6669f8b67dfce2615060b962cd4fb99a3c2a2d2d6af95abc355c15de0d1",
   "requestHash": "bf7e22c25f1a2565329734d5946fc6c183fbc4cc7464a015614eff0303d26f8d",
-  "responseHash": "afda3f0bb5895771fcaea7dd6398f4c3e033e4ec50806240a08de431ea453551",
+  "responseHash": "11846695ceb3715cb21615aca7bec2fee36d583068bd413af95e39f34114770d",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -21,5 +21,5 @@
     "code": "TRANSPORT_FAILURE",
     "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-13T05:50:36.225Z"
+  "recordedAt": "2026-10-16T09:15:25.710Z"
 }

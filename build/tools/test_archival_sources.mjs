@@ -342,10 +342,26 @@ await assertTyped(() => searchInternetArchive("broken query", {mediaType: "video
   if (url.includes("advancedsearch")) return fixture["internet-archive"].error;
   return fixture["internet-archive"].metadata;
 }},), "provider-request-failed");
-await assertTyped(() => searchNoaaPhoto("deep sea submersible", {limit: 1, requestJson: mockRequest}), "catalog-unverified");
+const noaaCalls=[];
+const noaa=await searchNoaaPhoto("research vessel", {limit:1,requestHtml:async url=>{
+  noaaCalls.push(url);
+  if(url.includes("/search/"))return '<html><h1>Photo Library: Search</h1><a href="/noaa-collections/photo-library/ship123jpg">Details</a></html>';
+  return '<html><h1>NOAA research vessel at sea</h1><a href="/sites/default/files/ship123.jpg">Download</a><h2>Credit</h2><p>NOAA</p></html>';
+}});
+assert.equal(noaaCalls.length,2);
+assert.equal(new URL(noaaCalls[0]).pathname,"/noaa-collections/search/photo-library");
+assert.equal(noaa.candidates.length,1);
+assert.equal(noaa.candidates[0].recordUrl,"https://www.noaa.gov/noaa-collections/photo-library/ship123jpg");
+assert.equal(noaa.candidates[0].license,"public-domain");
+const noaaProbe=await searchNoaaPhoto("research vessel",{limit:1,qualificationProbe:true,requestHtml:async url=>url.includes("/search/")?'<h1>Photo Library: Search</h1><a href="/noaa-collections/photo-library/ship123jpg">Details</a>':'<h1>NOAA research vessel</h1><a href="/sites/default/files/ship123.jpg">Download</a><h2>Credit</h2><p>NOAA</p>',requestHead:async()=>({headers:new Headers({"content-type":"image/jpeg","content-length":"2048"})})});
+assert.equal(noaaProbe.candidates[0].technicalEvidence.bytes,2048,"qualification measures the NOAA image size");
+const noaaRestricted=await searchNoaaPhoto("research vessel",{limit:1,requestHtml:async url=>url.includes("/search/")?'<h1>Photo Library: Search</h1><a href="/noaa-collections/photo-library/ship123jpg">Details</a>':'<h1>NOAA research vessel</h1><a href="/sites/default/files/ship123.jpg">Download</a><h2>Credit</h2><p>NOAA</p><p>Third-party copyright</p>'});
+assert.notEqual(noaaRestricted.candidates[0]?.license,"public-domain","an item restriction overrides agency credit");
 const usgs = await searchUsgs("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest});
 assert.equal(usgs.candidates[0].license, "public-domain");
 assert.match(usgs.candidates[0].attribution, /USGS|Geological Survey/);
+const usgsObjectLink=await searchUsgs("river",{limit:1,requestJson:async()=>({items:[{id:"58f7fadae4b0b7ea5451fc5c",title:"River photo",link:{url:"https://www.sciencebase.gov/catalog/item/58f7fadae4b0b7ea5451fc5c"},files:[{name:"river.jpg",downloadUri:"https://www.sciencebase.gov/catalog/file/get/river.jpg",contentType:"image/jpeg"}],rights:"public domain"}]})});
+assert.equal(usgsObjectLink.candidates[0]?.recordUrl,"https://www.sciencebase.gov/catalog/item/58f7fadae4b0b7ea5451fc5c","ScienceBase link objects retain the source page");
 const usgsEvents = await fetchUsgsEarthquakeData({requestJson: async url => {
   calls.push(url);
   return {metadata: {count: 1}, features: [{id: "event-1906", properties: {title: "1906 San Francisco earthquake"}}]};
@@ -396,7 +412,7 @@ assert.ok(commonsFallback.candidates.every(candidate => candidate.rawRights && c
 
 await assertTyped(() => searchNara("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchDpla("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
-await assertTyped(() => searchNoaaPhoto("transport", {requestJson: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "catalog-unverified");
+await assertTyped(() => searchNoaaPhoto("transport", {requestHtml: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "rate-limited");
 const locChallengeStateDir = makeTestTempDir("loc-challenge-limiter-");
 await assertTyped(() => searchLoc("blocked", {requestJson: async () => ({message: "Just a moment..."}), stateDir: locChallengeStateDir}), "provider-cooldown");
 const locChallengeState = JSON.parse(fs.readFileSync(path.join(locChallengeStateDir, "loc-json.json"), "utf8"));
@@ -408,7 +424,7 @@ await assertTyped(() => searchLoc("throttled", {requestJson: async () => { loc42
 assert.equal(loc429Calls, 1, "LoC 429 is never retried within the request");
 const loc429State = JSON.parse(fs.readFileSync(path.join(loc429StateDir, "loc-json.json"), "utf8"));
 assert.ok(Date.parse(loc429State.cooldown.until) >= Date.now() + 2 * 60 * 60 * 1000 - 2000, "Retry-After extends the documented LoC cooldown");
-await assertTyped(() => searchNoaaPhoto("blocked", {requestJson: async () => ({body: "<!doctype html><title>Just a moment...</title>"})}), "catalog-unverified");
+await assertTyped(() => searchNoaaPhoto("blocked", {requestHtml: async () => "<!doctype html><title>Just a moment...</title>"}), "provider-blocked-bot-challenge");
 await assertTyped(() => searchUsgs("blocked", {requestJson: async () => ({responseBody: "Checking your browser before accessing"})}), "provider-blocked-bot-challenge");
 
 console.log(`test_archival_sources: PASS (${ARCHIVAL_PROVIDER_IDS.length} adapters, rights mapping/rejection, normalization, detail resolution, pagination bounds, missing-key and typed transport errors)`);
