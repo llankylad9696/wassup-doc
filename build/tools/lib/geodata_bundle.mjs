@@ -8,6 +8,8 @@ import {
   NATURAL_EARTH_RIGHTS,
   WIKIDATA_RIGHTS,
   fetchNaturalEarthLayer,
+  boundsForNaturalEarthRegions,
+  choroplethRegionIdentity,
   joinNaturalEarthRegions,
   naturalEarthSourceUrl,
   rasterizeNaturalEarthLand,
@@ -60,6 +62,19 @@ function normalizePlace(place, index) {
   };
 }
 
+function camerasForBounds(bounds) {
+  const [west, south, east, north] = bounds;
+  const center = [(west + east) / 2, (south + north) / 2];
+  const merc = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * Math.PI / 360));
+  const xSpan = Math.max((east - west) / 360, 1 / 4096);
+  const ySpan = Math.max((merc(north) - merc(south)) / (2 * Math.PI), 1 / 4096);
+  const zoom = Math.max(0, Math.min(12, Math.log2(Math.min(.68 * 1920 / (512 * xSpan), .68 * 1080 / (512 * ySpan)))));
+  return {
+    wideCamera: { center, zoom: Math.max(0, zoom - .7), bearing: 0, pitch: 0 },
+    targetCamera: { center, zoom, bearing: 0, pitch: 0 },
+  };
+}
+
 function mapBeat(beat, naturalEarth, mapTilesManifest) {
   const kind = text(beat?.mapKind || beat?.treatmentId || beat?.kind);
   if (!["map-locator", "map-route", "map-choropleth", "globe-corridor"].includes(kind)) throw new GeodataError("geodata_treatment_invalid", `Unsupported geodata treatment ${JSON.stringify(kind)}`);
@@ -69,9 +84,15 @@ function mapBeat(beat, naturalEarth, mapTilesManifest) {
   const row = { id: text(beat?.id), treatmentId: kind, title: text(beat?.title), coordinates, places };
   if (kind === "map-choropleth") {
     if (!Array.isArray(beat?.regions) || !beat.regions.length) throw new GeodataError("geodata_regions_missing", `Choropleth beat ${row.id} has no sourced regions`);
-    row.regions = joinNaturalEarthRegions(beat.regions, naturalEarth, { regionIdProperty: beat.regionIdProperty || "ISO_A3", valueKey: beat.valueKey || "value" });
+    const identity = choroplethRegionIdentity(beat.regions, beat.regionIdProperty || "ISO_A3");
+    row.regions = joinNaturalEarthRegions(beat.regions, naturalEarth, { regionIdProperty: identity.regionIdProperty, valueKey: beat.valueKey || "value" });
     row.regionsGeoJsonFile = "regions.geojson";
-    row.regionIdProperty = beat.regionIdProperty || "ISO_A3";
+    row.regionIdProperty = identity.regionIdProperty;
+    const bounds = boundsForNaturalEarthRegions(beat.regions, naturalEarth, identity.regionIdProperty);
+    Object.assign(row, camerasForBounds(bounds), {
+      ...(beat.wideCamera ? { wideCamera: beat.wideCamera } : {}),
+      ...(beat.targetCamera ? { targetCamera: beat.targetCamera } : {}),
+    });
   }
   if (kind === "globe-corridor" && !text(beat.textureFile)) row.textureFile = "natural-earth-land.png";
   else if (kind === "globe-corridor") row.textureFile = text(beat.textureFile);
@@ -116,30 +137,39 @@ export async function assembleGeodataBundle({
   fs.mkdirSync(bundleDir, { recursive: true });
   try {
     const land = landGeoJson || naturalEarth.land?.geojson || (naturalEarth.land?.type === "FeatureCollection" ? naturalEarth.land : null) || (await fetchNaturalEarthLayer("land", { root, fetchJson }))?.geojson;
-    const admin = adminGeoJson || naturalEarth.admin?.geojson || (naturalEarth.admin?.type === "FeatureCollection" ? naturalEarth.admin : null) || (await fetchNaturalEarthLayer(adminLayer, { root, fetchJson }))?.geojson;
+    const choropleths = beats.filter(beat => text(beat?.mapKind || beat?.treatmentId || beat?.kind) === "map-choropleth");
+    const requiredLayers = [...new Set(choropleths.map(beat => choroplethRegionIdentity(beat.regions, beat.regionIdProperty || "ISO_A3").layer))];
+    if (requiredLayers.length > 1) throw new GeodataError("geodata_layers_mixed", "Country and state choropleths need separate geodata bundles");
+    const selectedAdminLayer = requiredLayers[0] || adminLayer;
+    const admin = adminGeoJson || naturalEarth.admin?.geojson || (naturalEarth.admin?.type === "FeatureCollection" ? naturalEarth.admin : null) || (await fetchNaturalEarthLayer(selectedAdminLayer, { root, fetchJson }))?.geojson;
     if (!land || !admin) throw new GeodataError("geodata_layers_missing", "land and admin Natural Earth layers are required");
+    const beatsOut = beats.map(beat => mapBeat({ ...beat, textureFile: "" }, admin, null));
     const raster = await rasterizeNaturalEarthLand(land, { width: 2048, height: 1024, format: "png" });
     const textureFile = path.join(bundleDir, "natural-earth-land.png");
     atomicWrite(textureFile, raster.bytes);
     atomicWrite(path.join(bundleDir, "regions.geojson"), jsonBytes(admin));
     const lifetimeClass = "selected-asset";
     const landAsset = { ...registerGeodataAsset(root, textureFile, "natural-earth-land-texture", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl("land"), sourceSha256: raster.sourceSha256, lifetimeClass };
-    const regionsAsset = { ...registerGeodataAsset(root, path.join(bundleDir, "regions.geojson"), "natural-earth-regions", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl(adminLayer), sourceSha256: sha256(jsonBytes(admin)), lifetimeClass };
+    const regionsAsset = { ...registerGeodataAsset(root, path.join(bundleDir, "regions.geojson"), "natural-earth-regions", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl(selectedAdminLayer), sourceSha256: sha256(jsonBytes(admin)), lifetimeClass };
     const assets = [
       landAsset,
       regionsAsset,
     ];
     let mapTiles = null;
-    if (mapTileParams) {
+    const effectiveTileParams = mapTileParams || (choropleths.length ? (() => {
+      const bounds = choropleths.map(beat => boundsForNaturalEarthRegions(beat.regions, admin, choroplethRegionIdentity(beat.regions, beat.regionIdProperty || "ISO_A3").regionIdProperty));
+      return { sourceId: "nasa-blue-marble", bbox: [Math.min(...bounds.map(b => b[0])), Math.min(...bounds.map(b => b[1])), Math.max(...bounds.map(b => b[2])), Math.max(...bounds.map(b => b[3]))], minZoom: 0, maxZoom: 0 };
+    })() : null);
+    if (effectiveTileParams) {
       mapTiles = await acquireMapTileBundle({
         root, episode: episodeId, bundleId: "tiles", assetDir: bundleRelative,
-        params: mapTileParams, fetchTile, fontBytes, recordInvocation: fetchTile == null,
+        params: effectiveTileParams, fetchTile, fontBytes, recordInvocation: fetchTile == null,
       });
       for (const asset of mapTiles.manifest.assets) assets.push({ ...asset, rights: { ...(asset.rights || {}) }, lifetimeClass });
       assets.push({ role: "map-tile-manifest", file: mapTiles.manifestFile, sha256: sha256(jsonBytes(mapTiles.manifest)), bytes: jsonBytes(mapTiles.manifest).length, rights: { ...(mapTiles.manifest.rights || {}) }, lifetimeClass });
     }
     const manifestFile = `${bundleRelative}/manifest.json`.replaceAll("\\", "/");
-    const beatsOut = beats.map(beat => mapBeat({ ...beat, textureFile: "" }, admin, mapTiles));
+    for (const [index, beat] of beats.entries()) beatsOut[index] = mapBeat({ ...beat, textureFile: "" }, admin, mapTiles);
     for (const beat of beatsOut) if (beat.treatmentId === "globe-corridor") beat.textureFile = `${bundleRelative}/natural-earth-land.png`.replaceAll("\\", "/");
     for (const beat of beatsOut) {
       beat.geodataBinding = {
@@ -149,6 +179,10 @@ export async function assembleGeodataBundle({
         landFile: `${bundleRelative}/natural-earth-land.png`.replaceAll("\\", "/"),
         regionsFile: `${bundleRelative}/regions.geojson`.replaceAll("\\", "/"),
       };
+      if (beat.treatmentId === "map-choropleth") {
+        beat.regionsGeoJsonFile = beat.geodataBinding.regionsFile;
+        beat.regionsGeoJsonSha256 = regionsAsset.sha256;
+      }
     }
     const rights = {
       wikidata: { ...WIKIDATA_RIGHTS },
@@ -168,7 +202,7 @@ export async function assembleGeodataBundle({
       rights,
       layers: {
         land: { file: `${bundleRelative}/natural-earth-land.png`, sourceUrl: naturalEarthSourceUrl("land"), sourceSha256: raster.sourceSha256, rights: { ...NATURAL_EARTH_RIGHTS } },
-        regions: { file: `${bundleRelative}/regions.geojson`, sourceUrl: naturalEarthSourceUrl(adminLayer), sourceSha256: sha256(jsonBytes(admin)), rights: { ...NATURAL_EARTH_RIGHTS } },
+        regions: { file: `${bundleRelative}/regions.geojson`, sourceUrl: naturalEarthSourceUrl(selectedAdminLayer), sourceSha256: sha256(jsonBytes(admin)), rights: { ...NATURAL_EARTH_RIGHTS } },
       },
       assets,
       beats: beatsOut,

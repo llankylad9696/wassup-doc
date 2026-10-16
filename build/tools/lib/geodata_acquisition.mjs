@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { assembleGeodataBundle, verifyGeodataBundleManifest } from "./geodata_bundle.mjs";
-import { GeodataError, resolveWikidataPlace } from "./geodata_adapters.mjs";
+import { GeodataError, boundsForNaturalEarthRegions, choroplethRegionIdentity, fetchNaturalEarthLayer, resolveWikidataPlace } from "./geodata_adapters.mjs";
 
 const text = value => String(value ?? "").trim();
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : null;
@@ -40,14 +40,15 @@ function authoredPlaceRows(input) {
 
 function authoredRegions(input) {
   return list(input?.regions).length ? list(input.regions) : list(input?.s06EvidenceRows)
-    .map(row => ({ id: row?.id || row?.iso || row?.iso_a3 || row?.isoA3, label: row?.label || row?.name, value: row?.value ?? row?.amount ?? row?.number, sourceLine: row?.sourceLine || row?.claimText || row?.text }))
+    .map(row => ({ id: row?.id || row?.iso || row?.iso_a3 || row?.isoA3 || row?.iso_3166_2 || row?.postal, label: row?.label || row?.name, value: row?.value ?? row?.amount ?? row?.number, sourceLine: row?.sourceLine || row?.claimText || row?.text }))
     .filter(row => text(row.id));
 }
 
-function tileParamsFor(input, coords) {
+function tileParamsFor(input, coords, regionBounds = null) {
   if (object(input?.mapTileParams)) return input.mapTileParams;
-  if (!coords.length) return null;
-  const lons = coords.map(row => Number(row[0])), lats = coords.map(row => Number(row[1]));
+  if (!coords.length && !regionBounds) return null;
+  const lons = regionBounds ? [regionBounds[0], regionBounds[2]] : coords.map(row => Number(row[0]));
+  const lats = regionBounds ? [regionBounds[1], regionBounds[3]] : coords.map(row => Number(row[1]));
   const pad = 0.25;
   return {
     sourceId: text(input?.mapSourceId || "nasa-blue-marble"),
@@ -68,8 +69,22 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
   if (existingManifestFile && fs.existsSync(path.resolve(root, existingManifestFile))) {
     const existingManifest = JSON.parse(fs.readFileSync(path.resolve(root, existingManifestFile), "utf8"));
     verifyGeodataBundleManifest(root, existingManifest);
+    const existingBeat = existingManifest.beats?.find(row => row.id === text(allocationId));
+    if (mapKindFor(input, list(input?.coordinates)) === "map-choropleth" && (!existingBeat?.mapTiles || !existingBeat?.wideCamera || !existingBeat?.targetCamera)) {
+      throw new GeodataError("geodata_bundle_stale", "Existing choropleth bundle lacks tiles or cameras");
+    }
     return {
       ...input,
+      ...(existingBeat?.treatmentId === "map-choropleth" ? {
+        ...existingBeat.mapTiles.rendererParams,
+        regions: existingBeat.regions,
+        regionIdProperty: existingBeat.regionIdProperty,
+        regionsGeoJsonFile: existingBeat.regionsGeoJsonFile,
+        regionsGeoJsonSha256: existingBeat.regionsGeoJsonSha256,
+        wideCamera: input.wideCamera || existingBeat.wideCamera,
+        targetCamera: input.targetCamera || existingBeat.targetCamera,
+        mapTiles: existingBeat.mapTiles,
+      } : {}),
       coordinateCrs: input.coordinateCrs ?? COORDINATE_CRS,
       geodataBinding: {
         ...(input.geodataBinding || {}),
@@ -98,6 +113,14 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
   const regions = authoredRegions(input);
   if (!coordinates.length && mapKind !== "map-choropleth") throw new GeodataError("geodata_coordinates_missing", `Map beat ${text(allocationId)} has no sourced coordinates`);
   if (mapKind === "map-choropleth" && !regions.length) throw new GeodataError("geodata_regions_missing", `Choropleth beat ${text(allocationId)} has no sourced regions`);
+  let resolvedAdmin = adminGeoJson;
+  let regionBounds = null;
+  if (mapKind === "map-choropleth" && !coordinates.length && !object(input?.mapTileParams)) {
+    const identity = choroplethRegionIdentity(regions, input.regionIdProperty || "ISO_A3");
+    resolvedAdmin ||= naturalEarth.admin?.geojson || (naturalEarth.admin?.type === "FeatureCollection" ? naturalEarth.admin : null);
+    resolvedAdmin ||= (await fetchNaturalEarthLayer(identity.layer, { root, fetchJson })).geojson;
+    regionBounds = boundsForNaturalEarthRegions(regions, resolvedAdmin, identity.regionIdProperty);
+  }
   const id = `s21-${safeId(allocationId)}`;
   const relativeDir = assetDir || `assets/${String(episode).toUpperCase()}/maps`;
   const manifestFile = `${relativeDir}/${id}/manifest.json`.replaceAll("\\", "/");
@@ -110,17 +133,26 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
     bundle = await assembleGeodataBundle({
       root, episode, bundleId: id, assetDir: relativeDir,
       beats: [{ id: text(allocationId), mapKind, places, coordinates, regions, regionIdProperty: input.regionIdProperty, valueKey: input.valueKey }],
-      naturalEarth, landGeoJson, adminGeoJson, fetchJson, mapTileParams: tileParamsFor(input, coordinates), fetchTile, fontBytes,
+      naturalEarth, landGeoJson, adminGeoJson: resolvedAdmin, fetchJson, mapTileParams: tileParamsFor(input, coordinates, regionBounds), fetchTile, fontBytes,
     });
   }
   const beat = bundle.manifest.beats?.find(row => row.id === text(allocationId)) || bundle.manifest.beats?.[0];
   return {
     ...input,
+    ...(beat?.mapTiles?.rendererParams || {}),
     mapKind,
     coordinateCrs: COORDINATE_CRS,
     coordinates: beat?.coordinates || coordinates,
     places: beat?.places || places,
-    ...(regions.length ? { regions } : {}),
+    ...(regions.length ? {
+      regions: beat.regions,
+      regionIdProperty: beat.regionIdProperty,
+      regionsGeoJsonFile: beat.geodataBinding?.regionsFile,
+      regionsGeoJsonSha256: beat.regionsGeoJsonSha256,
+      wideCamera: input.wideCamera || beat.wideCamera,
+      targetCamera: input.targetCamera || beat.targetCamera,
+      mapTiles: beat.mapTiles,
+    } : {}),
     geodataBinding: {
       ...(input.geodataBinding || {}),
       bundleFile: bundle.manifestFile,
@@ -131,4 +163,4 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
   };
 }
 
-export { mapKindFor, authoredPlaceRows, authoredRegions };
+export { mapKindFor, authoredPlaceRows, authoredRegions, tileParamsFor };

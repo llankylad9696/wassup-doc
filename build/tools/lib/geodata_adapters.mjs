@@ -208,15 +208,64 @@ function featureIds(feature, regionIdProperty) {
   return [...new Set(candidates.map(value => text(value).toUpperCase()).filter(Boolean))];
 }
 
+function regionRowId(row) {
+  return text(row?.id || row?.iso || row?.iso_a3 || row?.isoA3 || row?.iso_3166_2 || row?.postal).toUpperCase();
+}
+
+export function choroplethRegionIdentity(regions, regionIdProperty = "ISO_A3") {
+  const ids = Array.isArray(regions) ? regions.map(regionRowId) : [];
+  const states = ids.some(id => /^[A-Z]{2}-[A-Z0-9]{1,3}$/i.test(id)) || /^(?:iso_3166_2|postal)$/i.test(text(regionIdProperty));
+  return {
+    layer: states ? "admin-1-states-50m" : "admin-0-countries",
+    regionIdProperty: states && ids.some(id => /^[A-Z]{2}-[A-Z0-9]{1,3}$/i.test(id)) ? "iso_3166_2" : regionIdProperty,
+  };
+}
+
+export function boundsForNaturalEarthRegions(regions, geojson, regionIdProperty = "ISO_A3") {
+  // Resolve through the same IDs as the join, then bound only the valued polygons.
+  const byId = new Map();
+  for (const feature of geojson?.features || []) for (const id of featureIds(feature, regionIdProperty)) {
+    const matches = byId.get(id) || [];
+    matches.push(feature);
+    byId.set(id, matches);
+  }
+  const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const row of regions || []) {
+    const id = regionRowId(row);
+    const matches = byId.get(id) || [];
+    if (matches.length > 1) throw new GeodataError("geodata_region_ambiguous", `Multiple Natural Earth polygons match ${id}`);
+    const feature = matches[0];
+    if (!feature || !["Polygon", "MultiPolygon"].includes(feature.geometry?.type)) throw new GeodataError("geodata_region_unmatched", `No polygon for sourced region ${id}`);
+    const visit = coordinates => {
+      if (Array.isArray(coordinates) && coordinates.length >= 2 && typeof coordinates[0] === "number") {
+        const [lon, lat] = coordinates;
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) throw new GeodataError("geodata_geometry_invalid", `Invalid polygon coordinate for ${id}`);
+        bounds[0] = Math.min(bounds[0], lon); bounds[1] = Math.min(bounds[1], lat);
+        bounds[2] = Math.max(bounds[2], lon); bounds[3] = Math.max(bounds[3], lat);
+      } else if (Array.isArray(coordinates)) coordinates.forEach(visit);
+      else throw new GeodataError("geodata_geometry_invalid", `Invalid polygon coordinates for ${id}`);
+    };
+    visit(feature.geometry.coordinates);
+  }
+  if (!bounds.every(Number.isFinite) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) throw new GeodataError("geodata_geometry_invalid", "Valued regions have no usable bounds");
+  return bounds;
+}
+
 /** Join sourced S06 region rows to Natural Earth feature IDs; no value is fabricated. */
 export function joinNaturalEarthRegions(regions, geojson, { regionIdProperty = "ISO_A3", valueKey = "value" } = {}) {
   if (!Array.isArray(regions) || !geojson || !Array.isArray(geojson.features)) throw new GeodataError("geodata_payload_invalid", "region rows and Natural Earth features are required");
   const byId = new Map();
-  for (const feature of geojson.features) for (const id of featureIds(feature, regionIdProperty)) if (!byId.has(id)) byId.set(id, feature);
+  for (const feature of geojson.features) for (const id of featureIds(feature, regionIdProperty)) {
+    const matches = byId.get(id) || [];
+    matches.push(feature);
+    byId.set(id, matches);
+  }
   const unmatched = [];
   const joined = regions.map((row, index) => {
-    const id = text(row?.id || row?.iso || row?.iso_a3 || row?.isoA3 || row?.iso_3166_2).toUpperCase();
-    const feature = byId.get(id);
+    const id = regionRowId(row);
+    const matches = byId.get(id) || [];
+    if (matches.length > 1) throw new GeodataError("geodata_region_ambiguous", `Multiple Natural Earth polygons match ${id}`, { index, id });
+    const feature = matches[0];
     if (!feature) { unmatched.push({ index, id, label: text(row?.label) }); return null; }
     const sourceLine = text(row?.sourceLine || row?.source?.line || row?.source?.sourceLine);
     if (!sourceLine) throw new GeodataError("geodata_source_line_missing", `Choropleth row ${id} has no S06 source line`, { index, id });

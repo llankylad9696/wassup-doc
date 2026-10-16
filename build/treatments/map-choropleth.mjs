@@ -19,7 +19,8 @@ export function regionColorForValue(value, low, high, theme) {
   for (const stop of [theme?.land, theme?.accent, theme?.accent2]) parseColor(stop);
   if (high === low) return theme.accent;
   const middle = (low + high) / 2, v = Math.max(low,Math.min(high,value));
-  return v <= middle ? mixColor(theme.land,theme.accent,(v-low)/(middle-low)) : mixColor(theme.accent,theme.accent2,(v-middle)/(high-middle));
+  // The first valued region must be visibly filled; bare land is the no-data cue.
+  return v <= middle ? mixColor(theme.land,theme.accent,.65+.35*(v-low)/(middle-low)) : mixColor(theme.accent,theme.accent2,(v-middle)/(high-middle));
 }
 export function regionFillExpression(params, theme, low, high) {
   const pairs=[],seen=new Set();

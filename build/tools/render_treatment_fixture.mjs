@@ -276,7 +276,7 @@ export function calloutFixtureSvg() {
 }
 
 export function choroplethFixtureCameras() {
-  return { wideCamera: { center: [25,-27], zoom: 4.9, bearing: 0, pitch: 0 }, targetCamera: { center: [25,-27], zoom: 5.0, bearing: 0, pitch: 0 } };
+  return { wideCamera: { center: [24.5,-27], zoom: 4.9, bearing: 0, pitch: 0 }, targetCamera: { center: [25,-27], zoom: 5.0, bearing: 0, pitch: 0 } };
 }
 
 async function makeParallaxPhotoFixture() {
@@ -1334,7 +1334,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
       noEdgeReveal: !still || item.variant === "parallax" || visual.every(metric => metric.edgeRevealFraction < .18),
       subjectInFrame: !still || visual.every(metric => metric.subjectPixels >= 20),
       sourceCoverFit: sourceBorder.length === 0 || sourceBorder.every(metric => metric.edgeSourceBorderPixels === 0),
-      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every((metric, sample) => metric.land >= 80 && (item.variant === "hoover" || metric.water >= 80 && (metric.roads >= 8 || fast && item.treatmentId === "map-route" && sample === 0))),
+      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every((metric, sample) => metric.land >= 80 && (item.variant === "hoover" || metric.water >= 80 && (item.treatmentId === "map-choropleth" ? metric.regionFill >= 80 : metric.roads >= 8 || fast && item.treatmentId === "map-route" && sample === 0))),
       mapExtractNoSeam: !item.treatmentId.startsWith("map-") || item.variant === "hoover" || mapSeams.every(metric => metric.continuous),
       routeGrows: item.treatmentId !== "map-route" || (routeCounts[1] >= routeCounts[0] + 18 && routeCounts[2] >= routeCounts[1] + 18),
       // Only spotlight masks content outside the tracked target; ring, bracket, and label-follow
