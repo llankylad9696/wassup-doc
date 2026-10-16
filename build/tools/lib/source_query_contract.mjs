@@ -21,6 +21,7 @@ const contract = (queryKinds, operation, endpoint) => Object.freeze({
 export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   wikimedia: contract(["keyword"], "commons-search", "https://commons.wikimedia.org/w/api.php"),
   "commons-agency": contract(["keyword"], "commons-agency-search", "https://commons.wikimedia.org/w/api.php"),
+  "web-discovery": contract(["keyword"], "institutional-page-discovery", "https://en.wikipedia.org/w/api.php"),
   loc: contract(["keyword"], "catalog-search-iiif-and-text-services", "https://www.loc.gov/{segment}/"),
   europeana: contract(["keyword"], "record-search", "https://api.europeana.eu/record/v2/search.json"),
   smithsonian: contract(["keyword"], "openaccess-search", "https://api.si.edu/openaccess/api/v1.0/search"),

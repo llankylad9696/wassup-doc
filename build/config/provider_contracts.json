@@ -816,6 +816,355 @@
         }
       }
     },
+    "web-discovery": {
+      "endpoint": "https://en.wikipedia.org/w/api.php",
+      "officialDocs": [
+        "https://www.mediawiki.org/wiki/API:Parse",
+        "https://www.mediawiki.org/wiki/API:Search",
+        "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+        "https://docs.parallel.ai/search/search-quickstart",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "auth": "keyless Wikipedia read with descriptive User-Agent; optional PARALLEL_API_KEY and TAVILY_KEY* pool for keyword search (free tiers)",
+      "mediaTypes": [
+        "image",
+        "agency-public-domain"
+      ],
+      "responseShape": "Wikipedia subject article externallinks + Parallel/Tavily results -> institutional pages -> page images",
+      "pagination": "bounded: maxPagesPerQuery pages read per query, maxImagesPerPage images per page (build/config/web_discovery_domains.json)",
+      "directMedia": "publisher image URL on the page (anchor-linked full image, largest srcset, og:image); recordUrl is the page",
+      "rightsPolicy": "explicit open-licence/public-domain statement on the page, or a federal agency site policy (staff work public domain unless otherwise indicated) on that agency own domain with no copyright mark and no third-party credit on the page or image; stock-agency/social domains refused; credit line and page provenance retained",
+      "contract": {
+        "providerId": "web-discovery",
+        "contractVersion": "ProviderContractV2",
+        "routeState": "INELIGIBLE",
+        "ineligibleReasons": [
+          "provider-not-qualified"
+        ],
+        "queryLimitApplies": true,
+        "documentedMaxQueryChars": null,
+        "effectiveMaxQueryChars": 96,
+        "engineSafetyCap": 96,
+        "engineSafetyClass": "archival",
+        "request": {
+          "method": "GET",
+          "endpoint": "https://en.wikipedia.org/w/api.php",
+          "authentication": "keyless Wikipedia read with descriptive User-Agent; optional PARALLEL_API_KEY and TAVILY_KEY* pool for keyword search (free tiers)"
+        },
+        "query": {
+          "parameter": "srsearch",
+          "supportedFilters": [
+            "mediaType"
+          ],
+          "acceptedMediaKinds": [
+            "image",
+            "agency-public-domain"
+          ],
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
+        },
+        "response": {
+          "itemsPath": "candidates",
+          "recordIdPath": [
+            "providerItemId",
+            "providerAssetId",
+            "providerId"
+          ],
+          "sourcePageUrlPath": [
+            "recordUrl",
+            "sourcePageUrl"
+          ],
+          "directMediaUrlPaths": [
+            "directUrl",
+            "fullResolutionUrl",
+            "downloadUrl"
+          ],
+          "thumbnailUrlPaths": [
+            "thumbnailUrl",
+            "previewUrl"
+          ],
+          "rightsPaths": [
+            "rightsEvidence",
+            "rightsStatement",
+            "rawRights",
+            "rights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "bytes",
+            "sizeBytes"
+          ],
+          "widthPaths": [
+            "technicalEvidence.width",
+            "width"
+          ],
+          "heightPaths": [
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "totalPath": "totalAvailable",
+          "cursorPath": "next",
+          "sourceShape": "query.search[] filtered by PD-USGov agency template, then query.pages[].imageinfo[]",
+          "allowedFields": [
+            "assetType",
+            "attribution",
+            "audioChannels",
+            "bytes",
+            "codec",
+            "colorSpace",
+            "commonsFilePageUrl",
+            "contentHash",
+            "creator",
+            "credit",
+            "date",
+            "description",
+            "directUrl",
+            "downloadLocation",
+            "downloadUrl",
+            "duration",
+            "durationMs",
+            "fetchedAt",
+            "finalMediaEligible",
+            "format",
+            "frameRate",
+            "fullResolutionRequired",
+            "fullResolutionResolved",
+            "fullResolutionUrl",
+            "height",
+            "hints",
+            "id",
+            "license",
+            "licenseTemplate",
+            "mediaResolutionSource",
+            "mediaType",
+            "mime",
+            "mimeType",
+            "originatingAgency",
+            "polygonCount",
+            "previewOnly",
+            "previewUrl",
+            "provider",
+            "providerAssetId",
+            "providerId",
+            "providerItemId",
+            "providerMetadata",
+            "query",
+            "rawRights",
+            "recordUrl",
+            "relevanceCoverage",
+            "relevanceMatchedTermCount",
+            "relevanceMatchedTerms",
+            "relevanceNormalizedMatches",
+            "relevanceQueryTerms",
+            "relevanceScore",
+            "relevanceTermCount",
+            "relevanceWarning",
+            "resolutionHeight",
+            "resolutionStatus",
+            "resolutionWidth",
+            "reviewable",
+            "rights",
+            "rightsEvidence",
+            "rightsStatement",
+            "rightsStatus",
+            "rightsUri",
+            "sizeBytes",
+            "sourcePackage",
+            "sourcePageUrl",
+            "sourceUrl",
+            "technicalEvidence",
+            "thumbnailUrl",
+            "title",
+            "width"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ]
+        },
+        "pagination": {
+          "style": "cursor",
+          "pageSize": 50,
+          "maxPageSize": 50,
+          "cursorParameter": "cursor",
+          "cursorPath": "next",
+          "preservesCompletedCursor": true,
+          "documentedBehavior": "bounded per query: maxPagesPerQuery pages, maxImagesPerPage images"
+        },
+        "filters": {
+          "supported": [
+            "mediaType"
+          ],
+          "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
+        },
+        "rights": {
+          "policy": "only agency public-domain template evidence is accepted; retain originating agency, Commons file page and license template; no blanket Commons assumption",
+          "evidencePaths": [
+            "rightsEvidence",
+            "rightsStatement",
+            "rawRights",
+            "rights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "unknownRightsState": "UNKNOWN",
+          "unknownRightsPublishable": false
+        },
+        "technical": {
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "bytes",
+            "sizeBytes"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "invalidValuesPublishable": false
+        },
+        "errorClasses": [
+          "SCHEMA_MISMATCH",
+          "MISSING_FIELD",
+          "AUTH_UNAVAILABLE",
+          "RATE_LIMIT",
+          "TRANSPORT_FAILURE",
+          "PROVIDER_SHAPE_ERROR",
+          "UNKNOWN_RIGHTS",
+          "TECHNICAL_REJECT",
+          "RELEVANCE_REJECT",
+          "NO_COVERAGE",
+          "CAPABILITY_UNAVAILABLE",
+          "QUOTA_EXHAUSTED",
+          "RENDER_FAILURE",
+          "QA_FAILURE",
+          "STALE_CHECKPOINT"
+        ],
+        "costPolicy": {
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
+          "currency": "USD",
+          "evidenceRef": "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines"
+        },
+        "queryLimitEvidence": {
+          "status": "not-documented",
+          "evidenceRef": "https://www.mediawiki.org/wiki/API:Search",
+          "sourceSha256": "72180d039923c57b229946e8c799175786ab1c114c281998ebe8c9365ab3c1ba",
+          "reviewedAt": "2026-10-16T13:43:57.079Z",
+          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
+          "unit": "characters"
+        },
+        "qualificationProbe": {
+          "query": "Hoover Dam",
+          "queryKind": "keyword",
+          "mediaType": "image",
+          "options": {
+            "pageHosts": [
+              "www.nps.gov"
+            ],
+            "maxPages": 1
+          },
+          "maxRequests": 8,
+          "maxResponseBytes": 1048576,
+          "deadlineMs": 30000,
+          "pageSize": 1,
+          "allowedEndpoints": [
+            "https://en.wikipedia.org/w/api.php",
+            "https://www.nps.gov/"
+          ]
+        }
+      }
+    },
     "loc": {
       "endpoint": "https://www.loc.gov/{photos|maps|film-and-videos}/?fo=json&at=results,pagination",
       "officialDocs": [

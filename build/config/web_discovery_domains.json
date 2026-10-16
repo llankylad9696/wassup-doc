@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "decision": "plan/ONE_SHOT_BUILD/DECISIONS.md Web discovery provider (user 2026-10-16)",
+  "perDomainPauseMs": 1500,
+  "maxPagesPerQuery": 8,
+  "maxImagesPerPage": 3,
+  "minImageWidth": 1000,
+  "institutional": [
+    "*.gov",
+    "*.mil",
+    "*.edu",
+    "*.museum",
+    "si.edu",
+    "archive.org",
+    "archives.gov",
+    "npgallery.nps.gov",
+    "nps.gov",
+    "usbr.gov",
+    "loc.gov",
+    "europeana.eu",
+    "dp.la",
+    "calisphere.org",
+    "digital.library.unlv.edu",
+    "lib.az.us",
+    "azlibrary.gov",
+    "nsla.nv.gov",
+    "wikimedia.org"
+  ],
+  "searchIncludeDomains": [
+    "usbr.gov",
+    "nps.gov",
+    "archives.gov",
+    "si.edu",
+    "archive.org",
+    "calisphere.org",
+    "unlv.edu",
+    "azlibrary.gov",
+    "nv.gov",
+    "ca.gov",
+    "loc.gov",
+    "dp.la",
+    "europeana.eu"
+  ],
+  "refused": [
+    "*.gettyimages.com",
+    "gettyimages.com",
+    "*.alamy.com",
+    "alamy.com",
+    "shutterstock.com",
+    "*.shutterstock.com",
+    "istockphoto.com",
+    "dreamstime.com",
+    "depositphotos.com",
+    "123rf.com",
+    "adobe.com",
+    "stock.adobe.com",
+    "pinterest.com",
+    "*.pinterest.com",
+    "facebook.com",
+    "instagram.com",
+    "x.com",
+    "twitter.com",
+    "tiktok.com",
+    "reddit.com",
+    "quora.com",
+    "flickr.com",
+    "*.staticflickr.com"
+  ],
+  "federalAgencies": [
+    {
+      "name": "Bureau of Reclamation",
+      "domains": [
+        "usbr.gov"
+      ],
+      "creditPatterns": [
+        "bureau of reclamation",
+        "\\breclamation\\b",
+        "\\busbr\\b"
+      ],
+      "creditLine": "U.S. Department of the Interior - Bureau of Reclamation",
+      "sitePolicy": "usbr.gov gallery notices: public domain, credit U.S. Department of the Interior - Bureau of Reclamation"
+    },
+    {
+      "name": "National Park Service",
+      "domains": [
+        "nps.gov",
+        "npgallery.nps.gov"
+      ],
+      "creditPatterns": [
+        "national park service",
+        "\\bnps\\b"
+      ],
+      "creditLine": "National Park Service",
+      "sitePolicy": "https://www.nps.gov/aboutus/disclaimer.htm: NPS-created material is public domain unless otherwise indicated"
+    },
+    {
+      "name": "U.S. Geological Survey",
+      "domains": [
+        "usgs.gov"
+      ],
+      "creditPatterns": [
+        "u\\.?s\\.? geological survey",
+        "\\busgs\\b"
+      ],
+      "creditLine": "U.S. Geological Survey",
+      "sitePolicy": "USGS works are public domain (17 U.S.C. 105) unless otherwise noted"
+    },
+    {
+      "name": "U.S. Army Corps of Engineers",
+      "domains": [
+        "usace.army.mil"
+      ],
+      "creditPatterns": [
+        "army corps of engineers",
+        "\\busace\\b"
+      ],
+      "creditLine": "U.S. Army Corps of Engineers",
+      "sitePolicy": "USACE works are public domain (17 U.S.C. 105) unless otherwise noted"
+    },
+    {
+      "name": "NASA",
+      "domains": [
+        "nasa.gov"
+      ],
+      "creditPatterns": [
+        "\\bnasa\\b"
+      ],
+      "creditLine": "NASA",
+      "sitePolicy": "NASA media are generally not copyrighted unless noted"
+    },
+    {
+      "name": "NOAA",
+      "domains": [
+        "noaa.gov"
+      ],
+      "creditPatterns": [
+        "\\bnoaa\\b"
+      ],
+      "creditLine": "NOAA",
+      "sitePolicy": "NOAA works are public domain (17 U.S.C. 105) unless otherwise noted"
+    }
+  ]
+}

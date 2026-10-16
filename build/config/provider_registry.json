@@ -116,6 +116,18 @@
       "priority": 11
     },
     {
+      "id": "web-discovery",
+      "name": "Web discovery (institutional pages; Wikipedia references + Parallel/Tavily search)",
+      "host": "en.wikipedia.org",
+      "keys": [],
+      "enabled": true,
+      "required": false,
+      "route": "npm run history",
+      "capabilities": ["image", "agency-public-domain"],
+      "tier": "historical-api",
+      "priority": 12
+    },
+    {
       "id": "europeana",
       "name": "Europeana",
       "host": "api.europeana.eu",

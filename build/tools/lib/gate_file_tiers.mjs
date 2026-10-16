@@ -243,6 +243,8 @@ export const GATE_FILES_HARDCODED = [
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
   "build/config/provider_capabilities.json",
+  // Web discovery domain policy: institutional allowlist, refused stock/social domains, agency credit lines and site policies.
+  "build/config/web_discovery_domains.json",
   // Decides when a reviewer's answer is unusable and when it is merely misshapen. Loosening this
   // would let coerced or invented verdicts reach selections.json as though the model had spoken.
   "build/tools/lib/review_schema.mjs",
@@ -885,6 +887,9 @@ export const GATE_FILES_AUTO = [
   // W33-ARCH: provider cooldown state, bounded LoC/Labs acquisition, and data-only NCEI adapter.
   "build/tools/lib/host_rate_limiter.mjs",
   "build/tools/lib/providers/archival_sources.mjs",
+  // Web discovery provider (user 2026-10-16): institutional pages -> publisher image + page-stated or agency-policy rights.
+  "build/tools/lib/providers/web_discovery.mjs",
+  "build/tools/test_web_discovery.mjs",
   "build/tools/lib/providers/ncei_access.mjs",
   "build/tools/test_host_rate_limiter.mjs",
   "build/tools/test_ncei_access.mjs",

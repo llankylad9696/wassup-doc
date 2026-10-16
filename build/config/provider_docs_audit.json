@@ -169,6 +169,103 @@
         }
       ]
     },
+    "web-discovery": {
+      "status": "needs-live-probe",
+      "docs": [
+        "https://www.mediawiki.org/wiki/API:Search",
+        "https://www.mediawiki.org/wiki/API:Parse",
+        "https://www.mediawiki.org/wiki/API:Etiquette",
+        "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines",
+        "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+        "https://docs.parallel.ai/search/search-quickstart",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "rules": [
+        "discover pages via the subject's Wikipedia references (institutional domains only) and Parallel/Tavily keyword search",
+        "honour robots.txt and a per-domain pause; never bypass a bot challenge, login or paywall",
+        "accept an image only with a page-stated open licence/public-domain statement, or a federal agency site policy on that agency own domain with no copyright mark or third-party credit",
+        "refuse stock-agency and social domains; retain credit line, publisher and page URL"
+      ],
+      "docsUrls": [
+        "https://www.mediawiki.org/wiki/API:Search",
+        "https://www.mediawiki.org/wiki/API:Parse",
+        "https://www.mediawiki.org/wiki/API:Etiquette",
+        "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines",
+        "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+        "https://docs.parallel.ai/search/search-quickstart",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedAt": "2026-10-16T13:43:57.079Z",
+      "verifiedBy": "director 2026-10-16 official documentation review (web discovery, DECISIONS)",
+      "knownBlocks": [],
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Hoover%20Dam&srlimit=1&format=json"
+        },
+        "assertions": [
+          {
+            "path": "query.search",
+            "type": "array"
+          }
+        ]
+      },
+      "sourceHashes": [
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Search",
+          "kind": "documentation",
+          "sha256": "72180d039923c57b229946e8c799175786ab1c114c281998ebe8c9365ab3c1ba",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Parse",
+          "kind": "documentation",
+          "sha256": "f6ab048fffa761f4a8516edeeb9a08eed645556874bd8fbcd2f4e668d588b18c",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Etiquette",
+          "kind": "documentation",
+          "sha256": "34c20c5b26a83e16411b1d0003fd425d7851978cdaadeeb787c4db1381dc0995",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines",
+          "kind": "terms",
+          "sha256": "eb6527be895309935455f7e423806332f06b99404e1bc0f6c16c541957f5308a",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+          "kind": "documentation",
+          "sha256": "28682298efd288e2dbc302283509b0662012710e4155bccee625425c7174dc35",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://docs.parallel.ai/search/search-quickstart",
+          "kind": "documentation",
+          "sha256": "a8371c4d4a8aa9f8e2d2097551a6407bd9fe2c64f61c9c8d9ca7e724f302541a",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        },
+        {
+          "url": "https://www.nps.gov/aboutus/disclaimer.htm",
+          "kind": "rights-policy",
+          "sha256": "1b3b523964301d1c30ec8d6243cc551e99cac340b187c8883b356d93bea5e363",
+          "status": "fetched",
+          "fetchedAt": "2026-10-16T13:43:57.079Z"
+        }
+      ]
+    },
     "loc": {
       "status": "needs-live-probe",
       "docs": [
