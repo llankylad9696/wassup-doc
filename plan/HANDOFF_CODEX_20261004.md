@@ -4258,3 +4258,13 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   retry rows were re-recorded eligible via the retry-store API (classification transient-engine-repaired). FOLLOW-UP W615: a held
   nonretryable classification must release when the adopted engine tree changes (supervisor parkUnchanged ignores engine identity).
 - Ship 141 hotfix (P00 blocked). W604 on Codex B (resumed 05:14), W612 Luna (rebuild fixture from live inputs), W614 Sol.
+
+## UPDATE 344 (2026-10-16 07:10 SAST) - ship 141b ADOPTED f4ff206 (06:49); EP001 moving again (P00 done 356 s -> P01)
+- Live engine f4ff206 from 49340c8: everything through W613 + W605 key helpers + W606 Flash-Lite P12/P09 (qualified) + fixes.
+  P00 progressed after 3 h blocked (schema, readiness, held retry). Pipeline: P01 running -> P02-P04 (unit caches) -> P05 re-judges
+  all pairs under the W613 rubric (rubric hash in judgement key) on Gemini Flash-Lite high.
+- W612 integrated 5bb830d (committed W358 fixture; exclusion removed). W606/W605/W612 COLLECTED.
+- Running/armed lanes: W614 (Sol, Codex C, resume with p_pipeline_policy scope; director re-qualifies P12/P09 after integration
+  because the 180 s bound changes callGemini). W604 resumes 08:25 on Codex B (.tmp/resume_w604_0825.sh). W615 (held failures
+  release on new adopted engine) order committed, not dispatched - dispatch when a Sol account is free.
+- Next batch ship: W614 + W604 (+ W615) together, then re-qualify P12/P09 if callGemini changed.
