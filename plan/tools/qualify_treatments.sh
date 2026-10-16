@@ -56,7 +56,7 @@ NODE
   catalog_rc=0
   node build/tools/render_catalog_adopted_fixture.mjs >"$qual_run/catalog.log" 2>&1 || catalog_rc=$?
   shopt -s nullglob
-  catalog_files=("$qual_run"/w69-catalog-fixture-*/catalog-adopted-fixture-summary.json)
+  catalog_files=("$qual_run"/wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json)
   test "${#catalog_files[@]}" -eq 1 || { echo 'Expected one catalog summary; inspect catalog.log, do not retry' >&2; exit 1; }
   catalog_summary="${catalog_files[0]}"
   node --input-type=module - "$catalog_summary" <<'NODE'

@@ -15,7 +15,10 @@ import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const PROTO_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "w69-catalog-fixture-"));
+// One stable fixture root (as render_treatment_fixture.mjs): a module-level mkdtemp leaked a ~30 MB %TEMP% dir on every import,
+// including each test run. Each build clears its project and contact sheets first; fixture runs are serial.
+export const PROTO_ROOT = path.join(os.tmpdir(), "wassupdoc-catalog-fixture");
+fs.mkdirSync(PROTO_ROOT, { recursive: true });
 const PROJECT = path.join(PROTO_ROOT, "catalog_fixture_project");
 const FRAME_DIR = path.join(PROJECT, "frames");
 const CONTACT_DIR = path.join(PROTO_ROOT, "contact-sheets");
