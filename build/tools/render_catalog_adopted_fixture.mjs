@@ -24,6 +24,9 @@ const DURATION = 6;
 const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build catalog fixture inputs");
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const usFixtureFile = path.join(ROOT, "build", "fixtures", "maps", "us", "lower48_50m.json");
+const usFixture = JSON.parse(fs.readFileSync(usFixtureFile, "utf8"));
+const usFixtureSha = sha(fs.readFileSync(usFixtureFile));
 const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
 
 function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
@@ -115,14 +118,14 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     const depthTreatment = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"].includes(id);
     const params = { source: id === "camera-dolly-zoom" ? { ...source, sha256: cameraDollyZoom.source.sha256 } : source, target, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .1, fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.relative : "commons-public-domain-subject.png", foregroundSha256: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.sha256 : subjectSha } : {}) };
     if (id === "rack-focus") params.focusPlanes = [{ label: "Foreground test plane", sourceId: source.sourceId }, { label: "Background test plane", sourceId: source.sourceId }];
-    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = cameraDollyZoom.target; }
+    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = cameraDollyZoom.target; params.frameMarginFraction = .09; }
     return params;
   }
   if (family === "data-viz") {
     const claimId = `SYNTH-W69-claim-${id}`;
     source.sha256 = sha(Buffer.from(JSON.stringify({ fixtureId: `W69-${id}`, values: [47, 32, 35, 48] })));
     const dataRows = rows.map(row => ({ ...row, claimId }));
-    const base = { source, claimId, label: id === "before-after-wipe" ? "Synthetic before / after" : "Synthetic capacity trend", value: 47, unit: "MW", points: dataRows, locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, durationSec: 4, easing: "power1.out", missingDataPolicy: "error", fontPxAt1080: 42 };
+    const base = { source, claimId, label: id === "before-after-wipe" ? "Synthetic before / after" : id === "count-up" || id === "number-wheel" ? "Synthetic capacity target: 47 MW" : "Synthetic capacity trend", value: 47, unit: "MW", points: dataRows, locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, durationSec: 4, easing: "power1.out", missingDataPolicy: "error", fontPxAt1080: 42 };
     if (id === "comparison-split") {
       const pairId = `${FIXTURE_EPISODE}:fixture-comparison-pair`;
       base.pairId = pairId;
@@ -142,20 +145,20 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     ];
     if (id === "before-after-wipe") {
       const pairId = `${FIXTURE_EPISODE}:fixture-before-after-pair`;
-      const afterSha = sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg")));
+      const afterSha = sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-same-place-later.jpg")));
       base.pairId = pairId;
       base.colorSpace = COMPARISON_COLOR_SPACE;
       base.transitionDurationSec = .5;
       base.transitionEasing = "power1.inOut";
       base.states = [
         { file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: `${source.sourceId}:before`, citation: source.citation, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:before:rights`)), pairId, colorSpace: COMPARISON_COLOR_SPACE, placeId: "fixture-place", viewpointId: "fixture-viewpoint", subjectId: "fixture-subject", width: 1920, height: 1080 },
-        { file: "synthetic-source-after.svg", sha256: afterSha, label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: `${source.sourceId}:after`, citation: source.citation, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:after:rights`)), pairId, colorSpace: COMPARISON_COLOR_SPACE, placeId: "fixture-place", viewpointId: "fixture-viewpoint", subjectId: "fixture-subject", width: 1920, height: 1080 },
+        { file: "synthetic-same-place-later.jpg", sha256: afterSha, label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: `${source.sourceId}:after`, citation: source.citation, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:after:rights`)), pairId, colorSpace: COMPARISON_COLOR_SPACE, placeId: "fixture-place", viewpointId: "fixture-viewpoint", subjectId: "fixture-subject", width: 1920, height: 1080 },
       ];
       base.samePlaceAndAngle = true;
     }
     return base;
   }
-  if (family === "map") return { source, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", origin: "North station", destination: "South station", geometry: { coordinates: [[.2, .64], [.48, .4], [.76, .55]], outline: [[.14, .2], [.72, .14], [.88, .52], [.64, .84], [.24, .78]], sourceId: source.sourceId, sha256: sourceSha } };
+  if (family === "map") return { source: { ...source, sourceId: usFixture.sourceId, citation: "Natural Earth admin-1 states and Colorado River centerline, public domain.", sha256: usFixtureSha }, label: id === "us-map-flow" ? "Colorado River basin · flow" : "Colorado River basin · states", geometry: { sourceId: usFixture.sourceId, sha256: usFixtureSha, credit: "Natural Earth", states: usFixture.states }, highlightedStates: ["AZ", "CA", "CO", "NV", "NM", "UT", "WY"], ...(id === "us-map-flow" ? { flow: usFixture.flow } : {}) };
   if (family === "document") return { source, target, quote: "Synthetic source text", replacement: "Synthetic revised text", label: "Synthetic source text", fontPxAt1080: 42 };
   if (family === "archival-texture") {
     const params = { source, label: "Synthetic archival frame", fontPxAt1080: 42 };
@@ -163,7 +166,7 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
       params.colorSpace = COMPARISON_COLOR_SPACE;
       params.states = [
         { file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha, label: "Original grade", sourceId: source.sourceId, citation: source.citation, colorSpace: COMPARISON_COLOR_SPACE, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:grade:rights`)) },
-        { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation, colorSpace: COMPARISON_COLOR_SPACE, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:grade:rights`)) },
+        { file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha, label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation, colorSpace: COMPARISON_COLOR_SPACE, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:grade:rights`)) },
       ];
       params.sameSourceId = source.sourceId;
     }
@@ -183,14 +186,14 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     return base;
   }
   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset." }, sparingApproval: id === "light-sweep-pass" };
+  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(id === "cut-the-curve" || id === "text-match-cut" ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
 }
 
 function mimeSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#1d3241"/><stop offset="1" stop-color="#344b58"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#bg)"/><path d="M0 850 H1920 M260 840 V250 H460 V840 M1460 840 V190 H1650 V840" fill="none" stroke="#617b87" stroke-width="26"/><rect x="750" y="360" width="440" height="260" rx="34" fill="#496b7d" stroke="#b8cbd1" stroke-width="10"/><circle cx="930" cy="490" r="112" fill="#f2a900" opacity=".76"/><path d="M1190 490 H1410 V700 H1660" fill="none" stroke="#b8cbd1" stroke-width="24"/></svg>`;
 }
 
-export async function buildCatalogAdoptedFixtureComposition() {
+export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}) {
   fs.rmSync(PROJECT, { recursive: true, force: true });
   fs.rmSync(CONTACT_DIR, { recursive: true, force: true });
   fs.mkdirSync(path.join(PROJECT, "assets", "vendor"), { recursive: true });
@@ -214,7 +217,12 @@ export async function buildCatalogAdoptedFixtureComposition() {
     prefix: "camera-dolly-zoom",
   });
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
-  for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg", cameraDollyZoom.source.relative, cameraDollyZoom.depthMap.relative, cameraDollyZoom.foreground.relative]) stageCatalogMediaFile(relative);
+  // Before/after must show the SAME place at two times: the later state is the same reviewed still, regraded, with a visible
+  // added structure (a fixture stand-in for real dated imagery), never an unrelated image.
+  await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).modulate({saturation: 1.12, brightness: 1.08})
+    .composite([{input: Buffer.from(`<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b46b"/><stop offset="1" stop-color="#9cc4dd"/></linearGradient></defs><rect x="1290" y="170" width="360" height="250" fill="#6b4a2b"/><rect x="1306" y="186" width="328" height="218" fill="url(#sky)"/><path d="M1306 404 L1306 330 C1360 290 1410 300 1460 326 C1510 280 1580 286 1634 318 L1634 404 Z" fill="#4f6e45"/><path d="M1306 404 L1306 364 C1400 340 1500 352 1634 346 L1634 404 Z" fill="#3b5634"/><circle cx="1560" cy="236" r="22" fill="#fbe3a1"/></svg>`), top: 0, left: 0}])
+    .jpeg({quality: 88}).toFile(path.join(PROTO_ROOT, "synthetic-same-place-later.jpg"));
+  for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg", "synthetic-same-place-later.jpg", cameraDollyZoom.source.relative, cameraDollyZoom.depthMap.relative, cameraDollyZoom.foreground.relative]) stageCatalogMediaFile(relative);
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
@@ -223,7 +231,10 @@ export async function buildCatalogAdoptedFixtureComposition() {
   const qaProfilesHash = sha(fs.readFileSync(qaProfilesPath));
   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
   const rows = [], css = [], timelines = [], clips = [];
-  for (const [index, item] of approved.items.entries()) {
+  const onlyIds = only?.length ? new Set(only) : null;
+  const items = onlyIds ? approved.items.filter(item => onlyIds.has(item.id)) : approved.items;
+  if (onlyIds && items.length !== onlyIds.size) throw new Error(`fixture --only: unknown treatment id(s): ${[...onlyIds].filter(id => !approved.items.some(item => item.id === id)).join(", ")}`);
+  for (const [index, item] of items.entries()) {
     const treatment = registry.treatments.find(row => row.id === item.id);
     if (!treatment) throw new Error(`fixture: missing treatment registry row ${item.id}`);
     const qaProfile = qaProfilesDoc.profiles?.[treatment.qaProfile];
@@ -266,7 +277,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   const strictSafeGsap = gsapSource.replace("e((t=t||self).window=t.window||{})", "e((t=t||self).window||{})");
   if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
   write(path.join(PROJECT, "assets/vendor/gsap.min.js"), strictSafeGsap);
-  const total = approved.items.length * DURATION;
+  const total = items.length * DURATION;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.catalog-fixture-incoming{position:absolute;inset:0;background:linear-gradient(135deg,#19354a,#52717a 58%,#d2a64f)}.catalog-fixture-incoming-copy{position:absolute;left:220px;bottom:150px;display:grid;gap:18px;padding:34px 42px;background:#071a2bf2;color:#e7f2f5;font-family:Inter,sans-serif}.catalog-fixture-incoming-copy small{font:600 24px 'IBM Plex Mono WD',monospace;color:#f2a900}.catalog-fixture-incoming-copy strong{font:700 58px 'Barlow Condensed WD',sans-serif}.catalog-fixture-incoming-copy span{font:24px 'IBM Plex Mono WD',monospace}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();const sections=[...document.querySelectorAll('[data-source-bearing="true"]')];for(const section of sections)if(!section.querySelector('img[src]'))throw new Error('catalog fixture source image element is missing: '+section.dataset.catalogFixture);const images=sections.flatMap(section=>[...section.querySelectorAll('img[src]')]);Promise.all(images.map(async image=>{await image.decode();if(!image.complete||image.naturalWidth<=0)throw new Error('catalog fixture source image failed decode: '+image.closest('[data-catalog-fixture]')?.dataset.catalogFixture+' '+image.currentSrc);})).then(()=>{window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;});},0));}})();</script></main></body></html>`;
   write(path.join(PROJECT, "index.html"), html);
   return { rows, total, registryHash, qaProfilesHash };
@@ -308,8 +319,8 @@ async function frameVariance(file) {
   return data.reduce((sum, value) => sum + (value - mean) ** 2, 0) / data.length;
 }
 
-export async function buildAndRenderCatalogAdoptedFixture() {
-  const built = await buildCatalogAdoptedFixtureComposition();
+export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) {
+  const built = await buildCatalogAdoptedFixtureComposition({ only });
   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
   const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
   const results = [];
@@ -343,19 +354,27 @@ export async function buildAndRenderCatalogAdoptedFixture() {
     })));
   const s27 = {status: s27Rows.every(row => row.passed) ? "passed" : s27Rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, rows: s27Rows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
-  const pixelsPassed = results.length === 46 && results.every(row => row.rendered);
+  const pixelsPassed = results.length === (only?.length || 46) && results.every(row => row.rendered);
   const summary = { schemaVersion: 1, status: pixelsPassed && s27.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, s27, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; S27=${s27Rows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
   return summary;
 }
 
+function onlyFromArgv() {
+  const at = process.argv.indexOf("--only");
+  if (at < 0) return null;
+  const value = process.argv[at + 1];
+  if (!value || value.startsWith("--")) throw new Error("--only requires a comma-separated treatment id list");
+  return value.split(",").map(id => id.trim()).filter(Boolean);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--build-only")) {
-    const built = await buildCatalogAdoptedFixtureComposition();
+    const built = await buildCatalogAdoptedFixtureComposition({ only: onlyFromArgv() });
     console.log(`render_catalog_adopted_fixture: BUILD-ONLY OK (${built.rows.length} treatments; fixture inputs validated)`);
   } else {
-    const summary = await buildAndRenderCatalogAdoptedFixture();
+    const summary = await buildAndRenderCatalogAdoptedFixture({ only: onlyFromArgv() });
     console.log(`render_catalog_adopted_fixture: ${summary.status.toUpperCase()} (${summary.itemCount} treatments, ${summary.contactSheets} JPGs, GPU=${summary.render.gpu})`);
   }
 }

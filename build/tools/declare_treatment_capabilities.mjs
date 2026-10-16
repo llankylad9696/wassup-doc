@@ -32,6 +32,8 @@ const REQUIRED_KINDS_BY_QA_PROFILE = Object.freeze({
   "catalog-data-viz-v1": ["numeric-series"],
   "catalog-data-viz-reveal-v1": ["numeric-series"],
   "catalog-map-v1": ["coordinates"],
+  // W625: us-map / us-map-flow moved to their own QA profile; their data needs are unchanged.
+  "catalog-us-map-v1": ["coordinates"],
   "catalog-document-v1": ["media-candidate"],
   "catalog-archival-texture-v1": ["media-candidate"],
   "catalog-structure-v1": ["media-candidate"],

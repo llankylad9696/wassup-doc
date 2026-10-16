@@ -6984,7 +6984,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-map-v1",
+      "qaProfile": "catalog-us-map-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,
@@ -7139,7 +7139,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-map-v1",
+      "qaProfile": "catalog-us-map-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,

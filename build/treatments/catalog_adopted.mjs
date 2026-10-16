@@ -4,7 +4,69 @@
  * remain bound in params and are validated before the fragment is emitted.
  */
 import fs from "node:fs";
+import crypto from "node:crypto";
 import { validateDataTreatmentParams, formatDataValue } from "./data_treatment_params.mjs";
+
+// A counter shows every frame at the precision of its target value (integer target -> integers, decimal target keeps its decimals).
+export function counterFormatSpec(params = {}) {
+  const base = { ...(params.numberFormat || {}) };
+  if (Number.isInteger(base.minimumFractionDigits)) return { locale: params.locale, numberFormat: base }; // author-declared fixed precision wins
+  delete base.minimumSignificantDigits; delete base.maximumSignificantDigits;
+  const raw = String(Number(params.value));
+  const targetDecimals = raw.includes("e") ? 0 : (raw.split(".")[1] || "").length;
+  const configured = Number.isInteger(base.maximumFractionDigits) ? base.maximumFractionDigits : targetDecimals;
+  const decimals = Math.min(targetDecimals, configured);
+  return { locale: params.locale, numberFormat: { ...base, minimumFractionDigits: decimals, maximumFractionDigits: decimals } };
+}
+function formatCounterValue(value, params) {
+  const spec = counterFormatSpec(params);
+  return new Intl.NumberFormat(spec.locale || "en-US", spec.numberFormat).format(value);
+}
+
+// The marker sweeps over exactly the bound text line: box width = text width (+ fixed padding), height = one line.
+export function markerHighlightGeometry(target = {}, value = "") {
+  const lineText = String(value);
+  const width = Math.max(1, Math.round((target.w ?? 0.28) * 1920));
+  const fontPx = clamp(Math.round(width / (Math.max(1, lineText.length) * 0.56)), 36, 72);
+  const pad = 14;
+  const lineHeight = Math.round(fontPx * 1.5);
+  const centerY = Math.round(((target.y ?? 0.34) + (target.h ?? 0.2) / 2) * 1080);
+  return { textX: Math.round((target.x ?? 0.38) * 1920), textWidth: width, fontPx, pad, boxX: Math.round((target.x ?? 0.38) * 1920) - pad, boxWidth: width + pad * 2, boxY: centerY - Math.round(lineHeight / 2), boxHeight: lineHeight, centerY };
+}
+
+function counterTimeline(id, params, duration) {
+  const key = id.replaceAll("-", "_");
+  return `{const w69count_${key}={v:0};const w69fmt_${key}=${JSON.stringify(counterFormatSpec(params))};tl.to(w69count_${key},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing)},onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=new Intl.NumberFormat(w69fmt_${key}.locale,w69fmt_${key}.numberFormat).format(w69count_${key}.v);}},t0);}`;
+}
+
+// Text match cut: the bound text stays locked in place while the outgoing shot crosses into the incoming shot around the cut.
+export function textMatchCutWindow(duration, windowSec, cutFraction) {
+  const cut = duration * cutFraction;
+  return { cut, start: cut - windowSec / 2, end: cut + windowSec / 2 };
+}
+function textMatchTimeline(id, duration, windowSec, cutFraction) {
+  const w = textMatchCutWindow(duration, windowSec, cutFraction);
+  const out = `#catalog-${id} .catalog-match-shot-outgoing`, inc = `#catalog-${id} .catalog-match-shot-incoming`;
+  return `tl.fromTo('${out}',{opacity:1,scale:1},{opacity:0,scale:1.05,duration:${windowSec.toFixed(3)},ease:'none'},t0+${w.start.toFixed(3)});tl.fromTo('${inc}',{opacity:0,scale:1.05},{opacity:1,scale:1,duration:${windowSec.toFixed(3)},ease:'none'},t0+${w.start.toFixed(3)});`;
+}
+
+const STORY_WINDOW_H = 670;
+const STORY_BAND_H = 150;
+const STORY_PITCH = STORY_WINDOW_H + 20;
+
+// Hold each chapter fully framed; move the camera only inside a short ease between chapters.
+export function storyTransitions(count, duration) {
+  const moves = Math.max(1, count - 1);
+  const width = duration * .12;
+  return Array.from({ length: count - 1 }, (_, index) => {
+    const center = duration * .78 * (index + .5) / moves;
+    return { index, start: center - width / 2, width, center };
+  });
+}
+
+function storyTimeline(id, count, duration) {
+  return storyTransitions(count, duration).map(move => `tl.fromTo('#catalog-${id} .catalog-story-track',{y:${-STORY_PITCH * move.index}},{y:${-STORY_PITCH * (move.index + 1)},duration:${move.width.toFixed(3)},ease:'power2.inOut'${move.index ? ",immediateRender:false" : ""}},t0+${move.start.toFixed(3)});tl.set('#catalog-${id} .catalog-story-caption-${move.index}',{opacity:0},t0+${move.center.toFixed(3)});tl.set('#catalog-${id} .catalog-story-caption-${move.index + 1}',{opacity:1},t0+${move.center.toFixed(3)});`).join("");
+}
 
 const ROOT = process.cwd();
 const FONT_MANIFEST = JSON.parse(fs.readFileSync(`${ROOT}/fonts/catalog-adopted-fonts.json`, "utf8"));
@@ -33,6 +95,7 @@ const number = value => typeof value === "number" && Number.isFinite(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 const sha256 = /^[a-f0-9]{64}$/i;
+const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const REF = /^[A-Za-z0-9][A-Za-z0-9._:/-]{1,159}$/;
 
 export const PARAMS_SCHEMA = {
@@ -177,12 +240,20 @@ function validate(params, input = {}, id = "") {
   }
   if (family === "map") {
     sourceErrors(params, errors);
-    if (!params.geometry || !Array.isArray(params.geometry.outline) || params.geometry.outline.length < 3) errors.push("map requires source-bound geometry.outline; the renderer never invents geographic geometry");
-    if (!text(params.geometry?.sourceId) || !sha256.test(params.geometry?.sha256 || "")) errors.push("map geometry must carry sourceId and SHA-256 provenance");
-    const requiredCoordinates = id === "us-map-flow" ? 2 : 1;
-    if (!Array.isArray(params.geometry?.coordinates) || params.geometry.coordinates.length < requiredCoordinates) errors.push(`${id} requires at least ${requiredCoordinates} source-bound coordinates`);
-    if (Array.isArray(params.geometry?.coordinates) && params.geometry.coordinates.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1)) errors.push("map coordinates must be normalized source-bound [x,y] points in 0..1");
-    if (id === "us-map-flow" && (!text(params.origin) || !text(params.destination))) errors.push("us-map-flow requires bound origin and destination labels");
+    const geometry = params.geometry;
+    const validPoint = point => Array.isArray(point) && point.length === 2 && point.every(value => number(value) && value >= 0 && value <= 1);
+    if (!text(geometry?.sourceId) || !sha256.test(geometry?.sha256 || "") || !text(geometry?.credit)) errors.push("map geometry requires sourceId, SHA-256 and credit provenance");
+    if (!Array.isArray(geometry?.states) || geometry.states.length < 7) errors.push("US map requires at least seven bound state outline records");
+    for (const state of geometry?.states || []) {
+      if (!text(state?.code) || !text(state?.name) || !text(state?.sourceId) || !sha256.test(state?.sha256 || "") || !Array.isArray(state?.rings) || !state.rings.length || state.rings.some(ring => !Array.isArray(ring) || ring.length < 3 || ring.some(point => !validPoint(point))) || !validPoint(state?.label)) errors.push("every state needs named normalized rings, label anchor and hash-bound source");
+      else if (digest(state.rings) !== state.sha256) errors.push(`state ${state.code} outline hash does not match its rings`);
+    }
+    if (!Array.isArray(params.highlightedStates) || params.highlightedStates.length < 1 || params.highlightedStates.some(code => !geometry?.states?.some(state => state.code === code))) errors.push("highlighted states must name states in the bound geometry");
+    if (id === "us-map-flow") {
+      const flow = params.flow;
+      if (!text(flow?.sourceId) || !sha256.test(flow?.sha256 || "") || !Array.isArray(flow?.coordinates) || flow.coordinates.length < 2 || flow.coordinates.some(point => !validPoint(point)) || !text(flow?.origin) || !text(flow?.destination)) errors.push("US map flow requires a source-bound polyline and endpoint labels");
+      else if (digest(flow.coordinates) !== flow.sha256) errors.push("flow hash does not match its coordinates");
+    }
   }
   if (family === "document") { targetErrors(params.target, errors); sourceErrors(params, errors); if (!text(params.quote || params.label)) errors.push("document treatment requires an exact source-text quote or label"); }
   if (family === "archival-texture") {
@@ -223,7 +294,11 @@ function validate(params, input = {}, id = "") {
     if (["cut-the-curve", "directional-wipe"].includes(id) && (seam.motionAligned !== true || !number(seam.speedRatio) || seam.speedRatio < 0.8 || seam.speedRatio > 1.25)) errors.push("motion seam requires explicit alignment and a matched 0.8–1.25 speed ratio");
     if (["match-cut", "text-match-cut"].includes(id) && !text(seam.matchEvidence)) errors.push("match cut requires evidence describing the exact shared visual axis");
     if (id === "text-match-cut" && (seam.textMatch !== true || !text(seam.exactText))) errors.push("text-match-cut requires the exact repeated source-bound text");
-    if (id === "cut-the-curve" && (!number(seam.cutAtMotionFraction) || seam.cutAtMotionFraction < 0.35 || seam.cutAtMotionFraction > 0.75)) errors.push("cut-the-curve must cut mid-motion between 35% and 75% of the source move");
+    if (id === "cut-the-curve" || id === "text-match-cut") {
+      if (!number(seam.cutAtMotionFraction) || seam.cutAtMotionFraction < 0.35 || seam.cutAtMotionFraction > 0.75) errors.push(`${id} must cut mid-motion between 35% and 75% of the source move`);
+      if (id === "cut-the-curve" && (!["x", "y", "direction"].includes(seam.matchAxis) || !["forward", "reverse"].includes(seam.direction))) errors.push("cut-the-curve requires a bound movement axis and direction");
+      for (const [role, subject] of [["outgoing", seam.outgoingSubject], ["incoming", seam.incomingSubject]]) if (!text(subject?.label) || !text(subject?.sourceId) || !text(subject?.file) || !sha256.test(subject?.sha256 || "")) errors.push(`${role} subject requires label, sourceId, file and SHA-256`);
+    }
     if (id === "fade-through" && !text(seam.resetReason)) errors.push("fade-through requires a clear time/place reset reason");
     if (id === "light-sweep-pass" && params.sparingApproval !== true) errors.push("light-sweep-pass requires explicit sparingApproval from the storyboard contract");
   }
@@ -256,7 +331,7 @@ function renderSvg(id, params, palette) {
       return `<svg viewBox="0 0 1920 1080"><defs><path id="catalog-path" d="${d}"/></defs><path d="${d}" fill="none" stroke="${gold}" stroke-width="6"/><text><textPath href="#catalog-path" startOffset="20%">${label}</textPath></text></svg>`;
     }
     if (id === "strikethrough-replace") return `<svg viewBox="0 0 1920 1080"><text x="${x}" y="${y + 80}">${esc(params.quote)}</text><path d="M${x} ${y + 60} H${x + w}" stroke="${gold}" stroke-width="8"/><text x="${x}" y="${y + 180}">${esc(params.replacement)}</text></svg>`;
-    if (id === "marker-highlight") return `<svg viewBox="0 0 1920 1080"><rect class="catalog-draw-path catalog-marker-highlight-fill" x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${gold}" fill-opacity=".34"/><text class="catalog-marker-highlight-text" x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" dominant-baseline="middle" textLength="${Math.max(1, w - 48)}" lengthAdjust="spacingAndGlyphs">${esc(params.quote || params.label)}</text></svg>`;
+    if (id === "marker-highlight") { const m = markerHighlightGeometry(params.target, params.quote || params.label); return `<svg viewBox="0 0 1920 1080"><rect class="catalog-marker-highlight-fill" x="${m.boxX}" y="${m.boxY}" width="${m.boxWidth}" height="${m.boxHeight}" rx="6" fill="${gold}" fill-opacity=".6"/><text class="catalog-marker-highlight-text" x="${m.textX}" y="${m.centerY}" dominant-baseline="central" style="font-size:${m.fontPx}px" textLength="${m.textWidth}" lengthAdjust="spacing">${esc(params.quote || params.label)}</text></svg>`; }
     return `<svg viewBox="0 0 1920 1080" aria-hidden="true"><g fill="none" stroke="${gold}" stroke-width="8">${shape}${id.includes("arrow") || id.includes("pointer") || id.includes("path") ? line : ""}</g><text x="${Math.max(154, Math.min(1510, x + w + 108))}" y="${Math.max(146, y - 44)}">${label}</text></svg>`;
   }
   if (DATA_TREATMENTS.has(id)) {
@@ -278,24 +353,29 @@ function renderSvg(id, params, palette) {
     return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${bars}<text class="source" x="240" y="940">SOURCE · ${esc(params.source?.sourceId || params.provenance?.sourceId || "")}</text></svg>`;
   }
   if (FAMILY.map.has(id)) {
-    const points = params.geometry.coordinates;
-    const coords = points.map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
-    const outline = (params.geometry?.outline || []).map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
-    const dots = points.map((point, index) => `<circle cx="${Math.round(Number(point[0]) * 1500 + 210)}" cy="${Math.round(Number(point[1]) * 700 + 170)}" r="${index === 0 ? 20 : 14}"/>`).join("");
-    return `<svg viewBox="0 0 1920 1080"><polygon points="${outline}" fill="${paper}" opacity=".08" stroke="${muted}" stroke-width="4"/><polyline points="${coords}" fill="none" stroke="${gold}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>${dots}<text class="title" x="220" y="900">${label}</text><text class="source" x="220" y="960">SOURCE · ${esc(params.geometry?.sourceId || "")}</text></svg>`;
+    const project = point => `${Math.round(point[0] * 1480 + 220)},${Math.round(point[1] * 690 + 170)}`;
+    const selected = new Set(params.highlightedStates);
+    const states = params.geometry.states.map(state => {
+      const paths = state.rings.map(ring => `M${ring.map(project).join(" L")} Z`).join(" ");
+      const highlighted = selected.has(state.code);
+      const stateLabel = highlighted ? `<text class="catalog-map-state-label" x="${Math.round(state.label[0] * 1480 + 220)}" y="${Math.round(state.label[1] * 690 + 170)}" text-anchor="middle">${esc(state.code)}</text>` : "";
+      return `<path class="catalog-map-state" data-state="${esc(state.code)}" data-source-id="${esc(state.sourceId)}" d="${paths}" fill="${highlighted ? gold : paper}" fill-opacity="${highlighted ? ".58" : ".13"}" stroke="${highlighted ? paper : muted}" stroke-width="${highlighted ? 3 : 2}"/>${stateLabel}`;
+    }).join("");
+    const flow = id === "us-map-flow" ? `<polyline class="catalog-map-flow" points="${params.flow.coordinates.map(project).join(" ")}" fill="none" stroke="${gold}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><text class="catalog-map-endpoint" x="760" y="220">${esc(params.flow.origin)}</text><text class="catalog-map-endpoint" x="300" y="825">${esc(params.flow.destination)}</text>` : "";
+    return `<svg viewBox="0 0 1920 1080"><text class="title" x="220" y="120">${label}</text>${states}${flow}<text class="source" x="220" y="935">HIGHLIGHTED | ${esc(params.highlightedStates.join("  "))}</text><text class="source" x="220" y="995">SOURCE | ${esc(params.geometry.credit)} | US state boundaries</text></svg>`;
   }
   if (FAMILY["still-camera"].has(id)) return `<svg viewBox="0 0 1920 1080" aria-hidden="true"></svg>`;
   if (FAMILY.structure.has(id)) {
     const place = esc(params.place || ""), date = esc(params.date || "");
     if (id === "pan-stations") return `<svg viewBox="0 0 1920 1080"><text class="title" x="220" y="150">${label}</text><path d="M${params.stations.map(row => `${Math.round(row.x * 1500 + 210)},${Math.round(row.y * 700 + 500)}`).join(" L")}" fill="none" stroke="${muted}" stroke-width="5"/>${params.stations.map(row => `<circle cx="${Math.round(row.x * 1500 + 210)}" cy="${Math.round(row.y * 700 + 500)}" r="18" fill="${gold}"/><text x="${Math.round(row.x * 1500 + 210)}" y="${Math.round(row.y * 700 + 440)}" text-anchor="middle">${esc(row.label)}</text>`).join("")}<text class="source" x="220" y="960">SOURCE Â· ${esc(params.source?.sourceId || "")}</text></svg>`;
-    if (id === "scroll-camera-story") return `<svg viewBox="0 0 1920 1080"><defs><clipPath id="story-window"><rect x="220" y="180" width="1480" height="700"/></clipPath></defs><g class="catalog-story-track" clip-path="url(#story-window)">${params.chapters.map((row, index) => `<g class="catalog-story-panel" transform="translate(0 ${index * 720})"><image href="${esc(row.file)}" x="220" y="180" width="1480" height="680" preserveAspectRatio="xMidYMid slice"/><rect x="220" y="730" width="1480" height="140" fill="${ink}" opacity=".92"/><text class="catalog-story-title" x="270" y="790">${esc(row.title)}</text><text class="catalog-story-source" x="270" y="820">SOURCE · ${esc(row.sourceId)}</text></g>`).join("")}</g><text class="title" x="220" y="150">${label}</text></svg>`;
+    if (id === "scroll-camera-story") return `<svg viewBox="0 0 1920 1080"><defs><clipPath id="story-window"><rect x="220" y="180" width="1480" height="${STORY_WINDOW_H}"/></clipPath></defs><rect x="220" y="180" width="1480" height="${STORY_WINDOW_H}" fill="${ink}"/><g clip-path="url(#story-window)"><g class="catalog-story-track">${params.chapters.map((row, index) => `<image class="catalog-story-panel" href="${esc(row.file)}" x="220" y="${180 + index * STORY_PITCH}" width="1480" height="${STORY_WINDOW_H}" preserveAspectRatio="xMidYMid slice"/>`).join("")}</g></g><rect x="220" y="${180 + STORY_WINDOW_H}" width="1480" height="${STORY_BAND_H}" fill="${ink}" opacity=".96"/>${params.chapters.map((row, index) => `<g class="catalog-story-caption catalog-story-caption-${index}" opacity="${index ? 0 : 1}"><text class="catalog-story-title" x="270" y="${180 + STORY_WINDOW_H + 62}">${esc(row.title)}</text><text class="catalog-story-source" x="270" y="${180 + STORY_WINDOW_H + 122}">SOURCE: ${esc(row.sourceId)}</text></g>`).join("")}<text class="title" x="220" y="150">${label}</text></svg>`;
     const band = id === "swiss-grid" ? `<path d="M 220 220 H 1700 M 220 300 H 1700 M 220 820 H 1700" stroke="${muted}" stroke-width="2"/><path d="M220 300 H760" stroke="${gold}" stroke-width="6"/>` : id === "vignelli" || id === "lt-side-rule" ? `<rect x="220" y="200" width="12" height="660" fill="${gold}"/>` : id === "lt-accent-underline" ? `<path d="M250 570 H920" stroke="${gold}" stroke-width="8"/>` : "";
     return `<svg viewBox="0 0 1920 1080">${band}<text class="title" x="250" y="500">${label}</text><text class="source" x="250" y="620">${place}${date ? ` · ${date}` : ""}</text></svg>`;
   }
   if (FAMILY["archival-texture"].has(id)) return `<svg viewBox="0 0 1920 1080"><defs><radialGradient id="edge"><stop offset="58%" stop-color="transparent"/><stop offset="100%" stop-color="${ink}" stop-opacity=".34"/></radialGradient><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" stitchTiles="stitch"/></filter></defs><rect width="1920" height="1080" fill="url(#edge)"/>${id === "grain-overlay" || id === "warm-grain" ? `<rect class="catalog-grain-noise" width="1920" height="1080" filter="url(#grain)" opacity="${id === "warm-grain" ? ".055" : ".012"}"/>` : ""}<path d="M0 860 Q480 770 960 840 T1920 780" fill="none" stroke="${id === "warm-grain" ? gold : paper}" opacity="${id === "warm-grain" ? ".08" : ".025"}" stroke-width="180"/></svg>`;
   if (id === "match-cut") return `<svg viewBox="0 0 1920 1080" data-subject-bbox="240 135 1440 810" preserveAspectRatio="xMidYMid meet"><defs><clipPath id="catalog-match-cut-cover"><rect x="240" y="135" width="1440" height="810"/></clipPath></defs><g class="catalog-match-cut-cover catalog-match-cut-outgoing" clip-path="url(#catalog-match-cut-cover)"><path class="catalog-match-cut-subject" d="M240 135 H510 L1680 945 H1410 Z" fill="${gold}" opacity=".92"/></g><g class="catalog-match-cut-cover catalog-match-cut-incoming" clip-path="url(#catalog-match-cut-cover)" opacity="0"><path class="catalog-match-cut-subject" d="M240 135 H510 L1680 945 H1410 Z" fill="${gold}" opacity=".92"/></g><path class="catalog-match-cut-safe-edge" d="M240 135 H1680 V945 H240 Z" fill="none" stroke="${muted}" stroke-opacity=".45" stroke-width="4"/></svg>`;
   if (id === "fade-through") return `<svg viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="${ink}"/><path d="M0 840 Q480 730 960 820 T1920 760" fill="none" stroke="${muted}" stroke-width="180" opacity=".22"/><path d="M0 420 H1920" stroke="${gold}" stroke-width="3" opacity=".55"/><text class="catalog-fade-incoming-label" x="240" y="560">${esc(params.label || params.title || params.seam.resetReason)}</text></svg>`;
-  if (id === "text-match-cut") return `<svg viewBox="0 0 1920 1080"><text class="catalog-text-match" x="960" y="560" text-anchor="middle">${esc(params.seam.exactText)}</text></svg>`;
+  if (id === "text-match-cut") return `<svg viewBox="0 0 1920 1080"><text class="catalog-text-match" x="960" y="540" text-anchor="middle" dominant-baseline="central">${esc(params.seam.exactText)}</text></svg>`;
   if (TRANSITIONS.has(id)) return `<svg viewBox="0 0 1920 1080"><path class="seam-shape" d="M-240 0 H180 L2160 1080 H1740 Z" fill="${id === "light-sweep-pass" ? paper : gold}" opacity="${id === "light-sweep-pass" ? ".72" : ".9"}"/></svg>`;
   return `<svg viewBox="0 0 1920 1080"><rect x="210" y="170" width="1500" height="740" fill="${paper}" opacity=".05" stroke="${muted}" stroke-width="3"/><text class="title" x="250" y="470">${label}</text><text class="source" x="250" y="570">${esc(params.unit || "")}</text></svg>`;
 }
@@ -344,10 +424,13 @@ function renderFor(id, input = {}) {
   const label = visibleLabel(params);
   const focusLayers = id === "rack-focus" ? `<div class="catalog-focus-label catalog-focus-label-0">${esc(params.focusPlanes[0].label)}</div><div class="catalog-focus-label catalog-focus-label-1">${esc(params.focusPlanes[1].label)}</div>` : "";
   const textSource = [params.source?.sourceId, params.source?.citation].filter(text).join(" · ");
-  const stateLayers = Array.isArray(params.states) ? `<div class="catalog-state-compare">${params.states.map((state, index) => `<div class="catalog-state catalog-state-${index}"><img src="${esc(state.file)}" alt=""/><span>${esc(state.label)} · ${esc(state.date || "")}</span></div>`).join("")}<div class="catalog-wipe-line"></div></div>` : "";
-  const counter = ["count-up", "number-wheel"].includes(id) ? `<div class="catalog-counter"><span class="catalog-value">${esc(formatDataValue(0, params))}</span><span class="catalog-unit">${esc(params.unit || "")}</span><span class="catalog-counter-label">${label}</span></div>` : "";
-  const labelOverlay = CAMERA_TREATMENTS.has(id) || (ARCHIVAL_TREATMENTS.has(id) && id !== "grade-split-reveal");
-  const html = `<div class="catalog-adopted catalog-${esc(familyFor(id))}" data-treatment="${id}" data-family="${familyFor(id)}" data-source-id="${esc(params.source?.sourceId || "")}" data-provenance="${esc(textSource)}">${photo}${foreground}<div class="catalog-art">${svg}</div>${stateLayers}${focusLayers}${counter}${label && labelOverlay ? `<div class="catalog-label">${esc(label)}</div>` : ""}${params.reconstruction === true ? `<div class="catalog-reconstruction">${esc(params.reconstructionLabel)}</div>` : ""}</div>`;
+  const stateLayers = Array.isArray(params.states) ? `<div class="catalog-state-compare">${params.states.map((state, index) => `<div class="catalog-state catalog-state-${index}"><img src="${esc(state.file)}" alt=""/><span>${esc(state.label)}${state.date ? ` · ${esc(state.date)}` : ""}</span></div>`).join("")}<div class="catalog-wipe-line"></div></div>` : "";
+  const counter = ["count-up", "number-wheel"].includes(id) ? `<div class="catalog-counter"><span class="catalog-value">${esc(formatCounterValue(0, params))}</span><span class="catalog-unit">${esc(params.unit || "")}</span><span class="catalog-counter-label">${label}</span></div>` : "";
+  const disclosureLabel = params.reconstruction === true && label === params.reconstructionLabel;
+  const labelOverlay = !disclosureLabel && (CAMERA_TREATMENTS.has(id) || (ARCHIVAL_TREATMENTS.has(id) && id !== "grade-split-reveal"));
+  const seamLayers = id === "cut-the-curve" ? ["outgoing", "incoming"].map(role => { const subject = params.seam[`${role}Subject`]; return `<div class="catalog-curve-subject catalog-curve-${role}" data-subject-source="${esc(subject.sourceId)}"><img src="${esc(subject.file)}" alt=""/><div class="catalog-curve-copy"><small>${role.toUpperCase()} · ${esc(subject.sourceId)}</small><strong>${esc(subject.label)}</strong></div></div>`; }).join("") : "";
+  const matchLayers = id === "text-match-cut" ? ["outgoing", "incoming"].map(role => { const subject = params.seam[`${role}Subject`]; return `<div class="catalog-match-shot catalog-match-shot-${role}" data-subject-source="${esc(subject.sourceId)}"><img src="${esc(subject.file)}" alt=""/><span>${role.toUpperCase()} · ${esc(subject.label)}</span></div>`; }).join("") : "";
+  const html = `<div class="catalog-adopted catalog-${esc(familyFor(id))}" data-treatment="${id}" data-family="${familyFor(id)}" data-source-id="${esc(params.source?.sourceId || "")}" data-provenance="${esc(textSource)}">${photo}${foreground}${matchLayers}<div class="catalog-art">${svg}</div>${seamLayers}${stateLayers}${focusLayers}${counter}${label && labelOverlay ? `<div class="catalog-label">${esc(label)}</div>` : ""}${params.reconstruction === true ? `<div class="catalog-reconstruction">${esc(params.reconstructionLabel)}</div>` : ""}</div>`;
   const motion = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.02,x:0,y:0" : "scale:1.12,x:0,y:0" : TRANSITIONS.has(id) ? "x:0" : "opacity:1";
   const from = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.12,x:0,y:0" : "scale:1.02,x:0,y:0" : TRANSITIONS.has(id) ? "x:-1200" : "opacity:0";
   const camera = CAMERA_TREATMENTS.has(id) ? cameraScales(id, params) : null;
@@ -366,16 +449,25 @@ function renderFor(id, input = {}) {
         : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${(id === "parallax-unzoom" ? camera.from + .08 : camera.from).toFixed(4)}},{scale:${id === "parallax-unzoom" ? camera.to.toFixed(4) : (camera.to + .08).toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
       : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : "";
-  const timeline = id === "match-cut" ? `tl.fromTo('#catalog-${id} .catalog-match-cut-outgoing',{scale:1},{scale:1.08,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.set('#catalog-${id} .catalog-match-cut-outgoing',{opacity:0},t0+${(transitionDuration / 2).toFixed(3)});tl.set('#catalog-${id} .catalog-match-cut-incoming',{opacity:1,scale:1.08},t0+${(transitionDuration / 2).toFixed(3)});tl.to('#catalog-${id} .catalog-match-cut-incoming',{scale:1,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
+  const curveCut = id === "cut-the-curve" ? duration * params.seam.cutAtMotionFraction : 0;
+  const curveAxis = params.seam?.matchAxis === "y" ? "y" : "x";
+  const curveSign = params.seam?.direction === "reverse" ? -1 : 1;
+  const curveSpeed = 72;
+  const flowLength = id === "us-map-flow" ? Math.ceil(params.flow.coordinates.slice(1).reduce((total, point, index) => total + Math.hypot((point[0] - params.flow.coordinates[index][0]) * 1480, (point[1] - params.flow.coordinates[index][1]) * 690), 0)) : 0;
+  const timeline = id === "cut-the-curve" ? `tl.set('#catalog-${id} .catalog-curve-incoming',{opacity:0},t0);tl.fromTo('#catalog-${id} .catalog-curve-outgoing',{${curveAxis}:${(-curveSign * curveSpeed * curveCut).toFixed(2)}},{${curveAxis}:0,duration:${curveCut.toFixed(3)},ease:'none'},t0);tl.set('#catalog-${id} .catalog-curve-outgoing',{opacity:0},t0+${curveCut.toFixed(3)});tl.set('#catalog-${id} .catalog-curve-incoming',{opacity:1},t0+${curveCut.toFixed(3)});tl.fromTo('#catalog-${id} .catalog-curve-incoming',{${curveAxis}:0},{${curveAxis}:${(curveSign * curveSpeed * (duration - curveCut) * params.seam.speedRatio).toFixed(2)},duration:${(duration - curveCut).toFixed(3)},ease:'none'},t0+${curveCut.toFixed(3)});`
+    : id === "match-cut" ? `tl.fromTo('#catalog-${id} .catalog-match-cut-outgoing',{scale:1},{scale:1.08,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.set('#catalog-${id} .catalog-match-cut-outgoing',{opacity:0},t0+${(transitionDuration / 2).toFixed(3)});tl.set('#catalog-${id} .catalog-match-cut-incoming',{opacity:1,scale:1.08},t0+${(transitionDuration / 2).toFixed(3)});tl.to('#catalog-${id} .catalog-match-cut-incoming',{scale:1,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
     : id === "fade-through"
     ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
-    : id === "marker-highlight" ? `tl.fromTo('#catalog-${id} .catalog-marker-highlight-fill',{scaleX:0,transformOrigin:'left center'},{scaleX:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
-    : id === "scroll-camera-story" ? `tl.fromTo('#catalog-${id} .catalog-story-track',{y:0},{y:${-720 * ((params.chapters?.length || 1) - 1)},duration:${(duration * .78).toFixed(3)},ease:'none'},t0);`
+    : id === "marker-highlight" ? (() => { const m = markerHighlightGeometry(params.target, params.quote || params.label); return `tl.fromTo('#catalog-${id} .catalog-marker-highlight-fill',{attr:{width:0}},{attr:{width:${m.boxWidth}},duration:${(duration * .8).toFixed(3)},ease:'none'},t0);`; })()
+    : id === "text-match-cut" ? textMatchTimeline(id, duration, transitionDuration, params.seam.cutAtMotionFraction)
+    : id === "scroll-camera-story" ? storyTimeline(id, params.chapters.length, duration)
+    : id === "us-map" ? ""
+    : id === "us-map-flow" ? `tl.fromTo('#catalog-${id} .catalog-map-flow',{strokeDasharray:${flowLength},strokeDashoffset:${flowLength}},{strokeDashoffset:0,duration:${duration.toFixed(3)},ease:'none'},t0);`
     : id === "grain-overlay" ? `tl.fromTo('#catalog-${id} .catalog-grain-noise',{opacity:.012},{opacity:.025,duration:${duration.toFixed(3)},ease:'none'},t0);`
     : id === "pan-stations" ? `tl.fromTo('#catalog-${id} .catalog-art svg',{x:120},{x:-120,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
-    : id === "before-after-wipe" || id === "grade-split-reveal" ? `tl.fromTo('#catalog-${id} .catalog-state-1',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${(id === "before-after-wipe" ? beforeAfterDuration : duration).toFixed(3)},ease:'power1.inOut'},t0);`
-    : id === "count-up" ? `{const w69count_${id.replaceAll("-", "_")}={v:0};const w69fmt_${id.replaceAll("-", "_")}=${JSON.stringify({ locale: params.locale, numberFormat: params.numberFormat })};tl.to(w69count_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing)},onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=new Intl.NumberFormat(w69fmt_${id.replaceAll("-", "_")}.locale,w69fmt_${id.replaceAll("-", "_")}.numberFormat).format(w69count_${id.replaceAll("-", "_")}.v);}},t0);}`
-    : id === "number-wheel" ? `{const w69wheel_${id.replaceAll("-", "_")}={v:0};const w69fmt_${id.replaceAll("-", "_")}=${JSON.stringify({ locale: params.locale, numberFormat: params.numberFormat })};tl.to(w69wheel_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing)},onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=new Intl.NumberFormat(w69fmt_${id.replaceAll("-", "_")}.locale,w69fmt_${id.replaceAll("-", "_")}.numberFormat).format(w69wheel_${id.replaceAll("-", "_")}.v);}},t0);}`
+    // A before/after wipe holds the before state, wipes at mid-beat, then holds the after state (a 0.5 s wipe at t0 finished before any viewer saw the before state).
+    : id === "before-after-wipe" || id === "grade-split-reveal" ? (() => { const wipeSec = id === "before-after-wipe" ? beforeAfterDuration : duration; const at = id === "before-after-wipe" ? `t0+${Math.max(0, ((Number(input.beat?.durationSec) || duration) - wipeSec) / 2).toFixed(3)}` : "t0"; return `tl.fromTo('#catalog-${id} .catalog-state-1',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${wipeSec.toFixed(3)},ease:'power1.inOut'},${at});tl.fromTo('#catalog-${id} .catalog-wipe-line',{left:'0%'},{left:'100%',duration:${wipeSec.toFixed(3)},ease:'power1.inOut'},${at});`; })()
+    : id === "count-up" || id === "number-wheel" ? counterTimeline(id, params, duration)
     : id === "bar-chart-race" ? `${params.frames.slice(1).map((frame, index) => { const previous = index, current = index + 1, at = (duration * current / params.frames.length).toFixed(3); return `tl.to('#catalog-${id} .catalog-race-frame-${previous}',{autoAlpha:0,duration:.18},t0+${at});tl.to('#catalog-${id} .catalog-race-frame-${current}',{autoAlpha:1,duration:.18},t0+${at});`; }).join("")}`
     : ["animated-bar-chart", "bar-chart-race"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-chart-bar',{scaleX:0,transformOrigin:'left center'},{scaleX:1,duration:${Math.max(.1, duration - .7).toFixed(3)},stagger:.18,ease:${JSON.stringify(params.easing || "power1.out")}},t0);`
     : ["mk-line-graph", "nyt-graph", "decline-chart"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-line-path',{strokeDasharray:5000,strokeDashoffset:5000},{strokeDashoffset:0,duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing || "power1.inOut")}},t0);`
@@ -394,7 +486,8 @@ function renderFor(id, input = {}) {
     ...(text(state.pairId) ? { pairId: state.pairId } : {}),
   });
   for (const [index, chapter] of (params.chapters || []).entries()) if (text(chapter?.file)) assets.push({ role: `story-chapter-${index + 1}`, file: chapter.file, sha256: chapter.sha256 });
-  const treatmentCss = `.catalog-reconstruction{font-size:42px;line-height:1.1;z-index:12;opacity:1}.catalog-grade-split-reveal .catalog-state-0 img{filter:sepia(.22) saturate(.72) contrast(.94)}.catalog-grade-split-reveal .catalog-state-1 img{filter:saturate(1.08) contrast(1.06)}#catalog-number-wheel .catalog-value{font-family:'IBM Plex Mono WD',monospace;padding:.04em .14em;border:3px solid ${colors.muted};background:linear-gradient(180deg,${colors.ink} 0%,${colors.muted} 48%,${colors.ink} 52%,${colors.ink} 100%);letter-spacing:.1em}.catalog-focus-label{position:absolute;top:9%;max-width:40%;padding:10px 16px;background:${colors.ink};border:2px solid ${colors.muted};font:600 42px 'IBM Plex Mono WD',monospace;z-index:4}.catalog-focus-label-0{left:8%}.catalog-focus-label-1{right:8%;text-align:right}.catalog-story-track{will-change:transform}.catalog-marker-highlight-fill{transform-box:fill-box;transform-origin:left center}.catalog-marker-highlight-text{font-family:'IBM Plex Sans WD',Inter,sans-serif;font-size:52px;font-weight:600;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:3px;stroke-linejoin:round}.catalog-story-title{font-size:46px!important;font-weight:700!important}.catalog-story-source{font-family:'IBM Plex Mono WD',monospace!important;font-size:30px!important;fill:${colors.muted}!important}.catalog-match-cut-cover{transform-box:fill-box;transform-origin:center center;transform-style:preserve-3d;backface-visibility:hidden}`;
+  if (id === "cut-the-curve" || id === "text-match-cut") for (const role of ["outgoing", "incoming"]) assets.push({ role: `${role}-subject`, file: params.seam[`${role}Subject`].file, sha256: params.seam[`${role}Subject`].sha256 });
+  const treatmentCss = `.catalog-reconstruction{font-size:42px;line-height:1.1;z-index:12;opacity:1}#catalog-grade-split-reveal .catalog-state-0 img{filter:sepia(.22) saturate(.72) contrast(.94)}#catalog-grade-split-reveal .catalog-state-1 img{filter:saturate(1.08) contrast(1.06)}#catalog-number-wheel .catalog-value{font-family:'IBM Plex Mono WD',monospace;padding:.04em .14em;border:3px solid ${colors.muted};background:linear-gradient(180deg,${colors.ink} 0%,${colors.muted} 48%,${colors.ink} 52%,${colors.ink} 100%);letter-spacing:.1em}.catalog-focus-label{position:absolute;top:9%;max-width:40%;padding:10px 16px;background:${colors.ink};border:2px solid ${colors.muted};font:600 42px 'IBM Plex Mono WD',monospace;z-index:4}.catalog-focus-label-0{left:8%}.catalog-focus-label-1{right:8%;text-align:right}.catalog-story-track{will-change:transform}.catalog-marker-highlight-text{font-family:'IBM Plex Sans WD',Inter,sans-serif;font-size:52px;font-weight:600;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:3px;stroke-linejoin:round}.catalog-story-title{font-size:46px!important;font-weight:700!important}.catalog-story-source{font-family:'IBM Plex Mono WD',monospace!important;font-size:32px!important;fill:${colors.muted}!important}.catalog-match-cut-cover{transform-box:fill-box;transform-origin:center center;transform-style:preserve-3d;backface-visibility:hidden}.catalog-story-source{fill:${colors.paper}!important;font-size:32px!important}.catalog-map-state-label{font:700 33px 'IBM Plex Mono WD',monospace!important;fill:${colors.ink}!important;paint-order:stroke;stroke:${colors.paper};stroke-width:2px}.catalog-map-endpoint{font:600 28px 'IBM Plex Sans WD',sans-serif!important;fill:${colors.paper}!important;paint-order:stroke;stroke:${colors.ink};stroke-width:7px}.catalog-map-flow{filter:drop-shadow(0 0 6px ${colors.ink})}.catalog-curve-subject{position:absolute;inset:-12%;overflow:hidden;background:${colors.ink};will-change:transform}.catalog-curve-subject img{width:100%;height:100%;object-fit:cover;filter:brightness(.7)}.catalog-curve-copy{position:absolute;left:18%;bottom:19%;max-width:65%;display:grid;gap:14px;padding:24px 30px;background:#071a2be8;color:${colors.paper};border-left:9px solid ${colors.signal}}.catalog-curve-copy small{font:600 25px 'IBM Plex Mono WD',monospace}.catalog-curve-copy strong{font:700 72px 'Barlow Condensed WD',sans-serif}.catalog-curve-incoming{opacity:0}.catalog-match-shot{position:absolute;inset:0;overflow:hidden;background:${colors.ink};will-change:transform,opacity}.catalog-match-shot img{width:100%;height:100%;object-fit:cover;filter:brightness(.62)}.catalog-match-shot span{position:absolute;left:8%;bottom:9%;padding:10px 18px;background:#071a2be8;border-left:8px solid ${colors.signal};font:600 32px 'IBM Plex Mono WD',monospace;color:${colors.paper}}.catalog-match-shot-incoming{opacity:0}.catalog-art text.catalog-text-match{font:600 168px 'Barlow Condensed WD','Barlow Condensed',sans-serif;letter-spacing:.05em;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:12px;stroke-linejoin:round}#catalog-grade-split-reveal .catalog-state-0 span{left:auto;right:8%}#catalog-grade-split-reveal .catalog-state-1 span{right:auto;left:8%}`;
   return { html: html.replace(`data-treatment="${id}"`, `id="catalog-${id}" data-treatment="${id}"`), css: `${css}\n${treatmentCss}`, timeline, assets, qa: { expectText: [label, ...(params.reconstruction === true ? [NO_RECONSTRUCTION] : [])].filter(Boolean), expectElements: ["svg", `data-family=${familyFor(id)}`] } };
 }
 

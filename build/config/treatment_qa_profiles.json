@@ -169,6 +169,15 @@
         "No route, marker, or region fill appears on an unrelated location."
       ]
     },
+    "catalog-us-map-v1": {
+      "completenessFrame": "final",
+      "checks": [
+        "The lower 48 state outlines match the bound Natural Earth geometry, with the seven Colorado River basin states highlighted and named.",
+        "State labels, route endpoint labels, title, and Natural Earth credit are legible and inside the frame.",
+        "For the flow variant, the Colorado River polyline follows the bound headwaters-to-delta coordinates and visibly grows across sampled frames.",
+        "No highlighted state or flow appears on an unrelated location."
+      ]
+    },
     "catalog-document-v1": {
       "completenessFrame": "final",
       "checks": [

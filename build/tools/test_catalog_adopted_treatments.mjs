@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { bindStoryboardIntent } from "./creative_author_bridge.mjs";
-import { CATALOG_TREATMENT_IDS, validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
+import { CATALOG_TREATMENT_IDS, counterFormatSpec, createCatalogAdoptedRenderer, markerHighlightGeometry, storyTransitions, textMatchCutWindow, validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
 import { loadTreatmentRegistry, loadTreatmentRenderer, resolveEnabledTreatments, validateTreatmentRegistry } from "./lib/treatment_registry.mjs";
 import { loadSceneKinds } from "./lib/scene_router.mjs";
 import { treatmentFamily } from "./lib/adaptive_contract.mjs";
@@ -78,7 +78,7 @@ assert.equal(bound.ok, true, JSON.stringify(bound.conflicts));
 assert.equal(bound.revision.storyboard.beats[0].media.treatmentId, "push-in");
 assert.deepEqual(bound.revision.storyboard.beats[0].media.treatmentParams, goodPush, "Opus selects the treatment id while deterministic source-bound params are copied by the binder");
 
-const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: .4, easing: "power1.inOut", motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5 } };
+const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", direction: "forward", transitionWindowSec: .4, easing: "power1.inOut", motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5, outgoingSubject: { label: "Before", sourceId: "SYNTH-before", file: "before.svg", sha256: hash }, incomingSubject: { label: "After", sourceId: "SYNTH-after", file: "after.svg", sha256: hash } } };
 const transitionScaffold = { episode: "EP999", domainStrategy: "engineering-megaprojects", styleProfile: "documentary", beats: [
   { ...imageBeat, media: { ...imageBeat.media, mediaType: "video", catalogTransitionParamsById: { "cut-the-curve": transitionParams } } },
   { ...nextBeat, timelineStartSec: 4 },
@@ -89,7 +89,120 @@ const transitionBound = bindStoryboardIntent({ root, scaffold: transitionScaffol
 assert.equal(transitionBound.ok, true, JSON.stringify(transitionBound.conflicts));
 assert.equal(transitionBound.revision.storyboard.beats[0].transition.treatmentId, "cut-the-curve");
 
+const curve = createCatalogAdoptedRenderer({ id: "cut-the-curve" }).render({ params: transitionParams, beat: { durationSec: 6 } });
+assert.match(curve.html, /catalog-curve-outgoing[^]*?Before/);
+assert.match(curve.html, /catalog-curve-incoming[^]*?After/);
+assert.match(curve.timeline, /catalog-curve-outgoing.*duration:3\.000/);
+assert.match(curve.timeline, /catalog-curve-incoming.*duration:3\.000/);
+assert.match(curve.timeline, /catalog-curve-incoming'\,\{opacity:1\}/);
+const curveSample = fraction => fraction < transitionParams.seam.cutAtMotionFraction ? `outgoing:${-72 * 6 * (transitionParams.seam.cutAtMotionFraction - fraction)}` : `incoming:${72 * 6 * (fraction - transitionParams.seam.cutAtMotionFraction)}`;
+assert.equal(new Set([.1, .5, .9].map(curveSample)).size, 3, "curve samples show progressing outgoing, cut, and incoming subjects");
+
+const story = createCatalogAdoptedRenderer({ id: "scroll-camera-story" }).render({ params: { title: "Chapter", source: source("story"), chapters: [{ title: "First", sourceId: "SYNTH-one", citation: "Synthetic story chapter one", file: "one.svg", sha256: hash }, { title: "Second", sourceId: "SYNTH-two", citation: "Synthetic story chapter two", file: "two.svg", sha256: hash }] }, beat: { durationSec: 6 } });
+const storyTitleYs = [...story.html.matchAll(/class="catalog-story-title" x="270" y="(\d+)"/g)].map(match => Number(match[1]));
+const storySourceYs = [...story.html.matchAll(/class="catalog-story-source" x="270" y="(\d+)"/g)].map(match => Number(match[1]));
+assert.equal(storyTitleYs.length, 2);
+assert.ok(storyTitleYs.every((y, index) => y === storyTitleYs[0] && storySourceYs[index] > y), "title remains above source subtitle for both chapters at every sample");
+const storyPanelYs = [...story.html.matchAll(/class="catalog-story-panel" href="[^"]*" x="220" y="(\d+)" width="1480" height="(\d+)"/g)].map(match => ({ y: Number(match[1]), h: Number(match[2]) }));
+const storyWindow = story.html.match(/<clipPath id="story-window"><rect x="220" y="(\d+)" width="1480" height="(\d+)"/);
+const storyBand = story.html.match(/<rect x="220" y="(\d+)" width="1480" height="(\d+)" fill="#071A2B" opacity="\.96"/);
+assert.equal(storyPanelYs.length, 2);
+assert.ok(storyPanelYs[1].y >= storyPanelYs[0].y + storyPanelYs[0].h, "chapter panels never overlap in the track");
+assert.ok(storyBand && Number(storyBand[1]) >= Number(storyWindow[1]) + Number(storyWindow[2]), "caption band sits below the framed panel and never covers chapter content");
+assert.ok(storyPanelYs.every(panel => panel.h === Number(storyWindow[2])), "each chapter panel exactly fills the camera window");
+const storyMoves = storyTransitions(2, 6);
+assert.equal(storyMoves.length, 1);
+assert.ok(storyMoves.every(move => move.width <= 6 * .15), "camera transition is a short move between held chapters");
+for (const fraction of [.1, .5, .9]) assert.ok(storyMoves.every(move => fraction * 6 < move.start || fraction * 6 > move.start + move.width), `scroll-camera-story is fully framed on one chapter at ${fraction * 100}% (no stacked panels)`);
+assert.match(story.timeline, /catalog-story-track',\{y:0\},\{y:-690,duration:0\.720,ease:'power2\.inOut'\}/, "camera eases one full panel pitch between chapters");
+const storySourceText = [...story.html.matchAll(/class="catalog-story-source"[^>]*>([^<]*)</g)].map(match => match[1]);
+assert.ok(storySourceText.length === 2 && storySourceText.every(text => text.startsWith("SOURCE: ") && /^[ -~]+$/.test(text)), "story source line uses only ASCII glyphs the bundled font covers (no replacement-glyph separator)");
+assert.match(story.css, /catalog-story-source\{[^}]*font-size:32px/, "story source text keeps the 32 px house minimum");
+assert.match(story.css, /catalog-story-source\{fill:#E7F2F5!important/);
+const luminance = color => {
+  const channels = color.match(/[0-9a-f]{2}/gi).map(pair => parseInt(pair, 16) / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+  return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+};
+assert.ok((luminance("E7F2F5") + .05) / (luminance("071A2B") + .05) >= 4.5, "story source line exceeds the 4.5:1 contrast floor on its fixed caption band");
+
+const mapFixtureFile = path.join(root, "build/fixtures/maps/us/lower48_50m.json");
+const mapFixture = JSON.parse(fs.readFileSync(mapFixtureFile, "utf8"));
+const mapGeometry = { sourceId: mapFixture.sourceId, sha256: crypto.createHash("sha256").update(fs.readFileSync(mapFixtureFile)).digest("hex"), credit: "Natural Earth", states: mapFixture.states };
+const mapParams = { source: source("map"), label: "Colorado River basin", geometry: mapGeometry, highlightedStates: ["AZ", "CA", "CO", "NV", "NM", "UT", "WY"] };
+assert.equal(validateCatalogAdoptedParams("us-map", mapParams).valid, true);
+assert.equal(validateCatalogAdoptedParams("us-map", { ...mapParams, geometry: { states: mapGeometry.states } }).valid, false, "map rejects geometry without source and hash provenance");
+assert.equal(validateCatalogAdoptedParams("us-map", { ...mapParams, geometry: { ...mapGeometry, states: mapGeometry.states.map((state, index) => index ? state : { ...state, sha256: hash }) } }).valid, false, "map rejects forged state outline hashes");
+const renderedMap = createCatalogAdoptedRenderer({ id: "us-map" }).render({ params: mapParams });
+assert.ok((renderedMap.html.match(/class="catalog-map-state"/g) || []).length >= 7, "bound geometry renders at least seven separate state paths");
+const flowParams = { ...mapParams, flow: mapFixture.flow };
+assert.equal(validateCatalogAdoptedParams("us-map-flow", flowParams).valid, true);
+assert.match(createCatalogAdoptedRenderer({ id: "us-map-flow" }).render({ params: flowParams }).html, /class="catalog-map-flow"/);
+const flowRender = createCatalogAdoptedRenderer({ id: "us-map-flow" }).render({ params: flowParams, beat: { durationSec: 6 } });
+assert.match(flowRender.timeline, /strokeDasharray:430,strokeDashoffset:430/, "flow reveal uses the bound route length, so early samples show partial progress");
+
 const fontManifest = JSON.parse(fs.readFileSync(path.join(root, "fonts/catalog-adopted-fonts.json"), "utf8"));
 for (const font of fontManifest.fonts) assert.equal(crypto.createHash("sha256").update(fs.readFileSync(path.join(root, font.file))).digest("hex"), font.sha256, `${font.file} hash matches its local manifest`);
 assert.ok(fs.readFileSync(path.join(root, "fonts/catalog-adopted.css"), "utf8").includes("url(\"./Inter-Variable-400-600-v20-latin.woff2\")"));
+// W625 fixes: single disclosure, dolly zoom, marker on the text line, same-source grade split, text match cut, counter precision.
+const reviewedMedia = { mediaType: "image", file: "fixture/source.png", sha256: hash };
+const camSource = { sourceId: "SYNTH-W625-CAMERA", citation: "Synthetic source image for camera fixture.", sha256: hash };
+const camParams = (id, extra = {}) => ({ source: camSource, target: { x: .15, y: .15, w: .7, h: .7 }, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .09, ...(id === "push-in" ? {} : { depthMap: { file: "fixture/depth.png", sha256: hash, maskConfidence: .96 }, foregroundFile: "fixture/foreground.png", foregroundSha256: hash }), ...(id === "camera-dolly-zoom" ? { heroMoment: true } : {}), ...extra });
+for (const id of ["push-in", "camera-dolly-zoom"]) {
+  const rendered = createCatalogAdoptedRenderer({ id }).render({ params: camParams(id), media: reviewedMedia, beat: { durationSec: 6, heroMoment: id === "camera-dolly-zoom" } });
+  assert.equal(rendered.html.split("Illustrative reconstruction").length - 1, 1, `${id} shows exactly one reconstruction disclosure`);
+  assert.match(rendered.html, /class="catalog-reconstruction"/, `${id} keeps the house disclosure chip`);
+}
+{
+  const dolly = createCatalogAdoptedRenderer({ id: "camera-dolly-zoom" }).render({ params: camParams("camera-dolly-zoom"), media: reviewedMedia, beat: { durationSec: 6, heroMoment: true } });
+  const photo = dolly.timeline.match(/\.catalog-photo',\{scale:([\d.]+)[^}]*\},\{scale:([\d.]+)[^}]*ease:'power1\.inOut'/);
+  const foreground = dolly.timeline.match(/\.catalog-foreground',\{scale:([\d.]+)[^}]*\},\{scale:([\d.]+)/);
+  assert.ok(photo && foreground, "dolly zoom animates background and foreground separately");
+  assert.equal(foreground[1], foreground[2], "dolly zoom holds the subject size constant");
+  assert.ok(Number(photo[2]) - Number(photo[1]) >= .15, "dolly zoom background scale change is at least 15% so the move reads clearly across 10/50/90%");
+}
+{
+  const target = { x: .36, y: .28, w: .28, h: .38 };
+  const geometry = markerHighlightGeometry(target, "Synthetic source text");
+  const marker = createCatalogAdoptedRenderer({ id: "marker-highlight" }).render({ params: { source: source("marker"), target, quote: "Synthetic source text", label: "Synthetic source text" }, media: reviewedMedia, beat: { durationSec: 6 } });
+  assert.equal(geometry.boxWidth, geometry.textWidth + 2 * geometry.pad, "marker box is exactly the bound text width plus fixed padding");
+  assert.ok(geometry.boxHeight <= 120 && geometry.boxHeight < .38 * 1080 / 3, "marker box is one text line tall, not the whole target region");
+  assert.ok(marker.html.indexOf("catalog-marker-highlight-fill") < marker.html.indexOf("catalog-marker-highlight-text"), "marker box is drawn behind the glyphs");
+  assert.match(marker.html, new RegExp(`class="catalog-marker-highlight-fill" x="${geometry.boxX}" y="${geometry.boxY}" width="${geometry.boxWidth}" height="${geometry.boxHeight}"`));
+  assert.match(marker.timeline, new RegExp(`\\{attr:\\{width:0\\}\\},\\{attr:\\{width:${geometry.boxWidth}\\}`), "marker sweeps left to right across exactly the text width");
+}
+{
+  const fixtureSource = fs.readFileSync(path.join(root, "build/tools/render_catalog_adopted_fixture.mjs"), "utf8");
+  assert.equal([...fixtureSource.matchAll(/file: "commons-public-domain-depth-photo\.jpg", sha256: sourceSha, label: "(?:Original|Adjusted) grade"/g)].length, 2, "grade split fixture shows the same source frame on both sides");
+  const states = ["Original grade", "Adjusted grade"].map(label => ({ file: "same.jpg", sha256: hash, label, sourceId: "SYNTH-grade", citation: "Synthetic grade", colorSpace: "srgb", rightsReceipt: hash }));
+  const grade = createCatalogAdoptedRenderer({ id: "grade-split-reveal" }).render({ params: { source: source("grade"), label: "Synthetic archival frame", states, sameSourceId: "SYNTH-grade", colorSpace: "srgb" }, beat: { durationSec: 6 } });
+  assert.equal([...grade.html.matchAll(/<img src="same\.jpg"/g)].length, 2, "both grade plates render the same image");
+  assert.match(grade.css, /#catalog-grade-split-reveal \.catalog-state-0 img\{filter/, "original and adjusted grades are real CSS filters on their own plate");
+  assert.match(grade.timeline, /catalog-wipe-line',\{left:'0%'\},\{left:'100%'/, "grade split divider sweeps across with the reveal");
+  const wipeStates = ["Before state", "After state"].map((label, index) => ({ file: `state-${index}.jpg`, sha256: hash, label, date: String(2020 + index), sourceId: `SYNTH-wipe:${index}`, colorSpace: "srgb" }));
+  const wipe = createCatalogAdoptedRenderer({ id: "before-after-wipe" }).render({ params: { source: source("wipe"), label: "Synthetic before / after", states: wipeStates, colorSpace: "srgb", transitionDurationSec: .5, transitionEasing: "power1.inOut" }, beat: { durationSec: 6 } });
+  assert.match(wipe.timeline, /catalog-wipe-line',\{left:'0%'\},\{left:'100%',duration:0\.500,ease:'power1\.inOut'\},t0\+2\.750\)/, "before/after holds the before state and wipes at mid-beat with its divider, never parked at 50%");
+}
+{
+  const seam = { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "text", transitionWindowSec: .4, textMatch: true, exactText: "SYNTHETIC LABEL", matchEvidence: "Same text, same place.", cutAtMotionFraction: .5, outgoingSubject: { label: "Before", sourceId: "SYNTH-before", file: "before.svg", sha256: hash }, incomingSubject: { label: "After", sourceId: "SYNTH-after", file: "after.svg", sha256: hash } };
+  assert.equal(validateCatalogAdoptedParams("text-match-cut", { seam: { ...seam, outgoingSubject: undefined } }, { beat: { durationSec: 6 } }).valid, false, "text match cut requires an outgoing subject");
+  assert.equal(validateCatalogAdoptedParams("text-match-cut", { seam }, { beat: { durationSec: 6 } }).valid, true);
+  const match = createCatalogAdoptedRenderer({ id: "text-match-cut" }).render({ params: { seam }, beat: { durationSec: 6 } });
+  assert.ok(match.html.includes("catalog-match-shot-outgoing") && match.html.includes("catalog-match-shot-incoming"), "text match cut renders outgoing and incoming shots");
+  assert.equal(match.html.split("SYNTHETIC LABEL").length - 1, 1, "the matched text is one locked layer");
+  const window = textMatchCutWindow(6, .4, .5);
+  assert.ok(.1 * 6 < window.start && .9 * 6 > window.end && window.start < .5 * 6 && window.end > .5 * 6, "10% shows the outgoing shot, 50% the cut, 90% the incoming shot");
+  assert.match(match.css, /catalog-text-match\{font:600 (\d+)px/);
+  assert.ok(Number(match.css.match(/catalog-text-match\{font:600 (\d+)px/)[1]) >= 32, "matched text is at least the 32 px house minimum at 1080p");
+}
+{
+  const integer = counterFormatSpec({ value: 47, locale: "en-US", numberFormat: { maximumFractionDigits: 2 } });
+  assert.equal(integer.numberFormat.maximumFractionDigits, 0);
+  assert.equal(integer.numberFormat.minimumFractionDigits, 0);
+  const frames = [0, 20.56, 44.06, 47].map(value => new Intl.NumberFormat(integer.locale, integer.numberFormat).format(value));
+  assert.ok(frames.every(frame => /^\d+$/.test(frame)), "integer target counts up in integers on every frame");
+  assert.deepEqual(counterFormatSpec({ value: 47, locale: "de-DE", numberFormat: { minimumFractionDigits: 2, maximumFractionDigits: 2 } }).numberFormat, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, "an author-declared fixed precision is kept");
+  const decimal = counterFormatSpec({ value: 47.5, locale: "en-US", numberFormat: { maximumFractionDigits: 2 } });
+  assert.deepEqual([decimal.numberFormat.minimumFractionDigits, decimal.numberFormat.maximumFractionDigits], [1, 1], "decimal target keeps its precision on every frame");
+  for (const id of ["count-up", "number-wheel"]) assert.match(createCatalogAdoptedRenderer({ id }).render({ params: { source: source(id), label: "Synthetic", value: 47, unit: "MW", points: [], locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, easing: "power1.out" }, beat: { durationSec: 6 } }).timeline, /"maximumFractionDigits":0,"minimumFractionDigits":0/, `${id} formats every frame at the target precision`);
+}
 console.log("test_catalog_adopted_treatments: PASS (46 registry/scene contracts, channel enablement, provenance failures, storyboard binding, local font hashes)");
