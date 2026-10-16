@@ -1,6 +1,10 @@
 # W626 - Designed (no-media) beats end to end: data-fed maps, charts, stat callouts, evidence cards (F19)
 
 Authority: user one-shot mandate 2026-10-16 ("identify all flaws, fix all, one ship, run EP001"; "Fix all before the ship").
+Kind: complex
+START FROM: HEAD d5990ca (includes 3306319 W624, 0abc665 loader fix, 501133b F20, 32c329f F18). Read build/tools/CLAUDE.md and build/config/CLAUDE.md first.
+HISTORY: (read, do not redo) plan/HANDOFF_CODEX_20261004.md UPDATE 364-366. A first attempt of W626 ran as a Claude subagent and was killed by a usage limit with ZERO output; nothing from it exists, start clean. F20 (P03 scheduling) and F18 (claim-aware ladder) are already committed: do not touch them.
+Acceptance: every numbered line in the ## Acceptance section below, all run, results pasted in the report.
 Director: Opus (design below is decided; implement it, do not redesign). START FROM: main HEAD (after 3306319, W624 collected).
 Read build/tools/CLAUDE.md, build/config/CLAUDE.md, plan/orders/W624/W624-REPORT.md and plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F19 first.
 

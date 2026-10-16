@@ -1,6 +1,10 @@
 # W627 - map-choropleth renderer defects + US-state regions (F17/F21)
 
 Authority: user 2026-10-16 16:45 ("Fix all before the ship"); flaw map F21. Director: Opus.
+Kind: complex
+START FROM: HEAD d5990ca (includes 3306319 W624, 0abc665 loader fix, 501133b F20, 32c329f F18). Read build/tools/CLAUDE.md and build/config/CLAUDE.md first.
+HISTORY: (read, do not redo) plan/HANDOFF_CODEX_20261004.md UPDATE 364-366. A first attempt of W627 ran as a Claude subagent and was killed by a usage limit with ZERO output; nothing from it exists, start clean. F20 (P03 scheduling) and F18 (claim-aware ladder) are already committed: do not touch them.
+Acceptance: every numbered line in the ## Acceptance section below, all run, results pasted in the report.
 START FROM: main HEAD (after 3306319). Read build/tools/CLAUDE.md and build/config/CLAUDE.md first.
 
 ## Files you own (change only these)
