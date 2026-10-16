@@ -322,7 +322,7 @@ export async function produceP08(context){
     const {route,frontier,ladderPolicy,checkPair,policy}=await buildP08FrontierKit({context,requirements:opportunitySet.items});
     const gaps=optional.items.map(item=>{
       const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
-      if(!originalRequirement)throw Object.assign(new Error(`P08 optional gap ${item.opportunityId} is absent from current P03 requirements`),{code:"STALE_CHECKPOINT"});
+      if(!originalRequirement||item.eligibility==="REQUIRED_LADDER"&&JSON.stringify(item.requirement)!==JSON.stringify(originalRequirement))throw Object.assign(new Error(`P08 gap ${item.opportunityId} is absent from or differs from current P03 requirements`),{code:"STALE_CHECKPOINT"});
       return buildP08Gap({opportunity:originalRequirement,reason:item.reason,queryLedger,frontier});
     });
     const totalShots=opportunitySet.items.filter(row=>row.kind==="base").length;
@@ -330,7 +330,7 @@ export async function produceP08(context){
     const resolved={resolutions:[],deferred:[]},ladderRows=[],ladderCandidates={};let generatedUsed=0;
     for(const gap of gaps){const gapPolicy={...policy,generatedAllowance:generatedAllowance({policy:ladderPolicy,totalShots,alreadyGenerated:generatedUsed})};const unit=await checkpointGap({context,gap,frontier,opusClient:route.opusClient,policy:gapPolicy,resolver,queryLedger});resolved.resolutions.push(...unit.resolutions);resolved.deferred.push(...unit.deferred);ladderRows.push(...(unit.ladder||[]));Object.assign(ladderCandidates,unit.ladderCandidates||{});generatedUsed+=unit.resolutions.filter(row=>row.selectedGeneratedResidualId).length;}
     ladderLedger=buildFallbackLadderLedger({episodeId:context.episode,runId:context.runId,policy:ladderPolicy,rows:ladderRows});
-    if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
+    if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
     if(resolutions.some(row=>row.terminalCode==="RESOLVED")){
@@ -344,7 +344,7 @@ export async function produceP08(context){
       resolutions=reviewed.resolutions;p08Review=reviewed.review;
       if(p08Review)allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:pickMaterializations});
     }
-    for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
+    assertRequiredGapResolutions({slots:optional.items,resolutions,ladderRows,requirements:opportunitySet.items});
   }
   // W515: media P10 flagged as an un-removable overlay (replacement flags / earlier automatic reopens of this run) is replaced here, never shipped.
   const flaggedIds=flaggedCandidateIds({root:context.root,episode:context.episode,runId:context.runId});
@@ -371,6 +371,9 @@ export async function produceP08(context){
   const closure=buildP08Closure({context,allocation,overlays,review:p08Review||review,manifest,census});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
   return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"},...(ladderLedger?[{role:"fallback-ladder",relativePath:`${base}/fallback_ladder.json`,payload:ladderLedger,schema:"FallbackLadderLedgerV1"}]:[])],workUnits:[]};
+}
+export function assertRequiredGapResolutions({slots=[],resolutions=[],ladderRows=[],requirements=[]}={}){
+  for(const item of slots){const requirement=requirements.find(row=>row.opportunityId===item.opportunityId),resolution=resolutions.find(row=>row.originalRequirement?.opportunityId===item.opportunityId);if(item.eligibility==="REQUIRED_LADDER"&&resolution?.terminalCode!=="RESOLVED"){const trace=ladderRows.find(row=>row.opportunityId===item.opportunityId)?.rungs||[];throw Object.assign(new Error(`P08 required gap ${item.opportunityId} exhausted its ladder: ${JSON.stringify({rungs:trace.map(row=>({rung:row.rung,status:row.status,attempts:row.attempts?.map(attempt=>({outcome:attempt.outcome,detail:attempt.detail||null}))})),rejections:resolution?.rejectionReasons||[]})}`),{code:"COVERAGE_BLOCK",gapId:item.opportunityId,rungs:trace,rejectionReasons:resolution?.rejectionReasons||[]});}if(item.eligibility!=="REQUIRED_LADDER"&&requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
 }
 
 function mergePickAsset(assets,incoming){

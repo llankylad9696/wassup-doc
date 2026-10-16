@@ -1,1 +1,89 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PGapSetV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","items"],"properties":{"schemaVersion":{"const":"PGapSetV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","pattern":"^run-v1-[a-f0-9]{64}$"},"items":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["opportunityId","eligibility","reason"],"properties":{"opportunityId":{"type":"string","minLength":1},"eligibility":{"enum":["OPTIONAL_OMISSION"]},"reason":{"type":"string","minLength":1}}}}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PGapSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "episodeId",
+    "runId",
+    "items"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "PGapSetV1"
+    },
+    "episodeId": {
+      "type": "string",
+      "pattern": "^EP[0-9]{3}$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run-v1-[a-f0-9]{64}$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "opportunityId",
+          "eligibility",
+          "reason"
+        ],
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eligibility": {
+            "enum": [
+              "OPTIONAL_OMISSION",
+              "REQUIRED_LADDER"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wordStartMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wordEndMs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requirement": {
+            "type": "object",
+            "required": [
+              "opportunityId",
+              "beatId",
+              "requiredness",
+              "sourceSpan"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "eligibility": {
+                  "const": "REQUIRED_LADDER"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "wordStartMs",
+                "wordEndMs",
+                "requirement"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

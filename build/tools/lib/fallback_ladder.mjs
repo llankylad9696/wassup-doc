@@ -101,6 +101,7 @@ const providerIdsOf = frontier => {
 export function generatedEligibility({policy, requirement, allowance}) {
   const plan = requirement?.visualPlan;
   if (!plan) return {eligible: false, reason: "no visual plan, so mood eligibility cannot be established"};
+  if (requirement.claimLevel === "literal") return {eligible: false, reason: "a literal claim requires real source evidence"};
   if (!policy.generatedVisualRoles.includes(plan.visualRole)) return {eligible: false, reason: `visual role ${plan.visualRole} is not a mood beat`};
   if (requirement.evidenceRequired === true || requirement.actionRequired === true || requirement.namedEntityRequired === true) return {eligible: false, reason: "the shot requires real evidence, an action or a named entity"};
   if (!(allowance > 0)) return {eligible: false, reason: "the generated share cap leaves no allowance"};

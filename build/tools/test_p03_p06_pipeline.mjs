@@ -84,7 +84,7 @@ try{
   const rubric={minimumScore:1,minimumCoverage:0,observationRequired:false};
   context.services.candidateChecks=({candidate:current,requirement,capabilitySnapshot:capabilities})=>{checksRun++;const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:null});const check=runCandidateChecks({candidate:current,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:{status:"PASS",measured:{width:1920,height:1080,fileSha256:hash("candidate-bytes")},evidenceRef:{kind:"media-probe",sha256:hash("candidate-bytes"),source:"fixture-local-file"}}});return {check,checkContext};};
   const recoveredOption={optionId:`motion-v1-${hash("recovery-option").slice(0,32)}`,providerId:"test-provider",queryVariantId:"recovery-query",pageKey:`page-v1-${hash("recovery-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(capabilitySnapshot)};
-  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{gapId:gaps[0].opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
+  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert([1,2].includes(round));assert.equal(gaps.length,1);return [{gapId:gaps[0].opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
   for (const stageId of ["P04", "P05"]) {
     const receiptPath = path.join(paths.receipts, `${stageId}.json`);
     const originalBytes = fs.readFileSync(receiptPath);
@@ -106,9 +106,9 @@ try{
     }
   }
   trace.push("P06");
-  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/coverage_feedback.json",import.meta.url),path.join(root,"build/config/coverage_feedback.json"));
-  await assert.rejects(()=>produceP06(context),/P06 essential inventory is blocked|semantic recovery/);
-  assert.equal(recoveryCalls,1,"a blocked unauthenticated recovery cannot retry or consume a semantic round");assert.equal(checksRun,0,"no unchecked recovery candidate is treated as a measured pair");
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/coverage_feedback.json",import.meta.url),path.join(root,"build/config/coverage_feedback.json"));fs.copyFileSync(new URL("../config/fallback_ladder.json",import.meta.url),path.join(root,"build/config/fallback_ladder.json"));
+  await assert.rejects(()=>produceP06(context),/P06 essential inventory is blocked/);
+  assert.equal(recoveryCalls,2,"a blocked unauthenticated recovery consumes at most two semantic rounds");assert.equal(checksRun,0,"no unchecked recovery candidate is treated as a measured pair");
   assert.equal(fs.existsSync(path.join(paths.receipts,"P06.json")),false,"blocked recovery emits no P06 pass receipt");
   const coverageFeedback=loadCoverageFeedback({root,episodeId:episode,sourceSpansHash:sourceSpansHash(opportunities)});
   assert.deepEqual(coverageFeedback?.replanRequests.map(row=>row.opportunityId),[opportunities[0].opportunityId],"a blocked P06 reports the uncovered shot for the P03 planner");
@@ -139,6 +139,13 @@ try{
 
   const boundedContext={...context,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"BLOCKED"}]}};
   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
+  const boundedRun=`run-v1-${hash("bounded-ladder-recovery")}`,boundedStore=openCheckpointStore({root,runId:boundedRun}),withCheckpoint={...boundedContext,runId:boundedRun,checkpointStore:boundedStore};
+  const firstBlocked=await recoverPInventory({context:withCheckpoint,gaps:[opportunity],round:1,frontierHash,currentEvidence:deferredEvidence});
+  const secondBlocked=await recoverPInventory({context:withCheckpoint,gaps:[opportunity],round:2,frontierHash,currentEvidence:deferredEvidence});
+  const exhausted=await recoverPInventory({context:withCheckpoint,gaps:[opportunity],round:1,frontierHash,currentEvidence:deferredEvidence});
+  assert.equal(firstBlocked.entries[0].disposition,"BLOCKED");assert.equal(secondBlocked.entries[0].disposition,"BLOCKED");
+  assert.equal(exhausted.results[0].error.code,"LADDER_PENDING");
+  assert.equal(exhausted.results[0].gapId,opportunity.opportunityId,"exhausted recovery still binds the exact gap for the P06 result index");
   assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
   console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");
 }finally{removeTempDirSafe(root);}

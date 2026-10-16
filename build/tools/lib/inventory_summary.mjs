@@ -9,6 +9,7 @@ import {treatmentDataSatisfied, candidateDataKinds} from "./treatment_data.mjs";
 import {EVIDENCE_FED_DATA_KINDS} from "./data_source_router.mjs";
 import {COORDINATE_TREATMENT_BINDINGS, validateDataValueSet, valueIdFor} from "./p_data_values.mjs";
 import {claimLevelOf} from "./p03_visual_plan.mjs";
+import {planLadder} from "./fallback_ladder.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -94,7 +95,7 @@ function capabilityIndex(snapshot) {
 }
 
 /** Summarize current, schema-valid candidates with current positive checks only. */
-export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot, checkContexts, dataValues} = {}) {
+export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot, checkContexts, dataValues, fallbackLadderPolicy = null} = {}) {
   if (!Array.isArray(candidates) || !Array.isArray(checks) || !Array.isArray(opportunities)) throw new TypeError("candidates, checks, and opportunities must be arrays");
   if (!opportunities.length) throw new TypeError("opportunities must contain the current plan inventory requirements");
   const opportunityIds = new Set();
@@ -198,7 +199,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     return wanted.size > 0 && rows.some(row => wanted.has(row.candidateId));
   });
   const qualifiedTreatmentCoverage = coverage(op => (op.candidateTreatmentIds || []).length > 0,
-    (op, rows) => abstractDataFed(op) || rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
+    (op, rows) => (isData(op) && dataFedTreatments(op).length > 0) || abstractDataFed(op) || rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
   const terminalGap = opportunities.filter(object).filter(required).flatMap(op => {
     const entries = usableByOpportunity.get(op.opportunityId) || [];
     const treatmentIds = Array.isArray(op.candidateTreatmentIds) ? op.candidateTreatmentIds : [];
@@ -214,6 +215,14 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";
     return [{opportunityId: op.opportunityId, code, requiredness: String(op.requiredness ?? "MANDATORY").toUpperCase() === "ESSENTIAL" ? "REQUIRED" : String(op.requiredness ?? "MANDATORY").toUpperCase(), candidateIds: sorted(entries.map(entry => entry.candidateId)), treatmentIds: sorted(treatmentIds.filter(id))}];
   });
+  const ladderPending = fallbackLadderPolicy ? terminalGap.filter(gap => {
+    if (gap.code === "CAPABILITY_SNAPSHOT_INVALID") return false;
+    const opportunity = opportunities.find(row => row.opportunityId === gap.opportunityId);
+    const pairChecks = checks.filter(row => row.requirementId === gap.opportunityId);
+    if (pairChecks.some(row => row.checks?.some(check => ["rights", "integrity"].includes(check.type) && check.status === "FAIL"))) return false;
+    return planLadder(opportunity, fallbackLadderPolicy).some(rung => rung.steps.length);
+  }).map(gap => ({...gap, status: "LADDER_PENDING", rungs: planLadder(opportunities.find(row => row.opportunityId === gap.opportunityId), fallbackLadderPolicy).map(rung => rung.id)})) : [];
+  const pendingIds = new Set(ladderPending.map(row => row.opportunityId));
   const summary = {
     schemaVersion: "InventorySummaryV1",
     planHash: hash(opportunities),
@@ -226,7 +235,8 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     overlayCoverage,
     dataCoverage,
     qualifiedTreatmentCoverage,
-    terminalGap,
+    ladderPending,
+    terminalGap: terminalGap.filter(row => !pendingIds.has(row.opportunityId)),
   };
   const errors = schemaErrors(summary, SUMMARY_SCHEMA);
   if (errors.length) throw new TypeError("invalid inventory summary: " + errors.join("; "));
@@ -237,7 +247,7 @@ export function buildCoverageMatrix(summary) {
   if (schemaErrors(summary, SUMMARY_SCHEMA).length) throw new TypeError("InventorySummaryV1 is missing or malformed");
   const matrix = {schemaVersion: "CoverageMatrixV1", planHash: summary.planHash, candidateHash: summary.candidateHash,
     baseCoverage: summary.baseCoverage, signatureCoverage: summary.signatureCoverage, overlayCoverage: summary.overlayCoverage,
-    dataCoverage: summary.dataCoverage, qualifiedTreatmentCoverage: summary.qualifiedTreatmentCoverage, terminalGap: summary.terminalGap};
+    dataCoverage: summary.dataCoverage, qualifiedTreatmentCoverage: summary.qualifiedTreatmentCoverage, ladderPending: summary.ladderPending, terminalGap: summary.terminalGap};
   const errors = schemaErrors(matrix, MATRIX_SCHEMA);
   if (errors.length) throw new TypeError("invalid coverage matrix: " + errors.join("; "));
   return matrix;
@@ -250,12 +260,14 @@ export function validateInventoryGate({summary, coverageMatrix} = {}) {
   if (summaryErrors.length) errors.push(...summaryErrors.map(error => "summary: " + error));
   if (matrixErrors.length) errors.push(...matrixErrors.map(error => "coverageMatrix: " + error));
   if (!errors.length && (coverageMatrix.planHash !== summary.planHash || coverageMatrix.candidateHash !== summary.candidateHash ||
-    ["baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage", "terminalGap"]
+    ["baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage", "ladderPending", "terminalGap"]
       .some(name => canonical(coverageMatrix[name]) !== canonical(summary[name])))) errors.push("coverage matrix identity does not match inventory summary");
   if (!errors.length) {
+    const pending = new Set(summary.ladderPending.map(row => row.opportunityId));
+    if (summary.ladderPending.some(row => !row.rungs?.length || row.status !== "LADDER_PENDING") || pending.size !== summary.ladderPending.length) errors.push("ladder-pending inventory rows are malformed or duplicated");
     const coverages = ["baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage"];
     for (const name of coverages) {
-      if (summary[name].opportunities.some(row => row.required && row.status !== "COVERED")) errors.push("required " + name + " opportunities remain uncovered");
+      if (summary[name].opportunities.some(row => row.required && row.status !== "COVERED" && !pending.has(row.opportunityId))) errors.push("required " + name + " opportunities remain uncovered");
     }
   }
   if (!errors.length && summary.terminalGap.length) errors.push("required inventory or qualified-treatment opportunities remain unresolved");

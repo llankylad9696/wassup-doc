@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {allocateBaseAndSignature, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
-import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
+import {allocateWithSeparateCheckpoints,buildP07GapSlots} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
@@ -22,6 +22,12 @@ const wordAlignment = {episodeId, words: [
   {wordId: "w-000001", text: "first", startMs: 0, endMs: 500, confidence: 1},
   {wordId: "w-000002", text: "second", startMs: 500, endMs: 1000, confidence: 1},
 ]};
+const requiredGap={...opportunities.requirements[1],sourceSpan:{wordIds:["w-000002"]}};
+const slot=buildP07GapSlots({requirements:[requiredGap],ladderPending:[{opportunityId:requiredGap.opportunityId,status:"LADDER_PENDING"}],alignment:wordAlignment,covered:()=>false})[0];
+assert.equal(slot.eligibility,"REQUIRED_LADDER");
+assert.deepEqual([slot.wordStartMs,slot.wordEndMs],[500,1000]);
+assert.deepEqual(slot.requirement,requiredGap);
+assert.throws(()=>buildP07GapSlots({requirements:[requiredGap],ladderPending:[{opportunityId:requiredGap.opportunityId}],alignment:{words:[]},covered:()=>false}),{code:"STALE_CHECKPOINT"});
 const inventory = {
   schemaVersion: "InventorySummaryV1", candidateHash: sha("candidate-ledger"), capabilitySnapshotHash: sha("capabilities"),
   terminalGap: [],
@@ -42,6 +48,9 @@ const choices = [
   {beatId: "beat-signature", candidateId: "candidate-signature", treatmentId: "map", opportunityIds: ["op-signature"]},
 ];
 const budget = {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-fixture-01"};
+const conflictingRequirements={episodeId,requirements:[{opportunityId:"conflict-a",beatId:"beat-base",kind:"signature",requiredness:"essential",candidateTreatmentIds:["push"],wordIds:["w-000001"]},{opportunityId:"conflict-b",beatId:"beat-base",kind:"signature",requiredness:"essential",candidateTreatmentIds:["map"],wordIds:["w-000001"]}]};
+const conflictingInventory={...inventory,usable:[{candidateId:"candidate-base",opportunityId:"conflict-a",treatmentOptions:["push"]},{candidateId:"candidate-signature",opportunityId:"conflict-b",treatmentOptions:["map"]}]};
+await assert.rejects(allocateBaseAndSignature({inventory:conflictingInventory,opportunities:conflictingRequirements,wordAlignment,opusClient:async()=>{throw new Error("an impossible choice must never be sent to editorial");},opusBudget:budget}),error=>error.code==="COVERAGE_BLOCK"&&error.opportunityIds.length===2&&/no common qualified/.test(error.message));
 const clientFor = (value, onRequest = () => {}) => async request => { onRequest(request); return {text: JSON.stringify(value), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
 const context = {inventory, opportunities, wordAlignment, capabilitySnapshot: capabilities};
 

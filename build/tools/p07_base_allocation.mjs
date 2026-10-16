@@ -96,7 +96,7 @@ function validateContext(value, context) {
   }
   const ranking = context.treatmentRanking || null;
   if (ranking) { const rankingCheck = validateTreatmentRanking(ranking); if (!rankingCheck.ok) errors.push(...rankingCheck.errors.map(issue => `treatment ranking: ${issue}`)); }
-  const beatOptions = ids => [...candidateTreatmentPairs].map(key => key.split("\0")).filter(([opportunityId]) => ids.includes(opportunityId)).map(([, candidateId, treatmentId]) => ({candidateId, treatmentId}));
+  const beatOptions = ids => [...new Set([...candidateTreatmentPairs].map(key => key.split("\0")).filter(([opportunityId]) => ids.includes(opportunityId)).map(([, candidateId, treatmentId]) => `${candidateId}\0${treatmentId}`))].filter(key => ids.every(id => candidateTreatmentPairs.has(`${id}\0${key}`))).map(key => {const [candidateId,treatmentId]=key.split("\0");return {candidateId,treatmentId};});
   let words;
   try { words = alignmentMap(context.wordAlignment); } catch (error) { errors.push(error.message); words = new Map(); }
   const rows = value?.beats;
@@ -145,7 +145,7 @@ function validateContext(value, context) {
   for (const [beatId, list] of rowsByBeat) { const sorted = [...list].sort((a, b) => a.wordStartMs - b.wordStartMs); for (let i = 1; i < sorted.length; i++) if (sorted[i].wordStartMs < sorted[i - 1].wordEndMs) errors.push(`beat ${beatId} allocation rows overlap`); }
   for (const op of ops) {
     const requiredSignature = op.signature === true || Boolean(op.signatureRuleId) || op.kind === "signature" || op.type === "signature" || op.layer === "signature" || (String(op.requiredness || "").toUpperCase() === "MANDATORY" && Boolean(op.ruleId));
-    if (requiredSignature && !selectedOpportunities.has(op.opportunityId)) errors.push(`mandatory signature opportunity ${op.opportunityId} is uncovered`);
+    if (requiredSignature && !selectedOpportunities.has(op.opportunityId) && !context.inventory.ladderPending?.some(row => row.opportunityId === op.opportunityId)) errors.push(`mandatory signature opportunity ${op.opportunityId} is uncovered`);
   }
   if (!/^EP\d{3}$/.test(value?.episodeId || "") || !text(value?.allocationId)) errors.push("episodeId and allocationId are required and episodeId must be valid");
   const receipt = value?.opusDecisionReceipt;
@@ -216,8 +216,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     const aligned = group.wordIds.map(id => words.get(id));
     group.wordStartMs = Math.min(...aligned.map(word => word.startMs));
     group.wordEndMs = Math.max(...aligned.map(word => word.endMs));
-    group.options = [...group.options.values()];
-    if (!group.options.length) throw new TypeError(`beat ${group.beatId} has no qualified enumerated candidate/treatment option`);
+    group.options = [...group.options.values()].filter(option => group.opportunityIds.every(id => inventory.usable.some(row => row.opportunityId === id && row.candidateId === option.candidateId && row.treatmentOptions?.includes(option.treatmentId))));
+    if (!group.options.length) throw Object.assign(new Error(`beat ${group.beatId} has no common qualified candidate/treatment option for opportunities ${group.opportunityIds.join(", ")}`),{code:"COVERAGE_BLOCK",opportunityIds:group.opportunityIds});
     group.allOptions = group.options;
     if (treatmentRanking) {
       const shortlist = beatShortlist({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: group.options});

@@ -6,6 +6,8 @@ import {buildCoverageMatrix, buildInventorySummary, validateInventoryGate} from 
 import {validateCandidateCheck,buildCandidateCheckContext} from "./lib/candidate_checks.mjs";
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {sealDataValueRow, sealDataValueSet, valueIdFor} from "./lib/p_data_values.mjs";
+import {loadFallbackLadderPolicy} from "./lib/fallback_ladder.mjs";
+import {fileURLToPath} from "node:url";
 
 const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build inventory test fixtures");
 const sha = value => crypto.createHash("sha256").update(canonical(value)).digest("hex");
@@ -100,6 +102,17 @@ const filtered = buildInventorySummary({
 assert.equal(filtered.usable.length, 0, "proxy-only, pending, rejected, and stale candidate checks are excluded");
 assert(filtered.terminalGap.length > 0, "mandatory gaps remain visible instead of being skipped");
 assert.equal(validateInventoryGate({summary: filtered, coverageMatrix: buildCoverageMatrix(filtered)}).status, "BLOCKED");
+const ladderPolicy=loadFallbackLadderPolicy(fileURLToPath(new URL("../..",import.meta.url)));
+const planned={...opportunities[0],opportunityId:"required-ladder",visualPlan:{schemaVersion:"VisualPlanV1",visualRole:"establishing",queries:{literal:"named dam location",location:"dam area aerial"}}};
+const pending=buildInventorySummary({candidates:[],checks:[],opportunities:[planned],capabilitySnapshot,checkContexts:[buildCandidateCheckContext({requirement:planned,rubric:{minimumScore:50,minimumCoverage:0.5}})],fallbackLadderPolicy:ladderPolicy});
+assert.equal(pending.ladderPending[0].status,"LADDER_PENDING");
+assert.deepEqual(pending.ladderPending[0].rungs,["literal","location","map-data"]);
+assert.equal(pending.terminalGap.length,0);
+assert.equal(validateInventoryGate({summary:pending,coverageMatrix:buildCoverageMatrix(pending)}).status,"PASS");
+assert.equal(validateInventoryGate({summary:pending,coverageMatrix:{...buildCoverageMatrix(pending),ladderPending:[]}}).status,"BLOCKED");
+const noLadder=buildInventorySummary({candidates:[],checks:[],opportunities:[opportunities[0]],capabilitySnapshot,checkContexts:[checkContexts[0]],fallbackLadderPolicy:ladderPolicy});
+assert.equal(noLadder.terminalGap.length,1);
+assert.equal(validateInventoryGate({summary:noLadder,coverageMatrix:buildCoverageMatrix(noLadder)}).status,"BLOCKED");
 
 const unqualifiedSnapshot = {...capabilitySnapshot, treatments: [{...capabilitySnapshot.treatments[0], status: "blocked"}]};
 const unqualified = buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot: unqualifiedSnapshot,checkContexts});
@@ -125,6 +138,8 @@ assert.equal(noMapValues.dataCoverage.opportunities[0].status, "GAP");
 assert(noMapValues.terminalGap.some(row => row.opportunityId === mapOp.opportunityId));
 const withMapValues = buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts, dataValues: mapValues});
 assert.equal(withMapValues.dataCoverage.opportunities[0].status, "COVERED");
+assert.equal(withMapValues.qualifiedTreatmentCoverage.opportunities[0].status, "COVERED", "a literal data opportunity with a qualified, data-fed map does not require source footage");
+assert.equal(validateInventoryGate({summary: withMapValues, coverageMatrix: buildCoverageMatrix(withMapValues)}).status, "PASS");
 assert.equal(withMapValues.terminalGap.some(row => row.opportunityId === mapOp.opportunityId), false);
 const unresolvedMapRow = sealDataValueRow({...mapRow, status: "UNRESOLVED", sourceId: null, value: null, provenance: null, rights: null, attempts: [], code: "NOT_RESOLVED"});
 const unresolvedMap = sealDataValueSet({episodeId: fixtureEpisode, runId: mapRunId, registryHash: hash("w434-registry"), values: [unresolvedMapRow]});

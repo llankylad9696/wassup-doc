@@ -5821,6 +5821,40 @@
         {"kind":"test","file":"build/tools/test_web_discovery.mjs","symbol":"agency site policy","assertion":"assert.equal(webPageRights(\"https://www.usbr.gov/b.html\", credited).usable, false, \"a non-agency credit refuses agency-policy admission\")"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "data-fed-qualified-treatment-coverage",
+      "statement": "A required data opportunity with resolved P04 values and a qualified data treatment passes qualified-treatment coverage without requiring unrelated source footage.",
+      "source": "W624 contained EP001 P06 rehearsal",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/inventory_summary.mjs","symbol":"qualifiedTreatmentCoverage"},
+        {"kind":"test","file":"build/tools/test_inventory_summary.mjs","symbol":"withMapValues.qualifiedTreatmentCoverage","assertion":"assert.equal(withMapValues.qualifiedTreatmentCoverage.opportunities[0].status, \"COVERED\""}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "allocation-unit-common-qualified-pair",
+      "statement": "Every candidate and treatment offered for one P07 allocation unit must qualify for every requirement grouped in that word-timed unit; an impossible unit blocks before editorial dispatch.",
+      "source": "W624 contained EP001 P07 rehearsal",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p07_base_allocation.mjs","symbol":"no common qualified candidate/treatment option"},
+        {"kind":"test","file":"build/tools/test_p07_base_allocation.mjs","symbol":"conflictingRequirements","assertion":"error.code===\"COVERAGE_BLOCK\"&&error.opportunityIds.length===2"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "required-gaps-flow-to-ladder",
+      "statement": "After bounded P06 recovery, a required shot with a usable visual-plan rung remains LADDER_PENDING; P07 emits an exact word-timed gap slot and P08 checks every ladder candidate through the P05 pair gate, stopping with COVERAGE_BLOCK only when the required ladder is exhausted. Literal claims cannot use generated media.",
+      "source": "W624 work order (user 2026-10-16)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/inventory_summary.mjs","symbol":"ladderPending"},
+        {"kind":"validator","file":"build/tools/p07_allocate.mjs","symbol":"buildP07GapSlots"},
+        {"kind":"validator","file":"build/tools/p08_gap_resolution.mjs","symbol":"assertRequiredGapResolutions"},
+        {"kind":"test","file":"build/tools/test_inventory_summary.mjs","symbol":"required-ladder","assertion":"assert.equal(pending.ladderPending[0].status,\"LADDER_PENDING\")"},
+        {"kind":"test","file":"build/tools/test_p07_base_allocation.mjs","symbol":"buildP07GapSlots","assertion":"assert.equal(slot.eligibility,\"REQUIRED_LADDER\")"},
+        {"kind":"test","file":"build/tools/test_w512_fallback_ladder.mjs","symbol":"assertRequiredGapResolutions","assertion":"assert.equal(found.result.ladder[0].selectedRung,\"location\")"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {resolveGaps, ladderPickEvidence} from "./p08_gap_resolution.mjs";
+import {resolveGaps, ladderPickEvidence, assertRequiredGapResolutions} from "./p08_gap_resolution.mjs";
 import {loadFallbackLadderPolicy, planLadder, generatedEligibility, generatedAllowance, buildFallbackLadderLedger, ladderPolicyHash} from "./lib/fallback_ladder.mjs";
 import {buildCoverageFeedback, emitCoverageFeedback, loadCoverageFeedback, sourceSpansHash, coverageFeedbackPath, loadCoverageFeedbackPolicy} from "./lib/coverage_feedback.mjs";
 import {attachVisualPlans, finalizeVisualPlan} from "./lib/p03_visual_plan.mjs";
@@ -48,6 +48,7 @@ assert.equal(generatedAllowance({policy: ladderPolicy, totalShots: 100, alreadyG
 assert.equal(generatedAllowance({policy: ladderPolicy, totalShots: 100, alreadyGenerated: 5}), 0);
 assert.equal(generatedAllowance({policy: ladderPolicy, totalShots: 19, alreadyGenerated: 0}), 0, "nineteen shots allow no generated media");
 assert.equal(generatedEligibility({policy: ladderPolicy, requirement: {visualPlan: mkPlan("metaphor", {generic: "storm clouds"})}, allowance: 1}).eligible, true);
+assert.equal(generatedEligibility({policy: ladderPolicy, requirement: {claimLevel: "literal", visualPlan: mkPlan("metaphor", {generic: "storm clouds"})}, allowance: 1}).eligible, false);
 assert.equal(generatedEligibility({policy: ladderPolicy, requirement: {visualPlan: mkPlan("metaphor", {generic: "storm clouds"})}, allowance: 0}).eligible, false);
 assert.equal(generatedEligibility({policy: ladderPolicy, requirement: {visualPlan: processPlan}, allowance: 3}).eligible, false, "a process shot is not a mood beat");
 assert.equal(generatedEligibility({policy: ladderPolicy, requirement: {evidenceRequired: true, visualPlan: mkPlan("texture", {generic: "grain"})}, allowance: 3}).eligible, false, "evidence shots are never generated");
@@ -121,6 +122,14 @@ const runLadder = async ({requirement = baseRequirement, hits, failOn, checker, 
 }
 
 // 3. Nothing found on archives or stock: map and data rungs run, then the shot is reported uncovered.
+{
+  const required={...baseRequirement,requiredness:"MANDATORY"};
+  const found=await runLadder({requirement:required,hits:{"internet-archive|Black Canyon aerial":["good-location"]},opus:request=>({candidateId:JSON.parse(request.userText).options[0].candidateId,terminalCode:"RESOLVED"})});
+  assert.equal(found.result.ladder[0].selectedRung,"location");
+  assert.doesNotThrow(()=>assertRequiredGapResolutions({slots:[{opportunityId:required.opportunityId,eligibility:"REQUIRED_LADDER"}],resolutions:found.result.resolutions,ladderRows:found.result.ladder,requirements:[required]}));
+  const exhausted=await runLadder({requirement:required});
+  assert.throws(()=>assertRequiredGapResolutions({slots:[{opportunityId:required.opportunityId,eligibility:"REQUIRED_LADDER"}],resolutions:exhausted.result.resolutions,ladderRows:exhausted.result.ladder,requirements:[required]}),error=>error.code==="COVERAGE_BLOCK"&&error.rungs.length>0);
+}
 {
   const {issued, result, requests} = await runLadder({});
   assert.ok(issued.some(entry => entry.startsWith("usgs-3dep|map|")) && issued.some(entry => entry.startsWith("brandfetch|data|")), "map and data providers are searched last");

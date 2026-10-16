@@ -13,6 +13,7 @@
     "overlayCoverage",
     "dataCoverage",
     "qualifiedTreatmentCoverage",
+    "ladderPending",
     "terminalGap"
   ],
   "properties": {
@@ -46,6 +47,12 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/gap"
+      }
+    },
+    "ladderPending": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pendingGap"
       }
     }
   },
@@ -154,6 +161,71 @@
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      }
+    },
+    "pendingGap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opportunityId",
+        "code",
+        "requiredness",
+        "candidateIds",
+        "treatmentIds",
+        "status",
+        "rungs"
+      ],
+      "properties": {
+        "opportunityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "enum": [
+            "NO_VALIDATED_INVENTORY",
+            "CAPABILITY_SNAPSHOT_INVALID",
+            "NO_QUALIFIED_TREATMENT"
+          ]
+        },
+        "requiredness": {
+          "enum": [
+            "MANDATORY",
+            "REQUIRED"
+          ]
+        },
+        "candidateIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "treatmentIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "status": {
+          "const": "LADDER_PENDING"
+        },
+        "rungs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "literal",
+              "location",
+              "era",
+              "generic-stock",
+              "map-data"
+            ]
           }
         }
       }
