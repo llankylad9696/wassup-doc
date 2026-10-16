@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "mappings": [
     {
+      "path": "build/tools/test_w605_run_config_schema.mjs",
+      "tests": ["build/tools/test_w605_run_config_schema.mjs"]
+    },
+    {
+      "path": "build/schemas/RunConfigV1.schema.json",
+      "tests": ["build/tools/test_w605_run_config_schema.mjs"]
+    },
+    {
       "path": "build/tools/lib/release_train.mjs",
       "tests": ["build/tools/test_release_train.mjs"]
     },

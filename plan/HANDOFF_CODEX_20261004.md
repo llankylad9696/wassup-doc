@@ -4241,3 +4241,10 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   red sandstone for a Mexico beat; P12 watch-through W606 is the last line). Eval files plan/orders/W609/w613_*.json.
 - Hotfix ship 139 (SHIP_HOTFIX_REASON: live P05 accepting wrong media). Log plan/orders/W449/ship139_runner.out.
 - Lanes: W606 resumes 03:24 (Codex B), W604 05:14 (Codex C) via .tmp/resume_lanes_2.sh; W612 on Luna/default (check dispatch.out).
+
+## UPDATE 342 (2026-10-16 03:55 SAST) - ship 139b ADOPTED eabc0de (W613 live); P00 refreeze FAILED on RunConfigV1 schema -> hotfix 140
+- Every P00 refreeze since 02:29 failed in 2 s: RunConfigV1 inputHashes patternProperties rejected W605 route-projection keys
+  (llm_routing.json#top-level / #task/<id>). W605 tests never validated a real freeze against the schema (the only real-freeze
+  test, test_w358, is excluded pending W612). Fix: schema pattern for projection keys + test_w605_run_config_schema.
+- Hotfix ship 140 (P00 failing = production stopped). Log plan/orders/W449/ship140_runner.out.
+- W606 lane running on Codex B since 03:24; W604 at 05:14 (C); W612 status: check plan/orders/W612/lane.log.

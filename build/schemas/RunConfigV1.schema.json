@@ -40,7 +40,8 @@
     "inputHashes": {
       "type": "object",
       "patternProperties": {
-        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "^build/config/llm_routing\\.json#(top-level|task/[a-z0-9-]+)$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
       },
       "additionalProperties": false
     },
