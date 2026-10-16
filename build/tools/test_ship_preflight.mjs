@@ -7,8 +7,9 @@ import {activateBuildDelegation} from "./lib/build_delegation.mjs";
 import {runShipPreflight} from "./ship_preflight.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const engineRoot = process.cwd();
 const temp = makeTestTempDir("ship-preflight-");
+const sourceRoot = process.cwd();
+const engineRoot = path.join(temp, "engine");
 const channelRoot = path.join(temp, "channel");
 const fixtureEpisode = `EP${String((Date.now() % 999) + 1).padStart(3, "0")}`;
 const git = (...args) => {
@@ -23,6 +24,8 @@ const write = (relative, value) => {
 };
 
 try {
+  fs.mkdirSync(path.join(engineRoot, "build/config"), {recursive: true});
+  fs.copyFileSync(path.join(sourceRoot, "build/config/engine_tree_policy.json"), path.join(engineRoot, "build/config/engine_tree_policy.json"));
   fs.mkdirSync(path.join(channelRoot, "build/config"), {recursive: true});
   fs.copyFileSync(path.join(engineRoot, "build/config/engine_tree_policy.json"), path.join(channelRoot, "build/config/engine_tree_policy.json"));
   write("build/channel_project.json", "{}\n");

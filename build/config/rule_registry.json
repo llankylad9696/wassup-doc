@@ -5081,6 +5081,16 @@
       "status": "enforced"
     },
     {
+      "id": "ship-test-reuse-no-candidate-scope",
+      "statement": "A passed ship test reuses its result across engine changes while its traced input closure is unchanged; incomplete traces remain visible and cannot authorize cross-tree reuse.",
+      "source": "plan/orders/W604/W604-ORDER.md: no test may re-run on a ship unless its own real inputs changed",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/affected_tests.mjs", "symbol": "assertNoUndeclaredCandidateScopes"},
+        {"kind": "test", "file": "build/tools/test_canonical_test_reuse.mjs", "symbol": "preship rejects an undeclared candidate scope", "assertion": "assert.throws(() => assertNoUndeclaredCandidateScopes"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w545-reuse-only-affected-check",
       "statement": "A changed test input invalidates the affected check and preserves another unchanged passed check identity.",
       "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-reuse-only-affected-check",

@@ -20,7 +20,7 @@ import {beginStage} from "./lib/stage_journal.mjs";
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const hex = character => character.repeat(64);
 const FIXTURE_EPISODE = `EP${String(100 + (process.pid % 900)).padStart(3, "0")}`;
-const fixtureScratch = path.join(process.cwd(), ".tmp");
+const fixtureScratch = path.resolve(process.env.TQP_TEST_TEMP_ROOT || path.join(process.cwd(), ".tmp"));
 fs.mkdirSync(fixtureScratch, {recursive: true});
 const fixtureRoot = fs.mkdtempSync(path.join(fixtureScratch, "w193-pool-slice-"));
 const fixtureRoots = [fixtureRoot];

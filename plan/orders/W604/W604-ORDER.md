@@ -44,3 +44,9 @@ reuse everything (report reused/ran counts and wall clock for both). Report: per
 before/after seconds for each slow test, candidate-scope count before/after, and item 3's re-run count.
 
 RESUME (director 2026-10-15 23:40): the first run stopped at the Codex usage limit. This worktree already holds your partial diff - read `git diff` and `git status` first, keep what is correct, finish the remaining Do items, then run every Acceptance line. Do not restart from scratch.
+
+RESUME 2 (director 2026-10-16 12:45): worktree rebased onto 32fec63 (W615-W620 + W618 + preship fixes); your partial diff is the
+working-tree diff again - keep what is correct, finish the remaining Do items. Measured on the 12:09 ship preship: 74 candidate-scope runs
+= 41.8 test-min; test_engine_release_train 658 s traced (flagged REUSE_DEFECT 1454 s). test_pool_slice_stream changed upstream in 32fec63
+(per-tier slice expectation) - keep that. Skip the `npm run test:affected -- --base HEAD` summary line (the ship preship runs it); the
+twice-in-a-row preship selection proof stays. Closure fan-out (archival_sources.mjs in 287 closures) is W622, not yours.

@@ -6,7 +6,7 @@ import nodeModule from "node:module";
 import childProcess from "node:child_process";
 import workerThreads from "node:worker_threads";
 import {fileURLToPath} from "node:url";
-import {encodeTraceInput, isTraceableGitQuery, resolveTraceTool, testInputDigest} from "./canonical_test_cache_inputs.mjs";
+import {encodeTraceInput, isTraceableGitQuery, isTraceablePythonProbe, PYTHON_OPENCV_PROBE, resolveTraceTool, testInputDigest} from "./canonical_test_cache_inputs.mjs";
 
 export const TRACE_ROOT_ENV = "TQP_TEST_TRACE_ROOT";
 export const TRACE_DIR_ENV = "TQP_TEST_TRACE_DIR";
@@ -16,7 +16,7 @@ export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
 export const traceImportFlag = () => `--import=${import.meta.url}`;
 export const JOURNAL_SUFFIX = ".journal";
-const JOURNAL_SETS = ["reads", "probes", "lists", "trees", "outside", "reasons", "nodeChildren", "workerThreads", "nestedTraceDirs", "commands"];
+const JOURNAL_SETS = ["reads", "probes", "lists", "trees", "outside", "reasons", "nodeChildren", "completedNodeChildren", "nodeTestRunners", "inertNodeChildren", "signaledNodeChildren", "workerThreads", "completedWorkerThreads", "nestedTraceDirs", "commands"];
 // Readers can themselves run under the preload. Keep journal housekeeping outside the traced fs wrappers.
 const journalFs = {readdirSync: fs.readdirSync, readFileSync: fs.readFileSync, existsSync: fs.existsSync,
   writeFileSync: fs.writeFileSync, renameSync: fs.renameSync, rmSync: fs.rmSync};
@@ -24,6 +24,27 @@ const processAlive = pid => { try { process.kill(pid, 0); return true; } catch (
 export function materializeTraceJournals(directory) {
   let names;
   try { names = journalFs.readdirSync(directory); } catch { return 0; }
+  const completedPids = new Set(), completedThreads = new Set();
+  // On Windows a closed child can remain processAlive while its parent still
+  // holds a handle. The parent's close/worker-exit event is the stronger
+  // completion proof for recovering that child's flushed journal entries.
+  for (const name of names.filter(entry => entry.endsWith(".json") || entry.endsWith(JOURNAL_SUFFIX))) {
+    let raw;
+    try { raw = journalFs.readFileSync(path.join(directory, name), "utf8"); } catch { continue; }
+    if (name.endsWith(JOURNAL_SUFFIX)) {
+      let owner = null;
+      for (const line of raw.split("\n")) {
+        let row; try { row = JSON.parse(line); } catch { continue; }
+        if (row?.header === 1) owner = row.pid;
+        else if (Array.isArray(row) && row[0] === "completedNodeChildren") completedPids.add(row[1]);
+        else if (Array.isArray(row) && row[0] === "completedWorkerThreads" && Number.isInteger(owner)) completedThreads.add(`${owner}:${row[1]}`);
+      }
+    } else {
+      let body; try { body = JSON.parse(raw); } catch { continue; }
+      for (const pid of body?.completedNodeChildren || []) completedPids.add(pid);
+      for (const id of body?.completedWorkerThreads || []) completedThreads.add(`${body.pid}:${id}`);
+    }
+  }
   let written = 0;
   for (const name of names.filter(entry => entry.endsWith(JOURNAL_SUFFIX))) {
     const journalFile = path.join(directory, name), bodyFile = path.join(directory, name.slice(0, -JOURNAL_SUFFIX.length) + ".json");
@@ -41,12 +62,12 @@ export function materializeTraceJournals(directory) {
       else if (tag === "tools") tools.set(a, b);
       else if (sets[tag]) sets[tag].add(a);
     }
-    if (!header || !Number.isInteger(header.pid) || (!journalFs.existsSync(bodyFile) && processAlive(header.pid))) continue;
+    if (!header || !Number.isInteger(header.pid) || (!journalFs.existsSync(bodyFile) && processAlive(header.pid) && !completedPids.has(header.pid) && !completedThreads.has(`${header.pid}:${header.threadId}`))) continue;
     const sorted = set => [...set].sort();
     const body = {schemaVersion: 1, recoveredFromJournal: true, pid: header.pid, ppid: header.ppid, threadId: header.threadId, root: header.root, entry: header.entry,
       reads: sorted(sets.reads), probes: sorted(sets.probes), lists: sorted(sets.lists), trees: sorted(sets.trees), tools: [...tools.values()].sort((x, y) => String(x?.name).localeCompare(String(y?.name))),
       observed: observedRows, outsideCount: sets.outside.size, outside: sorted(sets.outside).slice(0, 20), reasons: sorted(sets.reasons),
-      nodeChildren: sorted(sets.nodeChildren), workerThreads: sorted(sets.workerThreads), nestedTraceDirs: sorted(sets.nestedTraceDirs), commands: sorted(sets.commands), generatedDirs: []};
+      nodeChildren: sorted(sets.nodeChildren), completedNodeChildren: sorted(sets.completedNodeChildren), nodeTestRunners: sorted(sets.nodeTestRunners), inertNodeChildren: sorted(sets.inertNodeChildren), signaledNodeChildren: sorted(sets.signaledNodeChildren), workerThreads: sorted(sets.workerThreads), completedWorkerThreads: sorted(sets.completedWorkerThreads), nestedTraceDirs: sorted(sets.nestedTraceDirs), commands: sorted(sets.commands), generatedDirs: []};
     const parentBodies = Array.isArray(header.parentDirs) ? header.parentDirs.filter(value => typeof value === "string" && path.isAbsolute(value))
       .map(value => path.join(value, path.basename(bodyFile))) : [];
     let bodyText;
@@ -64,7 +85,7 @@ export function materializeTraceJournals(directory) {
 }
 export function equivalentToolEnvironment(candidate, parent = process.env) {
   if (!candidate) return true;
-  const omitted = /^(?:TQP_TEST_TRACE_|TQP_QUIET$|NODE_OPTIONS$|NODE_NO_WARNINGS$|CI$|PRODUCTION_AGENT$)/i;
+  const omitted = /^(?:TQP_TEST_TRACE_|TQP_QUIET$|NODE_OPTIONS$|NODE_NO_WARNINGS$|CI$|PRODUCTION_AGENT$|TEMP$|TMP$|TMPDIR$)/i;
   const comparable = env => Object.fromEntries(Object.entries(env).filter(([key]) => !omitted.test(key)).sort(([a], [b]) => a.localeCompare(b)));
   return JSON.stringify(comparable(candidate)) === JSON.stringify(comparable(parent));
 }
@@ -77,7 +98,11 @@ function install(root, dir) {
   const original = {statSync: fs.statSync, existsSync: fs.existsSync, realpathSync: fs.realpathSync, mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync,
     openSync: fs.openSync, writeSync: fs.writeSync, closeSync: fs.closeSync, rmSync: fs.rmSync};
   const win = process.platform === "win32";
-  const key = value => (win ? value.toLowerCase() : value);
+  const absolutePath = value => {
+    const resolved = path.resolve(value);
+    return win ? resolved.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, "") : resolved;
+  };
+  const key = value => (win ? absolutePath(value).toLowerCase() : absolutePath(value));
   const real = value => { try { return original.realpathSync.native(value); } catch { return value; } };
   const under = (candidate, base) => candidate === base || candidate.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
   const rootKeys = [...new Set([key(root), key(real(root))])];
@@ -86,6 +111,24 @@ function install(root, dir) {
   // keeping it would ignore every read of a nested fixture (W474B moved test temp into the repo, 2026-10-11).
   const generatedKeys = new Set(JSON.parse(process.env.TQP_TEST_TRACE_GENERATED_DIRS || "[]").map(value => key(path.resolve(value)))
     .filter(base => !rootKeys.some(rootKey => under(rootKey, base))));
+  const generatedFileKeys = new Set(JSON.parse(process.env.TQP_TEST_TRACE_GENERATED_FILES || "[]").map(value => key(path.resolve(value))));
+  const harnessTemp = key(path.join(root, ".tmp", "t"));
+  const activeTemp = process.env.TQP_TEST_TEMP_ROOT && key(process.env.TQP_TEST_TEMP_ROOT);
+  const inHarnessTemp = Boolean(activeTemp && under(activeTemp, harnessTemp));
+  const scratchManaged = value => {
+    const relative = path.relative(root, path.resolve(value)).replaceAll("\\", "/");
+    // .tmp/t is the harness root. Nested canonical-reuse tests create their
+    // own source repositories there; those files are real inputs to children.
+    return /^\.tmp\/(?!t(?:\/|$))[^/]+/.test(relative) || /^build\/runtime\/test-[^/]+/.test(relative);
+  };
+  const scratchDirectoryManaged = value => {
+    const relative = path.relative(root, path.resolve(value)).replaceAll("\\", "/");
+    return /^\.tmp\/(?!t(?:\/|$))[^/]+/.test(relative) || /^build\/runtime\/test-[^/]+/.test(relative);
+  };
+  const generatedFile = value => {
+    const absolute = path.resolve(value);
+    if (scratchManaged(absolute) && !original.existsSync(absolute)) generatedFileKeys.add(key(absolute));
+  };
   const generated = value => {
     const absolute = key(path.resolve(Buffer.isBuffer(value) ? value.toString("utf8") : value));
     if (![...generatedKeys].some(base => under(absolute, base))) generatedKeys.add(absolute);
@@ -100,13 +143,13 @@ function install(root, dir) {
   const observed = pathsOnly ? new Map() : new JournalMap("observed");
   const seenPathOnly = new Set();
   const newSet = tag => pathsOnly ? new Set() : new JournalSet(tag);
-  const state = {reads: newSet("reads"), probes: newSet("probes"), lists: newSet("lists"), trees: newSet("trees"), tools: pathsOnly ? new Map() : new JournalMap("tools"), outside: newSet("outside"), reasons: newSet("reasons"), nodeChildren: newSet("nodeChildren"), workerThreads: newSet("workerThreads"), nestedTraceDirs: newSet("nestedTraceDirs"), commands: newSet("commands")};
+  const state = {reads: newSet("reads"), probes: newSet("probes"), lists: newSet("lists"), trees: newSet("trees"), tools: pathsOnly ? new Map() : new JournalMap("tools"), outside: newSet("outside"), reasons: newSet("reasons"), nodeChildren: newSet("nodeChildren"), completedNodeChildren: newSet("completedNodeChildren"), nodeTestRunners: newSet("nodeTestRunners"), inertNodeChildren: newSet("inertNodeChildren"), signaledNodeChildren: newSet("signaledNodeChildren"), workerThreads: newSet("workerThreads"), completedWorkerThreads: newSet("completedWorkerThreads"), nestedTraceDirs: newSet("nestedTraceDirs"), commands: newSet("commands")};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
   function classify(value) {
     const raw = toPath(value);
     if (raw == null) return {kind: "ignore"};
-    const absolute = path.resolve(raw), candidate = key(absolute);
-    if ([...generatedKeys].some(base => under(candidate, base))) return {kind: "ignore"};
+    const absolute = absolutePath(raw), candidate = key(absolute);
+    if (generatedFileKeys.has(candidate) || [...generatedKeys].some(base => under(candidate, base)) || (inHarnessTemp && under(candidate, harnessTemp))) return {kind: "ignore"};
     for (const base of rootKeys) if (under(candidate, base)) return {kind: "root", rel: absolute.slice(base.length).replace(/^[\\/]+/, "").replaceAll("\\", "/")};
     if (ignoreKeys.some(base => under(candidate, base))) return {kind: "ignore"};
     return {kind: "outside", absolute};
@@ -131,7 +174,7 @@ function install(root, dir) {
       const sorted = set => [...set].sort();
       const body = JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, threadId: workerThreads.threadId, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
         lists: sorted(state.lists), trees: sorted(state.trees), tools: [...state.tools.values()].sort((a, b) => a.name.localeCompare(b.name)),
-        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), workerThreads: sorted(state.workerThreads), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands), generatedDirs: sorted(generatedKeys)});
+        observed: Object.fromEntries(observed), outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren), completedNodeChildren: sorted(state.completedNodeChildren), nodeTestRunners: sorted(state.nodeTestRunners), inertNodeChildren: sorted(state.inertNodeChildren), signaledNodeChildren: sorted(state.signaledNodeChildren), workerThreads: sorted(state.workerThreads), completedWorkerThreads: sorted(state.completedWorkerThreads), nestedTraceDirs: sorted(state.nestedTraceDirs), commands: sorted(state.commands), generatedDirs: sorted(generatedKeys)});
       for (const destination of [dir, ...parentDirs]) { original.mkdirSync(destination, {recursive: true}); original.writeFileSync(path.join(destination, traceName), body); }
     } catch {}
   }
@@ -145,7 +188,7 @@ function install(root, dir) {
       const current = digest ?? testInputDigest(root, input);
       if (observed.has(input) && observed.get(input) !== current) { state.reasons.add("input-changed-during-test"); state.reasons.add(`input-changed-during-test:${input}`); }
       observed.set(input, current);
-    } catch { state.reasons.add("input-unreadable"); }
+    } catch { state.reasons.add("input-unreadable"); state.reasons.add(`input-unreadable:${input}`); }
     finally { observing = false; }
   }
   function note(kind, value) {
@@ -171,7 +214,13 @@ function install(root, dir) {
       if (!pathsOnly) observe(`@${kind === "list" ? "external-list" : kind === "tree" ? "external-tree" : "external"}/${encodeTraceInput(found.absolute)}`);
       else state.outside.add(found.absolute);
     } else if (found.rel === "node_modules" || found.rel.startsWith("node_modules/")) return;
-    else if (found.rel === ".git" || found.rel.startsWith(".git/")) state.reasons.add("git-metadata-read");
+    // Worktree .git pointers and in-tree Git metadata are real inputs. Bind the
+    // bytes that were read instead of making every such test candidate scoped.
+    else if (found.rel === ".git" || found.rel.startsWith(".git/")) {
+      const relative = found.rel;
+      ({read: state.reads, probe: state.probes, list: state.lists, tree: state.trees})[kind].add(relative);
+      if (!pathsOnly) observe(kind === "read" ? relative : `@${kind}/${relative}`);
+    }
     else if (found.rel === "" && kind === "tree") state.reasons.add("root-wide-read");
     else {
       const relative = found.rel || ".";
@@ -196,7 +245,13 @@ function install(root, dir) {
     for (const name of ["readdirSync", "readdir", "opendirSync", "opendir"]) wrap(target, name, args => note(args[1]?.recursive ? "tree" : "list", args[0]));
     for (const name of ["cpSync", "cp"]) wrap(target, name, args => note("tree", args[0]));
     for (const name of ["globSync", "glob"]) wrap(target, name, () => state.reasons.add("fs-glob"));
+    for (const name of ["writeFileSync", "writeFile", "appendFileSync", "appendFile", "createWriteStream"]) wrap(target, name, args => { const raw = toPath(args[0]); if (raw) generatedFile(raw); });
+    for (const name of ["renameSync", "rename"]) wrap(target, name, args => { note("read", args[0]); const raw = toPath(args[1]); if (raw) generatedFile(raw); });
   }
+  { const fn = fs.rmSync; fs.rmSync = function(...args) { const raw = toPath(args[0]), wasDirectory = raw && scratchDirectoryManaged(raw) && (() => { try { return original.statSync(raw).isDirectory(); } catch { return false; } })(); const result = fn.apply(this, args); if (wasDirectory && !original.existsSync(raw)) generated(raw); return result; }; }
+  { const fn = fs.mkdirSync; fs.mkdirSync = function(...args) { const raw = toPath(args[0]), fresh = raw && scratchDirectoryManaged(raw) && !original.existsSync(raw); const result = fn.apply(this, args); if (fresh) generated(raw); return result; }; }
+  { const fn = fs.promises.mkdir; fs.promises.mkdir = async function(...args) { const raw = toPath(args[0]), fresh = raw && scratchDirectoryManaged(raw) && !original.existsSync(raw); const result = await fn.apply(this, args); if (fresh && original.existsSync(raw)) generated(raw); return result; }; }
+  { const fn = fs.mkdir; fs.mkdir = function(...args) { const raw = toPath(args[0]), fresh = raw && scratchDirectoryManaged(raw) && !original.existsSync(raw), callback = args.pop(); return fn.call(this, ...args, (error, result) => { if (!error && fresh && original.existsSync(raw)) generated(raw); callback(error, result); }); }; }
   // Only directories actually created by this run are fixture scratch. A
   // pre-existing file in the OS temp directory is a real external input.
   { const fn = fs.mkdtempSync; fs.mkdtempSync = function(...args) { const result = fn.apply(this, args); generated(result); return result; }; }
@@ -215,10 +270,12 @@ function install(root, dir) {
       const requestedParents = JSON.parse(source.TQP_TEST_TRACE_PARENT_DIRS || "[]");
       const options = String(source.NODE_OPTIONS || "");
       return {env: {...source, TQP_TEST_TRACE_PARENT_DIRS: JSON.stringify([...new Set([dir, ...parentDirs, ...requestedParents])]),
+        TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify([...new Set([...generatedKeys, ...JSON.parse(source.TQP_TEST_TRACE_GENERATED_DIRS || "[]")])]),
+        TQP_TEST_TRACE_GENERATED_FILES: JSON.stringify([...new Set([...generatedFileKeys, ...JSON.parse(source.TQP_TEST_TRACE_GENERATED_FILES || "[]")])]),
         NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
     }
     const options = String(source.NODE_OPTIONS || "");
-    return {env: {...source, [TRACE_ROOT_ENV]: root, [TRACE_DIR_ENV]: dir, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify([...generatedKeys]), NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
+    return {env: {...source, [TRACE_ROOT_ENV]: root, [TRACE_DIR_ENV]: dir, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify([...generatedKeys]), TQP_TEST_TRACE_GENERATED_FILES: JSON.stringify([...generatedFileKeys]), NODE_OPTIONS: options.includes(flag) ? options : `${options} ${flag}`.trim()}, traced: true};
   }
   function resolveTool(command, env, cwd) {
     const text = String(command);
@@ -257,16 +314,16 @@ function install(root, dir) {
     }
     if (/\b(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=/.test(value) && !refs.length) state.reasons.add("tool-unresolved-filter-reference");
     // Only these built-in filters are known to operate on the supplied streams without opening implicit files.
-    const safe = new Set(["sine", "anullsrc", "aevalsrc", "color", "nullsrc", "testsrc", "testsrc2", "smptebars", "scale", "crop", "trim", "atrim", "setpts", "asetpts", "format", "fps", "pad", "concat", "overlay", "amix", "volume", "aresample", "null", "anull", "movie", "amovie", "subtitles", "ass", "lut3d", "lut", "drawtext"]);
+    const safe = new Set(["sine", "anullsrc", "anoisesrc", "aevalsrc", "color", "nullsrc", "testsrc", "testsrc2", "smptebars", "scale", "crop", "trim", "atrim", "setpts", "asetpts", "format", "fps", "pad", "concat", "overlay", "amix", "volume", "aresample", "null", "anull", "movie", "amovie", "subtitles", "ass", "lut3d", "lut", "drawtext", "aformat", "alimiter", "areverse", "astats", "ebur128", "highpass", "lowpass", "silenceremove", "sidechaincompress", "acompressor", "adeclick", "adelay", "afade", "afftdn", "agate", "asplit", "deesser", "equalizer", "loudnorm", "bandpass", "blend", "normalize", "split", "blackdetect", "freezedetect", "silencedetect", "deflicker", "delogo", "drawbox", "geq", "hqdn3d", "hue", "unsharp"]);
     for (const part of value.split(/[,;]/)) {
-      const filter = part.replace(/^\[[^\]]+\]/, "").split(/[=:]/)[0];
+      const filter = part.replace(/^(?:\[[^\]]+\])*/, "").split(/[=:\[]/)[0];
       if (filter && !safe.has(filter)) state.reasons.add(`tool-unresolved-filter:${filter}`);
     }
     if (/\b(?:textfile|fontfile|filename|file|movie|amovie|subtitles|ass|lut3d|lut)=/.test(value) && refs.length === 0) state.reasons.add("tool-unresolved-filter-reference");
   }
   function mediaInputs(name, args, cwd) {
-    const valueFlags = new Set(["-i", "-f", "-v", "-loglevel", "-of", "-print_format", "-show_entries", "-select_streams", "-map", "-c", "-c:v", "-c:a", "-codec", "-codec:v", "-codec:a", "-pix_fmt", "-s", "-r", "-ss", "-t", "-to", "-frames:v", "-frames:a", "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter_script:v", "-filter_script:a", "-metadata", "-safe", "-protocol_whitelist", "-out_time_ms", "-loop", "-stream_loop", "-threads", "-preset", "-crf", "-b:v", "-b:a", "-ac", "-ar", "-movflags", "-profile:v", "-level", "-q:v", "-q:a", "-framerate", "-sample_fmt", "-channel_layout", "-filter_threads", "-filter_complex_threads"]);
-    const switches = new Set(["-hide_banner", "-nostdin", "-y", "-n", "-show_format", "-show_streams", "-show_packets", "-show_frames", "-show_error", "-show_chapters", "-count_frames", "-count_packets", "-vn", "-an", "-sn", "-dn", "-shortest", "-copyts", "-accurate_seek", "-bitexact"]);
+    const valueFlags = new Set(["-i", "-f", "-v", "-loglevel", "-of", "-print_format", "-show_entries", "-select_streams", "-map", "-c", "-c:v", "-c:a", "-codec", "-codec:v", "-codec:a", "-pix_fmt", "-s", "-r", "-ss", "-t", "-to", "-frames:v", "-frames:a", "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter_script:v", "-filter_script:a", "-metadata", "-safe", "-protocol_whitelist", "-out_time_ms", "-loop", "-stream_loop", "-threads", "-preset", "-crf", "-b:v", "-b:a", "-ac", "-ar", "-movflags", "-profile:v", "-level", "-q:v", "-q:a", "-framerate", "-sample_fmt", "-channel_layout", "-filter_threads", "-filter_complex_threads", "-vcodec", "-acodec", "-video_size", "-fps_mode", "-vsync", "-start_number", "-max_muxing_queue_size", "-maxrate", "-bufsize", "-g", "-keyint_min", "-sc_threshold", "-colorspace", "-color_primaries", "-color_trc", "-color_range", "-disposition", "-tag:v", "-tag:a"]);
+    const switches = new Set(["-hide_banner", "-nostdin", "-nostats", "-version", "-y", "-n", "-show_format", "-show_streams", "-show_packets", "-show_frames", "-show_error", "-show_chapters", "-count_frames", "-count_packets", "-vn", "-an", "-sn", "-dn", "-shortest", "-copyts", "-accurate_seek", "-bitexact"]);
     let format = "", inputs = 0;
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
@@ -306,10 +363,10 @@ function install(root, dir) {
         }
         continue;
       }
-      if (arg.startsWith("-")) { state.reasons.add(`tool-unrecognized-option:${name}`); continue; }
+      if (arg.startsWith("-") && arg !== "-") { state.reasons.add(`tool-unrecognized-option:${name}`); state.reasons.add(`tool-unrecognized-option:${name}:${arg}`); continue; }
       if (name === "ffprobe") { localToolInput(arg, cwd, name); inputs++; }
       // ffmpeg positional arguments are outputs; their prior existence can affect an interactive overwrite refusal.
-      if (name === "ffmpeg" && !args.includes("-y")) note("probe", path.resolve(cwd, arg));
+      if (name === "ffmpeg" && !args.includes("-y") && arg !== "-" && !/^pipe:\d+$/.test(arg)) note("probe", path.resolve(cwd, arg));
     }
     if (!inputs && name === "ffprobe") state.reasons.add(`tool-unresolved-input:${name}`);
   }
@@ -328,10 +385,21 @@ function install(root, dir) {
       if (fork) note("read", command);
       for (const arg of args) if (typeof arg === "string" && !arg.startsWith("-")) { const absolute = path.resolve(cwd, arg); try { if (original.statSync(absolute).isFile()) note("read", absolute); } catch {} }
       const prepared = childEnv(opts.env); opts.env = prepared.env;
-      return {opts, node: prepared.traced};
+      const runner = prepared.traced && args.includes("--test") && args.some(arg => typeof arg === "string" && /(?:^|[\\/])[^\\/]+\.(?:mjs|cjs|js)$/.test(arg) && !arg.startsWith("-"));
+      const inert = prepared.traced && args.length === 2 && args[0] === "-e" && args[1] === "setInterval(()=>{},1000)";
+      return {opts, node: prepared.traced, runner, inert};
     }
     const name = path.basename(String(command)).toLowerCase().replace(/\.(?:exe|cmd|bat|com)$/, "");
-    if (name === "git") state.commands.add(JSON.stringify({command: "git", args: isTraceableGitQuery(args) ? args : ["<unsupported>"], cwd: classify(cwd).kind === "root" ? classify(cwd).rel || "." : "<outside>"}));
+    // Only a source-root safe.directory override is inert for a read-only
+    // query. Git's -C changes the repository being read, so bind that root.
+    let globalArgs = args;
+    const gitOverrides = [];
+    if (name === "git") while (globalArgs[0] === "-c" && typeof globalArgs[1] === "string") { gitOverrides.push(globalArgs[1]); globalArgs = globalArgs.slice(2); }
+    const hasGitCwd = name === "git" && globalArgs[0] === "-C" && typeof globalArgs[1] === "string";
+    const gitCwd = hasGitCwd ? path.resolve(cwd, globalArgs[1]) : cwd;
+    const gitArgs = hasGitCwd ? globalArgs.slice(2) : globalArgs;
+    const safeGitGlobals = name !== "git" || gitOverrides.every(value => value.startsWith("safe.directory=") && rootKeys.includes(key(path.resolve(value.slice("safe.directory=".length)))));
+    if (name === "git") state.commands.add(JSON.stringify({command: "git", args: isTraceableGitQuery(gitArgs) ? gitArgs : ["<unsupported>", /^(?:add|cat-file|clone|commit|config|diff|fetch|for-each-ref|hash-object|init|log|ls-files|ls-tree|merge|merge-base|restore|rev-list|rev-parse|show|show-ref|status|tag|update-index|update-ref|worktree)$/.test(gitArgs[0]) ? gitArgs[0] : "<other>", ...gitArgs.filter(arg => typeof arg === "string" && /^--[a-z-]+$/.test(arg)).slice(0, 8)], cwd: classify(gitCwd).kind === "root" ? classify(gitCwd).rel || "." : "<outside>"}));
     const tool = resolveTool(command, opts.env, cwd);
     if (!tool) {
       if (path.isAbsolute(String(command)) || /[\\/]/.test(String(command))) {
@@ -346,22 +414,29 @@ function install(root, dir) {
     if (where.kind === "root") { if (!where.rel.startsWith("node_modules/")) note("read", tool.resolved); }
     else { const stat = original.statSync(tool.resolved); state.tools.set(`${tool.via}:${name}:${tool.resolved}`, {name: tool.via === "path" ? String(command) : name, via: tool.via, resolved: tool.resolved, size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs)}); }
     const versionOnly = ["git", "ffmpeg", "ffprobe", "python", "python3", "py"].includes(name) && args.length === 1 && ["--version", "-version"].includes(args[0]);
-    const cwdClass = classify(cwd);
+    const cwdClass = classify(gitCwd);
     // A copied child environment is common in tests. It is equivalent for Git
     // only when every Git-visible value is unchanged; trace/runner bookkeeping
     // is the sole exception and cannot change a read-only Git query.
     const sameGitEnvironment = equivalentToolEnvironment(opts.env);
-    const gitQuery = name === "git" && cwdClass.kind === "root" && isTraceableGitQuery(args) && !opts.input && sameGitEnvironment
-      ? {cwd: cwdClass.rel || ".", args} : null;
+    const gitDestination = name === "git" && ["init", "clone"].includes(gitArgs[0]) ? [...gitArgs.slice(1)].reverse().find(arg => typeof arg === "string" && !arg.startsWith("-")) : null;
+    const generatedGitWrite = safeGitGlobals && gitDestination && classify(path.resolve(gitCwd, gitDestination)).kind === "ignore" && sameGitEnvironment && !opts.input;
+    const gitQuery = name === "git" && safeGitGlobals && cwdClass.kind === "root" && isTraceableGitQuery(gitArgs) && !opts.input && sameGitEnvironment
+      ? {cwd: cwdClass.rel || ".", args: gitArgs} : null;
+    const pythonProbeInput = {tool: path.isAbsolute(String(command)) ? String(command) : name, cwd: ".", args};
+    const pythonProbe = ["python", "python3", "py"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env &&
+      isTraceablePythonProbe(pythonProbeInput) && args.at(-1) === PYTHON_OPENCV_PROBE ? pythonProbeInput : null;
     const media = ["ffmpeg", "ffprobe"].includes(name) && cwdClass.kind === "root" && !opts.input && sameGitEnvironment;
     const python = ["python", "python3", "py"].includes(name) && cwdClass.kind === "root" && !opts.input && !opts.env &&
       args.length > 0 && typeof args[0] === "string" && !args[0].startsWith("-") && /\.py$/i.test(args[0]);
     const chrome = name === "chrome-headless-shell" && cwdClass.kind === "root" && !opts.input && !opts.env;
     // P-stage code identity consumes path sets, not @git/@tool observations.
     // Keep its historical conservative guard until that consumer binds query digests.
-    if (cwdClass.kind === "root" && !versionOnly && (pathsOnly || (!gitQuery && !media && !python && !chrome))) state.reasons.add(`tool-cwd-in-root:${name}`);
+    if (cwdClass.kind === "root" && !versionOnly && (pathsOnly || (!gitQuery && !generatedGitWrite && !pythonProbe && !media && !python && !chrome))) state.reasons.add(`tool-cwd-in-root:${name}`);
     if (cwdClass.kind === "outside" && !versionOnly) state.reasons.add(`tool-cwd-outside:${name}`);
     if (gitQuery) observe(`@git/${encodeTraceInput(gitQuery)}`);
+    if (pythonProbe) observe(`@python-probe/${encodeTraceInput(pythonProbe)}`);
+    if (generatedGitWrite) observe(`@git/${encodeTraceInput({cwd: ".", args: ["config", "--list", "--show-origin", "--null"]})}`);
     if (media) mediaInputs(name, args, cwd);
     if (python) {
       const script = path.resolve(cwd, args[0]), found = classify(script);
@@ -369,9 +444,11 @@ function install(root, dir) {
         note("read", script);
         note("tree", path.dirname(script));
       } else state.reasons.add(`tool-unresolved-input:${name}`);
-      // Python can open paths that do not appear in argv. A script/package tree
-      // alone does not prove those runtime reads; retain the guard until audited.
-      state.reasons.add("tool-python-untraced-reads");
+      // This audited tombstone imports only sys, writes stderr, and exits.
+      // A byte change drops the exemption; arbitrary Python remains untraced.
+      const retiredTranscriber = found.rel === "build/tools/transcribe_fast.py" &&
+        crypto.createHash("sha256").update(fs.readFileSync(script)).digest("hex") === "9b1aafe1e8c343ce4b4ceccec191b16c0f7bd002e97adf668422984ec82e5acf";
+      if (!retiredTranscriber) { state.reasons.add("tool-python-untraced-reads"); state.reasons.add(`tool-python-untraced-reads:${found.rel || "<outside>"}`); }
     }
     if (chrome) {
       for (const arg of args) {
@@ -383,10 +460,20 @@ function install(root, dir) {
     }
     if (where.kind === "root") observe(where.rel);
     else observe(tool.via === "path" ? `@tool/${String(command)}` : `@toolpath/${tool.resolved.replaceAll("\\", "/").replace(/^\/+/, "")}`);
-    for (const arg of (media || chrome ? [] : args)) {
+    // A recognized read-only Git query is already bound to its exact output.
+    // Its pathspec (for example `git diff -- build`) is not a filesystem-tree
+    // read: expanding it here makes unrelated ignored runtime files an input.
+    for (const arg of (media || chrome || gitQuery ? [] : name === "git" ? gitArgs : args)) {
       if (typeof arg !== "string" || !arg || arg.startsWith("-")) continue;
       const absolute = path.resolve(cwd, arg), found = classify(absolute);
-      if (found.kind === "root" && found.rel === "") state.reasons.add(`tool-root-arg:${name}`);
+      if (found.kind === "root" && found.rel === "" && name === "git" && gitArgs[0] === "clone") {
+        // A local clone reads the repository's reachable object graph. Object
+        // names are content hashes, so the read-only inventory binds history.
+        if (!(gitArgs.includes("--single-branch") && gitArgs.includes("--no-tags")))
+          observe(`@git/${encodeTraceInput({cwd: ".", args: ["show-ref"]})}`);
+        observe(`@git/${encodeTraceInput({cwd: ".", args: ["rev-parse", "HEAD"]})}`);
+      }
+      else if (found.kind === "root" && found.rel === "") state.reasons.add(`tool-root-arg:${name}`);
       else if (found.kind === "root" && original.existsSync(absolute)) note("tree", absolute);
       else if (found.kind === "outside" && original.existsSync(absolute)) state.reasons.add(`tool-outside-arg:${name}`);
     }
@@ -394,19 +481,47 @@ function install(root, dir) {
     return {opts, node: false};
   }
   const split = (args, options) => Array.isArray(args) ? [args, options] : [[], args];
-  const track = (child, node) => { if (node && Number.isInteger(child?.pid)) state.nodeChildren.add(child.pid); return child; };
+  const track = (child, node, runner = false, inert = false) => {
+    if (!node || !Number.isInteger(child?.pid)) return child;
+    const pid = child.pid;
+    state.nodeChildren.add(pid);
+    if (runner) state.nodeTestRunners.add(pid);
+    if (inert) state.inertNodeChildren.add(pid);
+    // If a child is killed before Node loads --import, it cannot have read any
+    // test code or files. A completed edge plus no trace body proves that case;
+    // the collector still rejects an uncompleted child with no body.
+    if (typeof child.once === "function") child.once("close", () => state.completedNodeChildren.add(pid));
+    else if (child.status !== undefined || child.signal !== undefined || child.error) state.completedNodeChildren.add(pid);
+    return child;
+  };
+  { const kill = process.kill; process.kill = function tracedKill(pid, signal) {
+    const result = kill.call(this, pid, signal);
+    if (result && Number.isInteger(pid) && pid > 0 && signal !== 0) state.signaledNodeChildren.add(pid);
+    return result;
+  }; }
   for (const name of ["spawn", "spawnSync", "execFile", "execFileSync"]) {
     const fn = childProcess[name];
     childProcess[name] = copyProps(function tracedSpawn(command, maybeArgs, maybeOptions, ...rest) {
       const [args, options] = split(maybeArgs, maybeOptions);
       const callback = typeof options === "function" ? options : null;
-      const {opts, node} = prepare(command, args, callback ? undefined : options);
-      return track(fn.call(this, command, args, opts, ...(callback ? [callback] : rest)), node);
+      const {opts, node, runner, inert} = prepare(command, args, callback ? undefined : options);
+      return track(fn.call(this, command, args, opts, ...(callback ? [callback] : rest)), node, runner, inert);
     }, fn);
   }
   { const fn = childProcess.fork; childProcess.fork = copyProps(function tracedFork(modulePath, maybeArgs, maybeOptions) { const [args, options] = split(maybeArgs, maybeOptions); const {opts, node} = prepare(modulePath, args, options, {fork: true}); return track(fn.call(this, modulePath, args, opts), node); }, fn); }
   for (const name of ["exec", "execSync"]) wrap(childProcess, name, () => state.reasons.add("shell-exec"));
-  { const Worker = workerThreads.Worker; workerThreads.Worker = class TracedWorker extends Worker { constructor(...args) { super(...args); if (pathsOnly) state.reasons.add("worker-thread"); else if (Number.isInteger(this.threadId) && this.threadId > 0) state.workerThreads.add(this.threadId); else state.reasons.add("worker-thread-unidentified"); } }; }
+  { const Worker = workerThreads.Worker; workerThreads.Worker = class TracedWorker extends Worker { constructor(...args) {
+    const options = args[1] && typeof args[1] === "object" ? {...args[1]} : {};
+    const inherited = Array.isArray(options.execArgv) ? options.execArgv : process.execArgv.filter(arg => arg !== "--test" && arg !== "--test-only");
+    // Node Workers do not execute --import from execArgv, although they echo
+    // it in process.execArgv. This no-TLA ESM preload can be required
+    // synchronously by the supported Node runtime before worker user code.
+    const workerFlag = `--require=${fileURLToPath(import.meta.url)}`;
+    options.execArgv = inherited.includes(workerFlag) ? inherited : [...inherited, workerFlag];
+    args[1] = options;
+    super(...args);
+    if (pathsOnly) state.reasons.add("worker-thread"); else if (Number.isInteger(this.threadId) && this.threadId > 0) { const id = this.threadId; state.workerThreads.add(id); this.once("exit", () => state.completedWorkerThreads.add(id)); } else state.reasons.add("worker-thread-unidentified");
+  } }; }
   nodeModule.syncBuiltinESMExports();
   process.on("exit", () => {
     flushed = true; flush();

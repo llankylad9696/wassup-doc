@@ -7,6 +7,7 @@ import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash
 import {beginStage,readStageJournal} from "../../build/tools/lib/stage_journal.mjs";
 import {qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {FLOW_IDS,MEDIA_FLOW_CONFIG} from "../../build/tools/lib/media_flow_identity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 
@@ -192,9 +193,7 @@ test("pool-first batch identity binds common hashes, content, aliases, and compl
 
 test("S12 journal and supervisor recovery carry pool identities only for pool-first", () => {
   const episode = `EP${String((process.pid % 800) + 100).padStart(3, "0")}`;
-  const scratchParent = path.join(process.cwd(), "engine", "tests", ".tmp");
-  fs.mkdirSync(scratchParent, {recursive: true});
-  const fixtureRoot = fs.mkdtempSync(path.join(scratchParent, "pool-batch-identity-"));
+  const fixtureRoot = makeTestTempDir("pool-batch-identity-");
   try {
     bindEpisode(fixtureRoot, episode);
     const review = path.join(fixtureRoot, "assets", "history", "_review");
@@ -239,7 +238,6 @@ test("S12 journal and supervisor recovery carry pool identities only for pool-fi
     assert.deepEqual(poolRecovery.poolFlowIdentity, candidateBatchPoolBinding({...poolFixture(), episode}), "pool recovery checkpoint stores its full identity binding");
     assert.notEqual(poolRecovery.fingerprint, legacyRecovery.fingerprint, "recovery fingerprint follows the pool-bound batch identity");
   } finally {
-    fs.rmSync(fixtureRoot, {recursive: true, force: true});
-    if (!fs.readdirSync(scratchParent).length) fs.rmdirSync(scratchParent);
+    removeTempDirSafe(fixtureRoot);
   }
 });

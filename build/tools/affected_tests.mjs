@@ -10,8 +10,8 @@ import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag} from "./lib/test_input_trace.mjs";
-import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
-import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
+import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
+import {computeCurrentEngineTreeHash, computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
 import {releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 // The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
@@ -477,10 +477,10 @@ export function terminateTestTree(child) {
   }
   child.kill("SIGTERM");
 }
-export function collectTestTrace(root, test, {traceDir, pid}) {
+export function collectTestTrace(root, test, {traceDir, pid, allowNodeTestLauncher = false}) {
   const observed = new Map();
   let traceBodies = 0;
-  const reasons = new Set(), generatedDirs = new Set(), foreign = [], sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set(), expectedWorkers = new Set(), observedWorkers = new Set();
+  const reasons = new Set(), generatedDirs = new Set(), foreign = [], commands = new Set(), sets = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set()}, tools = new Map(), pids = new Set(), ppids = new Set(), children = new Set(), completedChildren = new Set(), nodeTestRunners = new Set(), inertNodeChildren = new Set(), signaledChildren = new Set(), expectedWorkers = new Set(), completedWorkers = new Set(), observedWorkers = new Set();
   const rootKey = value => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
   const visited = new Set();
   function visit(directory) {
@@ -502,13 +502,19 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
       traceBodies++;
       pids.add(body.pid); ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
+      for (const child of body.completedNodeChildren || []) completedChildren.add(child);
+      for (const child of body.nodeTestRunners || []) nodeTestRunners.add(child);
+      for (const child of body.inertNodeChildren || []) inertNodeChildren.add(child);
+      for (const child of body.signaledNodeChildren || []) signaledChildren.add(child);
       for (const threadId of body.workerThreads || []) expectedWorkers.add(`${body.pid}:${threadId}`);
+      for (const threadId of body.completedWorkerThreads || []) completedWorkers.add(`${body.pid}:${threadId}`);
       if (Number.isInteger(body.threadId) && body.threadId > 0) observedWorkers.add(`${body.pid}:${body.threadId}`);
       for (const childDirectory of body.nestedTraceDirs || []) nested.push(childDirectory);
       for (const item of body.generatedDirs || []) generatedDirs.add(item);
       for (const field of Object.keys(sets)) for (const item of body[field] || []) sets[field].add(item);
       for (const tool of body.tools || []) tools.set(`${tool.via}:${tool.name}:${tool.resolved}`, tool);
       for (const reason of body.reasons || []) reasons.add(reason);
+      for (const command of body.commands || []) commands.add(command);
       for (const [input, digest] of Object.entries(body.observed || {})) {
         if (observed.has(input) && observed.get(input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); }
         observed.set(input, digest);
@@ -532,24 +538,53 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
   for (const body of foreign) {
     const source = rootKey(body.root);
     const generated = [...generatedDirs].some(dir => source === rootKey(dir) || source.startsWith(`${rootKey(dir)}${path.sep}`));
-    const external = Object.keys(body.observed || {}).some(input => /^@(?:external|tool|toolpath)\//.test(input));
-    if (!generated || external || Number(body.outsideCount || 0) > 0 || (body.reasons || []).length > 0) reasons.add("trace-foreign");
+    if (!generated || Number(body.outsideCount || 0) > 0 || (body.reasons || []).length > 0) reasons.add("trace-foreign");
     else {
-      // A generated fixture repo contributes no durable inputs, but its traced process still closes a parent child edge.
+      // A generated fixture repo contributes no durable *local* inputs. Its
+      // external observations can include source files in the real engine,
+      // and those must remain in the parent closure at their observed bytes.
+      for (const [input, digest] of Object.entries(body.observed || {})) {
+        if (!/^@(?:external|external-list|external-tree|tool|toolpath)\//.test(input)) continue;
+        if (/^@external(?:-list|-tree)?\//.test(input)) {
+          let absolute;
+          try { absolute = JSON.parse(Buffer.from(input.slice(input.indexOf("/") + 1), "base64url").toString("utf8")); if (typeof absolute !== "string" || !path.isAbsolute(absolute)) throw Error("invalid external path"); }
+          catch { reasons.add("trace-foreign"); continue; }
+          if ([...generatedDirs].some(dir => rootKey(absolute) === rootKey(dir) || rootKey(absolute).startsWith(`${rootKey(dir)}${path.sep}`))) continue;
+        }
+        if (observed.has(input) && observed.get(input) !== digest) reasons.add("input-changed-during-test");
+        observed.set(input, digest);
+      }
       pids.add(body.pid);
+      ppids.add(body.ppid);
       for (const child of body.nodeChildren || []) children.add(child);
+      for (const child of body.completedNodeChildren || []) completedChildren.add(child);
+      for (const child of body.signaledNodeChildren || []) signaledChildren.add(child);
     }
   }
-  if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
-  const missingChildren = [...children].filter(child => !pids.has(child)).sort((a, b) => a - b);
+  const nodeTestLauncher = allowNodeTestLauncher && path.posix.basename(normalize(test)).endsWith(".test.mjs") && ppids.has(pid);
+  // `node --test file` may use an internal launcher with no preload body. The
+  // harness owns its command and waits for exit; the traced test child proves
+  // that the named file actually ran. Any missing test child still fails below.
+  if (!Number.isInteger(pid) || (!pids.has(pid) && !nodeTestLauncher)) reasons.add("trace-missing-test-process");
+  // A missing body is incomplete even if the child exited or was signaled:
+  // exit alone cannot prove it never read an input. The W591 journal recovers
+  // children that started the preload and died before its final flush.
+  // With an explicit `node --test file`, Node may use an uninstrumented
+  // launcher process. The entry file is already a recorded input. Accept that
+  // launcher only if it completed and its test child has a full trace body.
+  const transparentRunner = child => nodeTestRunners.has(child) && completedChildren.has(child) && ppids.has(child);
+  // The only body-less generated child admitted here runs this literal
+  // no-file interval expression and was explicitly terminated by its owner.
+  const terminatedInertChild = child => inertNodeChildren.has(child) && signaledChildren.has(child);
+  const missingChildren = [...children].filter(child => !pids.has(child) && !transparentRunner(child) && !terminatedInertChild(child)).sort((a, b) => a - b);
   if (missingChildren.length) reasons.add("trace-missing-child");
   for (const worker of expectedWorkers) if (!observedWorkers.has(worker)) reasons.add("trace-missing-worker");
   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
   for (const [input, digest] of observed) {
     try { if (tracedInputDigest(root, input) !== digest) { reasons.add("input-changed-during-test"); reasons.add(`input-changed-during-test:${input}`); } }
-    catch { reasons.add("input-unreadable"); }
+    catch { reasons.add("input-unreadable"); reasons.add(`input-unreadable:${input}`); }
   }
-  if (reasons.size) return {complete: false, reasons: [...reasons].sort(), generatedDirs: [...generatedDirs], traceBodies, missingChildren};
+  if (reasons.size) return {complete: false, reasons: [...reasons].sort(), generatedDirs: [...generatedDirs], traceBodies, missingChildren, commands: [...commands].sort()};
   let mapped;
   try { mapped = mappedInputPaths(root, test); } catch { return {complete: false, reasons: ["mapped-paths-unavailable"], generatedDirs: [...generatedDirs], traceBodies}; }
   const inputPaths = new Set([normalize(test), ...TRACE_HARNESS_INPUTS, ...mapped, ...sets.reads, ...observed.keys()]);
@@ -567,7 +602,11 @@ export function summarizeTestCacheScopes(rows) {
   const count = {}, reused = {};
   for (const row of rows) { if (row?.cacheScope) count[row.cacheScope] = (count[row.cacheScope] || 0) + 1; if (row?.reused) reused[row.reused] = (reused[row.reused] || 0) + 1; }
   const scoped = Object.values(count).reduce((sum, value) => sum + value, 0), portable = (count.traced || 0) + (count["input-closure"] || 0);
-  return `traced=${count.traced || 0} input-closure=${count["input-closure"] || 0} candidate=${count.candidate || 0} reused=${Object.entries(reused).map(([kind, value]) => `${kind}:${value}`).join(",") || 0} portableShare=${scoped ? Math.round(100 * portable / scoped) : 0}%`;
+  return `traced=${count.traced || 0} input-closure=${count["input-closure"] || 0} declared=${count.declared || 0} candidate=${count.candidate || 0} reused=${Object.entries(reused).map(([kind, value]) => `${kind}:${value}`).join(",") || 0} portableShare=${scoped ? Math.round(100 * portable / scoped) : 0}%`;
+}
+export function assertNoUndeclaredCandidateScopes(rows) {
+  const candidates = rows.filter(row => row?.status === "passed" && row?.cacheScope === "candidate").map(row => normalize(row.test));
+  if (candidates.length) throw new Error(`PRESHIP_CANDIDATE_SCOPE ${candidates.join(" ")}`);
 }
 
 // A suite is the exact ordered inventory of current test input identities, not
@@ -601,6 +640,8 @@ export function recordCanonicalSuiteReuse(root, unitId, tests, results, {candida
 const testCacheMemo = new Map(), testCachePathMemo = new Map();
 function canonicalTestCachePath(root) {
   const absoluteRoot = path.resolve(root);
+  const localRoot = process.env.TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT;
+  if (localRoot && path.isAbsolute(localRoot) && path.resolve(localRoot) === absoluteRoot) return path.join(absoluteRoot, ".tmp", CACHE_FILE);
   // releaseMarkerPath resolves the shared Git common directory, with build/runtime as its non-Git fallback.
   if (!testCachePathMemo.has(absoluteRoot)) testCachePathMemo.set(absoluteRoot, path.join(path.dirname(releaseMarkerPath(absoluteRoot)), CACHE_FILE));
   return testCachePathMemo.get(absoluteRoot);
@@ -805,9 +846,11 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
     // bytes simply because publication happens later.
     // The PASS still needs a fresh candidate-scope receipt (falls through below): returning null left preship 52 with
     // no evidence for a passing test and failed the whole ship after 50 min.
-    if (trace.inputHashes && identity.fileHashes.some(input => trace.inputHashes[input.path] !== input.sha256)) {
-      console.log(`CACHE_TRACE_INCOMPLETE test=${normalize(test)} reasons=input-changed-before-publication`);
-      trace = {complete: false, reasons: ["input-changed-before-publication"]};
+    const publicationDrift = trace.inputHashes && identity.fileHashes.filter(input => trace.inputHashes[input.path] !== input.sha256);
+    if (publicationDrift?.length) {
+      const reasons = ["input-changed-before-publication", ...publicationDrift.slice(0, 4).map(input => `input-changed-before-publication:${input.path}`)];
+      console.log(`CACHE_TRACE_INCOMPLETE test=${normalize(test)} reasons=${reasons.join(",")}`);
+      trace = {complete: false, reasons};
     } else return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
       environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
       traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
@@ -815,10 +858,12 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
   }
   const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash, forceCandidate: Boolean(trace && trace.complete !== true)});
   if (identity.cacheScope === "none") return null;
+  const declaration = trace?.complete === false ? declaredUntraceableTest(test) : null;
   return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256,
     inputClosureSha256: identity.inputClosureSha256, environmentSha256: identity.environmentSha256, command: identity.command,
     environmentKeys: Object.keys(canonicalTestEnvironment()).sort(), traceFallback: trace ? trace.reasons || [] : ["untraced"], runtime: identity.runtime, fileHashes: identity.fileHashes, status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
-    sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: identity.cacheScope, ...(identity.reuseDisabled ? {reuseDisabled: true} : {}), trustedBaseline: false};
+    sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: declaration ? "declared" : identity.cacheScope,
+    ...(declaration ? {declaration} : {}), ...(identity.reuseDisabled ? {reuseDisabled: true} : {}), trustedBaseline: false};
 }
 export function recordCanonicalTestResults(root, results = []) {
   for (const row of results) if (row.trace && row.trace.complete !== true) console.log(`CACHE_TRACE_INCOMPLETE test=${normalize(row.test)} reasons=${(row.trace.reasons || []).join(",")}`);
@@ -1119,7 +1164,8 @@ async function poolMain(args) {
       clearTimeout(timer);
       const passed = code === 0 && !childError, output = Buffer.concat(chunks), endedAt = new Date();
       try {
-        const trace = collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid});
+        const trace = collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid,
+          allowNodeTestLauncher: normalize(test).endsWith(".test.mjs")});
         const cleanupError = finishTestLaunch(root, launch, trace);
         rows[index] = {test, status: passed ? "passed" : "failed", exitCode: code,
           error: cleanupError || childError?.message || (code === null ? "timed out or killed" : null),
@@ -1148,10 +1194,14 @@ async function poolMain(args) {
   console.log(JSON.stringify(rows));
 }
 
+function currentTestCandidateTreeHash(root, status = repositoryStatus) {
+  if (process.env.TEST_PLAN_CANDIDATE_TREE_HASH) return process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+  return status(root) === "" ? computeEngineTreeHash(root, "HEAD").hash : computeCurrentEngineTreeHash(root).hash;
+}
 export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true, earlyTests = null} = {}) {
-  if (cache && run === spawnSync && tests.length && status(root) === "") {
+  if (cache && run === spawnSync && tests.length) {
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
-    try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+    try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
     if (candidateTreeHash) {
       const verifyStarted = performance.now();
       const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
@@ -1198,7 +1248,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
   if (run === spawnSync && poolSize > 1 && tests.length > 1) {
     const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize, earlyTests});
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
-    try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+    try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
     if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash);
     const failed = rows.find(row => row.status !== "passed");
     if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`);
@@ -1217,7 +1267,8 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
         timeout: timeoutMs ?? testTimeoutMs(test),
       });
     } finally {
-      try { trace = run === spawnSync ? collectTestTrace(root, test, {traceDir: launch.traceDir, pid: result?.pid}) : null; }
+      try { trace = run === spawnSync ? collectTestTrace(root, test, {traceDir: launch.traceDir, pid: result?.pid,
+        allowNodeTestLauncher: normalize(test).endsWith(".test.mjs")}) : null; }
       finally { var cleanupError = finishTestLaunch(root, launch, trace); }
     }
     const after = status(root);
@@ -1241,7 +1292,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     };
     if (!passed && !continueOnFailure) {
       let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
-      try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+      try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
       if (recordLedger && candidateTreeHash) recordTestReuse(root, [test], [row], candidateTreeHash);
       throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
     }
@@ -1249,7 +1300,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     if (earlyTests?.has(normalize(test))) console.log(`EARLY_${passed ? "PASS" : "FAIL"} ${test}`);
   }
   let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
-  try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+  try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
   if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, results, candidateTreeHash);
   return results;
 }
@@ -1274,7 +1325,7 @@ function main() {
   // TQP_QUIET is an identity key: plan with the value the real run sets below, or every lookup misses.
   if (args.includes("--cache-plan")) process.env.TQP_QUIET = "1";
   if (args.includes("--cache-plan")) {
-    const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;
+    const candidateTreeHash = currentTestCandidateTreeHash(root);
     const cacheTests = args.includes("--all") ? planHardeningSuite(root, "all").map(name => name.includes("/") ? normalize(name) : `build/tools/${name}`) : tests;
     console.log(JSON.stringify({status: "reuse-planned", suite: args.includes("--all") ? "all-hardening" : "selected", ...planCanonicalTestReuse(root, cacheTests, {candidateTreeHash})}, null, 2));
     return;
@@ -1295,12 +1346,14 @@ function main() {
     if (earlyFailures.length) console.log(`PRESHIP_EARLY_FAILURES ${earlyFailures.map(row => row.test).join(" ")}`);
   } else results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
   if (args.includes("--preship")) {
-    const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;
+    assertNoUndeclaredCandidateScopes(results);
+    const candidateTreeHash = currentTestCandidateTreeHash(root);
     console.log(`PRESHIP_SUITE_INPUTS affected-tests ${JSON.stringify(recordCanonicalSuiteReuse(root, "affected-tests", plan.tests, results, {candidateTreeHash}))}`);
   }
   if (process.env.TQP_QUIET === "1") {
     for (const row of results) {
       if (process.env.TQP_TEST_TRACE_REPORT === "1") process.stdout.write(`TRACE_RESULT ${row.test} classification=${row.trace?.complete === true ? "TRACEABLE" : row.trace?.complete === false ? "UNTRACEABLE" : "REUSED"} bodies=${row.trace?.traceBodies ?? "n/a"} inputs=${row.trace?.inputPaths?.length ?? "n/a"} durationMs=${row.durationMs ?? "n/a"}${row.trace?.reasons?.length ? ` reasons=${row.trace.reasons.join(",")}` : ""}\n`);
+      if (process.env.TQP_TEST_TRACE_REPORT === "1" && row.trace?.complete === false && row.trace.commands?.length) process.stdout.write(`TRACE_COMMANDS ${row.test} ${row.trace.commands.join(" | ")}\n`);
       if (row.status !== "passed" && row.output) process.stderr.write(`${row.output}\n`);
       process.stdout.write(`${row.status === "passed" ? "PASS" : "FAIL"} ${row.test} outputBytes=${row.outputBytes ?? Buffer.byteLength(row.output || "")}${row.status === "passed" ? "" : ` exit=${row.exitCode ?? "null"}${row.error ? ` error=${row.error}` : ""}`}\n`);
     }

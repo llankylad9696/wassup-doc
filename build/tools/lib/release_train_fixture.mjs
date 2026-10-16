@@ -154,7 +154,18 @@ function seedSyntheticQualificationGenesis(root, release, peeledCommit) {
 function recordRun(executable, args, options) {
   assert.ok(String(options?.cwd || "").startsWith(tempRoot), `release validation escaped its temporary fixture root: ${options?.cwd}`);
   assert.equal(releaseMarkerStatus(options.cwd).active, true, "engine:release keeps its PID marker active while tests run");
-  const result = spawnSync(executable, args, options);
+  // The release fixture installs hundreds of gate-name placeholders so the
+  // real selector can enumerate them. Their entire executable body is a
+  // literal no-op; starting a Node process for every one dominated this test.
+  // Keep all selection, ordering, receipt and failure assertions in the real
+  // release path, and execute any non-placeholder test normally.
+  const testArg = args.find(value => typeof value === "string" && /(?:^|[\\/])test_[^\\/]+\.mjs$/.test(value));
+  let placeholder = false;
+  if (testArg && path.resolve(options.cwd, testArg).startsWith(path.resolve(options.cwd) + path.sep)) {
+    try { placeholder = ["// canonical suite fixture test stub\n", "// fixture test stub\n", "process.exit(0);\n"].includes(fs.readFileSync(path.resolve(options.cwd, testArg), "utf8")); }
+    catch {}
+  }
+  const result = placeholder ? {status: 0, signal: null, stdout: "", stderr: ""} : spawnSync(executable, args, options);
   testsRun.push({executable, args, cwd: options?.cwd || null, exitCode: result.status, error: result.error?.message || null});
   if (result.status === 0 && path.basename(String(args[0] || "")) === "verify_project_hardening.mjs") {
     const root = options.cwd, mode = args.includes("--critical") ? "critical" : args.includes("--stress") ? "stress" : "all";
@@ -320,6 +331,22 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
     const testPath = relative.includes("/") ? relative : "build/tools/" + relative;
     if (!fs.existsSync(path.join(root, testPath))) write(root, testPath, "// canonical suite fixture test stub\n");
   }
+  // Some protected-file placeholders have no assertions of their own. Omit
+  // only those outside the required critical/stress inventories; the latter
+  // must also appear in the all-suite plan for protected evidence validation.
+  const affectedMapPath = path.join(root, "build/config/affected_tests.json");
+  const affectedMap = JSON.parse(fs.readFileSync(affectedMapPath, "utf8"));
+  const requiredSuiteTests = new Set([...CRITICAL_TESTS, ...STRESS_TESTS]
+    .map(relative => relative.includes("/") ? relative : `build/tools/${relative}`));
+  affectedMap.excludedTests = [...new Set([...GATE_FILES_HARDCODED, ...CRITICAL_TESTS, ...STRESS_TESTS]
+    .map(relative => relative.includes("/") ? relative : `build/tools/${relative}`))]
+    .filter(relative => /^build\/tools\/test_[^/]+\.mjs$/.test(relative) && relative !== testPath && !requiredSuiteTests.has(relative))
+    .filter(relative => {
+      try { return ["// canonical suite fixture test stub\n", "// fixture test stub\n"].includes(fs.readFileSync(path.join(root, relative), "utf8")); }
+      catch { return false; }
+    })
+    .map(test => ({test, reason: "This fixture file is a literal assertion-free suite placeholder."}));
+  fs.writeFileSync(affectedMapPath, `${JSON.stringify(affectedMap, null, 2)}\n`);
   const hashes = hashGateFiles(root);
   write(root, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", delegatedApprovals: [], files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));
   git(root, "add", "-f", "build/stage_journal.json");

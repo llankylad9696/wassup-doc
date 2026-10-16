@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import {ProviderAdapterError, searchDpla, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 await assert.rejects(
   () => searchNoaaPhoto("ocean", {limit: 1, requestHtml: async () => "<html><title>Maintenance</title></html>"}),
@@ -9,8 +8,7 @@ await assert.rejects(
   "NOAA must fail closed on any page that is not the Photo Library search (W618 HTML adapter; no network in this test)",
 );
 
-const stateDir = path.join(process.cwd(), ".tmp-w458-loc-state");
-fs.rmSync(stateDir, {recursive: true, force: true});
+const stateDir = makeTestTempDir("w458-loc-state-");
 try {
   const loc = await searchLoc("Hoover Dam", {
     limit: 1,
@@ -24,7 +22,7 @@ try {
   });
   assert.equal(loc.candidates.length, 1);
 } finally {
-  fs.rmSync(stateDir, {recursive: true, force: true});
+  removeTempDirSafe(stateDir);
 }
 
 const usgs = await searchUsgs("Hoover Dam", {

@@ -32,7 +32,10 @@ function commit(root,message,tempRoot){git(root,["add","-A"],{tempRoot});git(roo
 function cloneAtCapturedSource({canonicalRepo,destination,processTemp}){
   const safe=`safe.directory=${canonicalRepo}`;
   const before=git(repoRoot,["-c",safe,"-C",canonicalRepo,"rev-parse","--verify","HEAD^{commit}"],{tempRoot:processTemp});
-  git(repoRoot,["-c",safe,"clone","--shared","--no-checkout","--",canonicalRepo,destination],{tempRoot:processTemp});
+  // The fixture installs its own branch and tag after cloning. Restrict the
+  // source snapshot to its captured HEAD so unrelated source refs cannot
+  // change the fixture's input identity while parallel tests run.
+  git(repoRoot,["-c",safe,"clone","--shared","--no-checkout","--single-branch","--no-tags","--",canonicalRepo,destination],{tempRoot:processTemp});
   git(destination,["config","core.autocrlf","false"],{tempRoot:processTemp});
   git(destination,["config","core.longpaths","true"],{tempRoot:processTemp});
   const after=git(repoRoot,["-c",safe,"-C",canonicalRepo,"rev-parse","--verify","HEAD^{commit}"],{tempRoot:processTemp});

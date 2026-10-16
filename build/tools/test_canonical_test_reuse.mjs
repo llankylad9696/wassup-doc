@@ -4,9 +4,9 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, createCanonicalProofContext, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, staleCanonicalTests, tracedTestEnvironment} from "./affected_tests.mjs";
+import {assertNoUndeclaredCandidateScopes, canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, createCanonicalProofContext, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, staleCanonicalTests, tracedTestEnvironment} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
-import {encodeTraceInput, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
+import {encodeTraceInput, gitTraceDigest, isTraceableGitQuery, isTraceablePythonProbe, PYTHON_OPENCV_PROBE, pythonProbeDigest, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("canonical-reuse-");
@@ -25,6 +25,7 @@ const restoreCandidate = () => { if (previousCandidate === undefined) delete pro
 
 try {
   write(".gitattributes", "* -text\n");
+  write("build/config/engine_tree_policy.json", fs.readFileSync(path.resolve("build/config/engine_tree_policy.json"), "utf8"));
   write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [{path: "build/tools/mapped_target.mjs", tests: [testName]}]}));
   write("build/tools/dependency.mjs", "export const value = 1;\n");
   write("build/tools/mapped_target.mjs", "export const mapped = 1;\n");
@@ -103,6 +104,19 @@ test("suite proof memo hashes a shared file once and detects a same-run change",
     assert.notEqual(proof.digest(input, process.env), first);
     assert.equal(proof.metrics.hashedFiles, 2);
   } finally { fs.rmSync(file, {force: true}); }
+});
+
+test("Node test launcher reuses a traced test child", () => {
+  const name = "engine/tests/test_fixture_launcher.test.mjs";
+  write(name, 'import test from "node:test"; import assert from "node:assert/strict"; test("fixture", () => assert.equal(2 + 2, 4));\n');
+  try {
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash(6);
+    const first = runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
+    assert.equal(first[0].status, "passed");
+    assert.equal(first[0].cacheScope, "traced");
+    const second = runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
+    assert.equal(second[0].reused, "same-candidate");
+  } finally { restoreCandidate(); fs.rmSync(path.join(root, name), {force: true}); }
 });
 
 test("changed dependency or mapped path forces rerun", () => {
@@ -203,12 +217,15 @@ test("stable runtime inputs, root listings and pre-existing temp files are exact
 test("read-only git queries bind their output; version probes do not bind the whole candidate", () => {
   const name = "build/tools/test_fixture_git_query.mjs";
   try {
-    write(name, 'import {spawnSync} from "node:child_process"; if (spawnSync("git", ["rev-parse", "--show-object-format"], {shell:false}).status !== 0) process.exit(1);\n');
+    write(name, 'import {spawnSync} from "node:child_process"; if (spawnSync("git", ["rev-parse", "--show-object-format"], {shell:false}).status !== 0) process.exit(1); if (spawnSync("git", ["diff", "--name-only", "-z", "HEAD", "--", "build"], {shell:false}).status !== 0) process.exit(1);\n');
     commit("git query fixture");
     process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("a");
     const result = runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
     assert.equal(result[0].status, "passed");
     assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")})?.cacheScope, "traced");
+    const queryInputs = readTraceSet(root, getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")}).traceSetSha256);
+    assert.ok(queryInputs.includes(`@git/${encodeTraceInput({cwd: ".", args: ["diff", "--name-only", "-z", "HEAD", "--", "build"]})}`));
+    assert.equal(queryInputs.includes("@tree/build"), false, "a Git pathspec observes the query output, not ignored runtime files under its directory");
     const head = {cwd: ".", args: ["rev-parse", "HEAD"]}, token = `@git/${encodeTraceInput(head)}`;
     const before = testInputDigest(root, token);
     write("build/tools/another-unrelated.mjs", "export const x = 1;\n"); commit("new HEAD");
@@ -216,6 +233,42 @@ test("read-only git queries bind their output; version probes do not bind the wh
     assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")})?.reused, "traced-inputs");
     for (const args of [["config", "x.y", "z"], ["-c", "alias.x=!bad", "x"], ["reset", "--hard"], ["rev-parse", "--output=bad"]]) assert.equal(isTraceableGitQuery(args), false);
   } finally { restoreCandidate(); }
+});
+
+test("the fixed OpenCV probe binds its observed result and rejects other Python code", () => {
+  const query = {tool: "python", cwd: ".", args: ["-c", PYTHON_OPENCV_PROBE]};
+  assert.equal(isTraceablePythonProbe(query), true);
+  const absent = pythonProbeDigest(root, query, {}, {status: 1, stderr: "ModuleNotFoundError", stdout: ""});
+  const present = pythonProbeDigest(root, query, {}, {status: 0, stderr: "", stdout: '{"opencv":"4.0","numpy":"2.0","saliency":false}'});
+  assert.notEqual(absent, present, "an installed or changed OpenCV route invalidates the prior test result");
+  assert.equal(isTraceablePythonProbe({...query, args: ["-c", "open('secret.txt').read()"]}), false);
+  assert.equal(isTraceablePythonProbe({...query, cwd: "../other"}), false);
+});
+
+test("Git query identities preserve binary bytes and audited status options", () => {
+  assert.equal(isTraceableGitQuery(["ls-files", "--stage", "-z"]), true);
+  assert.equal(isTraceableGitQuery(["ls-files", "--error-unmatch", "--", "build/tools/test.mjs"]), true);
+  assert.equal(isTraceableGitQuery(["diff", "--quiet", "HEAD", "--", "build/tools/test.mjs"]), true);
+  const query = {cwd: ".", args: ["show", "HEAD:binary.bin"]};
+  const result = stdout => ({status: 0, signal: null, stdout, stderr: Buffer.alloc(0)});
+  assert.notEqual(gitTraceDigest(root, query, {}, result(Buffer.from([0xff]))), gitTraceDigest(root, query, {}, result(Buffer.from([0xfe]))),
+    "distinct invalid UTF-8 bytes cannot share a Git input digest");
+});
+
+test("a declared incomplete tracer is visible and stays on its exact tree", () => {
+  const name = "build/tools/test_p_stage_trace_paths_only.mjs";
+  write(name, "process.exit(0);\n");
+  const record = recordCanonicalTestResult(root, name, {candidateTreeHash: hash("a"), status: "passed", outputSha256: hash("b"), sourceIsolation: true,
+    trace: {complete: false, reasons: ["trace-foreign"]}});
+  assert.equal(record.cacheScope, "declared");
+  assert.match(record.declaration.reason, /paths-only child tracer/);
+  assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("a")})?.reused, "same-candidate-fresh");
+  assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("c")}), null, "an untraced fixture cannot borrow another tree's PASS");
+});
+
+test("preship rejects an undeclared candidate scope and reports its test", () => {
+  assert.doesNotThrow(() => assertNoUndeclaredCandidateScopes([{test: "a", status: "passed", cacheScope: "traced"}, {test: "b", status: "passed", cacheScope: "declared"}]));
+  assert.throws(() => assertNoUndeclaredCandidateScopes([{test: "build/tools/test_untraced.mjs", status: "passed", cacheScope: "candidate"}]), /PRESHIP_CANDIDATE_SCOPE build\/tools\/test_untraced\.mjs/);
 });
 
 test("tool bytes and missing-tool presence are checked, not just size and mtime", () => {
@@ -261,6 +314,7 @@ test("suite reuse checks every current member and changing one lib runs exactly 
     assert.equal(planCanonicalTestReuse(root, names, {candidateTreeHash: hash("c")}).executions, 1);
     const rows = runAffectedTests(root, names, {status: () => "", stdio: "pipe", concurrency: 1});
     assert.equal(rows.filter(row => !row.reused).length, 1);
+    assert.equal(rows.filter(row => row.cacheScope === "candidate").length, 0, "one-library fixture change leaves zero candidate-scoped tests");
     assert.equal(rows[1].reused, "traced-inputs");
     assert.equal(recordCanonicalSuiteReuse(root, "fixture", names, rows, {candidateTreeHash: hash("c")}).outcome, "ran");
     assert.equal(recordCanonicalSuiteReuse(root, "fixture", names, [rows[0]], {candidateTreeHash: hash("c")}).outcome, "miss");
@@ -278,7 +332,7 @@ test("a PASS cannot bind to bytes changed between trace collection and batch pub
     trace: {complete: true, inputPaths, inputHashes}});
   assert.ok(record, "the passing execution still leaves a receipt");
   assert.notEqual(record.cacheScope, "traced");
-  assert.deepEqual(record.traceFallback, ["input-changed-before-publication"]);
+  assert.deepEqual(record.traceFallback, ["input-changed-before-publication", `input-changed-before-publication:${input}`]);
 });
 
 test("the matching historical trace may be older than the newest three closures (W463)", () => {
@@ -327,6 +381,31 @@ test("a PASS whose traced inputs drift after it ran is listed stale and refreshe
     assert.deepEqual(staleCanonicalTests(root, [testName], {candidateTreeHash: hash(10)}), []);
     assert.equal(canonicalTestEvidence(root, [testName], {candidateTreeHash: hash(10)}).results[0].execution, "executed");
   } finally { restoreCandidate(); }
+});
+
+test("dirty worktree tests reuse their exact live tree and only rerun for a read library", () => {
+  restoreCandidate();
+  const name = "build/tools/test_fixture_dirty.mjs", input = "build/tools/lib/dirty_target.mjs";
+  write(input, "export const value = 1;\n");
+  write(name, 'import {value} from "./lib/dirty_target.mjs"; import fs from "node:fs"; fs.appendFileSync("build/runtime/dirty-runs.log", "run\\n"); if(value < 1) process.exitCode = 1;\n');
+  write("build/runtime/dirty-runs.log", "");
+  assert.notEqual(git("status", "--porcelain"), "", "the fixture remains uncommitted");
+  const first = runAffectedTests(root, [name], {stdio: "pipe"});
+  assert.equal(first[0].status, "passed");
+  assert.equal(first[0].cacheScope, "traced");
+  assert.equal(count("build/runtime/dirty-runs.log"), 1);
+  const unchanged = runAffectedTests(root, [name], {stdio: "pipe"});
+  assert.ok(unchanged[0].reused, "a second run reuses the dirty tree's PASS");
+  assert.equal(count("build/runtime/dirty-runs.log"), 1);
+  write("build/tools/lib/dirty_unrelated.mjs", "export const other = 1;\n");
+  const unrelated = runAffectedTests(root, [name], {stdio: "pipe"});
+  assert.equal(unrelated[0].reused, "traced-inputs");
+  assert.equal(count("build/runtime/dirty-runs.log"), 1);
+  write(input, "export const value = 2;\n");
+  const changed = runAffectedTests(root, [name], {stdio: "pipe"});
+  assert.equal(changed[0].status, "passed");
+  assert.equal(changed[0].reused, undefined);
+  assert.equal(count("build/runtime/dirty-runs.log"), 2);
 });
 
 test.after(() => removeTempDirSafe(root));

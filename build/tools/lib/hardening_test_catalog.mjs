@@ -35,6 +35,16 @@ export const HOTFIX_FRESH_TESTS = Object.freeze([
   "build/tools/test_schema_check.mjs",
 ]);
 
+// These tests deliberately exercise a child tracer whose own observations
+// are incomplete. Their PASS remains same-tree only; each exception is named
+// and timed so a new untraceable test cannot silently become a ship tax.
+export const DECLARED_UNTRACEABLE_TESTS = Object.freeze({
+  "test_p_stage_trace_paths_only.mjs": {reason: "The fixture intentionally runs a paths-only child tracer, which omits byte observations.", measuredSeconds: 8.0},
+  "test_w538_trace_tools.mjs": {reason: "The fixture intentionally invokes an unknown filter and untraceable fake Python and Chrome tools.", measuredSeconds: 4.2},
+  "test_resume_anytime.mjs": {reason: "The fixture probes an external Codex executable whose bytes are unreadable in the lane sandbox.", measuredSeconds: 17.1},
+});
+export const declaredUntraceableTest = name => DECLARED_UNTRACEABLE_TESTS[path.posix.basename(String(name).replaceAll("\\", "/"))] || null;
+
 // git-heavy = builds git worktrees/channels (channel_init or `worktree add`); these time out in the shared pool
 // under lane load (test_channel_init_portability: 94 s alone, >180 s pooled, 2026-09-28). The pool guard in
 // test_affected_tests_pool.mjs scans every test source and fails if one of those is left "general".
