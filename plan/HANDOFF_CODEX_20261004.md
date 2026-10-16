@@ -4740,3 +4740,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   .worktrees/Q-W617-agy-gemini-3-8-flash-high, verdict .tmp/qual/W617/agy-gemini-3-8-flash-high/verdict.json). On pass: set
   status qualified + kinds [facts, mechanical, implementation] in free_lane_models.json with the qualification record; on fail:
   record it, keep not-qualified. Retire the Q- worktree either way (retire_worktrees.sh).
+
+## UPDATE 380 (2026-10-16 ~22:15 SAST) - agy gemini-3.8-flash-high NOT qualified for lane builds (9ee4b0e)
+- W617 replay x2: zero code edits (try 1: waited on its own background tasks; try 2 with a foreground-only rule: 99 exploration steps,
+  step-100 edit soft-denied). Recorded in free_lane_models.json qualifications + plan/orders/FREE_ROUTES/agy_w617_try*_verdict.json.
+  Route stays gated (exit 66). Gemini CLI uninstalled; agy stays installed and signed in.
+- Open option for the user: agy also lists claude-opus-4-6-thinking / claude-sonnet-4-6 on the Google AI Pro account (separate from the
+  Claude plan quota); a W617 replay on one of them would show whether that route can take lane work. Not run without the user's OK.
+- Next (unchanged): wire runTreatmentQaGate + full-res frames into both fixtures; calibrate S27 on full frames; full treatment
+  qualification; W625 follow-up; contained rehearsal; ONE ship; EP001. Usage at last check: 5h ~20%, weekly ~46%.
