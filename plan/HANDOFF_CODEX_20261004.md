@@ -4749,3 +4749,24 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Claude plan quota); a W617 replay on one of them would show whether that route can take lane work. Not run without the user's OK.
 - Next (unchanged): wire runTreatmentQaGate + full-res frames into both fixtures; calibrate S27 on full frames; full treatment
   qualification; W625 follow-up; contained rehearsal; ONE ship; EP001. Usage at last check: 5h ~20%, weekly ~46%.
+
+## UPDATE 381 (2026-10-16 ~22:40 SAST) - fixture gate wired + S27 renamed; agy findings; catalog fixture + Gemini retest RUNNING
+- c2b602a + format fix: lib/treatment_fixture_qa.mjs runTreatmentFixtureQa (gate over every case once, then semantic review per
+  treatment with deterministic result + full frames + render identity); both fixtures use it (offline/pixel-only runs still gate).
+  Catalog descriptors: numeric probes (count-up, number-wheel), marker probe, transition selectors for cut-the-curve, text-match-cut,
+  fade-through; match-cut, directional-wipe, light-sweep-pass render no outgoing/incoming subject, so the gate FAILs them
+  (gate_input_invalid) until the fixture shows both subjects.
+- User: "s27? we are on the new p system". Renamed S27 -> treatment semantic review across the live treatment-QA stack, P12 adapter
+  (adaptIndependentDeliveryQa), fixture summaries (key semanticReview), registry rows (semantic-reviewer-pinned-no-fallback,
+  semantic-review-cache-by-render-identity, semantic-split-votes-never-pass, semantic-reviewer-calibrated), request format
+  semantic-per-frame-v2. Guard rule treatment-qa-no-legacy-stage-names (test_treatment_fixture_qa). OPEN (separate cleanup): S-era
+  ids still live in other configs/tools (duration_budgets, failure_policy, channel_doctor, staleness_reconciliation, briefing,
+  resume_audit, plan/tools/shadow_run.mjs importing engine/stages/S27).
+- agy: headless edits were soft-denied until write_file(build/|plan/orders/|assets/) allow rules (75392d1); Claude on agy hits
+  "Individual quota reached" after ~400k tokens (user: only Gemini has adequate limits) -> Claude models not a route. Opus 4.6 W617
+  run ended on that 429 after its first edit.
+- RUNNING: (1) Gemini Flash W617 replay with edit permissions (.tmp/qual/W617/agy-gemini-3-8-flash-high/verdict.json);
+  (2) full catalog fixture `node build/tools/render_catalog_adopted_fixture.mjs` (log .tmp/catalog_full_20261016.log; summary in
+  %TEMP%/w69-catalog-fixture-*/catalog-adopted-fixture-summary.json, frames in its frames dir for calibration --frames-dir).
+- Next: read both; fix gate findings in batch; calibrate_treatment_reviewer.mjs --frames-dir <frames>; treatment fixture run;
+  publish qualification; rehearsal; ONE ship; EP001.
