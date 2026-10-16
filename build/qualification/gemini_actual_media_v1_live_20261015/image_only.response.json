@@ -1,0 +1,44 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-image_only",
+    "itemId": "image_only",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "two"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [
+      {
+        "code": "text_detected",
+        "severity": "info",
+        "mediaIds": [
+          "frame"
+        ],
+        "detail": "The words TWO TONES are displayed."
+      },
+      {
+        "code": "audio_detected",
+        "severity": "info",
+        "mediaIds": [
+          "audio"
+        ],
+        "detail": "Two distinct beep tones are heard."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "19505dad115220781fc77e1e788509a000c354c842655360af12c2b1e775a4bb"
+}

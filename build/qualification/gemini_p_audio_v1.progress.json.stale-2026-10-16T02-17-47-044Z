@@ -1,0 +1,741 @@
+{
+  "schemaVersion": 1,
+  "identity": {
+    "manifestRef": {
+      "path": "build/qualification/benchmarks/gemini_p_audio_v1/manifest.json",
+      "sha256": "7b2ba462d64ea661b57264747fef8d35aa8314ee2722030712b4a1b04fac8845"
+    },
+    "implementationHashes": {
+      "formatVersion": 2,
+      "build/tools/lib/gemini_p_audio_audition.mjs": {
+        "answerProperties": "1ef905d2d46dc64996bbc58e4eafdd681ab87e3c5ba5b71d51847fc33a1af012",
+        "AUDITION_FILE": "3ee9586105411b856309dc0b432a9d670485d6df1f4bce41b58d34efa24fdde6",
+        "canon": "1919bfee9b8465d640e30df5a00c1556303cfa8ebc8914e01e357829717d043e",
+        "createGeminiPAudioAuditionServices": "4f4cbff19ef1a0f649134491f58076976e530cc3d804208e2538a3470222f3dc",
+        "GEMINI_P_AUDIO_ANSWER_ENUMS": "943fed78596526fcde36c9f77835179680c50bb84d28524bc09a1595373aa7f8",
+        "GEMINI_P_AUDIO_FINDING_CODES": "b54a8f8467ba9523d1f407a90f4ddf95ded911cec0e8a78c0f1496a23bfc96d5",
+        "GEMINI_P_AUDIO_QUESTIONS": "c8b6f145c177113e296af519c339125c4de5f84781765b7cbeda9881cb12ea89",
+        "GEMINI_P_AUDIO_RESPONSE_SCHEMAS": "4d678e6d84c0573d5d3751a6839ea959522395869838cd8e59feb01cf0e77503",
+        "hash": "aa011beb112162d8996d4e028e08d8efe6158ff624f556756c40884b4dfe755a",
+        "inside": "03a65ac1ff59ebeb8adf643da84cbf1b71f20a17e2bfaa0488ec024448aaf845",
+        "qFor": "68e043c7373b905f65371e8682127e8f44cd9223a919bbad6acff2517fa1222e",
+        "responseSchema": "ef1a74ac6cca7066dd903aecb1af23d3c69d1ee010d3c59814b5f8d3d65a64bd",
+        "sha": "4a600425a7d688313993f75c054f1663b9337775d39f714b492b10218a7b983d",
+        "shapeError": "be9db6665c14753ca286d8ba88e47408d33d5dc4ae8646c4cf22d428cbd1b31a",
+        "validateGeminiPAudioTask": "d7ed306547790c0d6a5ea9f4e0a8de3ac442ac8f8cd36f41a545f535174d1ed7",
+        "validatePAudioCallResult": "2bd43874f4e4b893c5a5b3dc8bd8ffc0e68aa91d82303bfb2dc689d13861fd80",
+        "validWav": "a26fd1b6148a1ca3021105b5fdbc199346fa8a55fb97c1bfdbff381740a10617"
+      },
+      "build/tools/lib/gemini_p_audio_qualification.mjs": {
+        "admission": "3a6f1714deb70ea6182875316503af4d58971603cfff73200b46711f6250c07e",
+        "atomicJson": "5572dae0e53867ea53d165813fd775170c8a74968be5e57f044474a15bb4317a",
+        "canon": "1919bfee9b8465d640e30df5a00c1556303cfa8ebc8914e01e357829717d043e",
+        "casePrompt": "d9be84cb1b70cd49e076644163d8182514507f975ef0216f04ef00359062b951",
+        "GEMINI_P_AUDIO_ADAPTER_ID": "13fe592b755bfd940643e947cf17a91aab31e47a67d4453d85621f911dce219d",
+        "GEMINI_P_AUDIO_MODEL": "fbee2c0fc42229fea7b77e9dc6e315cd1a6bc9eef30addd306722e84440da81d",
+        "geminiPAudioImplementationHashes": "763b9f39beeb7a731d76093102846037a204a1c751941f871511f0dc5edf3440",
+        "HASH": "7e3bf5e51dc9a86518a91d39ba713bfdf592ef170975e369d3d6413f38d72d9d",
+        "implementationHashes": "3a3e1e739fbdacf847bb16166f6d2d9cc740a1b337d53d4bd74324edd21a2ac7",
+        "liveFetch": "a51c6536ce01c44c443366187feb5d7477c40355d5acb2cd5f1bec5cce16285d",
+        "qFor": "91dfc4cefdc68f6c4f0aebfb6c03ed27af0920ded1d429f3ad3d8a471fb75b16",
+        "qualifyGeminiPAudio": "f3f27878847d82f56478b20f649c07c6607d5b0c404e89ca446efc9b590923ba",
+        "read": "90af02436ca71a063ee1f01ab34eb8725fb7047a394b5d8ed625d51a7f6264c0",
+        "RECEIPT": "c08905ad3babc63f2f47deabd03a54ae3a2c4858cabbe528f674c5bc6a10a2df",
+        "resolve": "360f0ce61bb849a5889257c966e130ef1b08aee787079f82aa425df79ec9d4cd",
+        "scoreGeminiPAudioCase": "4ba830bb17693193d92072233b1f8b47a6cc63d0f6a85e7fb1c13f810821a7ba",
+        "sha": "4a600425a7d688313993f75c054f1663b9337775d39f714b492b10218a7b983d",
+        "STATE": "d8303f80b22a7ec5484c3ec3904f1c2a647be2fa83b7904d6e57e5beb279a23e",
+        "validateGeminiPAudioAuthority": "34a1f991866ebd798034f5812cf999df7fbac2d93ad9410b16f151befc03c6a8",
+        "validateGeminiPAudioBenchmark": "d4934f363459a043455fa75dcdd466efbfee686514b5dfa49a4e8ef05afcc6f0",
+        "validateGeminiPAudioCheckpoint": "7fdce4063c0e6482e686f22e51a7a93ffb39dae3580935363f6b17deddc061dc",
+        "validateGeminiPAudioQualification": "f19e70f2b5bf3810350919396a028dda9714b8613636beaeb27e0ff5b8320888",
+        "verifyCase": "16c5cc3ed554708c72b408d2e9b4ba2b03b7804f896a37dd463ff85eb7b873e3",
+        "wavValid": "2c7cce9a664316e8b34ab61d53bab0e376f90715187017a5907fbd2bba5d8716"
+      },
+      "build/tools/lib/llm_client.mjs": {
+        "appendSpendLedger": "ea660ebf909bf9e2f4985f8ef2327e5f73a145aaa0617c021e7607a62c666759",
+        "blockedGeminiBuckets": "e539c5a96f34528181dc0bda3f208c7788f002479a52744a40729ebf4c150e9c",
+        "CACHE_SCHEMA_VERSION": "0585d6ed586e3d8c2678a072d9c8c37cf486d5b0e0bc963293b30c28b62b39e1",
+        "CACHE_TTL_MS": "a60688309a63daf9d4baedf3d48cd7d2596d55c3ec206bbe24e7463be6623bac",
+        "cacheFile": "2f91a09d2ebee89bf6f23eb8b397cb8f9f3eb5f93628daeeebd4416679ff4bd3",
+        "cacheWriteCount": "2cda65b542a520bbd6beefe35496cc90df635926e768a96f367b6c7a567232a8",
+        "callGemini": "fc4789b40116ce1533df3ed0004ac9fa78d7890c61c1d96159489a5f3f87480f",
+        "canonicalJson": "3c10abd3a3017626b5e9af9a254c3da6c9c9012fead9594766d99cb40a6cb87f",
+        "capGeminiAttemptOrder": "baa67094b2158744ed836dc874458407283cdf28658db826009d7e543b8f881f",
+        "classifyLlmError": "177f4bdb9802b02ccfadd7105b9246c6c8a3ecefa02969a105ebce799392a5c1",
+        "conservativeGeminiInputTokens": "a915425b4ab48bc16386ac47a15f9c654962b961e4a931fb69808c57ba355c3b",
+        "countGeminiInputTokens": "7e15ce3096ea9f83f41789da1695932fef51032ba3daa71666b14987468fbb5d",
+        "earliestGeminiAlternativeMs": "eca5fc16b037d2d97adff67da1f01c4e69e0ce3977ab163eba4483ad3a92d94d",
+        "episodeSpendTotal": "260ffe83f428cba8d80b40d1e01627adf05b6af07021eda7758af49d0ca0a582",
+        "estimateCost": "f7f01e0125de11079687580475ddb9dedbbe30bb939c48f9864263f9d913fbb8",
+        "exactReviewUnitIdentity": "12d875550bbc8db7757758a093abb6770d33eb476748dfaa9aa599d99346776f",
+        "exactReviewUnitsMatch": "d124896c967e8de13cd4196fe273887a2e39564ffa425bd0ad507c47d28a6fc7",
+        "exactRouteCacheUsable": "5f65b8bfc1f9e529c7470894ac929725f365e875a52d063e2fd9c8cba361a98b",
+        "exactSealIdentity": "86330de7134fadbe8560d6a3b600f89c1decd718926c67453ecd45cb893be2e5",
+        "exhaustedGeminiCombos": "56d2275b6acf44115df911f0d3a5ec4ce07ea1e271537ed7e02dc798268085cd",
+        "exhaustedGeminiModels": "143f71adb8655140d6ef265ed868981df6c5022845aab51671d6f005239cc9dd",
+        "filterGeminiKeyBucketPairs": "ad69e50bab9be8d3b7b5343f0130cc17ed111a7f5d259879763f92d4e8436475",
+        "GEMINI_ACTUAL_MEDIA_BODY_MAX": "56b5f600bc3710d9ff4ea82afd39b9a8dfff836a8798613e09ad405cebd7f276",
+        "GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP": "ecc41ceb5b6a8768ca4fce83b32f5804a744d9c296b9d77ecf14b5977a5609fa",
+        "GEMINI_P_AUDIO_TASKS": "fe5cf48fb1a71da9ee4a1ec6fbfe470af292aa6c2e376015f8337b4bc11f7704",
+        "GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS": "1f3aae47a4ef7fae864afafdce6981d726fe6837d8938ec6d37cc85a329e33db",
+        "GEMINI_TOKEN_COUNT_CACHE_TTL_MS": "b95787c5f2b56f0277eba5c285c6d94fbbe95af9ee6a77caf113805e27cc7bf7",
+        "geminiCapabilityBlockedBuckets": "6ebfd6e758e57b37a85de1f3f9b4a15c6953e60bde5122a7b67a1b4444ca6f43",
+        "geminiConfiguredKeyBucketPairs": "5068a33e7252d98fbc05333fd7571970435a38c275798bcac819f9f77980bafa",
+        "geminiCredentialNames": "d207ebf0ea0b4cad9f7e316817fd4177a9f748d4fb97156fd2187f32b46c7ccd",
+        "geminiGenerationConfig": "d8089f7494be5a95260ef823398d8e0c77b83943c0c9655d40074cd35800562f",
+        "geminiQuotaHeadroomExists": "442fe630e308568687468146de22907118271b0847ac2d16f73c4da1a019b593",
+        "geminiReviewRetryPolicy": "76d2d5bf69dae36aa8163ce0a78107de3b21fce0d9cf0de1b32208c96e7e569a",
+        "geminiSharedQuotaInferenceEnabled": "2507803c0e2d0e9d4c498191c4a51c60c91086b6755ae44c55531a0b525ba3f9",
+        "geminiTokenCountCache": "7bfc052f7587811ee27d03549e3edef63e9783fdda05dc5f869d4842b08b6012",
+        "isCreativeAuthorRouteAllowed": "151060a8f3a124732928408fae9a1484746063a59adbe8539ec54969dda0a78a",
+        "mediaFingerprintOf": "7fb7221b6a86b69fb4925d4df4bcf11b26b53699ef31bdd76c87b4c7ba58091c",
+        "mediaReviewModelOrder": "650e366a9913bedc7c215a5bb1e701edef634d1b9e948d0c3c5fdba1c132c7f3",
+        "mediaTransmissionDecision": "3ba1104766d06c267370df3a32e013b07b9b612667baa26e933d3c089ce32b70",
+        "MODEL_CALL_REUSE_HASH": "ebaf6d46ba166a024089dbcb674d6aeb883199ffc2e336b5c1a197ed4ea7074d",
+        "modelCooldownActive": "08d8a25102d14961c758b1106bb45a9a6d1245112d4d0c62ad90894e1b194d6e",
+        "MODULE_ROOT": "e47061f9f6e59ea44f67e8600c729797a7dc464469f75022311305f0f8909788",
+        "orderGeminiAttemptCombos": "c7b42ae4e666be75c7127924699c77d548ad6af4e0ae91a81ec3caaebbebe372",
+        "persistedModelCooldown": "e7b0c6795b2c9e56758955c2fa692fad47e01ed1fc34a1f8136e00f212566da2",
+        "readCache": "702e897ec636f3481fd493a397294c4f47dac8022261561b54cd4c9d2c263b65",
+        "readRoutingConfig": "798f93e730c7b86e2da79bc13b4d20e6ff17512c9c87bca0e28121be7c52a49d",
+        "readSpendEntriesLocked": "99655a9138642ef70115ce1d60a14763607809904cd4d18b7649ba305ebe7ed7",
+        "recordSharedGeminiCooldown": "fdadcc385f8d1d1d11e098308aeb34bee0a0317c63f03be159a9244ea062f497",
+        "releaseCreativeCall": "e45082daa18af2bac0dca9f7899fb7b37cd95cad0c7ebb1dfe7e346627e12e3d",
+        "reserveCreativeCall": "7a89e7dddbd6ef1ad89b66b60f7482cdc55bedcc635e697f56644d469aee91df",
+        "resolveDispatchRoute": "9968f0d0ae2a076faf15ceef9892bd5f8f8a996a49b0627dd5eaa71618d9c89f",
+        "resolvedProviderMismatch": "c624e044af1abd396d1163d1e6288867229bfc91d75fd2cd27c6963ff41a3cff",
+        "resolveModelRate": "2a7002874ebf402bb33a738e8dabf1d139f78e99b37e33a250b744cc2e2510a4",
+        "resolveTask": "3eaf8aeb0c1aa21452928b2bfd00a12968c7a03ea605005bf197b31211269139",
+        "runLlmTask": "9ce993e062a9abed91e81bc785cf95f3289264910d32a159c451c46b42907692",
+        "spendLedgerCache": "9b3559b2ef424251a8f3602d4799b08aa8413e65e75cb7bd6add5af322fd846f",
+        "spendLedgerFiles": "98cb665a01c7e43891ea36ed9c7f63313623ab88b7b55b43cfb73b6f9f95ad91",
+        "spendWarningSeen": "7df91b1daee99c3008a76e40bdf77107ae8e0b2b32aeb6edb5a99b87b1ed62b8",
+        "statIdentity": "82ab0532d8090063a5d74a81ea074066fad75ed29648533f07499c5fd857b10a",
+        "strictMediaError": "f6ce922eb41fb22dff8dc4091cf5cf74b591176c97e373f191d7989312e796fb",
+        "strictModelCallReuseContract": "5d3837e792bf9880063a69f166bebf718fa69cb2730860dc155da3ddd3bfe0c3",
+        "stripJsonFence": "349cc1781c345247ec4024fa5beee385e5597e4ea5939e0fb2f7b96759ed2f56",
+        "waitForDispatchSlot": "660da7ee216045c296ffdace7f645a7b74c3f1a9b677a91d10fe9e33a8dee8bb",
+        "withSpendLedgerLock": "37d924ba53205b0b2a553a8acaaf61c98639bf5dcccde248168512ca3bb4d242",
+        "writeCache": "0f85f2967ad48f2e612cead2dc6090a299190205eed1e5a4b19ea504f0b4e38c"
+      },
+      "tasks": "601d9cff7fc602ae868aacb088e593285f5cad2b0348a25f8283be0a54a4e516"
+    },
+    "authorityFingerprint": "b1baed7c39ee9228873a30d2c909ac38a6e36a3cac20c16d2b20575ba1bf799f",
+    "poolFingerprint": "9293ab27beaec0a931cae3e59c8165278cc3e1192d9aafd61164c5829830dd1f",
+    "maxRequests": 8,
+    "maxUsd": 0
+  },
+  "attemptsUsed": 6,
+  "countTokensUsed": 6,
+  "completed": {
+    "observer-positive": {
+      "caseId": "observer-positive",
+      "role": "OBSERVER",
+      "requestId": "26baad50-45ac-43d3-89b9-7e83a67a5a32",
+      "sessionId": "9c1fe660-93ef-4709-a6f3-cbd4f4dc44e4",
+      "promptSha256": "c50e51152b652aa6c28f1b8f8edb6f6930db43a42ea3c5c8fc5c70c33fa1798a",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "OBSERVER",
+        "requestId": "26baad50-45ac-43d3-89b9-7e83a67a5a32",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "A clear male voice-over is the only audio present throughout the clip."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The narration follows a natural and consistent pace."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "The speech is highly intelligible with no background interference."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "Speech is continuous throughout the entire duration of the video."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "There are no audible defects like noise, clipping, or dropouts."
+          }
+        },
+        "summary": "The audio consists of a clear, professionally recorded male narration discussing the water supply from the Colorado River and Lake Mead. The speech is consistent, well-timed, and free from any technical artifacts or background noise.",
+        "findings": [],
+        "mayAccept": false
+      },
+      "responseHash": "f79c1fc21eae2d52ed7f9d1afeab57323d31bcf918394b655cc97e0dc194abc5",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "26baad50-45ac-43d3-89b9-7e83a67a5a32",
+        "taskName": "gemini-p-audio-observer",
+        "providerResponseId": "_HvQav6AHeWgkdUP2IS5kQs",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
+        "requestBodySha256": "0734f2d73a581d7028dd6e254e29f8f807b171ff87003d20466de28215914a16",
+        "responseBodySha256": "be5d5eb65bb3afc91a100a2fb91522d9457376e0c7f5ed77a2a938a309a8b148",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
+        "finishReason": "STOP",
+        "tokenCount": 1016,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:08:43.304Z",
+        "completedAt": "2026-10-15T07:09:32.579Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "OBSERVER",
+          "requestId": "26baad50-45ac-43d3-89b9-7e83a67a5a32",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "A clear male voice-over is the only audio present throughout the clip."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The narration follows a natural and consistent pace."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "The speech is highly intelligible with no background interference."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "Speech is continuous throughout the entire duration of the video."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "There are no audible defects like noise, clipping, or dropouts."
+            }
+          },
+          "summary": "The audio consists of a clear, professionally recorded male narration discussing the water supply from the Colorado River and Lake Mead. The speech is consistent, well-timed, and free from any technical artifacts or background noise.",
+          "findings": [],
+          "mayAccept": false
+        },
+        "responseHash": "f79c1fc21eae2d52ed7f9d1afeab57323d31bcf918394b655cc97e0dc194abc5"
+      }
+    },
+    "observer-negative": {
+      "caseId": "observer-negative",
+      "role": "OBSERVER",
+      "requestId": "2d2fe9bb-2b10-4dd4-8de1-1df0df5212ae",
+      "sessionId": "7c76579c-79e1-4b5a-9100-63a5efa48327",
+      "promptSha256": "55fe7f9503258e829987655ed776ce9ce5ee5f508e358a7742ac6d2d1ac6ecc8",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "OBSERVER",
+        "requestId": "2d2fe9bb-2b10-4dd4-8de1-1df0df5212ae",
+        "answers": {
+          "audible-content": {
+            "answer": "unclear",
+            "detail": "The audio consists of a continuous, high-amplitude rushing sound similar to white noise or heavy static."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The sound is constant and unchanging in its rhythm."
+          },
+          "speech": {
+            "answer": "none",
+            "detail": "There is no speech audible in the recording."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "The recording is filled with loud noise throughout."
+          },
+          "audible-defects": {
+            "answer": "noise",
+            "detail": "The dominant feature of the audio is persistent broadband noise."
+          }
+        },
+        "summary": "The provided audio is five seconds of constant, loud broadband noise resembling static or a rushing waterfall, with no discernable speech or music.",
+        "findings": [
+          {
+            "code": "RENDER_ORACLE_CLIPPING",
+            "severity": "warning",
+            "detail": "The noise signal is consistently loud and may be clipped."
+          }
+        ],
+        "mayAccept": false
+      },
+      "responseHash": "b741f14dc3a0221f08843917785564933ea530cd0ffbd27c37e0feece735c970",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "2d2fe9bb-2b10-4dd4-8de1-1df0df5212ae",
+        "taskName": "gemini-p-audio-observer",
+        "providerResponseId": "OHzQauqPF9K8nsEPj4KnsQs",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
+        "requestBodySha256": "9de880e613aadd30cc7f64faa997f4f88a79bd25b98b27a5a15e693f11a11012",
+        "responseBodySha256": "2d5794e0e2c418322a8d815a815f4fcb1ce5a5e6a2b5453b62976457808937c4",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "e6be5ee21b36c00d24f69810b79767e57a148600945a57165752032e6f4b8f1a",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
+        "finishReason": "STOP",
+        "tokenCount": 1012,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:09:35.260Z",
+        "completedAt": "2026-10-15T07:09:55.728Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "OBSERVER",
+          "requestId": "2d2fe9bb-2b10-4dd4-8de1-1df0df5212ae",
+          "answers": {
+            "audible-content": {
+              "answer": "unclear",
+              "detail": "The audio consists of a continuous, high-amplitude rushing sound similar to white noise or heavy static."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The sound is constant and unchanging in its rhythm."
+            },
+            "speech": {
+              "answer": "none",
+              "detail": "There is no speech audible in the recording."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "The recording is filled with loud noise throughout."
+            },
+            "audible-defects": {
+              "answer": "noise",
+              "detail": "The dominant feature of the audio is persistent broadband noise."
+            }
+          },
+          "summary": "The provided audio is five seconds of constant, loud broadband noise resembling static or a rushing waterfall, with no discernable speech or music.",
+          "findings": [
+            {
+              "code": "RENDER_ORACLE_CLIPPING",
+              "severity": "warning",
+              "detail": "The noise signal is consistently loud and may be clipped."
+            }
+          ],
+          "mayAccept": false
+        },
+        "responseHash": "b741f14dc3a0221f08843917785564933ea530cd0ffbd27c37e0feece735c970"
+      }
+    },
+    "observer-uncertain": {
+      "caseId": "observer-uncertain",
+      "role": "OBSERVER",
+      "requestId": "6ce87d0b-ef37-4cd3-8003-59d00e666402",
+      "sessionId": "3426757e-a29c-4805-96db-05eb77b24348",
+      "promptSha256": "0612258ac6d8df0d2e3b47edc2d86c479247bd3eca4a7bd99946ddfc359b478b",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "OBSERVER",
+        "requestId": "6ce87d0b-ef37-4cd3-8003-59d00e666402",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "A male voice describes the Colorado River and Lake Mead."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The narration follows a natural and consistent rhythm."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "The speaker's voice is distinct and easily intelligible."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "Narration is continuous for the duration of the clip."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "The audio quality is clean without technical issues."
+          }
+        },
+        "summary": "The recording contains clear male narration about water sources in the Colorado River basin. The speech is steady, intelligible, and free of any technical defects or silences.",
+        "findings": [],
+        "mayAccept": false
+      },
+      "responseHash": "c3ebad5d17c571c9274f79a02aef913a143a68d982a200ffdaeaab50ce317796",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "6ce87d0b-ef37-4cd3-8003-59d00e666402",
+        "taskName": "gemini-p-audio-observer",
+        "providerResponseId": "R3zQapjiMMXwnsEP9IjouAs",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
+        "requestBodySha256": "19786159c024a0c580122cf4aceda57b3585e49de01a987997c927294aafdda7",
+        "responseBodySha256": "9bba9b13a77f793caef3e2d73d9fb65e88438190e9cdd2d9f1a24ef48f438ca5",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
+        "finishReason": "STOP",
+        "tokenCount": 1016,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:09:58.562Z",
+        "completedAt": "2026-10-15T07:10:12.209Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "OBSERVER",
+          "requestId": "6ce87d0b-ef37-4cd3-8003-59d00e666402",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "A male voice describes the Colorado River and Lake Mead."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The narration follows a natural and consistent rhythm."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "The speaker's voice is distinct and easily intelligible."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "Narration is continuous for the duration of the clip."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "The audio quality is clean without technical issues."
+            }
+          },
+          "summary": "The recording contains clear male narration about water sources in the Colorado River basin. The speech is steady, intelligible, and free of any technical defects or silences.",
+          "findings": [],
+          "mayAccept": false
+        },
+        "responseHash": "c3ebad5d17c571c9274f79a02aef913a143a68d982a200ffdaeaab50ce317796"
+      }
+    },
+    "reviewer-positive": {
+      "caseId": "reviewer-positive",
+      "role": "REVIEWER",
+      "requestId": "41e2ca6f-dc39-4a10-8b1d-169c3e079968",
+      "sessionId": "6f05bc36-5ac7-4523-92a1-ec79cfa07f36",
+      "promptSha256": "19716a9fde14f5a0b9b2ed2d635aaaf803d460f601ec59a1550047eb59f6c229",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "REVIEWER",
+        "requestId": "41e2ca6f-dc39-4a10-8b1d-169c3e079968",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "The audio contains clear narration regarding the Colorado River and Lake Mead."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The delivery is steady and consistent throughout the clip."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "The speech is crisp and fully intelligible without any noticeable degradation."
+          },
+          "silence": {
+            "answer": "brief-pauses",
+            "detail": "There are brief, natural pauses between sentences."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "No technical defects such as clipping, noise, or dropouts were observed."
+          }
+        },
+        "summary": "The narration is clean, well-articulated, and professional in quality. The recording is free of any audible defects or interference, and the pacing is natural.",
+        "findings": [],
+        "mayAccept": false,
+        "verdict": "PASS"
+      },
+      "responseHash": "1a2166ec9a3b8f24284761fe234f731f739d7c4db1cfa1d22d0f1a436ea9cb3c",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "41e2ca6f-dc39-4a10-8b1d-169c3e079968",
+        "taskName": "gemini-p-audio-reviewer",
+        "providerResponseId": "V3zQaprYKufpnsEPxLymgQ8",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+        "requestBodySha256": "7c3184a97b5574a9a542f7b0938850ad63fa50b826bce29a7c05b152a8a4eb70",
+        "responseBodySha256": "dbd14aad809b5b615ad6a596bc963accb2186b4ce801ffbadfe996782b040c31",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
+        "finishReason": "STOP",
+        "tokenCount": 1058,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:10:14.528Z",
+        "completedAt": "2026-10-15T07:11:03.968Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "REVIEWER",
+          "requestId": "41e2ca6f-dc39-4a10-8b1d-169c3e079968",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "The audio contains clear narration regarding the Colorado River and Lake Mead."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The delivery is steady and consistent throughout the clip."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "The speech is crisp and fully intelligible without any noticeable degradation."
+            },
+            "silence": {
+              "answer": "brief-pauses",
+              "detail": "There are brief, natural pauses between sentences."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "No technical defects such as clipping, noise, or dropouts were observed."
+            }
+          },
+          "summary": "The narration is clean, well-articulated, and professional in quality. The recording is free of any audible defects or interference, and the pacing is natural.",
+          "findings": [],
+          "mayAccept": false,
+          "verdict": "PASS"
+        },
+        "responseHash": "1a2166ec9a3b8f24284761fe234f731f739d7c4db1cfa1d22d0f1a436ea9cb3c"
+      }
+    },
+    "reviewer-negative": {
+      "caseId": "reviewer-negative",
+      "role": "REVIEWER",
+      "requestId": "935a7f3a-684e-4e3a-9b3b-227a9e3dd7d2",
+      "sessionId": "8c5a90b1-622b-4144-a7c0-aa1725311d20",
+      "promptSha256": "886d387b62db1a75440517d91641459c7ac801c05135fca4254a11780754196f",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "REVIEWER",
+        "requestId": "935a7f3a-684e-4e3a-9b3b-227a9e3dd7d2",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "The audio contains clear spoken narration about the Colorado River and Lake Mead."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The speech has a natural, steady pace."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "The spoken words are clearly audible and understandable."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "There is continuous speech throughout the clip."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "No audible defects like clipping or noise were detected."
+          }
+        },
+        "summary": "The audio sample contains clear spoken narration. The project requirements explicitly state that the sample must have no speech and be for under-narration use only. Therefore, it fails the criteria.",
+        "findings": [],
+        "mayAccept": false,
+        "verdict": "FAIL"
+      },
+      "responseHash": "bf074f92f583d5a924606b6cbae48fd50ed54eb2b0354ac70f0c406880a4955e",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "935a7f3a-684e-4e3a-9b3b-227a9e3dd7d2",
+        "taskName": "gemini-p-audio-reviewer",
+        "providerResponseId": "i3zQavzeBaignsEP4JfKWA",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+        "requestBodySha256": "5e615fd4f861f54f86d76652c6fe3907bfe29a8fe5e1456137302d3bd1241e45",
+        "responseBodySha256": "1e78e54bc522b67b40c5bead9f7af3d9b3e74e4fe0d5cf8d2718b14c6735d4d3",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
+        "finishReason": "STOP",
+        "tokenCount": 1072,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:11:06.003Z",
+        "completedAt": "2026-10-15T07:11:14.827Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "REVIEWER",
+          "requestId": "935a7f3a-684e-4e3a-9b3b-227a9e3dd7d2",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "The audio contains clear spoken narration about the Colorado River and Lake Mead."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The speech has a natural, steady pace."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "The spoken words are clearly audible and understandable."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "There is continuous speech throughout the clip."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "No audible defects like clipping or noise were detected."
+            }
+          },
+          "summary": "The audio sample contains clear spoken narration. The project requirements explicitly state that the sample must have no speech and be for under-narration use only. Therefore, it fails the criteria.",
+          "findings": [],
+          "mayAccept": false,
+          "verdict": "FAIL"
+        },
+        "responseHash": "bf074f92f583d5a924606b6cbae48fd50ed54eb2b0354ac70f0c406880a4955e"
+      }
+    },
+    "reviewer-uncertain": {
+      "caseId": "reviewer-uncertain",
+      "role": "REVIEWER",
+      "requestId": "683fe76a-53d9-4aee-b56d-813bf4df8b31",
+      "sessionId": "ebcfd05f-16b5-404e-b48a-98a3be4be58f",
+      "promptSha256": "2580115a8ba73b2a18774f980ce616634590a5777f8588599d2aaea6917b4ce7",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "REVIEWER",
+        "requestId": "683fe76a-53d9-4aee-b56d-813bf4df8b31",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "The recording contains a clear male voice narrating information about the Colorado River and Lake Mead."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The speech follows a consistent and natural pace."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "The narration is entirely intelligible."
+          },
+          "silence": {
+            "answer": "brief-pauses",
+            "detail": "Natural pauses are present between segments of speech."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "No audio artifacts or technical defects were observed."
+          }
+        },
+        "summary": "The audio is a high-quality recording of a male narrator. According to the criteria, a PASS requires confirmation that the voice talent is VT-17. Since the speaker's identity cannot be verified from the audio alone, the verdict is UNCERTAIN.",
+        "findings": [],
+        "mayAccept": false,
+        "verdict": "UNCERTAIN"
+      },
+      "responseHash": "c2485a098be99c1330d4e704f6b9211153bdebea7401c08043d0f8eda10ca410",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "683fe76a-53d9-4aee-b56d-813bf4df8b31",
+        "taskName": "gemini-p-audio-reviewer",
+        "providerResponseId": "lnzQauGNEdGinsEP5e6DyQw",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
+        "requestBodySha256": "e1998fc9860030e7416abf5a45cd7010033cbd70fbed6be1be15af647b59fe72",
+        "responseBodySha256": "1d4b87aa4cba72e2edb9b408d1d62e85a80aff83d6ae1b9b302794b1fae843d5",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
+        "finishReason": "STOP",
+        "tokenCount": 1097,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-15T07:11:16.843Z",
+        "completedAt": "2026-10-15T07:11:28.221Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "REVIEWER",
+          "requestId": "683fe76a-53d9-4aee-b56d-813bf4df8b31",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "The recording contains a clear male voice narrating information about the Colorado River and Lake Mead."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The speech follows a consistent and natural pace."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "The narration is entirely intelligible."
+            },
+            "silence": {
+              "answer": "brief-pauses",
+              "detail": "Natural pauses are present between segments of speech."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "No audio artifacts or technical defects were observed."
+            }
+          },
+          "summary": "The audio is a high-quality recording of a male narrator. According to the criteria, a PASS requires confirmation that the voice talent is VT-17. Since the speaker's identity cannot be verified from the audio alone, the verdict is UNCERTAIN.",
+          "findings": [],
+          "mayAccept": false,
+          "verdict": "UNCERTAIN"
+        },
+        "responseHash": "c2485a098be99c1330d4e704f6b9211153bdebea7401c08043d0f8eda10ca410"
+      }
+    }
+  },
+  "pending": null,
+  "nextEligibleAt": null
+}
