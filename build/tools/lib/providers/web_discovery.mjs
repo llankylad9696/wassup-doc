@@ -21,6 +21,8 @@ const hostOf = url => { try { return new URL(url).hostname.toLowerCase().replace
 export const originalHostOf = url => { const wayback = String(url).match(/^https?:\/\/web\.archive\.org\/web\/[^/]+\/(https?:\/\/.+)$/i); return hostOf(wayback ? wayback[1] : url); };
 /** Tavily key pool: TAVILY_KEY, TAVILY_KEY2..n (also TAVILY_API_KEY), tried in order until one has quota. */
 export const tavilyKeys = env => Object.keys(env).filter(name => /^TAVILY_(?:API_)?KEY\d*$/.test(name) && String(env[name] || "").trim()).sort((a, b) => a.localeCompare(b, "en", {numeric: true})).map(name => env[name].trim());
+/** Parallel key pool: PARALLEL_API_KEY, PARALLEL_API_KEY2..n, tried in order until one has quota. */
+export const parallelKeys = env => Object.keys(env).filter(name => /^PARALLEL_API_KEY\d*$/.test(name) && String(env[name] || "").trim()).sort((a, b) => a.localeCompare(b, "en", {numeric: true})).map(name => env[name].trim());
 const matches = (host, patterns) => patterns.some(pattern => pattern.startsWith("*.") ? host === pattern.slice(2) || host.endsWith(pattern.slice(1)) : host === pattern || host.endsWith(`.${pattern}`));
 
 /** Domain class for a URL: "institutional" (allowed), "refused" (stock/social), or "other" (not used in v1). */
@@ -133,11 +135,12 @@ async function wikipediaReferencePages(query, {requestJson, limit}) {
 
 async function keywordPages(query, {env, requestJson, limit}) {
   const include = DOMAINS.searchIncludeDomains, rows = [];
-  if (env.PARALLEL_API_KEY) {
+  for (const key of parallelKeys(env)) {
     try {
-      const data = await requestJson("https://api.parallel.ai/v1/search", {method: "POST", headers: {"content-type": "application/json", "x-api-key": env.PARALLEL_API_KEY}, body: JSON.stringify({objective: `Official archive, museum, university or government web pages that host photographs or footage of: ${query}`, search_queries: [query, `${query} historical photograph archive`], mode: "fast"})});
+      const data = await requestJson("https://api.parallel.ai/v1/search", {method: "POST", headers: {"content-type": "application/json", "x-api-key": key}, body: JSON.stringify({objective: `Official archive, museum, university or government web pages that host photographs or footage of: ${query}`, search_queries: [query, `${query} historical photograph archive`], mode: "fast"})});
       for (const row of data?.results || []) rows.push({url: row.url, title: row.title || "", source: "parallel"});
-    } catch (error) { if (!["RATE_LIMIT", "AUTH_UNAVAILABLE"].includes(error?.code) && !/429|401|403/.test(String(error?.status || error?.message))) throw error; }
+      break;
+    } catch (error) { if (["RATE_LIMIT", "AUTH_UNAVAILABLE"].includes(error?.code) || /429|401|402|403/.test(String(error?.status || error?.message))) continue; if (!["RATE_LIMIT", "AUTH_UNAVAILABLE"].includes(error?.code) && !/429|401|403/.test(String(error?.status || error?.message))) throw error; }
   }
   for (const key of rows.length ? [] : tavilyKeys(env)) {
     let data;

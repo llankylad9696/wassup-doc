@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {agencyCreditOnOwnDomain, extractWebPageEvidence, originalHostOf, robotsAllows, searchWebDiscovery, tavilyKeys, webDomainClass, webPageRights} from "./lib/providers/web_discovery.mjs";
+import {agencyCreditOnOwnDomain, extractWebPageEvidence, originalHostOf, parallelKeys, robotsAllows, searchWebDiscovery, tavilyKeys, webDomainClass, webPageRights} from "./lib/providers/web_discovery.mjs";
 
 const page = (body, extra = "") => `<html><head><title>Building Hoover Dam</title>${extra}</head><body>${body}</body></html>`;
 const bigImg = (src, alt) => `<img src="${src}" width="1600" alt="${alt}">`;
@@ -74,4 +74,18 @@ test("search: Wikipedia subject article + keyword pages -> agency images with cr
 
 test("non-image media and refused domains return nothing", async () => {
   assert.equal((await searchWebDiscovery("Hoover Dam", {mediaType: "video", requestJson: async () => ({}), requestHtml: async () => ""})).candidates.length, 0);
+});
+
+test("parallel key pool: PARALLEL_API_KEY, PARALLEL_API_KEY2.. in order; an exhausted key rotates; parallel results feed pages", async () => {
+  assert.deepEqual(parallelKeys({PARALLEL_API_KEY: "p1", PARALLEL_API_KEY3: "p3", PARALLEL_API_KEY2: "p2", PARALLEL_X: "no"}), ["p1", "p2", "p3"]);
+  const seen = [];
+  const requestJson = async (url, options = {}) => {
+    if (String(url).includes("wikipedia.org")) return {query: {search: []}};
+    if (String(url).includes("api.parallel.ai")) { seen.push(options.headers["x-api-key"]); if (options.headers["x-api-key"] === "p1") { const error = new Error("402 credits exhausted"); error.status = 402; throw error; } return {results: [{url: "https://www.usbr.gov/lc/hooverdam/x.html", title: "x", excerpts: []}]}; }
+    throw new Error("tavily must not be called when parallel answered");
+  };
+  const html = page(bigImg("/images/H010.jpg", "Concrete pour, Hoover Dam"));
+  const result = await searchWebDiscovery("Hoover Dam", {limit: 5, env: {PARALLEL_API_KEY: "p1", PARALLEL_API_KEY2: "p2", TAVILY_KEY: "t1"}, requestJson, requestHtml: async () => html});
+  assert.deepEqual(seen, ["p1", "p2"]);
+  assert.equal(result.candidates[0].providerMetadata.discoverySource, "parallel");
 });
