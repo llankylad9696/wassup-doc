@@ -1,0 +1,37 @@
+{
+  "security": {
+    "auth": {
+      "selectedType": "oauth-personal",
+      "enforcedType": "oauth-personal"
+    }
+  },
+  "privacy": {
+    "usageStatisticsEnabled": false
+  },
+  "telemetry": {
+    "enabled": false
+  },
+  "general": {
+    "checkpointing": {
+      "enabled": false
+    }
+  },
+  "tools": {
+    "exclude": ["google_web_search", "web_fetch", "save_memory"]
+  },
+  "modelConfigs": {
+    "customAliases": {
+      "lane-high": {
+        "extends": "chat-base-3",
+        "modelConfig": {
+          "model": "gemini-3.1-pro-preview",
+          "generateContentConfig": {
+            "thinkingConfig": {
+              "thinkingLevel": "HIGH"
+            }
+          }
+        }
+      }
+    }
+  }
+}

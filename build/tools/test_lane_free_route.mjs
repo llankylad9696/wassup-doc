@@ -24,12 +24,15 @@ const lane = (order, model, env = {}) => spawnSync("bash", [path.join(root, "pla
   {encoding: "utf8", shell: false, timeout: 60000, env: {...process.env, LANE_WORKTREE: wt, ...env}});
 
 const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/free_lane_models.json"), "utf8"));
-assert(Array.isArray(config.models) && config.models.every(m => /^(orca|omniroute):/.test(m.id)), "free lane models carry a route prefix");
+assert(Array.isArray(config.models) && config.models.every(m => /^(orca|omniroute|gemini):/.test(m.id)), "free lane models carry a route prefix");
 const unqualified = config.models.find(m => m.status !== "qualified")?.id || "orca:not-a-listed-model";
 
 const refused = lane(orderFor("WFREE1", "mechanical"), unqualified);
 assert.equal(refused.status, 66, `free-lane-models-qualified: an unqualified free model is refused (${refused.stderr})`);
 assert.match(refused.stderr, /not qualified/);
+const geminiRefused = lane(orderFor("WGEM1", "implementation"), "gemini:lane-high");
+assert.equal(geminiRefused.status, 66, "free-lane-models-qualified: the Gemini CLI route runs only once qualified");
+assert.match(geminiRefused.stderr, /not qualified/);
 const complex = lane(orderFor("WFREE2", "complex"), "orca:any-model");
 assert.equal(complex.status, 66, "a free model never takes complex work");
 assert.match(complex.stderr, /complex work|facts\|mechanical\|implementation only/);

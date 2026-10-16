@@ -2,7 +2,7 @@
 # Qualify a free lane model by replaying a COLLECTED order from its start commit (user 2026-10-16: "qualify the best free
 # OmniRoute model"). Pass = the order's own Acceptance tests AND the hidden reference tests from the collected commit pass on
 # the model's code, and it changed no file outside the reference commit's file set (+ its report). Writes a JSON verdict.
-# Usage: plan/tools/qualify_free_lane.sh <order.md> <start-commit> <reference-commit> <orca:id|omniroute:id> [extra test ...]
+# Usage: plan/tools/qualify_free_lane.sh <order.md> <start-commit> <reference-commit> <orca:id|omniroute:id|gemini:alias> [extra test ...]
 set -u
 order="$1"; start="$2"; ref="$3"; model="$4"; shift 4; extra_tests=("$@")
 root="$(cd "$(dirname "$0")/../.." && pwd)"
