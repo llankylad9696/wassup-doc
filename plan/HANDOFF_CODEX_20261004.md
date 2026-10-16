@@ -4727,3 +4727,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   8774c6a^ 8774c6a gemini:lane-high` (background; verdict .tmp/qual/W617/gemini-lane-high/verdict.json). (3) record the result in
   free_lane_models.json qualifications; status qualified + kinds only on pass.
 - Then: fixture wiring of runTreatmentQaGate (+ full-res frames), S27 calibration on full frames, full qualification, rehearsal, ship.
+
+## UPDATE 379 (2026-10-16 ~21:45 SAST) - Gemini CLI retired for AI Pro -> Antigravity CLI (agy) route; W617 qualification RUNNING
+- Gemini CLI sign-in failed ("no longer supported for Gemini Code Assist for individuals ... migrate to Antigravity"); uninstalled.
+  User installed + signed in to agy 1.4.0 (%LOCALAPPDATA%/agy/bin). `agy models`: gemini-3.8-flash-{high,medium,low}, claude-sonnet-4-6,
+  claude-opus-4-6-thinking, gpt-oss-120b-medium (no Gemini Pro slug). Probes: headless JSON 9 s; bug-fix + node test 39 s with curl
+  and git commit denied by the regex deny policy (Windows needs `command(regex:...)` rules; plain `command(node)` never matches).
+- b026c41 + next commit: lane.sh `agy:<model>` route (run_agy_route), policy build/config/agy_lane_permissions.json (model, effort high,
+  60m timeout, allow/deny) written into ~/.gemini/antigravity-cli/settings.json before each run, fail closed; prompt file
+  plan/orders/<ID>/LANE_PROMPT.md in the worktree (removed after). Qualification replays exempt from the COLLECTED refusal.
+- RUNNING: `qualify_free_lane.sh plan/orders/W617/W617-ORDER.md 8774c6a^ 8774c6a agy:gemini-3.8-flash-high` (worktree
+  .worktrees/Q-W617-agy-gemini-3-8-flash-high, verdict .tmp/qual/W617/agy-gemini-3-8-flash-high/verdict.json). On pass: set
+  status qualified + kinds [facts, mechanical, implementation] in free_lane_models.json with the qualification record; on fail:
+  record it, keep not-qualified. Retire the Q- worktree either way (retire_worktrees.sh).
