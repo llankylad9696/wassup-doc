@@ -5961,7 +5961,7 @@
     },
     {
       "id": "lane-order-claimed",
-      "statement": "An order with plan/orders/<ID>/CLAIMED is being built by the director or a director subagent; plan/tools/lane.sh refuses it (exit 70) so two builders never edit one worktree.",
+      "statement": "An order with plan/orders/<ID>/CLAIMED is being built by the director or a director subagent; plan/tools/lane.sh refuses it (exit 70) so two builders never edit one worktree; an order with plan/orders/<ID>/COLLECTED is integrated and is refused the same way, so a queued retry never re-runs it (2026-10-16: a queued Sol retry re-ran W626 after collection).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Free lane models",
       "enforcement": [
         {

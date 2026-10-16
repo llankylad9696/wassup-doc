@@ -35,6 +35,10 @@ fi
 case "$order" in *plan/orders/*/*) order_id="$(basename "$(dirname "$order")")" ;; *) order_id= ;; esac
 # An order the director (or a director subagent) is building directly is CLAIMED: no lane may start it, so two builders never
 # edit one worktree (user 2026-10-16: build with Sonnet/Haiku while Codex lanes wait). Remove plan/orders/<ID>/CLAIMED to release.
+# A COLLECTED order is integrated: re-running it wastes a lane (2026-10-16: a queued Sol retry re-ran W626 minutes after collection).
+if [ -n "$order_id" ] && [ -f "$(dirname "$order")/COLLECTED" ]; then
+  echo "lane refused: $order_id is already COLLECTED (integrated); write a new order for follow-up work" >&2; exit 70
+fi
 if [ -n "$order_id" ] && [ -f "$(dirname "$order")/CLAIMED" ]; then
   echo "lane refused: $order_id is CLAIMED by the director ($(head -1 "$(dirname "$order")/CLAIMED"))" >&2; exit 70
 fi

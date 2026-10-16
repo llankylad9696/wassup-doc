@@ -41,6 +41,11 @@ fs.writeFileSync(path.join(path.dirname(claimedOrder), "CLAIMED"), "director tes
 const claimed = lane(claimedOrder, "gpt-6-luna");
 assert.equal(claimed.status, 70, "lane-order-claimed: a CLAIMED order is refused before any route runs");
 assert.match(claimed.stderr, /CLAIMED by the director/);
+const collectedOrder = orderFor("WCOLL", "mechanical");
+fs.writeFileSync(path.join(path.dirname(collectedOrder), "COLLECTED"), "");
+const collected = lane(collectedOrder, "gpt-6-luna");
+assert.equal(collected.status, 70, "lane-order-claimed: a COLLECTED order is never re-run by a queued lane");
+assert.match(collected.stderr, /already COLLECTED/);
 
 fs.rmSync(temp, {recursive: true, force: true});
 console.log("test_lane_free_route: PASS");
