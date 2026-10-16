@@ -4268,3 +4268,10 @@ registry (build/config/rule_registry.json). Every hard rule lives there (W541); 
   because the 180 s bound changes callGemini). W604 resumes 08:25 on Codex B (.tmp/resume_w604_0825.sh). W615 (held failures
   release on new adopted engine) order committed, not dispatched - dispatch when a Sol account is free.
 - Next batch ship: W614 + W604 (+ W615) together, then re-qualify P12/P09 if callGemini changed.
+
+## UPDATE 345 (2026-10-16 08:10 SAST) - ship 142 ADOPTED 71ad2b5 (07:58); EP001 P00-P02 done, P03 next
+- Ship 142: P01 Luna route check projection-aware (P01 was BLOCKED STALE_CHECKPOINT), W614 (180 s deadline on escalation and strict
+  P12/P09 media calls), P12/P09 Flash-Lite requalified (actual-media passed 3 of 4 runs today; combined_mismatch is the variable case),
+  live contract check LIVE_VALUE in 114 s (plan/orders/W614/live_contract_check.json). W614 COLLECTED.
+- Escalation answers fail their schema (ESCALATION_RESPONSE_INVALID, fail closed) -> W616 order (not dispatched yet).
+- Lanes: W615 dispatched (Sol); W604 resumes 08:25 (.tmp/resume_w604_0825.sh); W616 queued.
