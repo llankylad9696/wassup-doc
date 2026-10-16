@@ -27,7 +27,7 @@ assert.equal(semantic.maxTokens,48000,"the pinned semantic reviewer runs thinkin
 assert.equal(semantic.allowModelFallback,false);
 assert.deepEqual(semantic.googleRequestFormat,{mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingLevel:"high"});
 assert.equal(semantic.mayAccept,false);
-assert.equal(routing.tasks["semantic-frame-review-tiebreak"].model,"gemini-3.8-flash","a split semantic review vote is tie-broken by the reserved complex model");
+assert.equal(routing.tasks["semantic-frame-review-tiebreak"].model,"claude-haiku-5-5","a split semantic review vote is tie-broken by Claude Haiku (independent model family)");
 assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),48545,"the truncation retry stays under the flash-lite ceiling with thirty-five percent headroom");
 // Output ceilings are the provider-reported outputTokenLimit (Google models API 2026-10-15: 3.5 Flash-Lite 65536).
 const declaredCeilings={"gemma-4-31b-it":8192,"gemma-4-26b-a4b-it":8192,"gemini-3.5-flash-lite":65536,"gemini-3.1-flash-lite":8192};

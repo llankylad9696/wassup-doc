@@ -29,6 +29,8 @@ import {qualificationInputsHash} from "./qualification_identity.mjs";
 
 export const SEMANTIC_REVIEW_TASK = "semantic-frame-review";
 export const SEMANTIC_TIEBREAK_TASK = "semantic-frame-review-tiebreak";
+export const CLAUDE_TIEBREAK_PROVIDER = "claude-local";
+export const CLAUDE_TIEBREAK_MODELS = new Set(["claude-haiku-5-5"]);
 export const SEMANTIC_VOTE_COUNT = 3;
 export const SEMANTIC_MAX_REPLACEMENT_VOTES = 2;
 export const SEMANTIC_SAMPLE_LABELS = Object.freeze(["10%", "50%", "90%"]);
@@ -77,7 +79,16 @@ export function validateSemanticReviewRoutes(routing) {
     else if (!Number.isSafeInteger(cap) || cap < Math.ceil(spec.maxTokens * 1.35)) errors.push(`${name} model output cap must leave 35 percent headroom over maxTokens`);
   };
   check(SEMANTIC_REVIEW_TASK, review);
-  check(SEMANTIC_TIEBREAK_TASK, tiebreak);
+  // The tie-break may be Claude Haiku on the desktop bridge (user 2026-10-17: "On tie breaks you can also use haiku surely at low
+  // cost"): an independent model family breaks a Gemini split better than another Gemini, and gemini-3.8-flash has ~20 RPD per key.
+  if (tiebreak?.provider === CLAUDE_TIEBREAK_PROVIDER) {
+    if (!CLAUDE_TIEBREAK_MODELS.has(tiebreak.model)) errors.push(`${SEMANTIC_TIEBREAK_TASK} on Claude must be one of ${[...CLAUDE_TIEBREAK_MODELS].join(", ")}`);
+    if (!Array.isArray(tiebreak.fallbackModels) || tiebreak.fallbackModels.length) errors.push(`${SEMANTIC_TIEBREAK_TASK} must have an empty fallbackModels list`);
+    if (tiebreak.allowModelFallback !== false) errors.push(`${SEMANTIC_TIEBREAK_TASK} must set allowModelFallback to false`);
+    if (tiebreak.mayAccept !== false) errors.push(`${SEMANTIC_TIEBREAK_TASK} must set mayAccept to false`);
+    if (tiebreak.requiresVision !== true) errors.push(`${SEMANTIC_TIEBREAK_TASK} must require vision`);
+    if (!Number.isSafeInteger(tiebreak.maxTokens) || tiebreak.maxTokens < 1) errors.push(`${SEMANTIC_TIEBREAK_TASK} needs a positive integer maxTokens`);
+  } else check(SEMANTIC_TIEBREAK_TASK, tiebreak);
   if (review && tiebreak && review.model === tiebreak.model) errors.push("the tie-break must be a different model than the first-pass reviewer");
   return {ok: errors.length === 0, errors, review, tiebreak};
 }
@@ -171,6 +182,18 @@ function mimeFor(file) {
 }
 
 /** Validate caller frames and read their bytes. Frames are the full-resolution samples, one file per label. */
+/** Width/height from the PNG IHDR or the JPEG SOF marker; null when unreadable (the bridge then rejects the attachment). */
+function imageSize(bytes, mimeType) {
+  if (mimeType === "image/png" && bytes.length > 24) return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
+  for (let i = 2; i + 9 < bytes.length;) {
+    if (bytes[i] !== 0xff) break;
+    const marker = bytes[i + 1], length = bytes.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xc3) return {height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7)};
+    i += 2 + length;
+  }
+  return {width: null, height: null};
+}
+
 export function loadReviewFrames({root, frames}) {
   if (!Array.isArray(frames) || frames.length < 1) throw Object.assign(new Error("review needs at least one full-resolution frame"), {errorClass: "review-frames-missing"});
   const resolvedRoot = path.resolve(root);
@@ -186,7 +209,7 @@ export function loadReviewFrames({root, frames}) {
       throw Object.assign(new Error(`frame ${label} is outside the repository and the bounded fixture temp root`), {errorClass: "contact-sheet-outside-fixture-roots"});
     }
     const bytes = fs.readFileSync(real);
-    return {label, file: real, mimeType, bytes, sha256: digest(bytes), timeSec: Number.isFinite(Number(frame?.timeSec)) ? Number(frame.timeSec) : null};
+    return {label, file: real, mimeType, bytes, sha256: digest(bytes), ...imageSize(bytes, mimeType), timeSec: Number.isFinite(Number(frame?.timeSec)) ? Number(frame.timeSec) : null};
   });
 }
 
@@ -196,6 +219,9 @@ export function buildTreatmentQaRequest({treatmentId, qaProfile, profile, frames
     userText: buildTreatmentQaInstruction({treatmentId, profile, frameCount: frames.length, deterministicSummary}),
     media: frames.map(frame => ({mimeType: frame.mimeType, base64: frame.bytes.toString("base64"), label: `${frame.label} of the move`})),
     responseJsonSchema: buildTreatmentQaResponseSchema(profile),
+    // Claude (tie-break) gets the same frames as attachments, in order, with their labels named in text.
+    imageAttachments: frames.map(frame => ({path: frame.file, sha256: frame.sha256, width: frame.width, height: frame.height})),
+    frameOrderText: `The attached images are, in order: ${frames.map(frame => `${frame.label} of the move`).join(", ")}.`,
   };
 }
 
@@ -323,9 +349,28 @@ export function decideTreatmentReview({votes, tiebreakVerdict = null}) {
   return {outcome: tiebreakVerdict === majority ? majority : "UNSURE", split: true, majority, needsTiebreak: false};
 }
 
+// The desktop bridge accepts only attachments inside the root (no links, no outside paths); fixture frames live in the bounded
+// os.tmpdir() fixture roots, so a Claude vote attaches content-addressed copies under build/runtime.
+export const CLAUDE_ATTACHMENT_DIR = "build/runtime/semantic_review_frames";
+function stageClaudeAttachments(root, attachments) {
+  const dir = path.join(root, ...CLAUDE_ATTACHMENT_DIR.split("/"));
+  fs.mkdirSync(dir, {recursive: true});
+  return attachments.map(item => {
+    const target = path.join(dir, `${item.sha256}${path.extname(item.path) || ".png"}`);
+    if (!fs.existsSync(target) || digest(fs.readFileSync(target)) !== item.sha256) fs.copyFileSync(item.path, target);
+    return {...item, path: target};
+  });
+}
+
 async function castVote({root, episode, task, spec, request, providerMaxOutputTokens, profile, voteIndex, runTask, sleep}) {
   const retryTokens = geminiReviewRetryMaxTokens(spec.maxTokens, providerMaxOutputTokens);
-  const call = budget => withReviewSlot(() => runTask(root, task, {
+  const claude = spec.provider === CLAUDE_TIEBREAK_PROVIDER;
+  const attachments = claude ? stageClaudeAttachments(root, request.imageAttachments) : null;
+  const call = budget => withReviewSlot(() => runTask(root, task, claude ? {
+    systemText: request.systemText, userText: `${request.frameOrderText}
+${request.userText}`, imageAttachments: attachments, jsonMode: true,
+    episode, transmissionPurpose: "semantic-frame-review", requestedOutputTokens: budget, disableCache: true,
+  } : {
     systemText: request.systemText, userText: request.userText, media: request.media, jsonMode: true,
     responseJsonSchema: request.responseJsonSchema, episode, transmissionPurpose: "semantic-frame-review",
     requestedOutputTokens: budget, providerMaxOutputTokens, disableCache: true,
@@ -405,7 +450,7 @@ export async function reviewTreatmentFrames({
     if (stored) return {...stored, ...evidence, cacheHit: true, mayAccept: false};
   }
   const providerCap = Number(routing.geminiModelLimits[routes.review.model].maxOutputTokens);
-  const tiebreakCap = Number(routing.geminiModelLimits[routes.tiebreak.model].maxOutputTokens);
+  const tiebreakCap = routes.tiebreak.provider === CLAUDE_TIEBREAK_PROVIDER ? routes.tiebreak.maxTokens : Number(routing.geminiModelLimits[routes.tiebreak.model].maxOutputTokens);
   const cast = (task, spec, cap, voteIndex) => castVote({root, episode: fixtureEpisode, task, spec, request, providerMaxOutputTokens: cap, profile, voteIndex, runTask, sleep});
 
   const attempts = await Promise.all(Array.from({length: SEMANTIC_VOTE_COUNT}, (_, index) => cast(SEMANTIC_REVIEW_TASK, routes.review, providerCap, index)));

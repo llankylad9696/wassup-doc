@@ -265,7 +265,8 @@
     "gemini-3.7-flash",
     "gemini-3.6-flash",
     "gemini-3.5-flash",
-    "gemini-3-flash-preview"
+    "gemini-3-flash-preview",
+    "claude-haiku-5-5"
   ],
   "gemmaModelFallback": [
     "gemma-4-31b-it",
@@ -378,6 +379,7 @@
     "onExhausted": "PAUSE_CHECKPOINT"
   },
   "claudeDesktop": {"maxInputTokensPerRequest": 90000, "haikuModel": "claude-haiku-5-5"},
+  "providerOutputLimits": {"claude-local": {"claude-haiku-5-5": {"maxOutputTokens": 32000, "source": "conservative floor below the published Claude Haiku output cap; the semantic-review tie-break asks for at most 6000 (2026-10-17)"}}},
   "pMediaEscalation": {
     "schemaVersion": 1,
     "id": "p09-p12-media-escalation-v1",
@@ -630,18 +632,15 @@
       "rule": "W629: the treatment semantic reviewer is exactly one model with no fallback chain (the judging model silently changed with quota, gemma-4-26b on 10-11 and flash-lite on 10-16, so identical frames flipped PASS to FAIL). A vote answered by any other model is INVALID (route-model-mismatch); an unavailable model blocks (review-unavailable), never a silent substitute. Google request format as the P05 judge: per-frame full-resolution images, thinking high; maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 with the 35% admission headroom and covers thinking tokens."
     },
     "semantic-frame-review-tiebreak": {
-      "provider": "gemini",
-      "model": "gemini-3.8-flash",
+      "provider": "claude-local",
+      "model": "claude-haiku-5-5",
       "fallbackModels": [],
       "requiresVision": true,
-      "maxTokens": 48000,
+      "maxTokens": 6000,
       "mayAccept": false,
       "allowModelFallback": false,
-      "googleRequestFormat": {
-        "mediaResolution": "MEDIA_RESOLUTION_HIGH",
-        "thinkingLevel": "high"
-      },
-      "rule": "W629: one tie-break vote by the reserved complex model when the three semantic-review votes split. If it agrees with the two-vote majority that verdict stands; otherwise the treatment is UNSURE, not qualified, and listed for director adjudication. 3.8 Flash is ~20 RPD per key: it is called only on a split, never as a first vote."
+      "onUnavailable": "BLOCK",
+      "rule": "One tie-break vote when the three gemini-3.5-flash-lite votes split: Claude Haiku 5.5 on the logged-in desktop account (bridge, W607), the same frames and checks. An independent model family breaks a Gemini split better than another Gemini, and gemini-3.8-flash has ~20 RPD per key (user 2026-10-17: \"On tie breaks you can also use haiku surely at low cost\"). If it agrees with the two-vote majority that verdict stands; otherwise UNSURE, not qualified, director adjudication. Every request stays under the 100k-token Haiku band."
     },
     "snapshot-smoke-review": {
       "provider": "gemini",

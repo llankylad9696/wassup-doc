@@ -6072,6 +6072,30 @@
       "status": "enforced"
     },
     {
+      "id": "semantic-tiebreak-haiku",
+      "statement": "A split treatment semantic review (three pinned gemini-3.5-flash-lite votes that disagree) gets one tie-break vote from Claude Haiku 5.5 (claude-local, the logged-in desktop account via the bridge, W607): an independent model family, the same frames as attachments staged under build/runtime/semantic_review_frames, no fallback, under the 100k-token band. A tie-break against the majority is UNSURE and never passes (user 2026-10-17: \"On tie breaks you can also use haiku surely at low cost\").",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Semantic-review tie-break is Claude Haiku",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/treatment_qa_review.mjs",
+          "symbol": "CLAUDE_TIEBREAK_MODELS"
+        },
+        {
+          "kind": "guard",
+          "file": "build/config/llm_routing.json",
+          "symbol": "semantic-frame-review-tiebreak"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_review.mjs",
+          "symbol": "semantic-tiebreak-haiku",
+          "assertion": "assert.equal(TIEBREAK_MODEL, \"claude-haiku-5-5\", \"semantic-tiebreak-haiku: Claude Haiku (an independent model family) breaks a Gemini split\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "semantic-reviewer-pinned-no-fallback",
       "statement": "The treatment semantic reviewer is exactly one model (gemini-3.5-flash-lite, thinking high, media resolution high) with allowModelFallback false and an empty fallback list; a vote answered by any other model is INVALID (route-model-mismatch) and an unavailable pinned model blocks the review (review-unavailable), never a substitute and never a PASS.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Treatment visual QA is deterministic-first, pinned and calibrated (W629, 2026-10-16)",

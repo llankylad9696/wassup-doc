@@ -17,7 +17,8 @@ const flag = (name, fallback = null) => { const index = args.indexOf(name); retu
 
 function channelRoots() {
   const registry = JSON.parse(fs.readFileSync(path.join(engineRoot, "../channels/registry.json"), "utf8"));
-  return Object.values(registry.channels || {}).map(row => path.resolve(row.root)).filter(root => fs.existsSync(root));
+  // The engine root too: treatment qualification fixtures file their Haiku semantic-review tie-breaks there (2026-10-17).
+  return [...new Set([engineRoot, ...Object.values(registry.channels || {}).map(row => path.resolve(row.root))])].filter(root => fs.existsSync(root));
 }
 function writePrompts() {
   const rows = [];

@@ -28,7 +28,8 @@ const REVIEW_MODEL = routes.review.model, TIEBREAK_MODEL = routes.tiebreak.model
 
 // --- semantic-reviewer-pinned-no-fallback: the shipped config is one model, no fallback, thinking high, and a drift fails closed.
 assert.equal(REVIEW_MODEL, "gemini-3.5-flash-lite", "semantic-reviewer-pinned-no-fallback: the first-pass reviewer is gemini-3.5-flash-lite");
-assert.equal(TIEBREAK_MODEL, "gemini-3.8-flash", "the reserved complex model breaks a split");
+assert.equal(TIEBREAK_MODEL, "claude-haiku-5-5", "semantic-tiebreak-haiku: Claude Haiku (an independent model family) breaks a Gemini split");
+assert.equal(routes.tiebreak.provider, "claude-local", "the Haiku tie-break runs on the logged-in desktop account (bridge)");
 assert.deepEqual(routes.review.fallbackModels, [], "semantic-reviewer-pinned-no-fallback: no fallback chain");
 assert.equal(routes.review.allowModelFallback, false);
 assert.equal(routes.review.googleRequestFormat.thinkingLevel, "high");
@@ -150,7 +151,11 @@ try {
   const agree = fakeModel(({task, index}) => task === SEMANTIC_TIEBREAK_TASK ? {verdict: "PASS"} : {verdict: index === 2 ? "FAIL" : "PASS"});
   const resolved = await review({runTask: agree.runTask, renderIdentity: {...renderIdentity, params: {label: "Split agree"}}});
   assert.equal(agree.calls.filter(call => call.task === SEMANTIC_TIEBREAK_TASK).length, 1, "exactly one tie-break call");
-  assert.equal(agree.calls.find(call => call.task === SEMANTIC_TIEBREAK_TASK).input.media.length, 3, "the tie-break gets the same request");
+  const tiebreakInput = agree.calls.find(call => call.task === SEMANTIC_TIEBREAK_TASK).input;
+  assert.equal(tiebreakInput.imageAttachments.length, 3, "the Haiku tie-break gets the same three frames as attachments");
+  assert(tiebreakInput.imageAttachments.every(item => item.path && /^[a-f0-9]{64}$/.test(item.sha256) && item.width > 0 && item.height > 0), "attachments carry path, sha256 and size");
+  assert.match(tiebreakInput.userText, /in order: 10% of the move, 50% of the move, 90% of the move/, "frame labels reach Claude in text");
+  assert.equal(tiebreakInput.media, undefined, "no Gemini media payload goes to Claude");
   assert.equal(resolved.verdict, "PASS");
   assert.equal(resolved.unanimous, false);
   assert.equal(resolved.tiebreak.model, TIEBREAK_MODEL);
