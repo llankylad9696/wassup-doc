@@ -129,6 +129,19 @@ assert.equal(withMapValues.terminalGap.some(row => row.opportunityId === mapOp.o
 const unresolvedMapRow = sealDataValueRow({...mapRow, status: "UNRESOLVED", sourceId: null, value: null, provenance: null, rights: null, attempts: [], code: "NOT_RESOLVED"});
 const unresolvedMap = sealDataValueSet({episodeId: fixtureEpisode, runId: mapRunId, registryHash: hash("w434-registry"), values: [unresolvedMapRow]});
 assert.equal(buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts, dataValues: unresolvedMap}).dataCoverage.opportunities[0].status, "GAP");
+// W620: an abstract BASE shot (W619 claim level) with a resolved data-fed map is covered without any footage; the same shot as a literal
+// claim (or with no claim level, fail closed) still needs real inventory.
+const abstractBase = level => {
+  const op = {...mapOp, kind: "base", ...(level ? {claimLevel: level} : {})};
+  const row = sealDataValueRow({...mapRow, opportunityId: op.opportunityId});
+  const values = sealDataValueSet({episodeId: fixtureEpisode, runId: mapRunId, registryHash: hash("w434-registry"), values: [row]});
+  return buildInventorySummary({candidates: [], checks: [], opportunities: [op], capabilitySnapshot: mapSnapshot, checkContexts: [buildCandidateCheckContext({requirement: op, rubric: {minimumScore: 50, minimumCoverage: 0.5}})], dataValues: values});
+};
+const abstractCovered = abstractBase("abstract");
+assert.equal(abstractCovered.terminalGap.length, 0, "an abstract shot is covered by its data-fed map treatment");
+assert.equal(abstractCovered.baseCoverage.opportunities[0].status, "COVERED");
+assert.equal(abstractCovered.qualifiedTreatmentCoverage.opportunities[0].status, "COVERED");
+for (const level of ["literal", "representative", null]) assert.ok(abstractBase(level).terminalGap.length > 0, `a ${level || "unstated"} shot still needs real inventory`);
 const routeOp = {...mapOp, candidateTreatmentIds: ["map-route"]};
 assert.equal(buildInventorySummary({candidates: [], checks: [], opportunities: [routeOp], capabilitySnapshot: mapSnapshot, checkContexts: [buildCandidateCheckContext({requirement: routeOp, rubric: {minimumScore: 50, minimumCoverage: 0.5}})], dataValues: mapValues}).dataCoverage.opportunities[0].status, "GAP");
 assert.notEqual(withMapValues.candidateHash, noMapValues.candidateHash);

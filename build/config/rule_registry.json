@@ -5757,6 +5757,26 @@
         {"kind":"test","file":"build/tools/test_p05_claude_judge.mjs","symbol":"W619 claim levels","assertion":"{action:\"reject\",outcome:\"generic-literal\"},\"a missing claim level is literal\""}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p06-abstract-catalog-coverage",
+      "statement": "An abstract shot (W619 claim level) is covered at P06 by a qualified data-fed chart or map treatment without footage; literal, representative and unstated shots still need real inventory, and generated-media rules are unchanged (W620).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W620/W620-ORDER.md",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/inventory_summary.mjs","symbol":"abstractDataFed"},
+        {"kind":"test","file":"build/tools/test_inventory_summary.mjs","symbol":"abstract BASE shot","assertion":"assert.equal(abstractCovered.terminalGap.length, 0, \"an abstract shot is covered by its data-fed map treatment\")"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-requirement-fair-budget",
+      "statement": "P05 waves are breadth first: a requirement with no judged pair takes only its strongest option per wave, and abstract shots are scheduled after literal and representative ones, so a wall budget never leaves most requirements unjudged (W620; EP001 2026-10-16 judged 494 pairs covering 161 of 466 requirements).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W620/W620-ORDER.md",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
+        {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"W620 breadth","assertion":"assert.deepEqual(wave,[\"r1-a\",\"r2-a\",\"r3-a\",\"r0-a\"],\"one strongest option per unjudged requirement, abstract last\")"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

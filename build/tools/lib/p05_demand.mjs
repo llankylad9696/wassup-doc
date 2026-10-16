@@ -5,6 +5,7 @@ import {readChannelMediaMemory} from "./channel_media_memory.mjs";
 import {isFallbackRightsBasis} from "./rights_licenses.mjs";
 import {p03PlannerFields} from "./p_provider_requests.mjs";
 import {contentClassFor} from "./sourcing_query_planner.mjs";
+import {claimLevelOf} from "./p03_visual_plan.mjs";
 import crypto from "node:crypto";
 import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
@@ -55,10 +56,14 @@ export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBa
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true}){
   const selected=[];
-  for(const row of requirements){const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),state=acceptedState(need,finished.get(id)||[]);if(state.met&&state.strong>0)continue;
+  // W620 (EP001 2026-10-16: the wall budget ran out inside the first wave after 494 pairs, so 161 requirements got ~3 judgements and 305
+  // got none): breadth first. A requirement with no judged pair yet takes only its strongest option this wave, and abstract shots (W619
+  // claim level; a data/map treatment can fill them) are scheduled after literal and representative ones.
+  const ordered=[...requirements].sort((a,b)=>(claimLevelOf(a)==="abstract")-(claimLevelOf(b)==="abstract"));
+  for(const row of ordered){const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),judged=finished.get(id)||[],state=acceptedState(need,judged);if(state.met&&state.strong>0)continue;
     // Met only by GENERIC media: one more option per wave while open options remain (the best grade available fills the beat).
     const remaining=state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
-    const count=Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate)));
+    const count=judged.length?Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate))):1;
     // W610: a wave judges one metadata band per requirement (queues are band-ordered and waves finish before the next is chosen),
     // so medium/weak options are only judged once every stronger option was judged and the beat is still unmet.
     const open=(queues.get(id)||[]).filter(pair=>!pair.dispatched&&(allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license)));

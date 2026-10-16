@@ -8,6 +8,7 @@ import {validateCandidateCheck, buildCandidateCheckContext} from "./candidate_ch
 import {treatmentDataSatisfied, candidateDataKinds} from "./treatment_data.mjs";
 import {EVIDENCE_FED_DATA_KINDS} from "./data_source_router.mjs";
 import {COORDINATE_TREATMENT_BINDINGS, validateDataValueSet, valueIdFor} from "./p_data_values.mjs";
+import {claimLevelOf} from "./p03_visual_plan.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -187,7 +188,8 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
       return Boolean(binding && coordinateCount >= binding.minPoints && (binding.maxPoints === null || coordinateCount <= binding.maxPoints));
     });
   };
-  const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
+  const abstractDataFed = op => claimLevelOf(op) === "abstract" && dataFedTreatments(op).length > 0;
+  const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (op, rows) => rows.length > 0 || abstractDataFed(op));
   const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const overlayCoverage = coverage(isOverlay, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const dataCoverage = coverage(isData, (op, rows) => {
@@ -196,7 +198,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     return wanted.size > 0 && rows.some(row => wanted.has(row.candidateId));
   });
   const qualifiedTreatmentCoverage = coverage(op => (op.candidateTreatmentIds || []).length > 0,
-    (op, rows) => rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
+    (op, rows) => abstractDataFed(op) || rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
   const terminalGap = opportunities.filter(object).filter(required).flatMap(op => {
     const entries = usableByOpportunity.get(op.opportunityId) || [];
     const treatmentIds = Array.isArray(op.candidateTreatmentIds) ? op.candidateTreatmentIds : [];
@@ -204,6 +206,9 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
       entries.some(entry => entry.treatmentOptions.includes(treatmentId)));
     const hasData = dataCoverage.opportunities.find(row => row.opportunityId === op.opportunityId)?.status === "COVERED";
     if (isData(op) && dataFedTreatments(op).length) return [];
+    // W620: an abstract shot (W619 claim level: numbers, geography) is covered by a qualified data-fed chart or map treatment; it never
+    // needs footage. Literal and representative shots are unchanged, and generated media is not involved.
+    if (abstractDataFed(op)) return [];
     if (entries.length && (!treatmentIds.length || qualified.length) &&
       (!isSignature(op) && !isOverlay(op) || qualified.length) && (!isData(op) || hasData)) return [];
     const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";

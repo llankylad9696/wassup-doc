@@ -27,7 +27,9 @@ const sorted=orderP05Options([fallback,open,higher],{targets:{minimumMovingFoota
 assert.deepEqual(sorted.map(item=>item.candidate.candidateId),["high","open","fallback"]);
 const queues=new Map([["wave",sorted]]),finished=new Map();
 const first=selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false});
-assert.deepEqual(first.map(item=>item.candidate.candidateId),["high","open"]);
+// W620 breadth first: a requirement with nothing judged yet takes only its strongest option per wave.
+assert.deepEqual(first.map(item=>item.candidate.candidateId),["high"]);
+assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false}).map(item=>item.candidate.candidateId),["open"]);
 assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false}),[]);
 assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:true}).map(item=>item.candidate.candidateId),["fallback"]);
 finished.set("wave",[accepted(higher),accepted(open)]);
@@ -44,9 +46,15 @@ assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,confi
   assert.deepEqual(ordered.map(item=>item.metadataBand),["strong","medium","medium","weak"],"each option records its band");
   const bandQueues=new Map([["bands",ordered]]),bandFinished=new Map();
   assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}).map(item=>item.candidate.candidateId),["strong"],"first wave judges only the strong band");
+  bandFinished.set("bands",[{pair:strong,unit:{status:"COMPLETE",reviewed:{check:{decision:"REJECT"}}}}]); // the wave finishes before the next is chosen
   assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}).map(item=>item.candidate.candidateId),["medium","unknown"],"medium fills the gap while the beat is unmet");
   bandFinished.set("bands",[accepted(strong),accepted(medium)]);
   assert.deepEqual(selectP05Wave({requirements:[req],queues:bandQueues,finished:bandFinished,config,allowFallback:false}),[],"weak options are never judged once the beat is met");}
+// W620: with a budget for only a few pairs, every unjudged requirement gets its strongest option before any gets a second, and an
+// abstract shot (W619 claim level, data/map-fillable) is scheduled after literal ones.
+{const reqs=["r1","r2","r3"].map(id=>row(id)),abstract={...row("r0"),claimLevel:"abstract"},q=new Map([...reqs,abstract].map(r=>[r.opportunityId,[pair(r.opportunityId+"-a",r,"video","CC-BY",90),pair(r.opportunityId+"-b",r,"video","CC-BY",80)]]));
+  const wave=selectP05Wave({requirements:[abstract,...reqs],queues:q,finished:new Map(),config,allowFallback:false}).map(item=>item.candidate.candidateId);
+  assert.deepEqual(wave,["r1-a","r2-a","r3-a","r0-a"],"one strongest option per unjudged requirement, abstract last");}
 const handoff=p05Handoff([requirement],queues,finished,config,"budget");
 assert.equal(handoff.met,1);assert.equal(handoff.gaps.length,0);
 const extra=pair("extra",requirement);queues.get("wave").push(extra);
