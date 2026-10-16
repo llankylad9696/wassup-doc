@@ -4791,3 +4791,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   (prompt/profile, not labels, unless a label is wrong); treatment fixture full run; publish qualification; rehearsal; ONE ship; EP001.
 - Hygiene note: every import of render_catalog_adopted_fixture.mjs creates a %TEMP%/w69-catalog-fixture-* dir (module-level
   mkdtemp); --build-only runs leave ~30 MB each. Outside the repo, so not deleted (mandate); fix the class: lazy PROTO_ROOT.
+
+## UPDATE 383 (2026-10-16 ~23:50 SAST) - catalog fix batch committed; rerun + calibration RUNNING; 5h 75% / weekly 53%
+- 2nd catalog run (2e01b52 code): 33/46 PASS gate+review. Remaining fixed in 08211cc: line charts never drew (polyline lacked the
+  tween's catalog-line-path class; points now appear as reached), bar-chart-race bars grow per frame across 75% of the beat,
+  before-after-wipe title/source were hidden under the full-frame states (labels + SOURCE now overlay; art layer dropped),
+  pull-back-reveal/rack-focus focus labels on separate rows, pan-stations "Â·" mojibake, fade-through = outgoing -> through card ->
+  incoming (edge seam with optional subjects). Earlier f812314 covers match-cut/directional-wipe/light-sweep-pass.
+- 9cc5a7e stable catalog fixture root %TEMP%/wassupdoc-catalog-fixture (no more per-import mkdtemp); 4504fba per-phase wall clock in
+  the catalog summary (wallClock.build/render/framesAndSheets/gateAndReview/gateMs/reviewMs); ef26fac plan/tools/qualify_treatments.sh
+  is the current full qualification runner (parallel fixtures -> publish -> no-PASS-lost gate; QUAL_REQUIRED env for must-pass ids).
+- RUNNING: catalog rerun on 08211cc (.tmp/catalog_full_20261016c.log; summary %TEMP%/wassupdoc-catalog-fixture/...; note this run
+  predates 4504fba so no wallClock block) and the reviewer calibration (.tmp/calibration_20261016.log).
+- Next: read both; if the catalog is 46/46 and calibration passes -> `bash plan/tools/qualify_treatments.sh` (publishes receipts;
+  needs a passing calibration receipt) -> review the verdict diff -> commit receipts -> contained rehearsal -> ONE ship -> EP001.
