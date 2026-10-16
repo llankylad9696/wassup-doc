@@ -26,6 +26,7 @@ export async function runTreatmentFixtureQa({
     seen.add(item.caseId);
     if (!treatments?.[item.treatmentId]) throw new Error(`treatment fixture QA has no treatment entry for ${item.treatmentId}`);
   }
+  const gateStarted = Date.now();
   const gate = await runGate({
     root, fixtureDir: projectDir, hyperframesRoot,
     treatments: cases.map(item => ({
@@ -34,6 +35,7 @@ export async function runTreatmentFixtureQa({
       overlaySelectors: item.overlaySelectors, decorativeSelectors: item.decorativeSelectors,
     })),
   });
+  const gateMs = Date.now() - gateStarted, reviewStarted = Date.now();
   const byCase = new Map(gate.results.map(row => [row.treatmentId, row]));
   const groups = new Map();
   for (const item of cases) groups.set(item.treatmentId, [...(groups.get(item.treatmentId) || []), item]);
@@ -62,5 +64,5 @@ export async function runTreatmentFixtureQa({
     });
     rows.push({...row, deterministic: {...row.deterministic, findings: deterministic.findings}});
   }
-  return {gate: {gateVersion: gate.gateVersion, hyperframesVersion: gate.hyperframesVersion, passed: gate.passed, projects: gate.projects}, rows};
+  return {gate: {gateVersion: gate.gateVersion, hyperframesVersion: gate.hyperframesVersion, passed: gate.passed, projects: gate.projects, wallClockMs: gateMs}, reviewWallClockMs: Date.now() - reviewStarted, rows};
 }

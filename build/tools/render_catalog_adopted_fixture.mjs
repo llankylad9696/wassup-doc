@@ -342,9 +342,13 @@ export function catalogGateDescriptor(row) {
 }
 
 export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) {
+  const phaseMs = {}, started = Date.now(); let mark = started;
+  const lap = name => { const now = Date.now(); phaseMs[name] = now - mark; mark = now; };
   const built = await buildCatalogAdoptedFixtureComposition({ only });
+  lap("build");
   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
   const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
+  lap("render");
   const results = [];
   const reviewInputs = [];
   for (const row of built.rows) {
@@ -363,6 +367,7 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
     results.push(result);
     reviewInputs.push({row, result, sheet});
   }
+  lap("framesAndSheets");
   // Deterministic HyperFrames check gate over every case, then the pinned semantic review on the full-resolution frames (W629).
   const qa = await runTreatmentFixtureQa({
     root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash,
@@ -371,11 +376,12 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
       profile: {checks: row.qaChecks, completenessFrame: row.completenessFrame, legibilityFrames: row.legibilityFrames},
       contactSheetFile: sheet.file, contactSheetRelative: result.contactSheet, contactSheetSha256: result.contactSha256}])),
   });
+  lap("gateAndReview");
   const semanticRows = qa.rows;
   const semanticReview = {status: semanticRows.every(row => row.passed) ? "passed" : semanticRows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, deterministicGate: qa.gate, framesDir: FRAME_DIR, rows: semanticRows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
   const pixelsPassed = results.length === (only?.length || 46) && results.every(row => row.rendered);
-  const summary = { schemaVersion: 1, status: pixelsPassed && semanticReview.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, semanticReview, results, createdAt: new Date().toISOString() };
+  const summary = { schemaVersion: 1, status: pixelsPassed && semanticReview.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, semanticReview, wallClock: {...phaseMs, gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs, totalMs: Date.now() - started}, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; review=${semanticRows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
   return summary;
