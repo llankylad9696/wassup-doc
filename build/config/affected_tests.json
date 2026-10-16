@@ -3322,6 +3322,18 @@
     {
       "path": "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
       "tests": ["build/tools/test_w606_model_route_contract_check.mjs"]
+    },
+    {
+      "path": "build/tools/lib/providers/web_discovery.mjs",
+      "tests": ["build/tools/test_web_discovery.mjs"]
+    },
+    {
+      "path": "build/tools/test_web_discovery.mjs",
+      "tests": ["build/tools/test_web_discovery.mjs"]
+    },
+    {
+      "path": "build/config/web_discovery_domains.json",
+      "tests": ["build/tools/test_web_discovery.mjs"]
     }
   ],
   "excludedTests": []

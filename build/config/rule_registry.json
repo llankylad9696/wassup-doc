@@ -257,6 +257,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/web_discovery_domains.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/retention_policy.json",
       "tier": "HARDCODED"
     },
@@ -2469,6 +2473,26 @@
       "id": "config-governance-provider-rate-limits",
       "statement": "build/config/provider_rate_limits.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_rate_limits.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-web-discovery-domains",
+      "statement": "build/config/web_discovery_domains.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/web_discovery_domains.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
           "kind": "gate",
@@ -5785,6 +5809,16 @@
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
         {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"W620 breadth","assertion":"assert.deepEqual(wave,[\"r1-a\",\"r2-a\",\"r3-a\",\"r0-a\"],\"one strongest option per unjudged requirement, abstract last\")"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "web-discovery-rights-at-item",
+      "statement": "A web-discovery image is admitted only with an explicit open-licence or public-domain statement on its page, or a federal agency site policy on that agency's own domain with no copyright mark and no third-party credit on the page or the image; stock and social domains are refused (F16).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Web discovery provider (user 2026-10-16); plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F16",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/providers/web_discovery.mjs","symbol":"webPageRights"},
+        {"kind":"test","file":"build/tools/test_web_discovery.mjs","symbol":"agency site policy","assertion":"assert.equal(webPageRights(\"https://www.usbr.gov/b.html\", credited).usable, false, \"a non-agency credit refuses agency-policy admission\")"}
       ],
       "status": "enforced"
     }
