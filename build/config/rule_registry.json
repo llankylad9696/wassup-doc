@@ -6072,6 +6072,25 @@
       "status": "enforced"
     },
     {
+      "id": "treatment-qualification-reuse",
+      "statement": "Treatment qualification redoes only what changed: each semantic review is keyed by that treatment's rendered content (its fragment markup, timeline, the CSS that can reach its root, staged asset bytes, the page shell) and its own QA profile, never by a hash of the whole qualification tree; reviews run concurrently; every run prints per-phase wall clock and cache hits (user 2026-10-17: \"Why isn't it saving its results and only redoing what failed? It can't take 80 minutes each time\").",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Treatment qualification reuses unchanged work (2026-10-17)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/treatment_fixture_qa.mjs",
+          "symbol": "caseContentSha256"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_fixture_qa.mjs",
+          "symbol": "treatment-qualification-reuse",
+          "assertion": "assert.notEqual(map.renderIdentity.engineTreeSha256, reviewCalls.find(call => call.treatmentId === \"count-up\").renderIdentity.engineTreeSha256, \"each treatment carries its own content identity\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "semantic-tiebreak-haiku",
       "statement": "A split treatment semantic review (three pinned gemini-3.5-flash-lite votes that disagree) gets one tie-break vote from Claude Haiku 5.5 (claude-local, the logged-in desktop account via the bridge, W607): an independent model family, the same frames as attachments staged under build/runtime/semantic_review_frames, no fallback, under the 100k-token band. A tie-break against the majority is UNSURE and never passes (user 2026-10-17: \"On tie breaks you can also use haiku surely at low cost\").",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md Semantic-review tie-break is Claude Haiku",

@@ -42,7 +42,8 @@ const offline = await runTreatmentFixtureQa({root, projectDir: root, episode: "E
 assert(offline.rows.every(row => row.passed === false && row.semantic === "not-run"), "an offline run still gates but never passes without the semantic review");
 await assert.rejects(() => runTreatmentFixtureQa({root, projectDir: root, cases: [cases[0], cases[0]], treatments, runGate, runReview}), /duplicated/);
 
-// Content identity (2026-10-17): the review cache is keyed by what is rendered for a treatment, not the whole qualification tree.
+// Rule treatment-qualification-reuse (2026-10-17): the review cache is keyed by what is rendered for a treatment, not the whole
+// qualification tree.
 assert.notEqual(map.renderIdentity.engineTreeSha256, reviewCalls.find(call => call.treatmentId === "count-up").renderIdentity.engineTreeSha256, "each treatment carries its own content identity");
 assert.equal(map.qaProfileSha256, null, "the review hashes the treatment's own profile, not the whole profiles file");
 await assert.rejects(() => runTreatmentFixtureQa({root, projectDir: root, cases: [{...cases[2], contentSha256: undefined}], treatments, runGate, runReview}), /no content identity/);
