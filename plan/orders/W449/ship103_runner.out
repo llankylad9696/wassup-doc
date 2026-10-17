@@ -1,0 +1,12 @@
+[ship 17:15:34] ship preflight
+ship preflight: READY (176292 channel JSON files checked)
+[ship 17:16:17] export W287 provider qualification snapshot
+[ship 17:16:49] preship check
+preship: 1 untracked engine path(s) must be archived, removed when disposable, or explicitly added to .gitignore:
+  build/.tmp/w248b-scale-xV0Cj8/child-200mb.log
+preship: declared gitignored runtime locations: .codex/control-packet.runtime.json, .tmp/**, archive/untracked-leftovers-*/**, build/runtime/**, build/stage_journal.json, build/STAGE_STATUS.md, build/episode_cursor.json, build/production_mode.json, production/jobs/**, production/reservations/**, production/completed/**
+PRESHIP_PHASE bootstrap seconds=0 status=failed
+[ship 17:17:06] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 107s preship none
+SHIP_EXIT=7

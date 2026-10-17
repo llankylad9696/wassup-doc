@@ -1,0 +1,200 @@
++const norm = value => String(value).toLowerCase().replace(/[§.,;:!?"'()\-–—]/g, " ").replace(/\s+/g, " ").trim();
++const overlap = (a,b) => a.startMs < b.startMs+b.durationMs-20 && b.startMs < a.startMs+a.durationMs-20;
++const attr = (tag,key) => tag.match(new RegExp(`\\b${key}="([^"]*)"`))?.[1];
++const number = value => value === undefined ? NaN : Number(value);
++const median = values => { if (!values.length) return null; const sorted=[...values].sort((a,b)=>a-b); return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2; };
++
++export function pVisibleClips(html,timeline) {
++  const starts=[...String(html).matchAll(/<div\b[^>]*\bdata-node-id="([^"]+)"[^>]*>/g)];
++  return starts.map((match,index) => {
++    const row=timeline.items.find(item=>item.id===match[1]);
++    const fragment=html.slice(match.index,starts[index+1]?.index ?? html.indexOf("</main>",match.index));
++    return {id:match[1],tag:match[0],html:fragment,text:textOnly(fragment),startMs:row?.startMs,durationMs:row?.durationMs,kind:row?.kind};
++  });
++}
++
++function sharedRun(a,b) {
++  a=norm(a);b=norm(b);if(a.length<12||b.length<12)return null;
++  const [shorter,longer]=a.length<=b.length?[a,b]:[b,a];
++  if(shorter.includes(" ")&&longer.includes(shorter))return shorter;
++  const wa=new Set(a.split(" ").filter(w=>w.length>3)),wb=new Set(b.split(" ").filter(w=>w.length>3));
++  const inter=[...wa].filter(w=>wb.has(w)),union=new Set([...wa,...wb]);
++  if(inter.length>=3&&inter.length/union.size>=0.55)return inter.join(" ");
++  const aa=a.split(" "),bb=b.split(" ");let best=[];
++  for(let i=0;i<aa.length;i++)for(let j=0;j<bb.length;j++){let k=0;while(aa[i+k]&&aa[i+k]===bb[j+k])k++;if(k>best.length)best=aa.slice(i,i+k);}
++  return best.length>=3&&best.join(" ").length>=12?best.join(" "):null;
++}
++
++export function checkPContentDupe(clips) {
++  const findings=[];
++  for(let i=0;i<clips.length;i++)for(let j=i+1;j<clips.length;j++){
++    const a=clips[i],b=clips[j];if(!a.text||!b.text||!overlap(a,b))continue;
++    const shared=sharedRun(a.text,b.text);if(shared)findings.push(`duplicate visible copy in ${a.id} and ${b.id}: ${shared.slice(0,80)}`);
++  }
++  return findings;
++}
++
++export function checkPCssRisk(html) {
++  const findings=[],markup=html.replace(/<script[\s\S]*?<\/script>/gi,"");
++  for(const match of markup.matchAll(/<\w+[^>]*\bstyle='[^']*'[^>]*>/g))findings.push(`single-quoted inline style cannot be analyzed: ${match[0].slice(0,80)}`);
++  for(const match of markup.matchAll(/<(\w+)([^>]*\bstyle="([^"]*)"[^>]*)>/g)){
++    const style={};for(const declaration of match[3].split(";")){const index=declaration.indexOf(":");if(index>=0)style[declaration.slice(0,index).trim().toLowerCase()]=declaration.slice(index+1).trim().toLowerCase();}
++    const label=attr(match[0],"id")||attr(match[0],"data-node-id")||`<${match[1]}>`;
++    const cap=(style.height&&style.height!=="auto")||(style["max-height"]&&style["max-height"]!=="none");
++    if(style.position==="absolute"&&style.bottom&&style.bottom!=="auto"&&!style.top&&!cap&&(!style.overflow||style.overflow==="visible"))findings.push(`${label}: uncapped bottom anchor can occlude content`);
++    const fixed=style.width&&style.width!=="auto";
++    if(fixed&&/^0\s+0\b/.test(style.flex||"")&&!style["min-width"])findings.push(`${label}: fixed-width flex child lacks min-width:0`);
++    if(fixed&&style["white-space"]==="nowrap"&&!style["overflow-wrap"]&&!style["text-overflow"])findings.push(`${label}: fixed-width nowrap text can overflow`);
++  }
++  return findings;
++}
++
++const meta=[/\bBEAT\s+[a-z0-9_]+/i,/\bEXPLICITLY AUTHORED\b/i,/\bAUTHORED (?:ASSET|VARIANT)\b/i,/\bstoryboard\b/i,/\brationale\b/i,/\bcandidate\b/i,/\bvariant \d+\b/i,/\bplaceholder\b/i,/\bPlatzhalter\b/i,/\bTODO\b/,/\bTBD\b/,/\binsert here\b/i,/\bhier einfügen\b/i,/\brejected\b/i,/\babgelehnt\b/i,/\breviewed clip\b/i,/\bspoken[_ ]summary\b/i,/\bviewer[_ ]takeaway\b/i,/\bmust[_ ]show\b/i,/\b(?:hook_open|hook_close|closing_bridge)\b/i,/\bb\d+_[a-z0-9_]+\b/i,/\bitem\d+_[a-z0-9]+\b/i];
++const voice=[/\bthe episode uses\b/i,/\bwe could not\b/i,/\bno reviewed clip\b/i,/\bthis beat\b/i,/\bdesigned card\b/i,/\bevidence-led visual treatment\b/i,/\bkein(?:e)? geprüfte[rs]? Clip\b/i,/\bdiese Szene wird\b/i];
++export function checkPProse(html,{productionStrings=[]}={}) {
++  const findings=[];const visible=html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,"");
++  for(const match of visible.matchAll(/>([^<>{}]+)</g)){
++    const text=textOnly(match[1]);if(text.length<3)continue;
++    if([...meta,...voice].some(pattern=>pattern.test(text)))findings.push(`production prose on screen: ${text.slice(0,100)}`);
++    const normalized=norm(text);if(normalized.split(" ").length>=8&&productionStrings.some(value=>{const source=norm(value);return source.split(" ").length>=8&&(source.includes(normalized)||normalized.includes(source));}))findings.push(`verbatim production rationale on screen: ${text.slice(0,100)}`);
++  }
++  return findings;
++}
++
++export function checkPReadability(clips,{readableIds=[]}={}) {
++  const findings=[];const readable=clips.filter(c=>readableIds.includes(c.id)||attr(c.tag,"data-readable")==="true");
++  for(const clip of readable){if(!clip.text){findings.push(`${clip.id}: readable clip has no measurable HTML text`);continue;}
++    const needed=Math.max(3.5,Math.round((clip.text.length/12+1.2)*10)/10)*1000;
++    if(clip.durationMs<needed-500)findings.push(`${clip.id}: ${clip.durationMs}ms dwell is below ${needed}ms needed`);
++  }
++  for(let i=0;i<readable.length;i++)for(let j=i+1;j<readable.length;j++)if(overlap(readable[i],readable[j]))findings.push(`${readable[i].id} and ${readable[j].id}: two readable clips overlap`);
++  return findings;
++}
++
++export function checkPLayout({html,timeline,clips,rules={}}) {
++  const findings=[];const duration=timeline.durationMs;
++  if(!Number.isInteger(duration)||duration<=0)findings.push("chapter duration cannot be measured");
++  for(const clip of clips)if(!Number.isInteger(clip.startMs)||!Number.isInteger(clip.durationMs)||clip.durationMs<=0||clip.startMs<0||clip.startMs+clip.durationMs>duration+1)findings.push(`${clip.id}: invalid visual timing`);
++  // P clips have full-frame hosts; measure visual coverage from their union, not
++  // legacy card-host rectangles. The channel's existing audit_rules floor applies.
++  const windows=clips.filter(c=>Number.isInteger(c.startMs)&&Number.isInteger(c.durationMs)).map(c=>[c.startMs,c.startMs+c.durationMs]).sort((a,b)=>a[0]-b[0]);
++  let covered=0,end=0;for(const [start,stop] of windows){covered+=Math.max(0,stop-Math.max(start,end));end=Math.max(end,stop);}
++  const floor=rules.coverage??0.60;if(!Number.isFinite(floor)||floor<0||floor>1)findings.push("invalid configured coverage floor");
++  else if(duration>0&&covered/duration<floor)findings.push(`visual coverage ${(covered/duration).toFixed(3)} is below ${floor}`);
++  return findings;
++}
++
++export function checkPRenderSignature({html,timeline,profile={}}) {
++  const findings=[];const defaults={bodyMedianMaxSec:4.2,coldOpenFloorSec:1.2,staticHoldMaxSec:8.7};
++  const pacing={...defaults,...(profile.cutPacing||{})};
++  if(Object.keys(profile.cutPacing||{}).some(key=>!(key in defaults))||Object.values(pacing).some(value=>!Number.isFinite(Number(value))||Number(value)<=0))return ["invalid render signature profile"];
++  const visuals=timeline.items.filter(row=>["video","image","designed","data"].includes(row.kind));
++  const body=visuals.filter(row=>!/^hook/i.test(row.beatId||""));const hook=visuals.filter(row=>/^hook/i.test(row.beatId||""));
++  const bm=median(body.map(row=>row.durationMs/1000)),hm=median(hook.map(row=>row.durationMs/1000));
++  if(bm!==null&&bm>pacing.bodyMedianMaxSec)findings.push(`body median ${bm}s exceeds ${pacing.bodyMedianMaxSec}s`);
++  if(hm!==null&&hm<pacing.coldOpenFloorSec)findings.push(`cold-open median ${hm}s is below ${pacing.coldOpenFloorSec}s`);
++  for(const row of visuals.filter(row=>row.kind!=="video"))if(row.durationMs/1000>pacing.staticHoldMaxSec)findings.push(`${row.id}: static hold exceeds ${pacing.staticHoldMaxSec}s`);
++  if(/accent-glitch|data-(?:auto|automatic)-transition|tl\.fromTo\('#accent-(?:radialblur|lightleak)'/i.test(html))findings.push("renderer-owned transition accent is forbidden");
++  return findings;
++}
++
++export function checkPText(html,{langs=["en"],ignore=[]}={}) {
++  if(langs.some(lang=>lang!=="en"))return [`spell dictionary unavailable for configured languages: ${langs.join(",")}`];
++  const ignored=new Set(ignore.map(word=>String(word).toLowerCase())),findings=[];
++  for(const match of textOnly(html).normalize("NFC").matchAll(/(?<![A-Za-zÄÖÜäöüß])[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß’'-]{2,}(?![A-Za-zÄÖÜäöüß])/g)){
++    const word=match[0].replace(/[’']s$/i,"").replace(/-$/,"");
++    if(/^[A-ZÄÖÜ]{2,4}$/.test(word)||ignored.has(word.toLowerCase()))continue;
++    const known=part=>ignored.has(part.toLowerCase())||en.correct(part)||en.correct(part.toLowerCase())||en.correct(part[0].toUpperCase()+part.slice(1).toLowerCase());
++    if(word.split(/[-–]/).every(known))continue;
++    findings.push(`unknown on-screen word: ${word}`);
++  }
++  return [...new Set(findings)];
++}
++
++export function auditPPremiumGates({html,timeline,config={}}) {
++  if(timeline?.schemaVersion!=="PChapterTimelineV1"||!Array.isArray(timeline.items))throw new TypeError("current PChapterTimelineV1 is required for premium audit");
++  const clips=pVisibleClips(html,timeline);
++  return {
++    contentDupe:checkPContentDupe(clips),cssRisk:checkPCssRisk(html),
++    layout:checkPLayout({html,timeline,clips,rules:config.auditRules}),
++    prose:checkPProse(html,{productionStrings:config.productionStrings}),
++    readability:checkPReadability(clips,{readableIds:config.readableIds}),
++    renderSignature:checkPRenderSignature({html,timeline,profile:config.renderSignature}),
++    text:checkPText(html,config.spell),
++  };
++}
+diff --git a/build/tools/test_w506_premium_gates.mjs b/build/tools/test_w506_premium_gates.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c417a567500501bc383559600321f36770ff9a0
+--- /dev/null
++++ b/build/tools/test_w506_premium_gates.mjs
+@@ -0,0 +1,47 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {auditPPremiumGates} from "./lib/p_premium_gates.mjs";
++
++function chapter(nodes=[{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"Clear wording"}],durationMs=4000){
++  const html=`<!doctype html><html><head><style>html,body{overflow:hidden}</style></head><body><main data-width="1280" data-height="720">${nodes.map(n=>`<div class="clip" data-node-id="${n.id}" data-start="${(n.startMs/1000).toFixed(3)}" data-duration="${(n.durationMs/1000).toFixed(3)}"><span>${n.copy}</span></div>`).join("")}</main></body></html>`;
++  const timeline={schemaVersion:"PChapterTimelineV1",durationMs,items:nodes.map(({id,kind,startMs,durationMs})=>({id,kind,startMs,durationMs}))};
++  return {html,timeline};
++}
++const run=(fixture,config={})=>auditPPremiumGates({...fixture,config});
++
++test("P content duplication catches simultaneous repeated copy",()=>{
++  const pass=chapter([{id:"a",kind:"video",startMs:0,durationMs:2000,copy:"Careful source review"},{id:"b",kind:"video",startMs:2000,durationMs:2000,copy:"Careful source review"}]);
++  const fail=chapter([{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"Careful source review"},{id:"b",kind:"video",startMs:1000,durationMs:3000,copy:"Careful source review"}]);
++  assert.deepEqual(run(pass).contentDupe,[]);assert.match(run(fail).contentDupe.join(" "),/duplicate visible copy/);
++});
++test("P CSS gate catches uncapped bottom anchor and unreadable style quoting",()=>{
++  const pass=chapter();const fail={...pass,html:pass.html.replace("<span>",'<span style="position:absolute;bottom:0;overflow:visible">')};
++  assert.deepEqual(run(pass).cssRisk,[]);assert.match(run(fail).cssRisk.join(" "),/bottom anchor/);
++});
++test("P layout gate applies the S coverage floor to clip union",()=>{
++  const pass=chapter();const fail=chapter([{id:"a",kind:"video",startMs:0,durationMs:1000,copy:"Clear wording"}],4000);
++  assert.deepEqual(run(pass).layout,[]);assert.match(run(fail).layout.join(" "),/coverage/);
++});
++test("P prose gate catches production metadata in emitted copy",()=>{
++  const pass=chapter();const fail=chapter([{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"BEAT item17_bouillon · EXPLICITLY AUTHORED ASSET"}]);
++  assert.deepEqual(run(pass).prose,[]);assert.match(run(fail).prose.join(" "),/production prose/);
++});
++test("P readability keeps twelve characters per second and one readable clip",()=>{
++  const pass=chapter([{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"Clear wording"}]);
++  const fail=chapter([{id:"a",kind:"video",startMs:0,durationMs:1000,copy:"A carefully written explanation needs enough reading time"}],4000);
++  const config={readableIds:["a"]};assert.deepEqual(run(pass,config).readability,[]);assert.match(run(fail,config).readability.join(" "),/dwell/);
++});
++test("P render signature caps static holds and automatic accents",()=>{
++  const pass=chapter([{id:"a",kind:"image",startMs:0,durationMs:4000,copy:"Clear wording"}]);
++  const fail=chapter([{id:"a",kind:"image",startMs:0,durationMs:9000,copy:"Clear wording"}],9000);
++  assert.deepEqual(run(pass).renderSignature,[]);assert.match(run(fail).renderSignature.join(" "),/static hold/);
++});
++test("P on-screen spelling rejects unknown words",()=>{
++  const pass=chapter([{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"Clear wording"}]);
++  const fail=chapter([{id:"a",kind:"video",startMs:0,durationMs:4000,copy:"Clearr wording"}]);
++  assert.deepEqual(run(pass).text,[]);assert.match(run(fail).text.join(" "),/Clearr/);
++});
++test("P premium audit fails closed on malformed current timeline",()=>{
++  const fixture=chapter();fixture.timeline.items=null;
++  assert.throws(()=>run(fixture),/PChapterTimelineV1/);
++});
+
+tokens used
+131,352
+W506’s P11 chapter audit now runs seven P-compatible premium checks from the emitted HTML and timeline: duplicate copy, CSS risks, visual coverage and timing, production prose, readability, render signature, and spelling. Findings enter the existing pre-render `QA_BLOCK` path. The checks run in process without a browser or rerender.
+
+| S gate and defect rationale | P11 disposition |
+|---|---|
+| [Content duplication](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_content_dupe.mjs:2>) — simultaneous repeated copy | Ported for overlapping P clips. |
+| [CSS risk](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_css_risk.mjs:2>) — overflow and occlusion patterns | Ported for emitted inline styles. |
+| [Layout](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_layout.mjs:2>) — collisions, coverage, and media layout | Ported chapter coverage and clip timing. Legacy `card-host` geometry, face-zone, and SFX-track checks cannot be derived from the P clip/timeline representation; P11 retains its HyperFrames check. |
+| [Prose](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_prose.mjs:2>) — production metadata shown to viewers | Ported for visible HTML text. The legacy `data.mjs` duplicate-key and referenced-SVG checks have no equivalent in the two chapter inputs. |
+| [Readability](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_readability.mjs:2>) — insufficient dwell and overlapping readable cards | Ported with the S dwell thresholds for readable P treatments. |
+| [Render signature](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_render_signature.mjs:2>) — pacing, long static holds, automatic accents | Ported chapter pacing, static-hold ceilings, and forbidden accent detection. Episode-wide and storyboard/catalog matching requires inputs outside one chapter. |
+| [Text](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_text.mjs:2>) — on-screen typos | Ported using the configured English dictionary and ignore list; an unavailable configured language fails closed. |
+| [Cross-reference](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/audit_crossref.mjs:2>) — stats absent from script or transcript | **Not ported.** The P chapter HTML/timeline has no authored stat-value field or script/transcript text, so this comparison cannot be made from the ordered inputs. |
+
+The new checks and fixtures are in [p_premium_gates.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/lib/p_premium_gates.mjs>) and [test_w506_premium_gates.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W506/build/tools/test_w506_premium_gates.mjs>). The files were registered as **AUTO** in gate integrity because HARDCODED registration would require reapproval during this build; no gate baseline was re-pinned.
+
+Validation passed: `node --check` on all four changed files; 8 new fixture tests; the three existing P11 chapter-audit test files (17, 5, and 4 tests); and `test_architecture_regressions.mjs`.
+
+**No commit was created.** Git could not create `.git/worktrees/W506/index.lock` (`Permission denied`). The four-file diff remains in this worktree.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

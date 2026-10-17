@@ -1,0 +1,8 @@
+[ship 22:21:35] restarting autopilot for titanic-works with current adoption verified
+stale-state phase=ship-before-autopilot-stop inspected=406 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:2,provider-watch-evidence:20,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:293 report=build/runtime/ship_reports/2026-10-14T20-21-35-594Z-ship-before-autopilot-stop-19156-6c54c184-b827-482f-9296-a2f5275e186b.json
+{"status":"stopped","supervisorPid":null,"requestId":"8ec62045-8525-4af0-9066-cb832db75058","stageOwners":[],"descendantsStopped":false,"reason":"no-live-supervisor-or-stage-owner"}
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=0 classes=orphan-json-temp:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=report-only:81,retain:3 report=build/runtime/ship_reports/2026-10-14T20-23-22-969Z-ship-after-autopilot-stop-29136-8aab17aa-f8cd-40cf-9ae5-02654bc5a6eb.json
+autopilot pid=25232
+stale-state phase=ship-after-autopilot-start inspected=406 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:2,provider-watch-evidence:20,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:293 report=build/runtime/ship_reports/2026-10-14T20-23-27-405Z-ship-after-autopilot-start-27404-e4a2239f-1728-4640-b48b-165521651c80.json
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 293s none none

@@ -1,0 +1,31 @@
+[ship 18:27:40] ship preflight
+ship preflight: READY (25220 channel JSON files checked)
+[ship 18:27:53] export W287 provider qualification snapshot
+[ship 18:28:15] preship check
+PASS build/tools/test_w524_watchthrough_readiness.mjs outputBytes=310
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+PASS build/tools/test_work_unit_key.mjs outputBytes=27
+PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=0
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=0
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_youtube_packaging.mjs outputBytes=29
+PASS build/tools/test_youtube_qualification_probe.mjs outputBytes=444
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=1930
+PASS engine-tests/test_engine_foundation.mjs outputBytes=0
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=0
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1571
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1507
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1013
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1632
+AFFECTED_TESTS_SUMMARY passed=325 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=279 input-closure=0 candidate=46 reused=traced-inputs:8 portableShare=86%
+test:affected: one or more affected tests failed
+[ship 18:44:39] preship FAILED (release not started)
+SHIP_EXIT=7

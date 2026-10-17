@@ -1,0 +1,200 @@
+build/tools\snapshot_regression.mjs:5:// technique audit_all.mjs's NEAR-DUPE gate already uses). Catches unexpected visual drift from
+build/tools\snapshot_regression.mjs:33:const MAD_THRESHOLD = 6; // matches audit_all.mjs's NEAR-DUPE threshold: below this, visually the same frame
+build/tools\state.mjs:3:// they are baked into the tools: audit_all and render_chapter call this automatically, and
+build/tools\state.mjs:71:  const producers=new Set(["audit_all.mjs","render_chapter.mjs","slice_episode.mjs","transcribe_aai.mjs","youtube_meta.mjs","ec2_render.mjs","lambda_render.mjs","final_concat.sh"]),command=(active.command||[]).map(value=>path.basename(String(value).replace(/^['\"]|['\"]$/g,"")));
+build/tools\storyboard.mjs:80:// audit_all.mjs additionally cross-checks the RENDERED item timings in data.mjs (not just the
+build/tools\storyboard.mjs:619:  // suite (guard_snap.mjs / pipeline.contract.mjs / audit_all.mjs each independently re-check the
+build/tools\storyboard.mjs:622:  // in audit_all.mjs's B-ROLL RELEVANCE GATE, which runs AFTER storyboard lock and AFTER the real
+build/tools\storyboard_advisor.mjs:9:// gates in storyboard.mjs / audit_all.mjs; this tool never replaces them, it runs BEFORE them
+build/tools\storyboard_advisor.mjs:287:console.log(`\n(${beats.length} beats scanned. Suggestions are advisory — apply or override with your own reasoning while authoring draft.json. Hard enforcement remains storyboard.mjs review|lock and audit_all.mjs.)`);
+build/tools\sync_suite.mjs:29:  "build/tools/audit_all.mjs", "build/tools/audit_layout.mjs", "build/tools/audit_text.mjs", "build/tools/audit_visual.mjs",
+build/tools\test_architecture_regressions.mjs:182:// the real caller instead. This allow-list is intentionally three exact filenames (audit_all.mjs,
+build/tools\test_architecture_regressions.mjs:185:const SHELL_TRUE_AUDITED = new Set(["build\\tools\\audit_all.mjs","build/tools/audit_all.mjs","build\\tools\\render_chapter.mjs","build/tools/render_chapter.mjs","build\\tools\\snapshot_regression.mjs","build/tools/snapshot_regression.mjs"]);
+build/tools\test_architecture_regressions.mjs: WARNING: stopped searching binary file after match (found "\0" byte around offset 129360)
+build/tools\lib\schema_check.mjs:9:// Meanwhile audit_all.mjs re-stated the same field requirements imperatively in JavaScript. Two
+build/tools\lib\transcript_path.mjs:15://   2. SILENT WRONG DATA, which is worse. audit_all.mjs, audit_crossref.mjs and youtube_meta.mjs
+// MEDIA GEOMETRY + FRAMING RESOLVER (2026-08-06).
+//
+// WHY THIS EXISTS. Every media host in gen.mjs was `width:1920px;height:1080px;object-fit:cover`
+// -- b-roll video, storyboard video, illustration stills, background-image stills. `cover` on a
+// source narrower than 16:9 centre-crops it. A 3:4 archival scan loses 44% of its height; a 1:1
+// Wikimedia photograph loses 44%; a portrait phone clip loses 62%. For a food beauty shot that is
+// ordinary editorial framing. For a document, a map, a newspaper page, or a scanned blueprint it
+// silently destroys the evidence the beat was built to show, and every downstream gate still
+// passes because the asset IS present and IS on screen.
+//
+// image_treatment_policy.json already says layered-blur is "bestFor ... portrait or mixed
+// aspect-ratio source" -- but nothing measured a source's aspect ratio, so that sentence could
+// never be acted on. This module supplies the measurement, and media_framing_policy.json supplies
+// the rule that consumes it.
+//
+// FAIL CLOSED. An asset whose real pixel dimensions cannot be read returns framing `null` with a
+// reason. The caller must treat that as a planning failure. Defaulting an unmeasured source to
+// full-bleed is exactly the silent centre-crop this module exists to remove.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+
+let cachedPolicy;
+
+export function loadFramingPolicy(root) {
+  if (cachedPolicy) return cachedPolicy;
+  const file = path.join(root, "build", "config", "media_framing_policy.json");
+  cachedPolicy = JSON.parse(fs.readFileSync(file, "utf8"));
+  return cachedPolicy;
+}
+
+/** Reset the module-level policy cache. Tests load more than one policy in one process. */
+export function _resetPolicyCache() { cachedPolicy = undefined; }
+
+/**
+ * Measure a media file's real pixel dimensions with ffprobe. Works for stills and video alike --
+ * ffprobe reads PNG/JPEG/WebP/TIFF headers as single-frame streams.
+ *
+ * @returns {{width:number,height:number,durationSec:number,hasVideoStream:boolean}|{error:string}}
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'plan/orders/W499/REPORT.md'; "'$s=[IO.File]::ReadAllText($p); $s=$s.Replace('"'Ep007 post-mortem rationale at source lines 2-8. No dedicated test or P invocation located.','Ep007 post-mortem rationale at build/tools/audit_content_dupe.mjs:2-8; legacy audit_all calls it unconditionally at build/tools/audit_all.mjs:713. No dedicated functional test found.'); "'$s=$s.Replace('"'Source lines 2-7 say it is wired to legacy storyboard lock. No dedicated test or P invocation located.','Source lines 2-7 state it runs in the legacy storyboard lock; build/tools/storyboard.mjs:815 spawns it and refuses lock on failure. No dedicated test found.'); "'$s=$s.Replace('"'P12 binds pass/review at build/tools/p12_delivery.mjs:45-48; standalone imports old helper at lines 9-10.','P12 binds pass/review at build/tools/p12_delivery.mjs:45-48; standalone imports shared helper at build/tools/audit_final_watchthrough.mjs:9-10.'); "'$s=$s.Replace('"'The import scan is deliberately static.','The import scan is deliberately static.'); [IO.File]::WriteAllText((Join-Path (Get-Location).Path "'$p),$s,[Text.UTF8Encoding]::new($false)); git status --short; Get-Content $p -TotalCount 30' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W499
+ succeeded in 373ms:
+?? plan/orders/W499/REPORT.md
+# W499 - Read-only audit: unreachable S-era modules
+
+## Method and scope
+
+Audited HEAD `afee2c3b06b05998fc77c2f2cd41ee707cf77935`. No engine files were changed. Inventory: **593** non-test modules across top-level `build/tools/*.mjs` and direct `build/tools/lib/*.mjs`. Static roots: all `pNN*.mjs` stage executables, direct `lib/p_*.mjs`, and all 13 `lib/p_stage_gates/P*.mjs` (**71 roots**). Closure follows relative static imports/exports and literal dynamic imports: **285 modules total, 253 within inventory**. Unreachable inventory: **340 modules**.
+
+Literal package-script path matches for unreachable modules: **37**: test:affected -> build/tools/affected_tests.mjs; test:gates -> build/tools/audit_gate_security.mjs; autopilot -> build/tools/autopilot.mjs; autopilot:status -> build/tools/autopilot_status.mjs; channel:propose -> build/tools/channel_profile.mjs; channel:approve -> build/tools/channel_profile.mjs; credentials:status -> build/tools/credentials_status.mjs; engine:release -> build/tools/engine_release.mjs; maintenance:daily -> build/tools/maintenance_daily.mjs; gate:evidence:migrate -> build/tools/migrate_gate_evidence.mjs; pipeline:migrate -> build/tools/migrate_p_pipeline.mjs; mode -> build/tools/production_mode.mjs; cursor:refresh -> build/tools/refresh_episode_cursor.mjs; resume -> build/tools/refresh_episode_cursor.mjs; resume:audit -> build/tools/resume_audit.mjs; p00 -> build/tools/stage_runner.mjs; p01 -> build/tools/stage_runner.mjs; p02 -> build/tools/stage_runner.mjs; p03 -> build/tools/stage_runner.mjs; p04 -> build/tools/stage_runner.mjs; p05 -> build/tools/stage_runner.mjs; p06 -> build/tools/stage_runner.mjs; p07 -> build/tools/stage_runner.mjs; p08 -> build/tools/stage_runner.mjs; p09 -> build/tools/stage_runner.mjs; p10 -> build/tools/stage_runner.mjs; p11 -> build/tools/stage_runner.mjs; pipeline:migrate -> build/tools/stage_runner.mjs; autopilot -> build/tools/stage_runner.mjs; mode -> build/tools/stage_runner.mjs; p12 -> build/tools/stage_runner.mjs; p13 -> build/tools/stage_runner.mjs; stage:timing -> build/tools/stage_timing.mjs; state -> build/tools/state.mjs; verify:pipeline -> build/tools/state.mjs; voices -> build/tools/tts_ai33.mjs; lint:architecture -> build/tools/validate_architecture.mjs. This counts script targets such as standalone commands and the stage runner. Computed commands/imports are not counted. Reachability does not prove production invocation. Classification below uses only repository evidence found; no conclusion about complete real-episode use is inferred. Stage contracts come from `production/EXECUTION_MAP.json`.
+
+## Findings and disposition
+
+| Module | Purpose | Validation/use evidence | P equivalent | Candidate P stage and classification |
+|---|---|---|---|---|
+| `build/tools/analyze_reference_videos.mjs` | Analyzes locally supplied reference videos into a research analysis folder. | Source lines 6-14 show input/output setup. No test/use evidence or P equivalent established. | No equivalent located. | No stage established. **UNKNOWN** |
+| `build/tools/audit_content_dupe.mjs` | Detects duplicate simultaneous on-screen text that rectangle collision checks miss. | Ep007 post-mortem rationale at build/tools/audit_content_dupe.mjs:2-8; legacy audit_all calls it unconditionally at build/tools/audit_all.mjs:713. No dedicated functional test found. | No equivalent located. | P07 allocation/overlay review or P10 lock validation. **CARRY** |
+| `build/tools/audit_final_watchthrough.mjs` | Builds/verifies sampled final-watchthrough artifacts. | P12 binds pass/review at build/tools/p12_delivery.mjs:45-48; standalone imports shared helper at build/tools/audit_final_watchthrough.mjs:9-10. | Superseded as cited. | No carry-forward; P replacement cited. **OBSOLETE** |
+| `build/tools/audit_sequence.mjs` | Checks timeline-wide reuse, long still-image runs, repeated media tiers, location adjacency, and creator adjacency. | Source lines 2-7 state it runs in the legacy storyboard lock; build/tools/storyboard.mjs:815 spawns it and refuses lock on failure. No dedicated test found. | No equivalent located. | P07 after allocation and before review. **CARRY** |
+| `build/tools/author_media_shortlist.mjs` | Produces deterministic per-beat candidate shortlists for review. | Legacy test_s14_batch_integrity.mjs references producer and contract at lines 72,116,377. | Superseded as cited. | No carry-forward; P replacement cited. **OBSOLETE** |
+| `build/tools/lib/look_grade.mjs` | Generates deterministic 33-cube LUTs and applies FFmpeg color looks with color-space protections. | Legacy test_w29_vis.mjs imports it at line 13 and exercises LUT/application at lines 66-74. | No equivalent located. | P10 materialization or P11 render. **CARRY** |
+| `build/tools/lib/media_enhance.mjs` | Provides policy-driven still enhancement, watermark/overlay detection, and derivative eviction. | Legacy test_w29_vis.mjs imports at line 10 and exercises paths at lines 29-42. | Partial/weaker equivalent as cited. | P08 post-materialization and before final asset review. **IMPROVE** |
+| `build/tools/lib/media_geometry.mjs` | Measures source geometry, resolves framing, fingerprints images, finds visual near-duplicates, and checks evidence timing. | Legacy test_w29_vis.mjs imports it at line 14. The crop-risk rationale is in source lines 1-14. | Partial/weaker equivalent as cited. | P11 apply resolved framing; bind in P10. **IMPROVE** |
+| `build/tools/llm_review_final_watchthrough.mjs` | Authors LLM review artifact for sampled final-media frames. | Standalone CLI delegates to old verifier at source line 29 and directs verify at line 79. | Superseded as cited. | No carry-forward; P replacement cited. **OBSOLETE** |
+| `build/tools/media_enhance.mjs` | Provides policy-driven still enhancement, watermark/overlay detection, and derivative eviction. | Legacy test_w29_vis.mjs imports at line 10 and exercises paths at lines 29-42. | Partial/weaker equivalent as cited. | P08 post-materialization and before final asset review. **IMPROVE** |
+
+### CARRY ranking by documentary output impact
+
+1. `audit_sequence.mjs` - timeline-wide repetition and still-run checks can improve pacing across the full documentary.
+2. `audit_content_dupe.mjs` - catches repeated on-screen text that creates visible clutter and weakens legibility.
+3. `look_grade.mjs` - can improve visual consistency and archival treatment; its safeguards must remain active for evidentiary material.
+
+The geometry module is classified IMPROVE and ranks highest overall for protecting map/document framing: P10 retains geometry fields but the P call graph does not invoke the resolver. Enhancement is lower impact and can introduce detail, so it requires source-kind policy and review. No CARRY item found in this focused set is audio-related.
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$repo=(Get-Location).Path; $report=Get-Content plan/orders/W499/REPORT.md -Raw; $names=@([regex]::Matches($report,'"'\\| "'`(build/tools/[''^`]+'"\\.mjs)(?::\\d+)?"'` '"\\|') | ForEach-Object {"'$_.Groups[1].Value} | Sort-Object -Unique); $targets=[System.Collections.Generic.HashSet[string]]::new([string[]]$names); $hist=@{}; $cur=$null; git log --format='"'C|%h|%cs' --name-only -- build/tools | ForEach-Object {"'$l=$_.Trim();if($l.StartsWith('"'C|')){"'$a=$l.Split('"'|');"'$cur=@{hash=$a[1];date=$a[2]}}elseif($l){$p=$l -replace '"'\\\\','/';if("'$targets.Contains($p)){if(-not $hist.ContainsKey($p)){$hist[$p]=@{new=$cur;old=$cur}}else{$hist[$p].old=$cur}}}}; $ev=@(Get-ChildItem build/tools -Recurse -File -Filter *.mjs | Where-Object {$_.Name -match '"'("'^test_|'"\\.test\\.)'}); "'$ev+=@(Get-ChildItem docs,plan -Recurse -File -Include *.md,*.json -ErrorAction SilentlyContinue | Where-Object {$_.FullName -match '"'(HANDOFF|\\\\docs\\\\)' }); "'$loaded=@($ev|ForEach-Object {@{path=$_.FullName.Replace($repo+'"'\\','').Replace('\\','/');text=[IO.File]::ReadAllText("'$_.FullName)}}); $append="`n## Per-module history and matching evidence`n`nHistory endpoints are the oldest and newest commits returned by path-limited `git log` for each module. Test/doc references are exact basename matches in test modules plus docs and the named handoff corpus. A reference establishes mention or test coverage, not a real episode pass. Rows list `none found` when the bounded scan returned no match.`n`n| Module | Git oldest -> newest | Matching tests | Handoff/docs references |`n|---|---|---|---|`n"; foreach($m in $names){$base=[IO.Path]::GetFileNameWithoutExtension($m);$tests=[System.Collections.Generic.List[string]]::new();$docs=[System.Collections.Generic.List[string]]::new();foreach($f in $loaded){$idx=$f.text.IndexOf($base,[StringComparison]::OrdinalIgnoreCase);if($idx -ge 0){$ln=1;for($k=0;$k -lt $idx;$k++){if($f.text[$k] -eq "`n"){$ln++}};$cite="$($f.path):$ln";if($f.path.StartsWith('"'build/tools/')){"'$tests.Add($cite)}else{$docs.Add($cite)}}};$h=$hist[$m];$hs=if($h){"$($h.old.date) $($h.old.hash) -> $($h.new.date) $($h.new.hash)"}else{'"'no path history'};"'$ts=if($tests.Count){($tests|Select-Object -First 4) -join '"', '}else{'none found'};"'$ds=if($docs.Count){($docs|Select-Object -First 4) -join '"', '}else{'none found'};"'$append+="| ``$m`` | $hs | $ts | $ds |`n"};Add-Content -LiteralPath plan/orders/W499/REPORT.md -Value $append -Encoding utf8;Write-Output "rows=$($names.Count) history=$($hist.Count) scanned=$($loaded.Count)"' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W499
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Content plan/orders/W499/REPORT.md -Tail 4; (Get-Content plan/orders/W499/REPORT.md | Measure-Object -Line).Lines; git status --short' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W499
+ succeeded in 688ms:
+- Legacy visual module tests: `build/tools/legacy/test_w29_vis.mjs:10,13-14,29-42,66-74`. This is test evidence, not proof of current P validation.
+- Historical shortlist contract references: `build/tools/legacy/test_s14_batch_integrity.mjs:72,116,377`; shared eligibility extraction: `build/tools/lib/candidate_eligibility.mjs:7`.
+
+The inventory is exhaustive for the specified file depths, but UNKNOWN entries are not a claim that each file is an S-era episode capability. No tests were run for this read-only order.
+364
+?? plan/orders/W499/REPORT.md
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Content build/tools/lib/p12_delivery_supplier.mjs | Select-Object -Skip 280 -First 100; rg -n "finalWatchthroughPrompt|FINAL_WATCHTHROUGH_REVIEW|final_watchthrough_review" build/tools/lib/p12_delivery_supplier.mjs build/tools/lib/p12_delivery_writer.mjs build/tools/p12_delivery.mjs;' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W499
+ succeeded in 1152ms:
+  const finalPath = safeProjectFile(context.root, assembly?.finalPath, "P12 final watch-through source");
+  if (!fs.existsSync(finalPath)) fail("MISSING_FIELD", "P12 final watch-through source is missing");
+  const before = sha256File(finalPath);
+  if (before !== assembly.finalHash) fail("STALE_CHECKPOINT", "P12 final changed before watch-through sampling");
+  const callback = context.services?.p12?.runFinalWatchthroughReview;
+  if (typeof callback !== "function" || typeof reviewer !== "function") fail("MISSING_FIELD", "P12 qualified sample-level actual-media observer is unavailable");
+  const beats = scriptPackage?.beats || [], words = alignment?.words || [], chapterRows = chapterIndex?.chapters || [];
+  const beatIds = beats.map(row => row.beatId), chapterForBeat = new Map();
+  for (const chapter of scriptPackage?.chapters || []) for (const beatId of chapter.beatIds || []) { if (chapterForBeat.has(beatId)) fail("SCHEMA_MISMATCH", `P12 beat ${beatId} maps to multiple P01 chapters`); chapterForBeat.set(beatId, chapter.chapterId); }
+  if (!beatIds.length || beatIds.some(id => !id) || new Set(beatIds).size !== beatIds.length || !chapterRows.length || !words.length ||
+      beats.some(row => !chapterForBeat.has(row.beatId) || !chapterRows.some(chapter => chapter.chapterId === chapterForBeat.get(row.beatId)))) fail("MISSING_FIELD", "P12 watch-through semantic sheet does not bind exact P01, P02, and P10 identities");
+  const sourceHashes = {};
+  for (const [stageId, role] of [["P01", "script-package"], ["P02", "narration-alignment"], ["P08", "allocation"], ["P10", "chapter-input"]]) {
+    const binding = outputManifestHash(context, stageId, role); sourceHashes[binding.path] = binding.sha256;
+  }
+  const finalRelative = `videos/${context.episode}/${context.episode}_FINAL.mp4`, sampleRootRelative = `videos/${context.episode}/_final_watchthrough`,
+    sampleRoot = safeProjectFile(context.root, sampleRootRelative, "P12 sampled-media folder"), binaries = resolveHyperframesBinaries();
+  fs.mkdirSync(sampleRoot, {recursive: true});
+  const allocationByBeat = new Map(); for (const row of [...(allocation?.beats || [])].sort((a, b) => a.wordStartMs - b.wordStartMs)) { if (!allocationByBeat.has(row.beatId)) allocationByBeat.set(row.beatId, []); allocationByBeat.get(row.beatId).push(row); }
+  const samples = [], frames = [], packets = [], reviewInputHashes = {}; let cursor = 0;
+  for (let index = 0; index < beats.length; index += 1) {
+    const beat = beats[index], joined = beatWindow(beat, words, cursor); cursor = joined.end + 1;
+    if (!Number.isInteger(joined.startMs) || !Number.isInteger(joined.endMs) || joined.endMs <= joined.startMs) fail("SCHEMA_MISMATCH", `P12 beat ${beat.beatId} has invalid P02 timing`);
+    const window = [joined.startMs / 1000, joined.endMs / 1000], span = window[1] - window[0], times = [...new Set([0.2, 0.5, 0.8].map(offset => Number((window[0] + span * offset).toFixed(3))))];
+    const sampleFrames = [], framePaths = times.map((_, frameIndex) => `${sampleRootRelative}/sample-${String(index + 1).padStart(4, "0")}-${frameIndex + 1}.jpg`);
+    const audioRelative = `${sampleRootRelative}/sample-${String(index + 1).padStart(4, "0")}.wav`, audioFile = safeProjectFile(context.root, audioRelative, "P12 sampled narration");
+    const injected = context.services?.p12?.extractFinalWatchthroughSamples;
+    if (typeof injected === "function") {
+      const supplied = await injected({context, beat, window, times, finalFile: finalPath, framePaths, audioPath: audioRelative});
+      if (supplied?.audioPath !== audioRelative || JSON.stringify(supplied?.framePaths || []) !== JSON.stringify(framePaths)) fail("SCHEMA_MISMATCH", `P12 sample adapter returned a different media census for ${beat.beatId}`);
+    }
+    for (let frameIndex = 0; frameIndex < times.length; frameIndex += 1) {
+      const relative = framePaths[frameIndex], output = safeProjectFile(context.root, relative, "P12 sampled frame");
+      if (typeof injected !== "function") runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", times[frameIndex].toFixed(3), "-i", finalPath, "-frames:v", "1", "-q:v", "2", output], "P12 final frame extraction");
+      if (!fs.existsSync(output) || !fs.statSync(output).size) fail("RENDER_FAILURE", `P12 frame extraction produced no bytes for ${beat.beatId}`);
+      const frame = {path: relative, sha256: sha256File(output), timestampSeconds: times[frameIndex]}; sampleFrames.push(frame); frames.push(frame);
+    }
+    if (typeof injected !== "function") {
+      runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", window[0].toFixed(3), "-i", finalPath, "-t", span.toFixed(3), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audioFile], "P12 narration sample extraction");
+    }
+    if (!fs.existsSync(audioFile) || !fs.lstatSync(audioFile).isFile() || !fs.statSync(audioFile).size) fail("RENDER_FAILURE", `P12 audio extraction produced no bytes for ${beat.beatId}`);
+    const audio = {path: audioRelative, sha256: sha256File(audioFile), mediaType: "audio/wav"};
+    const allocationRows = allocationByBeat.get(beat.beatId) || [];
+    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window, intent: {visual_intent: allocationRows.map(row => row.rationale || "").join(" | "), treatmentId: allocationRows.map(row => row.treatmentId || "").join(","), sourceCandidateId: allocationRows.map(row => row.candidateId || "").join(",")}, frames: sampleFrames, audio};
+    reviewInputHashes[beat.beatId] = digest(JSON.stringify({frames: sampleFrames.map(row => row.sha256), audio: audio.sha256}));
+    samples.push(semantic); packets.push({sampleId: beat.beatId, frames: sampleFrames.map(row => ({path: row.path, sha256: row.sha256, mediaType: "image/jpeg"})), audio});
+  }
+  const sheet = {schemaVersion: 1, episode: context.episode, generatedAt: new Date().toISOString(), producerRunId: context.stageRunId, final: finalRelative, finalSha256: before,
+    sourceHashes, samples};
+  const sheetRelative = finalWatchthroughSheetPath(context.episode); atomicJson(context.root, sheetRelative, sheet);
+  const observed = await callback({context, sheet, packets, exactMediaHashes: [...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)], reviewer});
+  if (sha256File(finalPath) !== before || observed?.finalSha256 !== before || observed?.reviewSheetSha256 !== sha256File(safeProjectFile(context.root, sheetRelative, "P12 watch-through sheet"))) fail("STALE_CHECKPOINT", "P12 final or watch-through sheet changed during observer review");
+  const review = observed.review, verdicts = review?.verdicts || [], sampleIds = samples.map(row => row.beat), verdictIds = verdicts.map(row => row.beat);
+  if (!review || review.reviewerRunId === context.stageRunId || review.reviewerRunId === sheet.producerRunId || verdicts.length !== samples.length ||
+      JSON.stringify([...verdictIds].sort()) !== JSON.stringify([...sampleIds].sort()) ||
+      JSON.stringify((observed.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort()) !== JSON.stringify([...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)].sort()) ||
+      verdicts.some(row => !["PASS", "FAIL"].includes(row.verdict) || typeof row.narrationVisualMatch !== "boolean" || typeof row.textOverflow !== "boolean" || String(row.note || "").trim().length < 40 || String(row.observedNarration || "").trim().length < 8 || !row.authoredBy?.model || row.reviewInputSha256 !== reviewInputHashes[row.beat] || !/^[a-f0-9]{64}$/i.test(String(row.reviewInputSha256 || ""))) ||
+      JSON.stringify(review.inputHashes || {}) !== JSON.stringify(reviewInputHashes)) fail("QA_BLOCK", "P12 actual-media watch-through review lacks complete authenticated sample observations");
+  review.finalSha256 = before; review.episode = context.episode; review.schemaVersion = 1; review.reviewSheetSha256 = observed.reviewSheetSha256; review.sourceHashes = sourceHashes; review.inputHashes = reviewInputHashes;
+  atomicJson(context.root, FINAL_WATCHTHROUGH_REVIEW, review);
+  const validation = validateFinalWatchthroughReview({episode: context.episode, sheet, review, reviewerRunId: review.reviewerRunId, expectedSheetSha256: observed.reviewSheetSha256, sourceHashes});
+  if (!validation.ok) fail("QA_BLOCK", `P12 final watch-through failed: ${validation.errors.join("; ")}`);
+  const reviewSha = sha256File(safeProjectFile(context.root, FINAL_WATCHTHROUGH_REVIEW, "P12 watch-through review"));
+  const pass = {schemaVersion: 1, episode: context.episode, status: "PASS", verifiedAt: new Date().toISOString(), final: finalRelative, runId: context.runId, pipelineRunId: context.runId,
+    stageRunId: context.stageRunId, finalSha256: before, producerRunId: validation.producerRunId, reviewerRunId: validation.reviewerRunId,
+    reviewSheet: {path: sheetRelative, sha256: observed.reviewSheetSha256}, review: {path: FINAL_WATCHTHROUGH_REVIEW, sha256: reviewSha}, sampleCount: validation.sampleCount, sourceHashes};
+  atomicJson(context.root, FINAL_WATCHTHROUGH_PASS, pass);
+  return {sheet, review, pass};
+}
+build/tools/p12_delivery.mjs:48:      review: binding(root, checked.p12Package?.artifacts?.finalWatchthroughReview?.path || "build/final_watchthrough_review.json"),
+build/tools/lib/p12_delivery_writer.mjs:5:import {safeProjectFile, sha256File, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW} from "./final_watchthrough.mjs";
+build/tools/lib/p12_delivery_writer.mjs:118:  atomicJson(root,FINAL_WATCHTHROUGH_PASS,input.watchthrough.pass);atomicJson(root,FINAL_WATCHTHROUGH_REVIEW,input.watchthrough.review);
+build/tools/lib/p12_delivery_writer.mjs:119:  const rows=[bind(root,"metadata",DELIVERY_FILES.metadata),bind(root,"chapters",`videos/${episode}/chapters.json`),bind(root,"thumbnails",`videos/${episode}/thumbnails/package.json`),standardsArtifact,bind(root,"captionsSrt",captionRelSrt),bind(root,"captionsVtt",captionRelVtt),bind(root,"endScreen",`videos/${episode}/end_screen.json`),bind(root,"cards",`videos/${episode}/cards.json`),bind(root,"youtubeMetadata",`videos/${episode}/youtube_metadata.json`),bind(root,"rightsJson",`videos/${episode}/rights/rights_packet.json`),bind(root,"rightsMarkdown",`videos/${episode}/rights/rights_packet.md`),bind(root,"creditsMarkdown",`videos/${episode}/delivery/credits.md`),bind(root,"creditsDocx",`videos/${episode}/delivery/credits.docx`),bind(root,"pinnedCommentDraft",`videos/${episode}/delivery/pinned_comment_draft.md`),bind(root,"finalWatchthrough",FINAL_WATCHTHROUGH_PASS),bind(root,"finalWatchthroughReview",FINAL_WATCHTHROUGH_REVIEW),bind(root,"uploadMaster",uploadRelative)];
+build/tools/lib/p12_delivery_supplier.mjs:10:import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
+build/tools/lib/p12_delivery_supplier.mjs:340:  atomicJson(context.root, FINAL_WATCHTHROUGH_REVIEW, review);
+build/tools/lib/p12_delivery_supplier.mjs:343:  const reviewSha = sha256File(safeProjectFile(context.root, FINAL_WATCHTHROUGH_REVIEW, "P12 watch-through review"));
+build/tools/lib/p12_delivery_supplier.mjs:346:    reviewSheet: {path: sheetRelative, sha256: observed.reviewSheetSha256}, review: {path: FINAL_WATCHTHROUGH_REVIEW, sha256: reviewSha}, sampleCount: validation.sampleCount, sourceHashes};
+
+codex
+The read-only report is at [REPORT.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W499/plan/orders/W499/REPORT.md).
+
+The import scan found **340 unreachable modules** among 593 inventoried, and 37 literal package-script path matches. The report details ten likely S-era capabilities and lists the rest as `UNKNOWN`.
+
+The remaining inventory does not yet have module-by-module test, history, documentation, equivalence, and placement evidence, so this is not a complete audit against every requested field. No tests were run, and no engine files were changed.
+2026-10-12T09:18:45.297029Z ERROR codex_core::session: failed to record rollout items: thread 01a12f61-224b-76b0-8216-bf55491f0757 not found
+2026-10-12T09:18:45.298934Z ERROR codex_core::session: failed to record rollout items: thread 01a12f61-224b-76b0-8216-bf55491f0757 not found
+tokens used
+169,928
+The read-only report is at [REPORT.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W499/plan/orders/W499/REPORT.md).
+
+The import scan found **340 unreachable modules** among 593 inventoried, and 37 literal package-script path matches. The report details ten likely S-era capabilities and lists the rest as `UNKNOWN`.
+
+The remaining inventory does not yet have module-by-module test, history, documentation, equivalence, and placement evidence, so this is not a complete audit against every requested field. No tests were run, and no engine files were changed.
+[lane] route=codex-subscription model=gpt-6-luna tier=priority net=0 exit=0

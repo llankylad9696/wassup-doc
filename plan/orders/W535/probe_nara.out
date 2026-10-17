@@ -1,0 +1,9 @@
+nara	place	hit 12/12	usable 96	onSubject 96	
+nara	entity	hit 11/12	usable 82	onSubject 74	
+nara	entity+place	hit 9/12	usable 82	onSubject 63	
+nara	plan.literal	hit 8/12	usable 67	onSubject 47	
+nara	plan.location	hit 7/12	usable 80	onSubject 49	
+nara	literal.2words	hit 7/12	usable 89	onSubject 49	
+nara	plan.era	hit 7/11	usable 64	onSubject 45	
+nara	entity+year	hit 7/12	usable 81	onSubject 38	
+nara	plan.generic	hit 7/12	usable 62	onSubject 28	

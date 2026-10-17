@@ -1,0 +1,13 @@
+[ship 19:25:09] ship preflight
+ship preflight: READY (31006 channel JSON files checked)
+[ship 19:25:16] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 19:25:18] export W287 provider qualification snapshot
+[ship 19:25:35] preship check
+VALIDATION_RECORDED preship identity=8021c906d99c88a850ee5beb459d7e9d891e246f4ef9be9bf468a3e892dd5277
+[ship 19:47:15] preship completed
+[ship 19:47:25] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 19:47:25] engine:release at 4ba8af8
+[ship 19:51:00] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=404 cleaned=0 classes=active-job-lease:1,codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:18,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:291 report=build/runtime/ship_reports/2026-10-12T17-51-00-191Z-ship-before-autopilot-stop-2680-d0bf3051-616f-49cc-aff7-d8e82d9232ae.json
+autopilot stop refused: autopilot drain timed out after 900000ms; no stage owner was killed; liveStageOwners=[{"pid":20848,"stage":"P04","episode":"EP001","runId":"bfa3065c-dcdd-4f8f-babb-ed40f13679f6"}]
+SHIP_EXIT=1

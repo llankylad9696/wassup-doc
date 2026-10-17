@@ -1,0 +1,16 @@
+bash -n OK
+test_storage_preflight.mjs rc=0 2s
+test_ship_preflight_reuse.mjs rc=0 4s
+test_ship_preflight.mjs rc=0 2s
+test_ship_phase_reuse.mjs rc=0 0s
+test_w474b_temp_containment.mjs rc=0 2s
+test_canonical_test_reuse.mjs rc=0 7s
+test_affected_tests_pool.mjs rc=0 11s
+test_preship_single_pool.mjs rc=0 2s
+test_ship_release.mjs rc=0 5s
+test_engine_release_comparison_reuse.mjs rc=0 17s
+test_rule_registry.mjs rc=0 2s
+test_architecture_regressions.mjs rc=0 3s
+test_hardening_harness.mjs rc=0 0s
+test_w538_trace_tools.mjs rc=0 0s
+test_affected_tests_pool_runner.mjs rc=0 41s

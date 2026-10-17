@@ -1,0 +1,200 @@
++    shipSubstep("protected-hashes");
+     const adoptionPath=path.join(ROOT,"build/runtime/engine_release_adoption.json");
+     qualificationLockPath=`${adoptionPath}.qualification.lock`;
+     qualificationLockFd=fs.openSync(qualificationLockPath,"wx");
+     const candidateBytes=Buffer.from(evidence.qualificationProjection,"base64"),candidate=JSON.parse(candidateBytes.toString("utf8"));
+     if(!candidateBytes.equals(installedProjection)||exactDigest(candidateBytes)!==evidence.qualificationBinding.projectionDigest) throw new Error("installed qualification projection differs from protected release bytes");
+     if(candidate.target?.episodeId!==episode) throw new Error("qualification candidate episode does not match adoption scope");
+-    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true,cache:"bypass"}),tail=lineage.tail;
++    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true}),tail=lineage.tail;
++    shipSubstep("qualification-lineage");
+     const identity=acceptedQualificationIdentity({binding:evidence.qualificationBinding,releaseEvidence:evidence}),identityDigest=acceptedQualificationIdentityDigest(identity);
+     const transition=tail.kind!=="MigrationRootV1"&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
+     if(transition==="replay"&&evidence.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash)throw new Error("same qualification identity is bound to a different release identity");
+@@ -95,13 +102,16 @@
+     };
+     if (!driftedProtected.length) {
+       recordAdoption();
++      shipSubstep("record-adoption");
+       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
+         outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
+       console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
+       process.exit(0);
+     }
+     const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
++    shipSubstep("protected-gate-repin");
+     recordAdoption();
++    shipSubstep("record-adoption");
+     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
+       outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files after protected critical suite replay`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
+     console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);
+diff --git a/build/tools/test_ship_wallclock_review.mjs b/build/tools/test_ship_wallclock_review.mjs
+index 6125c18619ca8987b2d20b24bb5fd6c538230a05..78fbc6c533fd0daf9c49d04f70a13a308dfdb5fb
+--- a/build/tools/test_ship_wallclock_review.mjs
++++ b/build/tools/test_ship_wallclock_review.mjs
+@@ -3,7 +3,7 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {writeShipWallclockReview} from "./lib/ship_wallclock_review.mjs";
+-import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords} from "./affected_tests.mjs";
++import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords, retryableTraceInputRace} from "./affected_tests.mjs";
+ 
+ const durations = new Map([["build/tools/test_fast.mjs", 100], ["build/tools/test_slow.mjs", 900], ["build/tools/test_changed.mjs", 50]]);
+ const tests = ["build/tools/test_fast.mjs", "build/tools/test_slow.mjs", "build/tools/test_changed.mjs"];
+@@ -16,6 +16,17 @@
+ const records = [{test: "build/tools/test_prior.mjs", cacheScope: "traced", traceSetSha256: "trace-a", sourceEngineTreeHash: "old", identitySha256: "old", status: "passed"},
+   ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_other.mjs", cacheScope: "candidate", sourceEngineTreeHash: "new", identitySha256: String(index), status: "passed"}))];
+ assert.ok(retainCanonicalTestRecords(records).includes(records[0]), "a reusable PASS survives the recent-record cap");
++const rollbackPasses = [
++  {test: "build/tools/test_rollback.mjs", cacheScope: "traced", sourceEngineTreeHash: "tree-a", identitySha256: "identity-a", status: "passed"},
++  {test: "build/tools/test_rollback.mjs", cacheScope: "traced", sourceEngineTreeHash: "tree-b", identitySha256: "identity-b", status: "passed"},
++  ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_noise.mjs", cacheScope: "candidate", sourceEngineTreeHash: `tree-${index}`, identitySha256: `noise-${index}`, status: "passed"})),
++];
++const retainedRollback = retainCanonicalTestRecords(rollbackPasses);
++assert.ok(retainedRollback.includes(rollbackPasses[0]) && retainedRollback.includes(rollbackPasses[1]),
++  "both proven input closures survive a busy ship so reverting an input can reuse its earlier PASS");
++assert.equal(retryableTraceInputRace({complete: false, reasons: ["input-changed-during-test", "input-changed-during-test:build/runtime/data.json"]}), true);
++assert.equal(retryableTraceInputRace({complete: false, reasons: ["input-changed-during-test", "trace-missing-child"]}), false,
++  "a missing child cannot be treated as a transient input race");
+ 
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "ship-wallclock-"));
+ try {
+diff --git a/build/tools/test_w538_trace_inputs.mjs b/build/tools/test_w538_trace_inputs.mjs
+index 8ea1526d1832c47d8013b69fccf05923ec683c2c..949a0a8e43cb6be6f68a43557211edde6a45c7b2
+--- a/build/tools/test_w538_trace_inputs.mjs
++++ b/build/tools/test_w538_trace_inputs.mjs
+@@ -4,13 +4,15 @@
+ import path from "node:path";
+ import test from "node:test";
+ import {collectTestTrace} from "./affected_tests.mjs";
+-import {encodeTraceInput, gitTraceDigest, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
++import {canonicalTraceInputKind, encodeTraceInput, gitTraceDigest, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
++import {equivalentToolEnvironment} from "./lib/test_input_trace.mjs";
+ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+ 
+ test("read-only Git command allowlist rejects mutations and hashes the query result", () => {
+   const queries = [
+     ["rev-parse", "HEAD"], ["ls-files", "--", "build/tools/sample.mjs"], ["status", "--porcelain=v1"],
+     ["diff", "--name-only", "HEAD"], ["log", "-1", "HEAD"], ["show", "HEAD:build/tools/sample.mjs"], ["cat-file", "-p", "HEAD"],
++    ["status", "--short"], ["rev-parse", "--show-cdup"], ["merge-base", "--is-ancestor", "HEAD", "HEAD"], ["ls-tree", "-r", "-z", "HEAD"],
+   ];
+   for (const args of queries) {
+     assert.equal(isTraceableGitQuery(args), true, args.join(" "));
+@@ -25,6 +27,13 @@
+   }
+ });
+ 
++test("copied child environment may differ only in tracing and runner bookkeeping", () => {
++  const parent = {PATH: "fixed", GIT_CONFIG_GLOBAL: "C:/fixed/config", NODE_OPTIONS: ""};
++  assert.equal(equivalentToolEnvironment({...parent, TQP_TEST_TRACE_DIR: "scratch", NODE_OPTIONS: "--import=trace"}, parent), true);
++  assert.equal(equivalentToolEnvironment({...parent, GIT_CONFIG_GLOBAL: "C:/other/config"}, parent), false);
++  assert.equal(equivalentToolEnvironment({...parent, PATH: "other"}, parent), false);
++});
++
+ test("package tree identity changes when a Python local import changes", () => {
+   const root = makeTestTempDir("w538-python-");
+   try {
+@@ -37,6 +46,25 @@
+   } finally { removeTempDirSafe(root); }
+ });
+ 
++test("outside directory enumeration and fixed files invalidate when their bytes change", () => {
++  const root = makeTestTempDir("w562-external-root-");
++  const external = makeTestTempDir("w562-external-input-");
++  try {
++    const listKey = `@external-list/${encodeTraceInput(external)}`;
++    const treeKey = `@external-tree/${encodeTraceInput(external)}`;
++    const file = path.join(external, "tool.exe"), fileKey = `@external/${encodeTraceInput(file)}`;
++    assert.equal(canonicalTraceInputKind(listKey), "external-list");
++    assert.equal(canonicalTraceInputKind(treeKey), "external-tree");
++    const empty = testInputDigest(root, listKey);
++    fs.writeFileSync(file, "v1");
++    assert.notEqual(testInputDigest(root, listKey), empty);
++    const tree = testInputDigest(root, treeKey), fixed = testInputDigest(root, fileKey);
++    fs.writeFileSync(file, "v2");
++    assert.notEqual(testInputDigest(root, treeKey), tree);
++    assert.notEqual(testInputDigest(root, fileKey), fixed);
++  } finally { removeTempDirSafe(root); removeTempDirSafe(external); }
++});
++
+ test("nested trace includes both runner and child and names changed inputs", () => {
+   const root = makeTestTempDir("w538-nested-");
+   try {
+@@ -60,3 +88,40 @@
+     assert.ok(missing.reasons.includes("trace-missing-child"));
+   } finally { removeTempDirSafe(root); }
+ });
++
++test("worker observations must be present before a trace can authorize reuse", () => {
++  const root = makeTestTempDir("w562-worker-");
++  try {
++    const traceDir = path.join(root, ".trace"); fs.mkdirSync(traceDir);
++    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
++    fs.writeFileSync(path.join(root, "build/config/affected_tests.json"), JSON.stringify({schemaVersion: 1, mappings: []}));
++    fs.writeFileSync(path.join(root, "sample.mjs"), "export {};\n");
++    const parent = {schemaVersion: 1, root, pid: 42, ppid: 1, threadId: 0, reads: ["sample.mjs"], workerThreads: [3], observed: {}};
++    fs.writeFileSync(path.join(traceDir, "parent.json"), JSON.stringify(parent));
++    assert.ok(collectTestTrace(root, "sample.mjs", {traceDir, pid: 42}).reasons.includes("trace-missing-worker"));
++    fs.writeFileSync(path.join(root, "worker-input.txt"), "first");
++    fs.writeFileSync(path.join(traceDir, "worker.json"), JSON.stringify({schemaVersion: 1, root, pid: 42, ppid: 1, threadId: 3, reads: ["worker-input.txt"], observed: {"worker-input.txt": testInputDigest(root, "worker-input.txt")}}));
++    const complete = collectTestTrace(root, "sample.mjs", {traceDir, pid: 42});
++    assert.equal(complete.complete, true, complete.reasons?.join(","));
++    assert.ok(complete.inputPaths.includes("worker-input.txt"));
++  } finally { removeTempDirSafe(root); }
++});
++
++test("a nested generated fixture trace is separate from a foreign durable input", () => {
++  const root = makeTestTempDir("w562-foreign-root-");
++  const fixture = makeTestTempDir("w562-foreign-generated-");
++  try {
++    const traceDir = path.join(root, ".trace"); fs.mkdirSync(traceDir);
++    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
++    fs.writeFileSync(path.join(root, "build/config/affected_tests.json"), JSON.stringify({schemaVersion: 1, mappings: []}));
++    fs.writeFileSync(path.join(root, "sample.mjs"), "export {};\n");
++    fs.writeFileSync(path.join(traceDir, "parent.json"), JSON.stringify({schemaVersion: 1, root, pid: 42, ppid: 1, generatedDirs: [fixture], observed: {}}));
++    const nested = path.join(traceDir, "nested.json");
++    fs.writeFileSync(nested, JSON.stringify({schemaVersion: 1, root: fixture, pid: 43, ppid: 42, observed: {}}));
++    assert.equal(collectTestTrace(root, "sample.mjs", {traceDir, pid: 42}).complete, true);
++    fs.writeFileSync(nested, JSON.stringify({schemaVersion: 1, root: fixture, pid: 43, ppid: 42, observed: {"@external/fake": "x"}}));
++    assert.ok(collectTestTrace(root, "sample.mjs", {traceDir, pid: 42}).reasons.includes("trace-foreign"));
++    fs.writeFileSync(nested, JSON.stringify({schemaVersion: 1, root: fixture, pid: 43, ppid: 42, reasons: ["shell-exec"], observed: {}}));
++    assert.ok(collectTestTrace(root, "sample.mjs", {traceDir, pid: 42}).reasons.includes("trace-foreign"));
++  } finally { removeTempDirSafe(root); removeTempDirSafe(fixture); }
++});
+diff --git a/build/tools/test_w538_trace_tools.mjs b/build/tools/test_w538_trace_tools.mjs
+index 0582a217c0ff91892513b7c8c33acdf1c9d7798d..f185d998698f7397b13e97896addff2eee26ef00
+--- a/build/tools/test_w538_trace_tools.mjs
++++ b/build/tools/test_w538_trace_tools.mjs
+@@ -30,6 +30,7 @@
+ childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-f", "concat", "-i", "list.txt", "-filter_complex", "movie=overlay.txt,scale=320:240", "output.mp4"], {cwd: root, shell: false});
+ childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "mystery=foo", "output.mp4"], {cwd: root, shell: false});
+ childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-y", "tone.wav"], {cwd: root, shell: false});
++childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-framerate", "12", "-i", "input.txt", "-ac", "2", "-sample_fmt", "s16", "tone.wav"], {cwd: root, env: {...process.env}, shell: false});
+ childProcess.spawnSync(path.join(root, "python.exe"), ["package/main.py"], {cwd: root, shell: false});
+ childProcess.spawnSync(path.join(root, "chrome-headless-shell.exe"), ["file:///outside.html"], {cwd: root, shell: false});
+ `);
+@@ -49,6 +50,7 @@
+     assert.ok(trace.reads.includes("overlay.txt"), "filter movie is a bound input");
+     assert.ok(!trace.reads.some(entry => /sine=/.test(entry)) && !(trace.probes || []).some(entry => /sine=/.test(entry)), "a lavfi generator input is a filtergraph, not a file probe");
+     assert.ok(!trace.reasons.includes("tool-unresolved-filter:sine"), "lavfi sine is a known generator");
++    assert.ok(!trace.reasons.includes("tool-unrecognized-option:ffmpeg"), "known ffmpeg input and audio options remain traceable");
+     assert.ok(trace.trees.includes("package"), "Python package imports are a tree input");
+     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffprobe"), pathsOnly, "P-stage path-only identity stays conservative");
+     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffmpeg"), pathsOnly, "P-stage path-only identity stays conservative");
+
+tokens used
+216,882
+W562 has uncommitted changes in this worktree. I did not run a ship or write to the live channel.
+
+The main cache fix is in [affected_tests.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W562/build/tools/affected_tests.mjs>): pruning now retains each distinct proven input identity. The old rule could evict an earlier passing identity after busy ships, then rerun a test when its inputs returned to those same bytes. A passing test whose inputs change during the pool gets one isolated retry; a trace that remains incomplete cannot authorize reuse.
+
+The tracer now recognizes additional read-only Git queries and ffmpeg options, binds external directory reads to content, and checks worker observations. It accepts a foreign trace only when its root was generated by the test and it has no external observations or trace errors. Unknown inputs and missing child traces still force execution. Adoption now uses the existing content bound release and qualification caches. I added `SHIP_SUBSTEP` timestamps to engine release, channel sync, and adoption, and removed a duplicate channel status scan.
+
+**Verification:** `node --check` passed for all 10 changed files. The new trace tests, cache retention test, architecture regressions, rule registry, adoption replay reuse, and release identity tests passed. `git diff --check` passed. The ffmpeg child test and Git based integration tests could not complete because Node child-process spawning is denied (`EPERM`).
+
+**Requested preship dry run:** both attempts stopped before the pool at `spawnSync git EPERM` in engine-tree hashing. They took 2.11 s and 2.46 s; neither produced executed or reused counts. `npm.cmd run test:affected -- --base HEAD` stopped at the same restriction. Direct read-only Git commands did work in W562; status, file inventory, tree inventory, and diff took 200, 28, 77, and 87 ms respectively. The new release/adoption substep instrumentation therefore has no live timings yet, and the under-15-minute target is **not verified**.
+
+Based on ship 119’s 47-minute record, I project **8–15 minutes** for a warm-cache one-file P-stage fix and **2–4 minutes** for a docs/plan-only change that keeps the release identity unchanged. These are estimates, not measured ship results.
+
+Proposed director edits to `plan/tools/ship_release.sh`: preserve `SHIP_SUBSTEP` lines from captured adoption output (the current `tail -1` discards them); replace the blanket 31-second lock wait with a checked dead-owner eligibility wait; and consume the sync tool’s verified tree result before doing a second full channel tree hash. None were edited here. The remaining missing-process and missing-child cases must continue to rerun unless complete observations can be captured.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

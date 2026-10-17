@@ -1,0 +1,200 @@
+   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
+   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "node --input-type=module -e \"import fs from 'node:fs'; JSON.parse(fs.readFileSync('build/config/affected_tests.json','utf8')); const {testTimeoutMs}=await import('./build/tools/lib/test_timeouts.mjs'); const {hardeningTestResource,CRITICAL_TESTS}=await import('./build/tools/lib/hardening_test_catalog.mjs'); const main='test_engine_release_train.mjs',units='test_engine_release_train_units.mjs'; if(testTimeoutMs(main)"'!==testTimeoutMs(units)||hardeningTestResource(units)!=='"'git-heavy'||"'!CRITICAL_TESTS.includes(units)) process.exit(1); console.log('"'registrations: valid; equal timeout='+testTimeoutMs(main)+'; units resource='+hardeningTestResource(units))\"" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W479
+ succeeded in 535ms:
+registrations: valid; equal timeout=1320000; units resource=git-heavy
+
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 363d1c1373cc70e24957e997687813b685b236c4..f9d51abaa79edb97f0a9c69e94815d711e9b4d55
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -680,6 +680,7 @@
+ // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
+ // edit here reviewed like any other HARDCODED change.
+ export const GATE_FILES_AUTO = [
++  "build/tools/lib/release_train_fixture.mjs",
+   "build/tools/lib/git_batch.mjs",
+   "build/tools/lib/codex_text_client.mjs",
+   "build/tools/test_codex_text_client.mjs",
+diff --git a/build/tools/lib/hardening_test_catalog.mjs b/build/tools/lib/hardening_test_catalog.mjs
+index 314dcbba09bc24e3db0f806fbea0cd2daed84b4f..c8cc3688f73d02710d193a24fd6538082a3cc4cf
+--- a/build/tools/lib/hardening_test_catalog.mjs
++++ b/build/tools/lib/hardening_test_catalog.mjs
+@@ -6,7 +6,7 @@
+ export const CRITICAL_TESTS = Object.freeze([
+   "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
+   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
+-  "test_engine_release_train.mjs",
++  "test_engine_release_train.mjs", "test_engine_release_train_units.mjs",
+   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
+   "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
+   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
+@@ -40,6 +40,7 @@
+   "test_channel_init_portability.mjs": "git-heavy",
+   "test_channel_projects.mjs": "git-heavy",
+   "test_engine_release_train.mjs": "git-heavy",
++  "test_engine_release_train_units.mjs": "git-heavy",
+   "test_hyperframes_catalog.mjs": "git-heavy",
+   "test_niche_presets.mjs": "git-heavy",
+   "test_provider_qualification_genesis.mjs": "git-heavy",
+diff --git a/build/tools/lib/test_timeouts.mjs b/build/tools/lib/test_timeouts.mjs
+index 945ba2d2522549875889b56bf0e6311ba08b7cb9..16b0c5050333328ff090e8dc3bfe59c944111cbe
+--- a/build/tools/lib/test_timeouts.mjs
++++ b/build/tools/lib/test_timeouts.mjs
+@@ -23,7 +23,7 @@
+   const fallback = includeLive ? LIVE_TEST_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
+   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
+   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
+-  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
++  if (["test_engine_release_train.mjs", "test_engine_release_train_units.mjs"].includes(base)) return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+   // test_p_recovery_memo re-runs itself in a child bounded by this timeout; 287 s alone, >470 s pooled on 2026-10-10, and
+   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
+   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'git diff --check; node --check build/tools/test_engine_release_train.mjs; node --check build/tools/test_engine_release_train_units.mjs; node --check build/tools/lib/release_train_fixture.mjs; node --check build/tools/lib/hardening_test_catalog.mjs; node --check build/tools/lib/test_timeouts.mjs; node --check build/tools/lib/gate_integrity.mjs' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W479
+ succeeded in 944ms:
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 363d1c1373cc70e24957e997687813b685b236c4..f9d51abaa79edb97f0a9c69e94815d711e9b4d55
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -680,6 +680,7 @@
+ // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
+ // edit here reviewed like any other HARDCODED change.
+ export const GATE_FILES_AUTO = [
++  "build/tools/lib/release_train_fixture.mjs",
+   "build/tools/lib/git_batch.mjs",
+   "build/tools/lib/codex_text_client.mjs",
+   "build/tools/test_codex_text_client.mjs",
+diff --git a/build/tools/lib/hardening_test_catalog.mjs b/build/tools/lib/hardening_test_catalog.mjs
+index 314dcbba09bc24e3db0f806fbea0cd2daed84b4f..c8cc3688f73d02710d193a24fd6538082a3cc4cf
+--- a/build/tools/lib/hardening_test_catalog.mjs
++++ b/build/tools/lib/hardening_test_catalog.mjs
+@@ -6,7 +6,7 @@
+ export const CRITICAL_TESTS = Object.freeze([
+   "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
+   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
+-  "test_engine_release_train.mjs",
++  "test_engine_release_train.mjs", "test_engine_release_train_units.mjs",
+   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
+   "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
+   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
+@@ -40,6 +40,7 @@
+   "test_channel_init_portability.mjs": "git-heavy",
+   "test_channel_projects.mjs": "git-heavy",
+   "test_engine_release_train.mjs": "git-heavy",
++  "test_engine_release_train_units.mjs": "git-heavy",
+   "test_hyperframes_catalog.mjs": "git-heavy",
+   "test_niche_presets.mjs": "git-heavy",
+   "test_provider_qualification_genesis.mjs": "git-heavy",
+diff --git a/build/tools/lib/test_timeouts.mjs b/build/tools/lib/test_timeouts.mjs
+index 945ba2d2522549875889b56bf0e6311ba08b7cb9..16b0c5050333328ff090e8dc3bfe59c944111cbe
+--- a/build/tools/lib/test_timeouts.mjs
++++ b/build/tools/lib/test_timeouts.mjs
+@@ -23,7 +23,7 @@
+   const fallback = includeLive ? LIVE_TEST_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
+   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
+   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
+-  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
++  if (["test_engine_release_train.mjs", "test_engine_release_train_units.mjs"].includes(base)) return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+   // test_p_recovery_memo re-runs itself in a child bounded by this timeout; 287 s alone, >470 s pooled on 2026-10-10, and
+   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
+   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+
+codex
+Implemented the split in W479. Each shard creates its own test runtime, and the release train now prints timing sections after each release or adoption call. The units run in the requested order.
+
+**Assertion counts per original function** (before → after):
+
+| Function | Count | Function | Count |
+|---|---:|---|---:|
+| `git` | 0 → 0 | `gitBytes` | 0 → 0 |
+| `write` | 0 → 0 | `preserveQualificationFixtureBytes` | 0 → 0 |
+| `commit` | 0 → 0 | `tagRelease` | 0 → 0 |
+| `commitRelease` | 0 → 0 | `fetchExactReleaseTag` | 1 → 1 |
+| `seedSyntheticQualificationGenesis` | 0 → 0 | `recordRun` | 2 → 2 |
+| `adoptReleaseWithStageContext` | 0 → 0 | `runRelease` | 0 → 0 |
+| `seedEngineRepo` | 5 → 5 | `testHardeningTestCatalog` | 1 → 1 |
+| `testRuntimeStateUntracking` | 11 → 11 | `testGitlinkEngineIdentity` | 3 → 3 |
+| `testScriptGateBytesAreExact` | 2 → 2 | `testAffectedTestDiscovery` | 2 → 2 |
+| `testExactHeadInWorktree` | 2 → 2 | `testFailureClassification` | 25 → 25 |
+
+Moved helpers: `git`, `gitBytes`, `write`, `preserveQualificationFixtureBytes`, `commit`, `tagRelease`, `commitRelease`, `fetchExactReleaseTag`, `seedSyntheticQualificationGenesis`, `recordRun`, `adoptReleaseWithStageContext`, `runRelease`, and `seedEngineRepo`, plus the Git memoization state and fixture constants.
+
+Changed files: [release train](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/test_engine_release_train.mjs>), [units shard](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/test_engine_release_train_units.mjs>), [fixture helpers](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/lib/release_train_fixture.mjs>), and the catalog, timeout, and gate-integrity registrations. `affected_tests.json` had no mapping naming the original test, so no mapping change was needed.
+
+**Verification:** `node --check` passed for all changed JavaScript files; `affected_tests.json` parsed successfully; `git diff --check` passed; architecture regressions passed. The release-train test, units shard, and affected-tests pool could not complete because their Git subprocesses failed with the lane’s `spawnSync git EPERM` restriction. The director will need to run those checks on the host. No commit was made.
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 363d1c1373cc70e24957e997687813b685b236c4..f9d51abaa79edb97f0a9c69e94815d711e9b4d55
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -680,6 +680,7 @@
+ // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
+ // edit here reviewed like any other HARDCODED change.
+ export const GATE_FILES_AUTO = [
++  "build/tools/lib/release_train_fixture.mjs",
+   "build/tools/lib/git_batch.mjs",
+   "build/tools/lib/codex_text_client.mjs",
+   "build/tools/test_codex_text_client.mjs",
+diff --git a/build/tools/lib/hardening_test_catalog.mjs b/build/tools/lib/hardening_test_catalog.mjs
+index 314dcbba09bc24e3db0f806fbea0cd2daed84b4f..c8cc3688f73d02710d193a24fd6538082a3cc4cf
+--- a/build/tools/lib/hardening_test_catalog.mjs
++++ b/build/tools/lib/hardening_test_catalog.mjs
+@@ -6,7 +6,7 @@
+ export const CRITICAL_TESTS = Object.freeze([
+   "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
+   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
+-  "test_engine_release_train.mjs",
++  "test_engine_release_train.mjs", "test_engine_release_train_units.mjs",
+   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
+   "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
+   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
+@@ -40,6 +40,7 @@
+   "test_channel_init_portability.mjs": "git-heavy",
+   "test_channel_projects.mjs": "git-heavy",
+   "test_engine_release_train.mjs": "git-heavy",
++  "test_engine_release_train_units.mjs": "git-heavy",
+   "test_hyperframes_catalog.mjs": "git-heavy",
+   "test_niche_presets.mjs": "git-heavy",
+   "test_provider_qualification_genesis.mjs": "git-heavy",
+diff --git a/build/tools/lib/test_timeouts.mjs b/build/tools/lib/test_timeouts.mjs
+index 945ba2d2522549875889b56bf0e6311ba08b7cb9..16b0c5050333328ff090e8dc3bfe59c944111cbe
+--- a/build/tools/lib/test_timeouts.mjs
++++ b/build/tools/lib/test_timeouts.mjs
+@@ -23,7 +23,7 @@
+   const fallback = includeLive ? LIVE_TEST_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
+   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
+   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
+-  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
++  if (["test_engine_release_train.mjs", "test_engine_release_train_units.mjs"].includes(base)) return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+   // test_p_recovery_memo re-runs itself in a child bounded by this timeout; 287 s alone, >470 s pooled on 2026-10-10, and
+   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
+   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+
+tokens used
+126,150
+Implemented the split in W479. Each shard creates its own test runtime, and the release train now prints timing sections after each release or adoption call. The units run in the requested order.
+
+**Assertion counts per original function** (before → after):
+
+| Function | Count | Function | Count |
+|---|---:|---|---:|
+| `git` | 0 → 0 | `gitBytes` | 0 → 0 |
+| `write` | 0 → 0 | `preserveQualificationFixtureBytes` | 0 → 0 |
+| `commit` | 0 → 0 | `tagRelease` | 0 → 0 |
+| `commitRelease` | 0 → 0 | `fetchExactReleaseTag` | 1 → 1 |
+| `seedSyntheticQualificationGenesis` | 0 → 0 | `recordRun` | 2 → 2 |
+| `adoptReleaseWithStageContext` | 0 → 0 | `runRelease` | 0 → 0 |
+| `seedEngineRepo` | 5 → 5 | `testHardeningTestCatalog` | 1 → 1 |
+| `testRuntimeStateUntracking` | 11 → 11 | `testGitlinkEngineIdentity` | 3 → 3 |
+| `testScriptGateBytesAreExact` | 2 → 2 | `testAffectedTestDiscovery` | 2 → 2 |
+| `testExactHeadInWorktree` | 2 → 2 | `testFailureClassification` | 25 → 25 |
+
+Moved helpers: `git`, `gitBytes`, `write`, `preserveQualificationFixtureBytes`, `commit`, `tagRelease`, `commitRelease`, `fetchExactReleaseTag`, `seedSyntheticQualificationGenesis`, `recordRun`, `adoptReleaseWithStageContext`, `runRelease`, and `seedEngineRepo`, plus the Git memoization state and fixture constants.
+
+Changed files: [release train](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/test_engine_release_train.mjs>), [units shard](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/test_engine_release_train_units.mjs>), [fixture helpers](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W479/build/tools/lib/release_train_fixture.mjs>), and the catalog, timeout, and gate-integrity registrations. `affected_tests.json` had no mapping naming the original test, so no mapping change was needed.
+
+**Verification:** `node --check` passed for all changed JavaScript files; `affected_tests.json` parsed successfully; `git diff --check` passed; architecture regressions passed. The release-train test, units shard, and affected-tests pool could not complete because their Git subprocesses failed with the lane’s `spawnSync git EPERM` restriction. The director will need to run those checks on the host. No commit was made.
+[lane] route=codex-subscription model=gpt-6-luna tier=priority net=0 exit=0

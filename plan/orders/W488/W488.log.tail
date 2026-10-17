@@ -1,0 +1,200 @@
++
+ console.log("W458 provider adapter repair tests: PASS");
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "pexels",
+  "probeType": "live",
+  "endpointLabel": "api.pexels.com",
+  "contractHash": "daec0ecd48917bcdf5edaa320238120773e148e14ccc8e21c16bd8aed61b5330",
+  "requestHash": "3abe8c4100a688e86f267816bf6358793c344a887310cd32fc306da1d45c383c",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
+    "engineSafetyCap": 80,
+    "pageSize": 80,
+    "maxPageSize": 80
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "DEFERRED",
+  "error": {
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
+  },
+  "recordedAt": "2026-10-11T16:38:35.860Z"
+}
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "noaa-photo",
+  "probeType": "live",
+  "endpointLabel": "www.photolib.noaa.gov",
+  "contractHash": "6b771eb6a76337fae9752a37178b131e258629f7d82aafdb87de36db772e732d",
+  "requestHash": "e0e1c34b8bd58aca3af0aee446cfb9a26c185dee2b8a5692ecdd2868b8ec54d4",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-11T16:39:39.081Z"
+}
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "dpla",
+  "probeType": "live",
+  "endpointLabel": "api.dp.la",
+  "contractHash": "5a31908efcccbe23b05e5e82581ab297a603a73a659f5379521c9ba273e1ae75",
+  "requestHash": "3042728243a2467bcfae042b9942d28d72c2421a8281b301b5438855ace09df4",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "DEFERRED",
+  "error": {
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
+  },
+  "recordedAt": "2026-10-11T16:39:38.762Z"
+}
+
+diff --git a/build/tools/lib/providers/archival_sources.mjs b/build/tools/lib/providers/archival_sources.mjs
+index 212e5af7fdf07204fceb25243e053142e3ecc339..7a0e3c7456e3d395decf2259251d58caeffbaff1
+--- a/build/tools/lib/providers/archival_sources.mjs
++++ b/build/tools/lib/providers/archival_sources.mjs
+@@ -1187,7 +1187,10 @@
+ 
+ export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
+   const count = limitOf(limit, 25);
+-  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
++  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {
++    accept: "application/json",
++    "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only USGS ScienceBase API client)",
++  }}});
+   const items = data.items || data.results || [];
+   const output = [];
+   for (const item of items.slice(0, count)) {
+diff --git a/build/tools/test_w458_provider_repairs.mjs b/build/tools/test_w458_provider_repairs.mjs
+index 6815f32a5081f405e46887270ea1cc3edd6aac89..265f17be93b0eeb7370daa9233d957eaa5c2e3b3
+--- a/build/tools/test_w458_provider_repairs.mjs
++++ b/build/tools/test_w458_provider_repairs.mjs
+@@ -1,7 +1,7 @@
+ import assert from "node:assert/strict";
+ import fs from "node:fs";
+ import path from "node:path";
+-import {ProviderAdapterError, searchLoc, searchNoaaPhoto} from "./lib/providers/archival_sources.mjs";
++import {ProviderAdapterError, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
+ 
+ await assert.rejects(
+   () => searchNoaaPhoto("ocean", {limit: 1}),
+@@ -27,4 +27,15 @@
+   fs.rmSync(stateDir, {recursive: true, force: true});
+ }
+ 
++const usgs = await searchUsgs("Hoover Dam", {
++  limit: 1,
++  requestJson: async (url, options) => {
++    assert.match(url, /^https:\/\/www\.sciencebase\.gov\/catalog\/items\?/);
++    assert.match(options.headers["user-agent"], /USGS ScienceBase API client/);
++    assert.equal(options.headers.accept, "application/json");
++    return {items: [], total: 0};
++  },
++});
++assert.equal(usgs.candidates.length, 0);
++
+ console.log("W458 provider adapter repair tests: PASS");
+
+codex
+W488 is **not yet qualified**: none of the probed providers returned a PASS. I kept every provider registered and did not edit `.env` or commit.
+
+| Provider | Root cause and work | Latest live verdict |
+| --- | --- | --- |
+| LOC | The API returned a bot challenge and entered its recorded cooldown until **2026-10-11 17:38 UTC**. No adapter change can establish a PASS during that cooldown. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/loc.live.receipt.json) |
+| USGS | ScienceBase returned HTTP 403, “Just a moment…”. I added the descriptive User-Agent already required by its contract to the [adapter](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/build/tools/lib/providers/archival_sources.mjs) and tested the request shape; the challenge persists. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/usgs.live.receipt.json) |
+| Pexels | `PEXELS_API_KEY` is absent from the loaded environment. The probe stops before a request. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/pexels.live.receipt.json) |
+| DPLA | `DPLA_API_KEY` is absent from the loaded environment. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/dpla.live.receipt.json) |
+| NOAA Photo | The adapter has no verified machine readable catalog endpoint; its probe still fails closed. | [FAIL](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/noaa-photo.live.receipt.json) |
+
+`node --check`, the changed adapter test, provider probe tests, `test_provider_contracts.mjs`, and `test_architecture_regressions.mjs` passed.
+
+To complete qualification, the environment needs the Pexels and DPLA keys; LOC needs a probe after its cooldown; and ScienceBase needs to stop challenging requests from this network. The W287 tool must then re-record PASS receipts.
+diff --git a/build/tools/lib/providers/archival_sources.mjs b/build/tools/lib/providers/archival_sources.mjs
+index 212e5af7fdf07204fceb25243e053142e3ecc339..7a0e3c7456e3d395decf2259251d58caeffbaff1
+--- a/build/tools/lib/providers/archival_sources.mjs
++++ b/build/tools/lib/providers/archival_sources.mjs
+@@ -1187,7 +1187,10 @@
+ 
+ export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
+   const count = limitOf(limit, 25);
+-  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
++  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {
++    accept: "application/json",
++    "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only USGS ScienceBase API client)",
++  }}});
+   const items = data.items || data.results || [];
+   const output = [];
+   for (const item of items.slice(0, count)) {
+diff --git a/build/tools/test_w458_provider_repairs.mjs b/build/tools/test_w458_provider_repairs.mjs
+index 6815f32a5081f405e46887270ea1cc3edd6aac89..265f17be93b0eeb7370daa9233d957eaa5c2e3b3
+--- a/build/tools/test_w458_provider_repairs.mjs
++++ b/build/tools/test_w458_provider_repairs.mjs
+@@ -1,7 +1,7 @@
+ import assert from "node:assert/strict";
+ import fs from "node:fs";
+ import path from "node:path";
+-import {ProviderAdapterError, searchLoc, searchNoaaPhoto} from "./lib/providers/archival_sources.mjs";
++import {ProviderAdapterError, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
+ 
+ await assert.rejects(
+   () => searchNoaaPhoto("ocean", {limit: 1}),
+@@ -27,4 +27,15 @@
+   fs.rmSync(stateDir, {recursive: true, force: true});
+ }
+ 
++const usgs = await searchUsgs("Hoover Dam", {
++  limit: 1,
++  requestJson: async (url, options) => {
++    assert.match(url, /^https:\/\/www\.sciencebase\.gov\/catalog\/items\?/);
++    assert.match(options.headers["user-agent"], /USGS ScienceBase API client/);
++    assert.equal(options.headers.accept, "application/json");
++    return {items: [], total: 0};
++  },
++});
++assert.equal(usgs.candidates.length, 0);
++
+ console.log("W458 provider adapter repair tests: PASS");
+
+tokens used
+105,613
+W488 is **not yet qualified**: none of the probed providers returned a PASS. I kept every provider registered and did not edit `.env` or commit.
+
+| Provider | Root cause and work | Latest live verdict |
+| --- | --- | --- |
+| LOC | The API returned a bot challenge and entered its recorded cooldown until **2026-10-11 17:38 UTC**. No adapter change can establish a PASS during that cooldown. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/loc.live.receipt.json) |
+| USGS | ScienceBase returned HTTP 403, “Just a moment…”. I added the descriptive User-Agent already required by its contract to the [adapter](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/build/tools/lib/providers/archival_sources.mjs) and tested the request shape; the challenge persists. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/usgs.live.receipt.json) |
+| Pexels | `PEXELS_API_KEY` is absent from the loaded environment. The probe stops before a request. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/pexels.live.receipt.json) |
+| DPLA | `DPLA_API_KEY` is absent from the loaded environment. | [DEFERRED](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/dpla.live.receipt.json) |
+| NOAA Photo | The adapter has no verified machine readable catalog endpoint; its probe still fails closed. | [FAIL](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W488/plan/orders/W287/receipts/noaa-photo.live.receipt.json) |
+
+`node --check`, the changed adapter test, provider probe tests, `test_provider_contracts.mjs`, and `test_architecture_regressions.mjs` passed.
+
+To complete qualification, the environment needs the Pexels and DPLA keys; LOC needs a probe after its cooldown; and ScienceBase needs to stop challenging requests from this network. The W287 tool must then re-record PASS receipts.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=1 exit=0

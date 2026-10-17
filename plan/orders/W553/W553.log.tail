@@ -1,0 +1,200 @@
+build/tools\lib\p_readiness.mjs:184:  if(profile&&snapshotValid){try{const fitCatalog=buildTreatmentFitCatalog({root:ctx.root,capabilitySnapshot:snapshot});for(const rule of profile.essentialRules||[])if(rule.qualificationRequired){const ids=ruleCandidateTreatmentIds({rule,profile,catalog:fitCatalog});if(ids.length)for(const tid of ids)essential.add(tid);else essential.add(`unfit-rule:${rule.ruleId}`);}}catch{snapshotValid=false;}}
+build/tools\lib\p_stage_runtime.mjs:80:    const audioPolicyRef=profile.audioPolicyRef;
+build/tools\lib\p_stage_runtime.mjs:81:    if(audioPolicyRef){const file=contained(root,audioPolicyRef.path);if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw Object.assign(new Error("approved audio policy file is unavailable"),{code:"MISSING_FIELD"});inputHashes[audioPolicyRef.path]=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;}
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -n 'fallbackPolicy|forbiddenRules|treatmentStyle|globalLimits' build/tools/lib/treatment_fallback.mjs build/tools/p03_requirements.mjs build/tools/lib/channel_profile_validator.mjs build/tools/lib/channel_profile_builder.mjs; rg -n '\"(perRequestResults|maxResults|requestDeadlineMs|pageSize|maxPageSize)\"' build/config/provider_query_profiles.json | Select-Object -First 40;" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ exited 1 in 192ms:
+build/tools/lib/channel_profile_builder.mjs:131:  for (const [kind, rules] of [["essential", proposal?.visualSignature?.essentialRules || []], ["optional", proposal?.visualSignature?.optionalRules || []], ["forbidden", proposal?.visualSignature?.forbiddenRules || []]]) {
+build/tools/lib/channel_profile_builder.mjs:166:  const essentialRules = [], optionalRules = [], forbiddenRules = [], blockedSignals = [];
+build/tools/lib/channel_profile_builder.mjs:172:        forbiddenRules.push({ruleId: `forbidden-${digest(group.key).slice(0, 12)}`, scope: "trigger", trigger: group.trigger, treatmentFamily: group.treatmentFamily, treatmentIds: group.candidateIds, evidenceRefs: group.evidenceRefs, reason: "Repeated high-confidence negative signal"});
+build/tools/lib/channel_profile_builder.mjs:206:    visualSignature: {essentialRules, optionalRules, forbiddenRules, globalLimits: {maxSimultaneousTreatments: 1, maxOverlayCountPerMinute: policy.defaultMaxOverlayCountPerMinute, defaultMinSpacingMs: policy.defaultMinSpacingMs}},
+build/tools/lib/channel_profile_builder.mjs:207:    fallbackPolicy: {maxDepth: 2, allowCrossFamily: false, terminalAction: "BLOCKED"}, blockedSignals};
+build/tools/lib/channel_profile_validator.mjs:27:    fallbackPolicy: {...profile.fallbackPolicy, allowCrossFamily: true}};
+build/tools/lib/channel_profile_validator.mjs:28:  if (next.treatmentStyle) return next;
+build/tools/lib/channel_profile_validator.mjs:29:  return Object.fromEntries(Object.entries(next).flatMap(([key, value]) => key === "globalLimits" ? [[key, value], ["treatmentStyle", {familyWeights: {}}]] : [[key, value]]));
+build/tools/lib/channel_profile_validator.mjs:87:    if (isEssential && rule.minCount > profile.globalLimits.maxOverlayCountPerMinute) errors.push(error(`${base}/minCount`, "UNSATISFIABLE_LIMIT", "Essential minimum exceeds the global one-minute overlay limit"));
+build/tools/lib/channel_profile_validator.mjs:104:        const forbiddenIds = new Set((profile.forbiddenRules || []).flatMap(row => row.treatmentIds || []));
+build/tools/lib/channel_profile_validator.mjs:111:  const forbidden = new Set((profile.forbiddenRules || []).flatMap(rule => rule.treatmentIds || []));
+build/tools/lib/channel_profile_validator.mjs:112:  for (const id of mandatoryIds) if (forbidden.has(id)) errors.push(error("/forbiddenRules", "FORBIDDEN_OVERLAP", `Essential treatment ${id} is also forbidden`));
+build/tools/lib/channel_profile_validator.mjs:146:  if (!proposal || proposal.status !== "PROPOSED" || !proposal.visualSignature || !proposal.fallbackPolicy) throw Object.assign(new Error("A valid proposed channel profile is required"), {code: "INVALID_PROPOSAL"});
+build/tools/lib/channel_profile_validator.mjs:150:  const forbiddenRules = proposal.visualSignature.forbiddenRules || [];
+build/tools/lib/channel_profile_validator.mjs:161:    fallbackPolicy: {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: proposal.fallbackPolicy.terminalAction},
+build/tools/lib/channel_profile_validator.mjs:162:    globalLimits: proposal.visualSignature.globalLimits,
+build/tools/lib/channel_profile_validator.mjs:163:    treatmentStyle: {familyWeights: {}},
+build/tools/lib/channel_profile_validator.mjs:164:    essentialRules, optionalRules, forbiddenRules,
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content build/tools/lib/treatment_fallback.mjs -TotalCount 90; rg -n 'validateChannelProfile|validate.*Profile|channel_profile_validator' build/tools/p03_requirements.mjs build/tools/lib/p00_context.mjs build/tools/p10_lock_compile.mjs;" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ succeeded in 247ms:
+import fs from "node:fs";
+import {validate} from "./schema_check.mjs";
+import {validateTreatmentParams} from "./treatment_registry.mjs";
+import {canonicalHash} from "./data_source_router.mjs";
+
+const fail = (code, message, details) => Object.assign(new Error(message), {code, ...(details ? {details} : {})});
+const schema = JSON.parse(fs.readFileSync(new URL("../../schemas/TreatmentFallbackReceiptV1.schema.json", import.meta.url), "utf8"));
+const hash = value => canonicalHash(value);
+
+export function carryParameters(parameterOptions, registered) {
+  const allowed = new Set(Object.keys(registered?.paramsSchema?.properties || {}));
+  return (Array.isArray(parameterOptions) ? parameterOptions : []).filter(row => allowed.has(row.name));
+}
+
+export function resolveTreatmentFallbacks({allocation, opportunities, inventory, registry, capabilitySnapshot, episodeId, runId, prepareBeat = beat => beat} = {}) {
+  const capability = new Map((capabilitySnapshot?.treatments || []).map(row => [row.id, row]));
+  const registered = new Map((registry?.treatments || []).map(row => [row.id, row]));
+  const opportunityById = new Map((opportunities || []).map(row => [row.opportunityId, row]));
+  const beats = [], rows = [];
+  for (const beat of allocation?.beats || []) {
+    const options = [{treatmentId: beat.treatmentId, candidateId: beat.candidateId, source: "selected"}, ...(beat.fallbackChain || []).map(row => ({treatmentId: row.treatmentId, candidateId: row.candidateId, source: "ranked-fallback"}))];
+    const attempts = [];
+    const tryOption = option => {
+      const trial = {...beat, treatmentId: option.treatmentId, candidateId: option.candidateId, parameterOptions: option.source === "selected" ? beat.parameterOptions : carryParameters(beat.parameterOptions, registered.get(option.treatmentId))};
+      const current = capability.get(option.treatmentId), treatment = registered.get(option.treatmentId);
+      if (!current || current.status !== "qualified") { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNQUALIFIED", reason: `treatment ${option.treatmentId} is not qualified in the current capability snapshot`}); return null; }
+      if (!treatment) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNREGISTERED", reason: `treatment ${option.treatmentId} is not registered`}); return null; }
+      let prepared;
+      try { prepared = prepareBeat(trial); } catch (error) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "DATA_BINDING_FAILED", reason: String(error?.message || error).slice(0, 500)}); return null; }
+      const errors = validateTreatmentParams(treatment, Object.fromEntries((prepared.parameterOptions || []).map(row => [row.name, row.value])));
+      if (errors.length) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "PARAMS_INVALID", reason: errors.join("; ").slice(0, 500)}); return null; }
+      attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "PASS", code: null, reason: null});
+      return {beat: prepared, final: {treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source}};
+    };
+    let passed = null;
+    for (const option of options) { passed = tryOption(option); if (passed) break; }
+    if (!passed) {
+      const ids = beat.opportunityIds || [];
+      const affected = ids.map(id => opportunityById.get(id));
+      const defaultTreatmentId = registry?.defaultTreatment;
+      const defaultQualified = capability.get(defaultTreatmentId)?.status === "qualified";
+      const alreadyUsed = options.some(option => option.treatmentId === defaultTreatmentId && option.candidateId === beat.candidateId);
+      const allowed = affected.length > 0 && affected.every(op => op && (op.kind === "base" || op.requiredness === "optional")) && defaultQualified && !alreadyUsed && (inventory?.usable || []).some(row => ids.includes(row.opportunityId) && row.candidateId === beat.candidateId && (row.treatmentOptions || []).includes(defaultTreatmentId));
+      if (allowed) passed = tryOption({treatmentId: defaultTreatmentId, candidateId: beat.candidateId, source: "safety-net"});
+    }
+    if (!passed) throw fail("COVERAGE_BLOCK", `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}`).join(", ")}) and no safety net applies`, {attempts});
+    beats.push(passed.beat);
+    rows.push({beatId: beat.beatId, opportunityIds: [...(beat.opportunityIds || [])], attempts, final: passed.final, safetyNetReason: passed.final.source === "safety-net" ? `every ranked treatment failed P10 validation: ${attempts.filter(row => row.outcome === "FAILED").map(row => row.code).join(", ")}` : null});
+  }
+  const nextAllocation = {...allocation, beats};
+  const receipt = {schemaVersion: "TreatmentFallbackReceiptV1", episodeId, runId, allocationId: allocation.allocationId, rows};
+  receipt.receiptHash = hash(receipt);
+  return {allocation: nextAllocation, receipt};
+}
+
+export function verifyTreatmentFallbackReceipt({receipt, renderGraph, allocation, episodeId, runId} = {}) {
+  const errors = validate(receipt, schema);
+  if (receipt?.episodeId !== episodeId || receipt?.runId !== runId || receipt?.allocationId !== allocation?.allocationId) errors.push("fallback receipt identity differs from the current run and allocation");
+  const {receiptHash, ...body} = receipt || {};
+  if (receiptHash !== hash(body)) errors.push("receiptHash does not recompute");
+  if (JSON.stringify(receipt?.rows?.map(row => row.beatId)) !== JSON.stringify(allocation?.beats?.map(row => row.beatId))) errors.push("fallback receipt beats differ from allocation");
+  for (const row of receipt?.rows || []) {
+    const beat = allocation?.beats?.find(item => item.beatId === row.beatId);
+    if (!beat) continue;
+    const expected = [{treatmentId: beat.treatmentId, candidateId: beat.candidateId}, ...(beat.fallbackChain || [])];
+    const ranked = row.attempts.filter(attempt => attempt.source !== "safety-net");
+    if (ranked.length > expected.length || ranked.some((attempt, index) => attempt.treatmentId !== expected[index]?.treatmentId || attempt.candidateId !== expected[index]?.candidateId)) errors.push(`fallback attempts for ${row.beatId} are not a ranked prefix`);
+    if (row.attempts.at(-1)?.outcome !== "PASS" || row.attempts.at(-1)?.treatmentId !== row.final?.treatmentId || row.attempts.at(-1)?.candidateId !== row.final?.candidateId || row.attempts.at(-1)?.source !== row.final?.source) errors.push(`fallback final for ${row.beatId} is not the final passing attempt`);
+    if (row.final?.source === "selected" && row.attempts.length !== 1) errors.push(`selected treatment ${row.beatId} has unexpected attempts`);
+    if (row.final?.source === "ranked-fallback" && row.attempts.length < 2) errors.push(`ranked fallback ${row.beatId} lacks a failed selection`);
+    if (row.final?.source === "safety-net" && (ranked.length !== expected.length || ranked.some(attempt => attempt.outcome !== "FAILED") || !row.safetyNetReason)) errors.push(`safety net ${row.beatId} was not reached after every ranked option failed`);
+    if (row.final?.source !== "safety-net" && row.safetyNetReason !== null) errors.push(`unexpected safety-net reason for ${row.beatId}`);
+    if (!(renderGraph?.nodes || []).some(node => node.kind === "visual" && node.beatId === row.beatId && node.treatmentId === row.final?.treatmentId && node.wordStartMs === beat.wordStartMs)) errors.push(`render graph does not contain the final treatment for ${row.beatId}`);
+  }
+  return {ok: errors.length === 0, errors};
+}
+build/tools/lib/p00_context.mjs:4:import {profileHash as approvedProfileHash, approvalContentHash} from "./channel_profile_validator.mjs";
+build/tools/lib/p00_context.mjs:56:  const errors = validateJsonSchema(profile, readJson(schemaFile, "ChannelProfileV2 schema"));
+build/tools/p03_requirements.mjs:9:import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
+build/tools/p03_requirements.mjs:431:    if (seenRuleIds.has(validated.ruleId)) throw fail("SCHEMA_MISMATCH", `ChannelProfileV2 repeats rule ID ${validated.ruleId}`);
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'plan/orders/W553/W553.report.md'; "'$s=Get-Content -LiteralPath $p -Raw; $s=$s.Replace('"'| P04 | "'`build/tools/p04_discovery.mjs:119-128` | Accepted provider frontier/profile consistency | Full current frontier, no stage cap; identity/hash must agree | provider query/profile config + channel profile | NEEDS_CHANNEL |'"','| P04 | "'`build/tools/p04_discovery.mjs:119-128` | Accepted provider frontier/profile consistency | Full current frontier, no stage cap; identity/hash must agree | provider query profile + capability snapshot | NEEDS_CHANNEL |'"' + \""'`r`n" + '"'| P04 | "'`build/tools/lib/p_provider_requests.mjs:72,95,97` | Per-request result limit and deadline | Result limit is minimum of provider contract page limit, provider profile result limit, and contract default; deadline is clamped 1–120,000 ms, provider profile or 30,000 ms default | GLOBAL_CONFIG/provider-specific profile | NEEDS_CHANNEL (result limit); ENGINE_ONLY (deadline) |'"'); "'$s=$s.Replace('"'| P10 | "'`build/tools/p10_lock_compile.mjs:148` | Treatment fallback traversal | Profile fallback depth 2, cross-family allowed; compatible registry ladder | CHANNEL_PROFILE + fallback resolver | NEEDS_CHANNEL |'"','| P10 | "'`build/tools/p10_lock_compile.mjs:148`; `build/tools/lib/treatment_fallback.mjs:16-19` | Treatment fallback attempts | Selected option then every recorded ranked fallback until first valid; list is data-bounded, no independent P10 depth cap or profile fallbackPolicy read | allocation fallback chain + registry/capability | NEEDS_CHANNEL |'"'); "'$s=$s.Replace('"'"'`essentialRules`/`optionalRules` (P03 opportunity derivation), `forbiddenRules` (P03 profile rules), `fallbackPolicy` (P10 fallback resolver), and `audioPolicyRef`/hash (P00/P09).'"','"'`essentialRules`/`optionalRules` (P03 opportunity derivation), and `audioPolicyRef`/hash (P00/P09). `forbiddenRules` and `fallbackPolicy` are schema/profile fields but no P-stage consumer read was found; P10 follows the allocation-recorded fallback chain.'"'); "'$s=$s.Replace('"'Primary source class, one class per row (52 rows total):','Primary source class, one class per row (53 rows total):').Replace('| GLOBAL_CONFIG | 10 |','| GLOBAL_CONFIG | 11 |').Replace('| NONE | 17 |','| NONE | 17 |').Replace('| Total | 52 |','| Total | 53 |'); Set-Content -LiteralPath "'$p -Value $s -Encoding utf8; $lines=Get-Content $p; Write-Output "Rows: $(($lines | Where-Object {$_ -match '"'"'^'"\\| P\\d\\d \\|'}).Count); tables: "'$(($lines | Where-Object {$_ -match '"'"'^## P'"\\d\\d'}).Count);\"; git status --short" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ succeeded in 307ms:
+Rows: 53; tables: 14;
+?? plan/orders/W553/W553.report.md
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -a -n 'essential|coverage|reserve|candidate|limit|cap' build/tools/p06_inventory_gate.mjs | Select-Object -First 30; rg -n 'maxDepth|allowCrossFamily' build/tools/lib/channel_profile_validator.mjs build/schemas/ChannelProfileV2.schema.json; rg -n 'shotPacing|loadFrozenShotPacing|shotBandFor' build/tools/lib/p00_context.mjs build/tools/p03_requirements.mjs build/tools/lib" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ succeeded in 236ms:
+12:import {validatePCheckedPair} from "./lib/p_candidate_evidence.mjs";
+15:import {emitCoverageFeedback} from "./lib/coverage_feedback.mjs";
+22:function mergeMaterialization(assets,incoming){const rows=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of rows)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting content, rights, or recipe identity`),{code:"STALE_CHECKPOINT"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
+23:function mergeCandidate(candidates,incoming){const prior=candidates.find(row=>row.candidateId===incoming.candidateId);if(!prior){candidates.push(incoming);return;}if(prior.contentHash!==incoming.contentHash||sha(prior.rights)!==sha(incoming.rights)||prior.providerId!==incoming.providerId||prior.providerItemId!==incoming.providerItemId)throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes or rights across P06 recovery`),{code:"STALE_CHECKPOINT"});}
+67:  for(const check of checks){const key=`${check?.requirementId}\0${check?.candidateId}`;if(!check?.requirementId||!check?.candidateId||checkByPair.has(key))throw Object.assign(new Error("P05 checks contain a missing or ambiguous candidate/requirement pair"),{code:"SCHEMA_MISMATCH"});checkByPair.set(key,check);}
+68:  for(const asset of materializations.assets){if(!asset?.candidateId||assetByCandidate.has(asset.candidateId))throw Object.assign(new Error("P05 materializations contain a missing or ambiguous candidate identity"),{code:"SCHEMA_MISMATCH"});assetByCandidate.set(asset.candidateId,asset);}
+71:  for(const ledger of motionOptionLedgers){if(ledger.runId!==runId||!Array.isArray(ledger.options))throw Object.assign(new Error("P04 motion option ledger is stale or malformed"),{code:"STALE_CHECKPOINT"});const requirement=requirementById.get(ledger.requirementId);if(!requirement)throw Object.assign(new Error("P04 option references a missing current requirement"),{code:"STALE_CHECKPOINT"});const candidateTreatments=new Set();for(const option of ledger.options){const candidateTreatment=`${option?.candidateId} ${option?.treatmentId}`;if(!option?.optionId||!option?.candidateId||!option?.treatmentId||candidateTreatments.has(candidateTreatment))throw Object.assign(new Error("P04 options contain a missing or ambiguous candidate/requirement row"),{code:"SCHEMA_MISMATCH"});candidateTreatments.add(candidateTreatment);if(optionIds.has(option.optionId))throw Object.assign(new Error("P04 option identity is duplicated"),{code:"SCHEMA_MISMATCH"});optionIds.add(option.optionId);const check=checkByPair.get(`${ledger.requirementId}\0${option.candidateId}`);if(!check)throw Object.assign(new Error("P04 option has no exact P05 candidate/requirement check"),{code:"STALE_CHECKPOINT"});if(check.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")continue;const pair=check.checkedPair,asset=assetByCandidate.get(option.candidateId),pairValidation=validatePCheckedPair(pair);if(!pair||!pairValidation.ok||pair.candidateId!==option.candidateId||pair.requirementId!==ledger.requirementId||!asset||asset.sourceHash!==pair.sourceContentSha256)throw Object.assign(new Error("eligible P04 option lacks matching measured pair bytes or valid pair-view evidence"),{code:"STALE_CHECKPOINT"});const rights=check.checks?.find(row=>row.type==="rights"&&row.status==="PASS");if(!rights?.evidenceRef?.sha256)throw Object.assign(new Error("eligible P04 option lacks current rights evidence"),{code:"STALE_CHECKPOINT"});const isData=(requirement.dataRefs||[]).length>0,source=isData?dataByHash.get(option.dataSourceHash):null;if(isData&&(!source||source.status!=="completed"||source.requirementId!==ledger.requirementId||source.candidateId!==option.candidateId||source.runId!==runId||!Array.isArray(source.dataKinds)||!(requirement.dataRefs||[]).every(ref=>source.dataKinds.includes(ref.kind))))throw Object.assign(new Error("eligible data option does not bind a complete current P04 data source row"),{code:"STALE_CHECKPOINT"});const sourceRef=`source-v1-${sha({p04OptionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,sourceContentSha256:pair.sourceContentSha256})}`;if(sourceRefs.has(sourceRef))throw Object.assign(new Error("POverlayOptionSetV1 source identities must be unique"),{code:"SCHEMA_MISMATCH"});sourceRefs.add(sourceRef);items.push({optionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,treatmentId:option.treatmentId,kind:isData?"data":"motion",sourceRef,sourceContentSha256:pair.sourceContentSha256,pairViewSha256:pair.pairViewSha256,rightsRef:rights.evidenceRef.sha256,materializationRef:sha(asset),checkRef:pair.pairViewSha256});}}
+76:  const candidatesArtifact=readPArtifact({context,stageId:"P05",role:"candidates",schema:"PipelineArtifactSetV1"});
+84:  const p04Candidates=readPArtifact({context,stageId:"P04",role:"candidate-ledger",schema:"PipelineArtifactSetV1"}).items;
+85:  const frontierHash=sha({runId:context.runId,queryLedger:p04Queries,candidateLedger:p04Candidates,candidates:readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items});
+86:  let candidates=[...candidatesArtifact.items],checks=[...checksArtifact.items],checkContexts=[...contextsArtifact.items],options=structuredClone(optionsArtifact.items);
+87:  const recoveryEntries=[],lunaCalls=[],recoveredDataSources=[];const currentEvidence={...currentP05Evidence(context),qualification:currentQualification(context)};checks=applyFairUseFallbackFilter({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,summarize:input=>buildInventorySummary({...input,dataValues})}).checks;let summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,dataValues});let matrix=buildCoverageMatrix(summary);let gate=validateInventoryGate({summary,coverageMatrix:matrix});
+92:    if(recovered.results?.length){const byGap=indexPRecoveryResultsByGap(gaps,recovered.results);for(const requirement of gaps){const row=byGap.get(requirement.opportunityId);if(row.disposition==="DEFERRED")continue;recoveredDataSources.push(...(row.dataSources||[]));const cached=row.checkpointResult,checkStart=checks.length;let checkedCandidates=[];if(cached){for(const item of cached.candidates||[])mergeCandidate(candidates,item);checks.push(...(cached.checks||[]));for(const item of cached.checkContexts||[])if(!checkContexts.some(ctx=>ctx.requirement.opportunityId===item.requirement.opportunityId&&ctx.contextHash===item.contextHash))checkContexts.push(item);for(const asset of cached.materializations||[])mergeMaterialization(material.assets,asset);if(cached.options)options=mergeOptions(options,cached.options);checkedCandidates=cached.candidates||[];}else{for(const candidate of orderFallbackLast(row.candidates||[],c=>c?.rights?.license)){const prior=checks.find(item=>item.candidateId===candidate.candidateId&&item.requirementId===requirement.opportunityId&&item.candidateHash===sha(candidate)&&item.checkedPair?.sourceHash&&item.checkedPair?.contentHash===candidate.contentHash&&item.checkedPair?.requirementHash===sha(requirement));if(prior){checkedCandidates.push(candidate);continue;}const fairUse=isFallbackRightsBasis(candidate?.rights?.license)?buildFairUseAdmission({root:context.root,candidate,requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:new Map(candidates.map(item=>[item.candidateId,item])),requirementId:requirement.opportunityId})}):null;const reviewed=await adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});const checked=reviewed.checkedCandidate||candidate;mergeCandidate(candidates,checked);reviewed.check.candidateHash=sha(checked);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(reviewed.materialization?.asset)mergeMaterialization(material.assets,reviewed.materialization.asset);if(!checkContexts.some(item=>item.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&item.contextHash===reviewed.checkContext.contextHash))checkContexts.push(reviewed.checkContext);if(!reviewed.fairUseDenied&&reviewed.check.checks.some(item=>item.status==="UNKNOWN"&&item.type==="technical"))throw Object.assign(new Error("recovered candidate lacks bounded technical evidence"),{code:"AUTH_UNAVAILABLE"});checkedCandidates.push(checked);}}for(const asset of row.materializations||[])mergeMaterialization(material.assets,asset);if(row.materialization)mergeMaterialization(material.assets,row.materialization.asset||row.materialization);if(row.motionOptions)options=mergeOptions(options,row.motionOptions);if(!cached)recovered.persistGapResult?.(requirement.opportunityId,{candidates:checkedCandidates,checks:checks.slice(checkStart),checkContexts:checkContexts.filter(item=>item.requirement.opportunityId===requirement.opportunityId),materializations:material.assets.filter(item=>checkedCandidates.some(candidate=>candidate.candidateId===item.candidateId)),options:row.motionOptions||[],frontierHash,nextRound:round+1});}}
+94:    checks=applyFairUseFallbackFilter({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,summarize:input=>buildInventorySummary({...input,dataValues})}).checks;summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,dataValues});matrix=buildCoverageMatrix(summary);gate=validateInventoryGate({summary,coverageMatrix:matrix});
+97:    // A recovery that blocks (not a transport deferral) is still a coverage conclusion: report it before the stage fails.
+101:  // W512: per-chapter coverage report; below the configured ratio it feeds the P03 visual planner on the next run (advisory, never changes this gate).
+103:  if(gate.status!=="PASS")throw Object.assign(new Error(`P06 essential inventory is blocked: ${gate.errors.join("; ")}`),{code:"COVERAGE_BLOCK"});
+111:    {role:"coverage-matrix",relativePath:`${base}/coverage.json`,payload:matrix,schema:"CoverageMatrixV1"},
+115:    {role:"candidates",relativePath:`${base}/candidates.json`,payload:set(context.episode,context.runId,"candidates",candidates),schema:"PipelineArtifactSetV1"},
+build/tools/lib/channel_profile_validator.mjs:27:    fallbackPolicy: {...profile.fallbackPolicy, allowCrossFamily: true}};
+build/tools/lib/channel_profile_validator.mjs:161:    fallbackPolicy: {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: proposal.fallbackPolicy.terminalAction},
+build/schemas/ChannelProfileV2.schema.json:21:    "fallbackPolicy": {"type": "object", "required": ["maxDepth", "allowCrossFamily", "terminalAction"], "additionalProperties": false, "properties": {"maxDepth": {"const": 2}, "allowCrossFamily": {"const": true}, "terminalAction": {"const": "BLOCKED"}}},
+build/tools/p03_requirements.mjs:13:import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from "./lib/shot_pacing.mjs";
+build/tools/p03_requirements.mjs:325:function receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing) {
+build/tools/p03_requirements.mjs:327:  const inputFingerprint = hashValue({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing});
+build/tools/p03_requirements.mjs:361:function plannedBeatShots({episodeId, spans, narrationAlignment, byWordId, shotPacing}) {
+build/tools/p03_requirements.mjs:367:    const band = shotBandFor({shotPacing, presentationStartMs, durationMs});
+build/tools/p03_requirements.mjs:380:function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId}) {
+build/tools/p03_requirements.mjs:382:  const plans = plannedBeatShots({episodeId, spans: bases.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
+build/tools/p03_requirements.mjs:405:export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing} = {}) {
+build/tools/p03_requirements.mjs:408:  if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
+build/tools/p03_requirements.mjs:409:  { const pacingCheck = validateShotPacing(shotPacing); if (!pacingCheck.ok) throw fail("SCHEMA_MISMATCH", `ShotPacingV1 is invalid: ${pacingCheck.errors.join("; ")}`); }
+build/tools/p03_requirements.mjs:516:  const shotRequirements=splitBaseShots({requirements,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId});
+build/tools/p03_requirements.mjs:531:    receipt: receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing),
+build/tools/p03_requirements.mjs:618:export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId} = {}) {
+build/tools/p03_requirements.mjs:619:  const pacingCheck = validateShotPacing(shotPacing);
+build/tools/p03_requirements.mjs:637:  try { plans = plannedBeatShots({episodeId, spans: ordered.map(group => ({beatId: group.beatId, wordIds: group.rows.flatMap(row => row.sourceSpan.wordIds)})), narrationAlignment, byWordId, shotPacing}); }
+build/tools/p03_requirements.mjs:684:  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing:loadFrozenShotPacing(context)});
+build/tools/lib\p_stage_gates\P03.mjs:4:import {loadFrozenShotPacing} from "../shot_pacing.mjs";
+build/tools/lib\p_stage_gates\P03.mjs:11:  if(set&&opps&&receipt){const align=JSON.parse(fs.readFileSync(path.join(context.root,"videos",context.episode,"build","transcript","narration_alignment.v1.json"),"utf8"));if(set.episodeId!==context.episode||opps.episodeId!==context.episode||opps.runId!==context.runId||opps.kind!=="opportunities")errors.push("P03 output identity or opportunity collection kind is stale");const receiptCheck=validateRequirementDerivationReceipt(receipt);if(!receiptCheck.valid||receipt.episodeId!==context.episode||set.receipt.inputFingerprint!==receipt.inputFingerprint)errors.push("P03 requirement derivation receipt is invalid or differs from output");const expected=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:align,capabilitySnapshot:context.capabilitySnapshot});if(JSON.stringify(expected)!==JSON.stringify(opps.items))errors.push("P03 opportunities do not derive from the immutable requirements");try{const shotCheck=verifyBaseShotPlan({requirements:set.requirements,narrationAlignment:align,shotPacing:loadFrozenShotPacing(context),episodeId:set.episodeId});if(!shotCheck.ok)errors.push(...shotCheck.errors.map(issue=>`P03 shot plan: ${issue}`));}catch(error){errors.push(`P03 shot plan could not be verified: ${error.message}`);}const base=new Map(set.requirements.filter(row=>row.kind==="base").map(row=>[row.beatId,row]));const pkg=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));if(base.size!==pkg.beats.length||pkg.beats.some(row=>!base.has(row.beatId)))errors.push("P03 does not cover every primary beat");}
+build/tools/lib\shot_pacing.mjs:14:export function shotPacingHash(pacing) {
+build/tools/lib\shot_pacing.mjs:30:  if (pacing.pacingHash !== shotPacingHash(pacing)) errors.push("shot pacing hash is stale");
+build/tools/lib\shot_pacing.mjs:43:  pacing.pacingHash = shotPacingHash(pacing);
+build/tools/lib\shot_pacing.mjs:49:export function loadFrozenShotPacing(context) {
+build/tools/lib\shot_pacing.mjs:50:  const injected = context?.services?.shotPacing;
+build/tools/lib\shot_pacing.mjs:74:export function shotBandFor({shotPacing, presentationStartMs, durationMs} = {}) {
+build/tools/lib\shot_pacing.mjs:76:  const section = sectionName(presentationStartMs / 1000, durationMs / 1000), row = shotPacing?.sections?.[section];
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -a -n 'buildInventorySummary|terminalGap|essential|coverage|publish|return \\{outputs' build/tools/p06_inventory_gate.mjs" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ succeeded in 100ms:
+6:import {buildCoverageMatrix,buildInventorySummary,validateInventoryGate} from "./lib/inventory_summary.mjs";
+15:import {emitCoverageFeedback} from "./lib/coverage_feedback.mjs";
+87:  const recoveryEntries=[],lunaCalls=[],recoveredDataSources=[];const currentEvidence={...currentP05Evidence(context),qualification:currentQualification(context)};checks=applyFairUseFallbackFilter({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,summarize:input=>buildInventorySummary({...input,dataValues})}).checks;let summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,dataValues});let matrix=buildCoverageMatrix(summary);let gate=validateInventoryGate({summary,coverageMatrix:matrix});
+89:    const gaps=summary.terminalGap.map(row=>opportunities.find(op=>op.opportunityId===row.opportunityId)).filter(Boolean);if(!gaps.length)break;
+94:    checks=applyFairUseFallbackFilter({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,summarize:input=>buildInventorySummary({...input,dataValues})}).checks;summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,dataValues});matrix=buildCoverageMatrix(summary);gate=validateInventoryGate({summary,coverageMatrix:matrix});
+97:    // A recovery that blocks (not a transport deferral) is still a coverage conclusion: report it before the stage fails.
+101:  // W512: per-chapter coverage report; below the configured ratio it feeds the P03 visual planner on the next run (advisory, never changes this gate).
+103:  if(gate.status!=="PASS")throw Object.assign(new Error(`P06 essential inventory is blocked: ${gate.errors.join("; ")}`),{code:"COVERAGE_BLOCK"});
+109:  return {outputs:[
+111:    {role:"coverage-matrix",relativePath:`${base}/coverage.json`,payload:matrix,schema:"CoverageMatrixV1"},
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -n 'videoHandleReservePercent|comparisonTargetPerAllocation' build/tools" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ exited 1 in 193ms:
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'plan/orders/W553/W553.report.md'; "'$s=Get-Content -LiteralPath $p -Raw; $s=$s.Replace('"'| P06 | "'`production/EXECUTION_MAP.json:19-20` | Essential coverage gate, handle reserve, comparisons per allocation | Essential primary coverage required before P07; 15% video-handle reserve; target 4 comparisons/allocation | GLOBAL_CONFIG map | NEEDS_CHANNEL |'"','| P06 | "'`build/tools/p06_inventory_gate.mjs:87-103`; `production/EXECUTION_MAP.json:19-20` | Essential coverage gate; declared handle reserve/comparison target | Gate requires all essential inventory; map declares 15% reserve and target 4 comparisons/allocation, but no P-stage code reads these map fields | GLOBAL_CONFIG map (declared targets unused) | NEEDS_CHANNEL |'"').Replace('| P06 | "'`build/tools/p06_inventory_gate.mjs:1-220` | Inventory and essential-gap recovery frontier | All current candidates/checks/opportunities; no episode-wide candidate cap | current artifacts / NONE | NEEDS_CHANNEL |'"','| P06 | "'`build/tools/p06_inventory_gate.mjs:87-103` | Inventory and essential-gap recovery frontier | Rebuild summary from all current candidates/checks/opportunities; recover only terminal essential gaps; no episode-wide candidate cap | current artifacts / NONE | NEEDS_CHANNEL |'"').Replace('"'`forbiddenRules` and `fallbackPolicy` are schema/profile fields but no P-stage consumer read was found; P10 follows the allocation-recorded fallback chain.'"','"'`forbiddenRules` and `fallbackPolicy` are schema/profile fields but no P-stage consumer read was found; P10 follows the allocation-recorded fallback chain. The execution map also declares `videoHandleReservePercent` and `comparisonTargetPerAllocation` (`production/EXECUTION_MAP.json:19-20`), but no P-stage code reads either field.'"'); "'$s=$s.Replace('"'P06 coverage reserve/comparison target: 15% reserve and four comparisons per allocation set inventory workload and sufficiency.','P06 map reserve/comparison target: map declares 15% reserve and four comparisons per allocation, but P-stage code does not consume these settings.'); Set-Content -LiteralPath "'$p -Value $s -Encoding utf8; Write-Output "P06 rows: $((Select-String -Path $p -Pattern '"'"'^'"\\| P06 \\|').Count); total rows: "'$((Select-String -Path $p -Pattern '"'"'^'"\\| P\\d\\d \\|').Count)\"; git status --short" in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W553
+ succeeded in 249ms:
+P06 rows: 2; total rows: 53
+?? plan/orders/W553/W553.report.md
+
+codex
+Completed the read-only inventory in [W553.report.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W553/plan/orders/W553/W553.report.md). It includes tables for all P00–P13 stages, source-class counts, channel-profile fields with no P-stage consumer, and NEEDS_CHANNEL rows ranked by impact.
+
+The worktree shows only the report as untracked; no code files changed. I did not run tests.
+tokens used
+146,781
+Completed the read-only inventory in [W553.report.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W553/plan/orders/W553/W553.report.md). It includes tables for all P00–P13 stages, source-class counts, channel-profile fields with no P-stage consumer, and NEEDS_CHANNEL rows ranked by impact.
+
+The worktree shows only the report as untracked; no code files changed. I did not run tests.
+[lane] route=codex-subscription model=gpt-6-luna tier=priority net=0 exit=0

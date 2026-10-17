@@ -1,0 +1,99 @@
+[ship 14:48:59] ship preflight
+ship preflight: READY (159900 channel JSON files checked)
+[ship 14:49:38] export W287 provider qualification snapshot
+[ship 14:50:17] preship check
+REUSED PASS build/tools/test_treatment_ranking.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_stat_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_status_validation.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_tracked_annotation.mjs outputBytes=0
+REUSED PASS build/tools/test_verified_release_cache.mjs outputBytes=0
+PASS build/tools/test_vo_master.mjs outputBytes=149
+PASS build/tools/test_w248b_scale_risks.mjs outputBytes=547
+REUSED PASS build/tools/test_w365_candidate_evidence.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_chapter_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_route_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_scale_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_timeline_motion.mjs outputBytes=0
+REUSED PASS build/tools/test_w481_treatment_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w503_text_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_w506_premium_gates.mjs outputBytes=0
+PASS build/tools/test_w513_media_enhance.mjs outputBytes=1757
+REUSED PASS build/tools/test_w518_p10_enhancement_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_w525_watchthrough_split.mjs outputBytes=0
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+REUSED PASS build/tools/test_workstation_acceptance_s15_s30.mjs outputBytes=0
+AFFECTED_TESTS_SUMMARY passed=341 failed=2
+HARDENING_SUMMARY mode=all executions=329 reused=156 total=485 passed=483 failed=2
+PRESHIP_CRITICAL_PATH seconds=1519.62 wallSeconds=2252.52 utilisation=27% executions=333 chain=build/tools/test_engine_release_train.mjs,build/tools/test_provider_qualification_genesis.mjs poolSeconds=3368.43
+FAILED_TESTS=build/tools/test_affected_tests_pool_runner.mjs,build/tools/test_engine_release_comparison_reuse.mjs
+PRESHIP_PHASE test_pool seconds=3389 status=failed
+[ship 15:47:20] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=335 explained=269 defects=66
+SHIP_REUSE_DEFECT build/tools/test_affected_tests_pool_runner.mjs UNTRACEABLE tool-cwd-in-root:git,trace-foreign,trace-missing-child,trace-missing-test-process
+SHIP_REUSE_DEFECT build/tools/test_affected_tests_pool_shared.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_affected_tests_pool.mjs UNTRACEABLE input-unreadable,tool-cwd-in-root:git,trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_architecture_regressions.mjs UNTRACEABLE tool-python-untraced-reads
+SHIP_REUSE_DEFECT build/tools/test_audio_timeline.mjs UNTRACEABLE tool-unresolved-filter:_bed_ducked__sfx_0_amix,tool-unresolved-filter:_music_1_amix,tool-unresolved-filter:_vo_key_bed_sidechaincompress,tool-unresolved-filter:_vo_key_sfx_0_sidechaincompress,tool-unresolved-filter:acompressor,tool-unresolv
+SHIP_REUSE_DEFECT build/tools/test_autopilot_drain.mjs UNTRACEABLE trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_canonical_test_reuse.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_channel_projects.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_chapter_audio_master.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:ebur128
+SHIP_REUSE_DEFECT build/tools/test_engine_release_train_units_failures.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_engine_release_train_units_new_failure.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_engine_release_train_units_protected_failures.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_engine_release_train.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_narration_reread.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:_1,tool-unresolved-filter:_pre0__new0__post0__tail_concat,tool-unresolved-filter:aformat,tool-unresolved-filter:alimiter,tool-unresolved-filter:anullsrc,tool-unresolved-filter:areverse,
+SHIP_REUSE_DEFECT build/tools/test_p_recovery_memo_closed.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:.tmp/w454b7-real-p04-21692/build/config/data_source_registry.json,input-changed-during-test:.tmp/w454b7-real-p04-21692/build/config/fixture-data-contract.json,input-changed-during-test:.tm
+SHIP_REUSE_DEFECT build/tools/test_p_recovery_memo_currency.mjs UNTRACEABLE trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_p_recovery_memo_inputs.mjs UNTRACEABLE trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_p_recovery_memo.mjs UNTRACEABLE trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_p_supervisor.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_preship_single_pool.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_production_model_routes.mjs UNTRACEABLE git-metadata-read
+SHIP_REUSE_DEFECT build/tools/test_provider_qualification_genesis.mjs UNTRACEABLE tool-cwd-in-root:git,tool-root-arg:git
+SHIP_REUSE_DEFECT build/tools/test_provider_qualification_release.mjs UNTRACEABLE tool-cwd-in-root:git,tool-root-arg:git
+SHIP_REUSE_DEFECT build/tools/test_provider_revalidation.mjs UNTRACEABLE tool-cwd-in-root:git,tool-root-arg:git
+SHIP_REUSE_DEFECT build/tools/test_render_oracle_static.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:blackdetect,tool-unresolved-filter:freezedetect,tool-unresolved-filter:silencedetect
+SHIP_REUSE_DEFECT build/tools/test_render_oracle.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:blackdetect,tool-unresolved-filter:ebur128,tool-unresolved-filter:freezedetect,tool-unresolved-filter:silencedetect
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_reuse_guard_hardening.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@git/eyJjd2QiOiIuIiwiYXJncyI6WyJzdGF0dXMiLCItLXBvcmNlbGFpbj12MSIsIi0tdW50cmFja2VkLWZpbGVzPWFsbCJdfQ,tool-cwd-in-root:git,trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_runtime_sync_liveness.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_sot_phase_b.mjs UNTRACEABLE tool-unresolved-filter:_ambience_0_amix,tool-unresolved-filter:_bed_ducked_amix,tool-unresolved-filter:_vo_key_bed_sidechaincompress,tool-unresolved-filter:acompressor,tool-unresolved-filter:adeclick,tool-unresolved-filter:adelay,tool-unres
+SHIP_REUSE_DEFECT build/tools/test_w22c_providers.mjs UNTRACEABLE tool-cwd-in-root:npm
+SHIP_REUSE_DEFECT build/tools/test_w27_section_sound.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:_bed_amix,tool-unresolved-filter:bandpass,tool-unresolved-filter:ebur128
+SHIP_REUSE_DEFECT build/tools/test_w27_sound_design.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:astats,tool-unresolved-filter:bandpass,tool-unresolved-filter:ebur128
+SHIP_REUSE_DEFECT build/tools/test_w358_lifecycle_real.mjs UNTRACEABLE outside-read
+SHIP_REUSE_DEFECT build/tools/test_w358_p00_p03_real.mjs UNTRACEABLE outside-read,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_w358_p04_p06_real.mjs UNTRACEABLE tool-cwd-in-root:git,tool-root-arg:git
+SHIP_REUSE_DEFECT build/tools/test_w365_candidate_recovery.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IlxcXFw_XFxDOlxcVXNlcnNcXG11bnlhXFxEZXNrdG9wXFxUUVAgaHlwZXJcXFdhc3N1cCBEb2NcXC53b3JrdHJlZXNcXEVORy1yZWxcXC50bXBcXHRcXHJpZTlxN2lcXHRlc3RfdzM2NV9cXHczNjUtc2VydmljZXMtQ0FzSzc5XFx2aW
+SHIP_REUSE_DEFECT build/tools/test_w458_provider_repairs.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@probe/.tmp-w458-loc-state/loc-json.json.lock
+SHIP_REUSE_DEFECT build/tools/test_w470_plan_inputs.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_w474_validate_once.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_w474b_temp_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@list/.tmp/t,trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_w475_p_audio_benchmark.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:.tmp/w475-p-audio-manifest-test.json,input-changed-during-test:@probe/.tmp/w475-p-audio-manifest-test.json
+SHIP_REUSE_DEFECT build/tools/test_w507_visual_integrity.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:_graded_blend,tool-unresolved-filter:normalize,tool-unresolved-filter:split
+SHIP_REUSE_DEFECT build/tools/test_w510_p05_moment_index.mjs UNTRACEABLE tool-unresolved-filter:_1
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_workspace_hygiene.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/tests/astra_recovery_policy.test.mjs UNTRACEABLE trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/pool_batch_identity.test.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@list/engine/tests/.tmp,trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/pool_first_w103_offline.test.mjs UNTRACEABLE trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/pool_harvest.test.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@list/engine/tests/.tmp,input-changed-during-test:@probe/engine/tests/.tmp,tool-cwd-in-root:git,trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/stage_journal_lock.test.mjs UNTRACEABLE trace-missing-child,trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/test_w07_c_media_planning.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/tests/control_plane_writer.test.mjs UNTRACEABLE trace-missing-test-process
+SHIP_REUSE_DEFECT engine/tests/test_w07_a_resume_intake.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_d_storyboard_audio_bridge.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_gemini_admission.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@probe/build/runtime/test-gemini-admission/journal.jsonl,input-changed-during-test:@probe/build/runtime/test-gemini-admission/state.json,input-changed-during-test:build/runtime/test-gemini
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-cwd-in-root:python,tool-python-untraced-reads
+SHIP_REUSE_DEFECT build/tools/test_temporal_frame_packet.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg
+SHIP_REUSE_DEFECT build/tools/test_transcript_path.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_vo_master.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:_b_amix,tool-unresolved-filter:acompressor,tool-unresolved-filter:adeclick,tool-unresolved-filter:afftdn,tool-unresolved-filter:agate,tool-unresolved-filter:alimiter,tool-unresolved-fil
+SHIP_REUSE_DEFECT build/tools/test_w248b_scale_risks.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@list/build/.tmp,input-changed-during-test:@probe/build/.tmp
+SHIP_REUSE_DEFECT build/tools/test_w513_media_enhance.mjs UNTRACEABLE tool-unrecognized-option:ffmpeg,tool-unresolved-filter:deflicker,tool-unresolved-filter:delogo,tool-unresolved-filter:hqdn3d,tool-unresolved-filter:unsharp
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 3514s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=7

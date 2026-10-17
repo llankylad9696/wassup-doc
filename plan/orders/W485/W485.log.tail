@@ -1,0 +1,200 @@
++  assert.ok(Math.hypot(x2 - x1, y2 - y1) > 0, `${variant} connector joins the adjacent label to the subject`);
++  if (variant !== "arrow") assert.ok(Math.abs(x2 - targetBox.left) < .1 || Math.abs(x2 - targetBox.right) < .1 || Math.abs(y2 - targetBox.top) < .1 || Math.abs(y2 - targetBox.bottom) < .1,
++    `${variant} connector ends on a subject edge`);
+   if (variant === "arrow") {
+     const box = { left: target.x * canvas.width, right: (target.x + target.w) * canvas.width, top: target.y * canvas.height, bottom: (target.y + target.h) * canvas.height };
+     assert.ok(x2 >= box.left && x2 <= box.right && y2 >= box.top && y2 <= box.bottom, "arrow tip enters target edge zone");
+     const edgeInset = Math.min(x2 - box.left, box.right - x2, y2 - box.top, box.bottom - y2);
+     assert.ok(edgeInset >= 24 && edgeInset <= Math.min(box.right - box.left, box.bottom - box.top) * .12,
+       "arrow tip stays in the target edge zone and survives fourfold reduction");
++    assert.ok(Math.hypot(x2 - x1, y2 - y1) * scale / 4 >= 12, "arrow shaft stays visible at review resolution");
+     assert.match(output.html, /class="callout-arrow"[^>]*stroke-width="12"/);
+     assert.match(output.html, /markerWidth="30" markerHeight="30"/);
+     assert.ok(labelX + labelW <= box.left, "left-side subject uses open left gutter for its label");
+diff --git a/build/treatments/callout.mjs b/build/treatments/callout.mjs
+index 06cd7c9dbed1a99ce0c5a4ffa7f2827c04b5ffbf..b4e5b8225cc245f9f4ee73fd1fd1e7132736e3c9
+--- a/build/treatments/callout.mjs
++++ b/build/treatments/callout.mjs
+@@ -33,7 +33,7 @@
+ };
+ 
+ const FALLBACK = { accent: "#FFC53D", ink: "#0E1626", paper: "#FFFFFF", muted: "#5B6472", body: "Arial, sans-serif", display: "Arial, sans-serif" };
+-const LABEL_GAP = 64;
++const LABEL_GAP = 20;
+ const text = (value) => (typeof value === "string" ? value : "");
+ const finite = (value) => typeof value === "number" && Number.isFinite(value);
+ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+@@ -178,7 +178,7 @@
+     && a.y < b.y + b.h + clearance && a.y + a.h + clearance > b.y;
+ }
+ function annotationGeometry(label, target, width, height, pose, avoid = []) {
+-  const labelWidth = labelWidthFor(label), labelHeight = 54, gap = LABEL_GAP;
++  const labelWidth = labelWidthFor(label), labelHeight = 54, gap = LABEL_GAP / pose.scale;
+   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
+   // The SVG moves with the camera. Place its label in the inverse of the
+   // screen's safe area so the final composed frame keeps the full pill visible.
+@@ -194,7 +194,7 @@
+     ...["left", "right"].flatMap(side => horizontalOffsets.map(offset => ({ side, x: side === "left" ? target.x - gap - labelWidth : target.x + target.w + gap, y: centerY - labelHeight / 2 + offset }))),
+     ...["below", "above"].flatMap(side => verticalOffsets.map(offset => ({ side, x: centerX - labelWidth / 2 + offset, y: side === "above" ? target.y - labelHeight - gap : target.y + target.h + gap }))),
+   ].filter(candidate => candidate.x >= safe.left && candidate.y >= safe.top && candidate.x + labelWidth <= safe.right && candidate.y + labelHeight <= safe.bottom
+-    && ![target, ...avoid].some(box => boxesIntersect({ x: candidate.x, y: candidate.y, w: labelWidth, h: labelHeight }, box, 8)))
++    && ![target, ...avoid].some(box => boxesIntersect({ x: candidate.x, y: candidate.y, w: labelWidth, h: labelHeight }, box, box === target ? Math.min(8, gap / 2) : 8)))
+     .sort((a, b) => {
+       const preferred = centerX < width / 2 ? ["left", "below", "above", "right"] : ["right", "below", "above", "left"];
+       return preferred.indexOf(a.side) - preferred.indexOf(b.side);
+
+codex
+## W485 report
+
+- **Callout:** The fixed 64 px gap in [callout.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/callout.mjs:36>) placed labels too far from their subjects. The gap now scales with the camera pose; tests check a maximum of 24 rendered pixels for every variant, subject-edge connector endpoints, and arrow visibility.
+- **Cut the curve:** Its 0.4 second motion finished before the catalog fixture’s 10%, 50%, and 90% samples. The fixture renders at two frames per second ([render_catalog_adopted_fixture.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/tools/render_catalog_adopted_fixture.mjs:22>)). The fixture now stretches the validated motion across its review window; [catalog_adopted.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/catalog_adopted.mjs:299>) also shows parameter-bound FROM and TO labels.
+- **Scroll camera story:** The clipping window moved with the panel track, exposing the wrong content at 90%. The window is now stationary, with clearer title spacing and higher contrast source text in [catalog_adopted.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/catalog_adopted.mjs:291>).
+
+`node --check`, both changed unit tests, the architecture regression test, and `git diff --check` passed. No GPU render or commit was made. **Host verification:** render the callout and catalog fixtures with GPU and rerun independent S27 review, especially callout check 5 and the catalog 10%/50%/90% frames. The director’s hold on merging until EP001 completes remains in effect.
+diff --git a/build/tools/render_catalog_adopted_fixture.mjs b/build/tools/render_catalog_adopted_fixture.mjs
+index 50343d3624d2fec2b022709149961b9692d23b54..4f10c15d1087a4d9f58c4aa9d1be0c36e28bd3b4
+--- a/build/tools/render_catalog_adopted_fixture.mjs
++++ b/build/tools/render_catalog_adopted_fixture.mjs
+@@ -183,7 +183,7 @@
+     return base;
+   }
+   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
+-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset." }, sparingApproval: id === "light-sweep-pass" };
++  return { seam: { incomingBeatId: `fixture-after-${id}`, outgoingBeatId: `fixture-before-${id}`, matchAxis: axis, transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset." }, sparingApproval: id === "light-sweep-pass" };
+ }
+ 
+ function mimeSvg() {
+@@ -246,7 +246,14 @@
+       : "";
+     clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-source-bearing="${sourceBearing}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${incomingFixture}${fragment.html}</section>`);
+     if (fragment.css.trim()) css.push(fragment.css);
+-    timelines.push(`{const t0=${start.toFixed(3)};${fragment.timeline}\n}`);
++    // The catalog render runs at two frames per second. Preview the validated
++    // sub-second curve seam across this fixture beat so all three review frames
++    // show its motion; the production fragment keeps its real seam duration.
++    if (item.id === "cut-the-curve") {
++      const previewDuration = DURATION * .9;
++      const speed = Number(params.seam.transitionWindowSec) / previewDuration;
++      timelines.push(`{const curvePreview=gsap.timeline();{const tl=curvePreview;const t0=0;${fragment.timeline}}curvePreview.timeScale(${speed.toFixed(6)});tl.add(curvePreview,${start.toFixed(3)});}`);
++    } else timelines.push(`{const t0=${start.toFixed(3)};${fragment.timeline}\n}`);
+     rows.push({
+       id: item.id,
+       family: item.family,
+diff --git a/build/tools/test_catalog_adopted_treatments.mjs b/build/tools/test_catalog_adopted_treatments.mjs
+index b0e4b2436d447b9ff7eb3b7cfb0199a1b9a5616c..d1255c809a04589ab4861606b6a05a4ea4915e02
+--- a/build/tools/test_catalog_adopted_treatments.mjs
++++ b/build/tools/test_catalog_adopted_treatments.mjs
+@@ -3,7 +3,7 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { bindStoryboardIntent } from "./creative_author_bridge.mjs";
+-import { CATALOG_TREATMENT_IDS, validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
++import { CATALOG_TREATMENT_IDS, createCatalogAdoptedRenderer, validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
+ import { loadTreatmentRegistry, loadTreatmentRenderer, resolveEnabledTreatments, validateTreatmentRegistry } from "./lib/treatment_registry.mjs";
+ import { loadSceneKinds } from "./lib/scene_router.mjs";
+ import { treatmentFamily } from "./lib/adaptive_contract.mjs";
+@@ -89,6 +89,34 @@
+ assert.equal(transitionBound.ok, true, JSON.stringify(transitionBound.conflicts));
+ assert.equal(transitionBound.revision.storyboard.beats[0].transition.treatmentId, "cut-the-curve");
+ 
++const curve = createCatalogAdoptedRenderer({ id: "cut-the-curve" }).render({ params: transitionParams, beat: { durationSec: 6 } });
++assert.match(curve.html, /FROM beat-b/);
++assert.match(curve.html, /TO beat-a/);
++assert.deepEqual(curve.qa.expectText, ["FROM beat-b", "TO beat-a"], "QA binds both visible curve labels to the seam params");
++assert.match(curve.timeline, /\.seam-shape'\,\{x:-1200\}\,\{x:0,duration:0\.400/);
++assert.match(curve.timeline, /\.catalog-curve-incoming/);
++const curveFixture = fs.readFileSync(path.join(root, "build/tools/render_catalog_adopted_fixture.mjs"), "utf8");
++assert.match(curveFixture, /item\.id === "cut-the-curve"[\s\S]*?curvePreview\.timeScale\(/, "the two-fps catalog fixture stretches the actual curve animation over its review window");
++const previewPositions = [.1, .5, .9].map(fraction => {
++  const previewProgress = 6 * fraction / (6 * .9);
++  assert.ok(previewProgress > 0 && previewProgress <= 1, "each curve contact sample falls inside the retimed motion window");
++  return -1200 * (1 - previewProgress);
++});
++assert.ok(previewPositions[0] < previewPositions[1] && previewPositions[1] < previewPositions[2], "10%, 50%, and 90% show distinct advancing stripe positions");
++
++const storyChapters = [
++  { title: "Opening stage", file: "first.svg", sha256: hash, sourceId: "SYNTH-first", citation: "Synthetic source" },
++  { title: "Final stage", file: "last.svg", sha256: hash, sourceId: "SYNTH-last", citation: "Synthetic source" },
++];
++const story = createCatalogAdoptedRenderer({ id: "scroll-camera-story" }).render({ params: { title: "Synthetic chapter", chapters: storyChapters }, beat: { durationSec: 6 } });
++assert.match(story.html, /<g clip-path="url\(#story-window\)"><g class="catalog-story-track">/, "the clipping window stays fixed as the track moves");
++assert.match(story.html, /Final stage<\/text><text class="catalog-story-source"[^>]*>SOURCE · SYNTH-last/, "the final panel keeps title before its source line");
++assert.match(story.timeline, /catalog-story-track'\,\{y:0\}\,\{y:-720/, "the final chapter moves into the fixed window");
++const titleY = Number(story.html.match(/class="catalog-story-title" x="270" y="(\d+)"/)[1]);
++const sourceY = Number(story.html.match(/class="catalog-story-source" x="270" y="(\d+)"/)[1]);
++assert.ok(sourceY - titleY >= 46, "final panel title and source retain clear vertical order");
++assert.match(story.css, /\.catalog-story-source\{[^}]*font-size:38px!important;fill:#E7F2F5!important\}/, "source text has readable size and light-on-dark contrast");
++
+ const fontManifest = JSON.parse(fs.readFileSync(path.join(root, "fonts/catalog-adopted-fonts.json"), "utf8"));
+ for (const font of fontManifest.fonts) assert.equal(crypto.createHash("sha256").update(fs.readFileSync(path.join(root, font.file))).digest("hex"), font.sha256, `${font.file} hash matches its local manifest`);
+ assert.ok(fs.readFileSync(path.join(root, "fonts/catalog-adopted.css"), "utf8").includes("url(\"./Inter-Variable-400-600-v20-latin.woff2\")"));
+diff --git a/build/tools/test_w481_treatment_geometry.mjs b/build/tools/test_w481_treatment_geometry.mjs
+index 0c3fc960cfe053646852a4184636c31af1ae7da9..97c750c4442d5a1cee65900bd9e8dcb154a82e23
+--- a/build/tools/test_w481_treatment_geometry.mjs
++++ b/build/tools/test_w481_treatment_geometry.mjs
+@@ -61,15 +61,22 @@
+   }
+   assert.ok(labelX + labelW <= target.x * canvas.width || labelX >= (target.x + target.w) * canvas.width || labelY + labelH <= target.y * canvas.height || labelY >= (target.y + target.h) * canvas.height,
+     `${variant} label does not cover subject`);
++  const targetBox = { left: target.x * canvas.width, right: (target.x + target.w) * canvas.width, top: target.y * canvas.height, bottom: (target.y + target.h) * canvas.height };
++  const gapX = Math.max(0, targetBox.left - (labelX + labelW), labelX - targetBox.right);
++  const gapY = Math.max(0, targetBox.top - (labelY + labelH), labelY - targetBox.bottom);
++  assert.ok(Math.hypot(gapX, gapY) * scale <= 24 + .1, `${variant} label is within 24 rendered pixels of the subject`);
+   assert.ok(Math.abs(x1 - labelX) < .1 || Math.abs(x1 - labelX - labelW) < .1 || Math.abs(y1 - labelY) < .1 || Math.abs(y1 - labelY - labelH) < .1,
+     `${variant} connector starts on a label edge`);
+-  assert.ok(Math.hypot(x2 - x1, y2 - y1) >= 60, `${variant} connector is long enough to read`);
++  assert.ok(Math.hypot(x2 - x1, y2 - y1) > 0, `${variant} connector joins the adjacent label to the subject`);
++  if (variant !== "arrow") assert.ok(Math.abs(x2 - targetBox.left) < .1 || Math.abs(x2 - targetBox.right) < .1 || Math.abs(y2 - targetBox.top) < .1 || Math.abs(y2 - targetBox.bottom) < .1,
++    `${variant} connector ends on a subject edge`);
+   if (variant === "arrow") {
+     const box = { left: target.x * canvas.width, right: (target.x + target.w) * canvas.width, top: target.y * canvas.height, bottom: (target.y + target.h) * canvas.height };
+     assert.ok(x2 >= box.left && x2 <= box.right && y2 >= box.top && y2 <= box.bottom, "arrow tip enters target edge zone");
+     const edgeInset = Math.min(x2 - box.left, box.right - x2, y2 - box.top, box.bottom - y2);
+     assert.ok(edgeInset >= 24 && edgeInset <= Math.min(box.right - box.left, box.bottom - box.top) * .12,
+       "arrow tip stays in the target edge zone and survives fourfold reduction");
++    assert.ok(Math.hypot(x2 - x1, y2 - y1) * scale / 4 >= 12, "arrow shaft stays visible at review resolution");
+     assert.match(output.html, /class="callout-arrow"[^>]*stroke-width="12"/);
+     assert.match(output.html, /markerWidth="30" markerHeight="30"/);
+     assert.ok(labelX + labelW <= box.left, "left-side subject uses open left gutter for its label");
+diff --git a/build/treatments/callout.mjs b/build/treatments/callout.mjs
+index 06cd7c9dbed1a99ce0c5a4ffa7f2827c04b5ffbf..b4e5b8225cc245f9f4ee73fd1fd1e7132736e3c9
+--- a/build/treatments/callout.mjs
++++ b/build/treatments/callout.mjs
+@@ -33,7 +33,7 @@
+ };
+ 
+ const FALLBACK = { accent: "#FFC53D", ink: "#0E1626", paper: "#FFFFFF", muted: "#5B6472", body: "Arial, sans-serif", display: "Arial, sans-serif" };
+-const LABEL_GAP = 64;
++const LABEL_GAP = 20;
+ const text = (value) => (typeof value === "string" ? value : "");
+ const finite = (value) => typeof value === "number" && Number.isFinite(value);
+ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+@@ -178,7 +178,7 @@
+     && a.y < b.y + b.h + clearance && a.y + a.h + clearance > b.y;
+ }
+ function annotationGeometry(label, target, width, height, pose, avoid = []) {
+-  const labelWidth = labelWidthFor(label), labelHeight = 54, gap = LABEL_GAP;
++  const labelWidth = labelWidthFor(label), labelHeight = 54, gap = LABEL_GAP / pose.scale;
+   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
+   // The SVG moves with the camera. Place its label in the inverse of the
+   // screen's safe area so the final composed frame keeps the full pill visible.
+@@ -194,7 +194,7 @@
+     ...["left", "right"].flatMap(side => horizontalOffsets.map(offset => ({ side, x: side === "left" ? target.x - gap - labelWidth : target.x + target.w + gap, y: centerY - labelHeight / 2 + offset }))),
+     ...["below", "above"].flatMap(side => verticalOffsets.map(offset => ({ side, x: centerX - labelWidth / 2 + offset, y: side === "above" ? target.y - labelHeight - gap : target.y + target.h + gap }))),
+   ].filter(candidate => candidate.x >= safe.left && candidate.y >= safe.top && candidate.x + labelWidth <= safe.right && candidate.y + labelHeight <= safe.bottom
+-    && ![target, ...avoid].some(box => boxesIntersect({ x: candidate.x, y: candidate.y, w: labelWidth, h: labelHeight }, box, 8)))
++    && ![target, ...avoid].some(box => boxesIntersect({ x: candidate.x, y: candidate.y, w: labelWidth, h: labelHeight }, box, box === target ? Math.min(8, gap / 2) : 8)))
+     .sort((a, b) => {
+       const preferred = centerX < width / 2 ? ["left", "below", "above", "right"] : ["right", "below", "above", "left"];
+       return preferred.indexOf(a.side) - preferred.indexOf(b.side);
+
+tokens used
+110,760
+## W485 report
+
+- **Callout:** The fixed 64 px gap in [callout.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/callout.mjs:36>) placed labels too far from their subjects. The gap now scales with the camera pose; tests check a maximum of 24 rendered pixels for every variant, subject-edge connector endpoints, and arrow visibility.
+- **Cut the curve:** Its 0.4 second motion finished before the catalog fixture’s 10%, 50%, and 90% samples. The fixture renders at two frames per second ([render_catalog_adopted_fixture.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/tools/render_catalog_adopted_fixture.mjs:22>)). The fixture now stretches the validated motion across its review window; [catalog_adopted.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/catalog_adopted.mjs:299>) also shows parameter-bound FROM and TO labels.
+- **Scroll camera story:** The clipping window moved with the panel track, exposing the wrong content at 90%. The window is now stationary, with clearer title spacing and higher contrast source text in [catalog_adopted.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W485/build/treatments/catalog_adopted.mjs:291>).
+
+`node --check`, both changed unit tests, the architecture regression test, and `git diff --check` passed. No GPU render or commit was made. **Host verification:** render the callout and catalog fixtures with GPU and rerun independent S27 review, especially callout check 5 and the catalog 10%/50%/90% frames. The director’s hold on merging until EP001 completes remains in effect.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

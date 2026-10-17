@@ -1,0 +1,9 @@
+SHIP_DISK_BUDGET free=123889508352 floor=32212254720 removed=0 bytes=0
+[ship 03:12:35] ship preflight
+SHIP_PREFLIGHT_REUSE parsed=8 reused=25
+ship preflight: READY (216973 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=1 bytes=0
+[ship 03:13:08] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot b1e89f86b32f97cf9c7f2fde90620a57e28e211394ace851156280fb9a65658d
+SHIP_PHASE_RECORDED snapshot b1e89f86b32f97cf9c7f2fde90620a57e28e211394ace851156280fb9a65658d
+[ship 03:13:44] preship check

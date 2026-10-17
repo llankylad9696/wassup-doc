@@ -1,0 +1,240 @@
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 4e6d6fa..88f2250 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -1028,6 +1028,7 @@ export const GATE_FILES_AUTO = [
+   "build/tools/test_w525_watchthrough_split.mjs",
+   "build/tools/test_p03_visual_plan_capacity.mjs",
+   "build/tools/test_p04_frontier_scale.mjs",
++  "build/tools/test_w532_p04_admission.mjs",
+   "build/tools/lib/provider_frontier.mjs",
+   "build/tools/lib/shared_provider_cache.mjs",
+   "build/tools/test_w529_p04_speed.mjs",
+diff --git a/build/tools/lib/provider_frontier.mjs b/build/tools/lib/provider_frontier.mjs
+index 7ea790b..96bdf26 100644
+--- a/build/tools/lib/provider_frontier.mjs
++++ b/build/tools/lib/provider_frontier.mjs
+@@ -351,12 +351,73 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
+   return {candidateKey, workUnitId, inputHashes};
+ }
+ 
++function admissionIdentity(frontier, query, cursor, adapter) {
++  // Admission can fail before pageIdentity exists. Bind the refusal to the exact query inputs and
++  // qualification evidence so changing either opens only this query again.
++  const optionalHash = file => {
++    const cache = frontier.admissionFileHashes || (frontier.admissionFileHashes = new Map());
++    if (!cache.has(file)) cache.set(file, fs.existsSync(file) ? sha256(fs.readFileSync(file)) : null);
++    return cache.get(file);
++  };
++  const inputHashes = {
++    requirement: hashPrefixed(frontier.requirements.get(query.requirementId)),
++    query: hashPrefixed(query),
++    cursor: hashPrefixed(cursor),
++    reuse: `sha256:${frontier.reuseIdentity}`,
++    adapter: `sha256:${adapter.adapterFingerprint}`,
++    contractFile: hashPrefixed(optionalHash(path.join(frontier.root, "build/config/provider_contracts.json"))),
++    qualification: hashPrefixed(optionalHash(path.join(frontier.root, "research/channel/provider-qualification", String(frontier.episodeId || ""), "lineage.jsonl"))),
++    projection: hashPrefixed(optionalHash(path.join(frontier.root, "build/audit/provider_qualification_release.json"))),
++  };
++  const pageKey = `${PAGE_PREFIX}${sha256({admission: inputHashes, requirementId: query.requirementId, providerId: query.providerId})}`;
++  const workUnitId = computeWorkUnitKey({runId: frontier.runId, stageId: "P04", unitType: "query-admission", unitId: pageKey, producerVersion: PRODUCER_VERSION, inputHashes});
++  return {pageKey, workUnitId, inputHashes};
++}
++
++function admissionFailure(error) {
++  if (!["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error?.code)) return false;
++  // A missing/unreadable contract file is a shared configuration failure, not a variant refusal.
++  if (/provider contract config could not be read/i.test(String(error.message))) return false;
++  return true;
++}
++
++function refusedPage(frontier, query, cursor, adapter, error) {
++  const identity = admissionIdentity(frontier, query, cursor, adapter);
++  const existing = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
++  if (existing) return {...identity, checkpoint: existing};
++  const failure = makeFailure(error, Number(frontier.now()));
++  const queryVariantId = `admission-${sha256({query: query.canonicalKey, cursor}).slice(0, 24)}`;
++  const entry = recordEntry(frontier.runId, query, queryVariantId, identity.pageKey, cursor, {
++    status: "terminal", attempt: 1, errors: [{code: failure.code, action: "QUARANTINE_UNIT", message: failure.message, retryAfterMs: null, nextEligibleAt: null}],
++    completedAt: new Date(Number(frontier.now())).toISOString(),
++  });
++  const checkpoint = pageCheckpointRecord(frontier, identity.workUnitId, identity.inputHashes, "terminal", 1, "terminal", {
++    pageKey: identity.pageKey, queryVariantId, pageEntry: entry, candidateRows: [], admissionRefused: true,
++  });
++  return {...identity, checkpoint: frontier.checkpointStore.writeCheckpoint(identity.workUnitId, checkpoint)};
++}
++
+ function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(query.providerId, frontier.providers)) {
++  const admission = admissionIdentity(frontier, query, cursor, adapter);
++  const priorRefusal = frontier.checkpointStore.readCheckpoint(admission.workUnitId);
++  if (priorRefusal) {
++    if (!priorRefusal.admissionRefused || priorRefusal.status !== "terminal" || stable(priorRefusal.inputHashes) !== stable(admission.inputHashes) || priorRefusal.pageKey !== admission.pageKey || !priorRefusal.pageEntry) throw errorWithCode("STALE_CHECKPOINT", "query admission checkpoint is malformed");
++    assertRecord(QUERY_SCHEMA, priorRefusal.pageEntry, "query admission ledger entry");
++    return {...admission, checkpoint: priorRefusal};
++  }
++  if (query.admissionError) return refusedPage(frontier, query, cursor, adapter, query.admissionError);
++  try { return getPageCheckpointCore(frontier, query, cursor, adapter); }
++  catch (error) { if (!admissionFailure(error)) throw error; return refusedPage(frontier, query, cursor, adapter, error); }
++}
++
++function getPageCheckpointCore(frontier, query, cursor, adapter) {
+   const identity = pageIdentity(frontier, query, cursor, adapter);
++  // Validate the page variant before dispatch, even when no page checkpoint exists yet.
++  const queryVariantId = pageVariantId(frontier, query, cursor);
+   const checkpoint = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
+   if (checkpoint) {
+     if (stable(checkpoint.inputHashes) !== stable(identity.inputHashes)) throw errorWithCode("STALE_CHECKPOINT", "page checkpoint input hashes do not match the current frontier");
+-    if (checkpoint.pageKey !== identity.pageKey || checkpoint.queryVariantId !== pageVariantId(frontier, query, cursor))
++    if (checkpoint.pageKey !== identity.pageKey || checkpoint.queryVariantId !== queryVariantId)
+       throw errorWithCode("STALE_CHECKPOINT", "page checkpoint identity does not match its content key");
+     if (checkpoint.pageEntry) {
+       assertRecord(QUERY_SCHEMA, checkpoint.pageEntry, "QueryLedgerV2 checkpoint entry");
+@@ -462,12 +523,16 @@ function uniqueQueries(queries, requirements) {
+   return queries.map(value => {
+     const query = value?.queryVariant || value;
+     const validation = validateQueryVariant(query);
+-    if (!validation.ok) throw new TypeError(`query variant failed validation: ${validation.errors.join("; ")}`);
++    // Keep identifiable invalid variants in the frontier so one bad input is recorded as its
++    // own terminal admission instead of preventing every independent query from starting.
++    if (typeof query?.requirementId !== "string" || !query.requirementId.trim() || typeof query?.providerId !== "string" || !query.providerId.trim() || typeof query?.canonicalKey !== "string" || !HASH.test(query.canonicalKey)) throw new TypeError("query variant lacks a stable admission identity");
+     if (!requirements.has(query.requirementId)) throw new TypeError(`query variant references unknown requirement ${query.requirementId}`);
+     const key = `${query.requirementId}\0${query.providerId}\0${query.canonicalKey}`;
+     if (seen.has(key)) throw new TypeError("duplicate query variant identity");
+     seen.add(key);
+-    return {...query, ...(value?.resolvedRequest ? {resolvedRequest: structuredClone(value.resolvedRequest)} : {})};
++    const row = {...query, ...(value?.resolvedRequest ? {resolvedRequest: structuredClone(value.resolvedRequest)} : {})};
++    if (!validation.ok) Object.defineProperty(row, "admissionError", {value: errorWithCode("SCHEMA_MISMATCH", `query variant failed validation: ${validation.errors.join("; ")}`)});
++    return row;
+   });
+ }
+ 
+@@ -1102,6 +1167,19 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
+   await Promise.all([...frontier.queriesByProvider.keys()].flatMap(providerId =>
+     Array.from({length: providerConcurrentLimit(frontier.root, providerId)}, () => drain(providerId))));
+   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
++  const refused = queriesOut.filter(row => row.status === "terminal" && row.errors.some(error => error.action === "QUARANTINE_UNIT" && ["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error.code)));
++  const refusedByRequirement = [...new Set(refused.map(row => row.requirementId))].sort().map(requirementId => {
++    const rows = refused.filter(row => row.requirementId === requirementId);
++    return {requirementId, count: rows.length, codes: Object.fromEntries([...new Set(rows.map(row => row.errors.at(-1).code))].sort().map(code => [code, rows.filter(row => row.errors.at(-1).code === code).length]))};
++  });
++  const plannedByRequirement = new Map();
++  for (const query of frontier.queries) plannedByRequirement.set(query.requirementId, (plannedByRequirement.get(query.requirementId) || 0) + 1);
++  const allRefusedRequirementIds = refusedByRequirement.filter(row => row.count >= plannedByRequirement.get(row.requirementId) && !queriesOut.some(page => page.requirementId === row.requirementId && page.status === "completed")).map(row => row.requirementId);
++  if (refused.length && (refused.length / frontier.queries.length > 0.2 || allRefusedRequirementIds.length)) {
++    const error = errorWithCode("CAPABILITY_UNAVAILABLE", `P04 query admission refused ${refused.length}/${frontier.queries.length} variants; fully refused requirements: ${allRefusedRequirementIds.length}`);
++    error.admissionRefusals = {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement, allRefusedRequirementIds};
++    throw error;
++  }
+   const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
+   const candidateRecords = [];
+   const seenCandidates = new Set();
+@@ -1117,11 +1195,12 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
+     queryLedger: queriesOut,
+     candidateLedger: candidatesOut,
+     candidateRecords,
++    admissionRefusals: {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement},
+     status: queriesOut.some(row => row.status === "deferred") ? "deferred"
+       : queriesOut.some(row => row.status === "running") ? "running"
+-        : queriesOut.some(row => row.status === "terminal") ? "terminal" : "completed",
++        : queriesOut.some(row => row.status === "terminal" && !refused.includes(row)) ? "terminal" : "completed",
+     frontier,
+-    counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
++    counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, refused: refused.length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
+   };
+ }
+ 
+diff --git a/build/tools/p04_discovery.mjs b/build/tools/p04_discovery.mjs
+index 0494c89..0405429 100644
+--- a/build/tools/p04_discovery.mjs
++++ b/build/tools/p04_discovery.mjs
+@@ -333,8 +333,11 @@ export async function produceP04(context){
+   if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
+   const dataValues=await resolvePDataValues({opportunities:opportunities.items,episodeId:context.episode,runId:context.runId,channelProfile:context.profile,registryRoot:context.root,root:context.root,transport:context.services?.dataSourceTransport||null});
+   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
++  const refusedRows=(frontier.queryLedger||[]).filter(row=>row.status==="terminal"&&row.errors?.some(error=>error.action==="QUARANTINE_UNIT"&&["CAPABILITY_UNAVAILABLE","SCHEMA_MISMATCH","MISSING_FIELD"].includes(error.code)));
+   return {outputs:[
+     {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},
++    // Dedicated receipt-bound view: count rows by requirement and their terminal error codes.
++    {role:"admission-refusals",relativePath:`${base}/admission_refusals.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",refusedRows),schema:"PipelineArtifactSetV1"},
+     {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:artifactSet(context.episode,context.runId,"candidateLedger",frontier.candidateLedger),schema:"PipelineArtifactSetV1"},
+     {role:"candidates",relativePath:`${base}/candidates.json`,payload:artifactSet(context.episode,context.runId,"candidates",frontier.candidateRecords),schema:"PipelineArtifactSetV1"},
+     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:artifactSet(context.episode,context.runId,"motionOptions",discovered.motionOptionLedgers),schema:"PipelineArtifactSetV1"},
+diff --git a/build/tools/test_w532_p04_admission.mjs b/build/tools/test_w532_p04_admission.mjs
+new file mode 100644
+index 0000000..68fb593
+--- /dev/null
++++ b/build/tools/test_w532_p04_admission.mjs
+@@ -0,0 +1,73 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {buildQueryVariant, loadProviderContract} from "./lib/provider_contracts.mjs";
++import {runDiscoveryFrontier} from "./lib/provider_frontier.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const fixture = fs.mkdtempSync(path.join(root, "build", ".tmp-w532-admission-"));
++const hash = value => crypto.createHash("sha256").update(value).digest("hex");
++const runId = `run-v1-${hash("W532 query admission")}`;
++const contract = loadProviderContract(root, "fixture-local");
++const requirements = [{requirementId: "shared", purpose: "offline admission fixture"}];
++const queries = Array.from({length: 6}, (_, index) => buildQueryVariant({contract, requirementId: "shared", query: `fixture search ${index}`, filters: index === 0 ? {mediaType: "image"} : {}}));
++const contractDocument = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_contracts.json"), "utf8"));
++contractDocument.providers["fixture-local"].contract.filters.supported = [];
++contractDocument.providers["fixture-local"].contract.query.supportedFilters = [];
++fs.mkdirSync(path.join(fixture, "build/config"), {recursive: true});
++fs.writeFileSync(path.join(fixture, "build/config/provider_contracts.json"), JSON.stringify(contractDocument));
++let calls = 0;
++function candidate(id) {
++  const requestHash = hash(id);
++  return {candidateV2: {schemaVersion: "2.0.0", candidateId: id, providerId: "fixture-local", providerItemId: id,
++    mediaType: "image", sourceUrl: `https://example.test/${id}`, directUrl: `https://example.test/${id}.jpg`, thumbnailUrl: null,
++    rights: {status: "UNKNOWN", license: null, statement: null, evidenceUri: null},
++    technical: {mimeType: "image/jpeg", codec: null, bytes: null, width: null, height: null, durationMs: null, frameRate: null, colorSpace: null, audioChannels: null},
++    relevance: {queryTerms: ["fixture"], matchedTerms: [], coverage: 0, score: 0, warning: true},
++    contentHash: null, requestHash,
++    fieldStates: {mediaType: "VALUE", sourceUrl: "VALUE", directUrl: "VALUE", thumbnailUrl: "ABSENT", rights: "UNKNOWN", mimeType: "VALUE", codec: "NOT_APPLICABLE", bytes: "UNKNOWN", width: "UNKNOWN", height: "UNKNOWN", durationMs: "NOT_APPLICABLE", frameRate: "NOT_APPLICABLE", colorSpace: "NOT_APPLICABLE", audioChannels: "NOT_APPLICABLE", contentHash: "ABSENT"},
++    provenance: {contractHash: hash(JSON.stringify(contract)), requestHash, rawRecordHash: requestHash, queryVariantId: "fixture", retrievedAt: "2026-10-13T00:00:00.000Z"},
++    transferRecipe: {providerId: "fixture-local", providerItemId: id, recordUri: `https://example.test/${id}`, adapterHash: hash("adapter"), contractHash: hash(JSON.stringify(contract)), sourceKind: "image", renditionPolicy: "selected", providerMetadata: {}},
++  }};
++}
++const providers = {"fixture-local": {adapterFingerprint: hash("adapter"), corpusFingerprint: hash("corpus"), searchPage: async () => {
++  calls++;
++  return {rawResponseHash: hash(`response ${calls}`), page: {nextCursor: null, rawResponseHash: hash(`response ${calls}`)}, candidates: [candidate(`candidate-${calls}`)]};
++}}};
++const args = {root: fixture, runId, reuseIdentity: hash("reuse"), requirements, queries, providers, pagesPerQuery: 1};
++try {
++  const first = await runDiscoveryFrontier(args);
++  assert.equal(first.status, "completed");
++  assert.equal(first.counts.refused, 1);
++  assert.equal(first.counts.completed, 5);
++  assert.equal(calls, 5);
++  assert.deepEqual(first.admissionRefusals.byRequirement, [{requirementId: "shared", count: 1, codes: {CAPABILITY_UNAVAILABLE: 1}}]);
++  const refusal = first.queryLedger.find(row => row.errors.some(error => error.action === "QUARANTINE_UNIT"));
++  assert.equal(refusal.status, "terminal");
++  assert.equal(refusal.errors[0].code, "CAPABILITY_UNAVAILABLE");
++  const ledgerSchema = JSON.parse(fs.readFileSync(path.join(root, "build/schemas/PipelineArtifactSetV1.schema.json"), "utf8"));
++  assert.deepEqual(validateSchema({schemaVersion: "PipelineArtifactSetV1", episodeId: "fixture", runId, kind: "queryLedger", items: [refusal]}, ledgerSchema), [], "receipt-bound refusal view uses the existing ledger schema");
++  const second = await runDiscoveryFrontier(args);
++  assert.equal(second.counts.refused, 1);
++  assert.equal(calls, 5, "restart reuses terminal admission and completed pages");
++  const repaired = buildQueryVariant({contract: loadProviderContract(fixture, "fixture-local"), requirementId: "shared", query: "fixture search 0"});
++  const changed = await runDiscoveryFrontier({...args, queries: [repaired, ...queries.slice(1)]});
++  assert.equal(changed.counts.refused, 0);
++  assert.equal(calls, 6, "a changed query reopens only its own admission and page");
++  const malformed = {...queries[0], query: "fixture search changed without a matching canonical key"};
++  const schemaRun = await runDiscoveryFrontier({...args, runId: `run-v1-${hash("schema refusal")}`, queries: [malformed, ...queries.slice(1)]});
++  assert.equal(schemaRun.counts.refused, 1);
++  assert.equal(schemaRun.admissionRefusals.byRequirement[0].codes.SCHEMA_MISMATCH, 1);
++  await assert.rejects(runDiscoveryFrontier({...args, runId: `run-v1-${hash("all refused")}`, queries: [queries[0]]}), error => {
++    assert.equal(error.code, "CAPABILITY_UNAVAILABLE");
++    assert.equal(error.admissionRefusals.count, 1);
++    assert.deepEqual(error.admissionRefusals.allRefusedRequirementIds, ["shared"]);
++    return true;
++  });
++  assert.equal(calls, 11, "fully refused stage never calls a provider");
++  console.log("test_w532_p04_admission: PASS");
++} finally { fs.rmSync(fixture, {recursive: true, force: true}); }

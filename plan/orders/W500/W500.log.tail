@@ -1,0 +1,200 @@
+ 310: export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations,treatmentRanking=null}={}){
+ 311:   const beats=[...(allocation?.beats||[])],added=[];
+ 312:   for(const row of (resolutions||[]).filter(item=>item.terminalCode==="RESOLVED")){
+ 313:     if(row.selectedFallbackId||row.selectedGeneratedResidualId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} selected an unsupported fallback or generated residual`),{code:"COVERAGE_BLOCK"});
+ 314:     const candidateId=row.selectedCandidateId,material=(sourceMaterializations?.assets||[]).find(asset=>asset.candidateId===candidateId);if(!material)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks P06 checked materialization; reopen P05/P06 with the widened variant`),{code:"COVERAGE_BLOCK"});
+ 315:     const requirement=row.originalRequirement,beatId=requirement.beatId,opportunityId=requirement.opportunityId||requirement.requirementId;
+ 316:     const ids=requirement.sourceSpan?.wordIds||[],words=new Map((alignment?.words||[]).map(word=>[word.wordId,word])),first=words.get(ids[0]),last=words.get(ids.at(-1));if(!first||!last)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks current word alignment`),{code:"COVERAGE_BLOCK"});
+ 141: }
+ 142: 
+ 143: const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ 144: const requiresOverlay=op=>op?.overlay===true||["overlay","numeric","map","tracked","tracked-annotation"].some(value=>String(op?.kind||"").toLowerCase().includes(value))||(op?.dataRefs||[]).some(ref=>["coordinates","numeric","numeric-claim","numeric-series","entity"].includes(String(ref.kind||"").toLowerCase()))||(op?.candidateTreatmentIds||[]).some(id=>/(numeric|map|tracked)/i.test(id));
+ 145: export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null}={}){
+ 146:   const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
+ 147:   const rows=[];
+ 148:   for(const op of requirements){
+ 149:     const treatmentIds=new Set(op.candidateTreatmentIds||[]);
+ 150:     const dedicated=requiresOverlay(op);
+ 151:     if(!op.beatId)continue;
+ 152:     const optionRows=(options||[]).filter(row=>row.requirementId===op.opportunityId);
+ 153:     for(const row of optionRows){
+ 154:       // P06 sourceRef is opaque lineage (source-v1-...); the candidate and treatment are their own fields (W494 F2).
+ 155:       const candidateId=row.candidateId;
+ 156:       if(!row.optionId||!row.sourceRef||! /^[a-f0-9]{64}$/.test(row.sourceContentSha256||"")||! /^[a-f0-9]{64}$/.test(row.pairViewSha256||"")||!row.rightsRef||!row.materializationRef||!row.checkRef||!candidateId)continue;
+ 157:       const inventoryRow=inventory.usable.find(item=>item.opportunityId===op.opportunityId&&item.candidateId===candidateId);
+ 158:       const treatmentOptions=row.treatmentId?(treatmentIds.has(row.treatmentId)?[row.treatmentId]:[]):treatmentIds.has(row.kind)?[row.kind]:(inventoryRow?.treatmentOptions||[]).filter(id=>treatmentIds.has(id));
+ 159:       const wordIds=op.sourceSpan?.wordIds||op.wordIds||[];if(!wordIds.length||wordIds.some(id=>!words.has(id)))continue;
+ 160:       const interval=[...wordIds].map(id=>words.get(id)).sort((a,b)=>a.startMs-b.startMs);
+ 161:       for(const treatmentId of treatmentOptions.length===1?treatmentOptions:treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId:op.opportunityId}).filter(id=>treatmentOptions.includes(id)).slice(0,1):[]){
+ 162:       const tracked=row.kind==="tracked"||treatmentId==="tracked-annotation"||String(op.kind||"").includes("tracked");
+ 163:       const option={optionId:row.optionId,requirementId:row.requirementId,sourceRef:row.sourceRef,sourceContentSha256:row.sourceContentSha256,pairViewSha256:row.pairViewSha256,rightsRef:row.rightsRef,materializationRef:row.materializationRef,checkRef:row.checkRef,beatId:op.beatId,selectedCandidateId:candidateId,treatmentId,kind:row.kind||op.kind||"overlay",requiresTracking:tracked,startWordId:interval[0].wordId,endWordId:interval.at(-1).wordId,cooldownGroup:op.cooldownGroup||op.ruleId||op.opportunityId,...(op.entityId?{entityId:op.entityId}:{})};
+ 164:       if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
+ 165:       if(dedicated||op.kind==="overlay")rows.push(option);
+ 166:       }
+ 167:     }
+ 168:   }
+ 169:   return rows.sort((a,b)=>a.optionId.localeCompare(b.optionId));
+ 170: }
+ 171: export async function produceP07(context){
+ 172:   const inv=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
+ 173:   const optionSet=readPArtifact({context,stageId:"P06",role:"overlay-options",schema:"POverlayOptionSetV1"});
+ 174:   if(optionSet?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(optionSet.items))throw Object.assign(new Error("P07 requires the current P06 POverlayOptionSetV1 options"),{code:"SCHEMA_MISMATCH"});
+ 175:   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+ 176:   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+ 177:   const inventory={...inv,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot};
+ 178:   const fitCatalog=treatmentFitCatalogFor(context),noveltySnapshot=loadNoveltySnapshot({root:context.root,channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,policy:fitCatalog.policy}),treatmentRanking=rankEpisodeTreatments({episodeId:context.episode,runId:context.runId,opportunities:requirements,inventory:inv,profile:context.profile,catalog:fitCatalog,noveltySnapshot});
+ 179:   const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+ 180:   const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
+ 181:   const route=context.services?.pRouteClients||createPRouteClients({context});
+ 182:   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking});
+ 183:   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
+ 184:     const beatIds=[...new Set((payload?.beats||payload?.overlays||[]).map(row=>row.beatId).filter(Boolean))].sort(),overlayOptionIds=(payload?.overlays||[]).map(row=>row.optionId).sort();
+ 185:     const selectedLineage=scope==="P07_OVERLAY"?overlayOptions.filter(option=>overlayOptionIds.includes(option.optionId)):[];
+ 186:     const reviewWords=alignment.words.filter(word=>(payload?.beats||payload?.overlays||[]).some(row=>word.startMs<row.wordEndMs&&word.endMs>row.wordStartMs));
+ 187:     const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 chapter substep. Return strict JSON verdict PASS or FAIL, bounded findings, and exact beatIds and overlayOptionIds reviewed. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,chapterId,payload,baseAllocation,selectedLineage,expectedBeatIds:beatIds,expectedOverlayOptionIds:overlayOptionIds,requirements:requirements.filter(row=>beatIds.includes(row.beatId)),alignment:{...alignment,words:reviewWords},profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","beatIds","overlayOptionIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:12,items:{type:"string",maxLength:500}},beatIds:{type:"array",items:{type:"string",maxLength:120}},overlayOptionIds:{type:"array",items:{type:"string",maxLength:240}}}},requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
+ 188:     if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error(response.reason||"P07 independent substep review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE",errorClass:response.errorClass});
+ 189:     const decision=typeof response?.text==="string"?parsePModelJson(response,{root:context.root,taskName:"p07-independent-review"}).value:response,receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p07-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
+ 190:     if(JSON.stringify([...(decision.beatIds||[])].sort())!==JSON.stringify(beatIds)||JSON.stringify([...(decision.overlayOptionIds||[])].sort())!==JSON.stringify(overlayOptionIds))throw Object.assign(new Error("P07 reviewer did not attest complete exact beat and overlay option coverage"),{code:"QA_BLOCK"});
+ 191:     const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
+   1: import crypto from "node:crypto";
+   2: import fs from "node:fs";
+   3: import path from "node:path";
+   4: import {validate as validateSchema} from "../schema_check.mjs";
+   5: import {schema,digest,byRole,result} from "../p_stage_gate_common.mjs";
+   6: import {optionReceiptErrors} from "../p_stage_gate_editorial.mjs";
+   7: 
+   8: export function validateP08({context,outputs=[],phase="post"}={}){
+   9:   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P07.json")))errors.push("missing prerequisite P07");return result(errors);}
+  10:   const gaps=byRole(outputs,"gap-resolutions"),terminal=byRole(outputs,"terminal-gaps"),closure=byRole(outputs,"closure"),allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets"),census=byRole(outputs,"census");
+  11:   for(const [v,n] of [[gaps,"PGapResolutionSetV1"],[terminal,"TerminalGapLedgerV1"],[closure,"PSelectionClosureV1"],[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"],[census,"SelectedMediaCensusV3"]])if(!v)errors.push(`P08 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  12:   if(closure&&allocation&&overlays&&assets&&census){const hash=x=>crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");if(closure.episodeId!==context.episode||closure.runId!==context.runId||closure.closed!==true||closure.allocationHash!==hash(allocation)||closure.overlayHash!==hash(overlays)||closure.assetsHash!==hash(assets)||closure.censusHash!==census.censusHash)errors.push("P08 selection closure is stale");const payload={...census};delete payload.censusHash;delete payload.generatedAt;if(crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex")!==census.censusHash)errors.push("P08 selected census hash is stale");}
+  13:   if(terminal?.rows?.length)errors.push("P08 has unresolved terminal gaps");
+  14:   if(context.policy?.editorialModelOptions)for(const item of gaps?.items||[])if(item.opusDecisionReceipt)optionReceiptErrors(item.opusDecisionReceipt,"p08-gap-resolution",context,errors);
+  15:   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId))errors.push("P08 review binding is stale");
+  16:   return result(errors);
+  17: }
+  18: 
+  19: 
+  20: 
+  21: 
+  22: 
+  23: 
+  24: 
+  25: 
+  26: 
+  27: 
+  28: 
+  29: 
+  30: 
+  31: 
+  32: 
+  33: 
+  34: 
+  35: 
+  36: 
+ 511:   const existing = candidate?.candidateV2 || (candidate?.schemaVersion === "2.0.0" ? candidate : null);
+ 512:   if (existing) {
+ 513:     if (typeof existing.candidateId !== "string" || !existing.candidateId.trim() || existing.providerId !== query.providerId)
+ 514:       throw errorWithCode("PROVIDER_SHAPE_ERROR", "provider returned a candidate with mismatched normalized identity");
+ 515:     const errors = validateCandidateV2(existing);
+ 516:     if (errors.length) throw errorWithCode("PROVIDER_SHAPE_ERROR", `normalized candidate failed schema validation: ${errors.join("; ")}`);
+ 517:     return structuredClone(existing);
+ 518:   }
+ 519:   const contractRoot = fs.existsSync(path.join(frontier.root, "build", "config", "provider_contracts.json")) ? frontier.root : undefined;
+ 520:   const contract = loadProviderContract(contractRoot, query.providerId);
+ 521:   return normalizeCandidateV2({
+ 522:     providerId: query.providerId,
+ 523:     raw: candidate,
+ 524:     contract,
+ 525:     requestContext: {query: query.query, queryVariant: query, queryVariantId: query.variantId},
+ 526:   });
+ 527: }
+ 528: 
+ 529: function pageVariantId(frontier, query, cursor, response = null) {
+ 530:   const contractRoot = fs.existsSync(path.join(frontier.root, "build", "config", "provider_contracts.json")) ? frontier.root : undefined;
+ 531:   const contract = loadProviderContract(contractRoot, query.providerId);
+ 532:   const filters = Object.fromEntries((query.filters || []).map(row => [row.name, row.value]));
+ 533:   const pageQuery = buildQueryVariant({
+ 534:     contract,
+ 535:     query: query.query,
+ 536:     queryKind: query.queryKind,
+ 537:     requirementId: query.requirementId,
+ 538:     filters,
+ 539:     protectedContext: query.protectedContext,
+ 540:     negativeContext: query.negativeContext,
+ 541:     cursor,
+ 542:   });
+ 543:   const returned = response?.queryVariant;
+ 544:   if (returned) {
+ 545:     const validation = validateQueryVariant(returned);
+ 546:     if (!validation.ok || returned.canonicalKey !== pageQuery.canonicalKey || returned.variantId !== pageQuery.variantId)
+ 547:       throw errorWithCode("PROVIDER_SHAPE_ERROR", "provider returned a query variant that differs from the requested page identity");
+ 548:   }
+ 549:   return pageQuery.variantId;
+ 550: }
+ 551: 
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$out = @'"'
+# W500 — Fair-use admission audit
+
+**Verdict:** the P pipeline admits and can render a narrow class of fair-use fallback candidates, chiefly YouTube videos whose standard/non-CC licence is explicitly mapped to "'`fair-use-transformative-excerpt`. It does **not** promote arbitrary non-open or rights-unknown media into that lane. Internet Archive / Library of Congress records normalized as rights unknown, Wikimedia items normalized with an unsupported/restricted rights label, and Smithsonian non-CC0 records therefore fail before fair-use admission unless their provider adapter supplies the exact fallback basis plus a known rights statement and evidence URL. That is the central end-to-end gap against the stated rule that qualifying non-open media must be admitted.
+
+## Drop points, ranked by affected EP001 cohort
+
+The checkout has no current EP001 P04 `candidates.json`, candidate ledger, or P05 receipt. The retained cursor is IDLE with no active episode. Thus exact EP001 row counts cannot be computed from this worktree. The ranking below is by breadth of the affected candidate cohort; exact counts are **unavailable**, not zero. The EP001 research notes are source leads, not normalized P04 candidates.
+
+1. **Provider rights normalization — broadest expected cohort: every non-open provider result whose rights wording is not one of the supported license strings and is not explicitly rewritten to the fallback basis.** `rightsData` only sets status `KNOWN` when the license is in `KNOWN_RIGHTS_BASES` and rights evidence text exists; otherwise the status is `UNKNOWN` (or `INVALID` for explicitly invalid labels), and the normalized license becomes null (`build/tools/lib/candidate_normalizer.mjs:149-187`; `build/tools/lib/rights_licenses.mjs:5-18`). Examples: a record with no evaluated rights statement; non-CC0 / non-standard licensing text that is not in the allow-list; restricted labels. This is where generic IA/LOC/Wikimedia/Smithsonian records lose the path to admission. The fair-use policy allows the fallback only with the declared fallback basis and a current rights record; it does not say that any unknown or non-open label is itself a fair-use basis (`build/config/credited_excerpt_policy.json:23-39,80-83`).
+
+2. **Pre-materialization rights gate — all normalized unknown/invalid rights candidates in the above cohort.** `adaptS13S15CandidateChecks` returns an UNKNOWN rights check and INVALID materialization before transfer or media review whenever `rights.status !== "KNOWN"` or there is no evidence URI (`build/tools/lib/p_media_adapters.mjs:213-218`). The lower-level transfer service independently rejects the same candidates and rejects unsupported licenses; fallback candidates additionally need a valid requirement-bound admission (`build/tools/lib/p_production_media_services.mjs:33-37`). This prevents rights-unknown candidates from being materialized and evaluated for whether their actual use fits the fair-use rule. The policy'"'s automatic fallback is gated on no open-licence candidate covering the requirement, not on rights being open ("'`build/config/credited_excerpt_policy.json:3,30-39,83`).
+
+3. **P05 fair-use admission predicates — only candidates already normalized as the exact fallback basis; count unavailable.** `buildFairUseAdmission` rejects a candidate without that basis, a known status/evidence URL, an allowed video media type, no open-eligible candidate for the same requirement, a positive requirement span no longer than `maximumClipSeconds`, a linked script claim, and a nonempty commentary purpose (`build/tools/lib/fair_use_fallback.mjs:26-37`). The policy specifies six seconds per excerpt, twelve seconds per source per episode, two percent of runtime, video-only fallback media, credit, and stripped source audio (`build/config/credited_excerpt_policy.json:23-39`). Current YouTube adapter normalization explicitly maps ordinary YouTube licences to the fallback basis, but maps Creative Commons Attribution to `cc-by` (`build/tools/lib/provider_clients.mjs:1173-1175,1324`; `build/tools/lib/rights_licenses.mjs:49-53`).
+
+4. **Open-coverage suppression — fallback candidates for requirements already covered by an open eligible result; count unavailable.** P05 orders fallback pairs last and checks non-fallback pairs first (`build/tools/p05_checks.mjs:43-66`). P06 recomputes coverage from non-fallback checks and removes fallback checks for requirements that the open inventory already covers (`build/tools/lib/fair_use_fallback.mjs:39-45`; `build/tools/p06_inventory_gate.mjs:74-86,93`). This matches the fair-use policy'"'s “only when no open-licence candidate covers it” rule ("'`build/config/credited_excerpt_policy.json:3,31,83`). “Non-fallback” here includes unsupported/unknown candidates in the intermediate ordering, but they cannot count as open-eligible unless their checks reach `ELIGIBLE_FOR_EDITORIAL_REVIEW` (`build/tools/lib/fair_use_fallback.mjs:23-24`).
+
+5. **P05 rights/window/relevance/technical checks — admitted candidates that fail evidence or suitability; count unavailable.** The rights check requires known supported rights, current evidence, a valid admission, and a valid excerpt window; missing/invalid windows reject the rights check (`build/tools/lib/candidate_checks.mjs:71-97`). The fair-use window must bind the candidate, requirement, admission, source bytes, and requested span; the preview is bounded to the policy maximum (`build/tools/lib/fair_use_fallback.mjs:92-126`). A failed rights/window or other required check prevents an eligible editorial decision; P06 then cannot count it as usable.
+
+6. **P10 excerpt-window/cap checks — selected fallback render nodes that exceed or lack one valid current window; count unavailable.** P10 validates exactly one check-bound excerpt window per fallback node and rejects when the rendered node lasts longer than its window (`build/tools/lib/fair_use_fallback.mjs:128-136`). It also checks maximum clip duration, total seconds per source per episode, and episode runtime share against the credited-excerpt policy and throws `QA_BLOCK` on excess (`build/tools/lib/fair_use_fallback.mjs:62-71`; caller `build/tools/p10_lock_compile.mjs:147-155`).
+
+## Provider reachability
+
+- **Built-in mapped provider:** YouTube. Its provider client calls `youtubeRightsFor`; standard/non-CC licence becomes the exact fair-use basis with source/uploader details and video URL, while Creative Commons Attribution becomes `cc-by` (`build/tools/lib/provider_clients.mjs:1173-1175,1324`; `build/tools/lib/rights_licenses.mjs:49-53`). Its normalized record then enters P04'"'s generic CandidateV2 path ("'`build/tools/lib/provider_frontier.mjs:511-527`) and P04 persists full normalized records for P05 (`build/tools/p04_discovery.mjs:137-158`).
+- **Other providers:** the generic code could accept a provider result that explicitly emits `license: "fair-use-transformative-excerpt"` plus rights evidence text and URL: the fallback basis is in the generic known-rights set and the normalizer applies the same rule to providers (`build/tools/lib/rights_licenses.mjs:5-9`; `build/tools/lib/candidate_normalizer.mjs:149-187`). But this is not a conversion of unknown or unsupported source terms, and no other built-in provider mapping found in this checkout converts its rights-unknown/non-open record into that basis. Such records stay unknown/unsupported and are stopped by the gates above.
+- **The separate YouTube transformative policy is not the P fair-use admission policy.** `youtube_transformative_policy.json` describes the separate nine-second / up-to-35%-runtime YouTube takeover lane (`build/config/youtube_transformative_policy.json:3-5,17-21,114-121`). P05/P10 instead load and enforce `credited_excerpt_policy.json` (six seconds, twelve seconds/source, two percent runtime) (`build/tools/lib/fair_use_fallback.mjs:14-20,62-71`). Do not infer that the nine-second lane admits IA/LOC/Wikimedia/Smithsonian records into P05.
+
+## P04–P11 flow after a candidate survives the rights gate
+
+- **P04 discovery:** provider pages are normalized to CandidateV2 and persisted with full candidate identity and rights metadata; the P04 stage writes candidate and candidate-ledger artifacts (`build/tools/lib/provider_frontier.mjs:511-527`; `build/tools/p04_discovery.mjs:137-158,313`). Discovery does not itself grant fallback status to arbitrary non-open records.
+- **P05:** open/non-fallback pairs are checked first; fallback pairs then receive an admission based on the accumulated open-eligible IDs (`build/tools/p05_checks.mjs:43-69`). For fallback candidates the media adapter validates the admission before materialization, obtains an excerpt window after successful media probe, and feeds both into candidate checks (`build/tools/lib/p_media_adapters.mjs:203-218,241-245`).
+- **P06:** fallback checks are removed only for requirements covered by an open eligible candidate. Otherwise inventory coverage uses the surviving checks; it includes only eligible checks (`build/tools/p06_inventory_gate.mjs:74-86`; `build/tools/lib/fair_use_fallback.mjs:39-45`).
+- **P07:** allocation is built from P06 usable inventory; the selected candidate/treatment must be one of those qualified pairs. The fair-use IDs are passed into treatment-variety evaluation, not given a separate rights bypass (`build/tools/p07_base_allocation.mjs:10-22,101-126`; `build/tools/p07_allocate.mjs:171-182`).
+- **P08:** selection closure binds the chosen allocation, overlays, assets, and census; overlay choices must bind current P06 rights/materialization/check lineage (`build/tools/p08_gap_resolution.mjs:275-292`). The P08 gate validates closure hashes, required outputs, no terminal gaps, and independent review (`build/tools/lib/p_stage_gates/P08.mjs:8-16`).
+- **P10 / render:** P10 runs fallback caps, derives third-party video credits, and resolves excerpt windows before chapter inputs are written (`build/tools/p10_lock_compile.mjs:147-155`). Chapter inputs carry per-asset credit and the selected window'"'s source offset ("'`build/tools/lib/p_chapter_inputs.mjs:52-58`). The P renderer adds the credit overlay to the video and emits the video element with `muted`; it applies the excerpt source offset and render duration (`build/tools/lib/p_render_adapters.mjs:108,129-141`).
+
+## Are admission limits enforced at render?
+
+- **Duration and lane:** yes for admitted fallback nodes. The exact fallback rights basis is required by admission and the cap ledger; candidate media types must be video/open-video; requirement span is capped at six seconds; P10 caps rendered node duration, cumulative source use, and episode share (`build/tools/lib/fair_use_fallback.mjs:28-35,62-71,128-135`; `build/config/credited_excerpt_policy.json:23-39`). P07/P08 cannot invent an out-of-inventory candidate or bypass those P10 checks (`build/tools/p07_base_allocation.mjs:101-126`; `build/tools/p08_gap_resolution.mjs:281-290`).
+- **Credit label and visibility:** yes for non-owned video assets that reach P10. P10 derives a credit from the provider rights statement (YouTube format is `CREDIT: <channel> / YouTube`) and binds it to the asset (`build/tools/lib/fair_use_fallback.mjs:47-60`; `build/tools/p10_lock_compile.mjs:149-155`). Chapter composition emits the lower-left credit HTML and policy CSS when an asset has credit (`build/tools/lib/p_render_adapters.mjs:108,135-136`; `build/tools/lib/fair_use_fallback.mjs:51-56`). The renderer'"'s inserted label includes “/ YouTube,” while the policy's format field says "'`CREDIT: source name` (`build/config/credited_excerpt_policy.json:61-70`).
+- **Source audio:** output playback is muted: render HTML marks video elements `muted` (`build/tools/lib/p_render_adapters.mjs:129-136`), and P chapter audio is produced separately from retained narration and selected music/SFX (`build/tools/lib/p_chapter_inputs.mjs:55-57`; `build/tools/lib/p_render_adapters.mjs:107-121`). This prevents source audio from playing in the render. The P render path does not rewrite the downloaded source file to erase its audio stream; “stripped” is enforced as muted/excluded playback in the composition, not source-file sanitization.
+
+## EP001 evidence limit
+
+No P-stage run is evidenced by this checkout'"'s cursor, and no EP001 P04 candidate artifact was found under the engine tree. Therefore this report can establish source-level behavior and identify the classes of EP001 candidates affected, but cannot give per-drop-point candidate counts or claim that any candidate actually traversed these stages. The top-level order and retained Video 1 research notes identify possible rights-uncertain leads, not P04-normalized candidate rows.
+'@; New-Item -ItemType Directory -Force -Path plan/orders/W500 | Out-Null; Set-Content -LiteralPath plan/orders/W500/REPORT.md -Value "'$out -Encoding utf8; git status --short' in C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W500
+ succeeded in 567ms:
+?? plan/orders/W500/REPORT.md
+
+codex
+Completed the read-only audit in [REPORT.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W500/plan/orders/W500/REPORT.md).
+
+The report finds that the built-in fallback path maps YouTube standard licences to the fair-use basis, but does not promote general rights-unknown or unsupported non-open records. It also traces the later admission, selection, cap, credit, and muted-audio checks. Exact EP001 candidate counts aren’t available in this checkout because it contains no current EP001 P04 candidate artifact; the report ranks affected cohorts by scope and records that limit.
+
+Only `plan/orders/W500/REPORT.md` was written. No tests or runtime actions were performed.
+tokens used
+212,148
+Completed the read-only audit in [REPORT.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W500/plan/orders/W500/REPORT.md).
+
+The report finds that the built-in fallback path maps YouTube standard licences to the fair-use basis, but does not promote general rights-unknown or unsupported non-open records. It also traces the later admission, selection, cap, credit, and muted-audio checks. Exact EP001 candidate counts aren’t available in this checkout because it contains no current EP001 P04 candidate artifact; the report ranks affected cohorts by scope and records that limit.
+
+Only `plan/orders/W500/REPORT.md` was written. No tests or runtime actions were performed.
+[lane] route=codex-subscription model=gpt-6-luna tier=priority net=0 exit=0

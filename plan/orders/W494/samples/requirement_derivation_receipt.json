@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "episodeId": "EP001",
+  "alignmentHash": "e6d238a2d47ea9a7b7db014b0323da0c9e4f61b12e5db57f166b8d3043352ed5",
+  "inputFingerprint": "00140653b0b472c77acc5eb5131dcc3c0d66422bb0a5f5bf52bfc299fba30cf5",
+  "wordFrontier": {
+    "firstWordId": "w-000001",
+    "lastWordId": "w-002961",
+    "wordCount": 2961
+  }
+}

@@ -1,0 +1,200 @@
++  const second=await runFrontier({...base,queries:queries.slice(2)});
++  const callsAfterBatches=calls;
++  const cached=await runFrontier({...base,queries,allowQuery:()=>false});
++  assert(callsAfterBatches>=2,"both frontier batches searched the shared query text");
++  assert.equal(calls,callsAfterBatches,"the cached rerun did not refetch");
++  assert.equal(first.candidateLedger.length,8);
++  assert.equal(second.candidateLedger.length,4);
++  assert.equal(cached.candidateLedger.length,12);
++  const merged=mergeOwnedCandidates(cached,requirements,{assets:[]});
++  const snapshot=demandSnapshot(requirements,merged,{decisions:[]},config);
++  assert.deepEqual(snapshot.map(row=>row.have),[4,4,4]);
++  assert.equal(merged.candidateLedger.length,12);
++  assert.deepEqual(assertDemandHandoffEdges({requirements,snapshot,frontier:merged,memory:{decisions:[]},config}).map(row=>row.have),[4,4,4]);
++  const collapsed={...merged,candidateLedger:[...new Map(merged.candidateLedger.map(row=>[[row.requirementId,row.providerId,row.queryVariantId,row.pageKey].join("|"),row])).values()]};
++  assert.throws(()=>assertDemandHandoffEdges({requirements,snapshot,frontier:collapsed,memory:{decisions:[]},config}),error=>error.code==="STALE_CHECKPOINT"&&error.requirementGaps.length===3);
++  } finally {
++    if(path.dirname(temporary)!==path.join(root,"build"))throw new Error("P04 test temporary path escaped the worktree");
++    fs.rmSync(temporary,{recursive:true,force:true});
++  }
++});
+
+codex
+**W559 is fixed in the worktree; no commit or channel write was made.**
+
+The loss was in [p04_discovery.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/p04_discovery.mjs:113>). `mergeOwnedCandidates` keyed candidate ledger rows by page, so each page kept only its last candidate edge. A read-only check of the live checkpoints found **24,647 completed edges across 755 pages**; collapsing them by that key reproduced the **755 persisted rows** exactly.
+
+The merge now keys by candidate edge. [p04_demand.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/lib/p04_demand.mjs:97>) reuses `demandSnapshot` to fail with `STALE_CHECKPOINT` if the persisted handoff has fewer distinct reviewable candidates than demand counted. The new [handoff test](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/test_p04_handoff_edges.mjs>) covers three requirements sharing query text, two frontier batches, and a rerun from checkpoints without refetch. It is registered in [gate_integrity.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/lib/gate_integrity.mjs:1061>).
+
+**Read-only EP001 shadow:** the corrected merge retains all 24,647 checkpoint edges, with zero requirements left at one candidate. Distinct reviewable candidates per requirement are: 4: 241 requirements; 78: 2; 79: 9; 80: 166; and 96–205: 45. The shadow offers 22,419 distinct requirement/candidate pairs to motion discovery; shortlisting would hand **2,740 pairs** to P05—four for each of 241 requirements and eight for each of 222.
+
+`node --check` passed for every changed file. The new test and `test_p04_demand`, `test_rights_reprojection`, `test_p04_p06_contract`, `test_p05_demand`, `test_architecture_regressions`, and `test_rule_registry` passed. `test_w358_p04_p06_real` was run but could not reach its fixture assertions: its nested Git launch failed with `spawnSync git EPERM`.
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 51df6aa0019f35ea3fc5082cc880ba28ba8267f0..72da523f340e25b8b23bd467a066d711710bafe0
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -1058,6 +1058,7 @@
+   "build/tools/test_p03_visual_plan_capacity.mjs",
+   "build/tools/test_p04_frontier_scale.mjs",
+   "build/tools/test_p04_demand.mjs",
++  "build/tools/test_p04_handoff_edges.mjs",
+   "build/tools/test_p05_demand.mjs",
+   "build/tools/test_w532_p04_admission.mjs",
+   "build/tools/lib/provider_frontier.mjs",
+diff --git a/build/tools/lib/p04_demand.mjs b/build/tools/lib/p04_demand.mjs
+index 114a78f28bde356c8b115f3e08d16c15cd447086..ac7c5670323e16ccfca7d34e5ad1a20b86bcd54e
+--- a/build/tools/lib/p04_demand.mjs
++++ b/build/tools/lib/p04_demand.mjs
+@@ -93,6 +93,24 @@
+   });
+ }
+ 
++/** The persisted handoff must contain every distinct reviewable asset counted during search. */
++export function assertDemandHandoffEdges({requirements, snapshot, frontier, memory, config}) {
++  if (!Array.isArray(snapshot) || snapshot.length !== requirements.length) {
++    throw Object.assign(new Error("P04 demand snapshot is missing or incomplete"), {code:"STALE_CHECKPOINT"});
++  }
++  const persisted = demandSnapshot(requirements, frontier, memory, config);
++  const counted = new Map(snapshot.map(row => [row.requirementId, row.have]));
++  if (counted.size !== snapshot.length) throw Object.assign(new Error("P04 demand snapshot has duplicate requirements"), {code:"STALE_CHECKPOINT"});
++  const lost = persisted.filter(row => !Number.isSafeInteger(counted.get(row.requirementId)) || row.have < counted.get(row.requirementId));
++  if (lost.length) {
++    const error = new Error(`P04 persisted candidate edges fall below demand for ${lost.length} requirements`);
++    error.code = "STALE_CHECKPOINT";
++    error.requirementGaps = lost.map(row => ({requirementId:row.requirementId,have:row.have,demandHave:counted.get(row.requirementId)}));
++    throw error;
++  }
++  return persisted;
++}
++
+ /** Project one best reviewable visual per primary slot (shared S18 classification) against the locked channel targets. */
+ export function projectP04VisualMix(requirements, frontier, targets) {
+   if(!targets||typeof targets!=="object")throw new TypeError("P04 visual mix needs the resolved channel targets");
+diff --git a/build/tools/p04_discovery.mjs b/build/tools/p04_discovery.mjs
+index ced620a15791e90a9766be0bebfa498303c63879..d68a5a6108024d0e0aeaf9d59d4b43bad8580769
+--- a/build/tools/p04_discovery.mjs
++++ b/build/tools/p04_discovery.mjs
+@@ -14,7 +14,7 @@
+ import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
+ import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
+ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+-import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
++import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
+ 
+ const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
+ const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
+@@ -97,22 +97,26 @@
+   ledger.candidateLedger=ledger.candidateLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+   const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
+   ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
++  assertDemandHandoffEdges({requirements,snapshot,frontier:ledger,memory,config});
+   console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests}`);
+   return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs:wallClock()-started},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs:wallClock()-started}};
+ }
+ 
+-function mergeOwnedCandidates(frontier,requirements,owned){
++export function mergeOwnedCandidates(frontier,requirements,owned){
+   const candidateRecords=new Map((frontier.candidateRecords||[]).map(row=>[`${row.providerId}\0${row.candidateId}`,row]));
+   const contentByCandidate=new Map();
+   for(const row of candidateRecords.values())if(row.providerId==="owned-library")contentByCandidate.set(row.candidateId,row.contentHash);
+   const queries=new Map((frontier.queryLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
+-  const pages=new Map((frontier.candidateLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
++  // Candidate ledger rows are edges, not pages. Several candidates from one saved page must
++  // survive this merge so P05 receives exactly the edges that P04 counted for demand.
++  const edgeKey=row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${JSON.stringify(row.cursor)}\0${row.candidateIds.join("|")}`;
++  const edges=new Map((frontier.candidateLedger||[]).map(row=>[edgeKey(row),row]));
+   for(const candidate of owned.assets||[]){
+     const oldHash=contentByCandidate.get(candidate.candidateId);if(oldHash&&oldHash!==candidate.contentHash)throw fail("SCHEMA_MISMATCH","owned candidate identity conflicts across content hashes");
+     const key=`owned-library\0${candidate.candidateId}`,prior=candidateRecords.get(key);if(prior&&digest(prior)!==digest(candidate))throw fail("SCHEMA_MISMATCH","owned candidate identity has conflicting rights or metadata");candidateRecords.set(key,candidate);contentByCandidate.set(candidate.candidateId,candidate.contentHash);
+-    for(const requirement of requirements){const id=requirementId(requirement),queryVariantId=`owned-${digest({candidateId:candidate.candidateId,requirementId:id}).slice(0,24)}`,pageKey=`page-v1-${digest({candidateId:candidate.candidateId,requirementId:id})}`,entryKey=`${id}\0owned-library\0${queryVariantId}\0${pageKey}`,query={runId:frontier.runId,requirementId:id,providerId:"owned-library",queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.contentHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};queries.set(entryKey,query);pages.set(entryKey,query);}
++    for(const requirement of requirements){const id=requirementId(requirement),queryVariantId=`owned-${digest({candidateId:candidate.candidateId,requirementId:id}).slice(0,24)}`,pageKey=`page-v1-${digest({candidateId:candidate.candidateId,requirementId:id})}`,entryKey=`${id}\0owned-library\0${queryVariantId}\0${pageKey}`,query={runId:frontier.runId,requirementId:id,providerId:"owned-library",queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.contentHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};queries.set(entryKey,query);edges.set(edgeKey(query),query);}
+   }
+-  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...pages.values()]};
++  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...edges.values()]};
+ }
+ 
+ function digest(value) {
+@@ -375,6 +379,7 @@
+   const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
+   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
++  if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});
+   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
+   const productionFrontier=typeof context.services?.providerFrontier!=="function";
+   if(productionFrontier&&!frontier.demand&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
+diff --git a/build/tools/test_p04_handoff_edges.mjs b/build/tools/test_p04_handoff_edges.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4ad6cc628ff51a2a94def95266003bfa9e5d151
+--- /dev/null
++++ b/build/tools/test_p04_handoff_edges.mjs
+@@ -0,0 +1,57 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {runDiscoveryFrontier as runFrontier} from "./lib/provider_frontier.mjs";
++import {mergeOwnedCandidates} from "./p04_discovery.mjs";
++import {demandSnapshot,assertDemandHandoffEdges} from "./lib/p04_demand.mjs";
++import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.mjs";
++
++const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const runId=`run-v1-${hash("p04-edge-handoff")}`;
++const requirements=["one","two","three"].map(opportunityId=>({opportunityId,mediaType:"image",contentClass:"modern-generic"}));
++const config={defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0};
++
++test("P04 preserves every shared-page candidate edge across two frontier batches and cached rerun",async()=>{
++  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-handoff-edges-"));
++  try {
++  fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
++  for(const file of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])
++    fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
++  const contract=loadProviderContract(root,"fixture-local"),contractHash=hash(JSON.stringify(contract));
++  const queries=requirements.map(row=>buildQueryVariant({contract,query:"same shared image search",requirementId:row.opportunityId}));
++  const adapterFingerprint=hash("edge-adapter"),corpusFingerprint=hash("edge-corpus");
++  let calls=0;
++  const provider={adapterFingerprint,corpusFingerprint,searchPage:async()=>{
++    calls++;
++    const candidates=["asset-a","asset-b","asset-c","asset-d"].map(candidateId=>{
++      const requestHash=hash(candidateId);
++      return {candidateV2:{schemaVersion:"2.0.0",candidateId,providerId:"fixture-local",providerItemId:candidateId,mediaType:"image",sourceUrl:`https://example.test/${candidateId}`,directUrl:`https://example.test/${candidateId}.jpg`,thumbnailUrl:null,rights:{status:"KNOWN",license:"cc0",statement:"fixture",evidenceUri:"https://example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:null,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},relevance:{queryTerms:["shared"],matchedTerms:[],coverage:0,score:0,warning:true},contentHash:null,requestHash,fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"UNKNOWN",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"ABSENT"},provenance:{contractHash,requestHash,rawRecordHash:requestHash,queryVariantId:queries[0].variantId,retrievedAt:"2026-10-03T00:00:00.000Z"},transferRecipe:{providerId:"fixture-local",providerItemId:candidateId,recordUri:`https://example.test/${candidateId}`,adapterHash:adapterFingerprint,contractHash,sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}}}};
++    });
++    return {rawResponseHash:hash("same shared response"),page:{cursor:null,nextCursor:null,rawResponseHash:hash("same shared response")},candidates};
++  }};
++  const base={root:temporary,runId,reuseIdentity:hash("edge-reuse"),requirements,providers:{"fixture-local":provider},pagesPerQuery:1,demandMode:true};
++  const first=await runFrontier({...base,queries:queries.slice(0,2)});
++  const second=await runFrontier({...base,queries:queries.slice(2)});
++  const callsAfterBatches=calls;
++  const cached=await runFrontier({...base,queries,allowQuery:()=>false});
++  assert(callsAfterBatches>=2,"both frontier batches searched the shared query text");
++  assert.equal(calls,callsAfterBatches,"the cached rerun did not refetch");
++  assert.equal(first.candidateLedger.length,8);
++  assert.equal(second.candidateLedger.length,4);
++  assert.equal(cached.candidateLedger.length,12);
++  const merged=mergeOwnedCandidates(cached,requirements,{assets:[]});
++  const snapshot=demandSnapshot(requirements,merged,{decisions:[]},config);
++  assert.deepEqual(snapshot.map(row=>row.have),[4,4,4]);
++  assert.equal(merged.candidateLedger.length,12);
++  assert.deepEqual(assertDemandHandoffEdges({requirements,snapshot,frontier:merged,memory:{decisions:[]},config}).map(row=>row.have),[4,4,4]);
++  const collapsed={...merged,candidateLedger:[...new Map(merged.candidateLedger.map(row=>[[row.requirementId,row.providerId,row.queryVariantId,row.pageKey].join("|"),row])).values()]};
++  assert.throws(()=>assertDemandHandoffEdges({requirements,snapshot,frontier:collapsed,memory:{decisions:[]},config}),error=>error.code==="STALE_CHECKPOINT"&&error.requirementGaps.length===3);
++  } finally {
++    if(path.dirname(temporary)!==path.join(root,"build"))throw new Error("P04 test temporary path escaped the worktree");
++    fs.rmSync(temporary,{recursive:true,force:true});
++  }
++});
+
+tokens used
+111,572
+**W559 is fixed in the worktree; no commit or channel write was made.**
+
+The loss was in [p04_discovery.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/p04_discovery.mjs:113>). `mergeOwnedCandidates` keyed candidate ledger rows by page, so each page kept only its last candidate edge. A read-only check of the live checkpoints found **24,647 completed edges across 755 pages**; collapsing them by that key reproduced the **755 persisted rows** exactly.
+
+The merge now keys by candidate edge. [p04_demand.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/lib/p04_demand.mjs:97>) reuses `demandSnapshot` to fail with `STALE_CHECKPOINT` if the persisted handoff has fewer distinct reviewable candidates than demand counted. The new [handoff test](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/test_p04_handoff_edges.mjs>) covers three requirements sharing query text, two frontier batches, and a rerun from checkpoints without refetch. It is registered in [gate_integrity.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W559/build/tools/lib/gate_integrity.mjs:1061>).
+
+**Read-only EP001 shadow:** the corrected merge retains all 24,647 checkpoint edges, with zero requirements left at one candidate. Distinct reviewable candidates per requirement are: 4: 241 requirements; 78: 2; 79: 9; 80: 166; and 96–205: 45. The shadow offers 22,419 distinct requirement/candidate pairs to motion discovery; shortlisting would hand **2,740 pairs** to P05—four for each of 241 requirements and eight for each of 222.
+
+`node --check` passed for every changed file. The new test and `test_p04_demand`, `test_rights_reprojection`, `test_p04_p06_contract`, `test_p05_demand`, `test_architecture_regressions`, and `test_rule_registry` passed. `test_w358_p04_p06_real` was run but could not reach its fixture assertions: its nested Git launch failed with `spawnSync git EPERM`.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

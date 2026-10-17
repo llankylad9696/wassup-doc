@@ -1,0 +1,22 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 10
+[ship 23:02:40] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=18648
+stale-state phase=ship-after-autopilot-start inspected=290 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:17,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:289 report=build/runtime/ship_reports/2026-10-11T21-02-41-459Z-ship-after-autopilot-start-26016-1c338db3-fccb-49a3-85f5-a1b31493dd5b.json
+SHIP_EXIT=0
+[23:02:47] receipts: P00.json P01.json P02.json P03.json 
+FAILURE DETAIL: ../channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-4b792de2f250f319817cc5656377b0259b2d3bb52dd5bc67d5880095a485b2ab/stages/P04/attempts/c501938d-9d51-4ab1-a3d3-09beae88efb2/error_detail.json
+{
+  "schemaVersion": 1,
+  "stageId": "P04",
+  "chain": [
+    {
+      "message": "P04 discovery completed with no candidate records",
+      "code": "CAPABILITY_BLOCKED",
+      "errorClass": null,
+      "admissionReason": null,
+      "reason": null,
+      "stack": "Error: P04 discovery completed with no candidate records\n    at produceP04 (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p04_discovery.mjs:293:86)\n    at async runPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:176:18)\n    at async main (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p04_discovery.mjs:313:69)"
+    }
+  ]
+}

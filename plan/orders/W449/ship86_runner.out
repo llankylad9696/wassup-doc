@@ -1,0 +1,32 @@
+[ship 02:39:06] ship preflight
+ship preflight: READY (86296 channel JSON files checked)
+[ship 02:39:21] export W287 provider qualification snapshot
+[ship 02:39:36] preship check
+PASS build/tools/test_schema_check.mjs outputBytes=1509
+PASS build/tools/test_ship_wallclock_review.mjs outputBytes=29
+PASS build/tools/test_affected_tests_memo.mjs outputBytes=31
+PASS build/tools/test_p12_targeted_repair.mjs outputBytes=38
+PASS build/tools/test_clip_credits.mjs outputBytes=75
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+PASS build/tools/test_hardening_harness.mjs outputBytes=252
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_channel_init_portability.mjs outputBytes=343
+PASS build/tools/test_clip_use_decision.mjs outputBytes=39
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+PASS build/tools/test_domain_portability.mjs outputBytes=139
+PASS build/tools/test_sfx_library.mjs outputBytes=173
+PASS build/tools/test_clip_credit_binding.mjs outputBytes=41
+PASS build/tools/test_production_readiness_registry.mjs outputBytes=206
+PASS build/tools/test_review_gateway_contracts.mjs outputBytes=172
+PASS build/tools/test_w471_pool_tail.mjs outputBytes=284
+PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=42
+PASS build/tools/test_semantic_frame_cache.mjs outputBytes=27
+PASS build/tools/test_failure_policy.mjs outputBytes=26
+PASS build/tools/test_render_output_contract.mjs outputBytes=115
+AFFECTED_TESTS_SUMMARY passed=213 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=172 input-closure=0 candidate=41 reused=0 portableShare=81%
+test:affected: one or more affected tests failed
+PRESHIP_PHASE affected_tests seconds=702 status=failed
+[ship 02:51:39] preship FAILED (release not started)
+SHIP_WALLCLOCK_REVIEW OK 759s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=7

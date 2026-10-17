@@ -1,0 +1,18 @@
+offline wikimedia          routed= 385 variants=  759 distinct=  33
+offline commons-agency     routed= 385 variants=  759 distinct=  33
+offline europeana          routed= 361 variants=  711 distinct=  36
+offline smithsonian        routed= 361 variants=  711 distinct=  36
+offline internet-archive   routed= 361 variants=  711 distinct=  36
+offline openverse          routed= 190 variants=  380 distinct=  21
+offline nara               routed= 361 variants=  711 distinct=  36
+offline usgs-3dep          routed=  10 variants=   10 distinct=   1
+offline pixabay            routed= 180 variants=  180 distinct=  19
+offline unsplash           routed= 180 variants=  180 distinct=  19
+offline nasa               routed=   0 variants=    0 distinct=   0
+offline nasa-svs           routed=   0 variants=    0 distinct=   0
+offline nasa-3d            routed=   0 variants=    0 distinct=   0
+offline polyhaven          routed=   0 variants=    0 distinct=   0
+offline brandfetch         routed=   0 variants=    0 distinct=   0
+offline youtube            routed= 351 variants=  351 distinct=  37
+offline fixture-local      routed= 361 variants=  711 distinct=  36
+P04 SMOKE PASS

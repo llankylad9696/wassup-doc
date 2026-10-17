@@ -1,0 +1,31 @@
+[ship 16:58:04] ship preflight
+ship preflight: READY (25212 channel JSON files checked)
+[ship 16:58:16] export W287 provider qualification snapshot
+[ship 16:58:33] preship check
+      at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+      at moduleResolve (node:internal/modules/esm/resolve:865:10)
+      at defaultResolve (node:internal/modules/esm/resolve:992:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:691:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:708:38)
+      at nextStep (node:internal/modules/customization_hooks:189:26)
+      at resolve (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/lib/test_input_trace.mjs:111:132)
+      at nextStep (node:internal/modules/customization_hooks:189:26)
+      at resolveWithHooks (node:internal/modules/customization_hooks:417:10)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:730:14) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/.tmp/t/r7WGXbd/publish_me/w103-publisher-wqgXvq/build/tools/lib/verified_release_cache.mjs'
+  }
+
+FAIL engine/tests/publish_media_flow_gate.test.mjs outputBytes=4079 exit=1
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1571
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1511
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1014
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1631
+AFFECTED_TESTS_SUMMARY passed=326 failed=5
+AFFECTED_TESTS_CACHE_SCOPES traced=281 input-closure=0 candidate=45 reused=traced-inputs:6 portableShare=86%
+test:affected: one or more affected tests failed
+[ship 17:24:37] preship FAILED (release not started)
+SHIP_EXIT=7

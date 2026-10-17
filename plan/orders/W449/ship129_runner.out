@@ -1,0 +1,5 @@
+SHIP_DISK_BUDGET free=86567501824 floor=32212254720 removed=0 bytes=0
+[ship 09:12:09] ship preflight
+ship preflight: FAILED: ENOENT: no such file or directory, stat 'C:\Users\munya\Desktop\TQP hyper\channels\titanic-works\build\runtime\pipeline\EP001\runs\run-v1-7f732beb5d88263549158d0eff254e3febb05a3952b49cd6fe2731b2af2b69fa\alignment_binding.json'
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 88s none none

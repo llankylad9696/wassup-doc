@@ -1,0 +1,9 @@
+fatal: detected dubious ownership in repository at 'C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W624'
+'C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W624/.git' is owned by:
+	MJ/CodexSandboxOnline (S-1-5-21-382017668-3343502123-3211501406-1005)
+but the current user is:
+	MJ/munya (S-1-5-21-382017668-3343502123-3211501406-1001)
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory 'C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W624'
+lane sandbox: elevated

@@ -1,0 +1,7 @@
+Implemented W612 in the worktree. The fixture contains nineteen retained inputs plus `SOURCE.json`; total size is about 851 KB, with no file over one MB. The narration is staged as a small transient stub, and the test still verifies its bytes against the temporary intake hash.
+
+The test now uses the committed fixture, asserts the measured profile and audio policy reference, and retains the snapshot counts: eight chapters, fifty beats, and two thousand nine hundred sixty-one words. Removed the exclusion and registered every fixture file in the gate tiers.
+
+**Verification:** `node --check`, the W358 test, and `test_rule_registry` passed. `test:affected -- --base HEAD` passed with four tests and zero failures using the worktree-local reuse ledger; two attempts using the shared ledger timed out on lock contention. Fixture source hashes and sizes also checked clean.
+
+Changed files: [test_w358_p00_p03_real.mjs](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W612/build/tools/test_w358_p00_p03_real.mjs), [affected_tests.json](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W612/build/config/affected_tests.json), [gate_file_tiers.mjs](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W612/build/tools/lib/gate_file_tiers.mjs), and [the W358 fixture](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W612/build/tools/fixtures/w358_real/SOURCE.json). No commit made.

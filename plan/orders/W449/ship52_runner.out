@@ -1,0 +1,6 @@
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:227:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0
+[ship 12:40:28] preship FAILED (release not started)
+SHIP_EXIT=7

@@ -1,0 +1,36 @@
+dpla	plan.literal	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.literal+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.location	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.location+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.era	hit 0/11	usable 0	onSubject 0	errors 11
+dpla	plan.era+date	hit 0/11	usable 0	onSubject 0	errors 11
+dpla	plan.generic	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.generic+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+place	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+place+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	place	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	place+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+year	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+year+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	literal.2words	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	literal.2words+date	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	plan.literal	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	plan.location	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	plan.era	hit 0/11	usable 0	onSubject 0	errors 11
+pexels	plan.generic	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	entity	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	entity+place	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	place	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	entity+year	hit 0/12	usable 0	onSubject 0	errors 12
+pexels	literal.2words	hit 0/12	usable 0	onSubject 0	errors 12
+pixabay	place	hit 12/12	usable 96	onSubject 91	
+pixabay	entity+place	hit 12/12	usable 96	onSubject 70	
+pixabay	plan.literal	hit 12/12	usable 96	onSubject 67	
+pixabay	literal.2words	hit 11/12	usable 96	onSubject 65	
+pixabay	entity	hit 11/12	usable 96	onSubject 54	
+pixabay	entity+year	hit 11/12	usable 96	onSubject 52	
+pixabay	plan.era	hit 11/11	usable 88	onSubject 47	
+pixabay	plan.generic	hit 9/12	usable 96	onSubject 37	
+pixabay	plan.location	hit 8/12	usable 96	onSubject 40	

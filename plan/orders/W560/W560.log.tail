@@ -1,0 +1,200 @@
+     deferred:demand.deferred.map(row=>({requirementId:row.requirementId,providerId:row.providerId,queryVariantId:row.queryVariantId,pageKey:row.pageKey,status:row.status,reason:"deferred-at-handoff"})),
+   };
+diff --git a/build/tools/p04_discovery.mjs b/build/tools/p04_discovery.mjs
+index d68a5a6108024d0e0aeaf9d59d4b43bad8580769..9a339188b41859296c0e2bfa2a39ad065fea6114
+--- a/build/tools/p04_discovery.mjs
++++ b/build/tools/p04_discovery.mjs
+@@ -15,6 +15,8 @@
+ import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
+ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+ import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
++import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
++import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+ 
+ const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
+ const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
+@@ -55,10 +57,29 @@
+   // A production channel must name itself: an anonymous profile would silently resolve default targets (W541).
+   if(fs.existsSync(path.join(root,"build/channel_project.json"))&&!String(channelProfile?.channelId||channelProfile?.channel_id||"").trim())
+     throw Object.assign(new TypeError("P04 channel profile has no channel identity; locked visual targets cannot be resolved"),{code:"MISSING_FIELD"});
+-  const mixTargets=loadChannelTargetLock({root,profile:channelProfile}).targets;
+-  const wall=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04?.budgetMs;
++  const targetLock=loadChannelTargetLock({root,profile:channelProfile}),mixTargets=targetLock.targets;
++  const duration=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04;
++  const wall=duration?.budgetMs;
+   if (!Number.isSafeInteger(wall)||wall<1) throw new TypeError("P04 wall budget is missing");
++  const inputHashes={requirements:`sha256:${digest(requirements)}`,demandConfig:`sha256:${digest(config)}`,targetLock:targetLock.targetHash,durationBudget:`sha256:${digest(duration)}`};
++  const budgetIdentity=`sha256:${digest({runId,inputHashes})}`;
++  const budgetStore=openCheckpointStore({root,runId,stageId:"P04"});
++  const budgetUnit=computeWorkUnitKey({runId,stageId:"P04",unitType:"demand-wall-budget",unitId:"search",producerVersion:"1",inputHashes});
++  const prior=budgetStore.readCheckpoint(budgetUnit);
++  if(prior&&(!Number.isFinite(prior.budgetSpentMs)||prior.budgetSpentMs<0||prior.budgetIdentity!==budgetIdentity))throw fail("STALE_CHECKPOINT","P04 demand budget checkpoint is malformed or mismatched");
++  const priorSpentMs=prior?.budgetSpentMs||0;
++  const alreadyExhausted=priorSpentMs>=wall;
+   const started=wallClock(), base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true};
++  const elapsed=()=>Math.max(0,wallClock()-started);
++  let budgetSpentMs=priorSpentMs;
++  const saveBudget=()=>{
++    if(!alreadyExhausted)budgetSpentMs=Math.max(budgetSpentMs,priorSpentMs+elapsed());
++    budgetStore.writeCheckpoint(budgetUnit,{runId,workUnitId:budgetUnit,inputHashes,status:"pending",attempt:1,retryClass:"none",budgetIdentity,budgetSpentMs});
++  };
++  saveBudget();
++  const heartbeat=setInterval(saveBudget,5000);heartbeat.unref();
++  let completed=false;
++  try {
+   // The first pass projects every completed/deferred checkpoint without asking a provider for anything.
+   const initial=await runFrontier({...base,pagesPerQuery:config.maxPagesPerQuery,allowQuery:()=>false});
+   const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map();
+@@ -74,7 +95,7 @@
+   const stages=orderDemandQueries(requirements,queries,capabilities,config);
+   const pending=[...stages],reqById=new Map(requirements.map(row=>[row.opportunityId||row.requirementId||row.id,row]));
+   while(pending.length){
+-    if((snapshot.every(row=>row.met)&&mix.met)||wallClock()-started>=wall)break;
++    if((snapshot.every(row=>row.met)&&mix.met)||priorSpentMs+elapsed()>=wall)break;
+     const stage=orderMixDrivenStages(pending,requirements,snapshot,mix)[0];
+     pending.splice(pending.indexOf(stage),1);
+     const active=new Set(snapshot.filter(row=>!row.met||mixPriority(reqById.get(row.requirementId),row,mix)>0).map(row=>row.requirementId));
+@@ -82,12 +103,14 @@
+     if(!batch.length)continue;
+     const before=new Set([...queryMap.values()].filter(row=>row.dispatchedAt).map(row=>`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
+     const result=await runFrontier({...base,queries:batch,pagesPerQuery:stage.page,allowQuery:query=>active.has(query.requirementId)});
++    saveBudget();
+     merge(result);
+     requests += [...queryMap.values()].filter(row=>row.dispatchedAt&&!before.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)).length;
+     snapshot=demandSnapshot(requirements,current(),memory,config);
+     mix=projectP04VisualMix(requirements,current(),mixTargets);
+   }
+-  const reason=wallClock()-started>=wall?"wall-budget": "search-frontier-exhausted";
++  saveBudget();
++  const reason=budgetSpentMs>=wall?"wall-budget": "search-frontier-exhausted";
+   const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason,mix});
+   const ledger=current();
+   // Deferred and running evidence is retained in the demand handoff; P04's source ledger contains
+@@ -98,8 +121,11 @@
+   const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
+   ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
+   assertDemandHandoffEdges({requirements,snapshot,frontier:ledger,memory,config});
+-  console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests}`);
+-  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs:wallClock()-started},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs:wallClock()-started}};
++  const elapsedMs=elapsed(),budgetRemainingMs=Math.max(0,wall-budgetSpentMs);
++  console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests} budgetSpentMs=${budgetSpentMs} budgetRemainingMs=${budgetRemainingMs}`);
++  completed=true;
++  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs,budgetSpentMs,priorSpentMs,budgetRemainingMs,budgetIdentity},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs}};
++  } finally { clearInterval(heartbeat); if(!completed)saveBudget(); }
+ }
+ 
+ export function mergeOwnedCandidates(frontier,requirements,owned){
+diff --git a/build/tools/test_p04_budget_carry.mjs b/build/tools/test_p04_budget_carry.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a4a9941ba26876124c05f7e8d02a637e4063a42
+--- /dev/null
++++ b/build/tools/test_p04_budget_carry.mjs
+@@ -0,0 +1,64 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {performance} from "node:perf_hooks";
++import {runDiscoveryFrontier} from "./p04_discovery.mjs";
++import {p04DemandArtifact} from "./lib/p04_demand.mjs";
++import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
++
++const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++
++test("P04 carries wall budget across attempts and resets only for changed demand inputs",async()=>{
++  const temporary=fs.mkdtempSync(path.join(root,"build",".tmp-p04-budget-carry-"));
++  try {
++    fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
++    for(const name of ["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"])
++      fs.copyFileSync(path.join(root,"build/config",name),path.join(temporary,"build/config",name));
++    const duration=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/duration_budgets.json"),"utf8"));
++    duration.stages.P04.budgetMs=5;
++    fs.writeFileSync(path.join(temporary,"build/config/duration_budgets.json"),JSON.stringify(duration));
++    const demand={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1};
++    const demandPath=path.join(temporary,"build/config/p04_demand.json");
++    fs.writeFileSync(demandPath,JSON.stringify(demand));
++    const contract=loadProviderContract(root,"fixture-local");
++    const queries=["first","second"].map(query=>buildQueryVariant({contract,query,requirementId:"one"}));
++    let tick=0,calls=0;
++    const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>{
++      calls++;tick+=5;
++      return {rawResponseHash:hash(`response-${calls}`),page:{cursor:null,nextCursor:null,rawResponseHash:hash(`response-${calls}`)},candidates:[]};
++    }};
++    const options={root:temporary,runId:`run-v1-${hash("budget-carry-run")}`,reuseIdentity:hash("budget-carry-reuse"),requirements:[{opportunityId:"one",mediaType:"image",contentClass:"modern-generic"}],queries,providers:{"fixture-local":provider},wallClock:()=>tick};
++    const first=await runDiscoveryFrontier(options);
++    assert.equal(calls,1);
++    assert.equal(first.demand.gaps[0].reason,"wall-budget");
++    assert.equal(first.demand.budgetSpentMs,5);
++    assert.equal(first.demand.priorSpentMs,0);
++    const began=performance.now();
++    const second=await runDiscoveryFrontier(options);
++    assert(performance.now()-began<5000,"a budget-exhausted replay finishes in under five seconds");
++    assert.equal(calls,1,"same identity dispatches zero new queries");
++    assert.equal(second.demand.requests,0);
++    assert.equal(second.demand.priorSpentMs,5);
++    assert.equal(second.demand.budgetSpentMs,5);
++    assert.equal(second.demand.budgetIdentity,first.demand.budgetIdentity);
++    assert.equal(second.demand.gaps[0].reason,"wall-budget");
++    const artifact=p04DemandArtifact({episodeId:"episode",runId:options.runId,demand:second.demand});
++    const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
++    assert.deepEqual(validateSchema(artifact,schema),[]);
++    assert.equal(artifact.summary.priorSpentMs,5);
++    assert.equal(artifact.summary.budgetIdentity,first.demand.budgetIdentity);
++    fs.writeFileSync(demandPath,JSON.stringify({...demand,spareCandidates:1}));
++    const changed=await runDiscoveryFrontier(options);
++    assert.notEqual(changed.demand.budgetIdentity,first.demand.budgetIdentity);
++    assert.equal(changed.demand.priorSpentMs,0);
++    assert.equal(calls,2,"changed demand config opens a fresh budget for the next query");
++  } finally {
++    if(path.dirname(temporary)!==path.join(root,"build"))throw new Error("P04 test temporary path escaped the worktree");
++    fs.rmSync(temporary,{recursive:true,force:true});
++  }
++});
+diff --git a/build/tools/test_p04_demand.mjs b/build/tools/test_p04_demand.mjs
+index c5e239e9164afd16fb50099b4ded319989706ec4..469396e91b4fe85e6e86b0a2aa91c4041ff307e5
+--- a/build/tools/test_p04_demand.mjs
++++ b/build/tools/test_p04_demand.mjs
+@@ -16,6 +16,7 @@
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+ const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
+ const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const budget={budgetIdentity:`sha256:${hash("p04-demand-fixture")}`,budgetSpentMs:1,priorSpentMs:0,budgetRemainingMs:1};
+ const requirement=id=>({opportunityId:id,mediaType:"image",contentClass:"modern-generic"});
+ const candidate=(id,contentHash=null)=>({providerId:"fixture-local",candidateId:id,providerItemId:id,mediaType:"image",directUrl:`https://example.test/${id}.jpg`,rights:{status:"KNOWN",license:"cc0",evidenceUri:`https://example.test/rights/${id}`},technical:{width:100,height:100},contentHash});
+ 
+@@ -65,7 +66,7 @@
+   assert.equal(orderMixDrivenStages(stages,rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"footage");
+   const handoff=demandHandoff({requirements:rows,snapshot:[state,{...state,requirementId:"two"}],frontier,queries:[],reason:"wall-budget",mix});
+   assert.deepEqual(handoff.gaps.filter(row=>row.code==="P04_MIX_GAP").map(row=>[row.target,row.shortfall]),[["minimumMovingFootageShare",1]]);
+-  const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1}});
++  const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1,...budget}});
+   const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
+   assert.deepEqual(validateSchema(artifact,schema),[]);
+   const missing=structuredClone(policy);delete missing.visualMixTargets.defaults.minimumMovingFootageShare;
+@@ -91,10 +92,11 @@
+ test("P04 demand artifact validates typed gaps and rejects a missing gap",()=>{
+   const snapshot=[{requirementId:"gap",contentClass:"visual",tierClass:"historical",slots:1,need:2,acceptRate:0.5,acceptRateSource:"declared-default",accepted:0,rejected:0,have:0,met:false}];
+   const handoff=demandHandoff({requirements:[requirement("gap")],snapshot,frontier:{queryLedger:[]},queries:[],reason:"wall-budget"});
+-  const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1}});
++  const payload=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot,requests:0,elapsedMs:1,...budget}});
+   const schema=JSON.parse(fs.readFileSync(path.join(root,"build/schemas/P04DemandSetV1.schema.json"),"utf8"));
+   assert.deepEqual(validateSchema(payload,schema),[]);
+-  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,gaps:[],snapshot,requests:0,elapsedMs:1}}),/incomplete/);
++  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,gaps:[],snapshot,requests:0,elapsedMs:1,...budget}}),/incomplete/);
++  assert.throws(()=>p04DemandArtifact({episodeId:"episode",runId:payload.runId,demand:{...handoff,snapshot,requests:0,elapsedMs:1}}),/incomplete/);
+ });
+ 
+ test("P04 demand config rebinds from P04 only",()=>{
+
+tokens used
+105,772
+Implemented P04 budget carryover in W560. P04 now saves time spent in a checkpoint keyed by the run, P03 requirements, demand config, target lock, and P04 duration budget. An exhausted retry replays saved pages without issuing new queries. The console line and demand artifact report spent time, prior time, remaining time, and the identity used.
+
+**Validation:** `node --check`, the new carryover test, `test_p04_demand`, `test_p04_handoff_edges`, `test_p04_p06_contract`, `test_architecture_regressions`, and `test_rule_registry` passed. `test_w358_p04_p06_real` failed when its fixture tried to spawn `git` (`EPERM`). `npm run test:affected -- --base HEAD` stopped on the same error, so it produced no summary line.
+
+Pre-change attempts have no budget checkpoint, so their elapsed time cannot be carried over by this change. The changes are uncommitted; no ship or live-channel write was run.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

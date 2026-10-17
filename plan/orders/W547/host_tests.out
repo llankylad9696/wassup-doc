@@ -1,0 +1,12 @@
+bash -n OK
+test_storage_preflight rc=0
+test_ship_preflight_reuse rc=0
+test_ship_preflight rc=0
+test_w474b_temp_containment rc=0
+test_preship_single_pool rc=0
+test_affected_tests_pool rc=0
+test_canonical_test_reuse rc=0
+test_ship_release MISSING
+test_rule_registry rc=0
+test_architecture_regressions rc=0
+DONE

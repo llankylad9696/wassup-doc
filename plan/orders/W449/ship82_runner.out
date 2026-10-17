@@ -1,0 +1,44 @@
+[ship 00:18:31] ship preflight
+ship preflight: READY (32650 channel JSON files checked)
+[ship 00:18:38] export W287 provider qualification snapshot
+[ship 00:18:51] preship check
+VALIDATION_RECORDED preship identity=526df55c251582baca1093fc6067315e895146fe2a3b9d3bb895543eeb0d12dd
+[ship 00:33:21] preship completed
+[ship 00:33:29] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 00:33:30] engine:release at 0cdf458
+[ship 00:35:05] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=404 cleaned=0 classes=active-job-lease:1,codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:18,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:291 report=build/runtime/ship_reports/2026-10-12T22-35-05-664Z-ship-before-autopilot-stop-14300-bec397b7-1222-4708-a5c7-65d6afefaf26.json
+{"status":"stopped","supervisorPid":13464,"requestId":"d62dabb7-aa2a-445e-bc9a-48aa04d50519","stageOwners":[],"descendantsStopped":false}
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=1 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=removed:1,report-only:81,retain:2 report=build/runtime/ship_reports/2026-10-12T22-35-21-450Z-ship-after-autopilot-stop-20744-7cb018dc-6303-4c40-ad8c-61f2b49aa24d.json
+[ship 00:35:23] sync titanic-works to engine-release-7bf0f1aa88208d0c3646e2a19914e78bed8e942b428590ff6c16547cd297b581-c5677784ace70a0c03b2ff2458f8b26bbb2c4c3040911de1bbada0a6c944d4e3
+synced-overlay: titanic-works ce6efd575bc286f4d6da1cd376561214757ea49c (engine 4b4fce3c010a028ad0a55a005aba0353109f6716) — engine release overlaid
+release 7bf0f1aa88208d0c3646e2a19914e78bed8e942b428590ff6c16547cd297b581 adopted; 1 protected file(s) re-pinned with active delegated attribution
+[ship 00:37:28] adopted 7bf0f1a in titanic-works
+[ship 00:37:28] release packet identity verified at 2f5e243
+[ship 00:37:29] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P02 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P03 FAILED_RETRYABLE class=- cause=- STOP command exited 1
+P04 FAILED_RETRYABLE class=- cause=- STOP recorded pid 20848 is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout
+P05 NOT_STARTED class=- cause=- STOP no valid producer completion
+P06 NOT_STARTED class=- cause=- STOP no valid producer completion
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 11
+[ship 00:37:30] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=26048
+stale-state phase=ship-after-autopilot-start inspected=403 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:18,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:290 report=build/runtime/ship_reports/2026-10-12T22-37-31-381Z-ship-after-autopilot-start-16080-50081d1a-733a-4a57-bca7-102e19f6fbe1.json
+SHIP_WALLCLOCK_REVIEW OK 1151s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=0

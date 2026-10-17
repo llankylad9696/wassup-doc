@@ -1,0 +1,200 @@
++const visualCandidates = [
++  {candidateId:"candidate-base",mediaType:"video",technical:{durationMs:4200},providerId:"archive-one"},
++  {candidateId:"candidate-signature",mediaType:"image",technical:{durationMs:null},providerId:"archive-two"},
++];
++const visualChecks = [{candidateId:"candidate-base",requirementId:"op-base",visualAssessment:{caption:"Workers assembling concrete spillway forms",score:91,verdict:"MATCH",shotScale:"wide"}}];
++let visualRequest;
++await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,checks:visualChecks,
++  opusClient:clientFor(decision(choices),request=>{visualRequest=request;}),opusBudget:budget});
++const visualPayload=JSON.parse(visualRequest.userText);
++assert.deepEqual(visualPayload.options[0].options[0].candidateSummary,
++  {caption:"Workers assembling concrete spillway forms",visualScore:91,visualVerdict:"MATCH",shotScale:"wide",mediaType:"video",durationMs:4200,providerId:"archive-one"});
++assert.deepEqual(visualPayload.options[1].options[0].candidateSummary,
++  {caption:null,visualScore:null,visualVerdict:null,shotScale:null,mediaType:"image",durationMs:null,providerId:"archive-two"});
++assert.equal(visualPayload.opportunities[0].visualRole,"process");
++assert.equal(visualPayload.opportunities[0].idealShot,"Workers assembling a dam spillway");
++assert.equal(visualPayload.opportunities[1].visualRole,null);
++assert.equal(visualPayload.opportunities[1].idealShot,null);
++assert.match(visualRequest.systemText,/caption best shows the shot's idealShot/);
++let changedCaptionRequest;
++await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,
++  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}],
++  opusClient:clientFor(decision(choices),request=>{changedCaptionRequest=request;}),opusBudget:budget});
++assert.notEqual(changedCaptionRequest.requestId,visualRequest.requestId,"caption changes must invalidate allocation request identity");
++const projectedVisual=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
++const projectedChanged=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
++  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}]});
++assert.deepEqual(projectedVisual.candidates.map(row=>row.candidateId),["candidate-base"]);
++assert.deepEqual(projectedVisual.checks.map(row=>row.requirementId),["op-base"]);
++assert.notEqual(projectedVisual.inventory.candidateHash,projectedChanged.inventory.candidateHash,"caption changes must invalidate the chapter checkpoint input");
+ 
+ const editorialText=JSON.stringify(decision(choices)),editorialHash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:canonicalizeForHash(value)).digest("hex")}`,editorialPolicy={policyHash:`sha256:${"b".repeat(64)}`,group:{models:["gpt-6-astra"]}};
+ const editorialRouteEvidence={schemaVersion:"PEditorialRouteEvidenceV1",taskName:"p07-base-allocation",stageId:"P07",runId:`run-v1-${"a".repeat(64)}`,policyHash:editorialPolicy.policyHash,logicalUnitId:editorialHash("unit"),executionHash:"",configuredModels:["gpt-6-astra"],selectedModel:"gpt-6-astra",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",reasoningEffort:"high",returnedModel:"gpt-6-astra",modelEvidence:"provider-response",identitySource:"provider",sessionId:"codex-session",requestId:"codex-request",responseId:"codex-response",providerRequestId:null,providerResponseId:null,budgetReservationId:"codex-budget",promptHash:editorialHash("prompt"),responseHash:editorialHash(editorialText),usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),attempts:[{attemptId:"attempt-codex",provider:"codex-subscription",transport:"codex-exec",model:"gpt-6-astra",accountId:"codex-a",status:"completed",code:null,nextEligibleAt:null,requestId:"codex-request",responseId:"codex-response",usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString()}]};
+
+codex
+The commit is blocked by the workspace sandbox: Git’s index for this worktree is under the parent `.git/worktrees/W498`, outside the writable root, and `git add` could not create `index.lock`. The edits remain in W498 and pass the requested checks. I’m stopping before any out-of-scope file change or commit workaround.
+codex
+W498 is **partially implemented, not committed**. The allocator now adds candidate summaries, visual roles, and ideal shots to its payload. A changed caption changes the request ID and projected chapter input hash.
+
+Changed files: [p07_base_allocation.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W498/build/tools/p07_base_allocation.mjs) and [test_p07_base_allocation.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W498/build/tools/test_p07_base_allocation.mjs).
+
+**Acceptance results:** `node --check` passed for both changed files. `test_p07_base_allocation.mjs`, `test_p07_p10_contract.mjs`, `test_w494_field_contracts.mjs`, and `test_architecture_regressions.mjs` all passed.
+
+Two blockers remain:
+
+- Real P07 calls still cannot supply P06 candidates and checks to the allocator. That wiring is in `p07_allocate.mjs`, outside the order’s allowed file list. The requested file-scope decision is pending; until it is resolved, real allocations receive null captions.
+- `git add` and `git commit` failed because the sandbox denied creation of `.git/worktrees/W498/index.lock` outside the writable worktree. The two edits remain uncommitted.
+diff --git a/build/tools/p07_base_allocation.mjs b/build/tools/p07_base_allocation.mjs
+index ad191c110334b9563fb7f943ebb5fcc32cc0474b..d9d96552fa479be5024873357063d3569044d779
+--- a/build/tools/p07_base_allocation.mjs
++++ b/build/tools/p07_base_allocation.mjs
+@@ -7,16 +7,19 @@
+ import {opportunityUnitKey} from "./lib/shot_units.mjs";
+ import {reuseValueHash} from "./lib/reuse_identity.mjs";
+ 
+-export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null}) {
++export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[]}) {
+   const ids=new Set(opportunities.map(row=>row.opportunityId));
+   const wordIds=new Set(opportunities.flatMap(row=>row.sourceSpan?.wordIds||row.wordIds||[]));
+   const words=wordAlignment.words.filter(row=>wordIds.has(row.wordId));
+   const usable=inventory.usable.filter(row=>ids.has(row.opportunityId));
+-  const projectedInventory={episodeId:inventory.episodeId,usable,candidateHash:reuseValueHash(usable),capabilitySnapshot:inventory.capabilitySnapshot,capabilitySnapshotHash:inventory.capabilitySnapshotHash,terminalGap:inventory.terminalGap||[],qualifiedTreatmentCoverage:{opportunities:(inventory.qualifiedTreatmentCoverage?.opportunities||[]).filter(row=>ids.has(row.opportunityId))}};
++  const candidateIds=new Set(usable.map(row=>row.candidateId));
++  const projectedCandidates=candidates.filter(row=>candidateIds.has(row.candidateId));
++  const projectedChecks=checks.filter(row=>ids.has(row.requirementId)&&candidateIds.has(row.candidateId));
++  const projectedInventory={episodeId:inventory.episodeId,usable,candidateHash:reuseValueHash({usable,candidates:projectedCandidates,checks:projectedChecks}),capabilitySnapshot:inventory.capabilitySnapshot,capabilitySnapshotHash:inventory.capabilitySnapshotHash,terminalGap:inventory.terminalGap||[],qualifiedTreatmentCoverage:{opportunities:(inventory.qualifiedTreatmentCoverage?.opportunities||[]).filter(row=>ids.has(row.opportunityId))}};
+   const chapters=(wordAlignment.chapters||[]).filter(ch=>words.some(word=>word.startMs<ch.endMs&&word.endMs>ch.startMs));
+   const alignment={episodeId:wordAlignment.episodeId,words,chapters};
+   const ranking=treatmentRanking?{rows:treatmentRanking.rows.filter(row=>ids.has(row.opportunityId)),shortlistSize:treatmentRanking.shortlistSize,fallbackDepth:treatmentRanking.fallbackDepth,policyHash:treatmentRanking.policyHash,profileHash:treatmentRanking.profileHash,catalogHash:treatmentRanking.catalogHash}:null;
+-  return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking};
++  return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
+ }
+ import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
+ 
+@@ -157,11 +160,22 @@
+   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
+ }
+ 
+-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
++export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
+   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
+   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
+   const ops = opportunityRows(opportunities);
+   if (ops.some(op => !isObject(op) || !text(op.opportunityId) || !text(op.beatId))) throw new TypeError("opportunities contain missing or malformed IDs");
++  const candidatesById = new Map(candidates.map(row => [row.candidateId, row]));
++  const checksByPair = new Map(checks.map(row => [`${row.requirementId}\0${row.candidateId}`, row]));
++  const candidateSummaryFor = (row, op) => {
++    const candidate = candidatesById.get(row.candidateId);
++    const visual = checksByPair.get(`${op.opportunityId}\0${row.candidateId}`)?.visualAssessment;
++    return {caption: visual?.caption ?? null, visualScore: visual?.score ?? null,
++      visualVerdict: visual?.verdict ?? null, shotScale: visual?.shotScale ?? null,
++      mediaType: candidate?.mediaType ?? row.kind ?? null,
++      durationMs: candidate?.technical?.durationMs ?? row.durationMs ?? null,
++      providerId: candidate?.providerId ?? null};
++  };
+   const words = alignmentMap(wordAlignment);
+   const groups = new Map();
+   for (const op of ops) {
+@@ -177,7 +191,7 @@
+         const qualified = treatment?.status === "qualified" || op.qualifiedTreatmentIds?.includes(treatmentId) || (coverage && op.candidateTreatmentIds?.includes(treatmentId));
+         if (qualified) {
+           const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...op, ...row }) : null;
+-          if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, ...(subjectBbox ? {subjectBbox} : {})});
++          if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, candidateSummary: candidateSummaryFor(row, op), ...(subjectBbox ? {subjectBbox} : {})});
+         }
+       }
+     }
+@@ -201,18 +215,20 @@
+   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
+   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
+-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
+   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
++  const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
++  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
+   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
+   const systemText = [
+     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
+     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
+     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
++    "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; never choose a candidate whose caption contradicts the narration.",
+     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
+     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
+     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
+   ].join("\n");
+-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
++  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
+   const decide=async({attempt=0,repair=null}={})=>{
+   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
+   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);
+diff --git a/build/tools/test_p07_base_allocation.mjs b/build/tools/test_p07_base_allocation.mjs
+index 4dcdb162daf4d1cd31f2110c46de9d5f21c53191..2388bfc540ed517b673789bfd62d534b083be31b
+--- a/build/tools/test_p07_base_allocation.mjs
++++ b/build/tools/test_p07_base_allocation.mjs
+@@ -5,7 +5,7 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+-import {allocateBaseAndSignature, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
++import {allocateBaseAndSignature, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
+ import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
+ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+ import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
+@@ -52,6 +52,43 @@
+ assert.equal(validateStoryboardAllocation(valid, context).ok, true);
+ assert.deepEqual(valid.beats.map(row => [row.wordStartMs, row.wordEndMs]), [[0, 500], [500, 1000]], "timing comes from word alignment");
+ assert.equal(valid.beats[1].opusDecisionReceipt.model, "claude-opus-5-5");
++const barePayload = JSON.parse(allocationRoute.userText);
++assert.deepEqual(barePayload.options[0].options[0].candidateSummary,
++  {caption:null,visualScore:null,visualVerdict:null,shotScale:null,mediaType:null,durationMs:null,providerId:null});
++assert.equal(barePayload.opportunities[0].visualRole,null);
++assert.equal(barePayload.opportunities[0].idealShot,null);
++
++const visualOpportunities = structuredClone(opportunities);
++visualOpportunities.requirements[0].visualPlan = {visualRole:"process",idealShot:"Workers assembling a dam spillway"};
++const visualCandidates = [
++  {candidateId:"candidate-base",mediaType:"video",technical:{durationMs:4200},providerId:"archive-one"},
++  {candidateId:"candidate-signature",mediaType:"image",technical:{durationMs:null},providerId:"archive-two"},
++];
++const visualChecks = [{candidateId:"candidate-base",requirementId:"op-base",visualAssessment:{caption:"Workers assembling concrete spillway forms",score:91,verdict:"MATCH",shotScale:"wide"}}];
++let visualRequest;
++await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,checks:visualChecks,
++  opusClient:clientFor(decision(choices),request=>{visualRequest=request;}),opusBudget:budget});
++const visualPayload=JSON.parse(visualRequest.userText);
++assert.deepEqual(visualPayload.options[0].options[0].candidateSummary,
++  {caption:"Workers assembling concrete spillway forms",visualScore:91,visualVerdict:"MATCH",shotScale:"wide",mediaType:"video",durationMs:4200,providerId:"archive-one"});
++assert.deepEqual(visualPayload.options[1].options[0].candidateSummary,
++  {caption:null,visualScore:null,visualVerdict:null,shotScale:null,mediaType:"image",durationMs:null,providerId:"archive-two"});
++assert.equal(visualPayload.opportunities[0].visualRole,"process");
++assert.equal(visualPayload.opportunities[0].idealShot,"Workers assembling a dam spillway");
++assert.equal(visualPayload.opportunities[1].visualRole,null);
++assert.equal(visualPayload.opportunities[1].idealShot,null);
++assert.match(visualRequest.systemText,/caption best shows the shot's idealShot/);
++let changedCaptionRequest;
++await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,
++  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}],
++  opusClient:clientFor(decision(choices),request=>{changedCaptionRequest=request;}),opusBudget:budget});
++assert.notEqual(changedCaptionRequest.requestId,visualRequest.requestId,"caption changes must invalidate allocation request identity");
++const projectedVisual=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
++const projectedChanged=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
++  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}]});
++assert.deepEqual(projectedVisual.candidates.map(row=>row.candidateId),["candidate-base"]);
++assert.deepEqual(projectedVisual.checks.map(row=>row.requirementId),["op-base"]);
++assert.notEqual(projectedVisual.inventory.candidateHash,projectedChanged.inventory.candidateHash,"caption changes must invalidate the chapter checkpoint input");
+ 
+ const editorialText=JSON.stringify(decision(choices)),editorialHash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:canonicalizeForHash(value)).digest("hex")}`,editorialPolicy={policyHash:`sha256:${"b".repeat(64)}`,group:{models:["gpt-6-astra"]}};
+ const editorialRouteEvidence={schemaVersion:"PEditorialRouteEvidenceV1",taskName:"p07-base-allocation",stageId:"P07",runId:`run-v1-${"a".repeat(64)}`,policyHash:editorialPolicy.policyHash,logicalUnitId:editorialHash("unit"),executionHash:"",configuredModels:["gpt-6-astra"],selectedModel:"gpt-6-astra",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",reasoningEffort:"high",returnedModel:"gpt-6-astra",modelEvidence:"provider-response",identitySource:"provider",sessionId:"codex-session",requestId:"codex-request",responseId:"codex-response",providerRequestId:null,providerResponseId:null,budgetReservationId:"codex-budget",promptHash:editorialHash("prompt"),responseHash:editorialHash(editorialText),usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),attempts:[{attemptId:"attempt-codex",provider:"codex-subscription",transport:"codex-exec",model:"gpt-6-astra",accountId:"codex-a",status:"completed",code:null,nextEligibleAt:null,requestId:"codex-request",responseId:"codex-response",usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString()}]};
+
+tokens used
+109,496
+W498 is **partially implemented, not committed**. The allocator now adds candidate summaries, visual roles, and ideal shots to its payload. A changed caption changes the request ID and projected chapter input hash.
+
+Changed files: [p07_base_allocation.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W498/build/tools/p07_base_allocation.mjs) and [test_p07_base_allocation.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W498/build/tools/test_p07_base_allocation.mjs).
+
+**Acceptance results:** `node --check` passed for both changed files. `test_p07_base_allocation.mjs`, `test_p07_p10_contract.mjs`, `test_w494_field_contracts.mjs`, and `test_architecture_regressions.mjs` all passed.
+
+Two blockers remain:
+
+- Real P07 calls still cannot supply P06 candidates and checks to the allocator. That wiring is in `p07_allocate.mjs`, outside the order’s allowed file list. The requested file-scope decision is pending; until it is resolved, real allocations receive null captions.
+- `git add` and `git commit` failed because the sandbox denied creation of `.git/worktrees/W498/index.lock` outside the writable worktree. The two edits remain uncommitted.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

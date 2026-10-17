@@ -1,0 +1,14 @@
+[ship 06:57:56] ship preflight
+ship preflight: READY (124138 channel JSON files checked)
+[ship 06:58:12] export W287 provider qualification snapshot
+[ship 06:58:27] preship check
+preship: no visible untracked engine files; declared runtime paths are gitignored
+install identity unchanged
+preship: npm ci reused (install identity unchanged)
+preship: HyperFrames 0.8.67; engine sources resolved under C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel
+preship: engine changes require a test file in the commit range; add a regression test or put [no-test: reason] in a commit message for a pure refactor/docs change
+preship: changed engine paths: build/tools/production_mode.mjs
+PRESHIP_PHASE bootstrap seconds=1 status=failed
+[ship 06:58:39] preship FAILED (release not started)
+SHIP_WALLCLOCK_REVIEW OK 50s preship none
+SHIP_EXIT=7

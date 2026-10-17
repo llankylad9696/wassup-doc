@@ -1,0 +1,200 @@
+| `test_p_stage_reuse_ledger.mjs` | Pass |
+| `test_p_early_cutoff_reuse.mjs` | Pass |
+| `test_p_supervisor.mjs` | Pass |
+| `test_w358_p00_p03_real.mjs` | Blocked: Node’s `spawnSync('git', ...)` returns `EPERM` in this sandbox |
+| `test_architecture_regressions.mjs` | Pass |
+
+The W505 commit attempt was blocked because Git could not create `.git/worktrees/W505/index.lock` (`Permission denied`). The diff remains in [p_stage_runtime.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/lib/p_stage_runtime.mjs>), [gate_integrity.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/lib/gate_integrity.mjs>), and the new [test_w505_stage_short_circuit.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/test_w505_stage_short_circuit.mjs>).
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index e67b294efd3566c2a7e408035beddfaa3fbf31eb..ca59102d794a4ef5780f433549f9ea5c14946b00
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -62,6 +62,7 @@
+   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
+   "build/tools/lib/p_stage_gates.mjs",
+   "build/tools/lib/p_stage_runtime.mjs",
++  "build/tools/test_w505_stage_short_circuit.mjs",
+   "build/tools/lib/p_readiness.mjs",
+   "build/tools/test_p_readiness_ahead_gaps.mjs",
+   "build/tools/test_p_early_cutoff.mjs",
+diff --git a/build/tools/lib/p_stage_runtime.mjs b/build/tools/lib/p_stage_runtime.mjs
+index 40e784fb8e414548faa46a1bd493a192810ba9fe..88dca6dbbf5f9d193c89589d28ad55c56fae88a2
+--- a/build/tools/lib/p_stage_runtime.mjs
++++ b/build/tools/lib/p_stage_runtime.mjs
+@@ -173,10 +173,13 @@
+     context=await resolvePStageContext({root,stageId,argv,env,services});
+     const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
+     if(typeof produce!=="function") throw new Error("stage producer is required");
+-    const result=await produce(context); const receipt=await commitPStage({context,...result});
++    const {receipt}=await completePStage({context,produce});
+     const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
+     const receiptHash=hashFile(contained(root,receiptPath));
+-    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:context.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
++    // Supervisor completion binds the result to the receipt's producer attempt.
++    // A reused receipt therefore retains its original stageRunId even though this
++    // invocation writes a fresh result under the current attempt directory.
++    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:receipt.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
+     const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
+     atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
+   } catch(error) {
+@@ -214,6 +217,9 @@
+ 
+ const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/tools/p01_script_evidence.mjs"],P02:["build/tools/p02_narration_alignment.mjs"],P03:["build/tools/p03_requirements.mjs"],P04:["build/tools/p04_discovery.mjs"],P05:["build/tools/p05_checks.mjs"],P06:["build/tools/p06_inventory_gate.mjs"],P07:["build/tools/p07_allocate.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_overlay_resolution.mjs"],P08:["build/tools/p08_gap_resolution.mjs"],P09:["build/tools/p09_audio_plan.mjs"],P10:["build/tools/p10_lock_compile.mjs"],P11:["build/tools/p11_render_chapters.mjs"],P12:["build/tools/p12_delivery.mjs"],P13:["build/tools/p13_finalize.mjs"]};
+ const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");
++// P04's provider preflight and frontier eligibility are live checks. P13 owns the
++// purge/close side effect and must inspect the current transient-media census.
++const P_NON_REUSABLE_STAGES=new Set(["P04","P13"]);
+ function pReuseCodeDigests(root,stageId) {
+   const entries={};
+   for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs",`build/tools/lib/p_stage_gates/${stageId}.mjs`,"build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
+@@ -268,6 +274,61 @@
+   return [...rows].reverse().find(row=>row.step==="p-stage-receipt"&&row.unitId===stageId)||null;
+ }
+ 
++function recordPStageShortCircuit(context,identity,outcome,reason=null) {
++  const ledgerPath=pReuseLedgerPath(context.root,context.episode);
++  appendReuseLedgerRow({ledgerPath,row:{step:"p-stage-short-circuit",unitId:context.stageId,identitySha256:identity?.identitySha256||reuseIdentitySha256({stageId:context.stageId,incomplete:true}),outcome,missReason:outcome==="miss"?reason:null,componentDigests:identity?.componentDigests||{}}});
++}
++
++export async function tryReusePStageReceipt({context,validateReceipt=validatePStageReceipt}={}) {
++  const stageId=context.stageId,receiptFile=path.join(context.paths.receipts,`${stageId}.json`);
++  const reject=(reason,identity=null)=>{recordPStageShortCircuit(context,identity,"miss",reason);return {receipt:null,reason};};
++  if(P_NON_REUSABLE_STAGES.has(stageId))return reject("non-reusable-stage");
++  if(!fs.existsSync(receiptFile))return reject("receipt-missing");
++  let receipt;
++  try{receipt=json(receiptFile);}catch{return reject("receipt-malformed");}
++  if(receipt?.episodeId!==context.episode||receipt?.jobId!==context.jobId||receipt?.runId!==context.runId||receipt?.stageId!==stageId)return reject("receipt-owner-changed");
++  const lastFailure=context.retryStore?.readStageAttempt?.({episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash});
++  if(lastFailure&&!(Date.parse(receipt.completedAt||"")>Date.parse(lastFailure.lastAttemptAt||"")))return reject("retry-after-failure");
++  for(const row of receipt.outputs||[]){
++    try{if(hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash)return reject("artifact-hash-changed");}
++    catch{return reject("artifact-missing");}
++  }
++  const prior=readPStageReuseBoundary({root:context.root,episode:context.episode,stageId});
++  if(!prior||!(["ran","hit","miss"].includes(prior.outcome)))return reject("reuse-identity-missing");
++  let previousReceipt=null;
++  if(stageId!=="P00"){
++    const previousId=`P${String(Number(stageId.slice(1))-1).padStart(2,"0")}`;
++    try{previousReceipt=json(path.join(context.paths.receipts,`${previousId}.json`));}
++    catch{return reject("predecessor-missing");}
++    try{const previousCheck=await validateReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:previousId,receipt:previousReceipt,phase:"resume"});if(!previousCheck?.ok)return reject("predecessor-gate-failed");}
++    catch{return reject("predecessor-gate-error");}
++  }
++  // The existing ledger identity binds the output content, upstream content,
++  // implementation/read-set code, frozen inputs, config, and policy. Substitute
++  // the current frozen input set so a stale receipt cannot supply its own truth.
++  const currentReceipt={...receipt,inputHashes:context.runConfig.inputHashes};
++  const identity=pStageReuseIdentity({root:context.root,receipt:currentReceipt,previousReceipt});
++  if(!identity.complete)return reject("identity-incomplete",identity);
++  if(identity.identitySha256!==prior.identitySha256){
++    const changed=compareReuseComponents(prior.componentDigests,identity.componentDigests);
++    return reject(changed[0]||"identity-changed",identity);
++  }
++  let check;
++  try{check=await validateReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId,receipt,phase:"resume"});}
++  catch{return reject("receipt-gate-error",identity);}
++  if(!check?.ok)return reject("receipt-gate-failed",identity);
++  recordPStageShortCircuit(context,identity,"hit");
++  return {receipt,reason:"hit"};
++}
++
++export async function completePStage({context,produce,commit=commitPStage,validateReceipt=validatePStageReceipt}={}) {
++  const reused=await tryReusePStageReceipt({context,validateReceipt});
++  if(reused.receipt)return {...reused,reused:true};
++  const produced=await produce(context);
++  const receipt=await commit({context,...produced});
++  return {receipt,reason:reused.reason,reused:false};
++}
++
+ // Caller independently validates receipt bytes, outputs, owner and gates.
+ export function pStageDependencyErrors({receipt, previousReceipt, previousReceiptHash,
+   requireReceiptHash = false} = {}) {
+diff --git a/build/tools/test_w505_stage_short_circuit.mjs b/build/tools/test_w505_stage_short_circuit.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0fca7e32fde95a1e9e7bc0808bcb4a925f743914
+--- /dev/null
++++ b/build/tools/test_w505_stage_short_circuit.mjs
+@@ -0,0 +1,66 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import test from "node:test";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {completePStage,readPStageReuseBoundary,recordPStageReuseBoundary} from "./lib/p_stage_runtime.mjs";
++import {readReuseLedger} from "./lib/reuse_ledger.mjs";
++
++const episode="EP998",sha=bytes=>`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
++function fixture(){
++  const root=makeTestTempDir("w505-short-circuit-");
++  const put=(relative,bytes)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return file;};
++  const output=(stageId,role,payload)=>{const relative=`build/runtime/pipeline/${episode}/runs/run-fixture/${stageId}-${role}.json`,bytes=`${JSON.stringify(payload)}\n`;put(relative,bytes);put(`${relative}.manifest.json`,"manifest");return {role,path:relative,sha256:sha(bytes),payloadSchema:"FixtureV1",manifestPath:`${relative}.manifest.json`,manifestHash:sha("manifest")};};
++  // The code-read-set fixture is explicit so changing implementation bytes is observable.
++  const code="build/tools/p01_script_evidence.mjs";put(code,"implementation-one\n");
++  const previous={episodeId:episode,jobId:"fixture-job",runId:"run-fixture",stageId:"P00",outputs:[output("P00","run-config",{value:"upstream"})]};
++  const inputHashes={"build/config/provider_registry.json":sha("policy-one")};
++  const receipt={episodeId:episode,jobId:"fixture-job",runId:"run-fixture",stageId:"P01",stageRunId:"stage-run-one",completedAt:"2026-10-01T00:00:00.000Z",inputHashes,dependencies:[{contentIdentity:sha("dependency")}],outputs:[output("P01","script-package",{value:"retained"})]};
++  const receiptPath=`build/runtime/pipeline/${episode}/receipts/P01.json`;
++  put(`build/runtime/pipeline/${episode}/receipts/P00.json`,`${JSON.stringify(previous)}\n`);
++  put(receiptPath,`${JSON.stringify(receipt)}\n`);
++  recordPStageReuseBoundary({root,receipt,previousReceipt:previous});
++  const context={root,episode,jobId:"fixture-job",runId:"run-fixture",stageId:"P01",runConfig:{inputHashes},paths:{receipts:path.join(root,`build/runtime/pipeline/${episode}/receipts`)}};
++  return {root,context,receipt,put,code};
++}
++
++for(const scenario of ["unchanged","changed-input","missing-output","changed-output-hash","changed-code","gate-failed","retry-after-failure"]){
++  test(`P01 ${scenario}: producer decision uses receipt identity and verified bytes`,async()=>{
++    const f=fixture();
++    try{
++      if(scenario==="changed-input")f.context.runConfig={inputHashes:{...f.context.runConfig.inputHashes,"build/config/provider_registry.json":sha("policy-two")}};
++      if(scenario==="missing-output")fs.rmSync(path.join(f.root,f.receipt.outputs[0].path));
++      if(scenario==="changed-output-hash")f.put(f.receipt.outputs[0].path,'{ "value": "retained" }\n');
++      if(scenario==="changed-code")f.put(f.code,"implementation-two\n");
++      if(scenario==="retry-after-failure"){f.context.inputIdentityHash=sha("retry-input");f.context.retryStore={readStageAttempt:()=>({lastAttemptAt:"2026-10-02T00:00:00.000Z"})};}
++      let producerCalls=0,commitCalls=0,validationCalls=0;
++      const newReceipt={...f.receipt,stageRunId:"stage-run-two"};
++      const result=await completePStage({context:f.context,produce:async()=>{producerCalls++;return {outputs:[]};},commit:async()=>{commitCalls++;return newReceipt;},validateReceipt:async({stageId})=>{validationCalls++;const ok=scenario!=="gate-failed"||stageId!=="P01";return {ok,errors:ok?[]:["gate rejected"]};}});
++      if(scenario==="unchanged"){
++        assert.equal(producerCalls,0);assert.equal(commitCalls,0);assert.equal(validationCalls,2);
++        assert.deepEqual(result.receipt,f.receipt);assert.equal(result.reused,true);
++      }else{
++        assert.equal(producerCalls,1);assert.equal(commitCalls,1);assert.equal(result.reused,false);
++        assert.equal(validationCalls,scenario==="gate-failed"?2:scenario==="changed-input"||scenario==="changed-code"?1:0);
++      }
++      const rows=readReuseLedger({ledgerPath:path.join(f.root,`build/runtime/pipeline/${episode}/reuse_ledger.jsonl`)}).filter(row=>row.step==="p-stage-short-circuit");
++      assert.equal(rows.length,1);assert.equal(rows[0].outcome,scenario==="unchanged"?"hit":"miss");
++      assert.equal(readPStageReuseBoundary({root:f.root,episode,stageId:"P01"}).outcome,"ran");
++    }finally{removeTempDirSafe(f.root);}
++  });
++}
++
++for(const stageId of ["P04","P13"]){
++  test(`${stageId} reruns its live or side-effect producer`,async()=>{
++    const f=fixture();
++    try{
++      f.context.stageId=stageId;
++      let calls=0;
++      const result=await completePStage({context:f.context,produce:async()=>{calls++;return {outputs:[]};},commit:async()=>({...f.receipt,stageId})});
++      assert.equal(calls,1);assert.equal(result.reused,false);assert.equal(result.reason,"non-reusable-stage");
++      const rows=readReuseLedger({ledgerPath:path.join(f.root,`build/runtime/pipeline/${episode}/reuse_ledger.jsonl`)});
++      assert.equal(rows.at(-1).missReason,"non-reusable-stage");
++    }finally{removeTempDirSafe(f.root);}
++  });
++}
+
+tokens used
+143,041
+**W505 is implemented in the worktree, but uncommitted.** `runPStage` now checks the recorded reuse identity and artifact hashes before calling the producer, revalidates the receipt through its stage gate, and records the short-circuit decision. P04 remains non-reusable because its provider checks are live; P13 remains non-reusable because it owns purge and close.
+
+| Acceptance check | Result |
+|---|---|
+| `node --check` on changed JavaScript files | Pass |
+| `test_w505_stage_short_circuit.mjs` | Pass, 9 tests |
+| `test_p_stage_reuse_ledger.mjs` | Pass |
+| `test_p_early_cutoff_reuse.mjs` | Pass |
+| `test_p_supervisor.mjs` | Pass |
+| `test_w358_p00_p03_real.mjs` | Blocked: Node’s `spawnSync('git', ...)` returns `EPERM` in this sandbox |
+| `test_architecture_regressions.mjs` | Pass |
+
+The W505 commit attempt was blocked because Git could not create `.git/worktrees/W505/index.lock` (`Permission denied`). The diff remains in [p_stage_runtime.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/lib/p_stage_runtime.mjs>), [gate_integrity.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/lib/gate_integrity.mjs>), and the new [test_w505_stage_short_circuit.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W505/build/tools/test_w505_stage_short_circuit.mjs>).
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

@@ -1,0 +1,200 @@
++for(const row of requirements){
++  const id=row.opportunityId,slots=row.shotSlots??row.slotCount??row.shotCount??(Array.isArray(row.shots)?row.shots.length:1);
++  if(!Number.isSafeInteger(slots)||slots<1)throw new Error(`invalid slots: ${id}`);
++  demand.set(id,{row,beat:row.beatId||id,needed:slots+reviewLimits.spareAccepted,footageNeeded:[row.mediaType,row.requestedMediaType,row.inventoryQuery?.mediaKind,row.context?.mediaType].some(x=>["video","open-video","footage"].includes(x))?slots:0,accepted:[],acceptedPool:[],seen:new Set(),queued:[],pages:[],next:0});
++}
++for(const group of groupList)for(const row of group.rows)if(demand.has(row.requirementId))demand.get(row.requirementId).pages.push(group.key);
++for(const state of demand.values())state.pages=[...new Set(state.pages)];
++const hashScore=value=>parseInt(crypto.createHash("sha256").update(value).digest("hex").slice(0,8),16)/0x100000000;
++const isVideo=c=>["video","open-video"].includes(c?.mediaType);
++const isFallback=c=>c?.rights?.license==="fair-use-transformative-excerpt";
++const metadataPass=(c,row)=>Boolean(c?.rights?.status==="KNOWN"&&c.rights.evidenceUri&&(c.directUrl||c.sourceUrl)&&
++  (!["video","open-video","footage"].includes(row.mediaType||row.requestedMediaType||row.inventoryQuery?.mediaKind)||isVideo(c))&&
++  !Object.values(c.technical||{}).some(v=>typeof v==="number"&&v<=0));
++const metadataEligiblePairs=new Set();
++for(const edge of edges)if(edge.status==="completed")for(const id of edge.candidateIds||[]){
++  if(!byCandidate.has(id)||!byRequirement.has(edge.requirementId))throw new Error("completed page edge references a missing candidate or requirement");
++  if(metadataPass(byCandidate.get(id),byRequirement.get(edge.requirementId)))metadataEligiblePairs.add(`${edge.requirementId}\0${id}`);
++}
++const candidateRank=(a,b)=>Number(isFallback(a))-Number(isFallback(b))||Number(isVideo(b))-Number(isVideo(a))||(b.relevance?.score||0)-(a.relevance?.score||0)||a.candidateId.localeCompare(b.candidateId);
++const sourceIdentity=c=>c.contentHash||`${c.providerId}:${c.providerItemId||c.candidateId}`;
++const usedBeats=new Map(),pairSeen=new Set(),groupDone=new Set(),groupBusy=new Set(),events=[];
++const activeProviders=new Map(),activeHosts=new Map();let activeSearch=0,activeReview=0,now=0,requests=0,reviews=0,reusedObserved=0,acceptedProjected=0,rejectedObserved=0,overlap=0,reviewServiceSeconds=0;
++const searchMax=searchLimits.maxGlobal,reviewMax=Math.min(...Object.values(reviewLimits.modelRouteConcurrency));
++const totalPrimarySlots=[...demand.values()].reduce((sum,s)=>sum+s.needed-reviewLimits.spareAccepted,0);
++const footageTarget=Math.ceil(totalPrimarySlots*targets.minimumMovingFootageShare);
++const done=s=>s.accepted.length>=s.needed&&s.accepted.filter(c=>isVideo(c)).length>=s.footageNeeded;
++const priority=(s,movingShortfall)=>{
++  const available=s.queued.filter(c=>!pairSeen.has(`${s.row.opportunityId}\0${c.candidateId}`)).length;
++  const footageDeficit=Math.max(0,s.footageNeeded-s.accepted.filter(c=>isVideo(c)).length);
++  const contributesFootage=movingShortfall&&(s.footageNeeded>0||s.queued.some(isVideo));
++  return [available,footageDeficit?-2:contributesFootage?-1:0,s.accepted.length,s.row.opportunityId];
++};
++const states=()=>{const movingShortfall=[...demand.values()].reduce((sum,item)=>sum+item.accepted.filter(isVideo).length,0)<footageTarget;
++  return [...demand.values()].filter(s=>!done(s)).sort((a,b)=>{const x=priority(a,movingShortfall),y=priority(b,movingShortfall);for(let i=0;i<x.length;i++){if(x[i]<y[i])return -1;if(x[i]>y[i])return 1;}return 0;});};
++const host=c=>{try{return new URL(c.directUrl||c.sourceUrl).hostname.toLowerCase();}catch{return "default";}};
++const hostLimit=h=>reviewLimits.downloadHostConcurrency[h]??reviewLimits.downloadHostConcurrency.default;
++function enqueueGroup(group){
++  for(const row of group.rows){const state=demand.get(row.requirementId);if(!state)continue;
++    for(const id of byPage.get(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`)||[]){
++      const candidate=byCandidate.get(id);if(!candidate)throw new Error(`missing candidate record: ${id}`);
++      if(metadataPass(candidate,state.row)&&!state.seen.has(id)){state.seen.add(id);state.queued.push(candidate);}
++    }
++    state.queued.sort(candidateRank);
++  }
++}
++function schedule(){let started=false;
++  for(const state of states()){
++    if(activeReview>=reviewMax)break;
++    const next=state.queued.find(c=>!pairSeen.has(`${state.row.opportunityId}\0${c.candidateId}`)&&(!state.footageNeeded||state.accepted.filter(x=>isVideo(x)).length>=state.footageNeeded||isVideo(c))&&(activeHosts.get(host(c))||0)<hostLimit(host(c)));
++    if(!next)continue;
++    const pair=`${state.row.opportunityId}\0${next.candidateId}`;pairSeen.add(pair);const h=host(next);activeHosts.set(h,(activeHosts.get(h)||0)+1);activeReview++;reviews++;
++    const cached=checks.get(pair);if(cached){reusedObserved++;if(cached!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")rejectedObserved++;}
++    const duration=cached?0:isVideo(next)?videoSeconds:imageSeconds;
++    reviewServiceSeconds+=duration;
++    events.push({time:now+duration,type:"review",state,candidate:next,host:h,cached});started=true;
++  }
++  for(const state of states()){
++    if(activeSearch>=searchMax)break;
++    // One page in flight per requirement. A reviewed option is tried before widening.
++    if(state.queued.some(c=>!pairSeen.has(`${state.row.opportunityId}\0${c.candidateId}`))||events.some(e=>e.type==="review"&&e.state===state))continue;
++    const key=state.pages[state.next++];if(!key)continue;
++    if(groupDone.has(key)){enqueueGroup(groupByKey.get(key));started=true;continue;}
++    if(groupBusy.has(key)){state.next--;continue;}
++    const group=groupByKey.get(key);
++    if(!group.remote){groupDone.add(key);enqueueGroup(group);started=true;continue;}
++    const provider=group.provider,cap=searchLimits.perProvider[provider]??searchLimits.defaultPerProvider;
++    if((activeProviders.get(provider)||0)>=cap){state.next--;continue;}
++    groupBusy.add(key);activeSearch++;activeProviders.set(provider,(activeProviders.get(provider)||0)+1);requests++;
++    if(activeReview)overlap++;
++    events.push({time:now+pageSeconds,type:"page",group,provider});started=true;
++  }
++  return started;
++}
++const maxSeconds=Number(argument("--budget-seconds")||3600);
++if(!Number.isFinite(maxSeconds)||maxSeconds<=0)throw new Error("invalid shadow wall budget");
++let stopReason="frontier-exhausted";
++for(let steps=0;steps<100000;steps++){
++  const progressed=schedule();
++  if(!events.length){if(!progressed)break;continue;}
++  events.sort((a,b)=>a.time-b.time||a.type.localeCompare(b.type));const event=events.shift();
++  if(event.time>maxSeconds){now=maxSeconds;stopReason="wall-budget";break;}
++  now=event.time;
++  if(event.type==="page"){
++    activeSearch--;activeProviders.set(event.provider,activeProviders.get(event.provider)-1);groupBusy.delete(event.group.key);groupDone.add(event.group.key);enqueueGroup(event.group);
++  }else{
++    activeReview--;activeHosts.set(event.host,activeHosts.get(event.host)-1);
++    const {state,candidate,cached}=event;
++    const accepted=cached?cached==="ELIGIBLE_FOR_EDITORIAL_REVIEW":hashScore(`${state.row.opportunityId}\0${candidate.candidateId}`)<acceptance;
++    if(accepted){
++      state.acceptedPool.push(candidate);
++      const source=sourceIdentity(candidate),beats=usedBeats.get(source)||new Set();
++      if(beats.has(state.beat)||beats.size<2){beats.add(state.beat);usedBeats.set(source,beats);state.accepted.push(candidate);acceptedProjected++;}
++    }
++  }
++}
++// Deterministic final scarcity-first rebalance of accepted options. The production design requires
++// an exact capacitated solver; this shadow deliberately reports only this heuristic projection.
++const provisional=new Map([...demand].map(([id,s])=>[id,s.accepted.map(c=>c.candidateId).join("|")]));
++usedBeats.clear();
++for(const state of [...demand.values()].sort((a,b)=>a.acceptedPool.length-b.acceptedPool.length||a.row.opportunityId.localeCompare(b.row.opportunityId))){
++  state.accepted=[];
++  for(const candidate of [...state.acceptedPool].sort(candidateRank)){
++    if(done(state))break;
++    const source=sourceIdentity(candidate),beats=usedBeats.get(source)||new Set();
++    if(!beats.has(state.beat)&&beats.size>=2)continue;
++    beats.add(state.beat);usedBeats.set(source,beats);state.accepted.push(candidate);
++  }
++}
++const rebalancedRequirements=[...demand].filter(([id,s])=>provisional.get(id)!==s.accepted.map(c=>c.candidateId).join("|")).length;
++const filled=[...demand.values()].filter(done).length;
++const acceptedFootage=[...demand.values()].reduce((sum,s)=>sum+s.accepted.filter(isVideo).length,0);
++const gaps=[...demand.values()].filter(s=>!done(s)).map(s=>({requirementId:s.row.opportunityId,beatId:s.beat,need:s.needed,accepted:s.accepted.length,footageNeed:s.footageNeeded,footage:s.accepted.filter(isVideo).length}));
++const todayP05Lower=reviewServiceSeconds/reviewMax;
++const summary={mode:"read-only hypothetical replay",episode,runId:current.runId,inputs:{requirements:requirements.length,candidates:candidates.length,pageCandidatePairs,metadataEligiblePairs:metadataEligiblePairs.size,existingMotionOptionPairs:optionPairs.size,pages:pages.length,sharedPageUnits:groups.size,remotePageUnits:groupList.filter(row=>row.remote).length,cachedChecks:checks.size,observedP05Decisions:[...checks.values()].reduce((o,v)=>(o[v]=(o[v]||0)+1,o),{})},model:{pageSeconds:+pageSeconds.toFixed(2),imageSeconds,videoSeconds,acceptance,reviewConcurrency:reviewMax,searchConcurrency:searchMax,reviewConfigSource:"engine checkout (W557 not yet overlaid to channel)",sourceBeatCap:2,budgetSeconds:maxSeconds,minimumMovingFootageShare:targets.minimumMovingFootageShare,rebalance:"scarcity-first heuristic"},projected:{stopReason,wallSeconds:+now.toFixed(1),requests,reviews,reusedObserved,rejectedObserved,acceptedProjected,acceptedFootage,footageTargetProxy:footageTarget,rebalancedRequirements,filled,gaps:gaps.length,overlapSearchDispatches:overlap},today:{p04WallSeconds:+(p04WallMs/1000).toFixed(1),p04Requests:requestCount,p05Status:"FAILED before complete review; no measured full-stage duration",sameReviewWorkloadSequenceScenarioSeconds:+(p04WallMs/1000+todayP05Lower).toFixed(1)},sampleGaps:gaps.slice(0,8)};
++console.log(JSON.stringify(summary,null,2));
+diff --git a/plan/orders/W558/W558-DESIGN.md b/plan/orders/W558/W558-DESIGN.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f50520041cf401f54de8b4c576396d67d2c3e11
+--- /dev/null
++++ b/plan/orders/W558/W558-DESIGN.md
+@@ -0,0 +1,68 @@
++# W558 — streaming source and fill design
++
++Status: architecture proposal only. No production stage, schema, gate, or route is changed by this order. This design is bound to the current P00–P13 pipeline and the live Titanic Works EP001 evidence inspected on 2026-10-14. `plan/ONE_SHOT_BUILD/DECISIONS.md` has W552B, W554 and W557 rows, but no W558 row in this checkout; the director should register the W558 decision before implementation.
++
++## Decision and data flow
++
++Keep the public P04, P05 and P06 stage IDs and their receipts. One P04-owned **source-fill coordinator** runs search, review and provisional reservation concurrently under the existing episode mutation lease. It seals the current P04, P05 and P06 output sets at one barrier. P04 publishes the search and coordinator evidence and passes its independent gate; P05 and P06 then validate and adopt their sealed output sets through their own gates, without new searches or checks. P07 starts only after P06 passes. This retains the P00–P13 map and downstream contract while removing the P04→P05→P06 work wait. The coordinator never mints a P05/P06 receipt: the normal stage runner and validators do so after checking exact bytes and dependency identities.
++
++`P03 requirements + frozen P00 profile/target lock → shared query frontier → cheap metadata/rights filter → best few pair checks (one source materialization; visual judge and moment index) → central provisional allocator → per-beat demand feedback → next option/page/query → final rebalance → sealed P04/P05/P06 artifacts → three sequential gates → P07 editorial allocation`.
++
++P04 discovery still resolves data-source candidates/coordinates. P06 still builds base/signature/data/overlay option coverage. Data-only options and treatments are considered in the global mix projection, but a chart or generated image cannot be counted as accepted factual footage. P07 remains the creative allocator: provisional reservations guarantee a feasible supply, not a final storyboard decision. Any P07 change that consumes a different source must be revalidated against source capacity, rights, timing and locked visual targets.
++
++## One definition of enough
++
++For each P03 visual requirement, derive `slots` from the existing `shotSlots/slotCount/shotCount/shots` rule. A requirement is filled only when it has `slots + spareAccepted` **distinct, checked, eligible, materialized source or treatment options** reserved under global source capacities; a footage-required row needs `slots` distinct footage options. Spare is a comparison reserve, not a second primary shot. The spare quantity and cross-beat source cap come from the frozen channel profile/policy, with declared defaults and provenance; they must not be literals hidden in the scheduler. A source's accepted check for requirement A says nothing about its semantic fit for requirement B: each pair still needs its own current pair view, although transfer, probe, fingerprint and moment index are shared by source content hash.
++
++The episode is enough only if a feasible primary assignment over all essential requirements satisfies `assessVisualMix` against `loadChannelTargetLock` and the channel's treatment/variety floors. For Titanic Works, the current lock requires real ≥55%, moving footage ≥30%, designed ≤40%, generated ≤2%, evidence cards ≤4%, plus map/3D/data/annotation floors and treatment variety. Do not turn a shortfall into a warning. Optional requirement gaps remain typed and visible. A provisional assignment does not waive P06 essential coverage or P07/P12 target gates.
++
++P04's `ceil(slots / acceptRate) + spareCandidates` becomes a **search planning estimate**, not a stop condition. P05's accepted-needed is the shared condition above. Thus there is no P04 candidate-count handoff that can disagree with actual P05 acceptance. Accepted means the current check's `ELIGIBLE_FOR_EDITORIAL_REVIEW` decision and valid `checkedPair` source-content/pair-view hashes, technical evidence, rights evidence and materialization. A deferred, unknown, rejected, unreviewed or merely metadata-reviewable candidate never fills a slot.
++
++## Coordinator, scheduling and reservation
++
++1. Index query variants by normalized wire request/subject, provider, page cursor and protected context. Fan out one completed shared page to every dependent requirement while keeping each requirement's page lineage. Keep the existing per-provider search limits from `provider_rate_limits.json`; admission and capability checks happen once per unchanged identity. Open/owned sources precede fair-use fallback. A terminal zero-hit is different from a transport defer.
++2. Apply cheap local checks before transfer: required media kind, known item rights and evidence URI, dimensions/duration bounds, source identity, prior channel use and near-duplicate penalty. This filter only rejects provable metadata failures; visual/semantic uncertainty proceeds to actual media review. Order candidates using channel real/footage preference, relevance, rights tier and provider tier. Select a small bounded wave; do not download all P04 options.
++3. Materialize each source once into transient run storage. Share its probe, preview/strip, perceptual fingerprint (W517) and long-video moment index (W510). Dispatch requirement-specific relevance/visual checks through the configured P05 model routes. Enforce `p05_demand.json` per-download-host and per-model-route limits, plus provider free-tier cooldowns. The same source can have separate pair views and verdicts. Preserve producer/reviewer separation at independent review gates.
++4. One allocator consumes completed eligible checks in a deterministic transaction. It maintains source-to-beat capacities, distinct-source-per-requirement sets, segment/fair-use caps, near-duplicate groups, channel memory novelty, and a current primary mix projection. It reserves an option only when the reservation can improve a deficit or supply a comparison spare; ties use fit, rights, visual target contribution, provider diversity and stable IDs. One clip cannot be claimed as the primary answer for every beat. A source may satisfy multiple requirements in one beat only where distinct shot use and timing are valid; its cross-beat cap and segment budget still apply.
++5. Prioritize unfilled requirements with the fewest **currently eligible unclaimed** options, then essentiality, footage/mix shortfall, earlier narration beat, and stable ID. Give a bounded fairness slice to other ready beats so sparse beats cannot monopolize all model slots. A held/deferred provider does not idle ready work for another beat. Do not launch a page for a requirement while an adequate local candidate wave is still pending review.
++6. After each review batch, recompute the exact feasible assignment. A filled beat stops new work, but completed in-flight pages/checks remain valid reusable evidence; no new speculative work is started for that beat. On rejection or allocator contention: next checked candidate, then next page of current query, then next query variant/provider tier, then profile-authorized wider query. Fair-use is admitted only after the open-source alternatives needed for that requirement have actually failed. No silent alternate provider path.
++7. At the final barrier run a deterministic global rebalance (capacitated matching, or equivalent exact solver) over all accepted pairs, with locked mix and source budgets as hard constraints and quality/diversity as the objective. Emit a proof of assigned and spare options, conflicts, and unfilled demand. A local greedy reservation can be displaced; its pair check remains reusable. P07 sees all eligible alternatives and the rebalance result, and can make an editorial choice subject to the same hard constraints.
++
++## Identity, checkpoint and resume contract
++
++The coordinator journal is append-only/atomic at unit boundaries and is keyed by P00 run identity, P03 requirement/shot hash, profile and target-lock hash, query/adapter/contract hashes, route/rubric implementation hashes and policy versions. Do not use the engine commit alone as a cache miss. Validate every referenced byte/manifest before reuse and record hit/miss and reason per W538/W456. No stage receipt is published until the sealed output manifests pass their gate.
++
++| Unit | Durable identity and result | Reuse boundary |
++| --- | --- | --- |
++| Search page | Existing `provider_frontier.mjs` request/page key, cursor, wire/protected context, contract/credential fingerprint; `provider_pages` and checkpoint store hold normalized candidates, raw response hash, status and next cursor. | Reuse unchanged page verbatim. Shared request fans out to current requirement edges; a changed requirement projection need not refetch the page. |
++| Metadata disposition | Candidate record hash + requirement media kind + rights/filter policy hash; pass, reject with reason, or uncertain. | Recompute only for changed candidate or policy. It is never a visual verdict. |
++| Source materialization | Existing content/source identity and refetch recipe + rendition policy, rights receipt, byte hash; transient media only. | Transfer once; exact byte/hash check before reuse. P13 purges bytes and keeps allowed small evidence/recipe. |
++| Pair check | Existing `checkpointPair`/`checks_cache` identity (candidate, requirement, fair-use admission, rubric, route, implementation); `checkedPair` source-content and pair-view hashes. | Reuse an exact completed unit; deferred status remains typed and eligible only at `nextEligibleAt`. A cache file with a matching candidate ID alone is insufficient. |
++| Visual/moment/fingerprint | Content hash + algorithm/model/prompt version and relevant context for pair-specific views. | Shared source observations are reused, while requirement-specific judgement changes with its requirement. |
++| Reservation/rebalance | Sorted eligible pair-view hashes + P03 slots/beat identity + target-lock/profile and reuse/fair-use policy hashes + allocator version. | Pure recompute when any dependent input changes. Preserve prior decision/proof as a checkpoint; no stale allocation can be promoted. |
++
++On reboot, load the run pointer and lease, validate completed page/check/review units, rebuild the in-memory queues from their journal, and continue only unfinished or eligible deferred units. A completed page with malformed or missing candidates fails closed. Writes use temp+atomic rename under the channel run root only in production. The shadow tool in this order writes nothing. Repeated identical provider failures trigger the current circuit policy; no rate-limit response becomes a semantic zero-hit.
++
++## Stop, budgets, failure and handoff
++
++Use a **single fused wall budget** frozen at P00, with per-provider requests, per-model calls, media bytes/disk, per-host concurrency, fair-use duration, and paid-spend ceilings. The budget should be measured from the first source-fill dispatch, not reset as P05/P06 wrappers start. At budget or exhausted frontier, seal current evidence and typed gaps: `SOURCE_FILL_REQUIREMENT_GAP` (needed, accepted, footage deficit, attempted frontier), `SOURCE_FILL_MIX_GAP` (target/actual/shortfall), `SOURCE_FILL_CAPACITY_CONFLICT`, `SOURCE_FILL_DEFERRED` (route, cause, eligibility) and `SOURCE_FILL_BUDGET`. `not-needed` is never `REJECT`. An essential missing capability blocks with its exact reason; optional unavailable providers degrade with evidence. P06's existing bounded gap recovery may consume only an explicitly named residual frontier and cannot silently restart broad search.
++
++Budget accounting distinguishes search latency, transfer, model queue, model execution, checkpoint I/O, local matching and stage wrapper/gate time. P04 live evidence: 372 dispatched requests, 1,902.038 s stage wall clock, 1,647.290 s summed provider latency over 357 fresh calls. P05 has no complete live duration: its current attempt failed `SCHEMA_MISMATCH` (`P05 attempted pair lacks source-content and pair-view identities`) after 12.248 s. Neither that failure nor the 247 cached rejects proves a P05 throughput rate. Rebalance has a reserved end-of-budget slice; if it cannot finish, fail/defer without a fabricated PASS.
++
++## Outputs, gates and migration
++
++Keep the **payload shapes and paths** consumed by P06/P07 wherever possible: P04 query/candidate ledgers, full candidates, motion options, data sources/values, demand and source materializations; P05 measured candidates, marked options, checks, contexts, observations, review receipts, rejections/uncertainties, demand and materializations; P06 inventory/coverage, overlay option set, gap evidence and final gate. Add a hash-bound `SourceFillAllocationV1` proof and `SourceFillJournalV1` summary as P04 outputs and reference them from P05/P06. Add explicit `not-needed` and typed gap statuses only where existing schemas cannot express them. No fabricated checks for unreviewed options. P06 `buildPOverlayOptionSet` and inventory validation remain independent of reservation: every eligible option still needs matching current pair hashes/materialization. P07 `projectBaseAllocationInputs` still receives P06 usable options plus candidates/checks; give it the allocation proof as an additional constraint/input, not as a preselected creative answer.
++
++`EXECUTION_MAP.json` retains `P04→P05→P06→P07`, one episode mutation owner, and separate gate IDs. Change P04's executable/recovery unit types to the coordinator; P05/P06 become sealed-output validators/adopters and list their source-fill proof dependency. Revise P04/P05/P06 gates so P04 can seal all output roles and P05/P06 validate their own manifests only after predecessor receipts; ensure stage-runner content identities point to the same frozen coordinator output. Update `PRODUCTION_EXECUTION_BLUEPRINT.md`, output schemas, stage input fingerprints/rebind table, duration budget config and architecture regression tests in the implementation order. A partial fused checkpoint must never be accepted as a P04 completion receipt. Existing P-stage receipts from an older engine remain valid only under their exact old inputs/gates; migration does not invent new receipts.
++
++Reuse `provider_frontier.mjs`, P04 query/normalization/data source adapters, page cache, `checkpointPair`, `candidate_checks.mjs`, P05 visual judge/moment index/fingerprint, W511 memory, `loadChannelTargetLock`, `assessVisualMix`, P06 inventory/overlay option builder and P07 creative allocation logic. Retire only `runDemandFrontier`'s candidate-count stop, P05's independent all-options/wave stage loop, and P06's broad post-hoc resource recovery as normal scheduling. Keep their typed recovery primitives for a declared residual frontier. W559's P04 handoff edge repair is independent and should be reconciled by tests, not assumed as a prerequisite.
++
++## Shadow evidence, tests and risks
++
++`build/tools/shadow_source_fill.mjs` reads the active channel pointer, P03/P04 artifacts, page edges and observed P05 check cache; it never calls providers or writes to the channel. It models page service time as measured P04 provider latency/call and declares image/video review seconds and assumed acceptance. Its simulated acceptance is deterministic by pair hash; cached verdicts are observational and **not** treated as reusable production checkpoints without exact identity validation. The projection is a scenario, not a measured completion forecast. Compare the same simulated review workload after today's 1,902 s P04 wall time, not against P05's failed 12 s attempt.
++
++The current EP001 snapshot has 463 requirements, 755 completed page-to-candidate edges, 465 pairs passing this shadow's cheap metadata filter, and 712 distinct pairs in the existing motion-option shortlist. Those 712 are distinct pairs, not the 9,195 treatment-option rows cited in the earlier W557 order. The shadow uses this engine worktree's W557 `p05_demand.json` (`spareAccepted=1`); that config has not yet been overlaid into the live channel. Even one accepted option per metadata-eligible pair cannot give two distinct options to all 463 requirements. The default sixty-minute, fifty-percent-acceptance scenario starts 316 modeled remote requests and 384 reviews, projects 176 accepted reservations and **zero filled requirements**, and stops at budget with 463 gaps. Its same-review-workload sequential comparison is 5,250.8 s, but both scenarios are incomplete; this is not a measured speed gain. The shadow's final rebalance is a scarcity-first heuristic; the production allocator requires an exact feasible assignment. The 247 observed P05 checks are all rejects and none matched a metadata-eligible pair in this replay. W559's handoff repair may change the edge supply, so rerun the shadow after that code lands before using these counts for a production budget.
++
++Implementation tests must cover: shared request fan-out and protected-context identity; a metadata pass followed by visual rejection; one materialization with two pair views; source capacity conflict and final rebalance; locked footage/real/designed/annotation targets; fair-use fallback only after open exhaustion; page/check/allocation checkpoint reuse after reboot; changed rubric/target invalidation without refetching unaffected pages; deferred provider while independent beats advance; exhausted and budget gap receipts; P04/P05/P06 gate rejection of partial/stale/malformed evidence; P06 overlay option hashes and P07 feasible editorial changes; channel variation and cross-episode near duplicates. Run the existing P04–P07 contract and architecture suites, then a real channel canary before claiming speed or production readiness.
++
++The shadow can be slower than today's search if the reviewer route stays at four concurrent calls, downloads dominate, candidate fit is low, pages are shared less than expected, global source caps force more widening, or the locked channel mix needs rare footage. Extra per-event checkpoint I/O and repeated global matching can also erase overlap gains; batch matching incrementally and measure CPU. The live cache currently has 247 observed `REJECT` verdicts, and P05 failed its pair identity contract; those are quality/contract risks, not evidence that fusion alone fills EP001. The director must decide the profile-backed cross-beat cap, spare policy and fused wall budget, and whether to implement the retained three-stage envelope above or revise the stage map in a separate governed change.
+
+tokens used
+193,560
+Created the [W558 design](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W558/plan/orders/W558/W558-DESIGN.md>) and the read-only [EP001 shadow replay](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W558/build/tools/shadow_source_fill.mjs>). The design uses one P04-owned coordinator for concurrent search, review and reservation, while retaining separate P04–P06 gates and P07’s editorial decision.
+
+**Shadow summary:** EP001 has 463 requirements and 465 metadata-eligible requirement/source pairs in the current page evidence. With an assumed fifty-percent acceptance rate and a sixty-minute budget, the replay projects 316 requests, 384 reviews, 176 reservations, **zero filled requirements and 463 gaps**. Today’s P04 took 1,902 seconds and 372 requests. The comparable sequential scenario is 5,250.8 seconds, but both scenarios are incomplete; P05 failed before a full duration was measured, so this does not establish a speed gain.
+
+**Director decisions:** set the profile-backed cross-beat reuse cap, spare count and fused wall budget. The W558 decision row is absent from this checkout. Rerun the shadow after W559 changes the handoff edges.
+
+`node --check`, the live EP001 shadow run, `test_architecture_regressions.mjs`, and `git diff --check` all passed. Only the two requested files were added; no ship or commit was run.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

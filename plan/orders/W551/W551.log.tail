@@ -1,0 +1,200 @@
+   };
++  } finally {
++    frontier.checkpointStore.flush?.();
++    const hot = frontier.checkpointStore.metrics || {reads: 0, memoHits: 0, writes: 0};
++    console.log(`P04_HOTPATH reads=${hot.reads} memoHits=${hot.memoHits} writes=${hot.writes} faceBatches=${faceBatchCount() - startingFaceBatches}`);
++  }
+ }
+ 
+ export {QUERY_SCHEMA as QUERY_LEDGER_V2_SCHEMA, CANDIDATE_SCHEMA as CANDIDATE_LEDGER_V2_SCHEMA};
+diff --git a/build/tools/lib/schema_check.mjs b/build/tools/lib/schema_check.mjs
+index c086f4989e02c045f1e4996cea5f3f3c6c079dc0..54defd928fb953a87686517167e949105b34cee3
+--- a/build/tools/lib/schema_check.mjs
++++ b/build/tools/lib/schema_check.mjs
+@@ -30,6 +30,17 @@
+   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
+   "$schema", "$id", "title", "description",
+ ]);
++const inspectedSchemas = new WeakMap();
++const patternCache = new WeakMap();
++function compiledPatterns(schema) {
++  if (!Object.isFrozen(schema)) return Object.entries(schema.patternProperties || {}).map(([pattern, child]) => [new RegExp(pattern, "u"), child]);
++  let entries = patternCache.get(schema);
++  if (!entries) {
++    entries = Object.entries(schema.patternProperties || {}).map(([pattern, child]) => [new RegExp(pattern, "u"), child]);
++    patternCache.set(schema, entries);
++  }
++  return entries;
++}
+ 
+ const typeOf = (value) => {
+   if (value === null) return "null";
+@@ -119,7 +130,12 @@
+   }
+   // A collection may embed a reusable schema with its own local $defs.
+   const effectiveRoot = schema.$id && schema.$defs ? schema : rootSchema;
+-  if (!pointer) errors.push(...inspectSchema(schema, at));
++  if (!pointer) {
++    if (Object.isFrozen(schema)) {
++      if (!inspectedSchemas.has(schema)) inspectedSchemas.set(schema, inspectSchema(schema, at));
++      errors.push(...inspectedSchemas.get(schema));
++    } else errors.push(...inspectSchema(schema, at));
++  }
+   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
+ 
+   if (schema.$ref !== undefined) {
+@@ -207,7 +223,7 @@
+     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
+       if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
+     }
+-    const patternEntries = Object.entries(schema.patternProperties || {}).map(([pattern, subSchema]) => [new RegExp(pattern, "u"), subSchema]);
++    const patternEntries = compiledPatterns(schema);
+     const matchesPattern = key => patternEntries.some(([re]) => re.test(key));
+     for (const key of Object.keys(value)) {
+       for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
+diff --git a/build/tools/lib/test_input_trace.mjs b/build/tools/lib/test_input_trace.mjs
+index 0665db28f97fd6cbeacfe836e38f81f4b5af891d..3044e189a20547a292bbe428cc8b0d8a222a6a17
+--- a/build/tools/lib/test_input_trace.mjs
++++ b/build/tools/lib/test_input_trace.mjs
+@@ -40,6 +40,7 @@
+     try { original.mkdirSync(dir, {recursive: true}); original.writeFileSync(path.join(dir, `.generated-${process.pid}.json`), JSON.stringify([...generatedKeys])); } catch {}
+   };
+   const observed = new Map();
++  const seenPathOnly = new Set();
+   const state = {reads: new Set(), probes: new Set(), lists: new Set(), trees: new Set(), tools: new Map(), outside: new Set(), reasons: new Set(), nodeChildren: new Set(), nestedTraceDirs: new Set(), commands: new Set()};
+   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
+   function classify(value) {
+@@ -77,6 +78,19 @@
+   }
+   function note(kind, value) {
+     if (observing) return;
++    // P-stage rebind identity excludes transient checkpoint and page-cache bytes. Avoid classifying
++    // and allocating trace entries for their high-volume read/probe traffic.
++    if (pathsOnly) {
++      const raw = toPath(value);
++      if (raw) {
++        const absolute = key(path.resolve(raw));
++        const identity = `${kind}\0${absolute}`;
++        if (seenPathOnly.has(identity)) return;
++        seenPathOnly.add(identity);
++        const base = key(root + path.sep + "build" + path.sep + "runtime" + path.sep);
++        if (absolute.startsWith(base + "checkpoints" + path.sep) || absolute.startsWith(base + "provider_pages" + path.sep)) return;
++      }
++    }
+     const found = classify(value);
+     if (found.kind === "ignore") return;
+     if (found.kind === "outside") {
+diff --git a/build/tools/test_p04_frontier.mjs b/build/tools/test_p04_frontier.mjs
+index d47b7fd012c10a2ed32d51b5692525e38eb5bc29..087ba350535ef964eb4aea090e8af1731adcf073
+--- a/build/tools/test_p04_frontier.mjs
++++ b/build/tools/test_p04_frontier.mjs
+@@ -4,8 +4,10 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {fileURLToPath} from "node:url";
+-import {buildQueryVariant, loadProviderContract} from "./lib/provider_contracts.mjs";
++import {buildQueryVariant, loadProviderContract, contractHash as canonicalContractHash, sha256} from "./lib/provider_contracts.mjs";
+ import {runDiscoveryFrontier} from "./p04_discovery.mjs";
++import {providerPageReuseKey} from "./lib/provider_frontier.mjs";
++import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
+ import {validate as validateSchema} from "./lib/schema_check.mjs";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+@@ -59,12 +61,26 @@
+   const result = await runDiscoveryFrontier({
+     root: testRoot,
+     runId,
++    checkpointStore: openCheckpointStore({root: testRoot, runId, stageId: "P04"}),
+     reuseIdentity,
+     requirements: [{requirementId: "requirement-1", purpose: "fixture"}],
+     queries: [query("requirement-1")],
+     providers: {"fixture-local": provider},
+   });
+   assert.equal(result.status, "completed");
++  assert.equal(result.frontier.checkpointStore.batchWrites, true, "production supplied stores use a batching P04 view");
++  // Reconstruct the pre-memo page identity from its frozen fixture inputs. Both pageKey and
++  // input hashes must remain byte-identical so an existing checkpoint still reuses.
++  const firstQuery = query("requirement-1"), expectedContractHash = canonicalContractHash(contract);
++  const credentialFingerprint = sha256({providerId: "fixture-local", keys: [], values: {}});
++  const expectedHashes = {requirement: `sha256:${sha256({requirementId: "requirement-1", purpose: "fixture"})}`,
++    query: `sha256:${sha256(firstQuery.canonicalKey)}`, providerAdapter: `sha256:${adapterFingerprint}`,
++    credential: `sha256:${credentialFingerprint}`, providerCorpus: `sha256:${sha256(corpusFingerprint)}`,
++    s12Reuse: `sha256:${reuseIdentity}`, providerContract: `sha256:${expectedContractHash}`,
++    cursor: `sha256:${sha256(null)}`, filters: `sha256:${sha256(firstQuery.filters || {})}`};
++  const expectedPageKey = providerPageReuseKey({requirementId: "requirement-1", providerId: "fixture-local", query: firstQuery.canonicalKey,
++    filters: firstQuery.filters || {}, cursor: null, contractHash: expectedContractHash, credentialFingerprint, inputHashes: expectedHashes});
++  assert.equal(result.queryLedger[0].pageKey, expectedPageKey, "page identity matches the old uncached formula");
+   assert.equal(result.queryLedger.length, 2, "each cursor page is represented independently");
+   assert.equal(result.candidateLedger.length, 3, "the repeated source on a later page preserves a distinct occurrence edge");
+   assert.deepEqual(result.queryLedger.map(row => row.cursor), [null, "page-two"]);
+diff --git a/build/tools/test_p04_frontier_scale.mjs b/build/tools/test_p04_frontier_scale.mjs
+index 756c9056042112adfa3b89070061c0e6dc3db413..f483322636aca31cf61c798e7294e6dcfa46f290
+--- a/build/tools/test_p04_frontier_scale.mjs
++++ b/build/tools/test_p04_frontier_scale.mjs
+@@ -3,8 +3,11 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import {fileURLToPath} from "node:url";
++import {Worker} from "node:worker_threads";
+ import {buildQueryVariant, loadProviderContract} from "./lib/provider_contracts.mjs";
+ import {runDiscoveryFrontier} from "./p04_discovery.mjs";
++import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
++import {queryPageKey} from "./lib/provider_frontier.mjs";
+ 
+ // EP001 P04 2026-10-12: nextPageWork re-read and re-validated every finished page from the first query on each lookup (O(n^2));
+ // P04 stalled at ~350 pages after 2 h. Checkpoint reads must grow linearly with the number of query pages.
+@@ -45,4 +48,41 @@
+ const smallLimited = await checkpointReads(30, "small-limited", limited), largeLimited = await checkpointReads(120, "large-limited", limited);
+ console.log(`with deferrals: 30 pages=${smallLimited}, 120 pages=${largeLimited}, ratio=${(largeLimited / Math.max(1, smallLimited)).toFixed(2)}`);
+ assert.ok(largeLimited / Math.max(1, smallLimited) < 6, `deferral cascade reads must grow ~linearly; got ${largeLimited}/${smallLimited}`);
++// Cached-page replay microbenchmark: the fixture is 2,000 durable P04 page checkpoints. The
++// baseline is the previous exists/read/parse path; the optimized path uses one run-owned store.
++const replayRoot = fs.mkdtempSync(path.join(ROOT, "build", ".tmp-p04-replay-"));
++try {
++  const runId = `run-v1-${hash("hotpath replay")}`;
++  const killedId = queryPageKey({runId, queryVariantId: "kill-fixture", pageKey: "unflushed", inputHashes: {fixture: `sha256:${hash("kill")}`}});
++  const worker = new Worker(`const {parentPort, workerData} = require("node:worker_threads");
++    (async () => { const {openCheckpointStore} = await import(workerData.module);
++      const store = openCheckpointStore({root: workerData.root, runId: workerData.runId, batchWrites: true, flushIntervalMs: 60000});
++      store.writeCheckpoint(workerData.id, workerData.record);
++      parentPort.postMessage("unflushed"); setInterval(() => {}, 1000);
++    })().catch(error => { throw error; });`, {eval: true, workerData: {
++      module: new URL("./lib/checkpoint_store.mjs", import.meta.url).href, root: replayRoot, runId, id: killedId,
++      record: {runId, workUnitId: killedId, inputHashes: {fixture: `sha256:${hash("kill")}`}, status: "completed", attempt: 1, retryClass: "none", outputManifestHash: `sha256:${hash("kill output")}`},
++    }});
++  await new Promise((resolve, reject) => { worker.once("message", resolve); worker.once("error", reject); });
++  assert.equal(await worker.terminate(), 1, "worker was killed before interval flush");
++  const resumed = openCheckpointStore({root: replayRoot, runId, batchWrites: true});
++  assert.equal(resumed.readCheckpoint(killedId), null, "an unflushed crash write is absent on resume");
++  resumed.writeCheckpoint(killedId, {runId, workUnitId: killedId, inputHashes: {fixture: `sha256:${hash("kill")}`}, status: "completed", attempt: 1, retryClass: "none", outputManifestHash: `sha256:${hash("kill output")}`});
++  resumed.flush();
++  assert.equal(openCheckpointStore({root: replayRoot, runId}).readCheckpoint(killedId).status, "completed", "resume re-derives the missing checkpoint");
++  console.log("P04 kill/resume: unflushed worker write lost; identical work re-derived and flushed");
++  const writer = openCheckpointStore({root: replayRoot, runId, batchWrites: true});
++  const ids = Array.from({length: 2000}, (_, i) => queryPageKey({runId, queryVariantId: `query-${i}`, pageKey: `page-${i}`, inputHashes: {fixture: `sha256:${hash(String(i))}`}}));
++  for (const [i, id] of ids.entries()) writer.writeCheckpoint(id, {runId, workUnitId: id, inputHashes: {fixture: `sha256:${hash(String(i))}`}, status: "completed", attempt: 1, retryClass: "none", outputManifestHash: `sha256:${hash(`output-${i}`)}`});
++  writer.flush();
++  const files = ids.map(id => path.join(replayRoot, "build/runtime/checkpoints", runId, `${id}.json`));
++  const cpuSeconds = fn => { const start = process.cpuUsage(); fn(); const elapsed = process.cpuUsage(start); return (elapsed.user + elapsed.system) / 1e6; };
++  const before = cpuSeconds(() => { for (let pass = 0; pass < 10; pass++) for (const file of files) { assert.ok(fs.existsSync(file)); assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).status, "completed"); } });
++  const reader = openCheckpointStore({root: replayRoot, runId, batchWrites: true});
++  const after = cpuSeconds(() => { for (let pass = 0; pass < 10; pass++) for (const id of ids) assert.equal(reader.readCheckpoint(id).status, "completed"); });
++  assert.equal(reader.metrics.reads, 2000);
++  assert.equal(reader.metrics.memoHits, 18000);
++  assert.ok(before / after >= 5, `cached-page replay needs at least 5x CPU speedup, got ${(before / after).toFixed(2)}x`);
++  console.log(`P04 replay benchmark 2000 cached pages x10: before=${before.toFixed(3)} CPU s after=${after.toFixed(3)} CPU s speedup=${(before / after).toFixed(2)}x`);
++} finally { fs.rmSync(replayRoot, {recursive: true, force: true}); }
+ console.log("test_p04_frontier_scale: passed");
+
+tokens used
+195,100
+W551 has an uncommitted P04 hot path patch in this checkout. The changed files are [checkpoint_store.mjs](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W551/build/tools/lib/checkpoint_store.mjs), [provider_frontier.mjs](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W551/build/tools/lib/provider_frontier.mjs), [schema_check.mjs](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W551/build/tools/lib/schema_check.mjs), [test_input_trace.mjs](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W551/build/tools/lib/test_input_trace.mjs), [face_check.mjs](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W551/build/tools/lib/face_check.mjs), and three test files.
+
+P04 now keeps checkpoint reads in memory, batches atomic writes with interval, page-completion, exit, and signal flushes, and reuses contract and credential identities. Path-only tracing records repeated paths once. The identity equality and worker kill/resume tests pass. P04’s existing one-call-per-page face batching produced identical verdicts for face and no-face fixtures.
+
+**Benchmark:** 2,000 cached page checkpoints, ten lookups each: **11.094 CPU seconds before, 0.937 after (11.84×)**. This measures the checkpoint replay path, not an end-to-end P04 run. Sample: `P04_HOTPATH reads=0 memoHits=38 writes=6 faceBatches=0`.
+
+`node --check`, identity equality, kill/resume, face verdicts, benchmark, `test_p04_circuit_lockout`, `test_p04_frontier`, `test_p04_frontier_scale`, `test_p04_discovery_routing`, `test_p04_provider_degrade`, `test_p04_transient_classification`, `test_rule_registry`, and `test_architecture_regressions` passed. `test_w538_trace_tools` and `test_canonical_test_reuse` remain **unverified**: this sandbox denies their nested `spawnSync` calls with `EPERM`.
+
+The adopted qualification reader still performs its per-call signature stats; that profiled cost has not been eliminated. No ship, channel change, or commit was made.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

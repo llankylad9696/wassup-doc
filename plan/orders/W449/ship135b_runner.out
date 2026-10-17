@@ -1,0 +1,73 @@
+SHIP_DISK_BUDGET free=65987887104 floor=32212254720 removed=0 bytes=0
+[ship 22:30:51] ship preflight
+SHIP_PREFLIGHT_REUSE parsed=3 reused=30
+ship preflight: READY (312954 channel JSON files checked)
+[ship 22:31:55] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+PRESHIP_TEMP_SWEEP removed=1 bytes=0
+[ship 22:31:57] export W287 provider qualification snapshot
+SHIP_PHASE_REUSED snapshot c09fa5db00a4845323cc668b048424a9eefa36b83591aa60451cf7a30b450fbc
+[ship 22:32:02] preship check
+VALIDATION_RECORDED preship identity=6567190191b158f0b05b4fdb62b152c318ced70cf29a87d58bfff13ceb1c193f
+[ship 22:54:38] preship completed
+[ship 22:54:50] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 22:54:50] engine:release at e3e7f85
+[ship 23:00:54] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=121 cleaned=0 classes=active-job-lease:1,checkpoint-store:1,claude-bridge-store:1,pipeline-checks-cache:1,pipeline-run-store:30,provider-page-store:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,stage-profile-store:1,stale-state-archive:1,unknown-runtime-artifact:82 actions=report-only:82,retain:3,retain-subtree:36 report=build/runtime/ship_reports/2026-10-15T21-00-54-653Z-ship-before-autopilot-stop-30344-a69f25c4-2170-49a5-985b-5a7928d2ff28.json
+{"status":"stopped","supervisorPid":17040,"requestId":"313c37c0-bc53-4704-9247-399eee3f9f94","stageOwners":[],"descendantsStopped":false}
+stale-state phase=ship-after-autopilot-stop inspected=121 cleaned=1 classes=active-job-lease:1,checkpoint-store:1,claude-bridge-store:1,pipeline-checks-cache:1,pipeline-run-store:30,provider-page-store:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,stage-profile-store:1,stale-state-archive:1,unknown-runtime-artifact:82 actions=removed:1,report-only:82,retain:2,retain-subtree:36 report=build/runtime/ship_reports/2026-10-15T21-00-58-026Z-ship-after-autopilot-stop-23892-c682aa64-bf55-4c3d-809d-073cfdc11f59.json
+[ship 23:01:01] sync titanic-works to engine-release-de188d2d7e4bce22d5011d09a775736bebdf81c999d4dda7979904c272740325-cea878a0028ca10de449b6a469a06ad29292ab0f124551472189138a274aab9c
+SHIP_PHASE_REQUIRED channel_sync engine-release-de188d2d7e4bce22d5011d09a775736bebdf81c999d4dda7979904c272740325-cea878a0028ca10de449b6a469a06ad29292ab0f124551472189138a274aab9c
+SHIP_SUBSTEP {"tool":"channel_sync","step":"resolve-release","endedAt":"2026-10-15T21:01:05.447Z","actualMs":2535}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"stale-state-sweep","endedAt":"2026-10-15T21:01:16.108Z","actualMs":10660}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"channel-dirty-check","endedAt":"2026-10-15T21:01:16.217Z","actualMs":109}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"park-runtime-state","endedAt":"2026-10-15T21:01:19.869Z","actualMs":3651}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"overlay-engine-release","endedAt":"2026-10-15T21:03:26.580Z","actualMs":126712}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"restore-runtime-state","endedAt":"2026-10-15T21:03:31.522Z","actualMs":4942}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"commit-and-verify-tree","endedAt":"2026-10-15T21:03:36.823Z","actualMs":5301}
+synced-overlay: titanic-works c3f761002927984e6c7a372353a27250f002fe41 (engine 8b73067ce01acde2f89caab4a2b2fb2fc24f3c0b) — engine release overlaid
+SHIP_SUBSTEP {"tool":"adopt-release","step":"authority","endedAt":"2026-10-15T21:04:10.202Z","actualMs":12421}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"release-provenance","endedAt":"2026-10-15T21:04:31.687Z","actualMs":21485}
+adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)
+SHIP_SUBSTEP {"tool":"adopt-release","step":"protected-critical-suite","endedAt":"2026-10-15T21:06:03.954Z","actualMs":92267}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"protected-hashes","endedAt":"2026-10-15T21:06:10.779Z","actualMs":6825}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"qualification-lineage","endedAt":"2026-10-15T21:06:23.030Z","actualMs":12251}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"record-adoption","endedAt":"2026-10-15T21:06:45.858Z","actualMs":22828}
+release de188d2d7e4bce22d5011d09a775736bebdf81c999d4dda7979904c272740325 verified for EP001; protected gate baseline already matches, no re-pin needed
+[ship 23:06:55] adopted de188d2 in titanic-works
+[ship 23:06:58] release packet identity verified at fe1b109
+[ship 23:06:59] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P02 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P03 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P04 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P05 FAILED_RETRYABLE class=- cause=- STOP command exited 1
+P06 NOT_STARTED class=- cause=- STOP no valid producer completion
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 9
+[ship 23:07:07] resume audit reports upcoming stops; see the stage/gate rows above
+AUTOPILOT_LOG_ROTATION rotated=0 removed=0 busy=none
+autopilot pid=20616
+stale-state phase=ship-after-autopilot-start inspected=408 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:2,provider-watch-evidence:21,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:114,unreferenced-invalid-repair:1 actions=report-only:114,retain:294 report=build/runtime/ship_reports/2026-10-15T21-07-09-603Z-ship-after-autopilot-start-25472-41c04ae0-d78f-4db5-98ad-73500c90e21d.json
+SHIP_REUSE_AUDIT executed=4 explained=2 defects=2
+SHIP_REUSE_DEFECT build/tools/test_operator_ui_integration.mjs UNDECLARED_PATH unchanged-identity-cache-miss
+SHIP_REUSE_DEFECT build/tools/test_operator_ui_snapshot.mjs UNDECLARED_PATH unchanged-identity-cache-miss
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 2655s preship build/tools/test_resume_anytime.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 1331924ms baseline=553610ms
+SHIP_PHASE_TREND engine:release SLOWER_FOR_SAME_WORK 280128ms baseline=4629ms
+SHIP_PHASE_TREND sync SLOWER_FOR_SAME_WORK 155865ms baseline=34345ms
+SHIP_PHASE_TREND adopt SLOWER_FOR_SAME_WORK 186650ms baseline=44849ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 74447ms baseline=32672ms
+SHIP_PHASE_TREND restart SLOWER_FOR_SAME_WORK 401576ms baseline=166834ms

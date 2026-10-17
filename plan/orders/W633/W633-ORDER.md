@@ -11,7 +11,7 @@ START FROM: HEAD after 2093712. Read build/tools/CLAUDE.md, DECISIONS rows 2026-
 stage tools, lib/p_render_adapters.mjs, the sound design / audio libs (grep sound_design, audio_mix, ducking, loudness), the
 transition registry/catalog (hyperframes_catalog_adopted.json), skills motion-doctrine / seam-craft / hyperframes-audio for the
 professional standard.
-HISTORY (do not redo): treatment visual QA gate W629 (deterministic check + calibrated reviewer) is in place.
+HISTORY: (read, do not redo) treatment visual QA gate W629 (deterministic check + calibrated reviewer) is in place.
 
 ## Part A - facts (file:line evidence, measured on the EP001 rehearsal copy or fixtures)
 1. Transitions: how seams between shots/chapters are chosen; is there continuity (direction/velocity matching) or a fixed cut set;

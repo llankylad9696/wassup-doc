@@ -1,0 +1,13 @@
+test_w470_plan_inputs: PASS
+test_canonical_test_reuse: PASS
+test_affected_tests_pool: PASS
+test_engine_release_train: PASS
+test_undefined_identifiers: PASS
+3b31a2a fix: canonical test plan keeps non-file inputs in validated externalInputs (W470, ship 43 release blocker)
+[ship 21:02:17] engine:release at 5cdd48e
+HARDENING_SUMMARY mode=critical executions=6 reused=36 total=42 passed=41 failed=1 timedOut=1 skippedLive=0 totalSeconds=999.56
+HARDENING_SUMMARY mode=all executions=50 reused=354 total=404 passed=404 failed=0 timedOut=0 skippedLive=0 totalSeconds=5211.70
+engine:release: engine release blocked: NEW build/tools/test_engine_release_train.mjs (protected critical, all suite) (report build/runtime/engine_release_reports/a48bcab18fe2b09ee9de79e5d3fcf5d29eeafcdeded617e6e4d6e36a10c9d7af.json)
+[ship 22:50:18] release FAILED
+SHIP_EXIT=1
+RUNNER_DONE exit=1

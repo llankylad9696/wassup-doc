@@ -1,0 +1,8 @@
+[ship 10:16:27] ship preflight
+ship preflight: READY (24981 channel JSON files checked)
+[ship 10:16:44] export W287 provider qualification snapshot
+[ship 10:17:35] preship check
+SHIP_EXIT=0
+[10:32:10] receipts: P00.json P01.json P02.json P03.json 
+      0 [main] bash 717 dofork: child -1 - forked process 26496 died unexpectedly, retry 0, exit code 0xC000026B, errno 11
+plan/orders/W449/ship_and_watch.sh: fork: retry: Resource temporarily unavailable

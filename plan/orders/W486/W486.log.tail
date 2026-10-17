@@ -1,0 +1,200 @@
+ assert.equal(invalidTransition.valid, false, "curve cuts must match movement speed");
+ const invalidMap = validateCatalogAdoptedParams("us-map", { source: source("map"), geometry: { coordinates: [[.2, .2]], sourceId: "SYNTH-map", sha256: hash } });
+ assert.equal(invalidMap.valid, false, "map geometry must be explicitly source-bound and cannot fall back to invented outlines");
++assert.equal(US_STATES_GEODATA.stateCount, 50, "bundled US topology must contain all fifty states");
++assert.equal(crypto.createHash("sha256").update(fs.readFileSync(path.join(root, US_STATES_GEODATA.file))).digest("hex"), US_STATES_GEODATA.sha256);
++const mapRows = [["06", "California", 34], ["48", "Texas", 71], ["36", "New York", 92], ["12", "Florida", 55]].map(([id, label, value]) => ({ id, label, value, unit: "index", sourceId: `SYNTH-map:${id}` }));
++const mapParams = { source: source("map"), label: "Synthetic state comparison", legendTitle: "Synthetic index by state", regions: mapRows, origin: "San Francisco", destination: "New York", geometry: { coordinates: [[.044, .47], [.864, .357]], outline: [[0, 0], [1, 0], [1, 1], [0, 1]], sourceId: "us-atlas-states-10m", sha256: US_STATES_GEODATA.sha256 } };
++for (const id of ["us-map", "us-map-flow"]) {
++  assert.equal(validateCatalogAdoptedParams(id, mapParams, { beat: { durationSec: 6 } }).valid, true, `${id} accepts the bound local topology and state rows`);
++  const fragment = createCatalogAdoptedRenderer({ id }).render({ params: mapParams, beat: { durationSec: 6 } });
++  assert.equal((fragment.html.match(/class="catalog-us-state"/g) || []).length, 50, `${id} embeds all state boundaries`);
++  assert.doesNotMatch(fragment.html, /NaN|Infinity/, `${id} produces finite projected paths`);
++  const stateStartX = fips => Number(fragment.html.match(new RegExp(`data-state="${fips}"[^>]* d="M([\\d.]+)`))?.[1]);
++  assert.ok(stateStartX("06") < stateStartX("36"), `${id} places California west of New York`);
++  for (const row of mapRows) {
++    assert.match(fragment.html, new RegExp(`data-state="${row.id}" data-value="${row.value}"`));
++    assert.ok(fragment.html.includes(`${row.value} ${row.unit}`), `${id} exposes ${row.label}'s bound value in the legend`);
++  }
++  assert.ok(fragment.html.includes("catalog-us-legend") && fragment.html.includes("catalog-us-state-label"));
++  assert.equal(fragment.html.includes("catalog-us-flow"), id === "us-map-flow", "only the flow treatment overlays the state map with a route");
++  assert.equal(fragment.assets.find(asset => asset.role === "bundled-us-state-geography")?.sha256, US_STATES_GEODATA.sha256);
++  assert.doesNotMatch(fragment.html + fragment.timeline, /fetch\(|https?:\/\//, "rendered map makes no network request");
++}
++assert.equal(validateCatalogAdoptedParams("us-map", { ...mapParams, regions: [] }).valid, false, "a map without bound region values must fail closed");
++assert.equal(validateCatalogAdoptedParams("us-map", { ...mapParams, geometry: { ...mapParams.geometry, sha256: hash } }).valid, false, "map cannot silently render different geography");
+ const invalidRaceDate = validateCatalogAdoptedParams("bar-chart-race", { source: source("race"), frames: [{ date: "2020", dateSourceId: "wrong-date-record", rows: [{ label: "A", value: 1, unit: "MW", sourceId: "SYNTH-race" }, { label: "B", value: 2, unit: "MW", sourceId: "SYNTH-race" }] }, { date: "2024", dateSourceId: "SYNTH-race", rows: [{ label: "A", value: 2, unit: "MW", sourceId: "SYNTH-race" }, { label: "B", value: 1, unit: "MW", sourceId: "SYNTH-race" }] }] });
+ assert.equal(invalidRaceDate.valid, false, "bar chart race dates must use the cited date source");
+ 
+diff --git a/build/treatments/catalog_adopted.mjs b/build/treatments/catalog_adopted.mjs
+index 042983d0551bd711e0ae3acf629c0c84cf3fdf48..78fe236158c7490ed0476561562869aeea7b36dd
+--- a/build/treatments/catalog_adopted.mjs
++++ b/build/treatments/catalog_adopted.mjs
+@@ -4,11 +4,20 @@
+  * remain bound in params and are validated before the fragment is emitted.
+  */
+ import fs from "node:fs";
++import crypto from "node:crypto";
+ import { validateDataTreatmentParams, formatDataValue } from "./data_treatment_params.mjs";
+ 
+ const ROOT = process.cwd();
+ const FONT_MANIFEST = JSON.parse(fs.readFileSync(`${ROOT}/fonts/catalog-adopted-fonts.json`, "utf8"));
+ const FONT_ASSETS = FONT_MANIFEST.fonts.map(row => ({ role: "font", file: row.file, sha256: row.sha256 }));
++const US_STATES_FILE = "build/fixtures/maps/us-atlas-states-10m.json";
++const US_STATES_BYTES = fs.readFileSync(`${ROOT}/${US_STATES_FILE}`);
++const US_STATES_SHA256 = crypto.createHash("sha256").update(US_STATES_BYTES).digest("hex");
++if (US_STATES_SHA256 !== "38067b8788ad86f165b8ba8dbbc6a0fe23f84bc48b11d885bf5034e357b1c953") throw new Error("bundled US state topology hash mismatch");
++const US_TOPOLOGY = JSON.parse(US_STATES_BYTES);
++const US_STATES = US_TOPOLOGY.objects.states.geometries.filter(row => !["60", "66", "69", "72", "78", "11"].includes(row.id));
++const US_STATE_NAMES = new Map(US_STATES.map(row => [row.id, row.properties.name]));
++const US_ABBR = Object.freeze({ "01":"AL","02":"AK","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","12":"FL","13":"GA","15":"HI","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI","27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ","35":"NM","36":"NY","37":"NC","38":"ND","39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC","46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA","53":"WA","54":"WV","55":"WI","56":"WY" });
+ const FAMILY = Object.freeze({
+   annotation: new Set(["hw-arrow", "hw-box-label", "hw-callout-circle", "outline-draw", "vox-annotate", "hw-path-text", "yt-circle-pointer", "freeze-frame-dressing"]),
+   "still-camera": new Set(["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"]),
+@@ -32,6 +41,48 @@
+ const number = value => typeof value === "number" && Number.isFinite(value);
+ const text = value => typeof value === "string" && value.trim().length > 0;
+ const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
++export const US_STATES_GEODATA = Object.freeze({ file: US_STATES_FILE, sha256: US_STATES_SHA256, stateCount: US_STATES.length });
++
++function decodeUsArc(index) {
++  const source = US_TOPOLOGY.arcs[index < 0 ? ~index : index];
++  let x = 0, y = 0;
++  const points = source.map(([dx, dy]) => {
++    x += dx; y += dy;
++    return [x * US_TOPOLOGY.transform.scale[0] + US_TOPOLOGY.transform.translate[0], y * US_TOPOLOGY.transform.scale[1] + US_TOPOLOGY.transform.translate[1]];
++  });
++  return index < 0 ? points.reverse() : points;
++}
++
++function usStateRings(state) {
++  const polygons = state.type === "MultiPolygon" ? state.arcs : [state.arcs];
++  return polygons.flatMap(polygon => polygon.map(ring => ring.flatMap((index, position) => decodeUsArc(index).slice(position ? 1 : 0))));
++}
++
++function projectUsPoint(point, id) {
++  let [lon, lat] = point;
++  if (id === "02") { if (lon > 0) lon -= 360; return [235 + (lon + 180) * 7.1, 875 - (lat - 50) * 8.7]; }
++  if (id === "15") return [675 + (lon + 161) * 27, 870 - (lat - 18) * 24];
++  return [260 + (lon + 125) * 23.7, 790 - (lat - 24) * 22.5];
++}
++
++function usStatePath(state) {
++  return usStateRings(state).filter(ring => ring.length >= 3).map(ring => ring.map((point, index) => {
++    const [x, y] = projectUsPoint(point, state.id);
++    return `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
++  }).join(" ") + "Z").join(" ");
++}
++
++function usStateCenter(state) {
++  const points = usStateRings(state).flat().map(point => projectUsPoint(point, state.id));
++  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
++  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
++}
++
++function hexMix(a, b, t) {
++  const parse = color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
++  const av = parse(a), bv = parse(b);
++  return `#${av.map((value, index) => Math.round(value + (bv[index] - value) * t).toString(16).padStart(2, "0")).join("")}`;
++}
+ const sha256 = /^[a-f0-9]{64}$/i;
+ const REF = /^[A-Za-z0-9][A-Za-z0-9._:/-]{1,159}$/;
+ 
+@@ -179,10 +230,23 @@
+     sourceErrors(params, errors);
+     if (!params.geometry || !Array.isArray(params.geometry.outline) || params.geometry.outline.length < 3) errors.push("map requires source-bound geometry.outline; the renderer never invents geographic geometry");
+     if (!text(params.geometry?.sourceId) || !sha256.test(params.geometry?.sha256 || "")) errors.push("map geometry must carry sourceId and SHA-256 provenance");
++    if (params.geometry?.sourceId !== "us-atlas-states-10m" || params.geometry?.sha256 !== US_STATES_SHA256) errors.push("map geometry must bind the bundled US state topology by sourceId and SHA-256");
+     const requiredCoordinates = id === "us-map-flow" ? 2 : 1;
+     if (!Array.isArray(params.geometry?.coordinates) || params.geometry.coordinates.length < requiredCoordinates) errors.push(`${id} requires at least ${requiredCoordinates} source-bound coordinates`);
+     if (Array.isArray(params.geometry?.coordinates) && params.geometry.coordinates.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1)) errors.push("map coordinates must be normalized source-bound [x,y] points in 0..1");
+     if (id === "us-map-flow" && (!text(params.origin) || !text(params.destination))) errors.push("us-map-flow requires bound origin and destination labels");
++    if (!text(params.legendTitle)) errors.push("map requires a visible legendTitle");
++    if (!Array.isArray(params.regions) || params.regions.length < 2 || params.regions.length > 8) errors.push("map requires two to eight source-bound state values");
++    else {
++      const seen = new Set();
++      for (const [index, row] of params.regions.entries()) {
++        const id = String(row?.id ?? "").padStart(2, "0");
++        if (!US_STATE_NAMES.has(id) || seen.has(id)) errors.push(`map region ${index + 1} needs a unique bundled state FIPS id`);
++        seen.add(id);
++        if (row?.label !== US_STATE_NAMES.get(id)) errors.push(`map region ${index + 1} label must match its state geography`);
++        if (!number(row?.value) || !text(row?.unit) || !text(row?.sourceId)) errors.push(`map region ${index + 1} requires a bound value, unit and sourceId`);
++      }
++    }
+   }
+   if (family === "document") { targetErrors(params.target, errors); sourceErrors(params, errors); if (!text(params.quote || params.label)) errors.push("document treatment requires an exact source-text quote or label"); }
+   if (family === "archival-texture") {
+@@ -242,6 +306,27 @@
+ }
+ function visibleLabel(params) { return String(params.label || params.title || params.quote || ""); }
+ function valuesOf(params) { return Array.isArray(params.points) ? params.points : Array.isArray(params.rows) ? params.rows : []; }
++function renderUsMapSvg(id, params, palette, label) {
++  const regions = new Map(params.regions.map(row => [String(row.id).padStart(2, "0"), row]));
++  const values = params.regions.map(row => row.value), lo = Math.min(...values), hi = Math.max(...values);
++  const color = value => hexMix("#315B72", palette.signal, hi === lo ? .72 : .22 + .78 * (value - lo) / (hi - lo));
++  const states = US_STATES.map(state => {
++    const row = regions.get(state.id), fill = row ? color(row.value) : "#294454";
++    const [cx, cy] = usStateCenter(state);
++    const stateLabel = row ? `<text class="catalog-us-state-label" x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle">${US_ABBR[state.id]}</text>` : "";
++    return `<path class="catalog-us-state" data-state="${state.id}"${row ? ` data-value="${esc(row.value)}"` : ""} d="${usStatePath(state)}" fill="${fill}" stroke="${palette.paper}" stroke-opacity=".72" stroke-width="1.5"/>${stateLabel}`;
++  }).join("");
++  const legendHeight = Math.min(680, 174 + params.regions.length * 64);
++  const legendRows = params.regions.map((row, index) => {
++    const y = 306 + index * 64;
++    return `<rect x="1390" y="${y - 30}" width="27" height="27" fill="${color(row.value)}"/><text class="catalog-us-legend-name" x="1432" y="${y - 7}">${esc(row.label)}</text><text class="catalog-us-legend-value" text-anchor="end" x="1835" y="${y + 19}">${esc(`${formatDataValue(row.value, params)} ${row.unit}`)}</text>`;
++  }).join("");
++  const legend = `<g class="catalog-us-legend"><rect x="1360" y="194" width="500" height="${legendHeight}" rx="8" fill="${palette.ink}" stroke="${palette.muted}" stroke-width="2"/><text class="catalog-us-legend-title" x="1390" y="248">${esc(params.legendTitle)}</text>${legendRows}<text class="catalog-us-legend-foot" x="1390" y="${330 + params.regions.length * 64}">State values from bound source rows</text></g>`;
++  const points = params.geometry.coordinates.map(point => [210 + Number(point[0]) * 1090, 252 + Number(point[1]) * 533]);
++  const start = points[0], end = points.at(-1);
++  const flow = id === "us-map-flow" ? `<path class="catalog-us-flow" d="M${start[0].toFixed(1)} ${start[1].toFixed(1)} Q${((start[0] + end[0]) / 2).toFixed(1)} ${(Math.min(start[1], end[1]) - 135).toFixed(1)} ${end[0].toFixed(1)} ${end[1].toFixed(1)}" fill="none" stroke="${palette.signal}" stroke-width="8" stroke-linecap="round"/><circle cx="${start[0]}" cy="${start[1]}" r="13" fill="${palette.signal}"/><circle cx="${end[0]}" cy="${end[1]}" r="13" fill="${palette.signal}"/><text class="catalog-us-flow-label" x="${start[0] + 16}" y="${start[1] - 22}">${esc(params.origin)}</text><text class="catalog-us-flow-label" x="${end[0] - 16}" y="${end[1] - 22}" text-anchor="end">${esc(params.destination)}</text>` : "";
++  return `<svg class="catalog-us-map" viewBox="0 0 1920 1080" role="img" aria-label="United States state map"><text class="title" x="210" y="148">${label}</text><g class="catalog-us-states">${states}</g>${flow}${legend}<text class="source" x="220" y="976">GEOGRAPHY · U.S. Census / us-atlas · VALUES · ${esc(params.source.sourceId)}</text></svg>`;
++}
+ function renderSvg(id, params, palette) {
+   const gold = palette.signal, paper = palette.paper, ink = palette.ink, muted = palette.muted;
+   const label = esc(visibleLabel(params));
+@@ -277,13 +362,7 @@
+     const bars = rows.slice(0, 8).map((row, i) => { const y = 270 + i * 92, width = clamp(Math.abs(Number(row.value) || 0) / max * 780, 0, 780); return `<text class="row-label" x="260" y="${y + 27}">${esc(row.label)}</text><rect class="catalog-chart-bar" x="560" y="${y}" width="${width}" height="50" rx="4" fill="${i % 2 ? muted : gold}"/><text class="row-value" x="${Math.min(1390, 574 + width)}" y="${y + 35}">${esc(`${formatDataValue(row.value, params)} ${row.unit || params.unit || ""}`.trim())}</text>`; }).join("");
+     return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${bars}<text class="source" x="240" y="940">SOURCE · ${esc(params.source?.sourceId || params.provenance?.sourceId || "")}</text></svg>`;
+   }
+-  if (FAMILY.map.has(id)) {
+-    const points = params.geometry.coordinates;
+-    const coords = points.map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
+-    const outline = (params.geometry?.outline || []).map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
+-    const dots = points.map((point, index) => `<circle cx="${Math.round(Number(point[0]) * 1500 + 210)}" cy="${Math.round(Number(point[1]) * 700 + 170)}" r="${index === 0 ? 20 : 14}"/>`).join("");
+-    return `<svg viewBox="0 0 1920 1080"><polygon points="${outline}" fill="${paper}" opacity=".08" stroke="${muted}" stroke-width="4"/><polyline points="${coords}" fill="none" stroke="${gold}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>${dots}<text class="title" x="220" y="900">${label}</text><text class="source" x="220" y="960">SOURCE · ${esc(params.geometry?.sourceId || "")}</text></svg>`;
+-  }
++  if (FAMILY.map.has(id)) return renderUsMapSvg(id, params, palette, label);
+   if (FAMILY["still-camera"].has(id)) return `<svg viewBox="0 0 1920 1080" aria-hidden="true"></svg>`;
+   if (FAMILY.structure.has(id)) {
+     const place = esc(params.place || ""), date = esc(params.date || "");
+@@ -384,6 +463,7 @@
+     : `tl.fromTo('#catalog-${id}',{${from}},{${motion},duration:${transitionDuration.toFixed(3)},ease:'power1.inOut'},t0);`;
+   const css = `@font-face{font-family:'Inter WD';src:url(fonts/Inter-Variable-400-600-v20-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'Barlow Condensed WD';src:url(fonts/BarlowCondensed-SemiBold-v13-latin.woff2) format('woff2');font-weight:600;font-display:swap}@font-face{font-family:'IBM Plex Sans WD';src:url(fonts/IBMPlexSans-Variable-400-600-v23-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'IBM Plex Mono WD';src:url(fonts/IBMPlexMono-Regular-v20-latin.woff2) format('woff2');font-weight:400;font-display:swap}.catalog-adopted{position:absolute;inset:0;overflow:hidden;background:${colors.ink};color:${colors.paper};font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif}.catalog-photo,.catalog-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.catalog-foreground{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.025)}.catalog-art svg{width:100%;height:100%}.catalog-art text{font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif;fill:${colors.paper};font-size:42px;font-weight:600}.catalog-art text.title{font-family:'Barlow Condensed WD','Barlow Condensed',sans-serif;font-size:80px;letter-spacing:.015em}.catalog-art text.source,.catalog-art text.row-label,.catalog-art text.row-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:42px}.catalog-art text.comparison-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:92px;fill:${colors.paper}}.catalog-art .row-label{fill:${colors.paper}}.catalog-label{position:absolute;left:8%;right:8%;bottom:10%;font-size:42px;line-height:1.15;font-weight:600;color:${colors.paper};text-shadow:0 2px 12px ${colors.ink}}.catalog-reconstruction{position:absolute;right:8%;top:8%;padding:12px 18px;border:2px solid ${colors.signal};font:26px 'IBM Plex Mono WD',monospace;background:${colors.ink};color:${colors.paper}}.catalog-counter{position:absolute;inset:18% 8%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}.catalog-value{font:600 180px 'Barlow Condensed WD','Barlow Condensed',sans-serif;color:${colors.signal}}.catalog-unit,.catalog-counter-label{font:600 48px 'Inter WD',Inter,sans-serif;color:${colors.paper}}.catalog-state-compare{position:absolute;inset:0;overflow:hidden}.catalog-state{position:absolute;inset:0}.catalog-state img{width:100%;height:100%;object-fit:cover}.catalog-state-1{clip-path:inset(0 50% 0 0)}.catalog-state span{position:absolute;left:8%;bottom:10%;font:600 42px 'IBM Plex Mono WD',monospace;background:${colors.ink};padding:10px 16px}.catalog-state-1 span{left:auto;right:8%}.catalog-wipe-line{position:absolute;left:50%;top:0;bottom:0;width:5px;background:${colors.signal}}.catalog-seam-transition{background:transparent}.catalog-seam-transition .catalog-art{pointer-events:none}`;
+   const assets = [...FONT_ASSETS];
++  if (FAMILY.map.has(id)) assets.push({ role: "bundled-us-state-geography", file: US_STATES_FILE, sha256: US_STATES_SHA256 });
+   const sourceFile = input?.media?.file || input?.media?.sourceFile || input?.media?.path || params.imageFile;
+   if (text(sourceFile) && !/^(https?:|data:)/i.test(sourceFile)) assets.push({ role: "reviewed-source", file: sourceFile, ...(input?.media?.sha256 ? { sha256: input.media.sha256 } : {}) });
+   if (text(params.depthMap?.file)) assets.push({ role: "depth-map", file: params.depthMap.file, sha256: params.depthMap.sha256 });
+@@ -395,7 +475,8 @@
+   });
+   for (const [index, chapter] of (params.chapters || []).entries()) if (text(chapter?.file)) assets.push({ role: `story-chapter-${index + 1}`, file: chapter.file, sha256: chapter.sha256 });
+   const treatmentCss = `.catalog-reconstruction{font-size:42px;line-height:1.1;z-index:12;opacity:1}.catalog-grade-split-reveal .catalog-state-0 img{filter:sepia(.22) saturate(.72) contrast(.94)}.catalog-grade-split-reveal .catalog-state-1 img{filter:saturate(1.08) contrast(1.06)}#catalog-number-wheel .catalog-value{font-family:'IBM Plex Mono WD',monospace;padding:.04em .14em;border:3px solid ${colors.muted};background:linear-gradient(180deg,${colors.ink} 0%,${colors.muted} 48%,${colors.ink} 52%,${colors.ink} 100%);letter-spacing:.1em}.catalog-focus-label{position:absolute;top:9%;max-width:40%;padding:10px 16px;background:${colors.ink};border:2px solid ${colors.muted};font:600 42px 'IBM Plex Mono WD',monospace;z-index:4}.catalog-focus-label-0{left:8%}.catalog-focus-label-1{right:8%;text-align:right}.catalog-story-track{will-change:transform}.catalog-marker-highlight-fill{transform-box:fill-box;transform-origin:left center}.catalog-marker-highlight-text{font-family:'IBM Plex Sans WD',Inter,sans-serif;font-size:52px;font-weight:600;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:3px;stroke-linejoin:round}.catalog-story-title{font-size:46px!important;font-weight:700!important}.catalog-story-source{font-family:'IBM Plex Mono WD',monospace!important;font-size:30px!important;fill:${colors.muted}!important}.catalog-match-cut-cover{transform-box:fill-box;transform-origin:center center;transform-style:preserve-3d;backface-visibility:hidden}`;
+-  return { html: html.replace(`data-treatment="${id}"`, `id="catalog-${id}" data-treatment="${id}"`), css: `${css}\n${treatmentCss}`, timeline, assets, qa: { expectText: [label, ...(params.reconstruction === true ? [NO_RECONSTRUCTION] : [])].filter(Boolean), expectElements: ["svg", `data-family=${familyFor(id)}`] } };
++  const mapCss = FAMILY.map.has(id) ? `.catalog-us-map .catalog-us-state-label{font:700 22px 'Inter WD',sans-serif;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:3px}.catalog-us-map .catalog-us-legend-title{font:700 34px 'Inter WD',sans-serif;fill:${colors.paper}}.catalog-us-map .catalog-us-legend-name{font:600 27px 'Inter WD',sans-serif;fill:${colors.paper}}.catalog-us-map .catalog-us-legend-value{font:600 24px 'IBM Plex Mono WD',monospace;fill:${colors.signal}}.catalog-us-map .catalog-us-legend-foot{font:22px 'IBM Plex Mono WD',monospace;fill:${colors.muted}}.catalog-us-map .catalog-us-flow-label{font:700 30px 'Inter WD',sans-serif;fill:${colors.paper};paint-order:stroke;stroke:${colors.ink};stroke-width:5px}.catalog-us-map text.source{font-size:25px}` : "";
++  return { html: html.replace(`data-treatment="${id}"`, `id="catalog-${id}" data-treatment="${id}"`), css: `${css}\n${treatmentCss}\n${mapCss}`, timeline, assets, qa: { expectText: [label, ...(FAMILY.map.has(id) ? [params.legendTitle, ...params.regions.map(row => `${formatDataValue(row.value, params)} ${row.unit}`)] : []), ...(params.reconstruction === true ? [NO_RECONSTRUCTION] : [])].filter(Boolean), expectElements: ["svg", `data-family=${familyFor(id)}`, ...(FAMILY.map.has(id) ? ["catalog-us-states", "catalog-us-legend"] : [])] } };
+ }
+ 
+ export function createCatalogAdoptedRenderer(treatment) {
+
+tokens used
+183,942
+## W486 report
+
+**Root cause:** The catalog fixture supplied a five-point synthetic outline, and the renderer drew it as one polygon. It never loaded state boundaries or displayed parameter-bound state values.
+
+**Fix:** Both treatments now embed paths for all fifty states from local topology. State boundaries remain visible, selected states receive parameter-bound fills and labels, both maps show a value legend, and `us-map-flow` places its route over the same geography. The renderer makes no runtime map request.
+
+**Data added:** [US state topology](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W486/build/fixtures/maps/us-atlas-states-10m.json) is 114,555 bytes. It comes from `us-atlas` 3.0.1; the ISC [license](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W486/build/fixtures/maps/us-atlas-LICENSE.txt) and source details are recorded in [RIGHTS.md](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W486/build/fixtures/maps/RIGHTS.md).
+
+`node --check`, the catalog treatment unit tests, architecture regressions, and `git diff --check` passed. The host still needs to run the GPU catalog fixture render and S27 visual review for both maps, including the Alaska and Hawaii insets. No render or commit was made in this lane. **Hold the merge until EP001 completes**, as ordered.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

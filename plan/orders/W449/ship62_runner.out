@@ -1,0 +1,22 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 10
+[ship 21:25:32] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=31608
+stale-state phase=ship-after-autopilot-start inspected=290 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:17,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:289 report=build/runtime/ship_reports/2026-10-11T19-25-33-639Z-ship-after-autopilot-start-28660-1324cff0-1153-4a8d-934a-97621961ea97.json
+SHIP_EXIT=0
+[21:25:42] receipts: P00.json P01.json P02.json P03.json 
+FAILURE DETAIL: ../channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-f094e4c6280cee7123d9ae4b0868692c00d2def5198cf0aed36d1d7dad476ec1/stages/P04/attempts/c85b4ff1-d5f5-4924-902c-e7415ff8e09a/error_detail.json
+{
+  "schemaVersion": 1,
+  "stageId": "P04",
+  "chain": [
+    {
+      "message": "requirement must have a nonempty requirementId or id",
+      "code": null,
+      "errorClass": null,
+      "admissionReason": null,
+      "reason": null,
+      "stack": "TypeError: requirement must have a nonempty requirementId or id\n    at normalizeRequirementId (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/provider_frontier.mjs:123:51)\n    at openProviderFrontier (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/provider_frontier.mjs:420:16)\n    at runDiscoveryFrontier (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/provider_frontier.mjs:905:20)\n    at runDiscoveryFrontier (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p04_discovery.mjs:46:10)\n    at adaptS12ProviderFrontier (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_media_adapters.mjs:133:26)\n    at async produceP04 (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p04_discovery.mjs:288:21)\n    at async runPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:176:18)\n    at async main (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p04_discovery.mjs:313:69)"
+    }
+  ]
+}

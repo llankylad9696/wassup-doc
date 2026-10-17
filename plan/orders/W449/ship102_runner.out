@@ -1,0 +1,33 @@
+[ship 16:24:49] ship preflight
+ship preflight: READY (167546 channel JSON files checked)
+[ship 16:26:34] export W287 provider qualification snapshot
+[ship 16:28:00] preship check
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w470_plan_inputs.mjs reasons=trace-foreign,trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w474b_temp_containment.mjs reasons=trace-foreign,trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w475_p_audio_benchmark.mjs reasons=input-changed-during-test,input-changed-during-test:.tmp/w475-p-audio-manifest-test.json,input-changed-during-test:@probe/.tmp/w475-p-audio-manifest-test.json
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w507_visual_integrity.mjs reasons=tool-unrecognized-option:ffmpeg,tool-unresolved-filter:[graded]blend,tool-unresolved-filter:normalize,tool-unresolved-filter:split
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w510_p05_moment_index.mjs reasons=tool-unresolved-filter:[1
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w538_trace_tools.mjs reasons=trace-foreign,trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_workspace_hygiene.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/tests/astra_recovery_policy.test.mjs reasons=trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/pool_batch_identity.test.mjs reasons=input-changed-during-test,input-changed-during-test:@list/engine/tests/.tmp,trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/pool_first_w103_offline.test.mjs reasons=trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/pool_harvest.test.mjs reasons=input-changed-during-test,input-changed-during-test:@list/engine/tests/.tmp,input-changed-during-test:@probe/engine/tests/.tmp,tool-cwd-in-root:git,trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/stage_journal_lock.test.mjs reasons=trace-missing-child,trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_c_media_planning.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/tests/control_plane_writer.test.mjs reasons=trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_a_resume_intake.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_d_storyboard_audio_bridge.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_e_s23_s26.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_e_s27_s30.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_gemini_admission.mjs reasons=input-changed-during-test,input-changed-during-test:@probe/build/runtime/test-gemini-admission/journal.jsonl,input-changed-during-test:@probe/build/runtime/test-gemini-admission/state.json,input-changed-during-test:build/runtime/test-gemini-admission,input-changed-during-test:build/runtime/test-gemini-admission/journal.jsonl,input-changed-during-test:build/runtime/test-gemini-admission/state.json
+CACHE_TRACE_INCOMPLETE test=build/tools/test_object_3d.mjs reasons=tool-cwd-in-root:chrome-headless-shell
+CACHE_TRACE_INCOMPLETE test=build/tools/test_still_motion.mjs reasons=tool-cwd-in-root:python,tool-python-untraced-reads
+CACHE_TRACE_INCOMPLETE test=build/tools/test_temporal_frame_packet.mjs reasons=tool-unrecognized-option:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_vo_master.mjs reasons=tool-unrecognized-option:ffmpeg,tool-unresolved-filter:[b]amix,tool-unresolved-filter:acompressor,tool-unresolved-filter:adeclick,tool-unresolved-filter:afftdn,tool-unresolved-filter:agate,tool-unresolved-filter:alimiter,tool-unresolved-filter:astats,tool-unresolved-filter:deesser,tool-unresolved-filter:ebur128,tool-unresolved-filter:equalizer,tool-unresolved-filter:highpass,tool-unresolved-filter:lowpass
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w513_media_enhance.mjs reasons=tool-unrecognized-option:ffmpeg,tool-unresolved-filter:deflicker,tool-unresolved-filter:delogo,tool-unresolved-filter:hqdn3d,tool-unresolved-filter:unsharp
+PRESHIP_PHASE test_pool seconds=2551 status=failed
+[ship 17:11:46] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW SLOWER_THAN_HISTORY 2845s preship none
+SHIP_EXIT=killed-by-director (pool serial fallback after build/.tmp mutation)

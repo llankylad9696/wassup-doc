@@ -1,0 +1,9 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 13
+[ship 01:08:10] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=6024
+stale-state phase=ship-after-autopilot-start inspected=288 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,provider-watch-evidence:16,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:287 report=build/runtime/ship_reports/2026-10-10T23-08-11-416Z-ship-after-autopilot-start-676-883f4e39-9ef1-4300-b734-4501969fc195.json
+SHIP_EXIT=0
+[01:08:19] receipts: P00.json 
+[01:19:22] receipts: P00.json P01.json 
+[01:31:25] receipts: P00.json P01.json P02.json 

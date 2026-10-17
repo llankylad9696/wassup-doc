@@ -1,0 +1,200 @@
++    for(const gap of gaps){const unit=await checkpointGap({context,gap,frontier,opusClient:route.opusClient,policy,resolver,queryLedger});resolved.resolutions.push(...unit.resolutions);resolved.deferred.push(...unit.deferred);}
+     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
+     resolutions=resolved.resolutions;
+     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
+diff --git a/build/tools/test_p05_pair_checkpoint.mjs b/build/tools/test_p05_pair_checkpoint.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd5012b263859b4dd4efdb4cec33bc92e452fb8d
+--- /dev/null
++++ b/build/tools/test_p05_pair_checkpoint.mjs
+@@ -0,0 +1,26 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {checkpointPair} from "./p05_checks.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++
++const root=makeTestTempDir("p05-pair-checkpoint"),runId=`run-v1-${"a".repeat(64)}`;
++const candidate={candidateId:"candidate-a"},requirement={opportunityId:"requirement-a",relevanceRubric:{minimumScore:50,minimumCoverage:0.5}};
++let calls=0;
++const context={root,episode:"EP937",runId,stageId:"P05",policy:{productionLunaTransport:{policyHash:"fixture"}},capabilitySnapshot:null,services:{candidateChecks:async()=>{calls++;return {check:{decision:"REJECT"},checkContext:{requirement},materialization:null,checkedCandidate:candidate};}}};
++try{
++  const pair={candidate,requirement};
++  assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
++  assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
++  assert.equal(calls,1,"a completed exact pair reuses its checkpoint");
++  await checkpointPair(context,{candidate,requirement:{...requirement,relevanceRubric:{minimumScore:70,minimumCoverage:0.5}}},null);
++  assert.equal(calls,2,"changed rubric changes pair identity");
++  const deferred={...context,services:{candidateChecks:async()=>{throw Object.assign(new Error("offline"),{code:"TRANSPORT_FAILURE"});}}};
++  const failed=await checkpointPair(deferred,{candidate:{candidateId:"candidate-b"},requirement},null);
++  assert.equal(failed.status,"DEFERRED");assert.equal(failed.cause.code,"TRANSPORT_FAILURE");
++  assert.equal(failed.reviewed.check.decision,"REJECT");
++  assert.equal(failed.reviewed.check.checks.find(row=>row.type==="relevance").status,"UNKNOWN");
++  const store=JSON.parse(fs.readFileSync(path.join(root,"build/runtime/pipeline/stage_retries.json"),"utf8"));
++  assert(Object.keys(store.workUnits).some(key=>key.includes("P05:deferred:")),"deferred pair has durable typed work-unit evidence");
++  console.log("P05 pair checkpoint tests passed");
++}finally{removeTempDirSafe(root);}
+diff --git a/build/tools/test_p08_gap_resolution.mjs b/build/tools/test_p08_gap_resolution.mjs
+index 8b4e1814f70e44f8d97a8774e31ff4de85c575ff..4ccf5956262b4f1ce5ef750039fee4088cd3ddf1
+--- a/build/tools/test_p08_gap_resolution.mjs
++++ b/build/tools/test_p08_gap_resolution.mjs
+@@ -2,12 +2,13 @@
+ import fs from "node:fs";
+ import crypto from "node:crypto";
+ import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
+-import {resolveGaps, validateGapResolution, buildTerminalGapLedger} from "./p08_gap_resolution.mjs";
++import {resolveGaps, validateGapResolution, buildTerminalGapLedger, checkpointGap} from "./p08_gap_resolution.mjs";
+ import {buildQueryVariants} from "./lib/query_builder.mjs";
+ import {loadProviderContract} from "./lib/provider_contracts.mjs";
+ import {reviewP08WidenedPicks,applyReviewedWidenedPicks} from "./p08_gap_resolution.mjs";
+ import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
+ import {validate as validateSchema} from "./lib/schema_check.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+ 
+ const fixtureEpisode = assertFixtureEpisode(`${FIXTURE_RANGE_LABEL.split("-")[0].slice(0, -2)}37`, "scope P08 contract tests");
+ assert.match(fixtureEpisode, /^EP\d{3}$/);
+@@ -88,7 +89,21 @@
+ const managedExhausted = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("all configured models exhausted"), {code: "QUOTA_EXHAUSTED"}); }}, policy});
+ assert.equal(managedExhausted.resolutions[0].terminalCode, "QUOTA_EXHAUSTED");
+ assert.equal(managedExhausted.resolutions[0].opusDecisionReceipt, null, "exhaustion never creates a model decision receipt");
+-await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"}); }}, policy}), error => error.code === "AUTH_UNAVAILABLE");
++const partial=await resolveGaps({gaps: [makeGap(),makeGap({gapId:"gap-b"})], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async request => { if(JSON.parse(request.userText).gapId==="gap-a")throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"});return managedClient.complete(request); }}, policy});
++assert.equal(partial.deferred.length,1,"typed editorial failure is retained as a deferred gap");
++assert.equal(partial.deferred[0].code,"AUTH_UNAVAILABLE");
++assert.equal(partial.resolutions[0].gapId,"gap-b","later independent gap still resolves");
++
++// A deferred gap does not poison a later completed gap checkpoint.
++const gapRoot=makeTestTempDir("p08-gap-units"),gapContext={root:gapRoot,episode:fixtureEpisode,runId:`run-v1-${"8".repeat(64)}`,policy:{editorialModelOptions:{policyHash:"fixture"}},runConfig:{inputHashes:{}}};
++try{
++ let calls=0;const unitResolver=async({gaps})=>{calls++;return gaps[0].gapId==="gap-a"?{resolutions:[],deferred:[{gapId:"gap-a",code:"AUTH_UNAVAILABLE"}]}:{resolutions:[{gapId:"gap-b",terminalCode:"NO_COVERAGE"}],deferred:[]};};
++ const args={context:gapContext,frontier:makeFrontier(),opusClient:managedClient,policy,queryLedger:[],resolver:unitResolver};
++ assert.equal((await checkpointGap({...args,gap:makeGap()})).deferred.length,1);
++ assert.equal((await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})})).resolutions[0].gapId,"gap-b");
++ await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})});assert.equal(calls,2,"completed gap is reused after a peer defers");
++ const stored=JSON.parse(fs.readFileSync(`${gapRoot}/build/runtime/pipeline/stage_retries.json`,"utf8"));assert(Object.keys(stored.workUnits).some(key=>key.includes("P08:deferred:")));
++}finally{removeTempDirSafe(gapRoot);}
+ 
+ const p08Fixture=createLunaTransportFixture({taskName:"p08-independent-review",base:process.cwd()}),p08Context=p08Fixture.context;
+ try {
+diff --git a/build/tools/test_p12_content_reuse.mjs b/build/tools/test_p12_content_reuse.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d55a76332f64fc5d0b240932e6506cf79aecb9ca
+--- /dev/null
++++ b/build/tools/test_p12_content_reuse.mjs
+@@ -0,0 +1,10 @@
++import assert from "node:assert/strict";
++import {buildQaReuseIdentity} from "./lib/p_delivery_adapters.mjs";
++
++const sha="a".repeat(64),mediaManifest={items:[{itemId:"chapter-one",sha256:sha,kind:"video"}]};
++const first=buildQaReuseIdentity({scope:"P12_CHAPTERS",mediaManifest,policy:{route:"luna"},rubric:{version:1},route:{provider:"codex-subscription",model:"gpt-6-luna",transport:"codex-session",accountId:"codex-a"},reviewerIdentity:{provider:"codex-subscription",model:"gpt-6-luna",sessionId:"review-one",requestId:"request-one",accountId:"codex-a"},producerIdentity:{provider:"engine",model:"p-stage-runtime",sessionId:"attempt-one",requestId:"producer-one"},findings:[]});
++const next=buildQaReuseIdentity({scope:"P12_CHAPTERS",mediaManifest,policy:{route:"luna"},rubric:{version:1},route:{provider:"codex-subscription",model:"gpt-6-luna",transport:"codex-session",accountId:"codex-b"},reviewerIdentity:{provider:"codex-subscription",model:"gpt-6-luna",sessionId:"review-two",requestId:"request-two",accountId:"codex-b"},producerIdentity:{provider:"engine",model:"p-stage-runtime",sessionId:"attempt-two",requestId:"producer-two"},findings:[]});
++assert.equal(first.identitySha256,next.identitySha256,"attempt and account provenance do not change QA content identity");
++const changed=buildQaReuseIdentity({scope:"P12_CHAPTERS",mediaManifest:{items:[{itemId:"chapter-one",sha256:"b".repeat(64),kind:"video"}]},policy:{route:"luna"},rubric:{version:1},route:{provider:"codex-subscription",model:"gpt-6-luna",transport:"codex-session"},reviewerIdentity:{provider:"codex-subscription",model:"gpt-6-luna",sessionId:"review-two",requestId:"request-two"},producerIdentity:{provider:"engine",model:"p-stage-runtime",sessionId:"attempt-two",requestId:"producer-two"},findings:[]});
++assert.notEqual(first.identitySha256,changed.identitySha256,"changed media bytes invalidate QA reuse");
++console.log("P12 content reuse identity tests passed");
+diff --git a/build/tools/test_p12_p13_pipeline.mjs b/build/tools/test_p12_p13_pipeline.mjs
+index 80bf45cbd3f3b785b4d52187d4b8986e2a5586fa..7c42e1d68016ba277fdfbcf16df7d89c1f57855e
+--- a/build/tools/test_p12_p13_pipeline.mjs
++++ b/build/tools/test_p12_p13_pipeline.mjs
+@@ -5,7 +5,7 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+-import {produceP12, produceP13} from "./lib/p_delivery_adapters.mjs";
++import {produceP12, produceP13, adaptS27IndependentQa} from "./lib/p_delivery_adapters.mjs";
+ import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
+ import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
+ import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
+@@ -156,6 +156,11 @@
+   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
+   assert.equal(p12Result.outputs.find(row => row.role === "verification").payload.status, "delivery-verified");
+   assert.deepEqual(p12Result.outputs.find(row => row.role === "chapter-audit").payload.findings, []);
++  const finalReview=p12Result.outputs.find(row=>row.role==="reviews").payload.reviews.find(row=>row.scope==="P12_FINAL");
++  let repeatedReviewCalls=0;
++  const reusedFinalReview=await adaptS27IndependentQa({context:p12Context,scope:"P12_FINAL",mediaManifest:{items:[{itemId:"assembled-final",sha256:`sha256:${fileSha(finalRelative)}`,path:finalRelative}]},reviewer:async()=>{repeatedReviewCalls++;throw new Error("exact final QA should reuse its authenticated review");},producerIdentity:p12AdapterServices.producerIdentity});
++  assert.equal(repeatedReviewCalls,0,"identical final media and policy reuse P12 QA without another reviewer call");
++  assert.equal(reusedFinalReview.requestId,finalReview.requestId);
+   const p12Gate = await validateP12({context: {...p12Context, paths: {receipts: path.join(root, "build/runtime/pipeline", episode, "receipts")}},
+     outputs: p12Result.outputs.map(row => ({role: row.role, payload: row.payload})), phase: "post"});
+   assert.deepEqual(p12Gate, {ok: true, errors: []}, "P12 passes only with complete current chapter QA, independent review, assembly and delivery evidence");
+diff --git a/build/tools/test_p_editorial_options.mjs b/build/tools/test_p_editorial_options.mjs
+index 6e7852939aff825e6c41191718be35014ea8610c..ffdb98732f71b8a28047e36f61afcfd8890c5e2f
+--- a/build/tools/test_p_editorial_options.mjs
++++ b/build/tools/test_p_editorial_options.mjs
+@@ -29,7 +29,7 @@
+   const transports={accounts:[{id:"codex-a",home:"fixture-a"}],codex:async req=>{calls++;if(req.model==="gpt-6-astra")throw Object.assign(new Error("model quota"),{code:"QUOTA_EXHAUSTED",scope:"model",nextEligibleAt:new Date(Date.now()+60000).toISOString()});return {text:"{\"ok\":true}",sessionId:"codex-session",requestId:"sol-request",responseId:"sol-response",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false}};}};
+   const done=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input,transports});assert.equal(done.routeEvidence.selectedModel,"gpt-6-sol");assert.equal(done.substituteModel,"gpt-6-sol");assert.equal(done.routeEvidence.accountId,"codex-a");assert.equal(done.routeEvidence.attempts.length,2);assert.equal(validateEditorialReceipt(done,{taskName:"p07-base-allocation",policy:ctx.policy.editorialModelOptions}).ok,true);
+   const reused=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input,transports});assert.equal(reused.routeEvidence.executionHash,done.routeEvidence.executionHash);assert.equal(calls,2,"completed work reuses the accepted execution without probing a model again");
+-  const otherRun=context(f,"run-v1-"+"f".repeat(64)),crossRun=await runEditorialCompletion({context:otherRun,taskName:"p07-base-allocation",input,transports});assert.equal(calls,2,"identical semantic prompt reuses across runs without transport");assert.deepEqual(crossRun.reusedFrom,{runId:ctx.runId,requestId:done.requestId,identitySha256:crossRun.reusedFrom.identitySha256,recordSha256:crossRun.reusedFrom.recordSha256});assert.equal(crossRun.routeEvidence.executionHash,done.routeEvidence.executionHash,"original route evidence remains intact");assert.equal(crossRun.routeEvidence.attempts.length,2,"original attempt proof remains intact");assert.equal(crossRun.runId,otherRun.runId);
++  const otherRun=context(f,"run-v1-"+"f".repeat(64)),crossRun=await runEditorialCompletion({context:otherRun,taskName:"p07-base-allocation",input,transports:{...transports,accounts:[{id:"codex-b",home:"fixture-b"}],codex:async()=>{throw new Error("account switch must reuse the completed answer");}}});assert.equal(calls,2,"identical semantic prompt reuses across runs without transport");assert.deepEqual(crossRun.reusedFrom,{runId:ctx.runId,requestId:done.requestId,identitySha256:crossRun.reusedFrom.identitySha256,recordSha256:crossRun.reusedFrom.recordSha256});assert.equal(crossRun.routeEvidence.accountId,"codex-a","original account remains provenance");assert.equal(crossRun.routeEvidence.executionHash,done.routeEvidence.executionHash,"original route evidence remains intact");assert.equal(crossRun.routeEvidence.attempts.length,2,"original attempt proof remains intact");assert.equal(crossRun.runId,otherRun.runId);
+   const changed=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input:{...input,userText:"{\"fixture\":false}"},transports});assert.equal(calls,3,"changed semantic prompt makes one eligible call after the recorded Astra cooldown");
+   let reopenedCalls=0,admissionCalls=0;ctx.services.agentSpaceAdmission=async()=>{admissionCalls++;return {authorized:true,balanceAvailable:true,incrementalCostUsd:0,evidenceHash:"sha256:"+"e".repeat(64),expiresAt:new Date(Date.now()+60000).toISOString()};};const reopened=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input:{...input,userText:"{\"new-unit\":true}"},transports:{accounts:[{id:"codex-a",home:"fixture-a"}],codex:async req=>{reopenedCalls++;return {text:"{\"ok\":true}",sessionId:"codex-session",requestId:"fresh-sol",accountId:"codex-a",modelUsed:req.model,usage:{available:false}};},agentSpace:async()=>{throw new Error("disabled Agent.Space must not run");}}});assert.equal(reopened.routeEvidence.selectedModel,"gpt-6-sol");assert.equal(reopenedCalls,1,"model cooldown survives a process-like reopen");assert.equal(admissionCalls,0,"balance evidence and API keys cannot enable the disabled Agent.Space route");
+   const damaged=structuredClone(done);damaged.routeEvidence.accountId="codex-b";assert.equal(validateEditorialReceipt(damaged,{taskName:"p07-base-allocation",policy:ctx.policy.editorialModelOptions}).ok,false);
+diff --git a/build/tools/test_p_luna_routes.mjs b/build/tools/test_p_luna_routes.mjs
+index 54aa04f624ee8c67cd72dadd5b9c88f79e8553d3..c5171edf7a2e5e4f6eac7054e293c8c65a525f55
+--- a/build/tools/test_p_luna_routes.mjs
++++ b/build/tools/test_p_luna_routes.mjs
+@@ -28,12 +28,13 @@
+   const first=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport,input});
+   assert.equal(sends,1);
+   context.runId=`run-v1-${hashCodexValue('next fixture run').slice(7)}`;
+-  const second=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport:async()=>{sends++;throw new Error("reuse must avoid transport");},input});
++  const second=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-b"}],transport:async()=>{sends++;throw new Error("reuse must avoid transport");},input});
+   assert.equal(sends,1);
+   assert.equal(second.text,first.text);
+   assert.equal(second.reusedFrom.runId,first.routeEvidence.runId);
+   assert.deepEqual(second.routeEvidence.reusedFrom,second.reusedFrom);
+   assert.equal(second.routeEvidence.runId,context.runId);
++  assert.equal(second.routeEvidence.accountId,"codex-a","original account remains in provenance after account-free semantic reuse");
+   assert.equal(validateLunaReceipt(second.routeEvidence,{context,taskName,responseText:second.text}).ok,true,"reuse must satisfy downstream admission in the consuming run");
+   assert.equal(validateLunaReceipt(first.routeEvidence,{context,taskName,responseText:first.text}).ok,false,"a source receipt alone is not current-run evidence");
+   context.runId=`run-v1-${hashCodexValue('changed prompt fixture run').slice(7)}`;
+diff --git a/plan/orders/W491/REPORT.md b/plan/orders/W491/REPORT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..47c41cc1471ffdc118b0cbae41a21bf98c3f64b0
+--- /dev/null
++++ b/plan/orders/W491/REPORT.md
+@@ -0,0 +1,32 @@
++# W491 report
++
++Status: implemented and verified in W491; changes remain uncommitted.
++
++## Changed files
++
++- `build/tools/p05_checks.mjs`: added content, route, capability, fair-use, and implementation-bound per-pair work units in the existing stage retry store. A typed transport/capability failure writes a DEFERRED unit and emits an UNKNOWN, ineligible check, allowing other pairs to run while preserving the P05 complete-census gate.
++- `build/tools/lib/p_media_adapters.mjs`: the P05 probe and relevance failure paths now preserve `nextEligibleAt` in their typed errors. P06 behavior remains unchanged.
++- `build/tools/p08_gap_resolution.mjs`: added per-gap work units and DEFERRED attempt records. Managed editorial transport failures defer their gap and let later gaps proceed. P08 still blocks closure when a required decision remains deferred or paused.
++- `build/tools/lib/p_delivery_adapters.mjs`: QA request and ledger identities now bind media hashes, review configuration, route class, and implementation rather than run, attempt, reviewer account, or session. Guarded concat reuses an exact validated final within the current run, rebinds current attempt attestations, and uses a content-based assembly ID. Creative acceptance reuses a passing content-bound Opus decision and rebinds the current assembly/reviewer inputs. Cached QA from another run is re-reviewed when its native/Gemini provenance cannot pass current-run validation.
++- `build/tools/lib/p_luna_routes.mjs`, `build/tools/lib/p_editorial_options.mjs`: removed account ID from semantic model-call reuse identities; account remains in route evidence and attempt provenance.
++- `build/tools/test_p05_pair_checkpoint.mjs`, `build/tools/test_p08_gap_resolution.mjs`, `build/tools/test_p12_content_reuse.mjs`, `build/tools/test_p12_p13_pipeline.mjs`, `build/tools/test_p_luna_routes.mjs`, `build/tools/test_p_editorial_options.mjs`: added exact-pair/gap reuse, partial-failure continuation, actual final-QA cache reuse, media-hash invalidation, and cross-account reuse assertions.
++- `plan/orders/W491/REPORT.md`: this implementation and verification report.
++
++## Before and after
++
++| Area | Before | After |
++| --- | --- | --- |
++| P05 | A relevance/probe error aborted the sequential pair loop and completed pairs were recomputed. | Completed pairs are hash-bound work units; typed failed pairs record DEFERRED and become UNKNOWN checks, so later pairs run. A changed rubric or candidate changes identity. |
++| P08 | One managed non-quota editorial error aborted all gaps; no per-gap completion persisted. | Typed transport failures defer only that gap, later gaps continue, and completed gap work is reusable on retry. The P08 gate still prevents unresolved required gaps from closing. |
++| P12 | QA request keys included run/attempt identity; concat and Opus acceptance reran on every attempt. | QA keys use exact media/config/route content. Exact current-run QA, concat, and acceptance can be reused while current-run evidence is checked. Different-run QA is rerun if its original authenticated receipt cannot be rebound safely. |
++| Luna/editorial | Account switches changed semantic reuse keys. | Equivalent prompts and frozen routes reuse across accounts; original account remains recorded as provenance. |
++
++## Verification output
++
++- `node --check` on all 12 edited/new `.mjs` files: PASS.
++- `git diff --check`: PASS.
++- Focused suites: `test_p05_pair_checkpoint.mjs` PASS; `test_p08_gap_resolution.mjs` PASS; `test_p12_content_reuse.mjs` PASS; `test_p12_p13_pipeline.mjs` PASS; `test_p_luna_routes.mjs` 14/14 PASS; `test_p_editorial_options.mjs` 3/3 PASS; `test_p12_supplier_contract.mjs` 8/8 PASS; `test_p12_gemini_integration.mjs` 9/9 PASS; `test_p12_frozen_profile.mjs` 2/2 PASS.
++- `test_architecture_regressions.mjs`: PASS.
++- `test_p_supervisor.mjs`: PASS (12 safety groups). The suite printed its expected `P_READINESS_AHEAD_GAP` fixture diagnostics, then completed successfully.
++
++No production episode or provider call was run. No commit was made.
+
+tokens used
+193,000
+W491 is implemented in the requested worktree and remains uncommitted.
+
+P05 now checkpoints each candidate pair and records typed failures as ineligible, deferred checks while continuing other pairs. P08 checkpoints each gap and continues after a typed editorial transport failure; unresolved gaps still block closure. P12 uses content-bound QA, concat, and creative-acceptance reuse on retry. Luna and editorial answers can be reused after a Codex account change, with the original account retained in provenance.
+
+Verification passed: `node --check` on all 12 edited or new JavaScript files, the focused tests, architecture regressions, and the P supervisor suite. Cross-run P12 QA is re-reviewed when its original receipt cannot satisfy current-run validation.
+
+The exact file list, before and after behavior, and test output are in [REPORT.md](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W491/plan/orders/W491/REPORT.md>).
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

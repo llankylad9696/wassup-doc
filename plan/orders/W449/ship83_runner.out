@@ -1,0 +1,16 @@
+[ship 00:53:58] ship preflight
+ship preflight: READY (40898 channel JSON files checked)
+[ship 00:54:09] export W287 provider qualification snapshot
+[ship 00:54:37] preship check
+VALIDATION_RECORDED preship identity=a38cea26532c5051b6349209bd6e88c65978aae54b26691a5992e47790acd17f
+[ship 01:12:10] preship completed
+[ship 01:12:20] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 01:12:20] engine:release at e621765
+[ship 01:14:01] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=404 cleaned=0 classes=active-job-lease:1,codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:18,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:291 report=build/runtime/ship_reports/2026-10-12T23-14-01-411Z-ship-before-autopilot-stop-24132-d623fbc8-4dbb-4d9c-8852-a1b1a1ad48ad.json
+autopilot stop refused: autopilot drain timed out after 60000ms; no stage owner was killed; liveStageOwners=[{"pid":16784,"stage":"P04","episode":"EP001","runId":"fb4be16f-ef1a-4628-868e-8479fa9b6775"}]
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=0 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=report-only:81,retain:3 report=build/runtime/ship_reports/2026-10-12T23-15-19-577Z-ship-after-autopilot-stop-22080-a55491e7-e461-436c-a1a0-93cfed9141a3.json
+[ship 01:15:21] sync titanic-works to engine-release-559af6242aeeba8520012d6a8e07cb6388445f43409f4a4d53acd7e2082e48aa-3e59c7dc73214b4f4cdc396f99f5352f45e30ae6651a893bdab8667c908a439c
+blocked: undefined unknown (engine unknown) — runtime sync refuses active stage ownership: 9ce2635a-2a95-4503-bf35-83f7dd29e723, fb4be16f-ef1a-4628-868e-8479fa9b6775
+SHIP_WALLCLOCK_REVIEW SLOWER_THAN_HISTORY 1305s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=1

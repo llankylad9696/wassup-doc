@@ -1,0 +1,200 @@
+     await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(context.policy?.productionLunaTransport||null)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
+   }
+   if(result.status==="COMPLETE"&&result.reviewed?.materialization?.asset){const asset=result.reviewed.materialization.asset,file=path.resolve(context.root,asset.path),base=path.resolve(context.root);if(!file.startsWith(`${base}${path.sep}`)||!fs.existsSync(file)||crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 completed pair materialization is stale"),{code:"STALE_CHECKPOINT"});}
+-  return result;
++  return {...result,reused};
+ }
+ function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
+-// Each pair downloads its source and makes a relevance call; serially, a shortlisted episode (~3.7k pairs) takes hours.
+-// Open-rights pairs need no fair-use admission, so they run up front on a small pool; one candidate's pairs stay on one
+-// worker (its materialization is shared). Fair-use pairs still run afterwards in order, after the open checks they cite.
+-const P05_PAIR_CONCURRENCY=4;
+-async function precheckOpenPairs(context,openPairs){
+-  const byCandidate=new Map();for(const pair of openPairs){const list=byCandidate.get(pair.candidate.candidateId)||[];list.push(pair);byCandidate.set(pair.candidate.candidateId,list);}
+-  const groups=[...byCandidate.values()],results=new Map();let next=0;
+-  const worker=async()=>{while(next<groups.length){const group=groups[next++];for(const pair of group)results.set(pair,await checkpointPair(context,pair,null));}};
+-  await Promise.all(Array.from({length:Math.min(P05_PAIR_CONCURRENCY,groups.length)},worker));
+-  return results;
+-}
+ export async function produceP05(context){
+   const candidateSet=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"});
+   const optionSet=readPArtifact({context,stageId:"P04",role:"motion-options",schema:"PipelineArtifactSetV1"});
+   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+   const reqById=new Map(requirements.map(row=>[row.opportunityId,row]));const candidateById=new Map(candidateSet.items.map(row=>[row.candidateId,row]));
+-  const pairs=new Map();for(const ledger of optionSet.items)for(const option of ledger.options){const key=`${option.candidateId}\0${ledger.requirementId}`;pairs.set(key,{candidate:candidateById.get(option.candidateId),requirement:reqById.get(ledger.requirementId)});}
++  const pairs=new Map();for(const ledger of optionSet.items)for(const option of ledger.options){const key=`${option.candidateId}\0${ledger.requirementId}`;pairs.set(key,{candidate:candidateById.get(option.candidateId),requirement:reqById.get(ledger.requirementId),dispatched:false});}
+   const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[],observations=[],reviews=[];
+   const sourceMaterializations=structuredClone(readPArtifact({context,stageId:"P04",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
+-  const ordered=orderFallbackLast([...pairs.values()],pair=>pair.candidate?.rights?.license);
+-  for(const pair of ordered)if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
+-  const prechecked=await precheckOpenPairs(context,ordered.filter(pair=>!isFallbackRightsBasis(pair.candidate.rights?.license)));
+-  for(const pair of ordered){
+-    const fairUse=isFallbackRightsBasis(pair.candidate?.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;
+-    const unit=prechecked.get(pair)||await checkpointPair(context,pair,fairUse),reviewed=unit.reviewed;
++  const config=loadP05DemandConfig(context.root);config.memory=readP05DemandMemory(context.root);
++  const wall=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/duration_budgets.json"),"utf8")).stages?.P05?.budgetMs;
++  if(!Number.isSafeInteger(wall)||wall<1)throw new TypeError("P05 wall budget is missing");
++  const started=Date.now(),limit=createP05Limiter(config),finished=new Map();
++  const profile=context.profile||context.channelProfile;
++  if(!profile?.channelId&&!profile?.channel_id)throw Object.assign(new Error("P05 channel identity is missing"),{code:"MISSING_FIELD"});
++  const targets=loadChannelTargetLock({root:context.root,profile}).targets;
++  for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
++  const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
++  for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
++  for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets}));
++  let reused=0,checked=0;
++  const record=async(pair,unit)=>{
++    checked++;if(unit.reused)reused++;
++    const list=finished.get(pair.requirement.opportunityId)||[];list.push({pair,unit});finished.set(pair.requirement.opportunityId,list);
++    const reviewed=unit.reviewed;
+     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
+-    if(reviewed.fairUseDenied||unit.status==="DEFERRED"){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);continue;}
++    if(reviewed.fairUseDenied||unit.status==="DEFERRED"){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);return;}
+     let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates,...(reviewed.checkedCandidate.perceptualFingerprint?{perceptualFingerprint:reviewed.checkedCandidate.perceptualFingerprint}:{})};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)||sha(prior.perceptualFingerprint||null)!==sha(measured.perceptualFingerprint||null)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);
+     const checkedPair=reviewed.check.checkedPair;if(!checkedPair?.sourceContentSha256||!checkedPair?.pairViewSha256)throw Object.assign(new Error("P05 attempted pair lacks source-content and pair-view identities"),{code:"SCHEMA_MISMATCH"});
+     const observation={observationId:`p05-observation-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,measuredTechnical:reviewed.check.checks.find(row=>row.type==="technical")||null,relevance:reviewed.check.checkedPair.score||null,scoredBy:reviewed.relevanceReceipt?.envelope?.selectedModel||"local-candidate-checks",relevanceReceiptHash:reviewed.relevanceReceipt?sha(reviewed.relevanceReceipt):null};
+     const reviewerReceipt={reviewId:`p05-review-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,checkHash:sha(reviewed.check),reviewerId:"p05-rubric-checks-v1",decision:reviewed.check.decision,recordedAt:new Date().toISOString()};
+     observations.push(observation);reviews.push(reviewerReceipt);
++  };
++  const runWave=async wave=>{
++    // A candidate has one worker per wave, so its materialization cannot race across requirements.
++    const groups=new Map(),results=new Map();for(const pair of wave){const rows=groups.get(pair.candidate.candidateId)||[];rows.push(pair);groups.set(pair.candidate.candidateId,rows);}
++    await Promise.all([...groups.values()].map(async rows=>{for(const pair of rows){if(Date.now()-started>=wall){pair.dispatched=false;continue;}const fairUse=isFallbackRightsBasis(pair.candidate.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;const unit=await limit(pair.candidate,()=>Date.now()-started>=wall?null:checkpointPair(context,pair,fairUse));if(!unit){pair.dispatched=false;continue;}results.set(pair,unit);}}));
++    for(const pair of wave)if(results.has(pair))await record(pair,results.get(pair));
++  };
++  // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
++  // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
++  const retryFile=path.join(context.root,"build/runtime/pipeline/stage_retries.json");
++  const priorUnits=fs.existsSync(retryFile)?JSON.parse(fs.readFileSync(retryFile,"utf8")).workUnits||{}:{};
++  const cachedOpen=[...pairs.values()].filter(pair=>!isFallbackRightsBasis(pair.candidate.rights?.license)&&priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,null)}`]);
++  if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)));
++  const cachedFallback=[...pairs.values()].filter(pair=>{if(!isFallbackRightsBasis(pair.candidate.rights?.license))return false;const fairUse=buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})});return fairUse.admitted&&Boolean(priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,fairUse)}`]);});
++  if(cachedFallback.length)await runWave(cachedFallback.map(pair=>(pair.dispatched=true,pair)));
++  for(let fallback=false;;){
++    if(Date.now()-started>=wall)break;
++    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
++    if(!wave.length){if(!fallback){fallback=true;continue;}break;}
++    await runWave(wave);
+   }
++  const reason=Date.now()-started>=wall?"budget":"options-exhausted";
++  const demand=p05Handoff(requirements,queues,finished,config,reason);
++  const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
++  const markedOptions={...optionSet,items:optionSet.items.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})}))};
++  const notNeededOptions=markedOptions.items.flatMap(ledger=>ledger.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,status:option.status,reason:option.reason})));
++  console.log(`P05_DEMAND met=${demand.met} unmet=${demand.unmet} notNeeded=${notNeededOptions.length} checked=${checked} reused=${reused}`);
+   const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
+   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
+   const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});
+@@ -107,7 +136,8 @@
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks`;
+   return {outputs:[
+     {role:"candidates",relativePath:`${base}/candidates.json`,payload:{...candidateSet,items:candidateSet.items.map(row=>measuredCandidates.get(row.candidateId)||row)},schema:"PipelineArtifactSetV1"},
+-    {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:optionSet,schema:"PipelineArtifactSetV1"},
++    {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:markedOptions,schema:"PipelineArtifactSetV1"},
++    {role:"demand",relativePath:`${base}/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:context.episode,runId:context.runId,summary:{met:demand.met,unmet:demand.unmet,notNeeded:notNeededOptions.length,checked,reused,reason},requirements:demand.states,gaps:demand.gaps,notNeeded:notNeededOptions},schema:"P05DemandSetV1"},
+     {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",checks),schema:"PipelineArtifactSetV1"},
+     {role:"check-contexts",relativePath:`${base}/check_contexts.json`,payload:set(context.episode,context.runId,"checkContexts",contexts),schema:"PipelineArtifactSetV1"},
+     {role:"rejections",relativePath:`${base}/rejections.json`,payload:rejections,schema:"RejectionLedgerV2"},
+diff --git a/build/tools/test_p04_p06_contract.mjs b/build/tools/test_p04_p06_contract.mjs
+index fdc451514e1cf87b2177e8fc57517fda95af08cb..c62ad12470bbdada3fe281edad58e3b1673e291c
+--- a/build/tools/test_p04_p06_contract.mjs
++++ b/build/tools/test_p04_p06_contract.mjs
+@@ -35,6 +35,10 @@
+   assert.deepEqual(perTreatment.items.filter(row=>row.candidateId===candidateIds[0]).map(row=>row.treatmentId).sort(),["ken-burns","still-motion"]);
+   assert.ok(perTreatment.items.every(row=>row.sourceRef.startsWith("source-v1-")&&row.sourceRef!==row.candidateId),"sourceRef stays opaque lineage");
+   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{...dataSourceLedger,sources:[{...dataSourceLedger.sources[0],dataKinds:["other-kind"]}]},checks,materializations,requirements}),/complete current P04 data source/);
++  const unused={...ledgers[0].options[0],optionId:"unused-option",candidateId:"unused-candidate",status:"not-needed",reason:"requirement-met"};
++  const withUnused=buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,unused]},ledgers[1]],dataSourceLedger,checks,materializations,requirements});
++  assert.equal(withUnused.items.length,value.items.length,"P06 accepts and skips a declared not-needed P05 option");
++  assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,{...unused,status:undefined}]},ledgers[1]],dataSourceLedger,checks,materializations,requirements}),/no exact P05/);
+ });
+ 
+ test("P06 recovery results map by gapId when returned in a different order",()=>{
+diff --git a/build/tools/test_p05_demand.mjs b/build/tools/test_p05_demand.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad81369fe6cb615576bf55ce6cc0e4d10a75dd27
+--- /dev/null
++++ b/build/tools/test_p05_demand.mjs
+@@ -0,0 +1,48 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {loadP05DemandConfig,requirementNeed,acceptedState,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter} from "./lib/p05_demand.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {validate} from "./lib/schema_check.mjs";
++
++const config=loadP05DemandConfig(process.cwd());
++const row=(id,mediaType="image")=>({opportunityId:id,shotSlots:1,mediaType});
++const pair=(id,requirement,mediaType="image",license="CC-BY",score=50)=>({candidate:{candidateId:id,mediaType,rights:{license},relevance:{score},sourceUrl:`https://images.pexels.com/${id}`},requirement,dispatched:false});
++const accepted=entry=>({pair:entry,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:entry.candidate.candidateId}}}}});
++assert.equal(requirementNeed(row("one"),{decisions:[]},config).needed,1+config.spareAccepted);
++assert.equal(requirementNeed(row("one"),{decisions:[]},config).acceptRate,config.defaultAcceptRate);
++const history={decisions:[{providerId:"p",contentClass:"image",episodeId:"E",itemId:"a",verdict:"ACCEPT"},{providerId:"p",contentClass:"image",episodeId:"E",itemId:"b",verdict:"REJECT"},{providerId:"p",contentClass:"image",episodeId:"E",itemId:"c",verdict:"REJECT"}]};
++assert.equal(requirementNeed(row("one"),history,config).acceptRate,1/3);
++const need=requirementNeed(row("one","video"),{decisions:[]},config);
++assert.equal(need.footageNeeded,1);
++assert.equal(acceptedState(need,[accepted(pair("a",row("one"))),accepted(pair("b",row("one")))]).met,false);
++assert.equal(acceptedState(need,[accepted(pair("a",row("one"),"video")),accepted(pair("b",row("one")))]).met,true);
++assert.equal(acceptedState(need,[accepted(pair("a",row("one"),"video")),accepted(pair("a",row("one"),"video"))]).accepted,1);
++const requirement=row("wave"),open=pair("open",requirement,"video","CC-BY",30),higher=pair("high",requirement,"video","CC-BY",80),fallback=pair("fallback",requirement,"video","fair-use-transformative-excerpt",100);
++const sorted=orderP05Options([fallback,open,higher],{targets:{minimumMovingFootageShare:0.5}});
++assert.deepEqual(sorted.map(item=>item.candidate.candidateId),["high","open","fallback"]);
++const queues=new Map([["wave",sorted]]),finished=new Map();
++const first=selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false});
++assert.deepEqual(first.map(item=>item.candidate.candidateId),["high","open"]);
++assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:false}),[]);
++assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:true}).map(item=>item.candidate.candidateId),["fallback"]);
++finished.set("wave",[accepted(higher),accepted(open)]);
++assert.deepEqual(selectP05Wave({requirements:[requirement],queues,finished,config,allowFallback:true}),[]);
++const handoff=p05Handoff([requirement],queues,finished,config,"budget");
++assert.equal(handoff.met,1);assert.equal(handoff.gaps.length,0);
++const extra=pair("extra",requirement);queues.get("wave").push(extra);
++assert.deepEqual(p05Handoff([requirement],queues,finished,config,"budget").notNeeded,[{requirementId:"wave",candidateId:"extra",status:"not-needed",reason:"requirement-met"}]);
++const gap=p05Handoff([row("gap")],new Map([["gap",[pair("pending",row("gap"))]]]),new Map(),config,"budget");
++assert.equal(gap.gaps[0].code,"P05_REQUIREMENT_GAP");assert.equal(gap.gaps[0].reason,"budget");assert.equal(gap.notNeeded[0].reason,"budget");
++const schema=name=>JSON.parse(fs.readFileSync(new URL(`../schemas/${name}.schema.json`,import.meta.url),"utf8"));
++const option={optionId:`motion-v1-${"a".repeat(32)}`,providerId:"fixture",queryVariantId:"query",pageKey:`page-v1-${"b".repeat(64)}`,candidateId:"pending",treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"EVIDENCE_REQUIRED"},capabilitySnapshotHash:"c".repeat(64),status:"not-needed",reason:"budget"};
++assert.deepEqual(validate({runId:`run-v1-${"d".repeat(64)}`,requirementId:"gap",options:[option]},schema("MotionOptionLedgerV1")),[]);
++assert.deepEqual(validate({schemaVersion:"PipelineArtifactSetV1",episodeId:"EP937",runId:`run-v1-${"d".repeat(64)}`,kind:"motionOptions",items:[{runId:`run-v1-${"d".repeat(64)}`,requirementId:"gap",options:[option]}]},schema("PipelineArtifactSetV1")),[]);
++const demandArtifact={schemaVersion:"P05DemandSetV1",episodeId:"EP937",runId:`run-v1-${"d".repeat(64)}`,summary:{met:0,unmet:1,notNeeded:1,checked:0,reused:0,reason:"budget"},requirements:gap.states,gaps:gap.gaps,notNeeded:[{optionId:option.optionId,...gap.notNeeded[0]}]};
++assert.deepEqual(validate(demandArtifact,schema("P05DemandSetV1")),[]);
++const temp=makeTestTempDir("p05-demand-config");try{fs.mkdirSync(path.join(temp,"build/config"),{recursive:true});fs.writeFileSync(path.join(temp,"build/config/p05_demand.json"),JSON.stringify({...config,downloadHostConcurrency:{default:1},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":1}}));const loaded=loadP05DemandConfig(temp),limit=createP05Limiter(loaded);let active=0,peak=0;await Promise.all(["a","b","c"].map(id=>limit(pair(id,requirement).candidate,async()=>{active++;peak=Math.max(peak,active);await new Promise(resolve=>setTimeout(resolve,5));active--;})));assert.equal(peak,1);}finally{removeTempDirSafe(temp);}
++const hostConfig={...config,downloadHostConcurrency:{default:1},modelRouteConcurrency:{"p05-relevance":2,"media-triage-visual":2}},hostLimit=createP05Limiter(hostConfig);
++let hostActive=0,hostPeak=0;await Promise.all(["a","b"].map(id=>hostLimit(pair(id,requirement).candidate,async()=>{hostActive++;hostPeak=Math.max(hostPeak,hostActive);await new Promise(resolve=>setTimeout(resolve,5));hostActive--;})));assert.equal(hostPeak,1,"download host cap is read from config");
++const routeLimit=createP05Limiter({...hostConfig,downloadHostConcurrency:{default:2},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":2}});
++let routeActive=0,routePeak=0;await Promise.all(["a","b"].map(id=>routeLimit(pair(id,requirement).candidate,async()=>{routeActive++;routePeak=Math.max(routePeak,routeActive);await new Promise(resolve=>setTimeout(resolve,5));routeActive--;})));assert.equal(routePeak,1,"model route cap is read from config");
++console.log("P05 demand tests passed");
+diff --git a/build/tools/test_p_engine_rebind.mjs b/build/tools/test_p_engine_rebind.mjs
+index 35fa1fdc5842155ba507a8b3c720fbe5883560b1..e83c6f2aef2d285a76101bd8cc0e9321c4077f61
+--- a/build/tools/test_p_engine_rebind.mjs
++++ b/build/tools/test_p_engine_rebind.mjs
+@@ -322,6 +322,16 @@
+   }finally{cleanup(fixture);}
+ });
+ 
++test("P05 demand config change reopens P05 only", () => {
++  const fixture=makeFixture({completed:["P01","P02","P03","P04","P05"],changedPaths:["build/config/p05_demand.json"]});
++  try{
++    const changed={...fixture.identity,inputHashes:{...fixture.identity.inputHashes,"build/config/p05_demand.json":"sha256:new"}};
++    const plan=fixture.plan({freezeNow:()=>({identity:{...changed,engineCommit:fixture.head,adoptedEngineTreeHash:fixture.adoptedTree},capabilitySnapshot:{...fixture.frozenCapability,engineCommit:fixture.head}})});
++    assert.equal(plan.action,"rebind",JSON.stringify(plan));assert.equal(plan.firstReopened,"P05");
++    assert.deepEqual(plan.reopenedStages,["P05"]);
++  }finally{cleanup(fixture);}
++});
++
+ test("only P00 consumers refreeze, P07 treatments rebind, and undeclared inputs hard fail", () => {
+   const fixture=makeFixture({completed:Array.from({length:8},(_,n)=>`P${String(n+1).padStart(2,"0")}`)});
+   try{
+
+tokens used
+187,542
+Implemented demand-driven P05 in W557. It ranks distinct candidate and requirement pairs, checks them in bounded waves, stops dispatching for met requirements, reuses valid pair checkpoints, and records unused options as `not-needed`. P05 now emits typed `P05_REQUIREMENT_GAP` rows for unmet requirements; P06 accepts the new option status. The P05 wall budget is 30 minutes, and the new config is registered and frozen for P05-only rebinds.
+
+**Files changed:** [P05 scheduler](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/p05_checks.mjs>), [demand logic](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/lib/p05_demand.mjs>), [demand config](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/config/p05_demand.json>), [wall budget](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/config/duration_budgets.json>), [P06 consumer](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/p06_inventory_gate.mjs>), [P05 gate](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/lib/p_stage_gates/P05.mjs>), [motion option schema](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/schemas/MotionOptionLedgerV1.schema.json>), [artifact set schema](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/schemas/PipelineArtifactSetV1.schema.json>), [demand schema](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/schemas/P05DemandSetV1.schema.json>), [rebind table](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/lib/p_engine_rebind.mjs>), [P00 freeze](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/lib/p_stage_runtime.mjs>), [integrity registry](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/lib/gate_integrity.mjs>), [rule registry](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/config/rule_registry.json>), [new demand tests](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/test_p05_demand.mjs>), [P04–P06 contract tests](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/test_p04_p06_contract.mjs>), and [rebind tests](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W557/build/tools/test_p_engine_rebind.mjs>).
+
+**Read-only EP001 shadow:** 9,195 motion options reduce to **712 distinct pairs** because many options are treatments for the same pair. The first wave selects **135 pairs**. At the declared 50% accept rate—there is no channel decision history yet—the projection dispatches **598 pairs total** and leaves **418 requirements** for the typed gap/widen path. That is a projected reduction of 114 checks from the current 712-pair implementation, not from 9,195 checks.
+
+**Wall-clock projection:** With the configured two-call visual-route limit, 598 full checks occupy about 299 pair slots: roughly **25 minutes at five seconds per check**. At ten seconds, work reaches the **30-minute handoff budget**, with any active checks finishing afterward. EP001 and a fresh episode of the same shape have the same initial projection because this code change changes the old pair-check identity. Corrected-rights checks have no measured live latency, so this is a scenario estimate.
+
+**Validation:** `node --check` passed for all 10 changed `.mjs` files; all 6 changed JSON files parsed; `git diff --check` passed. The new demand test, pair checkpoint test, W497 visual judge test, P04–P06 contract test, rebind test, rule registry test, and architecture regression test passed. W510 moment-index testing could not start bundled `ffmpeg.exe` (`EPERM`); W358 real-fixture testing could not spawn Git (`EPERM`). Those two tests remain unverified in this environment.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

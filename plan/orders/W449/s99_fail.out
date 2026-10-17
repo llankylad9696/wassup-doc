@@ -1,0 +1,6 @@
+test_director_tooling_scope.mjs rc=1
+stage_journal_lock.test.mjs rc=1
+pool_first_w103_offline.test.mjs rc=1
+test_resume_anytime.mjs rc=1
+pool_harvest.test.mjs rc=1
+test_pool_slice_stream.mjs rc=1

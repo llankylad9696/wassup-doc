@@ -1,0 +1,200 @@
+     session=await renderSessionFactory(context.root,{maxDurationSeconds:longest,env:scope.env});
+-    const results=[];
+-    for(const composition of compositions){
++    let renderTail=Promise.resolve();
++    const results=await mapChapters(compositions,async composition=>{
+       const dir=path.join(context.root,"videos",context.episode,"chapters",composition.chapterId),index=path.join(dir,"index.html"),out=path.join(dir,"render.mp4"),fingerprint=chapterFingerprint(context.root,dir);
+       if(!fingerprint)throw Object.assign(new Error(`P11 could not compute the render input closure for ${composition.chapterId}`),{code:"STALE_CHECKPOINT"});
+       const profileBinding={id:context.deliveryProfile.id,sha256:context.deliveryProfile.sha256},provenancePath=path.join(dir,"render_provenance.json");
+@@ -121,27 +131,28 @@
+       const chunk=renderChunkIdentity({root:context.root,chapterDir:dir,chapterInputHash:composition.inputFingerprint||composition.inputHash,graphHash:context.renderGraphHash,chapterDependencyHash:composition.chapterDependencyHash||null,deliveryProfileHash:profileBinding.sha256,rendererHash:session.cliSha256,gpu:true,frameStart,frameEnd,chapterId:composition.chapterId});
+       let reused=false,probe=null,outputHash=null;
+       if(fs.existsSync(out)&&fs.existsSync(provenancePath)){
+-        try{const prior=readJson(provenancePath);outputHash=sha256File(out);if(prior.renderIdentity?.identitySha256===chunk.identitySha256&&prior.outputSha256===outputHash){const info=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");const video=(probe.streams||[]).find(row=>row.codec_type==="video"),duration=Number(probe.format?.duration);reused=!!video&&Number.isFinite(duration)&&duration>0;}}}catch{reused=false;}
++        try{const prior=readJson(provenancePath),verified=verifyReusableChapterOutput({file:out,prior,identitySha256:chunk.identitySha256});if(verified.reusable){outputHash=verified.outputHash;const info=await probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");const video=(probe.streams||[]).find(row=>row.codec_type==="video"),duration=Number(probe.format?.duration);reused=!!video&&Number.isFinite(duration)&&duration>0;}}}catch{reused=false;}
+       }
+       let renderResult=null;
+-      if(!reused){renderResult=await session.render({projectDir:dir,outputPath:out,fps,quality,gpu:true,timeoutMs:Math.max(900000,Math.round(Number(composition.durationMs)*5))});
+-        const measured=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});
++      if(!reused){const previous=renderTail;let release;renderTail=new Promise(resolve=>{release=resolve;});await previous;try{renderResult=await session.render({projectDir:dir,outputPath:out,fps,quality,gpu:true,timeoutMs:Math.max(900000,Math.round(Number(composition.durationMs)*5))});}finally{release();}
++        const measured=await probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});
+         if(measured?.error||measured?.status!==0)throw Object.assign(new Error(`P11 output probe failed for ${composition.chapterId}`),{code:"RENDER_FAILURE"});probe=JSON.parse(measured.stdout||"{}");outputHash=sha256File(out);
+         const video=(probe.streams||[]).find(row=>row.codec_type==="video"),durationSeconds=Number(probe.format?.duration);
+         if(!video||!Number.isFinite(durationSeconds)||durationSeconds<=0)throw Object.assign(new Error(`P11 produced no valid output probe for ${composition.chapterId}`),{code:"QA_BLOCK"});
+-        fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:2,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true,renderIdentity:chunk},null,2)+"\n");
++        const outputStat=fs.statSync(out);fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:2,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:outputStat.size,mtimeMs:outputStat.mtimeMs,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true,renderIdentity:chunk},null,2)+"\n");
+       }
+       // Rebind current audit metadata only after the semantic closure and output
+       // bytes match. The media and original render identity remain untouched.
+       const provenance=readJson(provenancePath),currentBindings={graphHash:context.renderGraphHash,chapterInputHash:composition.inputFingerprint||composition.inputHash};
+-      if(provenance.inputFingerprint!==fingerprint||JSON.stringify(provenance.currentBindings)!==JSON.stringify(currentBindings)){
++      const outputStat=fs.statSync(out);
++      if(provenance.inputFingerprint!==fingerprint||JSON.stringify(provenance.currentBindings)!==JSON.stringify(currentBindings)||provenance.bytes!==outputStat.size||provenance.mtimeMs!==outputStat.mtimeMs){
+         const temp=`${provenancePath}.${crypto.randomUUID()}.tmp`;
+-        fs.writeFileSync(temp,JSON.stringify({...provenance,inputFingerprint:fingerprint,currentBindings},null,2)+"\n",{flag:"wx"});renameWithRetry(temp,provenancePath,{removeSourceOnFailure:true});
++        fs.writeFileSync(temp,JSON.stringify({...provenance,bytes:outputStat.size,mtimeMs:outputStat.mtimeMs,inputFingerprint:fingerprint,currentBindings},null,2)+"\n",{flag:"wx"});renameWithRetry(temp,provenancePath,{removeSourceOnFailure:true});
+       }
+       appendReuseLedgerRow({ledgerPath:path.join(context.root,"build/runtime/render_reuse.jsonl"),row:{step:"render",unitId:`chapter-${composition.chapterId}`,identitySha256:chunk.identitySha256,outcome:reused?"hit":"ran",missReason:null,componentDigests:chunk.componentDigests}});
+       const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
+-      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
+-    }
++      return {chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult};
++    });
+     console.log(`P11 render reuse hit rate: ${results.filter(row=>row.reused).length}/${results.length} (${results.length?Math.round(results.filter(row=>row.reused).length/results.length*100):0}%)`);
+     return results;
+   }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
+@@ -171,25 +182,25 @@
+   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+   if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
+   if(renderGraphNeedsDataValues({renderGraph:graph,capabilitySnapshot:context.capabilitySnapshot})){const dataValues=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});const bound=verifyDataValueBindings({renderGraph:graph,dataValues,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId});if(!bound.ok)throw Object.assign(new Error(`P11 data-value bindings are stale: ${bound.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});}
+-  const compositions=[],mixes=[],preAudits=[];
+-  for(const chapterInput of children){
++  const prepared=await mapChapters(children,async chapterInput=>{
+     const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});
+     const composition=await (context.services?.emitPChapter||emitPChapter)({context,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
+     const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
+     const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check});
+     if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
+-    compositions.push(composition);mixes.push(mix);preAudits.push(audit);
+-  }
++    return {composition,mix,audit};
++  });
++  const compositions=prepared.map(row=>row.composition),mixes=prepared.map(row=>row.mix);
+   const durations=children.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};
+   const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>{
+     const inputFingerprint=chapterIndex.chapters.find(entry=>entry.chapterId===row.chapterId)?.sha256;
+     if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
+     return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint,chapterDependencyHash:chapterRenderDependencyHash(row)};
+-  }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
+-  const oracles=[];
+-  for(let i=0;i<children.length;i++)oracles.push(await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${children[i].chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[children[i]],frameRate:context.deliveryProfile.profile.video.frameRate})}));
+-  const postAudits=[];
+-  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,spawn:context.services?.probeChild||spawnSync,oracle:oracles[i]}));
++  }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||probeChapter});
++  const postAudits=await mapChapters(children,async(chapterInput,i)=>{
++    const oracle=await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[chapterInput],frameRate:context.deliveryProfile.profile.video.frameRate})});
++    return auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput,composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,spawn:context.services?.probeChild||spawnSync,oracle});
++  });
+   return writeP11RenderArtifacts({context,graph,closure,chapterIndex,children,mixes,rendered,postAudits});
+ }
+ 
+diff --git a/build/tools/test_p05_pair_checkpoint.mjs b/build/tools/test_p05_pair_checkpoint.mjs
+index dd5012b263859b4dd4efdb4cec33bc92e452fb8d..f18e385735fbe5a166e0b5efd5238695955829a0
+--- a/build/tools/test_p05_pair_checkpoint.mjs
++++ b/build/tools/test_p05_pair_checkpoint.mjs
+@@ -13,8 +13,25 @@
+   assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
+   assert.equal((await checkpointPair(context,pair,null)).status,"COMPLETE");
+   assert.equal(calls,1,"a completed exact pair reuses its checkpoint");
++  const nextRun={...context,runId:`run-v1-${"b".repeat(64)}`};
++  assert.equal((await checkpointPair(nextRun,pair,null)).status,"COMPLETE");
++  assert.equal(calls,1,"a new run reuses an unchanged pair without another check");
++  assert(fs.existsSync(path.join(root,`build/runtime/pipeline/EP937/runs/${nextRun.runId}/checks/units`)),"the new run retains its own pair copy");
+   await checkpointPair(context,{candidate,requirement:{...requirement,relevanceRubric:{minimumScore:70,minimumCoverage:0.5}}},null);
+   assert.equal(calls,2,"changed rubric changes pair identity");
++  const mediaPath=`videos/EP937/_work/${runId}/source.bin`,mediaFile=path.join(root,mediaPath);
++  fs.mkdirSync(path.dirname(mediaFile),{recursive:true});fs.writeFileSync(mediaFile,"fixture media");
++  const sourceHash=(await import("node:crypto")).createHash("sha256").update("fixture media").digest("hex");
++  let mediaCalls=0;
++  const mediaContext={...context,services:{candidateChecks:async()=>{mediaCalls++;return {check:{decision:"REJECT"},checkContext:{requirement},materialization:{asset:{path:mediaPath,sourceHash},file:mediaFile,pcCandidate:{relativePath:mediaPath}},checkedCandidate:candidate};}}};
++  const mediaPair={candidate:{candidateId:"candidate-media"},requirement};
++  await checkpointPair(mediaContext,mediaPair,null);
++  const reusedMedia=await checkpointPair({...mediaContext,runId:nextRun.runId},mediaPair,null);
++  const currentMediaPath=`videos/EP937/_work/${nextRun.runId}/source.bin`;
++  assert.equal(mediaCalls,1,"new run reuses pair assessment with materialized media");
++  assert.equal(reusedMedia.reviewed.materialization.asset.path,currentMediaPath);
++  assert.equal(reusedMedia.reviewed.materialization.pcCandidate.relativePath,currentMediaPath);
++  assert(fs.existsSync(path.join(root,currentMediaPath)),"new run receives its own media copy");
+   const deferred={...context,services:{candidateChecks:async()=>{throw Object.assign(new Error("offline"),{code:"TRANSPORT_FAILURE"});}}};
+   const failed=await checkpointPair(deferred,{candidate:{candidateId:"candidate-b"},requirement},null);
+   assert.equal(failed.status,"DEFERRED");assert.equal(failed.cause.code,"TRANSPORT_FAILURE");
+diff --git a/build/tools/test_p11_render_route.mjs b/build/tools/test_p11_render_route.mjs
+index a29d7c774194190c67817630d3ba6239a5363d1e..94e877730851563881bd323cf55b17c902710238
+--- a/build/tools/test_p11_render_route.mjs
++++ b/build/tools/test_p11_render_route.mjs
+@@ -6,7 +6,7 @@
+ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+ import {computeRegistryHash} from "./lib/capability_registry.mjs";
+ import {lockAndCompileStoryboard, writeRenderInputAtomic} from "./p10_lock_compile.mjs";
+-import {renderChapters, validateChapterManifest} from "./p11_render_chapters.mjs";
++import {renderChapters, validateChapterManifest, verifyReusableChapterOutput} from "./p11_render_chapters.mjs";
+ import {renderGraphHash} from "./lib/render_graph.mjs";
+ import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
+ import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+@@ -38,6 +38,14 @@
+   const selectedAsset=`videos/${episode}/_work/pipeline-run-fixture/visual.bin`;const selectedAssetFile=path.join(root,selectedAsset);fs.mkdirSync(path.dirname(selectedAssetFile),{recursive:true});fs.writeFileSync(selectedAssetFile,sourceBytes);
+   fs.mkdirSync(path.join(root,"videos",episode,"chapters"),{recursive:true});
+   const chapterDir=path.join(root,"videos",episode,"chapters","chapter-one");
++  const reuseFile=path.join(root,"reuse.mp4");fs.writeFileSync(reuseFile,"reuse bytes");
++  const reuseStat=fs.statSync(reuseFile),reuseHash=sha256File(reuseFile),reuseIdentity="f".repeat(64);
++  const prior={renderIdentity:{identitySha256:reuseIdentity},outputSha256:reuseHash,bytes:reuseStat.size,mtimeMs:reuseStat.mtimeMs};
++  assert.equal(verifyReusableChapterOutput({file:reuseFile,prior,identitySha256:reuseIdentity,hashFile:()=>{throw new Error("unchanged output was rehashed");}}).reusable,true);
++  assert.equal(verifyReusableChapterOutput({file:reuseFile,prior,identitySha256:"e".repeat(64)}).reusable,false);
++  assert.equal(verifyReusableChapterOutput({file:reuseFile,prior:{...prior,mtimeMs:0},identitySha256:reuseIdentity}).rehashed,true);
++  fs.writeFileSync(reuseFile,"other bytes");
++  assert.equal(verifyReusableChapterOutput({file:reuseFile,prior,identitySha256:reuseIdentity}).reusable,false);
+   writeRenderInputAtomic({root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
+   const narrationPath="assets/TH_Converted.mp3",narrationSha256=crypto.createHash("sha256").update("voice").digest("hex");
+   const assetManifest={episodeId:episode,runId:"pipeline-run-fixture",assets:[{assetId:"visual-fixture",path:selectedAsset,sourceHash,rightsReceiptHash:rightsReceipt}]};
+diff --git a/build/tools/test_p12_p13_pipeline.mjs b/build/tools/test_p12_p13_pipeline.mjs
+index 644151b593bbf405fd84d430627ab7c685e2987e..43095c1cbaf805a2b433dd8157e02e18252f6092
+--- a/build/tools/test_p12_p13_pipeline.mjs
++++ b/build/tools/test_p12_p13_pipeline.mjs
+@@ -5,7 +5,7 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+-import {produceP12, produceP13, adaptS27IndependentQa} from "./lib/p_delivery_adapters.mjs";
++import {produceP12, produceP13, adaptS27IndependentQa, acceptsP12ConcatCache} from "./lib/p_delivery_adapters.mjs";
+ import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
+ import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
+ import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
+@@ -151,6 +151,12 @@
+ 
+ try {
+   const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash, p12Order} = setupP12();
++  const concatCache={schemaVersion:1,inputHash:"semantic-key",runId:"previous-run",finalPath:finalRelative,finalHash:sha("cached final"),oracle:{ok:true,subjectSha256:sha("cached final")},attestation:{outputSha256:sha("cached final")}};
++  write(finalRelative,"cached final");
++  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"semantic-key",finalPath:finalRelative,root}),true,"matching concat bytes and inputs cross a run boundary");
++  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"changed-key",finalPath:finalRelative,root}),false,"changed concat inputs invalidate reuse");
++  write(finalRelative,"tampered final");
++  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"semantic-key",finalPath:finalRelative,root}),false,"changed final bytes invalidate reuse");
+   const p12Result = await produceP12(p12Context, p12AdapterServices);
+   assert.deepEqual(p12Order, ["final-watchthrough", "final-media-audit", "package"], "P12 samples the current final before audit and packages only after both checks");
+   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
+diff --git a/build/tools/test_render_reuse_ledger.mjs b/build/tools/test_render_reuse_ledger.mjs
+index 39475259090126af5bc86df65847d2da5ad7b3db..a69c6e8336f4b39828b00d2a59ae550f4a7d9457
+--- a/build/tools/test_render_reuse_ledger.mjs
++++ b/build/tools/test_render_reuse_ledger.mjs
+@@ -63,3 +63,22 @@
+     await render();assert.equal(renders,3);
+   }finally{removeTempDirSafe(root);}
+ });
++
++test("chapter probes overlap while GPU renders remain serial",async()=>{
++  const {root,chapterDir}=fixture();
++  try{
++    for(const id of ["two","three"])fs.cpSync(chapterDir,path.join(root,"videos","fixture","chapters",id),{recursive:true});
++    fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
++    fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));
++    const context={root,episode:"fixture",runId:"run-one",stageRunId:"stage-one",deliveryProfile:loadDeliveryProfile(root),renderGraphHash:"e".repeat(64)};
++    const compositions=["one","two","three"].map(chapterId=>({chapterId,durationMs:1000,inputHash:digest}));
++    let activeGpu=0,maxGpu=0,activeProbes=0,maxProbes=0;
++    const render=()=>renderPChapterSet({context,compositions,issueGrant:()=>({stageRunId:context.stageRunId,parentRunId:context.stageRunId,env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture"}}),consumeGrant:()=>true,
++      renderSessionFactory:async()=>({cliSha256:"1".repeat(64),render:async({outputPath,gpu})=>{assert.equal(gpu,true);activeGpu++;maxGpu=Math.max(maxGpu,activeGpu);await new Promise(resolve=>setTimeout(resolve,10));fs.writeFileSync(outputPath,"rendered chapter");activeGpu--;return {};},close:async()=>{}}),
++      probeChild:async()=>{activeProbes++;maxProbes=Math.max(maxProbes,activeProbes);await new Promise(resolve=>setTimeout(resolve,30));activeProbes--;return {status:0,stdout:JSON.stringify({streams:[{codec_type:"video",codec_name:"h264",r_frame_rate:"30/1",width:1920,height:1080}],format:{duration:"1"}})};}});
++    await render();assert.equal(maxGpu,1,"only one GPU render may be active");
++    maxProbes=0;const replay=await render();
++    assert.equal(replay.filter(row=>row.reused).length,3);
++    assert(maxProbes>1,"independent chapter probes use the bounded non-GPU pool");
++  }finally{removeTempDirSafe(root);}
++});
+
+tokens used
+128,893
+W504 changes are complete in this worktree. P05 now reuses unchanged pair checks across runs and copies retained media into the current run. P12 accepts concat cache entries with matching inputs and final bytes across runs. P11 uses recorded size, mtime, and SHA-256 for chapter reuse, runs independent chapter work in a small pool, and keeps GPU renders serial.
+
+**Validation passed:** `node --check`; `test_p05_pair_checkpoint.mjs`; `test_p03_p06_pipeline.mjs`; `test_p12_p13_pipeline.mjs`; `test_p11_render_route.mjs`; `test_render_reuse_ledger.mjs`; `test_w365_audio_render.mjs`; `test_w466_p11_p12_contracts.mjs`; `test_w473_unit_reuse.mjs`; `test_architecture_regressions.mjs`; and `git diff --check`.
+
+The W504 commit could not be made: `git add` was denied access to the worktree’s Git `index.lock` outside the writable sandbox. The verified diff remains in W504, unstaged.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

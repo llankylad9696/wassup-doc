@@ -1,0 +1,22 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 12
+[ship 05:20:19] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=26176
+stale-state phase=ship-after-autopilot-start inspected=289 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,provider-watch-evidence:17,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:288 report=build/runtime/ship_reports/2026-10-11T03-20-20-986Z-ship-after-autopilot-start-32620-8ce50b5f-6d01-4846-8781-2434f7c1321b.json
+SHIP_EXIT=0
+[05:20:28] receipts: P00.json P01.json P02.json 
+FAILURE DETAIL: ../channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-bfa209cbdd9a7ca927d1d6caca64921ae573fe799164f5bac395bf4e8176cd64/stages/P02/attempts/fad100f6-5148-4db5-8c0e-cb8aa8cbb215/error_detail.json
+{
+  "schemaVersion": 1,
+  "stageId": "P02",
+  "chain": [
+    {
+      "message": "P00 context is stale: P00 retained input changed: videos/EP001/build/transcript/narration_alignment.v1.json",
+      "code": "STALE_CHECKPOINT",
+      "errorClass": null,
+      "admissionReason": null,
+      "reason": null,
+      "stack": "Error: P00 context is stale: P00 retained input changed: videos/EP001/build/transcript/narration_alignment.v1.json\n    at buildPGateContext (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:59:41)\n    at commitPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:363:173)\n    at async runPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:189:56)\n    at async main (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p02_narration_alignment.mjs:172:64)\n    at async file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p02_narration_alignment.mjs:173:106"
+    }
+  ]
+}

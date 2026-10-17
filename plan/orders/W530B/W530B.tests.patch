@@ -1,0 +1,115 @@
+diff --git a/build/tools/test_provider_qualification_genesis.mjs b/build/tools/test_provider_qualification_genesis.mjs
+index 421b8e8..7391202 100644
+--- a/build/tools/test_provider_qualification_genesis.mjs
++++ b/build/tools/test_provider_qualification_genesis.mjs
+@@ -88,6 +88,21 @@ test("normal export still refuses a missing lineage", {timeout: 120000}, () => {
+   assert.equal(fs.existsSync(outputFileOf(fresh)), false);
+ });
+ 
++test("exporter CLI passes --genesis through", {timeout: 120000}, () => {
++  // Reuse the still-unseeded fixture before the migration-root test advances it.
++  const cli = fresh;
++  const EP_F = ep(66), repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), script = path.join(repoRoot, "build/tools/export_provider_qualification.mjs");
++  const argsFor = (fx, episode) => ["--engine-root", fx.engineRoot, "--source-root", fx.engineRoot, "--source-receipts", path.join(fx.engineRoot, "plan/orders/W287/receipts"), "--target-root", fx.channelRoot, "--target-slug", fx.target.slug, "--target-episode", episode, "--genesis", "--output", outputFileOf(fx)];
++  const env = {...process.env, TEMP: cli.processTemp, TMP: cli.processTemp, TMPDIR: cli.processTemp};
++  fs.rmSync(outputFileOf(cli), {force: true});
++  const good = spawnSync(process.execPath, [script, ...argsFor(cli, EP_F)], {cwd: cli.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env});
++  assert.equal(good.error, undefined, good.error?.message); assert.equal(good.status, 0, good.stderr);
++  assert.equal(JSON.parse(fs.readFileSync(outputFileOf(cli), "utf8")).target.episodeId, EP_F);
++  fs.rmSync(outputFileOf(cli));
++  const bad = spawnSync(process.execPath, [script, ...argsFor(fixture, fixture.target.episodeId)], {cwd: fixture.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, TEMP: fixture.processTemp, TMP: fixture.processTemp, TMPDIR: fixture.processTemp}});
++  assert.equal(bad.error, undefined, bad.error?.message); assert.equal(bad.status, 1); assert.match(bad.stderr, /^qualification export refused: QUALIFICATION_GENESIS_REFUSED: /m);
++});
++
+ test("normal export extends a migration root to generation one", {timeout: 120000}, () => {
+   const EP_E = ep(65), genesis = exportOn(fresh, EP_E, {genesis: true});
+   assert.equal(genesis.generation, 0);
+@@ -115,22 +130,6 @@ test("normal export extends a migration root to generation one", {timeout: 12000
+   assert.throws(() => exportOn(fresh, EP_E, {genesis: true}), error => error.code === "QUALIFICATION_GENESIS_REFUSED");
+ });
+ 
+-test("exporter CLI passes --genesis through", {timeout: 120000}, () => {
+-  const cli = createAdoptedProviderChannelFixture({seedLineage: false});
+-  try {
+-  const EP_F = ep(66), repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), script = path.join(repoRoot, "build/tools/export_provider_qualification.mjs");
+-  const argsFor = (fx, episode) => ["--engine-root", fx.engineRoot, "--source-root", fx.engineRoot, "--source-receipts", path.join(fx.engineRoot, "plan/orders/W287/receipts"), "--target-root", fx.channelRoot, "--target-slug", fx.target.slug, "--target-episode", episode, "--genesis", "--output", outputFileOf(fx)];
+-  const args = argsFor(cli, EP_F);
+-  const env = {...process.env, TEMP: cli.processTemp, TMP: cli.processTemp, TMPDIR: cli.processTemp};
+-  const good = spawnSync(process.execPath, [script, ...args], {cwd: cli.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env});
+-  assert.equal(good.error, undefined, good.error?.message); assert.equal(good.status, 0, good.stderr);
+-  assert.equal(JSON.parse(fs.readFileSync(outputFileOf(cli), "utf8")).target.episodeId, EP_F);
+-  const badArgs = argsFor(fixture, fixture.target.episodeId);
+-  const bad = spawnSync(process.execPath, [script, ...badArgs], {cwd: fixture.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, TEMP: fixture.processTemp, TMP: fixture.processTemp, TMPDIR: fixture.processTemp}});
+-  assert.equal(bad.error, undefined, bad.error?.message); assert.equal(bad.status, 1); assert.match(bad.stderr, /^qualification export refused: QUALIFICATION_GENESIS_REFUSED: /m);
+-  } finally { cli.cleanup(); }
+-});
+-
+ test("later episodes inherit the channel lineage without a new migration root", {timeout: 120000}, () => {
+   const EP_E = ep(65), EP_G = ep(67), slug = fresh.target.slug;
+   assert.deepEqual(resolveQualificationLineageLocation({root: fresh.channelRoot, target: {slug, episodeId: EP_G}}), {slug, episodeId: EP_E, ledgerPath: `research/channel/provider-qualification/${EP_E}/lineage.jsonl`, refName: `refs/wassup-doc/provider-qualification/${slug}/${EP_E}`});
+diff --git a/build/tools/test_provider_qualification_release.mjs b/build/tools/test_provider_qualification_release.mjs
+index 26ab698..377bb78 100644
+--- a/build/tools/test_provider_qualification_release.mjs
++++ b/build/tools/test_provider_qualification_release.mjs
+@@ -13,6 +13,14 @@ import {makeQualificationSuccessor, validateProviderQualificationSnapshot, valid
+ import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+ import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
+ import {verifiedCacheDirectory} from "./lib/verified_release_cache.mjs";
++import {after} from "node:test";
++
++// The Git-backed channel costs far more than the individual assertions. These
++// sequential cases use one fixture and restore the one changed contract before
++// the lineage checks; the final case intentionally corrupts its projection.
++let sharedFixture;
++const fixtureForIntegration = () => sharedFixture ??= createAdoptedProviderChannelFixture();
++after(() => { sharedFixture?.cleanup(); });
+ 
+ const fixture = `EP${9}00`;
+ assertFixtureEpisode(fixture, "exercise provider qualification fixtures");
+@@ -185,7 +193,7 @@ test("present valid contract bindings use canonical content hashes",()=>{
+ });
+ 
+ test("exporter emits an authenticated successor with exact unavailable-contract rows",t=>{
+-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
++  const fixture=fixtureForIntegration();
+   const resolved=resolveQualificationTarget({engineRoot:fixture.engineRoot,targetRoot:fixture.channelRoot,targetSlug:fixture.target.slug,targetEpisode:fixture.target.episodeId});
+   const predecessor=readQualificationPredecessor({root:fixture.channelRoot,target:fixture.target});
+   const adopted=readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
+@@ -232,17 +240,20 @@ test("exporter emits an authenticated successor with exact unavailable-contract
+ 
+   const contractsFile=path.join(fixture.engineRoot,"build/config/provider_contracts.json"),changedContracts=JSON.parse(fs.readFileSync(contractsFile,"utf8"));
+   changedContracts.providers["gpt-image-2-codex"].contract=null;
+-  fs.writeFileSync(contractsFile,JSON.stringify(changedContracts,null,2)+"\n");
+-  const malformed=spawnSync(process.execPath,args,{cwd:fixture.engineRoot,encoding:"utf8",windowsHide:true,shell:false,env});
+-  assert.ok(!malformed.error&&malformed.status===0,`exporter rejected a present malformed contract: ${malformed.error?.message||malformed.stdout||malformed.stderr||malformed.status}`);
+-  const malformedSnapshot=JSON.parse(fs.readFileSync(outputFile,"utf8")),malformedRow=malformedSnapshot.rows.find(row=>row.providerId==="gpt-image-2-codex");
+-  assert.deepEqual(malformedRow,{providerId:"gpt-image-2-codex",status:"invalid",contractHash:h("null"),reason:"invalid"});
+-  assert.equal(validateQualificationInventory(malformedSnapshot,registry,changedContracts),true);
+-  assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
++  const originalContracts=fs.readFileSync(contractsFile);
++  try {
++    fs.writeFileSync(contractsFile,JSON.stringify(changedContracts,null,2)+"\n");
++    const malformed=spawnSync(process.execPath,args,{cwd:fixture.engineRoot,encoding:"utf8",windowsHide:true,shell:false,env});
++    assert.ok(!malformed.error&&malformed.status===0,`exporter rejected a present malformed contract: ${malformed.error?.message||malformed.stdout||malformed.stderr||malformed.status}`);
++    const malformedSnapshot=JSON.parse(fs.readFileSync(outputFile,"utf8")),malformedRow=malformedSnapshot.rows.find(row=>row.providerId==="gpt-image-2-codex");
++    assert.deepEqual(malformedRow,{providerId:"gpt-image-2-codex",status:"invalid",contractHash:h("null"),reason:"invalid"});
++    assert.equal(validateQualificationInventory(malformedSnapshot,registry,changedContracts),true);
++    assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
++  } finally { fs.writeFileSync(contractsFile,originalContracts); }
+ });
+ 
+ test("batched release lineage reads preserve tag, blob, and ancestry refusals",t=>{
+-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
++  const fixture=fixtureForIntegration();
+   const {channelRoot,target,release,processTemp}=fixture;
+   const env={...process.env,TEMP:processTemp,TMP:processTemp,TMPDIR:processTemp};
+   const git=(args,{input}={})=>{
+@@ -327,7 +338,7 @@ test("W287 receipt validation rejects every mutated proof boundary",()=>{
+ 
+ test("prepared qualification reuse re-checks bound files: a changed projection is refused after the recheck interval",async t=>{
+   // EP001 P04 2026-10-12: per-page re-verification cost ~73% of a core; the prepared read is reused while bound inputs are unchanged.
+-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
++  const fixture=fixtureForIntegration();
+   const read=()=>readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
+   const first=read();assert.ok(first.eligibleProviderIds.length>0);
+   assert.deepEqual(read().eligibleProviderIds,first.eligibleProviderIds,"an unchanged channel reuses the prepared read");

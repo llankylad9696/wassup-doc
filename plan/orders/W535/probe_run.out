@@ -1,0 +1,127 @@
+commons-agency	place	hit 12/12	usable 96	onSubject 95	
+commons-agency	entity+place	hit 12/12	usable 86	onSubject 86	
+commons-agency	plan.location	hit 11/12	usable 90	onSubject 51	
+commons-agency	plan.era	hit 10/11	usable 70	onSubject 52	
+commons-agency	literal.2words	hit 9/12	usable 87	onSubject 52	
+commons-agency	plan.literal	hit 8/12	usable 56	onSubject 32	
+commons-agency	entity	hit 7/12	usable 51	onSubject 50	
+commons-agency	entity+year	hit 7/12	usable 51	onSubject 50	
+commons-agency	plan.generic	hit 4/12	usable 51	onSubject 15	
+dpla	plan.literal	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.literal+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.location	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.location+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.era	hit 0/11	usable 0	onSubject 0	errors 11
+dpla	plan.era+date	hit 0/11	usable 0	onSubject 0	errors 11
+dpla	plan.generic	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	plan.generic+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+place	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+place+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	place	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	place+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+year	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	entity+year+date	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	literal.2words	hit 0/12	usable 0	onSubject 0	errors 12
+dpla	literal.2words+date	hit 0/12	usable 0	onSubject 0	errors 12
+europeana	place	hit 8/12	usable 44	onSubject 18	
+europeana	entity	hit 1/12	usable 16	onSubject 8	
+europeana	plan.era	hit 1/11	usable 1	onSubject 1	
+europeana	plan.literal	hit 0/12	usable 0	onSubject 0	
+europeana	plan.literal+date	hit 0/12	usable 0	onSubject 0	
+europeana	plan.location	hit 0/12	usable 10	onSubject 0	
+europeana	plan.location+date	hit 0/12	usable 0	onSubject 0	
+europeana	plan.era+date	hit 0/11	usable 0	onSubject 0	
+europeana	plan.generic	hit 0/12	usable 0	onSubject 0	
+europeana	plan.generic+date	hit 0/12	usable 0	onSubject 0	
+europeana	entity+date	hit 0/12	usable 0	onSubject 0	
+europeana	entity+place	hit 0/12	usable 8	onSubject 0	
+europeana	entity+place+date	hit 0/12	usable 0	onSubject 0	
+europeana	place+date	hit 0/12	usable 6	onSubject 0	
+europeana	entity+year	hit 0/12	usable 0	onSubject 0	
+europeana	entity+year+date	hit 0/12	usable 0	onSubject 0	
+europeana	literal.2words	hit 0/12	usable 32	onSubject 0	
+europeana	literal.2words+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	place	hit 12/12	usable 86	onSubject 83	
+internet-archive	literal.2words	hit 11/12	usable 73	onSubject 44	
+internet-archive	entity	hit 8/12	usable 34	onSubject 34	
+internet-archive	plan.location	hit 4/12	usable 19	onSubject 6	
+internet-archive	entity+place	hit 3/12	usable 8	onSubject 8	
+internet-archive	entity+year	hit 3/12	usable 3	onSubject 3	
+internet-archive	place+date	hit 2/12	usable 14	onSubject 8	
+internet-archive	plan.literal	hit 2/12	usable 10	onSubject 4	
+internet-archive	plan.generic	hit 2/12	usable 5	onSubject 2	
+internet-archive	plan.era	hit 1/11	usable 3	onSubject 1	
+internet-archive	entity+date	hit 1/12	usable 1	onSubject 1	
+internet-archive	plan.literal+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	plan.location+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	plan.era+date	hit 0/11	usable 0	onSubject 0	
+internet-archive	plan.generic+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	entity+place+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	entity+year+date	hit 0/12	usable 0	onSubject 0	
+internet-archive	literal.2words+date	hit 0/12	usable 4	onSubject 0	
+loc	plan.literal	hit 0/12	usable 0	onSubject 0	errors 12
+loc	plan.location	hit 0/12	usable 0	onSubject 0	errors 12
+loc	plan.era	hit 0/11	usable 0	onSubject 0	errors 11
+loc	plan.generic	hit 0/12	usable 0	onSubject 0	errors 12
+loc	entity	hit 0/12	usable 0	onSubject 0	errors 12
+loc	entity+place	hit 0/12	usable 0	onSubject 0	errors 12
+loc	place	hit 0/12	usable 0	onSubject 0	errors 12
+loc	entity+year	hit 0/12	usable 0	onSubject 0	errors 12
+loc	literal.2words	hit 0/12	usable 0	onSubject 0	errors 12
+nara	plan.literal	hit 0/12	usable 0	onSubject 0	errors 1
+nara	plan.location	hit 0/12	usable 0	onSubject 0	errors 1
+nara	plan.era	hit 0/11	usable 0	onSubject 0	errors 2
+nara	plan.generic	hit 0/12	usable 0	onSubject 0	errors 2
+nara	entity	hit 0/12	usable 0	onSubject 0	
+nara	entity+place	hit 0/12	usable 0	onSubject 0	errors 1
+nara	place	hit 0/12	usable 0	onSubject 0	
+nara	entity+year	hit 0/12	usable 0	onSubject 0	errors 1
+nara	literal.2words	hit 0/12	usable 0	onSubject 0	
+nasa	place	hit 12/12	usable 88	onSubject 88	
+nasa	plan.literal	hit 9/12	usable 88	onSubject 58	
+nasa	plan.era	hit 9/11	usable 88	onSubject 58	
+nasa	literal.2words	hit 9/12	usable 88	onSubject 58	
+nasa	plan.location	hit 8/12	usable 96	onSubject 49	
+nasa	plan.generic	hit 7/12	usable 80	onSubject 38	
+nasa	entity	hit 7/12	usable 41	onSubject 31	
+nasa	entity+place	hit 7/12	usable 41	onSubject 31	
+nasa	entity+year	hit 7/12	usable 41	onSubject 31	
+nasa	place+date	hit 2/12	usable 12	onSubject 12	
+nasa	plan.era+date	hit 2/11	usable 7	onSubject 4	
+nasa	plan.literal+date	hit 1/12	usable 6	onSubject 3	
+nasa	literal.2words+date	hit 1/12	usable 6	onSubject 3	
+nasa	plan.location+date	hit 1/12	usable 4	onSubject 1	
+nasa	plan.generic+date	hit 0/12	usable 2	onSubject 0	
+nasa	entity+date	hit 0/12	usable 0	onSubject 0	
+nasa	entity+place+date	hit 0/12	usable 0	onSubject 0	
+nasa	entity+year+date	hit 0/12	usable 0	onSubject 0	
+openverse	place	hit 12/12	usable 96	onSubject 96	
+openverse	entity	hit 12/12	usable 96	onSubject 84	
+openverse	entity+place	hit 10/12	usable 85	onSubject 53	
+openverse	literal.2words	hit 7/12	usable 88	onSubject 51	
+openverse	plan.literal	hit 7/12	usable 63	onSubject 31	
+openverse	plan.location	hit 7/12	usable 74	onSubject 14	
+openverse	plan.era	hit 6/11	usable 36	onSubject 12	
+openverse	entity+year	hit 5/12	usable 45	onSubject 13	
+openverse	plan.generic	hit 2/12	usable 71	onSubject 4	
+smithsonian	place	hit 10/12	usable 35	onSubject 28	
+smithsonian	plan.literal	hit 6/12	usable 30	onSubject 11	
+smithsonian	literal.2words	hit 4/12	usable 27	onSubject 4	
+smithsonian	plan.location	hit 2/12	usable 56	onSubject 10	
+smithsonian	entity	hit 2/12	usable 16	onSubject 6	
+smithsonian	entity+year	hit 1/12	usable 19	onSubject 5	
+smithsonian	entity+place	hit 1/12	usable 10	onSubject 1	
+smithsonian	plan.era	hit 0/11	usable 23	onSubject 0	
+smithsonian	plan.generic	hit 0/12	usable 26	onSubject 0	
+wikimedia	place	hit 12/12	usable 96	onSubject 95	
+wikimedia	entity	hit 12/12	usable 94	onSubject 93	
+wikimedia	entity+year	hit 12/12	usable 94	onSubject 93	
+wikimedia	entity+place	hit 12/12	usable 84	onSubject 84	
+wikimedia	plan.location	hit 11/12	usable 86	onSubject 46	
+wikimedia	plan.literal	hit 10/12	usable 66	onSubject 45	
+wikimedia	literal.2words	hit 9/12	usable 87	onSubject 52	
+wikimedia	plan.era	hit 7/11	usable 57	onSubject 39	
+wikimedia	plan.generic	hit 4/12	usable 54	onSubject 19	
+PROBE_EXIT=0

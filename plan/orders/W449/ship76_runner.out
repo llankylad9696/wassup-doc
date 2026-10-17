@@ -1,0 +1,31 @@
+[ship 21:35:27] ship preflight
+ship preflight: READY (32453 channel JSON files checked)
+[ship 21:35:36] export W287 provider qualification snapshot
+[ship 21:35:50] preship check
+PASS build/tools/test_w524_watchthrough_readiness.mjs outputBytes=0
+PASS build/tools/test_work_unit_key.mjs outputBytes=0
+PASS build/tools/test_worker_orchestration.mjs outputBytes=0
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=0
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=0
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=0
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_youtube_packaging.mjs outputBytes=0
+PASS build/tools/test_youtube_qualification_probe.mjs outputBytes=0
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=0
+PASS engine-tests/test_engine_foundation.mjs outputBytes=0
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=0
+PASS engine/tests/pool_batch_identity.test.mjs outputBytes=406
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=709
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=0
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=0
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=0
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=0
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=0
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=0
+AFFECTED_TESTS_SUMMARY passed=296 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=255 input-closure=0 candidate=41 reused=traced-inputs:247 portableShare=86%
+test:affected: one or more affected tests failed
+[ship 21:49:56] preship FAILED (release not started)
+SHIP_EXIT=7

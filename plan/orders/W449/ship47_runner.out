@@ -1,0 +1,22 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 11
+[ship 03:19:02] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=27120
+stale-state phase=ship-after-autopilot-start inspected=288 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,provider-watch-evidence:16,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:287 report=build/runtime/ship_reports/2026-10-11T01-19-03-661Z-ship-after-autopilot-start-31968-9ac9c016-01b2-47f0-b1a5-ded567e9dac9.json
+SHIP_EXIT=0
+[03:19:10] receipts: P00.json P01.json P02.json 
+FAILURE DETAIL: ../channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-0213ef3daa7ad1c07bdf19a40c2404bd43aa2eaf395a263438a8a4f25fa4cde7/stages/P01/attempts/8049048a-cd63-45e0-9086-70053056ab1e/error_detail.json
+{
+  "schemaVersion": 1,
+  "stageId": "P01",
+  "chain": [
+    {
+      "message": "STALE_CHECKPOINT: refusing to replace changed manifest scripts/EP001/script_package.v2.json.manifest.json",
+      "code": "STALE_CHECKPOINT",
+      "errorClass": null,
+      "admissionReason": null,
+      "reason": null,
+      "stack": "Error: STALE_CHECKPOINT: refusing to replace changed manifest scripts/EP001/script_package.v2.json.manifest.json\n    at writePArtifact (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:341:102)\n    at async commitPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:349:67)\n    at async runPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:189:56)\n    at async main (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p01_script_evidence.mjs:33:64)\n    at async file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p01_script_evidence.mjs:34:106"
+    }
+  ]
+}

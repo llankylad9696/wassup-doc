@@ -1,0 +1,5 @@
+[ship 18:53:22] ship preflight
+ship preflight: FAILED: adopt-release authority unavailable: gate validation evidence 23d3c0454ded85546cea7b21cab793b028ccb34c18204f1a07eb7d02813db911 is missing or unreadable: ENOENT: no such file or directory, open 'C:\Users\munya\Desktop\TQP hyper\channels\titanic-works\build\gate_evidence\23d3c0454ded85546cea7b21cab793b028ccb34c18204f1a07eb7d02813db911.json'
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 76s none none
+SHIP_EXIT=1

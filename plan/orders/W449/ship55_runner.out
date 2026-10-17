@@ -1,0 +1,6 @@
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1633
+AFFECTED_TESTS_SUMMARY passed=269 failed=2
+AFFECTED_TESTS_CACHE_SCOPES traced=232 input-closure=0 candidate=37 reused=0 portableShare=86%
+test:affected: one or more affected tests failed
+[ship 15:00:24] preship FAILED (release not started)
+SHIP_EXIT=7

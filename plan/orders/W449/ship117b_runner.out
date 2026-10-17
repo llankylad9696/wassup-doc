@@ -1,0 +1,53 @@
+SHIP_DISK_BUDGET free=127830634496 floor=32212254720 removed=0 bytes=0
+[ship 07:39:42] ship preflight
+SHIP_PREFLIGHT_REUSE parsed=2 reused=31
+ship preflight: READY (216973 channel JSON files checked)
+[ship 07:40:49] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+PRESHIP_TEMP_SWEEP removed=2 bytes=0
+[ship 07:40:52] export W287 provider qualification snapshot
+SHIP_PHASE_REUSED snapshot b1e89f86b32f97cf9c7f2fde90620a57e28e211394ace851156280fb9a65658d
+[ship 07:41:09] preship check
+VALIDATION_RECORDED preship identity=71cd19dd59fdfe7cfe9e5d98b0eaa29daf3d3823fe38cf9b2be0e3936ba6d057
+[ship 07:50:39] preship completed
+[ship 07:50:57] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 07:50:57] engine:release at 9659383
+[ship 07:56:07] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=406 cleaned=0 classes=active-job-lease:1,codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:20,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:293 report=build/runtime/ship_reports/2026-10-14T05-56-07-153Z-ship-before-autopilot-stop-16860-8fca7de2-791a-48d5-b565-92623401fbe2.json
+{"status":"stopped","supervisorPid":22624,"requestId":"64ac7d7d-e220-407e-9aeb-d0c8186c485f","stageOwners":[],"descendantsStopped":false}
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=1 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=removed:1,report-only:81,retain:2 report=build/runtime/ship_reports/2026-10-14T05-56-56-317Z-ship-after-autopilot-stop-10008-02be01f5-aac2-4846-be54-8e39a9fb9f7d.json
+[ship 07:56:58] sync titanic-works to engine-release-3cbd32fbe0b56d7f5baa91a35a8b3364f45b9794d1d3186cf41f9c7572aee853-3660920a136071fa4b1a147dae8f0e8090e6c57469cdee3dfceeb1539abedf40
+SHIP_PHASE_REQUIRED channel_sync engine-release-3cbd32fbe0b56d7f5baa91a35a8b3364f45b9794d1d3186cf41f9c7572aee853-3660920a136071fa4b1a147dae8f0e8090e6c57469cdee3dfceeb1539abedf40
+synced-overlay: titanic-works 778ad4345849035bc052d02bfd38f2715cdf4da8 (engine 4a98142b63ddfe78cde9140fd35e48df0794d301) — engine release overlaid
+release 3cbd32fbe0b56d7f5baa91a35a8b3364f45b9794d1d3186cf41f9c7572aee853 adopted; 2 protected file(s) re-pinned with active delegated attribution
+[ship 08:09:49] adopted 3cbd32f in titanic-works
+[ship 08:09:50] release packet identity verified at 4b00ee7
+[ship 08:09:50] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P02 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P03 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P04 FAILED_RETRYABLE class=- cause=- STOP command exited 1
+P05 NOT_STARTED class=- cause=- STOP no valid producer completion
+P06 NOT_STARTED class=- cause=- STOP no valid producer completion
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 10
+[ship 08:09:52] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=21492
+stale-state phase=ship-after-autopilot-start inspected=405 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:20,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:292 report=build/runtime/ship_reports/2026-10-14T06-09-54-656Z-ship-after-autopilot-start-15164-0ba2107f-94ae-48f7-80b7-e068694b779b.json
+SHIP_REUSE_AUDIT executed=2 explained=0 defects=2
+SHIP_REUSE_DEFECT build/tools/test_operator_ui_integration.mjs UNDECLARED_PATH unchanged-identity-cache-miss
+SHIP_REUSE_DEFECT build/tools/test_operator_ui_snapshot.mjs UNDECLARED_PATH unchanged-identity-cache-miss
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 1887s adopt build/tools/test_engine_release_train.mjs
+SHIP_EXIT=0

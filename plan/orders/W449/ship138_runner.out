@@ -1,0 +1,3 @@
+DISK_BUDGET_LOW free=21424791552 floor=32212254720 largest=[{"path":".worktrees","bytes":79772842021},{"path":".worktrees/W606","bytes":35069018958},{"path":".tmp","bytes":13799170154},{"path":".tmp/rehearsal","bytes":11779381923},{"path":".claude","bytes":11667962107}]
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 377s none none

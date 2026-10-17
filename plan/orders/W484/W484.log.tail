@@ -1,0 +1,200 @@
++    git(["update-ref",tagRef,valid.tail.acceptedIdentity.sourceCommit]);
++    corrupt("lineage release tag peel changed");
++  }finally{git(["update-ref",tagRef,originalTag]);}
++  const ledger=path.join(channelRoot,"research/channel/provider-qualification",target.episodeId,"lineage.jsonl"),originalLedger=fs.readFileSync(ledger);
++  const anchorRef=`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`,originalAnchor=git(["rev-parse",anchorRef]);
++  try{
++    const row=structuredClone(valid.tail);row.releaseEvidence.evidencePath="build/releases";
++    const {entryDigest,...body}=row;row.entryDigest=qualificationDomainDigest("wassup-doc:provider-qualification-ledger-entry:v1",body);
++    const ledgerBytes=Buffer.concat([canonicalQualificationBytes(row),Buffer.from("\n")]);fs.writeFileSync(ledger,ledgerBytes);
++    const anchor={...valid.anchor,entryDigest:row.entryDigest,ledgerByteLength:ledgerBytes.length,ledgerSha256:h(ledgerBytes)};
++    const anchorBytes=Buffer.concat([Buffer.from("wassup-doc:provider-qualification-anchor:v1\n"),canonicalQualificationBytes(anchor),Buffer.from("\n")]);
++    const anchorOid=git(["hash-object","-w","--stdin"],{input:anchorBytes});git(["update-ref",anchorRef,anchorOid]);
++    corrupt("lineage evidence paths are not blobs");
++  }finally{fs.writeFileSync(ledger,originalLedger);git(["update-ref",anchorRef,originalAnchor]);}
++  try{
++    git(["update-ref","HEAD",valid.tail.acceptedIdentity.sourceCommit]);
++    corrupt("release tag has not been merged into the target checkout");
++  }finally{git(["update-ref","HEAD",originalHead]);}
++  assert.equal(verify().tail.releaseEvidence.tag,release.tagName);
++});
++
+ test("W287 receipt validation rejects every mutated proof boundary",()=>{
+   const root=process.cwd(),contract=loadProviderContract(root,"fixture-local");
+   const fixture=JSON.parse(fs.readFileSync(path.join(root,"build/tools/fixtures/provider-probes/fixture-local.json"),"utf8"));
+
+codex
+Batched the Git object reads in both lineage verifiers using one `cat-file --batch` call per verifier. The ancestry checks and tree hashes still run separately. A cold lineage row now uses about **11 Git spawns instead of 28**.
+
+Added fixture coverage for a valid lineage and refusal of a tampered annotation, non-blob evidence path, moved tag, and non-ancestor tag.
+
+`node --check` passed for all three changed files, and the architecture regression suite passed. The provider qualification test ran 12 non-Git tests successfully; its two Git-backed tests stopped during fixture setup because this lane returns `spawnSync git EPERM`. They need a host run. No commit was made.
+diff --git a/build/tools/lib/provider_qualification_release.mjs b/build/tools/lib/provider_qualification_release.mjs
+index 6891d60fd7080e75f602ef716e27dadc1d2e0a66..4dadb81d8eb940788ea8f0996f36ae01fd88ca4f
+--- a/build/tools/lib/provider_qualification_release.mjs
++++ b/build/tools/lib/provider_qualification_release.mjs
+@@ -7,6 +7,7 @@
+ import {validateProtectedValidationEvidence,verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
+ import {validateProtectedContextQualification} from "./provider_protected_context.mjs";
+ import {credential, loadEnv} from "./env.mjs";
++import {readGitObjects} from "./git_batch.mjs";
+ 
+ export const POLICY_PATH = "build/config/provider_qualification_policy.json";
+ export const PROJECTION_PATH = "build/audit/provider_qualification_release.json";
+@@ -99,17 +100,19 @@
+ }
+ function validateReleaseEvidenceUncached(root,target,evidence){
+   if(!exactKeys(evidence,["releaseIdentityHash","tag","peeledCommit","evidencePath","projectionPath"])||!hash(evidence.releaseIdentityHash)||!/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(evidence.tag)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.peeledCommit)||evidence.projectionPath!==PROJECTION_PATH||typeof evidence.evidencePath!=="string"||evidence.evidencePath.startsWith("/")||evidence.evidencePath.includes("\\")||/^[A-Za-z]:/.test(evidence.evidencePath)||evidence.evidencePath.split("/").some(p=>!p||p==="."||p===".."))throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence is malformed");
+-  const peeled=git(root,["rev-parse","--verify",`${evidence.tag}^{commit}`]).trim();if(peeled!==evidence.peeledCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
+-  const tagType=git(root,["cat-file","-t",evidence.tag]).trim();if(tagType!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");
+-  const annotation=git(root,["for-each-ref","--format=%(contents)",`refs/tags/${evidence.tag}`]),tree=[evidence.tag.match(/engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/)?.[1],evidence.tag.match(/-([0-9a-f]{64})$/)?.[1]];
++  const tagRef=`refs/tags/${evidence.tag}`,peeledSpec=`${tagRef}^{commit}`,projectionSpec=`${evidence.peeledCommit}:${evidence.projectionPath}`,evidenceSpec=`${evidence.peeledCommit}:${evidence.evidencePath}`;
++  const objects=readGitObjects(root,[tagRef,peeledSpec,projectionSpec,evidenceSpec]);
++  const peeled=objects.get(peeledSpec)?.oid;if(peeled!==evidence.peeledCommit||objects.get(peeledSpec)?.type!=="commit")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
++  const tag=objects.get(tagRef);if(tag?.missing||tag?.type!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");
++  const rawTag=tag.bytes.toString("utf8"),separator=rawTag.search(/\r?\n\r?\n/),annotation=separator<0?"":rawTag.slice(separator).replace(/^\r?\n\r?\n/,""),tree=[evidence.tag.match(/engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/)?.[1],evidence.tag.match(/-([0-9a-f]{64})$/)?.[1]];
+   const engineRows=[...annotation.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]),projectionRows=[...annotation.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]);
+   if(!tree[0]||!tree[1]||engineRows.length!==1||engineRows[0]!==tree[0]||projectionRows.length!==1||projectionRows[0]!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag annotation is invalid");
+-  const projectionOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.projectionPath}`]).trim(),evidenceOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.evidencePath}`]).trim();
+-  if(git(root,["cat-file","-t",projectionOid]).trim()!=="blob"||git(root,["cat-file","-t",evidenceOid]).trim()!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
+-  const evidenceBytes=git(root,["show",`${peeled}:${evidence.evidencePath}`]);let release;try{release=JSON.parse(evidenceBytes);}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
++  const projection=objects.get(projectionSpec),releaseObject=objects.get(evidenceSpec),projectionOid=projection?.oid,evidenceOid=releaseObject?.oid;
++  if(projection?.missing||releaseObject?.missing||projection?.type!=="blob"||releaseObject?.type!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
++  let release;try{release=JSON.parse(releaseObject.bytes.toString("utf8"));}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
+   if(release.releaseIdentityHash!==evidence.releaseIdentityHash||release.tagName!==evidence.tag||release.qualificationBinding?.target?.slug!==target.slug||release.qualificationBinding?.target?.episodeId!==target.episodeId||release.engineTreeHash!==tree[0]||release.qualificationBinding?.projectionDigest!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence identity does not match target");
+   try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
+-  const projectionBytes=Buffer.from(git(root,["cat-file","blob",projectionOid],{encoding:null}));if(exactDigest(projectionBytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
++  if(exactDigest(projection.bytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
+   return {projectionOid,evidenceOid,release};
+ }
+ 
+diff --git a/build/tools/protected_validation_evidence.mjs b/build/tools/protected_validation_evidence.mjs
+index f752898e2ab4b108e47bf07ca1582221ef4ff6ff..b33e61023ff4dd1bf269084158f397de2bae2e5d
+--- a/build/tools/protected_validation_evidence.mjs
++++ b/build/tools/protected_validation_evidence.mjs
+@@ -367,34 +367,44 @@
+ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor}) {
+   if (!evidence || typeof evidence !== "object" || !/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence.tagName || ""))) throw new Error("release evidence must name its content-addressed qualification-bound annotated engine-release tag");
+   const tagRef = `refs/tags/${evidence.tagName}`;
+-  if (git(root, ["cat-file", "-t", tagRef], {allowFailure: true}).stdout !== "tag") throw new Error(`release tag ${evidence.tagName} is missing or is not annotated`);
+-  const annotation = git(root, ["cat-file", "tag", tagRef]).stdout;
++  const revisionSpec = `${tagRef}^{commit}`;
++  const atTag = relative => `${revisionSpec}:${relative}`;
++  const evidencePath = evidence.releaseFile||`build/releases/${evidence.engineTreeHash}.json`;
++  const projectionPath="build/audit/provider_qualification_release.json";
++  const sourceCommit = String(evidence.sourceCommit || "");
++  const specs=[tagRef,revisionSpec,atTag("build/config/engine_release_policy.json"),atTag("build/config/provider_qualification_policy.json"),atTag("build/config/provider_registry.json"),atTag("build/config/provider_contracts.json"),atTag(evidencePath),atTag(projectionPath),...(SHA1.test(sourceCommit)?[`${sourceCommit}^{commit}`]:[])];
++  const objects=readGitObjects(root,specs);
++  const required=(spec,expectedType)=>{
++    const object=objects.get(spec);
++    if(!object||object.missing||object.type!==expectedType)throw new Error(`git show ${spec} failed: object is missing or is not a ${expectedType}`);
++    return object;
++  };
++  const tag=objects.get(tagRef);
++  if (tag?.missing||tag?.type!=="tag") throw new Error(`release tag ${evidence.tagName} is missing or is not annotated`);
++  const annotation = tag.bytes.toString("utf8").trim();
+   const separator = annotation.search(/\r?\n\r?\n/);
+   const body = separator < 0 ? "" : annotation.slice(separator).replace(/^\r?\n\r?\n/, "");
+   const treeBindings=[...body.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/gi)], projectionBindings=[...body.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/gi)];
+   if (treeBindings.length!==1 || treeBindings[0][1].toLowerCase()!==String(evidence.engineTreeHash).toLowerCase()) throw new Error("annotated release tag does not contain one exact engine tree binding");
+   if (projectionBindings.length!==1 || projectionBindings[0][1].toLowerCase()!==String(evidence.qualificationBinding?.projectionDigest).toLowerCase()) throw new Error("annotated release tag does not contain one exact qualification projection binding");
+-  const tagCommit = git(root, ["rev-parse", `${tagRef}^{commit}`]).stdout;
++  const tagCommit = objects.get(revisionSpec)?.oid;
+   if (!SHA1.test(tagCommit)) throw new Error("annotated release tag does not resolve to a valid commit");
+   const tagRevision = tagCommit;
+-  const policy = JSON.parse(git(root, ["show", `${tagRevision}:build/config/engine_release_policy.json`]).stdout);
+-  const qualificationPolicyBytes=git(root,["show",`${tagRevision}:build/config/provider_qualification_policy.json`],{rawStdout:true}).stdout;
++  const policy = JSON.parse(required(atTag("build/config/engine_release_policy.json"),"blob").bytes.toString("utf8"));
++  const qualificationPolicyBytes=required(atTag("build/config/provider_qualification_policy.json"),"blob").bytes;
+   const packagedQualification=JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8"));
+   if(crypto.createHash("sha256").update(qualificationPolicyBytes).digest("hex")!==packagedQualification.policyHash) throw new Error("tagged qualification policy hash differs from packaged projection");
+   if (evidence.tagName !== `${policy.releaseTagPrefix}${evidence.engineTreeHash}-${evidence.qualificationBinding?.projectionDigest}`) throw new Error("release evidence tag name does not match the tagged release policy");
+   if (computeEngineTreeHash(root, tagCommit).hash !== evidence.engineTreeHash) throw new Error("annotated release commit does not match the evidence engine tree hash");
+-  const qualificationRegistry=JSON.parse(git(root,["show",`${tagRevision}:build/config/provider_registry.json`]).stdout),qualificationContracts=JSON.parse(git(root,["show",`${tagRevision}:build/config/provider_contracts.json`]).stdout);
++  const qualificationRegistry=JSON.parse(required(atTag("build/config/provider_registry.json"),"blob").bytes.toString("utf8")),qualificationContracts=JSON.parse(required(atTag("build/config/provider_contracts.json"),"blob").bytes.toString("utf8"));
+   validateQualificationInventory(JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8")),qualificationRegistry,qualificationContracts);
+-  const evidencePath = evidence.releaseFile||`build/releases/${evidence.engineTreeHash}.json`;
+-  const taggedEvidence = JSON.parse(git(root, ["show", `${tagRevision}:${evidencePath}`]).stdout);
++  const taggedEvidence = JSON.parse(required(atTag(evidencePath),"blob").bytes.toString("utf8"));
+   if (stableStringify(taggedEvidence) !== stableStringify(evidence)) throw new Error("working release evidence differs from the evidence committed by its annotated tag");
+-  const projectionPath="build/audit/provider_qualification_release.json";
+   const projectionTree=git(root,["ls-tree","-z",tagRevision,"--",projectionPath]).stdout.split("\0").filter(Boolean);
+   if(projectionTree.length!==1||!/^100(?:644|755) blob [0-9a-f]{40}\tbuild\/audit\/provider_qualification_release\.json$/i.test(projectionTree[0])) throw new Error("tagged provider qualification projection is missing or is not a regular blob");
+-  const packagedProjection=Buffer.from(evidence.qualificationProjection,"base64"),taggedProjection=Buffer.from(git(root,["show",`${tagRevision}:${projectionPath}`],{rawStdout:true}).stdout,"utf8");
++  const packagedProjection=Buffer.from(evidence.qualificationProjection,"base64"),taggedProjection=required(atTag(projectionPath),"blob").bytes;
+   if(!taggedProjection.equals(packagedProjection)||exactDigest(taggedProjection)!==evidence.qualificationBinding.projectionDigest) throw new Error("tagged provider qualification projection bytes differ from verified release evidence");
+-  const sourceCommit = String(evidence.sourceCommit || "");
+-  if (!SHA1.test(sourceCommit) || git(root, ["cat-file", "-e", `${sourceCommit}^{commit}`], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is unavailable");
++  if (!SHA1.test(sourceCommit) || objects.get(`${sourceCommit}^{commit}`)?.type!=="commit") throw new Error("release evidence source commit is unavailable");
+   if (computeEngineTreeHash(root, sourceCommit).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");
+   if (git(root, ["merge-base", "--is-ancestor", sourceCommit, tagCommit], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is not an ancestor of its release tag");
+   if (requireAncestor && git(root, ["merge-base", "--is-ancestor", tagCommit, targetRef], {allowFailure: true}).status !== 0) throw new Error("release tag has not been merged into the target checkout");
+diff --git a/build/tools/test_provider_qualification_release.mjs b/build/tools/test_provider_qualification_release.mjs
+index a1f2b7dad6de1bb6cf4d21114170e52b41bf7553..dfed6f387f0b9f33ac08a447612342b20e1ab306
+--- a/build/tools/test_provider_qualification_release.mjs
++++ b/build/tools/test_provider_qualification_release.mjs
+@@ -9,7 +9,7 @@
+ import {loadProviderContract,contractHash,sha256} from "./lib/provider_contracts.mjs";
+ import {runFixtureProbe} from "./provider_probe.mjs";
+ import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
+-import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
++import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,qualificationDomainDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification,readQualificationLineage} from "./lib/provider_qualification_release.mjs";
+ import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+ import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
+ 
+@@ -233,6 +233,46 @@
+   assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
+ });
+ 
++test("batched release lineage reads preserve tag, blob, and ancestry refusals",t=>{
++  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
++  const {channelRoot,target,release,processTemp}=fixture;
++  const env={...process.env,TEMP:processTemp,TMP:processTemp,TMPDIR:processTemp};
++  const git=(args,{input}={})=>{
++    const result=spawnSync("git",args,{cwd:channelRoot,encoding:"utf8",input,windowsHide:true,shell:false,env});
++    assert.equal(result.error,undefined,result.error?.message);
++    assert.equal(result.status,0,result.stderr);
++    return result.stdout.trim();
++  };
++  const verify=()=>readQualificationLineage({root:channelRoot,target});
++  const corrupt=message=>assert.throws(verify,error=>error.code==="QUALIFICATION_LINEAGE_CORRUPT"&&error.message.includes(message));
++  const tagRef=`refs/tags/${release.tagName}`,originalTag=git(["rev-parse",tagRef]),originalHead=git(["rev-parse","HEAD"]);
++  const valid=verify();assert.equal(valid.tail.releaseEvidence.tag,release.tagName);
++  try{
++    git(["tag","-f","-a",release.tagName,valid.tail.releaseEvidence.peeledCommit,"-m","engineTreeHash="+release.engineTreeHash,"-m","qualificationProjectionDigest="+"0".repeat(64)]);
++    corrupt("lineage release tag annotation is invalid");
++  }finally{git(["update-ref",tagRef,originalTag]);}
++  try{
++    git(["update-ref",tagRef,valid.tail.acceptedIdentity.sourceCommit]);
++    corrupt("lineage release tag peel changed");
++  }finally{git(["update-ref",tagRef,originalTag]);}
++  const ledger=path.join(channelRoot,"research/channel/provider-qualification",target.episodeId,"lineage.jsonl"),originalLedger=fs.readFileSync(ledger);
++  const anchorRef=`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`,originalAnchor=git(["rev-parse",anchorRef]);
++  try{
++    const row=structuredClone(valid.tail);row.releaseEvidence.evidencePath="build/releases";
++    const {entryDigest,...body}=row;row.entryDigest=qualificationDomainDigest("wassup-doc:provider-qualification-ledger-entry:v1",body);
++    const ledgerBytes=Buffer.concat([canonicalQualificationBytes(row),Buffer.from("\n")]);fs.writeFileSync(ledger,ledgerBytes);
++    const anchor={...valid.anchor,entryDigest:row.entryDigest,ledgerByteLength:ledgerBytes.length,ledgerSha256:h(ledgerBytes)};
++    const anchorBytes=Buffer.concat([Buffer.from("wassup-doc:provider-qualification-anchor:v1\n"),canonicalQualificationBytes(anchor),Buffer.from("\n")]);
++    const anchorOid=git(["hash-object","-w","--stdin"],{input:anchorBytes});git(["update-ref",anchorRef,anchorOid]);
++    corrupt("lineage evidence paths are not blobs");
++  }finally{fs.writeFileSync(ledger,originalLedger);git(["update-ref",anchorRef,originalAnchor]);}
++  try{
++    git(["update-ref","HEAD",valid.tail.acceptedIdentity.sourceCommit]);
++    corrupt("release tag has not been merged into the target checkout");
++  }finally{git(["update-ref","HEAD",originalHead]);}
++  assert.equal(verify().tail.releaseEvidence.tag,release.tagName);
++});
++
+ test("W287 receipt validation rejects every mutated proof boundary",()=>{
+   const root=process.cwd(),contract=loadProviderContract(root,"fixture-local");
+   const fixture=JSON.parse(fs.readFileSync(path.join(root,"build/tools/fixtures/provider-probes/fixture-local.json"),"utf8"));
+
+tokens used
+93,005
+Batched the Git object reads in both lineage verifiers using one `cat-file --batch` call per verifier. The ancestry checks and tree hashes still run separately. A cold lineage row now uses about **11 Git spawns instead of 28**.
+
+Added fixture coverage for a valid lineage and refusal of a tampered annotation, non-blob evidence path, moved tag, and non-ancestor tag.
+
+`node --check` passed for all three changed files, and the architecture regression suite passed. The provider qualification test ran 12 non-Git tests successfully; its two Git-backed tests stopped during fixture setup because this lane returns `spawnSync git EPERM`. They need a host run. No commit was made.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

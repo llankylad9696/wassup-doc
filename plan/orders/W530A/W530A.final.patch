@@ -1,0 +1,490 @@
+diff --git a/build/schemas/ShipWallclockReviewV1.schema.json b/build/schemas/ShipWallclockReviewV1.schema.json
+new file mode 100644
+index 0000000..908aadb
+--- /dev/null
++++ b/build/schemas/ShipWallclockReviewV1.schema.json
+@@ -0,0 +1,27 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "ShipWallclockReviewV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schemaVersion", "episode", "shipId", "releaseId", "status", "startedAt", "endedAt", "wallMs", "steps", "preshipPhases", "tests", "rerunReasons", "criticalPathTests", "history", "budgets", "verdict", "reviewPath", "workItemPath"],
++  "properties": {
++    "schemaVersion": {"const": "ShipWallclockReviewV1"},
++    "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
++    "shipId": {"type": "string", "pattern": "^[a-zA-Z0-9._-]+$"},
++    "releaseId": {"type": ["string", "null"]},
++    "status": {"enum": ["completed", "failed"]},
++    "startedAt": {"type": "string", "format": "date-time"},
++    "endedAt": {"type": "string", "format": "date-time"},
++    "wallMs": {"type": "number", "minimum": 0},
++    "steps": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["step", "durationMs", "status", "budgetMs"], "properties": {"step": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}, "status": {"type": "string"}, "budgetMs": {"type": ["number", "null"]}}}},
++    "preshipPhases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
++    "tests": {"type": "object", "additionalProperties": false, "required": ["executed", "reused"], "properties": {"executed": {"type": "integer", "minimum": 0}, "reused": {"type": "integer", "minimum": 0}}},
++    "rerunReasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["reason", "count"], "properties": {"reason": {"type": "string"}, "count": {"type": "integer", "minimum": 1}}}},
++    "criticalPathTests": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["test", "seconds"], "properties": {"test": {"type": "string"}, "seconds": {"type": "number", "minimum": 0}}}},
++    "history": {"type": "object", "additionalProperties": false, "required": ["ships", "medianMs", "bestMs", "basis"], "properties": {"ships": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"]}, "bestMs": {"type": ["number", "null"]}, "basis": {"const": "release-step-boundary"}}},
++    "budgets": {"type": "object", "additionalProperties": false, "required": ["overTargetSteps"], "properties": {"overTargetSteps": {"type": "array", "items": {"type": "string"}}}},
++    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "REUSE_MISS"]},
++    "reviewPath": {"type": "string"},
++    "workItemPath": {"type": ["string", "null"]}
++  }
++}
+diff --git a/build/tools/affected_tests.mjs b/build/tools/affected_tests.mjs
+index f6eb314..d14a9e3 100644
+--- a/build/tools/affected_tests.mjs
++++ b/build/tools/affected_tests.mjs
+@@ -444,7 +444,10 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
+       if (body.outsideCount > 0) reasons.add("outside-read");
+     }
+   } catch { reasons.add("trace-missing"); }
+-  if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
++  // node --test may run only the test child with the preload. Its traced child
++  // attests the exact parent PID, so the missing runner stub is not an input gap.
++  const nodeTestChild = path.posix.basename(normalize(test)).endsWith(".test.mjs") && Number.isInteger(pid) && ppids.has(pid);
++  if (!Number.isInteger(pid) || (!pids.has(pid) && !nodeTestChild)) reasons.add("trace-missing-test-process");
+   for (const child of children) if (!pids.has(child)) reasons.add("trace-missing-child");
+   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
+   for (const [input, digest] of observed) {
+@@ -530,6 +533,12 @@ export function recordTestReuse(root, tests, results, candidateTreeHash) {
+     const previous = [...old].reverse().find(value => value.step === "selected-test" && value.unitId === name);
+     const changed = previous ? compareReuseComponents(previous.componentDigests, components) : [];
+     const outcome = row?.reused ? "hit" : row?.status === "passed" ? "ran" : "miss";
++    if (outcome === "hit") console.log(`REUSED_TEST ${name}`);
++    else {
++      const reason = row?.trace?.complete === false ? `trace-incomplete:${(row.trace.reasons || []).join(",")}`
++        : changed.length ? changed.join(",") : previous?.outcome === "ran" || previous?.outcome === "hit" ? "unchanged-identity-cache-miss" : "no-prior-pass";
++      console.log(`RERUN_REASON ${name} ${reason}`);
++    }
+     const missReason = outcome === "miss" ? (/(?:timeout|timed?\s*out|ETIMEDOUT|truncat)/i.test(String(row?.error || "")) ? "truncated-output" : row?.error ? "failed" : changed[0] || "cache-unavailable") : null;
+     if (changed.length) console.log(`REUSE_IDENTITY ${name} ${changed.join(",")}`);
+     appendReuseLedgerRow({ledgerPath, row: {step: "selected-test", unitId: name, identitySha256: identity.identitySha256, outcome, missReason, componentDigests: components}});
+@@ -541,6 +550,12 @@ function compactCacheRecord(record) {
+   return compact;
+ }
+ function cacheRecordKey(record) { return `${record.sourceEngineTreeHash || ""}:${record.identitySha256}`; }
++export function retainCanonicalTestRecords(all, recentLimit = 5000) {
++  const newestByScope = new Map();
++  for (const row of all) if (row.status === "passed") newestByScope.set(`${row.test}\0${row.cacheScope === "traced" ? row.traceSetSha256 : row.cacheScope}`, cacheRecordKey(row));
++  const keep = new Set([...newestByScope.values()]);
++  return all.filter((row, index) => index >= all.length - recentLimit || keep.has(cacheRecordKey(row)));
++}
+ function cacheStatKey(stat) { return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`; }
+ function readTestCacheFile(file, {fresh = false} = {}) {
+   let stat;
+@@ -595,7 +610,9 @@ function writeTestCache(root, updates) {
+       recordsByKey.delete(key);
+       recordsByKey.set(key, compact);
+     }
+-    const records = [...recordsByKey.values()].slice(-5000);
++    // Keep a recent window plus the newest PASS for every test and distinct traced closure.
++    // A series of failed ships can otherwise evict the only reusable PASS for an unchanged test.
++    const records = retainCanonicalTestRecords([...recordsByKey.values()]);
+     fs.writeFileSync(temp, `${JSON.stringify({schemaVersion: 1, records})}\n`, {flag: "wx"});
+     fs.renameSync(temp, file);
+     try { const stat = fs.statSync(file); testCacheMemo.set(file, {key: cacheStatKey(stat), records}); } catch {}
+@@ -873,16 +890,17 @@ export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
+ // Parallel pool for the real runner. The release ran its affected tests one at a time (64 tests, 6 minutes,
+ // 2026-09-26); the pool runs them at defaultTestConcurrency with serial-only tests afterwards. Repository
+ // mutation is checked for the whole batch; on a mutation the batch is re-run serially for exact attribution.
+-function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency}) {
++function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency, earlyTests = null}) {
+   const before = status(root);
+   const child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(concurrency), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
+     cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
+-    env: testChildEnvironment(),
++    env: {...testChildEnvironment(), TQP_EARLY_TESTS: JSON.stringify([...(earlyTests || [])])},
++    stdio: ["ignore", "pipe", earlyTests ? "inherit" : "pipe"],
+   });
+   let rows;
+   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
+   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
+-  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false});
++  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false, earlyTests});
+   // A pool kill on timeout is load, not a verdict (2026-10-09: three passing tests were killed in preship under pool
+   // load and cost a 45-minute bootstrap cycle). Re-run each timed-out test once, alone, with its full timeout.
+   // Same for assertion failures (preship 51: a deadline assertion failed only under pool load and cost a 54-min cycle):
+@@ -891,9 +909,10 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
+   for (let index = 0; index < rows.length; index += 1) {
+     if (rows[index]?.status === "passed") continue;
+     const timedOut = rows[index]?.exitCode === null;
+-    const [rerun] = runAffectedTests(root, [tests[index]], {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false});
++    const [rerun] = runAffectedTests(root, [tests[index]], {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false, recordLedger: false});
+     if (!rerun) continue;
+     rows[index] = {...rerun, ...(timedOut ? {poolTimeoutRerun: true} : {poolFailureRerun: true})};
++    if (earlyTests?.has(normalize(tests[index])) && rerun.status === "passed") console.log(`EARLY_PASS ${tests[index]} solo-rerun`);
+     if (rerun.status === "passed" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
+   }
+   // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
+@@ -914,9 +933,13 @@ export function recordedTestDurations(root) {
+   return new Map([...durations].map(([test, value]) => [test, value.durationMs]));
+ }
+ 
+-export function orderSerialLaneTests(root, tests, {durations = null} = {}) {
++export function orderSerialLaneTests(root, tests, {durations = null, changedTests = null} = {}) {
+   const recorded = durations || recordedTestDurations(root);
+   return [...tests].sort((left, right) => {
++    if (changedTests) {
++      const leftChanged = changedTests.has(normalize(left)), rightChanged = changedTests.has(normalize(right));
++      if (leftChanged !== rightChanged) return leftChanged ? -1 : 1;
++    }
+     const leftDuration = Number(recorded.get(normalize(left))), rightDuration = Number(recorded.get(normalize(right)));
+     const leftKnown = Number.isFinite(leftDuration) && leftDuration >= 0, rightKnown = Number.isFinite(rightDuration) && rightDuration >= 0;
+     if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
+@@ -932,7 +955,7 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
+     queue.push(index); lanes.set(resource, queue);
+   }
+   return [...lanes.entries()].map(([resource, queue]) => ({resource,
+-    queue: resource === "general" ? queue : (() => {
++    queue: (() => {
+       const remaining = [...queue];
+       return orderSerialLaneTests(root, queue.map(index => tests[index]), options).map(test => {
+         const position = remaining.findIndex(index => tests[index] === test);
+@@ -957,6 +980,7 @@ async function poolMain(args) {
+   const concurrency = Math.max(1, Number(args[args.indexOf("--pool-json") + 1]) || 1);
+   const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
+   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
++  const earlyTests = new Set(JSON.parse(process.env.TQP_EARLY_TESTS || "[]"));
+   const runOne = index => new Promise(resolve => {
+     const test = tests[index], chunks = [], startedAt = new Date(), startedClock = Date.now();
+     const command = hardeningTestCommand(test, path.join(root, test));
+@@ -978,6 +1002,7 @@ async function poolMain(args) {
+           durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(),
+           trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})};
+       } finally { launch.finish(passed); }
++      if (earlyTests.has(normalize(test))) process.stderr.write(`EARLY_${passed ? "PASS" : "FAIL"} ${test}${passed ? "" : " pool-attempt"}\n`);
+       resolve();
+     });
+   });
+@@ -992,11 +1017,11 @@ async function poolMain(args) {
+       while (next < queue.length) await runOne(queue[next++]);
+     }));
+   };
+-  await runPoolLanes(poolLanePlan(root, tests, concurrency), runOne);
++  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests}), runOne);
+   console.log(JSON.stringify(rows));
+ }
+ 
+-export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true} = {}) {
++export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true, earlyTests = null} = {}) {
+   if (cache && run === spawnSync && tests.length && status(root) === "") {
+     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+@@ -1004,11 +1029,11 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
+       const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
+       for (const test of tests) {
+         const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof});
+-        if (hit) hits.set(test, hit);
++        if (hit) { hits.set(test, hit); if (earlyTests?.has(normalize(test))) console.log(`EARLY_PASS ${test}`); }
+         else fresh.push(test);
+       }
+       const freshResults = fresh.length
+-        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false})
++        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false, earlyTests})
+         : [];
+       const freshByTest = new Map(freshResults.map(row => [row.test, row]));
+       const headResult = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+@@ -1033,7 +1058,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
+   }
+   const poolSize = releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length));
+   if (run === spawnSync && poolSize > 1 && tests.length > 1) {
+-    const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize});
++    const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize, earlyTests});
+     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+     if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash);
+@@ -1083,6 +1108,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
+       throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
+     }
+     results.push(row);
++    if (earlyTests?.has(normalize(test))) console.log(`EARLY_${passed ? "PASS" : "FAIL"} ${test}`);
+   }
+   let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+   try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+@@ -1124,11 +1150,11 @@ function main() {
+   // 2026-10-12: four ships failed only after 15-20 min on new/changed tests; an early report lets the fix start while the rest runs.
+   let results;
+   if (args.includes("--preship")) {
+-    const changedSet = new Set(plan.changedFiles.map(normalize)), first = plan.tests.filter(test => changedSet.has(normalize(test))), rest = plan.tests.filter(test => !changedSet.has(normalize(test)));
+-    const early = first.length ? runAffectedTests(root, first, {continueOnFailure: true}) : [];
+-    for (const row of early) process.stdout.write(`EARLY_${row.status === "passed" ? "PASS" : "FAIL"} ${row.test}\n`);
+-    if (early.some(row => row.status !== "passed")) console.log(`PRESHIP_EARLY_FAILURES ${early.filter(row => row.status !== "passed").map(row => row.test).join(" ")}`);
+-    results = [...early, ...(rest.length ? runAffectedTests(root, rest, {continueOnFailure: true}) : [])];
++    const changedSet = new Set(plan.changedFiles.map(normalize));
++    plan.tests = orderSerialLaneTests(root, plan.tests, {changedTests: changedSet});
++    results = runAffectedTests(root, plan.tests, {continueOnFailure: true, earlyTests: changedSet});
++    const earlyFailures = results.filter(row => changedSet.has(normalize(row.test)) && row.status !== "passed");
++    if (earlyFailures.length) console.log(`PRESHIP_EARLY_FAILURES ${earlyFailures.map(row => row.test).join(" ")}`);
+   } else results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
+   if (args.includes("--preship")) {
+     const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 0996f41..4e6d6fa 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -68,6 +68,9 @@ export const GATE_FILES_HARDCODED = [
+   "build/tools/lib/stage_wallclock_review.mjs",
+   "build/schemas/StageWallclockReviewV1.schema.json",
+   "build/tools/test_stage_wallclock_review.mjs",
++  "build/tools/lib/ship_wallclock_review.mjs",
++  "build/schemas/ShipWallclockReviewV1.schema.json",
++  "build/tools/test_ship_wallclock_review.mjs",
+   "build/tools/test_stage_wallclock_overhead.mjs",
+   "build/tools/test_stage_wallclock_overhead.ps1",
+   "build/tools/test_w505_stage_short_circuit.mjs",
+diff --git a/build/tools/lib/ship_wallclock_review.mjs b/build/tools/lib/ship_wallclock_review.mjs
+new file mode 100644
+index 0000000..58cec02
+--- /dev/null
++++ b/build/tools/lib/ship_wallclock_review.mjs
+@@ -0,0 +1,101 @@
++import fs from "node:fs";
++import path from "node:path";
++import crypto from "node:crypto";
++import {pathToFileURL} from "node:url";
++import {spawnSync} from "node:child_process";
++import {validate} from "./schema_check.mjs";
++
++const safeId = value => /^[a-zA-Z0-9._-]+$/.test(String(value || ""));
++const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
++const schema = readJson(new URL("../../schemas/ShipWallclockReviewV1.schema.json", import.meta.url));
++const readText = file => { try { return fs.readFileSync(file, "utf8"); } catch (error) { if (error.code === "ENOENT") return ""; throw error; } };
++const readShipLog = (file, startedMs) => { try { return fs.statSync(file).mtimeMs >= startedMs ? readText(file) : ""; } catch (error) { if (error.code === "ENOENT") return ""; throw error; } };
++const rows = file => readText(file).split(/\r?\n/).filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
++const median = values => { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(values.length / 2)]) / 2; };
++function commonCacheFile(root) {
++  const result = spawnSync("git", ["rev-parse", "--git-common-dir"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++  return result.status === 0 ? path.join(path.resolve(root, result.stdout.trim()), "canonical_test_results.json") : path.join(root, "build/runtime/canonical_test_results.json");
++}
++function contained(root, relativePath) {
++  const target = path.resolve(root, relativePath);
++  if (!target.startsWith(path.resolve(root) + path.sep)) throw new Error("ship review path escapes root");
++  return target;
++}
++function parseSummary(text) {
++  const executionEvents = [...text.matchAll(/^RERUN_REASON /gm)].length;
++  const reuseEvents = [...text.matchAll(/^REUSED_TEST /gm)].length;
++  if (executionEvents || reuseEvents) return {executed: executionEvents, reused: reuseEvents};
++  let executed = 0, reused = 0;
++  for (const match of text.matchAll(/^HARDENING_SUMMARY .*?executions=(\d+) reused=(\d+)/gm)) { executed += Number(match[1]); reused += Number(match[2]); }
++  for (const match of text.matchAll(/^AFFECTED_TESTS_SUMMARY passed=(\d+) failed=(\d+)/gm)) {
++    // Affected summary includes cache hits; count them separately from its PASS rows.
++    const block = text.slice(0, match.index), lastPhase = block.slice(Math.max(block.lastIndexOf("PRESHIP_SUITE_INPUTS"), block.lastIndexOf("AFFECTED_TESTS_SUMMARY")) + 1);
++    const hits = [...lastPhase.matchAll(/^REUSED /gm)].length;
++    reused += hits; executed += Math.max(0, Number(match[1]) + Number(match[2]) - hits);
++  }
++  return {executed, reused};
++}
++function testRows(cacheFile, startedMs, endedMs) {
++  let records = [];
++  try { records = readJson(cacheFile).records || []; } catch {}
++  return records.filter(row => {
++    const at = Date.parse(row.recordedAt);
++    return at >= startedMs && at <= endedMs && Number.isFinite(Number(row.durationMs)) && typeof row.test === "string";
++  }).sort((a, b) => Number(b.durationMs) - Number(a.durationMs)).slice(0, 10)
++    .map(row => ({test: row.test, seconds: Math.round(Number(row.durationMs) / 10) / 100}));
++}
++function historyFromSteps(allRows, start, shipReleaseId) {
++  const groups = new Map();
++  for (const row of allRows) {
++    if (row.event !== "release-step" || !row.releaseId || row.releaseId === shipReleaseId || Date.parse(row.endedAt) >= start) continue;
++    const group = groups.get(row.releaseId) || []; group.push(row); groups.set(row.releaseId, group);
++  }
++  const durations = [...groups.values()].map(group => Math.max(...group.map(row => Date.parse(row.endedAt))) - Math.min(...group.map(row => Date.parse(row.startedAt)))).filter(value => Number.isFinite(value) && value >= 0);
++  return {ships: durations.length, medianMs: median(durations), bestMs: durations.length ? Math.min(...durations) : null, basis: "release-step-boundary"};
++}
++export function writeShipWallclockReview({root = process.cwd(), channelRoot = null, episode, shipId, releaseId = null, startedMs, endedMs = Date.now(), status, preshipLog = null, releaseLog = null, timingFile = null, cacheFile = null} = {}) {
++  root = path.resolve(root);
++  if (!safeId(shipId) || !/^EP\d{3}$/.test(String(episode || "")) || !Number.isSafeInteger(Number(startedMs)) || !Number.isSafeInteger(Number(endedMs)) || Number(endedMs) < Number(startedMs) || !["completed", "failed"].includes(status)) throw new Error("invalid ship review identity");
++  const start = Number(startedMs), end = Number(endedMs);
++  const allSteps = rows(timingFile || path.join(channelRoot || root, `build/runtime/stage_timing/${episode}.jsonl`));
++  const budgetConfig = readJson(contained(root, "build/config/duration_budgets.json")).releaseSteps || {};
++  const current = allSteps.filter(row => row.event === "release-step" && Date.parse(row.startedAt) >= start && Date.parse(row.endedAt) <= end && (!releaseId || row.releaseId === releaseId));
++  const steps = current.map(row => ({step: String(row.step), durationMs: Math.max(0, Number(row.actualMs ?? row.durationMs) || 0), status: String(row.status), budgetMs: Number(budgetConfig[row.step]?.budgetMs) || null}));
++  const logs = [readShipLog(preshipLog || path.join(root, ".tmp/preship.log"), start), readShipLog(releaseLog || path.join(root, ".tmp/release.log"), start)];
++  const preshipPhases = [...logs[0].matchAll(/^PRESHIP_PHASE ([a-zA-Z0-9_-]+) seconds=(\d+)/gm)].map(match => ({phase: match[1], durationMs: Number(match[2]) * 1000}));
++  const tests = logs.map(parseSummary).reduce((sum, row) => ({executed: sum.executed + row.executed, reused: sum.reused + row.reused}), {executed: 0, reused: 0});
++  const reasonCounts = new Map();
++  for (const log of logs) for (const match of log.matchAll(/^RERUN_REASON [^\s]+ ([^\r\n]+)/gm)) reasonCounts.set(match[1], (reasonCounts.get(match[1]) || 0) + 1);
++  const rerunReasons = [...reasonCounts].map(([reason, count]) => ({reason, count})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)).slice(0, 10);
++  const criticalTimes = new Map(testRows(cacheFile || commonCacheFile(root), start, end).map(row => [row.test, row.seconds]));
++  for (const log of logs) for (const match of log.matchAll(/^(?:PASS|FAIL) ([^\s]+) (\d+(?:\.\d+)?)s(?:\s|$)/gm)) {
++    const test = match[1].includes("/") ? match[1] : `build/tools/${match[1]}`;
++    criticalTimes.set(test, Math.max(criticalTimes.get(test) || 0, Number(match[2])));
++  }
++  const criticalPathTests = [...criticalTimes].map(([test, seconds]) => ({test, seconds})).sort((a, b) => b.seconds - a.seconds).slice(0, 10);
++  const history = historyFromSteps(allSteps, start, releaseId);
++  const overTargetSteps = steps.filter(row => row.budgetMs && row.durationMs > row.budgetMs).map(row => row.step);
++  const wallMs = end - start;
++  const verdict = rerunReasons.some(row => row.reason === "unchanged-identity-cache-miss") ? "REUSE_MISS"
++    : overTargetSteps.length ? "OVER_TARGET"
++    : history.medianMs !== null && wallMs > history.medianMs * 1.2 ? "SLOWER_THAN_HISTORY" : "OK";
++  const reviewPath = `build/runtime/ship_wallclock_reviews/${shipId}.json`;
++  const topReason = rerunReasons[0]?.reason || overTargetSteps[0] || "ship-total";
++  const key = crypto.createHash("sha256").update(topReason).digest("hex").slice(0, 16);
++  const workItemPath = verdict === "OK" ? null : `plan/orders/auto/ship-wallclock-${key}.json`;
++  const record = {schemaVersion: "ShipWallclockReviewV1", episode, shipId, releaseId, status, startedAt: new Date(start).toISOString(), endedAt: new Date(end).toISOString(), wallMs, steps, preshipPhases, tests, rerunReasons, criticalPathTests, history, budgets: {overTargetSteps}, verdict, reviewPath, workItemPath};
++  const errors = validate(record, schema); if (errors.length) throw new Error(`ship review invalid: ${errors.join("; ")}`);
++  const file = contained(root, reviewPath); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
++  if (workItemPath) {
++    const item = contained(root, workItemPath); fs.mkdirSync(path.dirname(item), {recursive: true});
++    fs.writeFileSync(item, `${JSON.stringify({schemaVersion: 1, kind: "ship-speed-up", hotspot: topReason, latestReview: reviewPath, verdict, wallMs, tests, steps}, null, 2)}\n`);
++  }
++  return record;
++}
++if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
++  const args = process.argv.slice(2), value = flag => { const index = args.indexOf(flag); return index < 0 ? null : args[index + 1]; };
++  const record = writeShipWallclockReview({root: value("--root"), channelRoot: value("--channel-root"), episode: value("--episode"), shipId: value("--ship-id"), releaseId: value("--release-id") || null,
++    startedMs: Number(value("--started-ms")), endedMs: Date.now(), status: value("--status"), preshipLog: value("--preship-log"), releaseLog: value("--release-log"), timingFile: value("--timing-file") || null, cacheFile: value("--cache-file") || null});
++  const slowest = [...record.steps].sort((a, b) => b.durationMs - a.durationMs)[0];
++  console.log(`SHIP_WALLCLOCK_REVIEW ${record.verdict} ${Math.round(record.wallMs / 1000)}s ${slowest?.step || "none"} ${record.criticalPathTests[0]?.test || "none"}`);
++}
+diff --git a/build/tools/test_ship_wallclock_review.mjs b/build/tools/test_ship_wallclock_review.mjs
+new file mode 100644
+index 0000000..43a5d00
+--- /dev/null
++++ b/build/tools/test_ship_wallclock_review.mjs
+@@ -0,0 +1,71 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {writeShipWallclockReview} from "./lib/ship_wallclock_review.mjs";
++import {canonicalTestInputIdentity, collectTestTrace, orderSerialLaneTests, poolLanePlan, retainCanonicalTestRecords} from "./affected_tests.mjs";
++
++const durations = new Map([["build/tools/test_fast.mjs", 100], ["build/tools/test_slow.mjs", 900], ["build/tools/test_changed.mjs", 50]]);
++const tests = ["build/tools/test_fast.mjs", "build/tools/test_slow.mjs", "build/tools/test_changed.mjs"];
++const changedTests = new Set(["build/tools/test_changed.mjs"]);
++assert.deepEqual(orderSerialLaneTests(process.cwd(), tests, {durations, changedTests}),
++  ["build/tools/test_changed.mjs", "build/tools/test_slow.mjs", "build/tools/test_fast.mjs"]);
++assert.deepEqual(poolLanePlan(process.cwd(), tests, 3, {durations, changedTests})[0].queue, [2, 1, 0]);
++const records = [{test: "build/tools/test_prior.mjs", cacheScope: "traced", traceSetSha256: "trace-a", sourceEngineTreeHash: "old", identitySha256: "old", status: "passed"},
++  ...Array.from({length: 5001}, (_, index) => ({test: "build/tools/test_other.mjs", cacheScope: "candidate", sourceEngineTreeHash: "new", identitySha256: String(index), status: "passed"}))];
++assert.ok(retainCanonicalTestRecords(records).includes(records[0]), "a reusable PASS survives the recent-record cap");
++
++const root = fs.mkdtempSync(path.join(os.tmpdir(), "ship-wallclock-"));
++try {
++  const traceDir = path.join(root, "trace"); fs.mkdirSync(traceDir);
++  fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
++  fs.writeFileSync(path.join(root, "build/config/affected_tests.json"), JSON.stringify({schemaVersion: 1, mappings: []}));
++  fs.mkdirSync(path.join(root, "build/tools"), {recursive: true});
++  for (const suffix of ["a", "b"]) {
++    fs.writeFileSync(path.join(root, `build/tools/dep_${suffix}.mjs`), `export const value = "${suffix}";\n`);
++    fs.writeFileSync(path.join(root, `build/tools/test_${suffix}.mjs`), `import "./dep_${suffix}.mjs";\n`);
++  }
++  const beforeA = canonicalTestInputIdentity(root, "build/tools/test_a.mjs").identitySha256;
++  const beforeB = canonicalTestInputIdentity(root, "build/tools/test_b.mjs").identitySha256;
++  fs.writeFileSync(path.join(root, "build/tools/dep_a.mjs"), "export const value = 'changed';\n");
++  assert.notEqual(canonicalTestInputIdentity(root, "build/tools/test_a.mjs").identitySha256, beforeA,
++    "the dependent test changes identity after a one-file change");
++  assert.equal(canonicalTestInputIdentity(root, "build/tools/test_b.mjs").identitySha256, beforeB,
++    "the independent test keeps its reusable identity");
++  fs.writeFileSync(path.join(traceDir, "child.json"), JSON.stringify({schemaVersion: 1, pid: 101, ppid: 100, root, reads: [], probes: [], lists: [], trees: [], tools: [], observed: {}, outsideCount: 0, reasons: [], nodeChildren: []}));
++  assert.equal(collectTestTrace(root, "build/tools/tests/test_child.test.mjs", {traceDir, pid: 100}).complete, true,
++    "a traced node --test child closes the runner PID gap");
++  const channel = path.join(root, "channel"), timing = path.join(channel, "build/runtime/stage_timing/EP042.jsonl");
++  const log = path.join(root, "preship.log"), cache = path.join(root, "cache.json");
++  fs.mkdirSync(path.dirname(timing), {recursive: true});
++  fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
++  fs.writeFileSync(path.join(root, "build/config/duration_budgets.json"), JSON.stringify({releaseSteps: {preship: {budgetMs: 5000}}}));
++  const started = Date.now() - 1000, at = ms => new Date(started + ms).toISOString();
++  fs.writeFileSync(timing, [
++    {event: "release-step", releaseId: "older", step: "preship", startedAt: at(-10000), endedAt: at(-9000), actualMs: 1000, status: "completed"},
++    {event: "release-step", releaseId: "current", step: "preship", startedAt: at(0), endedAt: at(7000), actualMs: 7000, status: "failed"},
++  ].map(row => JSON.stringify(row)).join("\n") + "\n");
++  fs.writeFileSync(log, "PRESHIP_PHASE affected_tests seconds=2\nAFFECTED_TESTS_SUMMARY passed=2 failed=0\nRERUN_REASON build/tools/test_one.mjs unchanged-identity-cache-miss\n");
++  fs.writeFileSync(cache, JSON.stringify({records: [{test: "build/tools/test_one.mjs", durationMs: 2300, recordedAt: at(500)}]}));
++  const input = {root, channelRoot: channel, episode: "EP042", releaseId: "current", startedMs: started, endedMs: started + 8000, preshipLog: log, cacheFile: cache};
++  const failed = writeShipWallclockReview({...input, shipId: "ship-fail", status: "failed"});
++  assert.equal(failed.verdict, "REUSE_MISS");
++  assert.equal(failed.steps[0].durationMs, 7000);
++  assert.equal(failed.criticalPathTests[0].seconds, 2.3);
++  assert.equal(failed.preshipPhases[0].durationMs, 2000);
++  assert.equal(failed.history.bestMs, 1000);
++  assert.ok(fs.existsSync(path.join(root, failed.workItemPath)));
++  const passed = writeShipWallclockReview({...input, shipId: "ship-ok", status: "completed"});
++  assert.equal(passed.status, "completed");
++  assert.equal(passed.workItemPath, failed.workItemPath);
++  const item = JSON.parse(fs.readFileSync(path.join(root, passed.workItemPath), "utf8"));
++  assert.equal(item.latestReview, passed.reviewPath);
++  fs.writeFileSync(log, "PRESHIP_PHASE bootstrap seconds=1\n");
++  assert.equal(writeShipWallclockReview({...input, shipId: "ship-over", status: "failed"}).verdict, "OVER_TARGET");
++  fs.writeFileSync(path.join(root, "build/config/duration_budgets.json"), JSON.stringify({releaseSteps: {preship: {budgetMs: 10000}}}));
++  assert.equal(writeShipWallclockReview({...input, shipId: "ship-slow", status: "completed"}).verdict, "SLOWER_THAN_HISTORY");
++  const emptyTiming = path.join(root, "empty.jsonl"); fs.writeFileSync(emptyTiming, "");
++  assert.equal(writeShipWallclockReview({...input, shipId: "ship-clear", timingFile: emptyTiming, status: "completed", endedMs: started + 100}).verdict, "OK");
++  assert.ok(!JSON.stringify(passed).includes(root));
++  console.log("ship wall-clock review: PASS");
++} finally { fs.rmSync(root, {recursive: true, force: true}); }
+diff --git a/build/tools/verify_project_hardening.mjs b/build/tools/verify_project_hardening.mjs
+index 5ddb3d9..48e584b 100644
+--- a/build/tools/verify_project_hardening.mjs
++++ b/build/tools/verify_project_hardening.mjs
+@@ -274,7 +274,7 @@ async function runAllParallel(names) {
+     const resource = hardeningTestResource(name), rows = lanes.get(resource) || [];
+     rows.push(name); lanes.set(resource, rows);
+   }
+-  const general = lanes.get("general") || [];
++  const general = orderSerialLaneTests(ROOT, lanes.get("general") || []);
+   console.log(`HARDENING_PARALLEL concurrency=${ALL_CONCURRENCY} general=${general.length} gitHeavy=${(lanes.get("git-heavy") || []).length} gpu=${(lanes.get("gpu") || []).length}`);
+   const rows = [];
+   const runLane = async (queue, workers) => {
+diff --git a/plan/tools/preship_check.sh b/plan/tools/preship_check.sh
+index f995abb..e4bb309 100644
+--- a/plan/tools/preship_check.sh
++++ b/plan/tools/preship_check.sh
+@@ -3,6 +3,8 @@
+ # affected, critical, and all-suite validation. Successful records can be reused by engine:release
+ # only when the test runner proves their current input identity.
+ set -uo pipefail
++phase_started=$SECONDS; phase_name=bootstrap
++trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "PRESHIP_PHASE ${phase_name} seconds=$((SECONDS-phase_started)) status=failed"; fi' EXIT
+ root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; root="$(cd "$root" && pwd)"; cd "$root"
+ ledger_suite() {
+   local unit="$1" outcome="$2" rc="$3"
+@@ -63,15 +65,19 @@ NODE
+ status=$?; [ "$status" -eq 0 ] || exit "$status"
+ node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
+ node build/tools/check_undefined_identifiers.mjs || exit $?
++echo "PRESHIP_PHASE bootstrap seconds=$((SECONDS-phase_started))"
+ phase_started=$SECONDS
++phase_name=affected_tests
+ node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
+ echo "PRESHIP_PHASE affected_tests seconds=$((SECONDS-phase_started))"
+ # Run the full suite once before engine:release so its hash-bound canonical results are reused there.
+ # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
+ phase_started=$SECONDS
++phase_name=full_hardening
+ node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
+ echo "PRESHIP_PHASE full_hardening seconds=$((SECONDS-phase_started))"
+ phase_started=$SECONDS
++phase_name=validation_recorded
+ node --input-type=module - "$root" <<'NODE'
+ import fs from "node:fs";
+ import path from "node:path";
+diff --git a/plan/tools/ship_release.sh b/plan/tools/ship_release.sh
+index ada5aed..3ba2d84 100644
+--- a/plan/tools/ship_release.sh
++++ b/plan/tools/ship_release.sh
+@@ -49,7 +49,19 @@ rel="$root/.worktrees/ENG-rel"
+ # Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
+ # matched fixture repos and unrelated ships, 2026-10-09).
+ mkdir -p "$root/.tmp"; ship_lock="$root/.tmp/ship_release.active"; echo "$$" > "$ship_lock"
+-trap 'rm -f "$SHIP_SNAPSHOT" "$ship_lock"' EXIT
++ship_exit_review() {
++  local rc="$1" final_status=failed
++  [ "$rc" -eq 0 ] && final_status=completed
++  # Observation is best effort. The original ship exit code remains authoritative.
++  if ! node "$root/build/tools/lib/ship_wallclock_review.mjs" --root "$root" --channel-root "${channel:-$root}" \
++    --episode "$episode" --ship-id "$ship_id" --release-id "${hash:-}" --started-ms "$ship_started_at" \
++    --status "$final_status" --preship-log "$root/.tmp/preship.log" --release-log "$rel/.tmp/release.log"; then
++    echo "[ship] note: wall-clock review failed (non-blocking)" >&2
++  fi
++  rm -f "$SHIP_SNAPSHOT" "$ship_lock"
++  exit "$rc"
++}
++trap 'ship_exit_review $?' EXIT
+ refresh_packet_identity() {
+   local target_root="$1" expected_branch="$2" label="$3" branch_before head_before branch_after head_after
+   branch_before="$(git -C "$target_root" symbolic-ref --short -q HEAD)" || { say "$label packet refresh refused detached HEAD"; return 1; }

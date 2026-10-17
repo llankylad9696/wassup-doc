@@ -1,0 +1,35 @@
+[ship 15:54:30] ship preflight
+ship preflight: READY (166312 channel JSON files checked)
+[ship 15:56:42] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 15:56:48] export W287 provider qualification snapshot
+[ship 15:57:59] preship check
+REUSED PASS build/tools/test_treatment_ranking.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_stat_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_status_validation.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_tracked_annotation.mjs outputBytes=0
+REUSED PASS build/tools/test_verified_release_cache.mjs outputBytes=0
+REUSED PASS build/tools/test_vo_master.mjs outputBytes=0
+REUSED PASS build/tools/test_w248b_scale_risks.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_candidate_evidence.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_chapter_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_route_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_scale_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_timeline_motion.mjs outputBytes=0
+REUSED PASS build/tools/test_w481_treatment_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w503_text_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_w506_premium_gates.mjs outputBytes=0
+REUSED PASS build/tools/test_w513_media_enhance.mjs outputBytes=0
+REUSED PASS build/tools/test_w518_p10_enhancement_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_w525_watchthrough_split.mjs outputBytes=0
+REUSED PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=0
+REUSED PASS build/tools/test_workstation_acceptance_s15_s30.mjs outputBytes=0
+AFFECTED_TESTS_SUMMARY passed=342 failed=1
+HARDENING_SUMMARY mode=all executions=2 reused=483 total=485 passed=484 failed=1
+PRESHIP_CRITICAL_PATH seconds=241.79 wallSeconds=374.56 utilisation=32.3% executions=2 chain=build/tools/test_engine_release_comparison_reuse.mjs,build/tools/test_affected_tests_pool_runner.mjs poolSeconds=1189.53
+FAILED_TESTS=build/tools/test_affected_tests_pool_runner.mjs
+PRESHIP_PHASE test_pool seconds=1217 status=failed
+[ship 16:19:40] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=2 explained=1 defects=1
+SHIP_REUSE_DEFECT build/tools/test_affected_tests_pool_runner.mjs UNTRACEABLE tool-cwd-in-root:git,trace-foreign,trace-missing-child,trace-missing-test-process
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 1539s preship build/tools/test_engine_release_comparison_reuse.mjs
+SHIP_EXIT=7

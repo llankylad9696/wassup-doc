@@ -10,7 +10,7 @@ make no recommendations or design decisions; every claim carries file:line or a 
 START FROM: HEAD after 2093712. Read build/tools/CLAUDE.md, plan/ONE_SHOT_BUILD/DECISIONS.md (rows 2026-10-17), handoff UPDATE
 405-412, build/config/media_review_policy.json, treatment_fit_policy.json, treatment_categories.json, channel_profiles.json,
 lib/treatment_ranking.mjs, lib/p07_mix_repair.mjs, p03_requirements.mjs, p07_base_allocation.mjs, p07_overlay_resolution.mjs.
-HISTORY (do not redo): 2026-10-17 the EP001 rehearsal reached P07 COMPLETE only after: F22 baseline real-media options, P03 capacity
+HISTORY: (read, do not redo) 2026-10-17 the EP001 rehearsal reached P07 COMPLETE only after: F22 baseline real-media options, P03 capacity
 cap, P07 mix-repair round (base + overlay step), pending shots in the cap denominator, 3D hero-when-available. Limits and targets
 (designed <= 40%, real >= 55%, moving >= 30%, floors maps 6% / data 5% / annotation 10%, 8% per treatment) are the USER'S BASELINE:
 do not change them; report facts only.

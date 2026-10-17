@@ -1,0 +1,22 @@
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 12
+[ship 07:38:29] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=27536
+stale-state phase=ship-after-autopilot-start inspected=289 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,provider-watch-evidence:17,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:288 report=build/runtime/ship_reports/2026-10-11T05-38-31-350Z-ship-after-autopilot-start-23780-3cac022b-748e-4f8f-a323-256bf8737400.json
+SHIP_EXIT=0
+[07:38:39] receipts: P00.json P01.json P02.json 
+FAILURE DETAIL: ../channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-d33b7287a62700337f4c3232763fbc91e7d9ce010e8ed5c75f2d08e93f77df61/stages/P02/attempts/3fe127d3-0810-4c7a-b51c-76979070f306/error_detail.json
+{
+  "schemaVersion": 1,
+  "stageId": "P02",
+  "chain": [
+    {
+      "message": "STALE_CHECKPOINT: work-unit dependency identity changed (run-v1-d33b7287a62700337f4c3232763fbc91e7d9ce010e8ed5c75f2d08e93f77df61:P02:narration-alignment: input identity)",
+      "code": "STALE_CHECKPOINT",
+      "errorClass": null,
+      "admissionReason": null,
+      "reason": null,
+      "stack": "Error: STALE_CHECKPOINT: work-unit dependency identity changed (run-v1-d33b7287a62700337f4c3232763fbc91e7d9ce010e8ed5c75f2d08e93f77df61:P02:narration-alignment: input identity)\n    at reuseOrCreateWorkUnit (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/stage_retry_store.mjs:34:159)\n    at writePArtifact (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:347:60)\n    at commitPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:362:73)\n    at runPStage (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/lib/p_stage_runtime.mjs:189:62)\n    at async main (file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p02_narration_alignment.mjs:172:64)\n    at async file:///C:/Users/munya/Desktop/TQP%20hyper/channels/titanic-works/build/tools/p02_narration_alignment.mjs:173:106"
+    }
+  ]
+}

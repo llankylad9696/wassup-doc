@@ -1,0 +1,200 @@
+   const beats=read(context.root,fileByName["beats.json"]),sources=read(context.root,fileByName["sources.json"]),pronunciations=read(context.root,fileByName["pronunciations.json"]),standards=read(context.root,fileByName["standards_preflight.json"]);if(standards.status!=="PASS")throw new Error("retained standards preflight is not PASS");const claimsPath=fileByName["claims.json"],claims=claimsPath?read(context.root,claimsPath):[];
+   const authoring=await adaptS06ScriptPackage({context,retained:{scriptText,beats,claims,sources,pronunciations,paths,lunaClient:context.services?.lunaClient,opusClient:context.services?.opusClient}});
+   const beatRows=Array.isArray(beats)?beats:beats?.beats;
+diff --git a/build/tools/test_w503_text_repair.mjs b/build/tools/test_w503_text_repair.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4840b532c7e2826cd2ac43fff092c2e4ba1c1072
+--- /dev/null
++++ b/build/tools/test_w503_text_repair.mjs
+@@ -0,0 +1,21 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {repairMojibake,repairJsonStrings} from "./lib/text_repair.mjs";
++
++test("repairs Windows-1252 decoded UTF-8 punctuation and accents", () => {
++  assert.equal(repairMojibake("â€œbathtub ringâ€"), "“bathtub ring”");
++  assert.equal(repairMojibake("Ã©"), "é");
++  assert.equal(repairMojibake("ÃƒÂ©"), "é");
++});
++
++test("leaves plain and valid Unicode text intact", () => {
++  for (const text of ["plain ASCII", "“bathtub ring”", "un âge avancé", "il a âgé", "Ã¢", "â€x"])
++    assert.equal(repairMojibake(text), text);
++});
++
++test("repairs strings throughout JSON without changing other values", () => {
++  const input = {title: "Ã©", beats: [{narration: "â€œbathtub ringâ€", count: 3, sources: ["plain", "cafÃ©"]}], valid: true};
++  const expected = {title: "é", beats: [{narration: "“bathtub ring”", count: 3, sources: ["plain", "café"]}], valid: true};
++  assert.deepEqual(repairJsonStrings(input), expected);
++  assert.equal(input.title, "Ã©");
++});
+
+codex
+W503 now repairs Windows-1252 mojibake when P01 reads authored script text and JSON, before it builds the package and model requests. P01 still flags sequences it cannot repair. The new helper and test are registered in gate integrity.
+
+**Validation:** `node --check` passed for all five changed files. `test_w503_text_repair.mjs`, `test_p02_p03_roundtrip.mjs`, and `test_architecture_regressions.mjs` passed. The additional P01 projection test passed. `test_w358_p00_p03_real.mjs` could not reach its assertions: Node’s `spawnSync git` returned `EPERM`, including on retry.
+
+The diff remains in W503. `git add` and the requested W503 commit were blocked because the sandbox denied writing the worktree’s `index.lock`.
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index c4b508a80ed1caeb200bd42f6604e751cc1bbf35..6281499e62eb71b8fb8ed248a35eb01da4d3f5f6
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -771,6 +771,8 @@
+   "build/tools/test_p07_p11_pipeline.mjs",
+   "build/tools/p00_bind_qualify.mjs",
+   "build/tools/p01_script_evidence.mjs",
++  "build/tools/lib/text_repair.mjs",
++  "build/tools/test_w503_text_repair.mjs",
+   "build/tools/p02_narration_alignment.mjs",
+   "build/tools/lib/narration_reread.mjs",
+   "build/tools/test_narration_reread.mjs",
+diff --git a/build/tools/lib/p_retained_adapters.mjs b/build/tools/lib/p_retained_adapters.mjs
+index 5c0ea3e4a57613f236a8a4df3ae3e5d05ed714ef..b97c551de6d403151ce227be37960a6f1a6bf212
+--- a/build/tools/lib/p_retained_adapters.mjs
++++ b/build/tools/lib/p_retained_adapters.mjs
+@@ -203,7 +203,8 @@
+   if(!sourceRows)throw Object.assign(new Error("P01 sources evidence has an unsupported shape"),{code:"SCHEMA_MISMATCH"});
+   const allowedSourceIds=new Set(sourceRows.map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
+   const evidenceHashes=Object.fromEntries(Object.entries(evidence).filter(([,v])=>v!==undefined).map(([key,v])=>[key,contentHash(v)]));
+-  const mojibake=[...new Set((script.match(/[ÃÂâ€™â€œâ€]/gu)||[]))].map(token=>({code:"MOJIBAKE",token,action:"REVIEW_RETAINED_TEXT"}));
++  const unresolvedText=`${script}\n${JSON.stringify(evidence)}`;
++  const mojibake=[...new Set((unresolvedText.match(/[ÃÂâ](?=[\u0080-\u00BF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ])/gu)||[]))].map(token=>({code:"MOJIBAKE",token,action:"REVIEW_RETAINED_TEXT"}));
+   return {schemaVersion:"RetainedScriptContextV1",episodeId:context.episode,scriptHash:`sha256:${crypto.createHash("sha256").update(script).digest("hex")}`,evidenceHashes,claims:value.claims,entities:value.entities,aliases:value.aliases,dates:value.dates,places:value.places,actions:value.actions,sourceRefs:value.sourceRefs,negativeContext:value.negativeContext,beatContext:value.beatContext,extractionReceipt:{...receipt,rawResponseHash,retainedGraph:graph,findings:mojibake},adjudicationReceipt};
+ }
+ export async function adaptS06ScriptPackage({context,retained}={}) {const graph=projectRetainedScriptGraph({boundary:retained.boundary||{episodeId:context.episode},beats:retained.beats,claims:retained.claims,sources:retained.sources,anchors:retained.anchors,chapters:retained.chapters});return extractRetainedContext({context,script:retained.scriptText,evidence:{graph,beats:retained.beats,claims:retained.claims,sources:retained.sources,anchors:retained.anchors,chapters:retained.chapters,pronunciations:retained.pronunciations},lunaClient:retained.lunaClient,opusClient:retained.opusClient});}
+diff --git a/build/tools/lib/text_repair.mjs b/build/tools/lib/text_repair.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..997024daff8e9c9f5e089ca0a46a389fd84fe937
+--- /dev/null
++++ b/build/tools/lib/text_repair.mjs
+@@ -0,0 +1,73 @@
++// Reverse UTF-8 bytes that were mistakenly decoded as Windows-1252. Never
++// decode a partial sequence, apart from the common dropped 0x9D of a closing
++// curly quote (Windows-1252 leaves that byte undefined).
++const cp1252High = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
++const highBytes = new Map([...cp1252High].map((character, offset) => [character, 0x80 + offset]));
++const decoder = new TextDecoder("utf-8", {fatal: true});
++
++function cp1252Byte(character) {
++  const code = character.codePointAt(0);
++  if (code >= 0xa0 && code <= 0xff) return code;
++  return highBytes.get(character) ?? null;
++}
++
++function decodedSequence(characters, start) {
++  const lead = cp1252Byte(characters[start]);
++  const width = lead >= 0xc2 && lead <= 0xdf ? 2 : lead >= 0xe0 && lead <= 0xef ? 3 : lead >= 0xf0 && lead <= 0xf4 ? 4 : 0;
++  if (!width || start + width > characters.length) return null;
++  const bytes = [lead];
++  for (let offset = 1; offset < width; offset++) {
++    const byte = cp1252Byte(characters[start + offset]);
++    if (byte === null || byte < 0x80 || byte > 0xbf) return null;
++    bytes.push(byte);
++  }
++  try {
++    const result = decoder.decode(Uint8Array.from(bytes));
++    return {result, width};
++  } catch { return null; }
++}
++
++function repairOnce(text) {
++  const characters = [...text];
++  let changed = false;
++  let output = "";
++  for (let index = 0; index < characters.length;) {
++    const lead = characters[index];
++    const match = (lead === "Ã" || lead === "Â" || lead === "â") ? decodedSequence(characters, index) : null;
++    if (match) {
++      output += match.result;
++      index += match.width;
++      changed = true;
++    } else if (lead === "â" && characters[index + 1] === "€" && index + 2 === characters.length) {
++      // E2 80 9D is UTF-8 for ”; 0x9D can disappear during CP1252 decoding.
++      output += decoder.decode(Uint8Array.from([0xe2, 0x80, 0x9d]));
++      index += 2;
++      changed = true;
++    } else {
++      output += lead;
++      index++;
++    }
++  }
++  const markers = value => (value.match(/[ÃÂâ]/gu) || []).length;
++  return changed && markers(output) < markers(text) ? output : text;
++}
++
++export function repairMojibake(text) {
++  if (typeof text !== "string") return text;
++  let current = text;
++  // A short fixed point handles repeated encoding such as ÃƒÂ© without
++  // allowing malformed or unrelated text to be changed.
++  for (let pass = 0; pass < 4; pass++) {
++    const repaired = repairOnce(current);
++    if (repaired === current) break;
++    current = repaired;
++  }
++  return current;
++}
++
++export function repairJsonStrings(value) {
++  if (typeof value === "string") return repairMojibake(value);
++  if (Array.isArray(value)) return value.map(repairJsonStrings);
++  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, repairJsonStrings(item)]));
++  return value;
++}
+diff --git a/build/tools/p01_script_evidence.mjs b/build/tools/p01_script_evidence.mjs
+index f2b708c761f572887e53b81bc0a75131ecc77828..c75f945711a1b3a0ab04b757f903ad6c6963b08a
+--- a/build/tools/p01_script_evidence.mjs
++++ b/build/tools/p01_script_evidence.mjs
+@@ -7,13 +7,14 @@
+ import {scriptAuthoringIdentityStatus,scriptAuthoringPaths} from "./validate_script_package.mjs";
+ import {adaptS06ScriptPackage} from "./lib/p_retained_adapters.mjs";
+ import {validateSpokenText} from "./lib/spoken_text.mjs";
++import {repairMojibake,repairJsonStrings} from "./lib/text_repair.mjs";
+ 
+-const read=(root,rel)=>JSON.parse(fs.readFileSync(path.join(root,rel),"utf8"));
++const read=(root,rel)=>repairJsonStrings(JSON.parse(fs.readFileSync(path.join(root,rel),"utf8")));
+ export async function produceP01(context){
+   const paths=scriptAuthoringPaths({root:context.root,episode:context.episode}), identity=scriptAuthoringIdentityStatus({root:context.root,episode:context.episode,legacyOnly:true});if(!identity.current)throw new Error(`retained script authoring evidence is stale: ${identity.errors.join("; ")}`);
+   const scriptDir=`scripts/${context.episode}/`,required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"],fileByName=Object.fromEntries([...paths.legacyInputs,...required.map(name=>scriptDir+name)].map(rel=>[path.basename(rel).toLowerCase(),rel]));
+   for(const name of required)if(!fileByName[name])throw new Error(`required retained script input is not declared: ${name}`);
+-  const scriptText=fs.readFileSync(path.join(context.root,fileByName["script.md"]),"utf8"),narrationText=fs.readFileSync(path.join(context.root,fileByName["narration.txt"]),"utf8");const spokenFindings=validateSpokenText(narrationText,{locale:"en-GB"});if(spokenFindings.length)throw new Error(`retained spoken narration contains numeric or invalid notation: ${spokenFindings.map(x=>x.token||x.type).join(",")}`);
++  const scriptText=repairMojibake(fs.readFileSync(path.join(context.root,fileByName["script.md"]),"utf8")),narrationText=repairMojibake(fs.readFileSync(path.join(context.root,fileByName["narration.txt"]),"utf8"));const spokenFindings=validateSpokenText(narrationText,{locale:"en-GB"});if(spokenFindings.length)throw new Error(`retained spoken narration contains numeric or invalid notation: ${spokenFindings.map(x=>x.token||x.type).join(",")}`);
+   const beats=read(context.root,fileByName["beats.json"]),sources=read(context.root,fileByName["sources.json"]),pronunciations=read(context.root,fileByName["pronunciations.json"]),standards=read(context.root,fileByName["standards_preflight.json"]);if(standards.status!=="PASS")throw new Error("retained standards preflight is not PASS");const claimsPath=fileByName["claims.json"],claims=claimsPath?read(context.root,claimsPath):[];
+   const authoring=await adaptS06ScriptPackage({context,retained:{scriptText,beats,claims,sources,pronunciations,paths,lunaClient:context.services?.lunaClient,opusClient:context.services?.opusClient}});
+   const beatRows=Array.isArray(beats)?beats:beats?.beats;
+diff --git a/build/tools/test_w503_text_repair.mjs b/build/tools/test_w503_text_repair.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4840b532c7e2826cd2ac43fff092c2e4ba1c1072
+--- /dev/null
++++ b/build/tools/test_w503_text_repair.mjs
+@@ -0,0 +1,21 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {repairMojibake,repairJsonStrings} from "./lib/text_repair.mjs";
++
++test("repairs Windows-1252 decoded UTF-8 punctuation and accents", () => {
++  assert.equal(repairMojibake("â€œbathtub ringâ€"), "“bathtub ring”");
++  assert.equal(repairMojibake("Ã©"), "é");
++  assert.equal(repairMojibake("ÃƒÂ©"), "é");
++});
++
++test("leaves plain and valid Unicode text intact", () => {
++  for (const text of ["plain ASCII", "“bathtub ring”", "un âge avancé", "il a âgé", "Ã¢", "â€x"])
++    assert.equal(repairMojibake(text), text);
++});
++
++test("repairs strings throughout JSON without changing other values", () => {
++  const input = {title: "Ã©", beats: [{narration: "â€œbathtub ringâ€", count: 3, sources: ["plain", "cafÃ©"]}], valid: true};
++  const expected = {title: "é", beats: [{narration: "“bathtub ring”", count: 3, sources: ["plain", "café"]}], valid: true};
++  assert.deepEqual(repairJsonStrings(input), expected);
++  assert.equal(input.title, "Ã©");
++});
+
+tokens used
+75,328
+W503 now repairs Windows-1252 mojibake when P01 reads authored script text and JSON, before it builds the package and model requests. P01 still flags sequences it cannot repair. The new helper and test are registered in gate integrity.
+
+**Validation:** `node --check` passed for all five changed files. `test_w503_text_repair.mjs`, `test_p02_p03_roundtrip.mjs`, and `test_architecture_regressions.mjs` passed. The additional P01 projection test passed. `test_w358_p00_p03_real.mjs` could not reach its assertions: Node’s `spawnSync git` returned `EPERM`, including on retry.
+
+The diff remains in W503. `git add` and the requested W503 commit were blocked because the sandbox denied writing the worktree’s `index.lock`.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

@@ -1,0 +1,200 @@
++  const reportMix = (key, actual, target, below) => {
++    if (below ? actual + 1e-9 < target : actual - 1e-9 > target) {
++      if (enforceLocked) violations.push(`VISUAL_MIX_TARGET_MISSED ${key} actual ${actual} target ${target}`);
++      else warnings.push({minimumRealVisualShare:"real footage and reviewed stills are below the configured target mix",minimumMovingFootageShare:"moving footage is below the configured target share",maximumDesignedShare:"catalog treatments exceed the configured target mix",maximumGeneratedShare:"generated illustrations exceed the configured target mix"}[key]);
++    }
++  };
++  reportMix("minimumRealVisualShare",realShare,targets.minimumRealVisualShare,true);
+   const sourcingContract = sourcingMixBands || loadSourcingMixBands();
+   if (!Object.hasOwn(sourcingContract, "strategyId") || !sourcingContract.provenance?.source)
+     throw new Error("S18 visual validator requires the resolved domain sourcing contract with provenance");
+   const designedBand = sourcingContract.bands?.mapsDiagramsDocumentsAndMotionGraphics;
+-  const maximumDesignedShare = Number.isFinite(Number(designedBand?.max))
++  const maximumDesignedShare = enforceLocked ? targets.maximumDesignedShare : Number.isFinite(Number(designedBand?.max))
+     ? Number(designedBand.max) / 100
+     : targets.maximumDesignedShare;
+-  if (shares["catalog-treatment"] > maximumDesignedShare) warnings.push("catalog treatments exceed the configured target mix");
+-  if (shares["generated-illustration"] > targets.maximumGeneratedShare) warnings.push("generated illustrations exceed the configured target mix");
+-  if (shares["real-footage"] < targets.minimumMovingFootageShare) warnings.push("moving footage is below the configured target share");
++  reportMix("maximumDesignedShare",shares["catalog-treatment"],maximumDesignedShare,false);
++  reportMix("maximumGeneratedShare",shares["generated-illustration"],targets.maximumGeneratedShare,false);
++  reportMix("minimumMovingFootageShare",shares["real-footage"],targets.minimumMovingFootageShare,true);
+   const maximumCards = Math.floor(total * maxCardShare + 1e-9);
+   if (counts["evidence-card"] > maximumCards) violations.push(`plain evidence cards ${counts["evidence-card"]} exceed episode cap ${maximumCards}/${total} (${maxCardShare})`);
+   return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, maximumCards, targets, targetProvenance:targets.provenance,
+diff --git a/build/tools/p00_bind_qualify.mjs b/build/tools/p00_bind_qualify.mjs
+index 5ce064c7b550952c60be3930a9f2882d64c71e34..3802f5c3b5c142592e42a4e693da6ea2e2d7c614
+--- a/build/tools/p00_bind_qualify.mjs
++++ b/build/tools/p00_bind_qualify.mjs
+@@ -6,7 +6,7 @@
+ import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
+ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+ import {loadAudioSourceClassRegistry,validateAudioPolicySemantics} from "./lib/audio_source_classes.mjs";
+-import {assertApprovedTreatmentProjection} from "./lib/p00_context.mjs";
++import {assertApprovedTreatmentProjection,loadChannelTargetLock} from "./lib/p00_context.mjs";
+ import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
+ 
+ const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(new URL("../schemas/PAudioPolicyV1.schema.json",import.meta.url),"utf8"));
+@@ -28,6 +28,7 @@
+   if(!context.capabilitySnapshot)throw new Error("P00 current capability snapshot is missing or stale");
+   // W487: a stale profile binding is refused (typed, non-retryable) before any slower check.
+   assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
++  loadChannelTargetLock({root:context.root,profile:context.profile});
+   // W520 authority moment: full (cache-bypass) adopted-release verification once per P00 run. Tests inject services.verifyAdoptedRelease.
+   const verifyAdopted=context.services?.verifyAdoptedRelease||(root=>adoptedEngineRelease(root,{cache:"bypass"}));
+   if(!verifyAdopted(context.root))throw new Error("P00 adopted engine release failed full verification");
+diff --git a/build/tools/p07_allocate.mjs b/build/tools/p07_allocate.mjs
+index bc2c790998c0766fde1e6adb6a9019f176ec9837..c12758818e98829fde68eea668c7a36a52d9de9f
+--- a/build/tools/p07_allocate.mjs
++++ b/build/tools/p07_allocate.mjs
+@@ -19,6 +19,8 @@
+ import {buildVarietyProfile} from "./lib/storyboard_variety.mjs";
+ import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+ import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
++import {assessAllocationVisualMix,requireVisualMixTargets} from "./lib/media_role_policy.mjs";
++import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+ 
+ const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
+ function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
+@@ -66,9 +68,10 @@
+ /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
+ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],candidates=[],checks=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,context}={}){
+   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
++  const visualMixTargets=context?.runConfig?.inputHashes?.["build/config/channel_target_locks.json"] ? loadChannelTargetLock({root,profile:context.profile}).targets : null;
+   const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot,treatmentRanking};
+   const implementation=Object.fromEntries(["p07_allocate.mjs","p07_base_allocation.mjs","p07_overlay_resolution.mjs"].map(name=>[name,sha(fs.readFileSync(new URL(name,import.meta.url)))]));
+-  const policy={editorialPolicyHash,lunaPolicy:context?.policy?.productionLunaTransport,opusBudget:opusBudget?.estimatedUsd??null,implementation};
++  const policy={editorialPolicyHash,lunaPolicy:context?.policy?.productionLunaTransport,opusBudget:opusBudget?.estimatedUsd??null,implementation,...(visualMixTargets?{visualMixTargets}:{})};
+   const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,policy,...(treatmentRanking?{rankingHash:treatmentRanking.rankingHash}:{}),...(variety?{variety}:{})});
+   const partCheckpoint=async(kind,chapterId,inputs,produce)=>{
+     const inputHash=reuseValueHash({inputs,policy}),file=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/parts",`${kind}-${reuseValueHash(chapterId)}-${inputHash}.json`);
+@@ -92,7 +95,7 @@
+       const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
+       const partVariety=variety?{...variety,signatureOpportunityIds:(variety.signatureOpportunityIds||[]).filter(id=>inputOps.some(row=>row.opportunityId===id)||parts.some(part=>part.allocation.beats.some(row=>row.opportunityIds.includes(id)))),chapters:(wordAlignment.chapters||[]).filter(ch=>ch.startMs<=Math.max(...inputs.wordAlignment.words.map(word=>word.startMs))),priorRows:parts.flatMap(row=>row.allocation.beats),fairUseCandidateIds:(variety.fairUseCandidateIds||[]).filter(id=>inputs.inventory.usable.some(row=>row.candidateId===id)||parts.some(part=>part.allocation.beats.some(row=>row.candidateId===id)))}:null;
+       const saved=await partCheckpoint("P07_BASE_PART",group.chapterId,{...inputs,variety:partVariety,prefix:variety?parts.map(row=>row.inputHash):[]},async inputHash=>{
+-        const part=await allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety});
++        const part=await allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets});
+         const partHash=renderGraphHash({input:inputHash,chapterId:group.chapterId,allocation:part});
+         const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});
+         return {chapterId:group.chapterId,allocation:part,review,inputHash:partHash};
+@@ -196,6 +199,10 @@
+   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+   const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
+   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
++  if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
++    const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});
++    requireVisualMixTargets(assessAllocationVisualMix({allocation,candidates:p06Candidates,overlays,registry:loadTreatmentRegistry(context.root),targets}));
++  }
+   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
+   const allReviews=[...allocationCheckpoint.reviews,...overlayCheckpoint.reviews],first=allReviews[0]?.review;if(!first)throw Object.assign(new Error("P07 chapter review aggregate is empty"),{code:"QA_BLOCK"});
+   const producerIdentities=[...allocationCheckpoint.reviews.map(row=>({role:`allocation:${row.chapterId}`,...editorialProducerIdentity(row.allocation.opusDecisionReceipt)})),...overlayCheckpoint.reviews.map(row=>({role:`overlays:${row.chapterId}`,...editorialProducerIdentity(row.overlays.opusDecisionReceipt)}))];
+diff --git a/build/tools/p07_base_allocation.mjs b/build/tools/p07_base_allocation.mjs
+index 19875ad9713894aef15bc27d010aec5a7c965126..3d5d3feba8d928ea9a21e20d5d8ed695f18b73bd
+--- a/build/tools/p07_base_allocation.mjs
++++ b/build/tools/p07_base_allocation.mjs
+@@ -160,7 +160,7 @@
+   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
+ }
+ 
+-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
++export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null} = {}) {
+   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
+   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
+   const ops = opportunityRows(opportunities);
+@@ -218,7 +218,7 @@
+   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
+   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
+-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
++  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{})})).slice(0, 24)}`;
+   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
+   const systemText = [
+     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
+@@ -228,8 +228,9 @@
+     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
+     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
+     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
++    ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
+   ].join("\n");
+-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
++  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{})};
+   const decide=async({attempt=0,repair=null}={})=>{
+   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
+   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);
+diff --git a/build/tools/test_channel_visual_targets.mjs b/build/tools/test_channel_visual_targets.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8111e04aa144ff0d021eb6bfa47060d4cece937d
+--- /dev/null
++++ b/build/tools/test_channel_visual_targets.mjs
+@@ -0,0 +1,56 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {loadChannelTargetLock} from "./lib/p00_context.mjs";
++import {resolveVisualMixTargets,assessAllocationVisualMix,assessRenderGraphVisualMix,requireVisualMixTargets} from "./lib/media_role_policy.mjs";
++import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
++
++const root=process.cwd();
++const read=name=>JSON.parse(fs.readFileSync(path.join(root,"build/config",name),"utf8"));
++const policy=read("media_review_policy.json"),lock=read("channel_target_locks.json"),registry=read("treatment_registry.json");
++const target=resolveVisualMixTargets(policy,{channel_id:"titanic-works"});
++assert.equal(loadChannelTargetLock({root,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash,"Titanic Works resolves exactly the locked target object");
++assert.deepEqual([target.minimumRealVisualShare,target.minimumMovingFootageShare,target.maximumDesignedShare,target.maximumGeneratedShare,target.maxEvidenceCardShare],[0.55,0.30,0.40,0.02,0.04]);
++assert.deepEqual(target.capabilityFloors,{maps:0.06,threeDimensional:0.04,data:0.05,annotationOverRealMedia:0.10});
++assert.equal(target.variety.maximumSingleTreatmentShare,0.08);
++const generic=resolveVisualMixTargets(policy,{channel_id:"different-channel",format:"documentary"});
++assert.equal(generic.minimumRealVisualShare,policy.visualMixTargets.defaults.minimumRealVisualShare,"another channel keeps default targets");
++assert.equal(generic.capabilityFloors,undefined);
++const partial=structuredClone(policy);partial.visualMixTargets.byChannel["titanic-works"].capabilityFloors={maps:0.06};
++assert.throws(()=>resolveVisualMixTargets(partial,{channel_id:"titanic-works"}),/partial advanced visual mix targets/);
++
++const temp=makeTestTempDir("channel-target-lock-");
++try{
++  fs.mkdirSync(path.join(temp,"build/config"),{recursive:true});
++  fs.writeFileSync(path.join(temp,"build/config/media_review_policy.json"),JSON.stringify(policy));
++  fs.writeFileSync(path.join(temp,"build/config/channel_target_locks.json"),JSON.stringify(lock));
++  assert.equal(loadChannelTargetLock({root:temp,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash);
++  const drift=structuredClone(policy);drift.visualMixTargets.byChannel["titanic-works"].minimumRealVisualShare=0.54;
++  fs.writeFileSync(path.join(temp,"build/config/media_review_policy.json"),JSON.stringify(drift));
++  assert.throws(()=>loadChannelTargetLock({root:temp,profile:{channelId:"titanic-works"}}),error=>error.code==="CHANNEL_TARGETS_LOCK_MISMATCH","P00 lock loader fails on policy drift");
++}finally{removeTempDirSafe(temp);}
++
++const arbitrary=[
++  {id:"custom-map",category:"maps"},{id:"custom-object",category:"threeDimensional"},
++  {id:"custom-chart",category:"data"},{id:"custom-annotation",category:"annotationOverRealMedia"},
++  {id:"custom-still",category:"other",varietyExempt:true},
++];
++const beats=arbitrary.map((t,i)=>({beatId:`b${i}`,candidateId:`c${i}`,treatmentId:t.id,wordStartMs:i*1000,wordEndMs:(i+1)*1000}));
++const candidates=beats.map((beat,i)=>({candidateId:beat.candidateId,mediaType:i===3?"video":"image"}));
++const mix=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:target});
++assert.deepEqual(mix.capabilityCounts,{maps:1,threeDimensional:1,data:1,annotationOverRealMedia:1},"capability floors derive from registry categories with arbitrary IDs");
++const noMaps=assessAllocationVisualMix({allocation:{beats:beats.slice(1)},candidates,registry:{treatments:arbitrary},targets:target});
++assert(noMaps.violations.some(row=>row.key==="capabilityFloors.maps"));
++assert.throws(()=>requireVisualMixTargets(noMaps),error=>error.code==="VISUAL_MIX_TARGET_MISSED"&&/actual .* target/.test(error.message),"allocation below a floor fails with a typed result");
++for(const code of ["VISUAL_MIX_TARGET_MISSED","CHANNEL_TARGETS_LOCK_MISMATCH"]){
++  const classified=classifyPFailure({error:Object.assign(new Error(`${code} actual 0 target 1`),{code})});
++  assert.equal(classified.error.code,code,"stage runtime preserves the target failure type");
++  assert.deepEqual(validateSchema(classified.error,JSON.parse(fs.readFileSync(path.join(root,"build/schemas/CommonErrorV1.schema.json"),"utf8"))),[],"target failure is valid receipt evidence");
++}
++const graph={nodes:[{nodeId:"rendered-base",kind:"visual",beatId:"b0",assetId:"a0",treatmentId:"custom-map",wordStartMs:0,wordEndMs:1000,treatmentParameters:{}}]};
++const rendered=assessRenderGraphVisualMix({graph,assetManifest:{assets:[{assetId:"a0",candidateId:"c0",kind:"data"}]},candidates,registry:{treatments:arbitrary},targets:target,expectedAllocation:{beats:[beats[0]]}});
++assert(rendered.violations.some(row=>row.key==="minimumRealVisualShare"),"P12 evaluates the compiled graph cut rather than an earlier allocation treatment");
++assert(registry.treatments.every(row=>typeof row.category==="string"),"every registered treatment declares a category");
++console.log("test_channel_visual_targets: locked target, drift, registry categories, typed floor, and default fallback passed");
+
+tokens used
+220,050
+## W554 report
+
+**Implemented in the W554 worktree.** Titanic Works v2 targets are in [media_review_policy.json](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W554/build/config/media_review_policy.json>) and pinned by the resolved-object hash in [channel_target_locks.json](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W554/build/config/channel_target_locks.json>). P00 checks the lock and freezes the policy and lock files in the run identity. P07 receives the targets when allocating and fails a missed target with `VISUAL_MIX_TARGET_MISSED`; P12 applies the same check to the compiled render graph. Treatment categories drive the capability floors.
+
+**Files changed (18):** `build/config/{media_review_policy.json,channel_target_locks.json,treatment_registry.json,rule_registry.json}`; `build/schemas/CommonErrorV1.schema.json`; `build/tools/{p00_bind_qualify.mjs,p07_allocate.mjs,p07_base_allocation.mjs,test_channel_visual_targets.mjs}`; and `build/tools/lib/{gate_integrity.mjs,media_role_policy.mjs,p00_context.mjs,p_delivery_adapters.mjs,p_stage_runtime.mjs,visual_fill_priority.mjs,p_stage_gates/P00.mjs,p_stage_gates/P07.mjs,p_stage_gates/P12.mjs}`.
+
+**Validation:** `node --check`, the new target test, visual fill, treatment ladder, rule registry, architecture regressions, and all twelve available `test_p00*`, `test_p07*`, and `test_p12*` tests passed. `test_media_role_policy.mjs` could not complete: this sandbox returns EPERM when that test launches a nested `node.exe`. The separate treatment-registry test also stopped on a missing local MapLibre vendor file.
+
+**EP001 shadow:** no P07 plan or EP001 runtime artifact exists in this worktree, so there is no current mix to project. W552B’s P04 resolver work is also absent from this HEAD; I did not edit P04, as ordered.
+
+**Integration dependency:** I did not commit, ship, or repin the protected gate. The canonical gate reapproval requires committed files and validation evidence; W554 forbids a lane commit. The director must complete that repin after integration before the changed protected policy is adopted.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

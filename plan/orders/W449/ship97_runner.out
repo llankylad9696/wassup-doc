@@ -1,0 +1,44 @@
+[ship 11:20:08] ship preflight
+ship preflight: READY (144906 channel JSON files checked)
+[ship 11:20:43] export W287 provider qualification snapshot
+[ship 11:21:05] preship check
+VALIDATION_RECORDED preship identity=84a11d61f97e6539378ccd6ae85063dd7444f7c86bfb7f3f8d6ff62247841696
+[ship 11:50:24] preship completed
+[ship 11:50:38] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 11:50:38] engine:release at af78e97
+[ship 11:53:18] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=405 cleaned=0 classes=active-job-lease:1,codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:19,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:292 report=build/runtime/ship_reports/2026-10-13T09-53-18-802Z-ship-before-autopilot-stop-3332-12439302-09c5-4e4c-9f85-60e58befa287.json
+{"status":"stopped","supervisorPid":15376,"requestId":"31c74824-f87d-47b7-a8a4-6fb5b700d7a9","stageOwners":[],"descendantsStopped":false}
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=1 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=removed:1,report-only:81,retain:2 report=build/runtime/ship_reports/2026-10-13T09-54-10-632Z-ship-after-autopilot-stop-22876-d6254907-c78a-41b5-8872-bf943eb4900a.json
+[ship 11:54:12] sync titanic-works to engine-release-4e68e7002d5d0ab89f0c399fa90ff60b060ee6876157b4d18f1e4d9afbbb0fb3-62964f6e7cf0bc66fc37079dc6e6be5bf5c014ce10db462e2f8d5c7c928d2ef1
+synced-overlay: titanic-works b600e3738b5db41ff13fe6c130cfc692aca73266 (engine 2ee8314a0a979a8e3ed19a4595c5e9c4a063afaa) — engine release overlaid
+release 4e68e7002d5d0ab89f0c399fa90ff60b060ee6876157b4d18f1e4d9afbbb0fb3 adopted; 23 protected file(s) re-pinned with active delegated attribution
+[ship 11:58:23] adopted 4e68e70 in titanic-works
+[ship 11:58:24] release packet identity verified at 16d0fbf
+[ship 11:58:24] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P02 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P03 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P04 FAILED_RETRYABLE class=- cause=- STOP recorded pid 20944 is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout
+P05 NOT_STARTED class=- cause=- STOP no valid producer completion
+P06 NOT_STARTED class=- cause=- STOP no valid producer completion
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 10
+[ship 11:58:26] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=19292
+stale-state phase=ship-after-autopilot-start inspected=404 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,orphan-json-temp:1,provider-watch-evidence:19,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:113,unreferenced-invalid-repair:1 actions=report-only:113,retain:291 report=build/runtime/ship_reports/2026-10-13T09-58-28-039Z-ship-after-autopilot-start-28344-f8e7508e-e98d-4859-bb41-53f632ab03af.json
+SHIP_WALLCLOCK_REVIEW SLOWER_THAN_HISTORY 2352s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=0

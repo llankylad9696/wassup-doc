@@ -1,0 +1,200 @@
++    cwd: root,
++    input: Buffer.from(`${specs.join("\n")}\n`, "utf8"),
++    shell: false,
++    windowsHide: true,
++    encoding: null,
++    maxBuffer,
++  });
++  if (result.error || result.status !== 0) {
++    throw new Error(`git cat-file --${mode} failed: ${result.error?.message || String(result.stderr || result.status).trim()}`);
++  }
++  if (!Buffer.isBuffer(result.stdout)) throw new Error(`git cat-file --${mode} returned a malformed stream`);
++  return result.stdout;
++}
++
++function lineAt(buffer, offset) {
++  const end = buffer.indexOf(0x0a, offset);
++  if (end < 0) throw new Error("git cat-file returned a malformed stream");
++  return {line: buffer.toString("utf8", offset, end), next: end + 1};
++}
++
++export function readGitObjects(root, specs, {maxBuffer = DEFAULT_MAX_BUFFER, spawn = spawnSync} = {}) {
++  validateSpecs(specs);
++  const stream = runBatch(root, specs, "--batch", {maxBuffer, spawn});
++  const objects = new Map();
++  let offset = 0;
++  for (const spec of specs) {
++    const header = lineAt(stream, offset);
++    offset = header.next;
++    if (header.line === `${spec} missing`) {
++      objects.set(spec, {missing: true});
++      continue;
++    }
++    const fields = header.line.split(" ");
++    if (fields.length !== 3 || !/^[0-9a-f]{40,64}$/i.test(fields[0]) || !/^[a-z]+$/.test(fields[1]) || !/^(0|[1-9]\d*)$/.test(fields[2])) {
++      throw new Error("git cat-file returned a malformed stream");
++    }
++    const size = Number(fields[2]);
++    if (!Number.isSafeInteger(size) || offset + size >= stream.length || stream[offset + size] !== 0x0a) {
++      throw new Error("git cat-file returned a malformed stream");
++    }
++    const bytes = stream.subarray(offset, offset + size);
++    offset += size + 1;
++    objects.set(spec, {oid: fields[0], type: fields[1], size, bytes});
++  }
++  if (offset !== stream.length) throw new Error("git cat-file returned a malformed stream");
++  return objects;
++}
++
++export function readGitObjectSizes(root, specs, {maxBuffer = DEFAULT_MAX_BUFFER, spawn = spawnSync} = {}) {
++  validateSpecs(specs);
++  const stream = runBatch(root, specs, "--batch-check", {maxBuffer, spawn});
++  const sizes = new Map();
++  let offset = 0;
++  for (const spec of specs) {
++    const {line, next} = lineAt(stream, offset);
++    offset = next;
++    if (line === `${spec} missing`) {
++      sizes.set(spec, {missing: true});
++      continue;
++    }
++    const fields = line.split(" ");
++    if (fields.length !== 3 || !/^[0-9a-f]{40,64}$/i.test(fields[0]) || !/^[a-z]+$/.test(fields[1]) || !/^(0|[1-9]\d*)$/.test(fields[2])) {
++      throw new Error("git cat-file --batch-check returned a malformed stream");
++    }
++    const size = Number(fields[2]);
++    if (!Number.isSafeInteger(size)) throw new Error("git cat-file --batch-check returned a malformed stream");
++    sizes.set(spec, {oid: fields[0], type: fields[1], size});
++  }
++  if (offset !== stream.length) throw new Error("git cat-file --batch-check returned a malformed stream");
++  return sizes;
++}
+diff --git a/build/tools/protected_validation_evidence.mjs b/build/tools/protected_validation_evidence.mjs
+index a09882ae163d38cb35fc21e97292599771b70eff..ccff30e2a694edbf22615a1637b5f84a4c7328e7
+--- a/build/tools/protected_validation_evidence.mjs
++++ b/build/tools/protected_validation_evidence.mjs
+@@ -3,6 +3,7 @@
+ import os from "node:os";
+ import path from "node:path";
+ import {spawnSync} from "node:child_process";
++import {readGitObjects} from "./lib/git_batch.mjs";
+ import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
+ import {validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
+ import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
+@@ -95,10 +96,13 @@
+   // runtime files, so materialize exactly those from the release source commit when absent.
+   if (sourceCommit) {
+     const listed = git("git", ["ls-tree", "-r", "--name-only", sourceCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+-    for (const relative of String(listed.stdout || "").split(String.fromCharCode(10)).map(line => line.trim()).filter(Boolean)) {
+-      if (!isRuntimeStatePath(relative, root) || fs.existsSync(path.join(dir, relative))) continue;
+-      const shown = git("git", ["show", `${sourceCommit}:${relative}`], {cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+-      if (shown.status === 0) { fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true}); fs.writeFileSync(path.join(dir, relative), shown.stdout); }
++    const runtimePaths = String(listed.stdout || "").split(String.fromCharCode(10)).map(line => line.trim()).filter(relative => relative && isRuntimeStatePath(relative, root) && !fs.existsSync(path.join(dir, relative)));
++    const runtimeObjects = readGitObjects(root, runtimePaths.map(relative => `${sourceCommit}:${relative}`), {spawn: git});
++    for (const relative of runtimePaths) {
++      const object = runtimeObjects.get(`${sourceCommit}:${relative}`);
++      if (object?.missing || !object || object.type !== "blob") continue;
++      fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true});
++      fs.writeFileSync(path.join(dir, relative), object.bytes);
+     }
+   }
+   const links = [];
+diff --git a/build/tools/test_git_batch.mjs b/build/tools/test_git_batch.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..16881ce2c1ffd99d35dfff803294fc37d20cc84d
+--- /dev/null
++++ b/build/tools/test_git_batch.mjs
+@@ -0,0 +1,77 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {spawnSync} from "node:child_process";
++import {after, test} from "node:test";
++import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
++import {readGitObjects, readGitObjectSizes} from "./lib/git_batch.mjs";
++
++const roots = [];
++after(() => { for (const root of roots) removeTempDirSafe(root); });
++
++function git(root, args, options = {}) {
++  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, ...options});
++  if (result.error || result.status !== 0) throw new Error(result.stderr || result.error?.message || "git fixture command failed");
++  return String(result.stdout || "").trim();
++}
++
++function write(root, relative, bytes) {
++  const file = path.join(root, ...relative.split("/"));
++  fs.mkdirSync(path.dirname(file), {recursive: true});
++  fs.writeFileSync(file, bytes);
++}
++
++function fixtureRepo() {
++  const root = makeTestTempDir("git-batch-");
++  roots.push(root);
++  git(root, ["init", "-q"]);
++  git(root, ["config", "user.email", "fixture@example.invalid"]);
++  git(root, ["config", "user.name", "fixture"]);
++  write(root, ".gitattributes", Buffer.from("* -text\n"));
++  const text = Buffer.from("first line\r\nsecond line\n", "utf8");
++  const binary = Buffer.from([0x00, 0x41, 0x0d, 0x0a, 0xff, 0x00]);
++  const empty = Buffer.alloc(0);
++  write(root, "text.txt", text);
++  write(root, "binary.bin", binary);
++  write(root, "empty.dat", empty);
++  git(root, ["add", "."]);
++  git(root, ["commit", "-qm", "fixture"]);
++  const commit = git(root, ["rev-parse", "HEAD"]);
++  const oid = relative => git(root, ["rev-parse", `${commit}:${relative}`]);
++  return {root, commit, text, binary, empty, oid};
++}
++
++test("batch object reads preserve exact bytes, sizes, revision paths, and missing objects", () => {
++  const repo = fixtureRepo();
++  const missing = "f".repeat(40);
++  let calls = 0;
++  const countingSpawn = (...args) => { calls++; return spawnSync(...args); };
++  const specs = [repo.oid("text.txt"), repo.oid("binary.bin"), repo.oid("empty.dat"), missing, `${repo.commit}:text.txt`];
++  const objects = readGitObjects(repo.root, specs, {spawn: countingSpawn});
++  assert.equal(calls, 1);
++  assert.deepEqual(objects.get(specs[0]).bytes, repo.text);
++  assert.equal(objects.get(specs[0]).size, repo.text.length);
++  assert.deepEqual(objects.get(specs[1]).bytes, repo.binary);
++  assert.equal(objects.get(specs[1]).size, repo.binary.length);
++  assert.deepEqual(objects.get(specs[2]).bytes, repo.empty);
++  assert.equal(objects.get(specs[2]).size, 0);
++  assert.equal(objects.get(specs[3]).missing, true);
++  assert.deepEqual(objects.get(specs[4]).bytes, repo.text);
++
++  calls = 0;
++  const sizes = readGitObjectSizes(repo.root, specs, {spawn: countingSpawn});
++  assert.equal(calls, 1);
++  assert.deepEqual([sizes.get(specs[0]).size, sizes.get(specs[1]).size, sizes.get(specs[2]).size], [repo.text.length, repo.binary.length, 0]);
++  assert.equal(sizes.get(specs[3]).missing, true);
++  assert.equal(sizes.get(specs[4]).size, repo.text.length);
++});
++
++test("truncated batch object output fails closed", () => {
++  const repo = fixtureRepo();
++  const oid = repo.oid("text.txt");
++  const fakeSpawn = (_command, _args, options) => {
++    assert.equal(options.shell, false);
++    return {status: 0, error: null, stderr: Buffer.alloc(0), stdout: Buffer.from(`${oid} blob ${repo.text.length}\nshort`)};
++  };
++  assert.throws(() => readGitObjects(repo.root, [oid], {spawn: fakeSpawn}), /malformed stream/);
++});
+
+tokens used
+130,722
+## W478 report
+
+- Added [`git_batch.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/lib/git_batch.mjs) with batched object and size reads, byte-accurate parsing, missing-object handling, and fail-closed stream validation.
+- Added [`test_git_batch.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/test_git_batch.mjs) for text, binary, empty, revision-path, missing-object, spawn-count, and truncated-stream coverage.
+- In [`channel_sync.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/channel_sync.mjs), replaced per-artifact blob and size reads with one batch read; missing or invalid objects retain the prior `128` error detail.
+- In [`engine_release.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/engine_release.mjs), batched comparison-blob reads while retaining the existing byte-limit accounting and error categories.
+- In [`protected_validation_evidence.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/protected_validation_evidence.mjs), batched runtime-state reads by `<commit>:<path>`.
+- Registered only `git_batch.mjs` in the AUTO list in [`gate_integrity.mjs`](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W478/build/tools/lib/gate_integrity.mjs).
+
+**Checks:** `node --check` passed for all changed files; `git diff --check` passed; architecture regression passed; `test_adopt_replay_reuse.mjs` passed. `test_channel_sync.mjs` is absent.
+
+**Blocked by lane environment:** `test_git_batch.mjs`, `test_engine_release_comparison_reuse.mjs`, and `test_engine_release_train.mjs` hit `spawnSync git EPERM` while creating fixture repositories, before exercising their checks. The release-train run ended in under one second, so no comparable wall-time measurement was obtained; the host run remains necessary. No other behavior differences were identified in review.
+[lane] route=codex-subscription model=gpt-6-luna tier=priority net=0 exit=0

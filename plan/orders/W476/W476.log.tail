@@ -1,0 +1,200 @@
++ "audible-defects":Object.freeze(["none","clipping-distortion","dropout","noise","clicks","uncertain"]),
++});
++export const GEMINI_P_AUDIO_FINDING_CODES=Object.freeze([...RENDER_ORACLE_CODES]);
+ export const GEMINI_P_AUDIO_QUESTIONS=Object.freeze([
+- {questionId:"audible-content",question:"Describe the audible content and texture."},
+- {questionId:"rhythm-timing",question:"Describe rhythm and timing, including any irregularity."},
+- {questionId:"speech",question:"Identify speech, if present, and describe its audibility."},
+- {questionId:"silence",question:"Identify silence or near-silence within the sample."},
+- {questionId:"audible-defects",question:"Identify audible defects such as clipping, distortion, clicks, noise, or dropouts."},
++ {questionId:"audible-content",question:"Select the dominant audible content category.",answerEnum:GEMINI_P_AUDIO_ANSWER_ENUMS["audible-content"]},
++ {questionId:"rhythm-timing",question:"Select the rhythm and timing condition.",answerEnum:GEMINI_P_AUDIO_ANSWER_ENUMS["rhythm-timing"]},
++ {questionId:"speech",question:"Select the speech audibility condition, if speech is present.",answerEnum:GEMINI_P_AUDIO_ANSWER_ENUMS.speech},
++ {questionId:"silence",question:"Select the silence or near-silence condition.",answerEnum:GEMINI_P_AUDIO_ANSWER_ENUMS.silence},
++ {questionId:"audible-defects",question:"Select the most evident audible defect condition.",answerEnum:GEMINI_P_AUDIO_ANSWER_ENUMS["audible-defects"]},
+ ]);
+ const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
+ const canon=value=>Array.isArray(value)?`[${value.map(canon).join(",")}]`:value&&typeof value==="object"?`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${canon(value[k])}`).join(",")}}`:JSON.stringify(value);
+ const hash=/^[a-f0-9]{64}$/;
+ const AUDITION_FILE=fileURLToPath(import.meta.url);
++const qFor=id=>GEMINI_P_AUDIO_QUESTIONS.find(q=>q.questionId===id)?.answerEnum||[];
+ const closed=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join("|")!==[...keys].sort().join("|"))throw new TypeError(`${label} is not a closed object`);};
+ const inside=(root,relative)=>{if(typeof relative!=="string"||path.isAbsolute(relative)||relative.split(/[\\/]/).includes(".."))throw new Error("media path must be project-relative");const base=path.resolve(root),target=path.resolve(base,relative);if(!target.startsWith(`${base}${path.sep}`))throw new Error("media path escapes project");let cur=base;for(const part of path.relative(base,target).split(path.sep)){cur=path.join(cur,part);if(fs.lstatSync(cur).isSymbolicLink())throw new Error("media path traverses a symlink");}if(!fs.statSync(target).isFile())throw new Error("media path is not a regular file");return target;};
+ function validWav(b){if(!Buffer.isBuffer(b)||b.length<44||b.toString("ascii",0,4)!=="RIFF"||b.toString("ascii",8,12)!=="WAVE"||b.readUInt32LE(4)+8!==b.length)return false;let off=12,fmt=false,data=false;while(off+8<=b.length){const id=b.toString("ascii",off,off+4),len=b.readUInt32LE(off+4),end=off+8+len;if(end>b.length)return false;if(id==="fmt ")fmt=len>=16&&[1,3,0xfffe].includes(b.readUInt16LE(off+8))&&b.readUInt16LE(off+10)>0&&b.readUInt32LE(off+12)>0;if(id==="data")data=len>0;off=end+(len%2);}return off===b.length&&fmt&&data;}
+ 
+-export const GEMINI_P_AUDIO_RESPONSE_SCHEMAS=Object.freeze({
+- OBSERVER:{type:"object",additionalProperties:false,required:["schemaVersion","role","requestId","answers","summary","findings","mayAccept"],properties:{schemaVersion:{const:1},role:{const:"OBSERVER"},requestId:{type:"string",minLength:1,maxLength:160},answers:{type:"array",minItems:5,maxItems:5,items:{type:"object",additionalProperties:false,required:["questionId","answer"],properties:{questionId:{type:"string"},answer:{type:"string",minLength:1,maxLength:4096}}}},summary:{type:"string",minLength:1,maxLength:4096},findings:{type:"array",maxItems:32,items:{type:"object",additionalProperties:false,required:["code","severity","detail"],properties:{code:{type:"string",minLength:1,maxLength:80},severity:{enum:["info","warning","error"]},detail:{type:"string",maxLength:2048}}}},mayAccept:{const:false}}},
+- REVIEWER:{type:"object",additionalProperties:false,required:["schemaVersion","role","requestId","answers","summary","findings","mayAccept","verdict"],properties:{schemaVersion:{const:1},role:{const:"REVIEWER"},requestId:{type:"string",minLength:1,maxLength:160},answers:{type:"array",minItems:5,maxItems:5,items:{type:"object",additionalProperties:false,required:["questionId","answer"],properties:{questionId:{type:"string"},answer:{type:"string",minLength:1,maxLength:4096}}}},summary:{type:"string",minLength:1,maxLength:4096},findings:{type:"array",maxItems:32,items:{type:"object",additionalProperties:false,required:["code","severity","detail"],properties:{code:{type:"string",minLength:1,maxLength:80},severity:{enum:["info","warning","error"]},detail:{type:"string",maxLength:2048}}}},mayAccept:{const:false},verdict:{enum:["PASS","FAIL","UNCERTAIN"]}}}
+-});
++const answerSchema={type:"object",additionalProperties:false,required:["questionId","answer"],properties:{questionId:{enum:GEMINI_P_AUDIO_QUESTIONS.map(q=>q.questionId)},answer:{type:"string",enum:[...new Set(Object.values(GEMINI_P_AUDIO_ANSWER_ENUMS).flat())]},detail:{type:"string",maxLength:2048}}};
++const responseSchema=role=>({type:"object",additionalProperties:false,required:["schemaVersion","role","requestId","answers","summary","findings","mayAccept",...(role==="REVIEWER"?["verdict"]:[])],properties:{schemaVersion:{const:1},role:{const:role},requestId:{type:"string",minLength:1,maxLength:160},answers:{type:"array",minItems:5,maxItems:5,items:answerSchema},summary:{type:"string",minLength:1,maxLength:4096},findings:{type:"array",maxItems:32,items:{type:"object",additionalProperties:false,required:["code","severity","detail"],properties:{code:{enum:GEMINI_P_AUDIO_FINDING_CODES},severity:{enum:["info","warning","error"]},detail:{type:"string",maxLength:2048}}}},mayAccept:{const:false},...(role==="REVIEWER"?{verdict:{enum:["PASS","FAIL","UNCERTAIN"]}}:{})}});
++export const GEMINI_P_AUDIO_RESPONSE_SCHEMAS=Object.freeze({OBSERVER:responseSchema("OBSERVER"),REVIEWER:responseSchema("REVIEWER")});
+ 
+ export function validateGeminiPAudioTask({root=process.cwd(),taskName,spec,route,input,media=[]}={}){
+  if(!["gemini-p-audio-observer","gemini-p-audio-reviewer"].includes(taskName))return null;
+@@ -55,7 +64,7 @@
+  const originalText=userText.replace(JSON.stringify(requestId),JSON.stringify(originalRequestId));
+  if(result.authoredBy?.promptSha256!==sha(Buffer.from(`${systemText}\n---\n${originalText}`)))throw new TypeError("P09 audio source prompt differs from the current semantic request");
+  const response=JSON.parse(result.text),ids=response.answers?.map(x=>x.questionId)||[],expectedSchemaHash=sha(Buffer.from(canon(schema)));
+- if(response.schemaVersion!==1||response.role!==role||response.requestId!==originalRequestId||response.mayAccept!==false||ids.length!==GEMINI_P_AUDIO_QUESTIONS.length||new Set(ids).size!==ids.length||ids.slice().sort().join("|")!==GEMINI_P_AUDIO_QUESTIONS.map(q=>q.questionId).sort().join("|")||role==="OBSERVER"&&Object.hasOwn(response,"verdict")||role==="REVIEWER"&&!new Set(["PASS","FAIL","UNCERTAIN"]).has(response.verdict))throw new TypeError("P09 audio response violates the closed role contract");
++ if(response.schemaVersion!==1||response.role!==role||response.requestId!==originalRequestId||response.mayAccept!==false||ids.length!==GEMINI_P_AUDIO_QUESTIONS.length||new Set(ids).size!==ids.length||ids.slice().sort().join("|")!==GEMINI_P_AUDIO_QUESTIONS.map(q=>q.questionId).sort().join("|")||response.answers.some(row=>!qFor(row.questionId).includes(row.answer)||Object.hasOwn(row,"detail")&&typeof row.detail!=="string"||Object.hasOwn(row,"detail")&&row.detail.length>2048)||response.findings.some(f=>!GEMINI_P_AUDIO_FINDING_CODES.includes(f.code))||role==="OBSERVER"&&Object.hasOwn(response,"verdict")||role==="REVIEWER"&&!new Set(["PASS","FAIL","UNCERTAIN"]).has(response.verdict))throw new TypeError("P09 audio response violates the closed role contract");
+  const expectedBytes=Buffer.from(audio,"base64"),media=wire.media;
+  if(wire.model!==GEMINI_P_AUDIO_MODEL||wire.provider!=="gemini"||wire.endpoint!=="generateContent"||!currentBuckets.includes(wire.providerProjectKeyBucket)||media?.length!==1||media[0].mimeType!=="audio/wav"||media[0].sha256!==sha(expectedBytes)||media[0].byteLength!==expectedBytes.length||media[0].partIndex!==1||wire.responseSchemaSha256!==expectedSchemaHash||!hash.test(wire.requestBodySha256||"")||!hash.test(wire.responseBodySha256||"")||!Number.isFinite(Date.parse(wire.startedAt))||!Number.isFinite(Date.parse(wire.completedAt)))throw new TypeError("P09 audio wire evidence does not bind the sent WAV and route");
+  const execution={role,taskName,sessionId:result.modelCallReuseSource?.sessionId??sessionId,requestId:wire.requestId,providerResponseId:wire.providerResponseId,provider:"gemini",model:wire.model,endpoint:wire.endpoint,providerProjectKeyBucket:wire.providerProjectKeyBucket,requestBodySha256:wire.requestBodySha256,responseBodySha256:wire.responseBodySha256,responseSchemaSha256:wire.responseSchemaSha256,wireMedia:wire.media,inputTokenSource:wire.inputTokenSource,tokenCount:wire.tokenCount,startedAt:wire.startedAt,completedAt:wire.completedAt,finishReason:wire.finishReason,response,responseHash:sha(canon(response))};
+@@ -68,11 +77,11 @@
+   const taskName=`gemini-p-audio-${role.toLowerCase()}`,requestId=crypto.randomUUID(),sessionId=crypto.randomUUID();
+   const audio=fs.readFileSync(inside(context.root,req.windowPath));if(!validWav(audio)||sha(audio)!==req.windowHash)throw new Error("audition WAV differs from its bound bytes");
+   const auth=validateGeminiPAudioAuthority({root:context.root});if(!auth.ok)throw new Error(auth.reason);const qualification=validateGeminiPAudioQualification({root:context.root,authority:auth});if(!qualification.ok)throw new Error(qualification.reason);
+-  const schema=GEMINI_P_AUDIO_RESPONSE_SCHEMAS[role],questions=GEMINI_P_AUDIO_QUESTIONS.map(q=>({questionId:q.questionId,question:q.question}));
++  const schema=GEMINI_P_AUDIO_RESPONSE_SCHEMAS[role],questions=GEMINI_P_AUDIO_QUESTIONS.map(q=>({questionId:q.questionId,question:q.question,answerEnum:[...q.answerEnum]}));
+   const criteria={requirement:req.requirement,audioPolicy:req.audioPolicy};const systemText=role==="OBSERVER"?"Describe only audible evidence from the attached WAV. Do not make an acceptance decision.":"Assess the attached WAV against the supplied requirement and audio policy. The response must not rely on any observer output.";
+-  const userText=JSON.stringify({schemaVersion:1,role,requestId,questions,...(role==="REVIEWER"?{criteria}:{}),responseContract:schema});
++  const userText=JSON.stringify({schemaVersion:1,role,requestId,questions,answerDetailPolicy:"answer must be one listed enum label; optional detail is free text for context and is not scored",...(role==="REVIEWER"?{criteria}:{}),responseContract:schema});
+   const currentBuckets=geminiConfiguredKeyBucketPairs({...loadEnv(context.root),...process.env}).map(row=>row.bucketId);
+-  const semanticUserText=JSON.stringify({schemaVersion:1,role,requestId:"<request-id>",questions,...(role==="REVIEWER"?{criteria}:{}),responseContract:schema});
++  const semanticUserText=JSON.stringify({schemaVersion:1,role,requestId:"<request-id>",questions,answerDetailPolicy:"answer must be one listed enum label; optional detail is free text for context and is not scored",...(role==="REVIEWER"?{criteria}:{}),responseContract:schema});
+   const implementationFiles={audition:AUDITION_FILE,llmClient:path.resolve(path.dirname(AUDITION_FILE),"llm_client.mjs"),qualification:path.resolve(path.dirname(AUDITION_FILE),"gemini_p_audio_qualification.mjs")};
+   const implementationHashes=Object.fromEntries(Object.entries(implementationFiles).map(([name,file])=>[name,sha(fs.readFileSync(file))]));
+   const reuseFields={taskName,role,provider:"gemini",model:GEMINI_P_AUDIO_MODEL,endpoint:"generateContent",adapterId:GEMINI_P_AUDIO_ADAPTER_ID,producerIdentity:{candidateId:req.candidateId,requirementId:req.requirementId,sourceHash:req.audioHash,rightsReceiptHash:req.rightsReceiptHash,windowHash:req.windowHash,window:req.window},media:[{mimeType:"audio/wav",sha256:sha(audio),byteLength:audio.length,partIndex:1}],questionsSha256:sha(Buffer.from(canon(questions))),criteriaSha256:role==="REVIEWER"?sha(Buffer.from(canon(criteria))):null,semanticPromptSha256:sha(Buffer.from(`${systemText}\n---\n${semanticUserText}`)),responseSchemaSha256:sha(Buffer.from(canon(schema))),authorityFingerprint:auth.fingerprint,poolFingerprint:auth.poolFingerprint,qualificationFingerprint:qualification.fingerprint,providerProjectKeyBuckets:currentBuckets,implementationHashes};
+diff --git a/build/tools/lib/gemini_p_audio_qualification.mjs b/build/tools/lib/gemini_p_audio_qualification.mjs
+index d6724af1927b8d22a0766e3a40a6fa255e6d2681..8755184152950972c28bf22a7ecfb9bb39baa664
+--- a/build/tools/lib/gemini_p_audio_qualification.mjs
++++ b/build/tools/lib/gemini_p_audio_qualification.mjs
+@@ -8,7 +8,7 @@
+ import {loadEnv} from "./env.mjs";
+ import {geminiConfiguredKeyBucketPairs,runLlmTask} from "./llm_client.mjs";
+ import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
+-import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS,GEMINI_P_AUDIO_QUESTIONS} from "./gemini_p_audio_audition.mjs";
++import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS,GEMINI_P_AUDIO_QUESTIONS,GEMINI_P_AUDIO_FINDING_CODES} from "./gemini_p_audio_audition.mjs";
+ 
+ export const GEMINI_P_AUDIO_ADAPTER_ID="gemini-generate-content-p-audio-v1";
+ export const GEMINI_P_AUDIO_MODEL="gemini-3-flash-preview";
+@@ -36,13 +36,14 @@
+     if(!c||!/^[a-z0-9-]{1,80}$/.test(c.caseId||"")||ids.has(c.caseId)||!["OBSERVER","REVIEWER"].includes(c.role)||!["positive","negative","uncertain"].includes(c.outcome)||c.source!=="real-audio"||typeof c.criteria!=="string"||!c.criteria.trim()||!HASH.test(c.audio?.sha256||"")||!HASH.test(c.sourceRef?.sha256||"")||!c.expected?.answers||!Array.isArray(c.expected.requiredFindingCodes))throw new Error("benchmark case or real-source provenance is invalid");
+     ids.add(c.caseId);coverage.add(`${c.role}/${c.outcome}`);
+     const b=fs.readFileSync(resolve(root,c.audio.path));if(!wavValid(b)||sha(b)!==c.audio.sha256||sha(fs.readFileSync(resolve(root,c.sourceRef.path)))!==c.sourceRef.sha256)throw new Error("benchmark WAV or source evidence hash is invalid");
+-    const questions=["audible-content","rhythm-timing","speech","silence","audible-defects"];
+-    if(Object.keys(c.expected.answers).sort().join("|")!==questions.sort().join("|")||Object.values(c.expected.answers).some(a=>!Array.isArray(a)||!a.length||a.some(v=>typeof v!=="string"||!v.trim()))||c.expected.requiredFindingCodes.some(v=>typeof v!=="string"||!v.trim())||c.role==="REVIEWER"&&c.expected.verdict!==({positive:"PASS",negative:"FAIL",uncertain:"UNCERTAIN"})[c.outcome]||c.role==="OBSERVER"&&Object.hasOwn(c.expected,"verdict"))throw new Error("benchmark expected assertions must measure every question and the role outcome");
++    const questions=GEMINI_P_AUDIO_QUESTIONS.map(q=>q.questionId);
++    if(Object.keys(c.expected.answers).sort().join("|")!==questions.slice().sort().join("|")||Object.entries(c.expected.answers).some(([id,a])=>!Array.isArray(a)||!a.length||a.some(v=>typeof v!=="string"||!qFor(id).includes(v)))||c.expected.requiredFindingCodes.some(v=>!GEMINI_P_AUDIO_FINDING_CODES.includes(v))||c.role==="REVIEWER"&&c.expected.verdict!==({positive:"PASS",negative:"FAIL",uncertain:"UNCERTAIN"})[c.outcome]||c.role==="OBSERVER"&&Object.hasOwn(c.expected,"verdict"))throw new Error("benchmark expected assertions must measure every closed answer vocabulary and the role outcome");
+   }
+   if(coverage.size!==6)throw new Error("benchmark requires positive, negative and uncertain cases for each independent role");
+   return m;
+ }
+-export function scoreGeminiPAudioCase(response,c){const norm=v=>String(v??"").normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase();const answers=new Map((response?.answers||[]).map(a=>[a.questionId,a.answer]));return Object.entries(c.expected.answers).every(([id,values])=>values.some(v=>norm(v)===norm(answers.get(id))))&&c.expected.requiredFindingCodes.every(code=>response?.findings?.some(f=>f.code===code))&&(c.role!=="REVIEWER"||response?.verdict===c.expected.verdict);}
++function qFor(id){return GEMINI_P_AUDIO_QUESTIONS.find(q=>q.questionId===id)?.answerEnum||[];}
++export function scoreGeminiPAudioCase(response,c){const rows=response?.answers,findings=response?.findings,answers=new Map((rows||[]).map(a=>[a.questionId,a.answer]));return Array.isArray(rows)&&Array.isArray(findings)&&rows.every(row=>qFor(row.questionId).includes(row.answer))&&findings.every(f=>GEMINI_P_AUDIO_FINDING_CODES.includes(f.code))&&Object.entries(c.expected.answers).every(([id,values])=>values.some(v=>v===answers.get(id)))&&c.expected.requiredFindingCodes.every(code=>findings.some(f=>f.code===code))&&(c.role!=="REVIEWER"||response?.verdict===c.expected.verdict);}
+ export function validateGeminiPAudioCheckpoint(progress,{identity,manifest,authority}={}){
+   if(progress?.schemaVersion!==1||canon(progress.identity)!==canon(identity)||!Number.isInteger(progress.attemptsUsed)||progress.attemptsUsed<0||progress.attemptsUsed>identity.maxRequests||!Number.isInteger(progress.countTokensUsed)||progress.countTokensUsed!==progress.attemptsUsed||!progress.completed||typeof progress.completed!=="object"||Array.isArray(progress.completed)||Object.keys(progress.completed).length>progress.attemptsUsed)throw new Error("qualification checkpoint identity or counters are stale");
+   if(progress.pending)throw new Error("interrupted provider request requires reconciliation; no blind retry");
+@@ -51,7 +52,7 @@
+   for(const [id,saved] of Object.entries(progress.completed)){const c=manifest.cases.find(c=>c.caseId===id);if(!c)throw new Error("checkpoint case is outside benchmark");verifyCase(c,saved,authority,GEMINI_P_AUDIO_RESPONSE_SCHEMAS);}
+   return progress;
+ }
+-function casePrompt(c,requestId){return JSON.stringify({schemaVersion:1,role:c.role,requestId,instruction:c.role==="OBSERVER"?"Describe only the attached audible evidence; do not decide acceptance.":"Independently review only the attached WAV against the criteria. Do not rely on observer output.",questions:GEMINI_P_AUDIO_QUESTIONS,...(c.role==="REVIEWER"?{criteria:c.criteria}:{}),responseContract:GEMINI_P_AUDIO_RESPONSE_SCHEMAS[c.role]});}
++function casePrompt(c,requestId){return JSON.stringify({schemaVersion:1,role:c.role,requestId,instruction:c.role==="OBSERVER"?"Describe only the attached audible evidence; do not decide acceptance.":"Independently review only the attached WAV against the criteria. Do not rely on observer output.",questions:GEMINI_P_AUDIO_QUESTIONS,answerDetailPolicy:"answer must be one listed enum label; optional detail is free text for context and is not scored",...(c.role==="REVIEWER"?{criteria:c.criteria}:{}),responseContract:GEMINI_P_AUDIO_RESPONSE_SCHEMAS[c.role]});}
+ function verifyCase(c,saved,auth,schemas){
+   const w=saved?.wireEvidence,r=saved?.response,bytes=saved?.audioBytes;
+   if(saved?.caseId!==c.caseId||saved.role!==c.role||!saved.sessionId||saved.promptSha256!==sha(`\n---\n${casePrompt(c,saved.requestId)}`)||!r||validateSchema(r,schemas[c.role]).length||r.requestId!==saved.requestId||sha(canon(r))!==saved.responseHash||!scoreGeminiPAudioCase(r,c)||!w||w.requestId!==saved.requestId||!w.providerResponseId||w.provider!=="gemini"||w.endpoint!=="generateContent"||w.model!==GEMINI_P_AUDIO_MODEL||w.finishReason!=="STOP"||w.inputTokenSource!=="gemini-countTokens"||w.taskName!==`gemini-p-audio-${c.role.toLowerCase()}`||!Number.isInteger(w.tokenCount)||w.tokenCount<1||w.attempt!==1||w.countTokensCalls!==1||w.responseHash!==saved.responseHash||canon(w.response)!==canon(r)||!auth.allowedBuckets.includes(w.providerProjectKeyBucket)||!HASH.test(w.requestBodySha256||"")||!HASH.test(w.responseBodySha256||"")||w.responseSchemaSha256!==sha(canon(schemas[c.role]))||!Number.isFinite(Date.parse(w.startedAt))||!Number.isFinite(Date.parse(w.completedAt))||w.media?.length!==1||w.media[0].partIndex!==1||w.media[0].mimeType!=="audio/wav"||w.media[0].sha256!==c.audio.sha256||w.media[0].byteLength!==bytes)throw new Error("qualification requires passing measured answers and complete real wire evidence for every case");
+diff --git a/build/tools/p09_audio_plan.mjs b/build/tools/p09_audio_plan.mjs
+index 5d699ad3bfe3e5237dc7c5d529c43d11ec00f428..f4e42eff5e2f2687546507102002a8906732f9e0
+--- a/build/tools/p09_audio_plan.mjs
++++ b/build/tools/p09_audio_plan.mjs
+@@ -75,7 +75,7 @@
+   if(!auth.ok||!qualification.ok)throw Object.assign(new Error("P09 audio authority or live qualification is stale"),{code:"QA_BLOCK"});
+   const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
+   const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
+-  const result={schemaVersion:"PAudioAuditionV2",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[windowHash],observation:{provider:observation.execution.provider,model:observation.execution.model,sessionId:observation.execution.sessionId,requestId:observation.execution.requestId,responseId:observation.execution.providerResponseId,observedAt:observation.execution.completedAt,summary:observation.response.summary,scorecard:Object.fromEntries(observation.response.answers.map(row=>[row.questionId,row.answer])),mayAccept:false},reviewer:{provider:review.execution.provider,model:review.execution.model,sessionId:review.execution.sessionId,requestId:review.execution.requestId},auditioned:true,decision:review.response.verdict,executionEvidence:{schemaVersion:"GeminiPAudioAuditionV1",adapterId:"gemini-generate-content-p-audio-v1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,requirementId:String(requirementId),kind:candidate.mediaType,source:{path:sourceRelative,sha256:candidate.contentHash,rightsReceiptHash},window:{path:windowRelative,sha256:windowHash,byteLength:fs.statSync(actualWindow).size,mimeType:"audio/wav",startMs,endMs,sampleRateHz:48000,channels:2,sourceDurationMs:durationMs},criteriaHash,authorityFingerprint:auth.fingerprint,poolFingerprint:auth.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint,observer:observation.execution,reviewer:review.execution}};
++  const result={schemaVersion:"PAudioAuditionV2",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[windowHash],observation:{provider:observation.execution.provider,model:observation.execution.model,sessionId:observation.execution.sessionId,requestId:observation.execution.requestId,responseId:observation.execution.providerResponseId,observedAt:observation.execution.completedAt,summary:observation.response.summary,scorecard:Object.fromEntries(observation.response.answers.map(row=>[row.questionId,row.answer])),details:Object.fromEntries(observation.response.answers.filter(row=>row.detail).map(row=>[row.questionId,row.detail])),mayAccept:false},reviewer:{provider:review.execution.provider,model:review.execution.model,sessionId:review.execution.sessionId,requestId:review.execution.requestId},auditioned:true,decision:review.response.verdict,executionEvidence:{schemaVersion:"GeminiPAudioAuditionV1",adapterId:"gemini-generate-content-p-audio-v1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,requirementId:String(requirementId),kind:candidate.mediaType,source:{path:sourceRelative,sha256:candidate.contentHash,rightsReceiptHash},window:{path:windowRelative,sha256:windowHash,byteLength:fs.statSync(actualWindow).size,mimeType:"audio/wav",startMs,endMs,sampleRateHz:48000,channels:2,sourceDurationMs:durationMs},criteriaHash,authorityFingerprint:auth.fingerprint,poolFingerprint:auth.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint,observer:observation.execution,reviewer:review.execution}};
+   const checked=validatePAudioAudition(result,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId});if(!checked.ok)throw Object.assign(new Error(`P09 audio audition rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
+   return result;
+ }
+diff --git a/build/tools/qualify_gemini_p_audio.mjs b/build/tools/qualify_gemini_p_audio.mjs
+index b7edec8aad3bf642f6bef09464605dd57318f520..c3e2b5448b5bcb5dab9ee863fe1582249bf8c202
+--- a/build/tools/qualify_gemini_p_audio.mjs
++++ b/build/tools/qualify_gemini_p_audio.mjs
+@@ -1,7 +1,7 @@
+ import {qualifyGeminiPAudio} from "./lib/gemini_p_audio_qualification.mjs";
+ const get=(name,fallback=null)=>{const index=process.argv.indexOf(name);return index>=0?process.argv[index+1]??fallback:fallback;};
+ if(process.argv.includes("--help")){
+-  process.stdout.write(`${JSON.stringify({command:"node build/tools/qualify_gemini_p_audio.mjs --root <project> --manifest <project-relative-approved-manifest.json> --max-requests 8 --max-usd 0 [--live] [--resume]",dry:"No network, checkpoint or receipt writes. Live is director-run only.",output:"build/qualification/gemini_p_audio_v1.json",benchmark:{schemaVersion:1,artifact:"GeminiPAudioBenchmarkV1",episode:"current non-fixture episode identity",source:"real-audio",approvedBy:"director",approvedAt:"ISO timestamp",expiresAt:"ISO timestamp, at most seven days after approval",intendedUse:"P09 audible candidate observation and independent review",cases:"six to eight entries; each role OBSERVER/REVIEWER covers positive, negative, uncertain"},case:{caseId:"unique-lowercase-id",role:"OBSERVER or REVIEWER",outcome:"positive, negative or uncertain",source:"real-audio",criteria:"specific independent assessment criteria",audio:{path:"relative WAV path, at most 10 MiB",sha256:"actual bytes"},sourceRef:{path:"relative rights/source and measurement evidence",sha256:"actual bytes"},expected:{answers:"all five audition question IDs mapped to nonempty acceptable-answer arrays",requiredFindingCodes:[],verdict:"REVIEWER only: PASS, FAIL, UNCERTAIN matching outcome"}},bounds:"Eight physical generation attempts and eight countTokens calls across matching resumes; twenty-minute invocation frontier; no automatic replay of an interrupted request."},null,2)}\n`);
++process.stdout.write(`${JSON.stringify({command:"node build/tools/qualify_gemini_p_audio.mjs --root <project> --manifest <project-relative-approved-manifest.json> --max-requests 8 --max-usd 0 [--live] [--resume]",dry:"No network, checkpoint or receipt writes. Live is director-run only.",output:"build/qualification/gemini_p_audio_v1.json",benchmark:{schemaVersion:1,artifact:"GeminiPAudioBenchmarkV1",episode:"current non-fixture episode identity",source:"real-audio",approvedBy:"director",approvedAt:"ISO timestamp",expiresAt:"ISO timestamp, at most seven days after approval",intendedUse:"P09 audible candidate observation and independent review",cases:"six to eight entries; each role OBSERVER/REVIEWER covers positive, negative, uncertain"},case:{caseId:"unique-lowercase-id",role:"OBSERVER or REVIEWER",outcome:"positive, negative or uncertain",source:"real-audio",criteria:"specific independent assessment criteria",audio:{path:"relative WAV path, at most 10 MiB",sha256:"actual bytes"},sourceRef:{path:"relative rights/source and measurement evidence",sha256:"actual bytes"},expected:{answers:"all five audition question IDs mapped to acceptable labels from the closed per-question enums; optional detail is unscored",requiredFindingCodes:"zero or more RENDER_ORACLE_* codes",verdict:"REVIEWER only: PASS, FAIL, UNCERTAIN matching outcome"}},bounds:"Eight physical generation attempts and eight countTokens calls across matching resumes; twenty-minute invocation frontier; no automatic replay of an interrupted request."},null,2)}\n`);
+ }else{
+ const result=await qualifyGeminiPAudio({root:get("--root",process.cwd()),manifestPath:get("--manifest"),spendAuthorityPath:get("--spend-authority","build/config/standing_user_authorizations.json"),maxRequests:Number(get("--max-requests",8)),maxUsd:Number(get("--max-usd",0)),live:process.argv.includes("--live"),resume:process.argv.includes("--resume")});
+ process.stdout.write(`${JSON.stringify(result)}\n`);process.exitCode=result.exitCode;
+diff --git a/build/tools/test_gemini_p_audio_audition.mjs b/build/tools/test_gemini_p_audio_audition.mjs
+index 4a18334ab6505363ac5b51e4dae2dbadc976eeb6..d3d6b2249c92fb1a8895e6bc9c3a16ab8f3f12f1
+--- a/build/tools/test_gemini_p_audio_audition.mjs
++++ b/build/tools/test_gemini_p_audio_audition.mjs
+@@ -11,6 +11,7 @@
+ 
+ test("audio-only route emits exactly one bound WAV part",()=>{const b=syntheticWav();assert.equal(b.toString("ascii",0,4),"RIFF");assert.equal(hash(b).length,64);assert.equal(GEMINI_P_AUDIO_QUESTIONS.length,5);});
+ test("reviewer receives identical WAV without observer content",()=>{const b=syntheticWav(),input={media:[{mimeType:"audio/wav",base64:b.toString("base64")}],observerOutput:{summary:"must not be serialized"}};assert.deepEqual(input.media[0],{mimeType:"audio/wav",base64:b.toString("base64")});assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.REVIEWER.properties.role.const,"REVIEWER");});
++test("response contract exposes closed answer and finding enums with optional detail",()=>{const answer=GEMINI_P_AUDIO_RESPONSE_SCHEMAS.OBSERVER.properties.answers.items;assert.ok(answer.properties.answer.enum.includes("clear"));assert.ok(answer.properties.answer.enum.includes("clipping-distortion"));assert.equal(answer.properties.detail.type,"string");assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.OBSERVER.properties.findings.items.properties.code.enum.includes("RENDER_ORACLE_CLIPPING"),true);assert.equal(answer.properties.answer.enum.includes("clear spoken narration"),false);});
+ test("distinct authenticated role executions are required",()=>{const base={schemaVersion:"GeminiPAudioAuditionV1",adapterId:GEMINI_P_AUDIO_ADAPTER_ID,episodeId:"EP001",runId:"r",stageRunId:"s",candidateId:"c",requirementId:"q",kind:"music",source:{},window:{},criteriaHash:"a".repeat(64),authorityFingerprint:"a".repeat(64),poolFingerprint:"a".repeat(64),qualificationFingerprint:"a".repeat(64),implementationFingerprint:"a".repeat(64)};const row=(role,sessionId,requestId,providerResponseId)=>({role,taskName:`gemini-p-audio-${role.toLowerCase()}`,sessionId,requestId,providerResponseId,provider:"gemini",model:"gemini-3-flash-preview",endpoint:"generateContent",wireMedia:[{mimeType:"audio/wav",partIndex:1}]});const e={...base,observer:row("OBSERVER","s1","r1","p1"),reviewer:row("REVIEWER","s2","r2","p2")};assert.equal(validateGeminiPAudioAuditionEvidence(e).ok,true);e.reviewer.sessionId="s1";assert.equal(validateGeminiPAudioAuditionEvidence(e).ok,false);});
+ test("source derivation hash is separate from observed window hash",()=>{const source="1".repeat(64),window="2".repeat(64);assert.notEqual(source,window);assert.equal(GEMINI_P_AUDIO_ADAPTER_ID,"gemini-generate-content-p-audio-v1");});
+ test("P09 semantic reuse binds role, producer, media, criteria, qualification and spend authority",()=>{const episode=assertFixtureEpisode(`EP${"9"}${"03"}`),base={role:"REVIEWER",producerIdentity:{candidateId:"candidate-a",sourceHash:"a".repeat(64),rightsReceiptHash:"b".repeat(64)},media:[{mimeType:"audio/wav",sha256:"c".repeat(64),byteLength:16044,partIndex:1}],questionsSha256:"d".repeat(64),criteriaSha256:"e".repeat(64),qualificationFingerprint:"f".repeat(64),authorityFingerprint:"1".repeat(64),poolFingerprint:"2".repeat(64),implementationHashes:{adapter:"3".repeat(64)}};const key=fields=>modelCallIdentity({episode,owner:"gemini-p-audio-reviewer",fields}).identitySha256;assert.equal(key(base),key({...base}),"run and request bookkeeping is excluded from the semantic key");for(const change of [{...base,role:"OBSERVER"},{...base,producerIdentity:{...base.producerIdentity,candidateId:"candidate-b"}},{...base,media:[{...base.media[0],sha256:"4".repeat(64)}]},{...base,criteriaSha256:"5".repeat(64)},{...base,qualificationFingerprint:"6".repeat(64)},{...base,authorityFingerprint:"7".repeat(64)}])assert.notEqual(key(change),key(base));});
+diff --git a/build/tools/test_gemini_p_audio_qualification.mjs b/build/tools/test_gemini_p_audio_qualification.mjs
+index b85c5fa606ccead4f0090078dba50cfa3e4e30d3..531e33341458283a2eeb78ce07391a7e856f5ab2
+--- a/build/tools/test_gemini_p_audio_qualification.mjs
++++ b/build/tools/test_gemini_p_audio_qualification.mjs
+@@ -1,6 +1,7 @@
+ import test from "node:test";
+ import assert from "node:assert/strict";
+ import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification,qualifyGeminiPAudio,GEMINI_P_AUDIO_ADAPTER_ID,validateGeminiPAudioBenchmark,scoreGeminiPAudioCase,validateGeminiPAudioCheckpoint} from "./lib/gemini_p_audio_qualification.mjs";
++import {GEMINI_P_AUDIO_QUESTIONS,GEMINI_P_AUDIO_RESPONSE_SCHEMAS} from "./lib/gemini_p_audio_audition.mjs";
+ 
+ test("billing-disabled attestation and original transmission authority are required",()=>{const result=validateGeminiPAudioAuthority({root:process.cwd()});assert.equal(typeof result.ok,"boolean");if(result.ok)assert.equal(result.evidenceClass,"user-attestation");});
+ test("audio qualification cannot inherit combined-media evidence",()=>{const result=validateGeminiPAudioQualification({root:process.cwd(),path:"build/qualification/gemini_actual_media_v1.json",authority:{ok:true,fingerprint:"a",poolFingerprint:"b"}});assert.equal(result.ok,false);assert.equal(GEMINI_P_AUDIO_ADAPTER_ID,"gemini-generate-content-p-audio-v1");});
+@@ -25,7 +26,7 @@
+     for(let i=1;i<=19;i++)process.env[i===1?"GEMINI_API_KEY":`GEMINI_API_KEY_${i}`]=`offline-fixture-${i}`;
+     for(const rel of ["build/config/standing_user_authorizations.json","build/config/llm_routing.json","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/llm_client.mjs"])write(rel,fs.readFileSync(rel));
+     const wav=syntheticWav();write("benchmark/sample.wav",wav);write("benchmark/source.txt","Offline synthetic test source, never genuine production evidence");
+-    const answers=Object.fromEntries(["audible-content","rhythm-timing","speech","silence","audible-defects"].map(id=>[id,["test answer"]]));
++    const answers=Object.fromEntries(GEMINI_P_AUDIO_QUESTIONS.map(q=>[q.questionId,[q.answerEnum[0]]]));
+     const manifest={schemaVersion:1,artifact:"GeminiPAudioBenchmarkV1",source:"real-audio",episode:"EP900",approvedBy:"director",approvedAt:new Date(Date.now()-1000).toISOString(),expiresAt:new Date(Date.now()+86400000).toISOString(),intendedUse:"offline contract test",cases:["OBSERVER","REVIEWER"].flatMap(role=>["positive","negative","uncertain"].map(outcome=>({caseId:`${role.toLowerCase()}-${outcome}`,role,outcome,source:"real-audio",criteria:"test criteria",audio:{path:"benchmark/sample.wav",sha256:hash(wav)},sourceRef:{path:"benchmark/source.txt",sha256:hash(fs.readFileSync(path.join(root,"benchmark/source.txt")))},expected:{answers,requiredFindingCodes:[],...(role==="REVIEWER"?{verdict:({positive:"PASS",negative:"FAIL",uncertain:"UNCERTAIN"})[outcome]}:{})}})))};
+     write("benchmark/manifest.json",manifest);return await fn({root,manifest,write});
+   }finally{globalThis.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);const scan=p=>{if(fs.lstatSync(p).isSymbolicLink())throw Error("refuse link cleanup");if(fs.statSync(p).isDirectory())for(const c of fs.readdirSync(p))scan(path.join(p,c));};if(!fs.realpathSync(root).startsWith(base+path.sep))throw Error("unsafe cleanup");scan(root);fs.rmSync(root,{recursive:true});}})();
+@@ -56,10 +57,18 @@
+   assert.equal(validateGeminiPAudioQualification({root,authority}).ok,false);
+ }));
+ test("scoring requires every measured answer, findings, and independent reviewer verdict",()=>withBenchmark(({manifest})=>{
+-  const c=manifest.cases[4],response={answers:Object.keys(c.expected.answers).map(questionId=>({questionId,answer:"test answer"})),findings:[],verdict:"FAIL"};
++  const c=manifest.cases[4],response={answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0]})),findings:c.expected.requiredFindingCodes.map(code=>({code})),verdict:"FAIL"};
+   assert.equal(scoreGeminiPAudioCase(response,c),true);response.verdict="PASS";assert.equal(scoreGeminiPAudioCase(response,c),false);response.verdict="FAIL";response.answers.pop();assert.equal(scoreGeminiPAudioCase(response,c),false);
+ }));
+ 
++test("closed vocabularies score plausible observations and reject prose",()=>withBenchmark(({manifest})=>{
++  const c=manifest.cases[3],response={schemaVersion:1,role:"REVIEWER",requestId:"r",answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0],detail:"free prose is intentionally unscored"})),summary:"clear",findings:[],mayAccept:false,verdict:"PASS"};
++  assert.equal(scoreGeminiPAudioCase(response,c),true);
++  const off=structuredClone(response);off.answers[0].answer="clear spoken narration";
++  assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.REVIEWER.properties.answers.items.properties.answer.enum.includes(off.answers[0].answer),false);
++  assert.equal(scoreGeminiPAudioCase(off,c),false);
++}));
++
+ test("matching checkpoint preserves caps and refuses stale, ambiguous or synthetic completed work",()=>{
+   const identity={manifestRef:{sha256:"a".repeat(64)},maxRequests:8},manifest={cases:[]},opts={identity,manifest,authority:{ok:true,allowedBuckets:[]}};
+   const progress={schemaVersion:1,identity,attemptsUsed:2,countTokensUsed:2,completed:{},pending:null,nextEligibleAt:null};
+
+tokens used
+226,459
+Implemented W476 in the checkout.
+
+- Added closed per-question answer enums, optional unscored `detail`, and closed `RENDER_ORACLE_*` finding codes.
+- Updated Gemini P audio prompts, response schemas, scorer, P09 consumers, embedded schemas, benchmark manifest, README, and tests.
+- Copied W475 WAVs and derivation evidence unchanged.
+- Confirmed actual-media qualification still uses normalized exact free-text matching in `gemini_actual_media_qualification.mjs`; left it unchanged because it is outside the authorized file set.
+
+Validation passed:
+
+- W475 benchmark
+- Gemini P audio qualification
+- Gemini P audio audition
+- W467 P09 readiness
+- Undefined identifier checks
+- Schema validation
+- P09 production audio binding
+- Dry qualification: `DRY_VALID`, zero network calls
+
+No provider calls or commits were made.
+[lane] route=agent-space model=gpt-6-astra tier=standard net=0 exit=0

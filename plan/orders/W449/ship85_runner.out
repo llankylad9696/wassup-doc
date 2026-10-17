@@ -1,0 +1,13 @@
+[ship 02:12:07] ship preflight
+ship preflight: READY (83857 channel JSON files checked)
+[ship 02:12:23] export W287 provider qualification snapshot
+[ship 02:12:43] preship check
+VALIDATION_RECORDED preship identity=4c71534a5f587dbee73dfc8479fcf737efd156996081a6081fd5667924714d40
+[ship 02:33:52] preship completed
+[ship 02:34:02] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 02:34:02] engine:release at dd15cdb
+[ship 02:37:23] stopping autopilot for titanic-works
+stale-state phase=ship-after-autopilot-stop inspected=84 cleaned=0 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:81 actions=report-only:81,retain:3 report=build/runtime/ship_reports/2026-10-13T00-38-47-892Z-ship-after-autopilot-stop-12984-f0b4003f-56ef-4672-83af-fbfc19dcf913.json
+[ship 02:38:49] adoption queued for next stage boundary: engine-release-ea2e116784493390d21b7d3083ab158fe86a99eb9f480df51f634f348e46a282-0fe4f44084194e07e118fbb3b2809967661c16b6c2fe34b2c75e0c61d40ce704 (ship 1791850320607-2685)
+SHIP_WALLCLOCK_REVIEW SLOWER_THAN_HISTORY 1609s preship build/tools/test_engine_release_train.mjs
+SHIP_EXIT=0

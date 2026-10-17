@@ -1,0 +1,6 @@
+[ship 10:56:45] ship preflight
+ship preflight: READY (25035 channel JSON files checked)
+[ship 10:57:02] export W287 provider qualification snapshot
+[ship 10:58:04] preship check
+SHIP_EXIT=0
+[10:58:12] receipts: P00.json P01.json P02.json P03.json 

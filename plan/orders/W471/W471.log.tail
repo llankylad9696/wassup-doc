@@ -1,0 +1,200 @@
+- The other three requested tests are blocked before test logic by this host’s Node restriction: `spawnSync git EPERM` during fixture Git commands.
+diff --git a/build/tools/affected_tests.mjs b/build/tools/affected_tests.mjs
+index f4ccf06227811017ee3875a5865d2bd4a5c10ecf..0b2c439075e90989536190a5c67c23f55064ee46
+--- a/build/tools/affected_tests.mjs
++++ b/build/tools/affected_tests.mjs
+@@ -706,6 +706,65 @@
+   if (failures.length && !continueOnFailure) throw new Error(failures.map(failed => `affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`).join("\n"));
+   return rows;
+ }
++// Serial resource lanes must begin with their longest known work.  The general pool already
++// runs at full concurrency; putting the longest serial item first keeps that work on the
++// critical path from t=0 instead of creating a long tail after shorter siblings.
++export function recordedTestDurations(root) {
++  const durations = new Map();
++  for (const row of readTestCache(root).records) {
++    const durationMs = Number(row.durationMs);
++    if (typeof row.test !== "string" || !Number.isFinite(durationMs) || durationMs < 0) continue;
++    const previous = durations.get(normalize(row.test));
++    const rowTime = String(row.recordedAt || row.endedAt || "");
++    const previousTime = String(previous?.recordedAt || previous?.endedAt || "");
++    if (!previous || rowTime >= previousTime) durations.set(normalize(row.test), {durationMs, recordedAt: rowTime});
++  }
++  return new Map([...durations].map(([test, value]) => [test, value.durationMs]));
++}
++
++export function orderSerialLaneTests(root, tests, {durations = null} = {}) {
++  const recorded = durations || recordedTestDurations(root);
++  return [...tests].sort((left, right) => {
++    const leftDuration = Number(recorded.get(normalize(left)));
++    const rightDuration = Number(recorded.get(normalize(right)));
++    const leftKnown = Number.isFinite(leftDuration) && leftDuration >= 0;
++    const rightKnown = Number.isFinite(rightDuration) && rightDuration >= 0;
++    if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
++    if (!leftKnown) return 0;
++    return rightDuration - leftDuration || normalize(left).localeCompare(normalize(right));
++  });
++}
++
++export function poolLanePlan(root, tests, concurrency, options = {}) {
++  const lanes = new Map();
++  for (let index = 0; index < tests.length; index += 1) {
++    const resource = hardeningTestResource(tests[index]), queue = lanes.get(resource) || [];
++    queue.push(index); lanes.set(resource, queue);
++  }
++  return [...lanes.entries()].map(([resource, queue]) => ({
++    resource,
++    queue: resource === "general" ? queue : (() => {
++      const remaining = [...queue];
++      return orderSerialLaneTests(root, queue.map(index => tests[index]), options).map(test => {
++        const position = remaining.findIndex(index => tests[index] === test);
++        return remaining.splice(position, 1)[0];
++      });
++    })(),
++    workers: resource === "general" ? Math.min(concurrency, queue.length) : 1,
++  }));
++}
++
++export async function runPoolLanes(lanes, runOne) {
++  const runLane = async ({queue, workers}) => {
++    let next = 0;
++    await Promise.all(Array.from({length: workers}, async () => {
++      while (next < queue.length) await runOne(queue[next++]);
++    }));
++  };
++  // All lanes are entered by one Promise.all, so every serial lane starts with the general pool.
++  await Promise.all(lanes.map(runLane));
++}
++
+ function fileURLToPathSafe(url) { return decodeURIComponent(new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1")); }
+ async function poolMain(args) {
+   const {spawn} = await import("node:child_process");
+@@ -713,27 +772,16 @@
+   const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
+   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
+   const runOne = index => new Promise(resolve => {
+-    const test = tests[index], chunks = [];
++    const test = tests[index], chunks = [], startedAt = new Date(), startedClock = Date.now();
+     const command = hardeningTestCommand(test, path.join(root, test));
+     const launch = tracedTestLaunch(root, testChildEnvironment());
+     const child = spawn(command[0], command.slice(1), {cwd: root, env: launch.env, windowsHide: true, shell: false});
+     const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
+     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
+-    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000), trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
+-    child.on("error", error => { clearTimeout(timer); rows[index] = {test, status: "failed", exitCode: null, error: error.message, output: "", trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
++    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks), endedAt = new Date(); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000), durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(), trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
++    child.on("error", error => { clearTimeout(timer); const endedAt = new Date(); rows[index] = {test, status: "failed", exitCode: null, error: error.message, durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(), output: "", trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
+   });
+-  const lanes = new Map();
+-  for (let index = 0; index < tests.length; index += 1) {
+-    const resource = hardeningTestResource(tests[index]), queue = lanes.get(resource) || [];
+-    queue.push(index); lanes.set(resource, queue);
+-  }
+-  const runLane = async (queue, workers) => {
+-    let next = 0;
+-    await Promise.all(Array.from({length: Math.min(workers, queue.length)}, async () => {
+-      while (next < queue.length) await runOne(queue[next++]);
+-    }));
+-  };
+-  await Promise.all([...lanes.entries()].map(([resource, queue]) => runLane(queue, resource === "general" ? concurrency : 1)));
++  await runPoolLanes(poolLanePlan(root, tests, concurrency), runOne);
+   console.log(JSON.stringify(rows));
+ }
+ 
+@@ -757,7 +805,7 @@
+       const cacheResults = [];
+       for (const row of freshResults) {
+         const outputSha256 = row.outputSha256 || sha256(row.output || "");
+-        if (row.status === "passed") cacheResults.push({test: row.test, candidateTreeHash, sourceCommit, status: row.status, outputSha256, sourceIsolation: true, trace: row.trace || null});
++        if (row.status === "passed") cacheResults.push({test: row.test, candidateTreeHash, sourceCommit, status: row.status, outputSha256, durationMs: row.durationMs || null, startedAt: row.startedAt || null, endedAt: row.endedAt || null, sourceIsolation: true, trace: row.trace || null});
+       }
+       const recorded = recordCanonicalTestResults(root, cacheResults), scopeByTest = new Map(recorded.map(record => [record.test, record.cacheScope]));
+       const results = tests.map(test => {
+@@ -785,6 +833,7 @@
+   const results = [];
+   for (const test of tests) {
+     const before = status(root);
++    const startedAt = new Date(), startedClock = Date.now();
+     const command = hardeningTestCommand(test, path.join(root, test));
+     const launch = run === spawnSync ? tracedTestLaunch(root, testChildEnvironment()) : null;
+     const result = run(command[0], command.slice(1), {
+@@ -810,6 +859,9 @@
+       outputSha256: sha256(combinedOutput),
+       outputBytes: Buffer.byteLength(combinedOutput),
+       output: combinedOutput.slice(-6000),
++      durationMs: Date.now() - startedClock,
++      startedAt: startedAt.toISOString(),
++      endedAt: new Date().toISOString(),
+       ...(launch ? {trace} : {}),
+     };
+     if (!passed && !continueOnFailure) {
+diff --git a/build/tools/test_w471_pool_tail.mjs b/build/tools/test_w471_pool_tail.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd5a7d893fb48b1d9cd0a191ef6772a82a845035
+--- /dev/null
++++ b/build/tools/test_w471_pool_tail.mjs
+@@ -0,0 +1,39 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import {poolLanePlan, runPoolLanes, orderSerialLaneTests} from "./affected_tests.mjs";
++
++const tests = [
++  "build/tools/test_auto_repair_runner.mjs",
++  "build/tools/test_engine_release_train.mjs",
++  "build/tools/test_channel_projects.mjs",
++  "build/tools/test_p_recovery_memo.mjs",
++  "build/tools/test_general_probe.mjs",
++];
++const durations = new Map([
++  [tests[0], 44_000],
++  [tests[1], 748_000],
++  [tests[2], 26_000],
++  [tests[3], 200_000],
++]);
++
++test("serial lanes start with the pool and use longest-processing-time order", async () => {
++  assert.deepEqual(orderSerialLaneTests(process.cwd(), tests.slice(0, 3), {durations}), [tests[1], tests[0], tests[2]]);
++  const plan = poolLanePlan(process.cwd(), tests, 3, {durations});
++  const byResource = new Map(plan.map(lane => [lane.resource, lane]));
++  assert.deepEqual(byResource.get("git-heavy").queue.map(index => tests[index]), [tests[1], tests[0], tests[2]]);
++  assert.deepEqual(byResource.get("fs-heavy").queue.map(index => tests[index]), [tests[3]]);
++  assert.equal(byResource.get("git-heavy").workers, 1);
++  assert.equal(byResource.get("fs-heavy").workers, 1);
++
++  const started = [];
++  let releaseResolve;
++  const release = new Promise(resolve => { releaseResolve = resolve; });
++  const running = runPoolLanes(plan, async index => { started.push(index); await release; });
++  await new Promise(resolve => setImmediate(resolve));
++  const firstByLane = plan.map(lane => lane.queue[0]);
++  assert.deepEqual(new Set(started), new Set(firstByLane), "every lane enters at pool start");
++  releaseResolve();
++  await running;
++});
++
++console.log("test_w471_pool_tail: PASS (serial lanes launch at t=0 and order by recorded duration)");
+
+tokens used
+200,694
+Implemented W471 in W471 only; no commit made.
+
+- Added longest-processing-time ordering for serial resource lanes using recorded test durations.
+- Preserved concurrent lane startup, timeout reruns, and mutation fallback.
+- Added [test_w471_pool_tail.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W471/build/tools/test_w471_pool_tail.mjs>).
+
+Measurements from the latest selected runs:
+
+| Lane | Tests | Wall time |
+|---|---:|---:|
+| git-heavy | 12 | 1,279.6s / 21.33m |
+| fs-heavy | 1 | 200.1s / 3.33m |
+| General pool | 12-worker projected path | ~12.46m |
+
+`test_engine_release_train` was 747.9s and previously started after 70.9s of shorter git-heavy work; it now starts first. The serialized lane’s total remains 21.33m, while the ideal projected preship critical path is 21.33m versus the observed 45m ship-44 preship.
+
+Validation:
+
+- `test_w471_pool_tail.mjs`: PASS
+- `git diff --check`, syntax checks: PASS
+- The other three requested tests are blocked before test logic by this host’s Node restriction: `spawnSync git EPERM` during fixture Git commands.
+[lane] route=agent-space model=gpt-6-astra tier=standard net=0 exit=0

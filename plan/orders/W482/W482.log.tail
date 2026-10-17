@@ -1,0 +1,200 @@
++    // Put the tip visibly inside the target, including after the fixture's 4x reduction.
++    const inset = Math.min(36, Math.min(target.w, target.h) * .35);
++    if (geometry.side === "left") geometry.endX += inset;
++    else if (geometry.side === "right") geometry.endX -= inset;
++    else if (geometry.side === "above") geometry.targetY += inset;
++    else geometry.targetY -= inset;
++  }
+   const length = Math.max(1, Math.hypot(geometry.anchorX - geometry.endX, geometry.anchorY - geometry.targetY));
+-  const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`, leaderClass = variant === "arrow" ? "callout-arrow" : "callout-leader", lineRole = variant === "arrow" ? "shape" : "leader";
+-  return `<line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
++  const markerId = `callout-${variant === "arrow" ? "arrow" : "leader"}-${hashSeed(`${beatId}:0`)}`, leaderClass = variant === "arrow" ? "callout-arrow" : "callout-leader", lineRole = variant === "arrow" ? "shape" : "leader";
++  return `<line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${variant === "arrow" ? 12 : 6}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
+ }
+ 
+-function shapeMarkup(variant, target, label, beatId, index, width, height, pose, colors) {
++function shapeMarkup(variant, target, label, beatId, index, width, height, pose, colors, avoid) {
+   const { x, y, w, h } = target;
+-  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
++  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant, avoid)}`;
+   if (variant === "underline") {
+     const lineY = clamp(y + h, 0, height), length = Math.max(1, w);
+-    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
++    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant, avoid)}`;
+   }
+   if (variant === "circle") {
+     const circle = circlePath(target, beatId, width, height);
+-    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
++    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant, avoid)}`;
+   }
+   if (variant === "arrow") {
+-    return annotationLabel(label, target, width, height, pose, colors, beatId, variant);
++    if (!text(label).trim()) {
++      const midY = y + h / 2;
++      const leftRoom = x, rightRoom = width - x - w;
++      const fromLeft = leftRoom >= rightRoom;
++      const inset = Math.min(36, Math.min(w, h) * .35);
++      const startX = fromLeft ? x - Math.min(96, leftRoom) : x + w + Math.min(96, rightRoom);
++      const tipX = fromLeft ? x + inset : x + w - inset;
++      const length = Math.max(1, Math.abs(tipX - startX));
++      const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
++      return `<line data-role="shape" class="callout-arrow" x1="${startX.toFixed(2)}" y1="${midY.toFixed(2)}" x2="${tipX.toFixed(2)}" y2="${midY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/>`;
++    }
++    return annotationLabel(label, target, width, height, pose, colors, beatId, variant, avoid);
+   }
+-  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
++  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, pose, colors, beatId, variant, avoid)}`;
+ }
+ function defsMarkup(beatId, colors) {
+-  const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
+-  return `<defs><marker id="${markerId}" markerWidth="14" markerHeight="14" refX="14" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L14,7 L0,14 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
++  const seed = hashSeed(`${beatId}:0`);
++  return `<defs><marker id="callout-arrow-${seed}" markerWidth="30" markerHeight="30" refX="30" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L30,15 L0,30 Z" fill="${htmlEscape(colors.accent)}"/></marker><marker id="callout-leader-${seed}" markerWidth="14" markerHeight="14" refX="14" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L14,7 L0,14 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
+ }
+ 
+ function timelineFor({ beatId, duration, variant, count, poses, width, height }) {
+@@ -254,9 +284,21 @@
+   const resolved = resolvedCanvas(look, canvas), colors = lookColors(look), beatId = beatIdFor(beat), duration = beatDuration(beat), asset = mediaAsset(media);
+   const entries = [{ target: params.target, label: params.label }, ...(Array.isArray(params.sequence) ? params.sequence.map(sequenceTarget) : [])];
+   const sourceWidth = Number(media?.width) > 0 ? Number(media.width) : resolved.width, sourceHeight = Number(media?.height) > 0 ? Number(media.height) : resolved.height;
+-  const targets = entries.map((entry) => projectCalloutTarget(entry.target, { sourceWidth, sourceHeight, width: resolved.width, height: resolved.height })), poses = targets.map((target, index) => cameraPose(target, resolved.width, resolved.height, variant, entries[index].label ?? (index === 0 ? params.label : "")));
++  const targets = entries.map((entry) => projectCalloutTarget(entry.target, { sourceWidth, sourceHeight, width: resolved.width, height: resolved.height }));
++  const placedLabels = [];
++  const avoids = [], poses = targets.map((target, index) => {
++    const label = entries[index].label ?? (index === 0 ? params.label : "");
++    const avoid = [...targets.filter((_, other) => other !== index), ...placedLabels];
++    const pose = cameraPose(target, resolved.width, resolved.height, variant, label, avoid);
++    avoids.push(avoid);
++    if (text(label).trim()) {
++      const geometry = annotationGeometry(label, target, resolved.width, resolved.height, pose, avoid);
++      placedLabels.push({ x: geometry.labelX, y: geometry.labelY, w: geometry.labelWidth, h: geometry.labelHeight });
++    }
++    return pose;
++  });
+   const image = asset ? `<img data-role="media" class="callout-media" src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
+-  const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, poses[index], colors)}</g>`).join("");
++  const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, poses[index], colors, avoids[index])}</g>`).join("");
+   const svg = `<svg data-role="overlay" viewBox="0 0 ${resolved.width} ${resolved.height}" preserveAspectRatio="none" aria-hidden="true">${defsMarkup(beatId, colors)}${shapes}</svg>`;
+   const html = `<div class="tr-callout" data-treatment="${TREATMENT_ID}" data-beat="${htmlEscape(beatId)}" data-variant="${htmlEscape(variant)}" style="position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;"><div data-role="camera" class="callout-camera">${image}${svg}</div></div>`;
+   const selector = `.tr-callout[data-beat="${cssToken(beatId, "beat")}"]`;
+diff --git a/build/treatments/object-3d.mjs b/build/treatments/object-3d.mjs
+index ebbf606d62e519b0d1185aae0c7cf7936f7f927b..f5979b33d5bf7486c6f8f84f8d385c6a815b0f44
+--- a/build/treatments/object-3d.mjs
++++ b/build/treatments/object-3d.mjs
+@@ -261,18 +261,18 @@
+     || width <= 0 || height <= 0 || widgetWidth <= 0 || labelHeight <= 0 || objectHeightMeters <= 0 || referenceHeightMeters <= 0
+     || ![projectedBounds.left, projectedBounds.right, projectedBounds.top, projectedBounds.bottom].every(finite)
+     || projectedBounds.right <= projectedBounds.left || projectedBounds.bottom <= projectedBounds.top) return null;
+-  const safeInsetX = width * 0.05;
+-  const safeInsetY = height * 0.05;
++  const safeInsetX = width * 0.06;
++  const safeInsetY = height * 0.06;
+   const clearance = 48.02 * width / 1920 + 2;
+   const shadow = 2;
+   const effectiveWidth = Math.max(widgetWidth, 88);
+   const rightX = projectedBounds.right + clearance + shadow;
+   const leftX = projectedBounds.left - clearance - shadow - effectiveWidth;
+-  const x = rightX + effectiveWidth <= width - safeInsetX ? rightX : leftX >= safeInsetX ? leftX : null;
+-  if (x === null || projectedBounds.bottom > height - safeInsetY) return null;
++  const x = rightX + effectiveWidth + shadow <= width - safeInsetX ? rightX : leftX - shadow >= safeInsetX ? leftX : null;
++  if (x === null || projectedBounds.bottom + shadow > height - safeInsetY) return null;
+   const baselineY = projectedBounds.bottom;
+   const labelGap = 8 * height / 1080;
+-  const maximumBarHeight = Math.min(height * 0.28, baselineY - safeInsetY - labelHeight - labelGap);
++  const maximumBarHeight = Math.min(height * 0.28, baselineY - safeInsetY - labelHeight - labelGap - shadow);
+   if (maximumBarHeight <= 0) return null;
+   const unitScale = maximumBarHeight / Math.max(objectHeightMeters, referenceHeightMeters);
+   const objectBarHeight = objectHeightMeters * unitScale;
+@@ -286,6 +286,25 @@
+   };
+ }
+ 
++/** Place a measured HTML label inside the frame; its connector ends on the label edge. */
++export function computeCalloutLabelLayout({ width, height, anchorX, anchorY, labelWidth, labelHeight, side, occupied = [] }) {
++  if (![width, height, anchorX, anchorY, labelWidth, labelHeight].every(finite)
++    || width <= 0 || height <= 0 || labelWidth <= 0 || labelHeight <= 0 || !["left", "right"].includes(side)) return null;
++  const insetX = width * .06, insetY = height * .06, gap = 12;
++  if (labelWidth > width - insetX * 2 || labelHeight > height - insetY * 2) return null;
++  const x = side === "left" ? insetX : width - insetX - labelWidth;
++  const preferredY = clamp(anchorY - labelHeight / 2, insetY, height - insetY - labelHeight);
++  const positions = [preferredY];
++  for (let step = 1; step <= 4; step += 1) {
++    positions.push(clamp(preferredY + step * (labelHeight + gap), insetY, height - insetY - labelHeight));
++    positions.push(clamp(preferredY - step * (labelHeight + gap), insetY, height - insetY - labelHeight));
++  }
++  const y = positions.find(candidate => !occupied.some(box => x < box.x + box.w + gap && x + labelWidth + gap > box.x
++    && candidate < box.y + box.h + gap && candidate + labelHeight + gap > box.y));
++  if (y === undefined) return null;
++  return { x, y, w: labelWidth, h: labelHeight, endX: side === "left" ? x + labelWidth : x, endY: y + labelHeight / 2 };
++}
++
+ export function projectStageBoundsToRoot({ projectedBounds, canvasWidth, canvasHeight, stageRect, rootRect, rootWidth, rootHeight }) {
+   const numbers = [canvasWidth, canvasHeight, rootWidth, rootHeight, stageRect?.left, stageRect?.top, stageRect?.width, stageRect?.height, rootRect?.left, rootRect?.top, rootRect?.width, rootRect?.height, projectedBounds?.left, projectedBounds?.right, projectedBounds?.top, projectedBounds?.bottom];
+   if (!numbers.every(Number.isFinite) || numbers.some((n, i) => i < 4 && n <= 0) || stageRect.width <= 0 || stageRect.height <= 0 || rootRect.width <= 0 || rootRect.height <= 0) throw new Error("MODEL3D_SCALE_LAYOUT_UNSAFE: invalid projected coordinate conversion");
+@@ -318,6 +337,7 @@
+ const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
+ const cameraForProgress = ${cameraPoseForProgress.toString()};
+ const computeScaleLayout = ${computeScaleLayout.toString()};
++const computeCalloutLabelLayout = ${computeCalloutLabelLayout.toString()};
+ const projectStageBoundsToRoot = ${projectStageBoundsToRoot.toString()};
+ const root = document.querySelector('.tr-object-3d[data-beat="${esc(id)}"]');
+ const canvas = root?.querySelector('[data-object3d-canvas]');
+@@ -425,6 +445,10 @@
+     const width = CONFIG.canvas.width;
+     const height = CONFIG.canvas.height;
+     const dimensions = bounds.size;
++    const placed = [];
++    const rootRect = root.getBoundingClientRect();
++    const stageRect = stage.getBoundingClientRect();
++    const rootScaleX = width / rootRect.width, rootScaleY = height / rootRect.height;
+     CONFIG.params.callouts?.forEach((callout, index) => {
+       const label = root.querySelector('[data-callout-index="' + index + '"]');
+       const line = root.querySelector('[data-callout-line="' + index + '"]');
+@@ -439,14 +463,16 @@
+         point = new THREE.Vector3((Number(raw[0]) || 0) * dimensions.x * 0.5, (Number(raw[1]) || 0) * dimensions.y * 0.5, (Number(raw[2]) || 0) * dimensions.z * 0.5);
+       }
+       const projected = point.project(camera);
+-      const x = (projected.x * 0.5 + 0.5) * width;
+-      const y = (-projected.y * 0.5 + 0.5) * height;
++      const x = ((stageRect.left + (projected.x * 0.5 + 0.5) * stageRect.width) - rootRect.left) * rootScaleX;
++      const y = ((stageRect.top + (-projected.y * 0.5 + 0.5) * stageRect.height) - rootRect.top) * rootScaleY;
+       const side = callout.side === 'left' ? 'left' : 'right';
+-      const endX = side === 'left' ? width * 0.14 : width * 0.82;
+-      const endY = 190 + index * 110;
+-      line.setAttribute('x1', x.toFixed(2)); line.setAttribute('y1', y.toFixed(2)); line.setAttribute('x2', endX.toFixed(2)); line.setAttribute('y2', endY.toFixed(2));
+-      label.style.left = side === 'left' ? '5%' : '84%';
+-      label.style.top = ((endY / height) * 100).toFixed(3) + '%';
++      const layout = computeCalloutLabelLayout({ width, height, anchorX: x, anchorY: y,
++        labelWidth: label.offsetWidth, labelHeight: label.offsetHeight, side, occupied: placed });
++      if (!layout) { root.dataset.object3dError = 'MODEL3D_CALLOUT_LAYOUT_UNSAFE'; throw new Error('MODEL3D_CALLOUT_LAYOUT_UNSAFE'); }
++      placed.push(layout);
++      line.setAttribute('x1', x.toFixed(2)); line.setAttribute('y1', y.toFixed(2)); line.setAttribute('x2', layout.endX.toFixed(2)); line.setAttribute('y2', layout.endY.toFixed(2));
++      label.style.left = layout.x.toFixed(2) + 'px';
++      label.style.top = layout.y.toFixed(2) + 'px';
+     });
+   };
+   const updateScaleIndicator = () => {
+@@ -631,9 +657,9 @@
+ ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;font-family:monospace;font-size:16px;color:${palette.accent2};}
+ ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+ ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
+-${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
++${cssSelector} .object3d-callout{position:absolute;z-index:4;box-sizing:border-box;max-width:20%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,2vw,40px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
+ ${cssSelector} .object3d-scale{position:absolute;z-index:3;box-sizing:border-box;pointer-events:none;}
+-${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.1;}
++${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,2vw,40px);font-weight:700;line-height:1.1;}
+ ${cssSelector} .object3d-scale-label{display:block;}
+ ${cssSelector} .object3d-scale-bars{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;}
+ ${cssSelector} .object3d-scale-bar{display:block;width:32px;min-height:1px;background:${palette.accent2};border-radius:4px 4px 0 0;box-shadow:0 0 0 2px ${palette.background};}
+
+tokens used
+110,208
+W482 is ready for the host render. No commit was made.
+
+- [callout.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W482/build/treatments/callout.mjs:137>) now places labels in a safe, open position around the target, avoids other target and label boxes, and joins connectors to the label and target edges. The arrow uses a 12 px accent shaft and 30 px head, with its tip inside the target’s edge zone.
+- [object-3d.mjs](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W482/build/treatments/object-3d.mjs:290>) places measured callout labels inside a 6% frame inset. Callout and scale text have a 28 px minimum with larger sizing at 1080p; the scale layout includes its shadow in the margin check.
+- Geometry and callout tests were extended. `node --check` on all changed files, both changed tests, `test_architecture_regressions.mjs`, and `git diff --check` pass.
+
+The director still needs a GPU fixture render and the 50%/90% overlay alignment and S27 review for callout and object-3d.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

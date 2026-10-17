@@ -1,0 +1,11 @@
+SHIP_DISK_BUDGET free=131376037888 floor=32212254720 removed=0 bytes=0
+[ship 00:38:30] ship preflight
+SHIP_PREFLIGHT_REUSE parsed=3 reused=29
+ship preflight: READY (210016 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=2 bytes=0
+[ship 00:39:03] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 979cc446cf12af8a6d5d5e37fa5cb259b41dfdb070971e745b977975e11d67b0
+qualification export refused: qualification-evidence-stale: installed projection does not match authenticated lineage
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW OK 63s none none
+SHIP_EXIT=1

@@ -1,0 +1,200 @@
++  const orphan = path.join(fixture, "orphan-generated");
++  write(path.join(orphan, "bytes"));
++  fs.writeFileSync(path.join(interrupted.traceDir, ".generated-123.json"), JSON.stringify([orphan]));
++  const interruptedTrace = collectTestTrace(fixture, "interrupted-test", {traceDir: interrupted.traceDir, pid: 123});
++  assert.equal(interruptedTrace.complete, false);
++  assert.ok(interruptedTrace.generatedDirs.includes(orphan));
++  assert.equal(finishTestLaunch(fixture, interrupted, interruptedTrace), null);
++  assert.equal(fs.existsSync(orphan), false);
++} finally {
++  removeTempDirSafe(fixture, {allowedRoot: checkout});
++}
++console.log("storage preflight: PASS (runner cleanup, generated dirs, stale sweep, live owner, junction target, disk floor, typed failure)");
+diff --git a/build/tools/test_w474b_temp_containment.mjs b/build/tools/test_w474b_temp_containment.mjs
+index 4043a6305492ef51df154ad95f8ef1822f844030..b18b97cc257027a313231d90b2d4af05d714d769
+--- a/build/tools/test_w474b_temp_containment.mjs
++++ b/build/tools/test_w474b_temp_containment.mjs
+@@ -31,7 +31,7 @@
+   assert.deepEqual(fs.readdirSync(runtimeBase), []);
+ });
+ 
+-test("only the last three failed children remain; active children survive pruning", () => {
++test("failed children are removed immediately; active children survive", () => {
+   const active = createTestRuntime(root, "active");
+   const failures = [];
+   try {
+@@ -39,14 +39,11 @@
+       const runtime = createTestRuntime(root, `failure-${index}`);
+       fs.writeFileSync(path.join(runtime.directory, "diagnostic.txt"), "failure");
+       runtime.finish(false);
+-      // Distinct completion timestamps make retention order deterministic.
+-      const run = path.dirname(runtime.directory);
+-      fs.writeFileSync(path.join(run, "failure.json"), JSON.stringify({finishedAt: index * 1000}));
+       failures.push(runtime.directory);
+     }
+     assert.equal(fs.existsSync(active.directory), true);
+-    assert.equal(failures.filter(directory => fs.existsSync(directory)).length, 3);
+-    assert.equal(fs.readdirSync(runtimeBase).length, 4);
++    assert.equal(failures.filter(directory => fs.existsSync(directory)).length, 0);
++    assert.equal(fs.readdirSync(runtimeBase).length, 1);
+   } finally {
+     active.finish(true);
+     for (const entry of fs.readdirSync(runtimeBase)) removeContainedTemp(root, path.join(runtimeBase, entry));
+diff --git a/build/tools/verify_project_hardening.mjs b/build/tools/verify_project_hardening.mjs
+index 1d63cba4afde5f621c21062c2030b3cd5eb0d180..8599b8350b6e97eff4d8fa9d2a5a70d2169ffbcb
+--- a/build/tools/verify_project_hardening.mjs
++++ b/build/tools/verify_project_hardening.mjs
+@@ -7,7 +7,7 @@
+ import {performance} from "node:perf_hooks";
+ import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, planPreshipPool, preshipCriticalPath, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
+ import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
+-import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
++import {testChildEnvironment, collectTestTrace, finishTestLaunch, terminateTestTree, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+ import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+ import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
+ import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
+@@ -185,25 +185,26 @@
+     stdio: "pipe",
+     timeout: timeoutFor(name),
+     killSignal: "SIGTERM",
+-  }); } catch (error) { launch.finish(false); throw error; }
++  }); } catch (error) { launch.finish(); throw error; }
+   const seconds = (performance.now() - started) / 1000;
+   const endedAt = new Date().toISOString();
+   let trace;
+   try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: result.pid}); }
+-  finally { launch.finish(!result.error && result.status === 0); }
++  finally { var cleanupError = finishTestLaunch(ROOT, launch, trace); }
+   const label = round == null ? name : `${name}#${round}`;
+   const afterStatus = repositoryStatus();
+   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
+-  const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
++  const status = mutation || cleanupError ? 1 : Number.isInteger(result.status) ? result.status : 1;
+   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
+   if (output) process.stdout.write(indentChildOutput(output));
+   const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
+   const timedOut = result.error?.code === "ETIMEDOUT";
+   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
++  if (cleanupError) console.error(cleanupError);
+   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
+   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
+     status: "passed", outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
+-  recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: result.error?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
++  recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: cleanupError || result.error?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
+   return {
+     name,
+     round,
+@@ -211,7 +212,7 @@
+     status,
+     timedOut,
+     signal: result.signal || null,
+-    error: mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null,
++    error: cleanupError || (mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null),
+     mutation,
+     outputSha256,
+     output: output.slice(-6000),
+@@ -247,23 +248,25 @@
+     const startedAt = new Date().toISOString();
+     let child;
+     try { child = spawn(command[0], command.slice(1), {cwd: ROOT, env: launch.env, windowsHide: true, shell: false}); }
+-    catch (error) { launch.finish(false); throw error; }
++    catch (error) { launch.finish(); throw error; }
++    launch.setChildPid(child.pid);
+     let output = "", timedOut = false, childError = null;
+     child.stdout.on("data", chunk => { output += chunk; });
+     child.stderr.on("data", chunk => { output += chunk; });
+-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutFor(name));
++    const timer = setTimeout(() => { timedOut = true; terminateTestTree(child); }, timeoutFor(name));
+     child.on("close", (code, signal) => {
+       clearTimeout(timer);
+       let trace;
+       try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid}); }
+-      finally { launch.finish(!childError && !timedOut && code === 0); }
+-      const seconds = (performance.now() - started) / 1000, status = timedOut || childError ? 1 : Number.isInteger(code) ? code : 1;
++      finally { var cleanupError = finishTestLaunch(ROOT, launch, trace); }
++      const seconds = (performance.now() - started) / 1000, status = timedOut || childError || cleanupError ? 1 : Number.isInteger(code) ? code : 1;
+       const endedAt = new Date().toISOString();
+       process.stdout.write(indentChildOutput(output));
++      if (cleanupError) console.error(cleanupError);
+       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
+       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
+-      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: childError?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
+-      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: childError?.message || (timedOut ? "timeout" : null), mutation: null, outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), startedAt, endedAt, trace});
++      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: cleanupError || childError?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
++      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: cleanupError || childError?.message || (timedOut ? "timeout" : null), mutation: null, outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), startedAt, endedAt, trace});
+     });
+     child.on("error", error => { childError = error; });
+   });
+@@ -300,7 +303,7 @@
+   // Assertion failures get the same single solo rerun (preship 51: a deadline assertion failed only under load); a
+   // solo pass is logged FLAKY_UNDER_LOAD for a test fix, a solo failure still fails.
+   for (let index = 0; index < rows.length; index += 1) {
+-    if (rows[index].status === 0 || rows[index].mutation) continue;
++    if (rows[index].status === 0 || rows[index].mutation || String(rows[index].error || "").startsWith("TEMP_CLEANUP_FAILED")) continue;
+     const timedOut = rows[index].timedOut;
+     console.log(`${timedOut ? "HARDENING_TIMEOUT_RERUN" : "HARDENING_FAILURE_RERUN"} ${rows[index].name}`);
+     const rerun = runOne(rows[index].name);
+diff --git a/plan/tools/preship_check.sh b/plan/tools/preship_check.sh
+index 9c703c36692b6c499a56e29756c1da0bce681870..a4d042f31fc3123109234871e60563107d500a1b
+--- a/plan/tools/preship_check.sh
++++ b/plan/tools/preship_check.sh
+@@ -28,6 +28,7 @@
+ if [ "$(git rev-parse --git-dir)" = "$(git rev-parse --git-common-dir)" ]; then
+   echo "preship: refusing to run in the main checkout; ship_release.sh runs it in its release worktree" >&2; exit 64
+ fi
++node build/tools/storage_preflight.mjs --root "$root" --sweep --before-ms "$(date +%s%3N)" || exit $?
+ base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')}"
+ [ -n "$base" ] || { echo "preship: no prior release found; using HEAD as the comparison base"; base=HEAD; }
+ node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
+diff --git a/plan/tools/ship_release.sh b/plan/tools/ship_release.sh
+index ae99df66f8b754c240abbbc5f10ddf52dd9768e8..c444cb2088d1a9868e9bdda19121cab8d00ba029
+--- a/plan/tools/ship_release.sh
++++ b/plan/tools/ship_release.sh
+@@ -143,6 +143,11 @@
+ fi
+ 
+ # Run every release-independent refusal before packet sync, ENG-rel preparation, publishing, or suites.
++if [ -d "$rel" ]; then
++  node "$root/build/tools/storage_preflight.mjs" --root "$root" --release-root "$rel"
++else
++  node "$root/build/tools/storage_preflight.mjs" --root "$root"
++fi
+ say "ship preflight"
+ node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
+ 
+@@ -150,6 +155,7 @@
+ [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
+ head="$(git -C "$root" rev-parse HEAD)"
+ [ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
++node "$root/build/tools/storage_preflight.mjs" --root "$rel" --sweep --before-ms "$ship_started_at"
+ rel_head="$(git -C "$rel" rev-parse HEAD 2>/dev/null || true)"
+ rel_status="$(git -C "$rel" status --porcelain=v1 --untracked-files=all 2>/dev/null || true)"
+ if [ "$rel_head" = "$head" ] && [ -z "$rel_status" ]; then
+
+tokens used
+189,764
+# W547 storage report
+
+**Files changed:** `build/config/disk_budget.json`; `build/tools/affected_tests.mjs`, `storage_preflight.mjs`, `ship_preflight.mjs`, `verify_project_hardening.mjs`, `test_ship_preflight.mjs`, `test_ship_preflight_reuse.mjs`, `test_storage_preflight.mjs`, `test_w474b_temp_containment.mjs`; `build/tools/lib/contained_temp.mjs`, `test_input_trace.mjs`, `test_temp.mjs`; `plan/tools/preship_check.sh`, `ship_release.sh`.
+
+**Preflight fixture:** two thousand JSON files took **10,054 ms** on the first walk and **476 ms** on reuse. After one file changed, preflight parsed one and reused 1,999.
+
+The test runners now own each test’s temp root, collect generated directory records even when a child cannot write an exit trace, and report exhausted cleanup retries as `TEMP_CLEANUP_FAILED`. Preship and ship paths have guarded stale temp sweeps; the configured disk floor is thirty GiB. The ship preflight caches the last verified JSON walk.
+
+| Requested check | Result |
+| --- | --- |
+| `node --check` on all changed JavaScript | Passed |
+| `bash -n` | Blocked: Git Bash failed to start with Windows `CreateFileMapping` error 5 |
+| New storage and preflight reuse tests | Passed |
+| `test_preship_single_pool.mjs` | Blocked at `spawnSync git EPERM` |
+| `test_affected_tests_pool.mjs` | Blocked at `spawnSync git EPERM` |
+| `test_canonical_test_reuse.mjs` | Blocked at `spawnSync git EPERM` |
+| `test_w474b_temp_containment.mjs` | Four passed; Git dependent test blocked by `EPERM` |
+| `test_ship_release.mjs` | Two passed; five Git dependent tests blocked by `EPERM` |
+| `test_rule_registry.mjs` | Blocked at `spawnSync git EPERM` |
+| `test_architecture_regressions.mjs` | Passed |
+
+`git diff --check` passed. **No ship or commit was run.**
+
+One requested part remains open: the autopilot sweep before media-writing P stages needs an edit to an autopilot file outside W547’s named ownership. I requested a scope decision. The current P-stage readiness checks disk reserve, but does not run the new temp and lane sweeps.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

@@ -1,0 +1,200 @@
++  return {cornersFilled, edgeBlackFraction: edgeTotal ? edgeBlack / edgeTotal : 1, creditPixels};
++}
++
++function hasAudioStream(file) {
++  const result = run(FFPROBE, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "json", file]);
++  if (result.status !== 0) throw new Error(`fixture audio probe failed: ${result.stderr}`);
++  return (JSON.parse(result.stdout).streams || []).length > 0;
++}
++
+ function comparePixels(a, b) {
+   let absolute = 0, squared = 0;
+   const length = Math.min(a.data.length, b.data.length);
+@@ -1212,7 +1272,7 @@
+   return outputs;
+ }
+ 
+-async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = false} = {}) {
++async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = false, audioStripped = false} = {}) {
+   const rows = [];
+   for (const [index, item] of cases.entries()) {
+     const a = [], b = [];
+@@ -1225,6 +1285,8 @@
+     const determinism = a.map((frame, sample) => comparePixels(frame, b[sample]).psnr);
+     const webgl = ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d"].includes(item.treatmentId);
+     const still = item.treatmentId === "still-motion";
++    const video = item.treatmentId === "video";
++    const footagePixels = video ? a.map(videoPixels) : [];
+     const mapMetrics = item.treatmentId.startsWith("map-") ? a.map(frame => mapPaletteMetrics(frame, item.treatmentId === "map-choropleth")) : [];
+     const routeCounts = item.treatmentId === "map-route" ? a.map(routePixelCount) : [];
+     const alignments = ["callout", "tracked-annotation"].includes(item.treatmentId) ? a.map(overlayAlignment) : [];
+@@ -1261,8 +1323,13 @@
+       neutralObjectGrade: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.pinkPixels < 80),
+       revealGrows: item.treatmentId !== "object-3d" || item.variant !== "reveal" || modelFrames[2].modelPixels > modelFrames[0].modelPixels * 1.05,
+       lineConnected: !lineConnectivity || (lineConnectivity.largest >= 80 && lineConnectivity.spanFraction >= .45 && lineConnectivity.largestFraction >= .68),
++      videoNotBlack: !video || visual.every(metric => metric.lumaMean > 25 && metric.lumaVariance >= 8),
++      videoMotion: !video || motion >= 1,
++      videoFrameFilled: !video || footagePixels.every(metric => metric.cornersFilled && metric.edgeBlackFraction <= .02),
++      videoCreditPixels: !video || footagePixels.every(metric => metric.creditPixels >= 80),
++      videoAudioStripped: !video || audioStripped,
+     };
+-    rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, sourceBorder, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
++    rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, footagePixels, sourceBorder, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
+   }
+   const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
+   const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
+@@ -1310,7 +1377,9 @@
+   const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases, renderFps);
+   const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases, renderFps);
+   const domEvidence = await collectDomEvidence(built.cases);
+-  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence, {fast});
++  const audioStripped = hasAudioStream(path.join(SOURCE_DIR, "reviewed-footage-with-tone.mp4")) &&
++    !hasAudioStream(path.join(ROOT, renderA.outputFile)) && !hasAudioStream(path.join(ROOT, renderB.outputFile));
++  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence, {fast, audioStripped});
+   for (const row of results) {
+     const dom = domEvidence.find(item => item.treatmentId === row.treatmentId && item.variant === row.variant);
+     row.dom = dom || null;
+@@ -1326,6 +1395,10 @@
+   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
+   const legacyStill = stillRows.find(row => row.variant === "legacy-baseline");
+   const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame && row.checks.sourceCoverFit && row.dom?.checks.parallaxSeparated);
++  const videoRows = results.filter(row => row.treatmentId === "video");
++  const moduleVideoRows = videoRows.filter(row => row.variant !== "legacy-baseline");
++  const legacyVideo = videoRows.find(row => row.variant === "legacy-baseline");
++  const videoModuleApproved = Boolean(legacyVideo?.passed) && moduleVideoRows.length === 3 && moduleVideoRows.every(row => row.passed && row.checks.videoNotBlack && row.checks.videoMotion && row.checks.videoFrameFilled && row.checks.videoCreditPixels && row.checks.videoAudioStripped && row.dom?.checks.videoContract && row.dom?.checks.videoCreditVisible);
+   const componentFixtureResult = results.find(row => row.componentFixture) || null;
+   const pixelTreatmentPassed = Object.fromEntries([...new Set(results.filter(row => !row.componentFixture).map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
+   const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
+@@ -1367,6 +1440,7 @@
+     } : null,
+     treatmentPassed,
+     stillMotionModuleApproved,
++    videoModuleApproved,
+     globeEnabledByDefault: false,
+     trackingCacheHit: built.trackingCacheHit,
+     contactSheets,
+diff --git a/build/tools/test_treatment_registry.mjs b/build/tools/test_treatment_registry.mjs
+index e83348d89b1689c0d2d4765d1d5d42f44c7c48af..5ca25c928d1b4dc0cfede113ee382e7be085f9f3
+--- a/build/tools/test_treatment_registry.mjs
++++ b/build/tools/test_treatment_registry.mjs
+@@ -37,6 +37,7 @@
+ }
+ const expectedModules = {
+   "still-motion": "build/treatments/still-motion.mjs",
++  video: "build/treatments/video.mjs",
+   callout: "build/treatments/callout.mjs",
+   chart: "build/treatments/chart.mjs",
+   "stat-callout": "build/treatments/stat-callout.mjs",
+diff --git a/build/tools/test_video_treatment.mjs b/build/tools/test_video_treatment.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a333bad80e41b9ac2e8bd07b92e3bbcd3181297d
+--- /dev/null
++++ b/build/tools/test_video_treatment.mjs
+@@ -0,0 +1,49 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {TREATMENT_ID, PARAMS_SCHEMA, render, validateParams} from "../treatments/video.mjs";
++import {legacyVideoFragment} from "./render_treatment_fixture.mjs";
++
++const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
++const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8"));
++const entry = registry.treatments.find(row => row.id === "video");
++assert.equal(TREATMENT_ID, "video");
++assert.deepEqual(entry.paramsSchema, PARAMS_SCHEMA);
++assert.deepEqual(entry.renderer, {kind:"subcomposition",module:"build/treatments/video.mjs",legacyRenderer:"build/gen.mjs",active:"module"});
++assert.equal(entry.status, "blocked");
++assert.deepEqual(entry.qualificationRefs, []);
++
++const input = {
++  params: {hostId:"fixture_vid",fit:"cover",trackIndex:2,treatmentAttrs:'data-treatment-id="video"'},
++  media: {file:"source/fixture.mp4",sha256:"a".repeat(64),durationSec:3,sourceStart:.5,creditText:"Synthetic source"},
++  beat: {id:"fixture-beat",startSec:4,durationSec:2}, canvas:{width:1920,height:1080},
++};
++assert.deepEqual(validateParams(input.params,input), {valid:true,errors:[]});
++const fragment = render(input);
++assert.match(fragment.html, /^<div class="tr-video" data-treatment="video"/);
++assert.ok(fragment.html.includes(fragment.videoHostHtml));
++assert.match(fragment.videoHostHtml, /class="clip storyboard-media"/);
++assert.match(fragment.videoHostHtml, / muted playsinline /);
++assert.match(fragment.videoHostHtml, /data-start="4\.0000" data-duration="2\.0000" data-media-offset="0\.500"/);
++assert.match(fragment.videoHostHtml, /data-credit-required="true" data-credit-for="fixture_vid" data-credit-audio-policy="stripped"/);
++assert.match(fragment.videoHostHtml, /object-fit:cover/);
++assert.match(fragment.html, /data-credit-position="bottom-left">CREDIT: Synthetic source/);
++assert.equal(fragment.assets[0].file, "source/fixture.mp4");
++assert.equal(fragment.timeline, "");
++assert.equal(validateParams(input.params,{...input,media:{...input.media,creditText:"",sourceStart:2}}).valid,false);
++assert.equal(validateParams(input.params,{...input,media:{...input.media,creditText:undefined}}).valid,false);
++
++// The legacy branch retains the original inline template verbatim, including its spacing
++// and absence of data-media-offset. A future edit here requires a conscious baseline update.
++const gen = fs.readFileSync(path.join(ROOT,"build/gen.mjs"),"utf8");
++assert.match(gen, /if \(registered\.id === "video" && registered\.renderer\.active === "module"\)[\s\S]*?hosts\.push\(renderedVideo\.videoHostHtml\);[\s\S]*?} else \{\s*hosts\.push\(`<video id="\$\{id\}" class="clip storyboard-media"/);
++const legacy = gen.match(/} else \{\s*hosts\.push\(`(<video id="\$\{id\}" class="clip storyboard-media"[^`]+)`\);\s*}\s*tlines\.push\(`tl\.fromTo\('#\$\{id\}'/);
++assert.ok(legacy, "storyboard video legacy host must remain inline");
++assert.equal(legacy[1], '<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>');
++const baseline = legacyVideoFragment({media:{file:"source/fixture.mp4",sha256:"a".repeat(64),creditText:"CREDIT: Synthetic source"}}, {id:"fixture-beat",startSec:4,durationSec:2});
++assert.match(baseline.html, /muted playsinline data-start="4\.0000" data-duration="2\.0000" data-track-index="2"/);
++assert.doesNotMatch(baseline.html, /data-media-offset/);
++assert.match(baseline.html, /data-credit-audio-policy="stripped"/);
++console.log("video treatment contract PASS");
+diff --git a/build/treatments/video.mjs b/build/treatments/video.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5793317ba39998f103c88ada60b83e1f8612623f
+--- /dev/null
++++ b/build/treatments/video.mjs
+@@ -0,0 +1,43 @@
++/** Reviewed footage treatment. Media playback remains owned by HyperFrames. */
++export const TREATMENT_ID = "video";
++export const PARAMS_SCHEMA = { type: "object", additionalProperties: true };
++
++const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
++const finite = value => Number.isFinite(Number(value));
++
++export function validateParams(params = {}, input = {}) {
++  const errors = [];
++  if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
++  const media = input.media || {};
++  if (typeof media.file !== "string" || !media.file.trim()) errors.push("reviewed media.file is required");
++  if (!finite(input.beat?.startSec) || Number(input.beat.startSec) < 0) errors.push("beat.startSec must be nonnegative");
++  if (!finite(input.beat?.durationSec) || Number(input.beat.durationSec) <= 0) errors.push("beat.durationSec must be positive");
++  const offset = media.sourceStart ?? media.sourceOffsetSec ?? media.offset ?? 0;
++  if (!finite(offset) || Number(offset) < 0) errors.push("media source offset must be nonnegative");
++  if (media.durationSec !== undefined && (!finite(media.durationSec) || Number(media.durationSec) < Number(offset) + Number(input.beat?.durationSec))) errors.push("media duration does not cover the excerpt");
++  if (typeof media.creditText !== "string" || !media.creditText.trim()) errors.push("media.creditText is required");
++  if (params.fit !== undefined && !["cover", "contain"].includes(params.fit)) errors.push("fit must be cover or contain");
++  if (params.framingCss !== undefined && (typeof params.framingCss !== "string" || /[<>]/.test(params.framingCss))) errors.push("framingCss is invalid");
++  return { valid: errors.length === 0, errors };
++}
++
++export function render(input = {}) {
++  const { params = {}, media = {}, beat = {}, canvas = {} } = input;
++  const checked = validateParams(params, input);
++  if (!checked.valid) throw new Error(`video: invalid params: ${checked.errors.join("; ")}`);
++  const id = String(params.hostId || `video-${beat.id || "beat"}`);
++  const width = Number(canvas.width) > 0 ? Number(canvas.width) : 1920;
++  const height = Number(canvas.height) > 0 ? Number(canvas.height) : 1080;
++  const start = Number(beat.startSec), duration = Number(beat.durationSec);
++  const offset = Number(media.sourceStart ?? media.sourceOffsetSec ?? media.offset ?? 0);
++  const credit = String(media.creditText || "").trim();
++  const fit = params.framingCss || `object-fit:${params.fit || "cover"}`;
++  const creditAttrs = credit ? `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"` : "";
++  const treatmentAttrs = params.treatmentAttrs || "";
++  const videoHostHtml = `<video id="${esc(id)}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(beat.id)}" ${creditAttrs} ${treatmentAttrs} src="${esc(media.file)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${duration.toFixed(4)}" data-media-offset="${offset.toFixed(3)}" data-track-index="${Number.isInteger(params.trackIndex) ? params.trackIndex : 2}" style="position:absolute;left:0;top:0;width:${width}px;height:${height}px;${fit};z-index:6;"></video>`;
++  const label = credit ? (/^CREDIT:\s*/i.test(credit) ? credit : `CREDIT: ${credit}`) : "";
++  const creditHtml = credit ? `<div class="video-credit" data-credit-for="${esc(id)}" data-credit-position="bottom-left">${esc(label)}</div>` : "";
++  const html = `<div class="tr-video" data-treatment="video" data-beat="${esc(beat.id)}">${videoHostHtml}${creditHtml}</div>`;
++  const css = `.tr-video[data-beat="${esc(beat.id)}"]{position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden}.tr-video .video-credit{position:absolute;left:10%;bottom:27.8%;max-width:720px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:41;color:#fff;font:400 19px Arial,sans-serif;opacity:.8;text-shadow:0 1px 4px rgba(0,0,0,.8)}`;
++  return { html, videoHostHtml, css, timeline: "", assets: [{ role: "reviewed-video", file: media.file, ...(media.sha256 ? { sha256: media.sha256 } : {}) }], qa: { expectText: credit ? [label] : [], expectElements: ["video-host", ...(credit ? ["source-credit"] : [])] } };
++}
+
+tokens used
+116,710
+W480 now has a self-contained [video renderer](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W480/build/treatments/video.mjs>) for reviewed footage. It emits a muted, inline-playing HyperFrames video host with timing, source offset, credit, and stripped-audio attributes. The registry selects the module; [gen.mjs](</c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W480/build/gen.mjs>) uses it for `video` while retaining the original inline template verbatim for legacy mode.
+
+The fixture adds synthetic footage with a tone track, three module variants, and a legacy baseline. Its checks cover visible motion, a filled frame, lower-left credit, and absence of clip audio in the render; it reports `videoModuleApproved`. Status and qualification references remain unchanged for the director’s publish step.
+
+Syntax checks, the new video contract test, architecture regressions, and build-only generation of all four fixture rows passed. The registry test stopped at a missing `maplibre-gl` vendor file. GPU rendering and pixel review remain for the director’s host run. No commit was made.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

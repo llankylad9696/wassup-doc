@@ -1,0 +1,200 @@
++test("a P11 gate edit reopens P11 onward and archives only their checkpoints", () => {
++  const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
++  const changed = "build/tools/lib/p_stage_gates/P11.mjs";
++  const fixture = makeFixture({completed, changedPaths: [changed]});
++  try {
++    writeIdentity(fixture, "P11", {reads: [changed]});
++    const checkpoints = Object.fromEntries(Array.from({length: 9}, (_, index) => {
++      const stageId = `P${String(index + 4).padStart(2, "0")}`;
++      return [stageId, writeCheckpoint(fixture, stageId)];
++    }));
++    const plan = fixture.plan();
++    assert.equal(plan.firstReopened, "P11");
++    assert.deepEqual(plan.reopenedStages, ["P11", "P12"]);
++    const result = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
++    assert.equal(result.row.archivedCheckpoints, true);
++    const archive = `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_archive/1`;
++    for (const stageId of completed) {
++      const receipt = `build/runtime/pipeline/${fixture.episodeId}/receipts/${stageId}.json`;
++      assert.equal(fs.existsSync(path.join(fixture.root, receipt)), Number(stageId.slice(1)) < 11, `${stageId} receipt`);
++    }
++    for (const [stageId, relative] of Object.entries(checkpoints)) {
++      assert.equal(fs.existsSync(path.join(fixture.root, relative)), Number(stageId.slice(1)) < 11, `${stageId} checkpoint`);
++      assert.equal(fs.existsSync(path.join(fixture.root, archive, "checkpoints", path.basename(relative))), Number(stageId.slice(1)) >= 11, `${stageId} archived checkpoint`);
++    }
++  } finally { cleanup(fixture); }
++});
++
++test("rebind refuses a checkpoint whose stage cannot be proven", () => {
++  const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
++  const changed = "build/tools/lib/p_stage_gates/P11.mjs";
++  const fixture = makeFixture({completed, changedPaths: [changed]});
++  try {
++    writeIdentity(fixture, "P11", {reads: [changed]});
++    const opaque = writeCheckpoint(fixture, "P05");
++    const record = JSON.parse(fs.readFileSync(path.join(fixture.root, opaque), "utf8"));
++    delete record.stageId;
++    writeJson(fixture.root, opaque, record);
++    const plan = fixture.plan();
++    assert.equal(plan.firstReopened, "P11");
++    assert.throws(() => applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan}), /checkpoint stage cannot be verified/);
++    assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/P11.json`)));
++    assert.ok(fs.existsSync(path.join(fixture.root, opaque)));
++  } finally { cleanup(fixture); }
++});
++
++test("stage execution imports only the requested gate while recovery keeps synchronous validation", () => {
++  const loader = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_stage_gates.mjs"), "utf8");
++  const runtime = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_stage_runtime.mjs"), "utf8");
++  const recovery = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_recovery_resolver.mjs"), "utf8");
++  assert.match(loader, /await import\("\.\/p_stage_gates\/" \+ stageId \+ "\.mjs"\)/);
++  assert.doesNotMatch(loader, /from "\.\.\/p11_render_chapters\.mjs"/);
++  assert.match(runtime, /import \{validatePxx\} from "\.\/p_stage_gates\.mjs"/);
++  assert.match(recovery, /import \{validatePStage\} from "\.\/p_stage_gates_eager\.mjs"/);
++});
++
+ test("a listed directory gaining a file reopens the stage that listed it", () => {
+   const fixture = makeFixture({completed: ["P01", "P02", "P03"]});
+   try {
+@@ -201,11 +257,7 @@
+     writeJson(root, `build/runtime/pipeline/${episodeId}/current.json`, {runId});
+     writeText(root, "build/tools/engine_file.mjs", "export const engine = true;\n");
+     writeText(root, "committed.mjs", "export const committed = true;\n");
+-    runGit(root, ["init", "--quiet"]);
+-    runGit(root, ["config", "user.email", "fixture@example.invalid"]);
+-    runGit(root, ["config", "user.name", "Fixture"]);
+-    runGit(root, ["add", "-A"]);
+-    runGit(root, ["commit", "--quiet", "-m", "trace fixture"]);
++    const git = () => "a".repeat(40);
+     const makeTraces = includeStage => {
+       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-stage-trace-test-"));
+       const bodies = [
+@@ -217,7 +269,7 @@
+       return dir;
+     };
+     const completeTrace = makeTraces(true);
+-    const complete = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: completeTrace, launcherPid: 10});
++    const complete = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: completeTrace, launcherPid: 10, git});
+     assert.equal(complete.recorded, true);
+     assert.equal(complete.record.complete, true);
+     assert.deepEqual(complete.record.unsafeReasons, []);
+@@ -225,7 +277,7 @@
+     assert.ok(!complete.record.reads.some(file => file.startsWith("build/runtime/")));
+     assert.ok(!JSON.stringify(complete.record).includes("outside/private.mjs"));
+     const partialTrace = makeTraces(false);
+-    const partial = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: partialTrace, launcherPid: 10});
++    const partial = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: partialTrace, launcherPid: 10, git});
+     assert.equal(partial.recorded, true);
+     assert.equal(partial.record.complete, false);
+     assert.ok(partial.record.unsafeReasons.includes("node-child-without-trace"));
+diff --git a/build/tools/test_p_recovery_memo.mjs b/build/tools/test_p_recovery_memo.mjs
+index b84b433056bd757b940877c51f7b58a8c9b9bf77..d0a773fd1b1b572e14c600dbd9e7611c87e180bb
+--- a/build/tools/test_p_recovery_memo.mjs
++++ b/build/tools/test_p_recovery_memo.mjs
+@@ -33,7 +33,7 @@
+   const counters={gate:new Map(),currency:0};
+   const gateControl={fail:new Set(),throws:new Set(),hook:null};
+   const currencyControl={fail:false};
+-  const pStageGatesUrl=new URL("./lib/p_stage_gates.mjs",import.meta.url);
++  const pStageGatesUrl=new URL("./lib/p_stage_gates_eager.mjs",import.meta.url);
+   const p00ContextUrl=new URL("./lib/p00_context.mjs",import.meta.url);
+   mock.module(pStageGatesUrl,{exports:{validatePStage:input=>{
+     const stageId=input.stageId;counters.gate.set(stageId,(counters.gate.get(stageId)||0)+1);
+@@ -119,8 +119,9 @@
+     const engine=path.join(scratchRoot,`${name}-engine`),lib=path.join(engine,"build/tools/lib"),tools=path.join(engine,"build/tools"),schemas=path.join(engine,"build/schemas");
+     fs.mkdirSync(lib,{recursive:true});fs.mkdirSync(schemas,{recursive:true});
+     fs.copyFileSync(path.join(projectRoot,"build/tools/lib/p_recovery_resolver.mjs"),path.join(lib,"p_recovery_resolver.mjs"));
+-    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs","model_call_reuse.mjs"];
++    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates_eager.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs","model_call_reuse.mjs"];
+     for(const name of modules){const file=path.join(name==="execution_map.mjs"?tools:lib,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,"export {};\n");}
++    fs.mkdirSync(path.join(lib,"p_stage_gates"),{recursive:true});fs.writeFileSync(path.join(lib,"p_stage_gates","P00.mjs"),"export {};\n");
+     writeJson(engine,"build/schemas/PipelineStageReceiptV1.schema.json",{type:"object"});writeJson(engine,"build/schemas/FixtureSchemaV1.schema.json",{type:"object"});
+     const spec=(file)=>pathToFileURL(file),hashCanonical=value=>{
+       const normalize=value=>Array.isArray(value)?value.map(normalize):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,normalize(value[key])])):value;
+@@ -142,7 +143,8 @@
+       "execution_map.mjs":{loadExecutionMap:()=>map},
+       "schema_check.mjs":{validate:()=>[]},
+       "artifact_manifest.mjs":{validateArtifactManifest:()=>({ok:true,errors:[]})},
+-      "p_stage_gates.mjs":{validatePStage:({stageId})=>{gateCalls.set(stageId,(gateCalls.get(stageId)||0)+1);return {ok:true,errors:[]};}},
++      "p_stage_gates_eager.mjs":{validatePStage:({stageId})=>{gateCalls.set(stageId,(gateCalls.get(stageId)||0)+1);return {ok:true,errors:[]};}},
++      "p_stage_gates.mjs":{},
+       "p00_context.mjs":{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"synthetic-current-context",inputHashes:{},runConfig:{runId},profile:{}}})},
+       "p_stage_runtime.mjs":{pStageDependencyErrors:depErrors,pStageReceiptContentIdentity:contentIdentity},
+       "stage_input_fingerprint.mjs":{canonicalizeForHash:hashCanonical,sha256Hex:value=>`sha256:${crypto.createHash("sha256").update(value).digest("hex")}`},
+@@ -330,7 +332,7 @@
+ 
+ async function runFreshProcessProbe(){
+   const {mock}=await import("node:test"),root=process.env.W454B7_PROBE_ROOT;
+-  mock.module(new URL("./lib/p_stage_gates.mjs",import.meta.url),{exports:{validatePStage:({stageId})=>{globalThis.__w454b7Calls??={};globalThis.__w454b7Calls[stageId]=(globalThis.__w454b7Calls[stageId]||0)+1;return {ok:true,errors:[]};}}});
++  mock.module(new URL("./lib/p_stage_gates_eager.mjs",import.meta.url),{exports:{validatePStage:({stageId})=>{globalThis.__w454b7Calls??={};globalThis.__w454b7Calls[stageId]=(globalThis.__w454b7Calls[stageId]||0)+1;return {ok:true,errors:[]};}}});
+   mock.module(new URL("./lib/p_stage_runtime.mjs",import.meta.url),{exports:{pStageDependencyErrors:()=>[],pStageReceiptContentIdentity:()=>"sha256:"+"0".repeat(64)}});
+   mock.module(new URL("./lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:()=>({ok:true,errors:[],context:{contextHash:"fixture-context-current",inputHashes:{}}})}});
+   const {resolvePRecovery}=await import("./lib/p_recovery_resolver.mjs"),{loadExecutionMap}=await import("./execution_map.mjs"),{assertFixtureEpisode}=await import("./lib/fixture_episode.mjs");
+@@ -349,7 +351,7 @@
+   const {mock}=await import("node:test");
+   mock.module(new URL("./lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"real-p04-fixture-context",inputHashes:{},runConfig:{runId}}}),resolveApprovedProfile:()=>null,loadBoundP00Context:()=>null}});
+   const [resolverModule,mapModule,artifactModule,runtimeModule,gateModule,fingerprintModule,fixtureModule]=await Promise.all([
+-    import("./lib/p_recovery_resolver.mjs"),import("./execution_map.mjs"),import("./lib/artifact_manifest.mjs"),import("./lib/p_stage_runtime.mjs"),import("./lib/p_stage_gates.mjs"),import("./lib/stage_input_fingerprint.mjs"),import("./lib/fixture_episode.mjs"),
++    import("./lib/p_recovery_resolver.mjs"),import("./execution_map.mjs"),import("./lib/artifact_manifest.mjs"),import("./lib/p_stage_runtime.mjs"),import("./lib/p_stage_gates/P04.mjs"),import("./lib/stage_input_fingerprint.mjs"),import("./lib/fixture_episode.mjs"),
+   ]);
+   const {resolvePRecovery}=resolverModule,{loadExecutionMap}=mapModule,{createArtifactManifest}=artifactModule,{pStageReceiptContentIdentity}=runtimeModule,{validateP04}=gateModule,{canonicalizeForHash,sha256Hex}=fingerprintModule,{assertFixtureEpisode}=fixtureModule;
+   const root=path.join(projectRoot,".tmp",`w454b7-real-p04-${process.pid}`),episode=assertFixtureEpisode(`EP9${String(process.pid%100).padStart(2,"0")}`,"real W454B7 P04 registry reference regression"),runId=`run-v1-${sha256Hex(`real-p04:${process.pid}`).slice(7)}`,jobId=`fixture-real-p04-${process.pid}`,base=`build/runtime/pipeline/${episode}`,map=loadExecutionMap(projectRoot);
+diff --git a/plan/orders/W493/REPORT.md b/plan/orders/W493/REPORT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9667b9c6ef5d1c617695db099ddb76a2dfbf98bf
+--- /dev/null
++++ b/plan/orders/W493/REPORT.md
+@@ -0,0 +1,42 @@
++# W493 report
++
++Status: implemented, tested, uncommitted.
++
++## Before and after
++
++| Area | Before | After |
++| --- | --- | --- |
++| Stage gate loading | Every stage imported the shared gate file, which statically imported P03/P07/P08/P09/P11 producers and media adapters. A P11 gate edit appeared in every stage's traced code closure. | Stage execution dynamically imports only its requested `Pxx` validator. The validators live in separate stage modules with their own imports. Synchronous supervisor recovery uses a separate eager registry outside the stage trace. |
++| Reuse identity | The gate source was shared in every stage code read set; no stage-specific gate source was explicitly bound. | Runtime and recovery code read sets include `p_stage_gates/Pxx.mjs` for the requested stage. Shared loader and context code remain shared inputs. |
++| Rebind checkpoints | Any reopened stage moved the entire run checkpoint directory to the archive. | Rebind validates checkpoint ownership before any mutation and archives only files owned by reopened stages. Unchanged-stage checkpoints remain at their original paths. New stage checkpoints record `stageId`; legacy checkpoints may use a current receipt's work-unit ownership. Ambiguous legacy ownership blocks rebind before receipts move. |
++
++## Changed files
++
++- `build/tools/lib/p_stage_gates.mjs`: lazy stage gate loader and public stage wrappers.
++- `build/tools/lib/p_stage_gates_eager.mjs`: synchronous registry used only by recovery.
++- `build/tools/lib/p_stage_gates/P00.mjs`, `P01.mjs`, `P02.mjs`, `P03.mjs`, `P04.mjs`, `P05.mjs`, `P06.mjs`, `P07.mjs`, `P08.mjs`, `P09.mjs`, `P10.mjs`, `P11.mjs`, `P12.mjs`, `P13.mjs`: isolated validators.
++- `build/tools/lib/p_stage_gate_common.mjs`, `p_stage_gate_editorial.mjs`, `p_gate_context.mjs`: shared gate utilities and extracted context builder.
++- `build/tools/lib/p_stage_runtime.mjs`: stage-specific gate code identity and checkpoint owner; imports the lazy registry.
++- `build/tools/lib/p_recovery_resolver.mjs`: uses the synchronous registry and stage-specific gate code identity.
++- `build/tools/lib/p_engine_rebind.mjs`: stage-selective checkpoint archive, ownership preflight, and injectable Git query for the trace fixture.
++- `build/tools/lib/checkpoint_store.mjs`: records and validates optional P-stage ownership.
++- `build/tools/test_p_engine_rebind.mjs`: P11-only reopen/checkpoint preservation, ambiguous checkpoint refusal, and loader structure coverage.
++- `build/tools/test_checkpoint_store.mjs`: checkpoint stage ownership coverage.
++- `build/tools/test_p_recovery_memo.mjs`, `test_audio_source_classes.mjs`, `test_p09_production_audio_binding.mjs`: fixtures updated for the split gate modules.
++
++## Test output
++
++- `node --check` passed for all 28 edited `.mjs` files.
++- `node build/tools/test_p_engine_rebind.mjs`: 11 passed, 0 failed. The P11 edit fixture reopens P11 and P12; P04-P10 receipts and checkpoints stay live.
++- `node build/tools/test_architecture_regressions.mjs`: PASS.
++- `node build/tools/test_p_supervisor.mjs`: PASS (12 safety groups).
++- `node --experimental-test-module-mocks build/tools/test_p_recovery_memo.mjs`: 16 passed, 0 failed.
++- Direct real P04 recovery gate child (`W454B7_REAL_P04_REGRESSION=1`): exit 0.
++- `test_checkpoint_store.mjs`, `test_p_stage_runtime.mjs`, `test_p_early_cutoff.mjs`, `test_p00_readiness.mjs`, `test_execution_blueprint.mjs`, `test_p03_p06_pipeline.mjs`, `test_p07_p11_pipeline.mjs`, `test_p12_p13_pipeline.mjs`, `test_p04_provider_degrade.mjs`, `test_audio_source_classes.mjs`, and `test_p09_production_audio_binding.mjs`: PASS.
++- `git diff --check`: PASS.
++
++The default recovery memo test launcher uses a child Node process and received `spawnSync EPERM` in this sandbox. The direct module-mock invocation above ran its 16 in-process tests; its real P04 child case was also run directly. The fresh-process probe could not be exercised under the child-spawn restriction.
++
++Legacy checkpoints that lack both a `stageId` and current receipt work-unit ownership remain ambiguous. Rebind stops before changing receipts in that case; it does not discard or silently reuse them.
++
++The first adoption of W493 itself changes shared runtime and loader code, so previously recorded stage identities can still reopen early stages on that adoption. The selective P11 behavior applies to later edits after this split is part of the adopted engine.
+
+tokens used
+229,825
+Implemented W493 in the specified worktree and left it uncommitted. Stage execution now loads validators by stage, and rebind archives checkpoints only for reopened stages. The new P11 regression test confirms that a P11 gate edit reopens P11–P12 while P04–P10 receipts and checkpoints remain in place.
+
+Validation passed: 11 rebind tests, 16 recovery memo tests, the architecture suite, the supervisor suite, and `node --check` on all 28 edited `.mjs` files. The fresh-process memo probe could not run because this sandbox rejects child-process spawning.
+
+The first adoption of W493 may still reopen early stages because W493 itself changes shared runtime code. Later stage-specific gate edits get the selective behavior. Legacy checkpoints with no provable stage owner block rebind before receipts move.
+
+The exact file list, before and after behavior, and test output are in [REPORT.md](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W493/plan/orders/W493/REPORT.md>).
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

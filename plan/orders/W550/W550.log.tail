@@ -1,0 +1,200 @@
++[ -z "$npm_version" ] || node "$root/build/tools/lib/ship_phase_reuse.mjs" bootstrap-record "$root" "$root" "$base" "$npm_version" "$bootstrap_source_identity" || exit $?
++fi
+ echo "PRESHIP_PHASE bootstrap seconds=$((SECONDS-phase_started))"
+ phase_started=$SECONDS
+ phase_name=test_pool
+diff --git a/plan/tools/ship_release.sh b/plan/tools/ship_release.sh
+index c444cb2088d1a9868e9bdda19121cab8d00ba029..2159d5c0d6f5fffff5827e9a8c3d388f0a9660b2
+--- a/plan/tools/ship_release.sh
++++ b/plan/tools/ship_release.sh
+@@ -181,7 +181,13 @@
+ # remain in the director checkout and are read only by the exporter.
+ genesis_export=()
+ if [ "$genesis" = 1 ]; then genesis_export=(--genesis); say "export generation-0 genesis qualification projection (zero qualified providers)"; else say "export W287 provider qualification snapshot"; fi
+-(cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" ${genesis_export[@]+"${genesis_export[@]}"} --output build/audit/provider_qualification_release.json)
++snapshot_result="$(node "$root/build/tools/lib/ship_phase_reuse.mjs" check "$root" "$rel" "$channel" "$slug" "$episode" "$genesis")"
++printf '%s\n' "$snapshot_result"
++snapshot_identity="${snapshot_result##* }"
++if [[ "$snapshot_result" != SHIP_PHASE_REUSED* ]]; then
++  (cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" ${genesis_export[@]+"${genesis_export[@]}"} --output build/audit/provider_qualification_release.json)
++  node "$root/build/tools/lib/ship_phase_reuse.mjs" record "$root" "$rel" "$channel" "$slug" "$episode" "$genesis" "$snapshot_identity"
++fi
+ exported_tree="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+ [ "$exported_tree" = "$hash" ] || { say "qualification export changed engine identity unexpectedly"; exit 8; }
+ projection_path="build/audit/provider_qualification_release.json"
+@@ -202,6 +208,10 @@
+ if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
+   record_release_step preship "$step_started_ms" "$step_started_at" not-required
+   say "preship reused (validate-once identity unchanged): $preship_reuse"
++  preship_identity="${preship_reuse#*identity=}"
++  preship_identity="${preship_identity%% *}"
++  echo "SHIP_PHASE_REUSED bootstrap $preship_identity"
++  echo "SHIP_PHASE_REUSED test_pool $preship_identity"
+ # Run preship from a private copy: bash reads incrementally, and a lane merge edited it mid-run (2026-10-09).
+ elif preship_snap="$(mktemp "${TMPDIR:-/tmp}/preship_check.XXXXXX.sh")" && cp "$root/plan/tools/preship_check.sh" "$preship_snap" &&   PRESHIP_ROOT="$rel" bash "$preship_snap" > "$root/.tmp/preship.log" 2>&1; then
+   rm -f "$preship_snap"
+@@ -215,6 +225,7 @@
+ if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+   verify_release_tag "$tag"
+   say "reusing existing release $tag"
++  echo "SHIP_PHASE_REUSED engine:release $tag"
+   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
+   step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+   for step in affected critical all stress; do record_release_step "$step" "$step_now" "$step_at" not-required; done
+@@ -257,6 +268,30 @@
+   echo "GENESIS_RELEASE_TAG=$tag"
+   exit 0
+ fi
++if [ "$rehearse" = 0 ] && [ -z "$invalidate_s12_reason" ]; then
++  if adopted_state="$(node --input-type=module - "$root" "$channel" "$hash" "$tag" <<'NODE'
++import path from "node:path";
++import {pathToFileURL} from "node:url";
++import {execFileSync} from "node:child_process";
++const [engineRoot, channelRoot, hash, tag] = process.argv.slice(2);
++const from = relative => pathToFileURL(path.join(engineRoot, relative));
++const [{adoptedEngineRelease}, {computeEngineTreeHash}, {readControlPacket}, {inspectAutopilotStop}] = await Promise.all([
++  import(from("build/tools/lib/automatic_repair.mjs")), import(from("build/tools/lib/engine_tree.mjs")),
++  import(from("build/tools/lib/control_packet.mjs")), import(from("build/tools/lib/autopilot_drain.mjs")),
++]);
++const adopted = adoptedEngineRelease(channelRoot), current = computeEngineTreeHash(channelRoot, "HEAD").hash;
++const packet = readControlPacket(channelRoot);
++const head = String(execFileSync("git", ["-C", channelRoot, "rev-parse", "HEAD"], {encoding: "utf8", shell: false})).trim();
++if (adopted?.engineTreeHash !== hash || adopted.tagName !== tag || current !== hash || packet.current_revision_sha !== head || packet.next_action?.exact_head !== head) process.exitCode = 3;
++else console.log(inspectAutopilotStop(channelRoot).supervisorPid ? "running" : "stopped");
++NODE
++  )"; then
++    echo "SHIP_PHASE_REUSED channel_sync $tag"
++    echo "SHIP_PHASE_REUSED adopt $tag"
++    if [ "$restart" = 1 ] && [ "$adopted_state" = stopped ]; then start_autopilot; fi
++    exit 0
++  fi
++fi
+ say "stopping autopilot for $slug"
+ if stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)"; then
+   printf '%s\n' "$stop_output"
+@@ -286,11 +321,39 @@
+ git -C "$rel" checkout -q --detach "$relcommit"
+ say "sync $slug to $tag"
+ step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+-if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
+-  record_release_step sync "$step_started_ms" "$step_started_at" completed
++if sync_identity="$(node --input-type=module - "$root" "$channel" "$relcommit" "$release_path" "$hash" <<'NODE'
++import fs from "node:fs";
++import path from "node:path";
++import {execFileSync, spawnSync} from "node:child_process";
++import {pathToFileURL} from "node:url";
++const [engineRoot, channelRoot, releaseCommit, releasePath, expectedHash] = process.argv.slice(2);
++try {
++  const {computeEngineTreeHash} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/engine_tree.mjs")));
++  const ancestor = spawnSync("git", ["-C", channelRoot, "merge-base", "--is-ancestor", releaseCommit, "HEAD"], {shell: false});
++  if (ancestor.error || ![0, 1].includes(ancestor.status)) throw new Error("cannot verify channel release ancestry");
++  const currentHash = computeEngineTreeHash(channelRoot, "HEAD").hash;
++  if (ancestor.status !== 0 || currentHash !== expectedHash || !fs.existsSync(path.join(channelRoot, releasePath))) process.exitCode = 3;
++  else {
++    const expectedEvidence = execFileSync("git", ["-C", engineRoot, "show", `${releaseCommit}:${releasePath}`], {encoding: null, shell: false});
++    const actualEvidence = fs.readFileSync(path.join(channelRoot, releasePath));
++    if (!actualEvidence.equals(expectedEvidence)) process.exitCode = 3;
++    else console.log(expectedHash);
++  }
++} catch (error) { console.error(`SHIP_PHASE_FAILED channel_sync ${error.message}`); process.exitCode = 1; }
++NODE
++)"; then
++  echo "SHIP_PHASE_REUSED channel_sync $sync_identity"
++  record_release_step sync "$step_started_ms" "$step_started_at" not-required
+ else
+-  record_release_step sync "$step_started_ms" "$step_started_at" failed
+-  exit 1
++  sync_check_rc=$?
++  [ "$sync_check_rc" -eq 3 ] || exit "$sync_check_rc"
++  echo "SHIP_PHASE_REQUIRED channel_sync $tag"
++  if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
++    record_release_step sync "$step_started_ms" "$step_started_at" completed
++  else
++    record_release_step sync "$step_started_ms" "$step_started_at" failed
++    exit 1
++  fi
+ fi
+ [ -z "$(git -C "$channel" diff --name-only --diff-filter=U)" ] || { say "merge conflicts in channel"; exit 4; }
+ chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+diff --git a/plan/tools/test_ship_phase_reuse.mjs b/plan/tools/test_ship_phase_reuse.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..eaa69dc5612aae3f99d9d8a7f4bc99f90ad6e170
+--- /dev/null
++++ b/plan/tools/test_ship_phase_reuse.mjs
+@@ -0,0 +1,58 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import test from "node:test";
++import {SHIP_BOOTSTRAP_INPUTS, SHIP_SNAPSHOT_INPUTS, assertShipBootstrapInputs, assertShipSnapshotInputs, snapshotReceiptState} from "../../build/tools/lib/ship_phase_reuse.mjs";
++
++const source = fs.readFileSync(new URL("./ship_release.sh", import.meta.url), "utf8");
++const preship = fs.readFileSync(new URL("./preship_check.sh", import.meta.url), "utf8");
++const release = fs.readFileSync(new URL("../../build/tools/engine_release.mjs", import.meta.url), "utf8");
++const hash = "a".repeat(64);
++
++test("qualification snapshot uses a closed input table", () => {
++  const inputs = Object.fromEntries(SHIP_SNAPSHOT_INPUTS.map(name => [name, hash]));
++  assert.equal(assertShipSnapshotInputs(inputs), inputs);
++  assert.throws(() => assertShipSnapshotInputs({...inputs, undeclared: hash}), /SHIP_UNDECLARED_INPUT/);
++  const missing = {...inputs}; delete missing[SHIP_SNAPSHOT_INPUTS[0]];
++  assert.throws(() => assertShipSnapshotInputs(missing), /SHIP_UNDECLARED_INPUT/);
++  assert.throws(() => assertShipSnapshotInputs({...inputs, [SHIP_SNAPSHOT_INPUTS[0]]: "unhashed"}), /SHIP_UNDECLARED_INPUT/);
++});
++
++test("preship bootstrap uses a closed input table and records only after its gates", () => {
++  const inputs = Object.fromEntries(SHIP_BOOTSTRAP_INPUTS.map(name => [name, hash]));
++  assert.equal(assertShipBootstrapInputs(inputs), inputs);
++  assert.throws(() => assertShipBootstrapInputs({...inputs, extra: hash}), /SHIP_UNDECLARED_INPUT/);
++  const guard = preship.indexOf("preship_untracked_guard.mjs");
++  const check = preship.indexOf("bootstrap-check");
++  const scan = preship.indexOf("check_undefined_identifiers.mjs");
++  const record = preship.indexOf("bootstrap-record");
++  assert(guard >= 0 && guard < check && check < scan && scan < record);
++});
++
++test("snapshot receipt reuses unchanged inputs and invalidates changed or expired inputs", () => {
++  const now = Date.parse("2026-10-13T12:00:00Z");
++  const bytes = Buffer.from(JSON.stringify({target: {slug: "fixture", episodeId: "EP123"}, rows: [{status: "qualified", expiresAt: "2026-10-14T00:00:00Z"}]}));
++  const receipt = {identity: hash, recordedAt: "2026-10-13T11:00:00Z", outputSha256: crypto.createHash("sha256").update(bytes).digest("hex"), outputBase64: bytes.toString("base64")};
++  const args = {identity: hash, slug: "fixture", episode: "EP123", now};
++  assert.equal(snapshotReceiptState(receipt, args).reused, true);
++  assert.equal(snapshotReceiptState(receipt, {...args, identity: "b".repeat(64)}).reused, false);
++  assert.equal(snapshotReceiptState(receipt, {...args, now: Date.parse("2026-10-14T00:00:00Z")}).reused, false);
++  assert.equal(snapshotReceiptState({...receipt, outputSha256: "b".repeat(64)}, args).reused, false);
++});
++
++test("ship restores a current snapshot before re-export and skips a completed release", () => {
++  const restore = source.indexOf('ship_phase_reuse.mjs" check');
++  const exportStep = source.indexOf("export_provider_qualification.mjs", restore);
++  const record = source.indexOf('ship_phase_reuse.mjs" record', exportStep);
++  assert(restore >= 0 && restore < exportStep && exportStep < record);
++  assert.match(source, /SHIP_PHASE_REUSED engine:release/);
++  assert.match(source, /SHIP_PHASE_REUSED channel_sync/);
++  assert.match(source, /SHIP_PHASE_REUSED adopt/);
++  assert.match(source, /adopted\.tagName !== tag \|\| current !== hash/);
++  assert.match(release, /RELEASE_SUITE_REUSED.*source=preship/);
++});
++
++test("a failed preship pool exits before validation evidence is recorded", () => {
++  assert.match(preship, /\[ "\$rc" -eq 0 \] \|\| exit "\$rc"[\s\S]*VALIDATION_RECORDED preship/);
++  assert.match(source, /preship FAILED \(release not started\)/);
++});
+
+tokens used
+265,168
+**W550 is partially implemented in this worktree.** I applied the absent W547 patch, added reusable bootstrap and W287 snapshot receipts, indexed the canonical test cache once per verification pass, added `PRESHIP_REUSE_VERIFY`, and added reuse checks for release, sync, and adoption. No ship or commit was run.
+
+The copied-cache CPU profile measured **14.7s before and 6.4s after** on the current 487-test inventory with synthetic unchanged identities. With the older cache’s changed identities, it measured **88.5s and 43.9s**. The setup and caveats are in [profile metrics](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W550/.tmp/w550_profile_metrics.json>).
+
+| Check | Result |
+| --- | --- |
+| `node --check` (16 files), new phase tests, rule registry, architecture regressions | Pass |
+| W547 preflight reuse and storage preflight tests | Pass |
+| Canonical reuse, affected pool, preship pool, ship release, release comparison tests | Blocked by this sandbox: Node child processes return `EPERM` |
+| `bash -n` | Blocked by Git Bash `CreateFileMapping` error 5 |
+
+**Remaining W550 work:** misses are still collected before the fresh-test pool starts; streaming them into a running pool is not implemented. Full phase receipt coverage and integration validation are also outstanding. The new [ship_phase_reuse.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W550/build/tools/lib/ship_phase_reuse.mjs>) still needs gate registration, which is outside this order’s listed ownership.
+
+Based on the fixtures and ship 101 timing, my **unverified** projection is roughly **30–90 seconds** for an unchanged rerun and **8–12 minutes** for an engine-file change affecting tests of similar duration. Those are estimates, since this order prohibited a ship and the sandbox blocked the integration tests.
+[lane] route=codex-subscription model=gpt-6.1-sol tier=standard net=0 exit=0

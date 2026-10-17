@@ -1,0 +1,11 @@
+[ship 21:50:37] ship preflight
+ship preflight: READY (32453 channel JSON files checked)
+[ship 21:50:47] export W287 provider qualification snapshot
+[ship 21:50:59] preship check
+VALIDATION_RECORDED preship identity=a9fe0f4fdc80557cb54e5d9504266b02d22a6e1aedfd20fe5de91d6dd7931c6c
+[ship 22:10:05] preship completed
+[ship 22:10:12] probe: titanic-works-v1 claimed - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 22:10:13] engine:release at b885584
+HARDENING_SUMMARY mode=stress executions=50 reused=0 total=50 passed=50 failed=0 timedOut=0 skippedLive=0 totalSeconds=760.55
+[ship 22:13:50] release FAILED
+SHIP_EXIT=1
