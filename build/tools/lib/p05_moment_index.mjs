@@ -170,6 +170,9 @@ export function momentOffsetsForGraph({renderGraph,assetManifest,checks,allocati
     const asset=assets.get(node.assetId);if(!asset||!(["video","open-video"].includes(asset.assetKind||asset.kind)))continue;
     const base=(allocation?.beats||[]).find(row=>row.beatId===node.beatId&&row.candidateId===asset.candidateId&&row.wordStartMs===node.wordStartMs);
     const overlay=(overlays?.overlays||[]).find(row=>row.selectedCandidateId===asset.candidateId&&row.beatId===node.beatId&&row.wordStartMs===node.wordStartMs);
+    // F21 part B: a tracked overlay's keyframes are relative to the source moment its subject was grounded at (render t=0 = source
+    // timeOffsetSec), so it must play from exactly there.
+    if(overlay?.requiresTracking&&Number.isFinite(overlay.transformMapping?.timeOffsetSec)){const start=Math.round(overlay.transformMapping.timeOffsetSec*1000),span=node.wordEndMs-node.wordStartMs;out.set(node.nodeId,{sourceOffsetMs:start,sourceStartMs:start,sourceEndMs:start+span,score:null,source:"tracking-anchor"});continue;}
     const ids=base?.opportunityIds||[overlay?.opportunityId].filter(Boolean),duration=node.wordEndMs-node.wordStartMs;
     if(!Number.isFinite(duration)||duration<=0)continue;
     const rows=(checks||[]).filter(row=>row.candidateId===asset.candidateId&&ids.includes(row.requirementId)&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&row.checkedPair?.sourceContentSha256===asset.sourceHash&&row.momentIndex?.status==="INDEXED"&&Array.isArray(row.moments));

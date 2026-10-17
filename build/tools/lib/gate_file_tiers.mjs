@@ -829,6 +829,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w481_treatment_geometry.mjs",
   "build/tools/test_w497_p05_visual_judge.mjs",
   "build/tools/lib/p05_moment_index.mjs",
+  "build/tools/lib/p_subject_grounding.mjs",
+  "build/tools/test_p_subject_grounding.mjs",
   "build/tools/test_w510_p05_moment_index.mjs",
   // Test temp fixtures use symlink-safe cleanup and an exit hook to avoid OS-temp leaks.
   "build/tools/lib/test_temp.mjs",

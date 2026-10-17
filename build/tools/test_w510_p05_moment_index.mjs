@@ -185,6 +185,10 @@ test("offset resolver binds the best fitting moment, prefers distinct moments, a
   assert.equal(out.get("n3").sourceOffsetMs,30000,"a node longer than every window starts at the best moment that leaves enough source");
   const preset=new Map([["n1",{sourceOffsetMs:7000}]]);
   assert.equal(momentOffsetsForGraph({renderGraph:graph,assetManifest:{assets:[asset]},checks:[eligible(moments)],allocation,excerptWindows:preset}).get("n1").sourceOffsetMs,7000);
+  // F21 part B: a tracked overlay plays from the moment its subject was grounded (its keyframes are relative to it).
+  const trackedOverlay={selectedCandidateId:"archive-film",beatId:"b2",wordStartMs:10000,requiresTracking:true,transformMapping:{sourceToRender:{cropX:0,cropY:0,cropW:1,cropH:1},timeScale:1,timeOffsetSec:42.5}};
+  const tracked=momentOffsetsForGraph({renderGraph:graph,assetManifest:{assets:[asset]},checks:[eligible(moments)],allocation:{beats:allocation.beats.filter(row=>row.beatId!=="b2")},overlays:{overlays:[trackedOverlay]}}).get("n2");
+  assert.deepEqual([tracked.sourceOffsetMs,tracked.source],[42500,"tracking-anchor"]);
 });
 test("offset resolver ignores rejected, unindexed, stale-hash and too-late moments",()=>{
   const moments=[{startMs:85000,endMs:89000,score:90,caption:"near the end"}];

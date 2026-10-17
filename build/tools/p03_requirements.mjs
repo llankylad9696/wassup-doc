@@ -250,9 +250,10 @@ function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId, beat,
     // F21: P01 places never carry coordinates; P04 resolves each place's coordinates as the rule's required "coordinates" data kind
     // (Wikidata first) and an unresolved place fails there. Requiring them here made every place map rule dead.
     coordinates: placeCoordinates || placeRows.length > 0 && placeRows.every(row => text(row.label)),
-    // P01 has no image or tracking evidence. Stay false until a later provider stage
-    // supplies an actual trackable media candidate.
-    trackable: false,
+    // F21 part B: a named entity on the beat can be tracked; P06 decides per candidate (two-model subject grounding, IoU >= 0.5)
+    // and only grounded candidates become tracked options. The rule's untracked form (callout) keeps the requirement coverable.
+    // (Hard-coded false made the tracked-annotation rule dead: no later stage ever supplied the evidence.)
+    trackable: context.entities.length > 0,
     subject: context.entities.length + context.places.length + context.actions.length > 0,
     entity: context.entities.length > 0,
     era: context.eras.length > 0,

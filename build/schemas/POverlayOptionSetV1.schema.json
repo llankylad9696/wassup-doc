@@ -20,13 +20,19 @@
           "requirementId": {"type": "string", "minLength": 1},
           "candidateId": {"type": "string", "minLength": 1},
           "treatmentId": {"type": "string", "minLength": 1},
-          "kind": {"enum": ["data", "motion"]},
+          "kind": {"enum": ["data", "motion", "tracked"]},
           "sourceRef": {"type": "string", "minLength": 1},
           "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "pairViewSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "rightsRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "materializationRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-          "checkRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+          "checkRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "media": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}},
+          "transform": {"type": "object"},
+          "anchor": {"type": "object", "additionalProperties": false, "required": ["bbox", "startSec", "endSec", "fps"], "properties": {
+            "bbox": {"type": "object", "additionalProperties": false, "required": ["x", "y", "w", "h"], "properties": {"x": {"type": "number", "minimum": 0, "maximum": 1}, "y": {"type": "number", "minimum": 0, "maximum": 1}, "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}},
+            "startSec": {"type": "number", "minimum": 0}, "endSec": {"type": "number", "exclusiveMinimum": 0}, "fps": {"type": "number", "exclusiveMinimum": 0}}},
+          "groundingRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
         }
       }
     }

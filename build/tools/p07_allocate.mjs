@@ -135,7 +135,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const resolvePart=async(chapterId,options)=>{
       const inputs=projectOverlayInputs({baseAllocation:allocation,options,wordAlignment,pendingShots});
       const saved=await partCheckpoint("P07_OVERLAY_PART",chapterId,inputs,async inputHash=>producedAndReviewed({
-        produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:chapterId,...extra}),
+        produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:chapterId,capabilityFloors:visualMixTargets?.capabilityFloors||null,...extra}),
         previous:part=>({previousSelectedOptionIds:part.overlays.map(row=>row.optionId)}),
         review:async part=>{
         const partHash=renderGraphHash({input:inputHash,chapterId,overlays:part});
@@ -160,7 +160,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
-export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null,pendingShots=[]}={}){
+export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null,pendingShots=[],root=null}={}){
   const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
   const rows=[];
   for(const op of requirements){
@@ -180,7 +180,7 @@ export function buildOverlayOptions({options,requirements,allocation,alignment,i
       const tracked=row.kind==="tracked"||treatmentId==="tracked-annotation"||String(op.kind||"").includes("tracked");
       const option={optionId:row.optionId,requirementId:row.requirementId,sourceRef:row.sourceRef,sourceContentSha256:row.sourceContentSha256,pairViewSha256:row.pairViewSha256,rightsRef:row.rightsRef,materializationRef:row.materializationRef,checkRef:row.checkRef,beatId:op.beatId,selectedCandidateId:candidateId,treatmentId,kind:row.kind||op.kind||"overlay",requiresTracking:tracked,startWordId:interval[0].wordId,endWordId:interval.at(-1).wordId,cooldownGroup:op.cooldownGroup||op.ruleId||op.opportunityId,...(op.entityId?{entityId:op.entityId}:{})};
       if(tracked&&pendingShots.some(shot=>shot.beatId===op.beatId&&shot.wordStartMs<=interval[0].startMs&&interval.at(-1).endMs<=shot.wordEndMs))continue;
-      if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
+      if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=root&&row.media.path?{path:path.resolve(root,row.media.path)}:row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
       if(dedicated||op.kind==="overlay")rows.push(option);
       }
     }
@@ -200,7 +200,7 @@ export async function produceP07(context){
   const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
-  const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots});
+  const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots,root:context.root});
   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
     const beatIds=[...new Set((payload?.beats||payload?.overlays||[]).map(row=>row.beatId).filter(Boolean))].sort(),overlayOptionIds=(payload?.overlays||[]).map(row=>row.optionId).sort();
     const selectedLineage=scope==="P07_OVERLAY"?overlayOptions.filter(option=>overlayOptionIds.includes(option.optionId)):[];

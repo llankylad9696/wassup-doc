@@ -19,6 +19,7 @@
       "gemini-3.6-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-3.7-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-3.8-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-robotics-er-2-preview": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-embedding-2": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-3.5-transcribe": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true}
     },

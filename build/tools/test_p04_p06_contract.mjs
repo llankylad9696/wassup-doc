@@ -38,6 +38,17 @@ test("P06 overlay set includes checked data and motion source lineage",()=>{
   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{...dataSourceLedger,sources:[{...dataSourceLedger.sources[0],dataKinds:["other-kind"]}]},checks,materializations,requirements}),/complete current P04 data source/);
   const evidenceFed=buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{runId,sources:[]},checks,materializations,requirements:[requirements[0],{...requirements[1],dataRefs:[{kind:"numeric-series"}]}]});
   assert.equal(evidenceFed.items.find(row=>row.requirementId==="data-requirement").kind,"motion","retained evidence kinds require no routed P04 source");
+  // F21 part B: a tracking treatment is offered only where the subject was grounded; it then carries media, transform and anchor.
+  const trackedLedgers=[{...ledgers[0],options:[...ledgers[0].options,{...ledgers[0].options[0],optionId:"tracked-option",treatmentId:"tracked-annotation"}]},ledgers[1]];
+  const ungrounded=buildPOverlayOptionSet({motionOptionLedgers:trackedLedgers,dataSourceLedger,checks,materializations,requirements});
+  assert.ok(!ungrounded.items.some(row=>row.treatmentId==="tracked-annotation"),"no grounding, no tracked option");
+  const anchor={media:{path:"videos/fixture/clip.mp4"},transform:{sourceToRender:{cropX:0,cropY:0,cropW:1,cropH:1},timeScale:1,timeOffsetSec:2},anchor:{bbox:{x:0.1,y:0.1,w:0.2,h:0.2},startSec:2,endSec:5,fps:15},groundingRef:"7".repeat(64)};
+  const grounded=buildPOverlayOptionSet({motionOptionLedgers:trackedLedgers,dataSourceLedger,checks,materializations,requirements,trackedAnchors:new Map([[`motion-requirement\0${candidateIds[0]}`,anchor]])});
+  const tracked=grounded.items.find(row=>row.treatmentId==="tracked-annotation");
+  assert.deepEqual([tracked.kind,tracked.media,tracked.anchor,tracked.groundingRef],["tracked",anchor.media,anchor.anchor,anchor.groundingRef]);
+  assert.equal(validatePOverlayOptionSet(grounded).ok,true);
+  assert.equal(validatePOverlayOptionSet({...grounded,items:grounded.items.map(row=>row===tracked?{...row,anchor:undefined}:row).map(row=>JSON.parse(JSON.stringify(row)))}).ok,false,"a tracked option without its anchor is invalid");
+  assert.equal(validatePOverlayOptionSet({...grounded,items:grounded.items.map(row=>row.kind==="motion"?{...row,groundingRef:"7".repeat(64)}:row)}).ok,false,"only tracked options carry grounding");
   const unused={...ledgers[0].options[0],optionId:"unused-option",candidateId:"unused-candidate",status:"not-needed",reason:"requirement-met"};
   const withUnused=buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,unused]},ledgers[1]],dataSourceLedger,checks,materializations,requirements});
   assert.equal(withUnused.items.length,value.items.length,"P06 accepts and skips a declared not-needed P05 option");

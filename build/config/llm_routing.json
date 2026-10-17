@@ -243,6 +243,9 @@
       "rpm": 5,
       "tpm": 237500,
       "rpd": 19,
+      "maxOutputTokens": 65536,
+      "inputTokenLimit": 131072,
+      "capacitySource": "Google models API metadata (GET v1beta/models/gemini-robotics-er-2-preview) 2026-10-17",
       "limitsStatus": "configured-not-live-verified",
       "publishedSource": "user AI Studio dashboard 2026-10-02"
     }
@@ -257,6 +260,7 @@
     "gemini-omni-1.1-flash"
   ],
   "multimodalModels": [
+    "gemini-robotics-er-2-preview",
     "gemma-4-31b-it",
     "gemma-4-26b-a4b-it",
     "gemini-3.5-flash-lite",
@@ -641,6 +645,26 @@
       "allowModelFallback": false,
       "onUnavailable": "BLOCK",
       "rule": "One tie-break vote when the three gemini-3.5-flash-lite votes split: Claude Haiku 5.5 on the logged-in desktop account (bridge, W607), the same frames and checks. An independent model family breaks a Gemini split better than another Gemini, and gemini-3.8-flash has ~20 RPD per key (user 2026-10-17: \"On tie breaks you can also use haiku surely at low cost\"). If it agrees with the two-vote majority that verdict stands; otherwise UNSURE, not qualified, director adjudication. Every request stays under the 100k-token Haiku band."
+    },
+    "p06-subject-grounding": {
+      "provider": "gemini",
+      "model": "gemini-robotics-er-2-preview",
+      "fallbackModels": [],
+      "requiresVision": true,
+      "maxTokens": 2000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "rule": "F21 part B subject grounding (probe 2026-10-17, 12 real EP001 frames): gemini-robotics-er-2-preview placed all 9 present subjects and reported all 3 absent ones; gemini-3.8-flash agreed; gemini-3.5-flash-lite hallucinated a bicycle and a helicopter, so it is never a grounding route. The locator box is accepted only when the independent check model's box agrees (IoU >= 0.5); otherwise the subject is not trackable. Both run on the per-key free pools (19 RPD per key each)."
+    },
+    "p06-subject-grounding-check": {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "fallbackModels": [],
+      "requiresVision": true,
+      "maxTokens": 2000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "rule": "Independent check box for p06-subject-grounding (different model, same frame and subject); see that route's rule."
     },
     "snapshot-smoke-review": {
       "provider": "gemini",

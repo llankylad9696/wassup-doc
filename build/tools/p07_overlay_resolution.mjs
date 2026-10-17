@@ -260,7 +260,7 @@ function buildOverlay(option, trackingResult, selectedRows) {
 }
 
 /** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
-export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], capabilityFloors = null, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
   const context = prepareOptionContext({baseAllocation, options, wordAlignment, pendingShots});
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
@@ -273,8 +273,9 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
     ...(pendingShots.length ? ["pendingShots are shots whose base footage is still being found and will fill the same word span; judge their overlays on the narration and the overlay's own content."] : []),
+    ...(capabilityFloors ? ["capabilityFloors are the channel's locked minimum shares of shots per capability across the episode (e.g. annotation over real media); where an option of an under-served capability fits the narration, select it - a tracked annotation option was grounded on its subject by two independent models."] : []),
   ].join("\n");
-  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,...(pendingShots.length?{pendingShots}:{})};
+  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,...(pendingShots.length?{pendingShots}:{}),...(capabilityFloors?{capabilityFloors}:{})};
   const decide=async({attempt=0,repair:repairPayload=null}={})=>{
   const userText=JSON.stringify(repairPayload?{...payload,repair:repairPayload}:payload);
   let response;

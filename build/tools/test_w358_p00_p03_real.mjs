@@ -211,14 +211,12 @@ try {
   const p02 = await produceP02(context);
   const p02Rows = await persist("P02",p02.outputs);
   assert.equal((await validatePxx.P02({context,outputs:p02Rows,phase:"post"})).ok,true);
-  // F21: the locked Titanic Works floors are projected at P03. Maps, 3D and data are reachable on real EP001; annotation over real
-  // media is not until tracked annotation is wired end to end (completion plan row 13, part B). Assert exactly that open gap, then
-  // check the rest of P03 on the same real data without the floor gate. When part B lands this first assertion must flip to COMPLETE.
-  await assert.rejects(()=>produceP03(context),error=>error.code==="CAPABILITY_BLOCK"&&/annotationOverRealMedia at most 0 of \d+ shots/.test(error.message)&&!/\b(?:maps|threeDimensional|data) at most/.test(error.message),"real EP001 P03: only the annotation floor is unreachable (F21 part B)");
-  const withoutFloorGate={...context,runConfig:{...context.runConfig,inputHashes:Object.fromEntries(Object.entries(context.runConfig?.inputHashes||{}).filter(([key])=>key!=="build/config/channel_target_locks.json"))}};
-  const p03 = await produceP03(withoutFloorGate);
+  // F21: the locked Titanic Works floors (maps, 3D, data, annotation over real media) are reachable on real EP001 at P03: the
+  // projection passes with the floor gate on, and tracked-annotation rows exist (P06 grounds each candidate before it is tracked).
+  const p03 = await produceP03(context);
+  assert(p03.outputs.find(row=>row.role==="opportunities").payload.items.some(row=>(row.candidateTreatmentIds||[]).includes("tracked-annotation")),"real EP001 has tracked-annotation opportunities");
   const p03Rows = await persist("P03",p03.outputs);
-  { const gate=await validatePxx.P03({context:withoutFloorGate,outputs:p03Rows,phase:"post"}); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate).slice(0,1500)); }
+  { const gate=await validatePxx.P03({context,outputs:p03Rows,phase:"post"}); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate).slice(0,1500)); }
 
   const scriptPackage=JSON.parse(fs.readFileSync(path.join(temp,`scripts/${episode}/script_package.v2.json`),"utf8"));
   const alignment=JSON.parse(fs.readFileSync(path.join(temp,`videos/${episode}/build/transcript/narration_alignment.v1.json`),"utf8"));
