@@ -378,7 +378,12 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const resolvedCandidates = list.length ? list : projectId ? [{projectId, keyFingerprint: `scope:${String(projectId).slice(0, 16)}`, keyLabel: "configured-scope"}] : [];
       if (!resolvedCandidates.length) throw new QuotaUnknownError("Gemini request has no eligible key/project candidates", {requestId: idempotencyId, model});
       let firstBlocked = null;
-      const tokenReservation = actualInput + media + output;
+      // Gemini's free-tier TPM limit counts INPUT tokens. Reserving the requested maximum output (48k on most routes, 64.8k after
+      // headroom) against it let only ~3 in-flight calls per key and turned a 19-key pool into a trickle of local "TPM exhausted"
+      // refusals while Google accepted every call (2026-10-17 measurement). geminiAdmission.reserveOutputTokens=false counts input +
+      // media only, at reservation and at reconciliation.
+      const countsOutput = resolvedConfig.geminiAdmission?.reserveOutputTokens !== false;
+      const tokenReservation = actualInput + media + (countsOutput ? output : 0);
       for (const candidate of resolvedCandidates) {
         const scope = ensureScope(state, candidate, model, requestedScope, resolvedConfig);
         const until = Number(scope.cooldownUntil || 0);
@@ -421,7 +426,7 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const reservation = {
         reservationId, requestId: idempotencyId, paramsHash: inputHash, params,
         scopeId: scope.id, projectId: scope.projectId, model, task: String(task), quotaScope: requestedScope,
-        keyFingerprint, keyLabel, reservedInputTokens: actualInput, reservedOutputTokens: output,
+        keyFingerprint, keyLabel, reservedInputTokens: actualInput, reservedOutputTokens: countsOutput ? output : 0, countsOutput,
         reservedMediaTokens: media, reservedSessionTokens: session, reservedRpd: 1,
         createdAt: timestamp, expiresAt, dispatchAt: null, state: "RESERVED", latencyMs: null,
         actualTokens: null, actualInputTokens: null, actualOutputTokens: null, actualMediaTokens: null,
@@ -485,7 +490,7 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const scope = state.scopes[row.scopeId];
       let releasedBeforeDispatch = false;
       if (success && dispatched && used) {
-        const actual = Number(actualInputTokens) + Number(actualOutputTokens) + Number(actualMediaTokens);
+        const actual = Number(actualInputTokens) + (row.countsOutput === false ? 0 : Number(actualOutputTokens)) + Number(actualMediaTokens);
         const reserved = row.reservedInputTokens + row.reservedOutputTokens + row.reservedMediaTokens;
         const delta = actual - reserved;
         const tokenEntry = scope.rollingTokens.find(item => item.reservationId === row.reservationId);

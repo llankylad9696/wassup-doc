@@ -832,7 +832,7 @@
     "retryBaseMs": 1000,
     "retryJitterMs": 500,
     "finalFlashRpdPerKey": 1,
-    "reserveOutputTokens": true,
+    "reserveOutputTokens": false,
     "requireKnownQuotaScope": true
   },
   "toolQuotas": {

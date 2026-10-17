@@ -1259,7 +1259,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // hundreds of calls; walking four keys for every model on each 429 multiplies a temporary window
   // into a 19-request storm. The shared ledger rotates idle keys on later calls, while other task
   // classes retain the broader resilience cap.
-  const attemptOrder = capGeminiAttemptOrder(predictedAvailable, attemptCap || GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP);
+  // The cap bounds NETWORK attempts per model, not keys considered (2026-10-17): concurrent calls rank keys identically, so with
+  // the order cut to the first 2-4 keys a key a sibling had just claimed used up a slot and the call failed locally ("aggregate
+  // reservations were claimed") while most of the 19 keys sat idle. A locally refused key now costs nothing; the call moves on.
+  const keyAttemptCap = Math.max(1, Number(attemptCap) || GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP);
+  const attemptOrder = capGeminiAttemptOrder(predictedAvailable, Number.MAX_SAFE_INTEGER);
+  const networkAttemptsByModel = new Map();
   const physicalAttemptLimit = Number(maxPhysicalAttempts) > 0 ? Math.max(1, Math.floor(Number(maxPhysicalAttempts))) : Infinity;
 
   // attempts counts combos actually TRIED, not combos considered -- a combo skipped because another
@@ -1273,6 +1278,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     trace("countTokens");
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
+    if ((networkAttemptsByModel.get(model) || 0) >= keyAttemptCap) continue;
     if (modelCooldownActive(model, buckets[keyIndex])) continue;
     // Concurrent callers may have built their attempt order before a sibling observed a
     // provider-wide outage. Re-check the persisted unscoped model cooldown before every network
@@ -1329,6 +1335,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       continue;
     }
     attempts += 1;
+    networkAttemptsByModel.set(model, (networkAttemptsByModel.get(model) || 0) + 1);
     trace("dispatch-wait");
     try { await waitForDispatchSlot(reserved, actualMediaDeadlineAt); assertWallTime(); }
     catch(error){releaseReservation(reserved);sharedAdmission.reconcile({reservationId:admissionReservation.reservationId,outcome:"not-dispatched"});throw error;}

@@ -110,4 +110,25 @@ try {
 } finally {
   removeTempDirSafe(concurrentRoot);
 }
+// 2026-10-17: Gemini's TPM limit counts input tokens. With reserveOutputTokens=false the requested maximum output does not consume
+// TPM (a 48k output budget let only ~3 in-flight calls per key), at reservation and at reconciliation; the repo config sets it.
+{
+  const inputRoot = makeTestTempDir("gemini-admission-input-tpm");
+  try {
+    let now = Date.parse("2026-11-03T08:30:00Z");
+    const inputOnly = createGeminiAdmission({root: inputRoot, stateDir: path.join(inputRoot, "state"), clock: {now: () => now},
+      config: {publishedLimits: {"gemma-test": {rpm: 100, tpm: 1000, rpd: 100}}, geminiAdmission: {tpmFactor: 1, rpdFactor: 1, finalReviewReservation: false, leaseTtlMs: 1000, reserveOutputTokens: false}}});
+    const key = [{projectId: "input-project", keyFingerprint: "inputfingerprint01", keyLabel: "GEMINI_API_KEY_1"}];
+    const held = [0, 1, 2, 3].map(n => inputOnly.reserve({requestId: `in-${n}`, task: "review", model: "gemma-test", candidates: key, inputTokens: 200, maxOutputTokens: 48000}));
+    assert.equal(held.length, 4, "four 200-token calls with 48k output budgets fit a 1000 TPM key");
+    assert.throws(() => inputOnly.reserve({requestId: "in-over", task: "review", model: "gemma-test", candidates: key, inputTokens: 300, maxOutputTokens: 1}), TpmExceededError, "input tokens still bound TPM");
+    inputOnly.markDispatched({reservationId: held[0].reservationId});
+    inputOnly.reconcile({reservationId: held[0].reservationId, outcome: "success", actualInputTokens: 100, actualOutputTokens: 5000, actualMediaTokens: 0, providerRequestId: "p"});
+    inputOnly.reserve({requestId: "in-after", task: "review", model: "gemma-test", candidates: key, inputTokens: 300, maxOutputTokens: 48000});
+    const repoConfig = JSON.parse(fs.readFileSync(path.join(path.dirname(scriptPath), "../config/provider_rate_limits.json"), "utf8"));
+    assert.equal(repoConfig.geminiAdmission.reserveOutputTokens, false, "the repo admission counts input tokens only against TPM");
+  } finally {
+    removeTempDirSafe(inputRoot);
+  }
+}
 console.log("test_gemini_admission: PASS");
