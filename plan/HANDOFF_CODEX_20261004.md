@@ -5148,3 +5148,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   3. P06: buildPOverlayOptionSet emits tracked options with media (materialized path), transform (source->render mapping at the
      moment offset P10 will use) and anchor {bbox, startSec, endSec}; P07 prepareTracking/trackOverlay (OpenCV) already exists.
   4. Rehearsal + qualification evidence; then rerun EP001 P03 -> P13 rehearsal.
+
+## UPDATE 404 (2026-10-17 ~17:20 SAST) - part B blocked on a user decision: subject-grounding technology
+- Part B needs a subject box (where the named entity is in the chosen frame) for tracked annotation; neither the old S-era engine
+  (grounding was only passed through manifests) nor the P-engine has a producer. Tracking itself exists (tracking_worker /
+  subject_tracking OpenCV), and render graph + P10 moment offsets accept tracked overlays.
+- Live probe (2 real EP001 source frames, standing media-review authority, transmissionPurpose "editorial-check"):
+  gemini-3.5-flash-lite via the semantic-frame-review route: spillway -> whole frame, pen -> a wrong thin strip, a clearly visible
+  white building -> "not visible"; with Google's detection prompt the route returned empty text (that route post-processes for
+  verdict JSON). gemma-4-26b (media-triage-visual) returned nothing. Conclusion: no current route grounds reliably.
+- ASKED THE USER which grounding approach to integrate (options + recommendation in the turn's message). Until answered:
+  EP001 P03 stays blocked only on annotationOverRealMedia (0/279 vs 28); everything else in F21 is committed (5ae07fe).
+- Probe script + frames: scratchpad only (nothing committed).
