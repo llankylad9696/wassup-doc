@@ -307,7 +307,8 @@ export function buildP08Closure({context,allocation,overlays,review,manifest,cen
 /** W515: the current gap row for one P03 requirement (completed query variants come from the P04 query ledger). */
 export function buildP08Gap({opportunity,reason,code="P07_OPTIONAL_OMISSION",queryLedger,frontier}={}){
   const completedIds=new Set((queryLedger||[]).filter(row=>row.requirementId===opportunity.opportunityId&&["completed","complete"].includes(String(row.status||"").toLowerCase())).map(row=>row.queryVariantId));
-  const completedVariants=frontier.queries.filter(row=>row.requirementId===opportunity.opportunityId&&completedIds.has(row.variantId));
+  // Frontier rows carry their resolved wire request; the gap records the QueryVariantV1 itself.
+  const completedVariants=frontier.queries.filter(row=>row.requirementId===opportunity.opportunityId&&completedIds.has(row.variantId)).map(({resolvedRequest,...variant})=>variant);
   return {gapId:`gap-${opportunity.opportunityId}`,originalRequirement:opportunity,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code,reason}],protectedContext:opportunity.inventoryQuery?.protectedContext,allowableWidening:opportunity.allowableWidening||[]};
 }
 
