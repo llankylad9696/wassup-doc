@@ -137,6 +137,11 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
   (Gemini 2/138), ~36 s per vote, $0.06 for 138 votes (~$0.0004/vote). Accepts images (`deepseek-flash`); V4-Pro is text-only.
 - Subject grounding, 13 hand-labelled cases: DeepSeek 9/13 and unstable between runs (same box IoU 0.8 -> 0.0), hallucinated
   an absent bicycle; Robotics-ER (production locator) 13/13, 3.8-flash (check) 12/13. Never a grounding route.
+- Effort (user asked 2026-10-17 whether low effort explained the misses): the runs above sent no effort parameter, so the API
+  default applied = thinking ON, effort HIGH (api-docs.deepseek.com/guides/thinking_mode). Re-run at reasoning_effort max, same set:
+  calibration 0 false accepts but false-reject rate 18.9% (high: 8.1%; gate <= 10%) -> FAILS the gate; self-agreement 0.87, 21 unsure
+  runs; it over-reads framing margins (rejects good push-in/parallax shots for hair touching the top edge); 2002 s wall (4x), 2.3x
+  tokens. Grounding 10/13 (high 9/13), still hallucinated the absent bicycle. High is DeepSeek's best setting; max is worse.
 - Decision: not in production for EP001 (Gemini reviewer is better, free, already calibrated). After EP001, candidate PAID
   FALLBACK reviewer for when the free Gemini pools are exhausted: full K=3 calibration receipt (~$0.20), route + fingerprint,
   rule row; provider is currently `provider-deprecated` in provider_registry.json, so re-enabling is a registry change.
