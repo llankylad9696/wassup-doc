@@ -4924,3 +4924,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: qualification #7 (.tmp/qualify7_20261017.log, task bmjs3iqar): seeds treatment evidence; catalog reuses reviews/gate.
 - Next: read WALLCLOCK; GATE PASS -> commit receipts/registry; run #8 with no changes should take a few minutes (proof of reuse);
   then rehearsal -> one ship -> EP001 P04-P13.
+
+## UPDATE 396 (2026-10-17 ~11:40 SAST) - Gemini client throughput root-caused + fixed (eaa0e21); run #8 + downstream rehearsal running; TODAY PLAN
+- Run #7 stopped: 0 successful reviews. Root cause was OUR client, not Google or bandwidth (18 parallel 1.35 MB raw requests: all
+  200 in 7.8 s): (1) gemini_admission reserved the 48k/64.8k output budget against the INPUT TPM limit (~3 in-flight per key);
+  (2) llm_client considered only the first 2 keys per semantic-review call, so concurrent calls collided. Fixed eaa0e21
+  (reserveOutputTokens=false honoured; network attempts capped instead of keys considered). 18 concurrent votes: 6/18 -> 18/18.
+  This also throttled every production Gemini stage (P05/P06/P10-P12). Earlier "bandwidth-bound" note in UPDATE 395 was wrong.
+- RUNNING: qualification #8 (task bkjs29sdr, .tmp/qualify8_20261017.log, seeds treatment evidence); contained downstream rehearsal
+  (task bi7u1tasa, .tmp/rehearsal_downstream_20261017.log). Bridge watcher bglb8btgz.
+- TODAY PLAN: (1) #8 GATE PASS -> commit receipts/registry; (2) rehearsal P06->P13 PASS or batch-fix; (3) warm preship -> ONE ship
+  (no stress paths changed since 27602c0 -> no 5-round stress) -> channel sync + adopt; (4) clear pause 326f557a (UPDATE 361
+  procedure) -> EP001 P04->P13 live, director checks every stage's wall clock and output, answers bridge requests; (5) deliver.
