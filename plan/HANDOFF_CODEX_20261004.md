@@ -5333,3 +5333,31 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   stage wall-clock review) - sequential per-query yt-dlp is a likely speed-up target (parallel queries / per-stage budget).
 - NEXT unchanged from UPDATE 410: P08-P13 rehearsal fixes, W630 (3D discovery) dispatch, sync 3D config into the copy.
 - Usage 21:05: 5h 48%, weekly 92%.
+
+## UPDATE 412 (2026-10-17 ~22:00 SAST) - QUOTA STOP (weekly 95%). Rehearsal P07 + P08 COMPLETE; Luna-only lanes; 4 Luna lanes RUNNING
+- User 2026-10-17 (three DECISIONS rows, verbatim there): (a) every stage efficient/cached/checkpointed/resumable, TV-first channels;
+  (b) gold-standard audit of the whole agent, current limits/targets are the user's baseline (propose changes, never silent);
+  (c) lanes are strictly instructed Luna on the Codex accounts (Sol too quota-hungry). lane.sh now accepts director `Design:
+  <spec>.opus.md` for Luna implementation orders (9305e99). Luna = facts or frozen-design implementation only.
+- Engine fixes since UPDATE 411 (all committed, focused tests pass): bf2288d P08 opens the checkpointed frontier for its gap
+  requirements only (was re-running P04 discovery for all 389 requirements: 30 min then crash) -> P08 9.7 s; 2343601 gap rows
+  QueryVariantV1 without resolvedRequest; 2093712 declared reopen cause director-reopen + reopenPStages validates at write time;
+  292dff9 materialized file extension from URL path only (a ?utm_campaign query had produced ".orgutmcampa"); fb49920 Luna fixture
+  logicalUnitId sha256. Rehearsal tool: synthetic P08 pair check rebuilds picks; seed hard-links every eligible checked asset.
+- Rehearsal (.tmp/t3d/rehearsal20.out): P03 OK, P06 OK, P07 COMPLETE, P08 COMPLETE, designed chain COMPLETE. The copy's director hold
+  file was moved aside (copy only; live hold intact in ../channels/titanic-works/build/runtime/autopilot_pause_request.json).
+  NEXT for rehearsal: extend plan/tools/rehearse_ep001_downstream.mjs stage loop to P09-P13; then sync the 3D config set into the copy.
+- Luna audits collected (bcee736): plan/orders/W632/report.md (media mix + generality) and W633/report.md (transitions, sound, TV,
+  broadcast QC). Director review: W633 "true peak mislabelled" is NOT a bug (ebur128 peak=true prints the Peak line under "True
+  peak"). Real gaps -> frozen Luna orders, RUNNING since ~21:55 (worktrees .worktrees/W634..W637; logs plan/orders/<ID>/lane.log):
+    W634 P12 photosensitive flash detection (acct A)   W635 title-safe 10% single constant + containment check (acct C)
+    W636 domain literals -> domain_strategies runtimeVocabulary; novelty snapshot channel filter (acct A)
+    W637 3D step 1: apply W630 partial.diff + P04 model3d relevance + routing test (acct C)
+  Collect each: read report + `git -C .worktrees/<ID> diff`, run its acceptance tests in main, commit, COLLECTED, retire worktree.
+  W630 was Luna-incomplete (did only the query view) -> split: W637 now; P05 turntable review (W630 design step 4) and P06/P07 e2e
+  (steps 5-6) still need orders.
+- Still to plan from the audits: W632 gaps (P07 per-shot evidence not persisted for audit; second-channel P00 SCHEMA_MISMATCH on a
+  fixture; only one approved profile), W633 gaps (no measured seam continuity, short audio dropouts < 2.5 s not a defect class,
+  no lip-sync offset check). W631 (stage efficiency census) still undispatched - run it on Luna as Kind facts after the rehearsal
+  reaches P13 (it uses the same rehearsal copy).
+- Usage 22:00: 5h ~75%, weekly 95%. Safe to switch accounts. Nothing uncommitted except lane-owned plan/orders/*/dispatch.out.
