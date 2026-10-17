@@ -5241,3 +5241,32 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - HARDCODED edited this session (repin at batched release adoption): treatment_fit_policy.json, TreatmentRankingV1 schema,
   treatment_ranking.mjs, p07_allocate.mjs, p07_base_allocation.mjs, rule_registry.json, media_role_policy.mjs (+ earlier list).
 - Nothing running. Usage ~20:50: 5h ~25%, weekly ~93%.
+
+## UPDATE 408 (2026-10-17 ~21:30 SAST) - P07 mix repair planner landed (0b305bf); exact plan to clear P07; weekly 94%
+- Measured first (scratchpad p07_feas/p07_caps/mix_repair_probe.mjs over the rehearsal's real P07 requests/decisions):
+  forced designed minimum ~0.30 (60 overlay-designed shots + 7 designed-only + 11 for the 3D floor of 259) -> the 0.40 ceiling
+  is reachable; but P07 relies on the editor (Opus live) to hit 7 numeric episode targets in one per-chapter pass with no
+  repair -> a live miss BLOCKS the run after the Opus spend.
+- 0b305bf lib/p07_mix_repair.mjs planVisualMixRepair (pure; test_p07_mix_repair): fewest single-shot swaps among options P07
+  offered for that shot that lower the gate's own assessAllocationVisualMix score without raising storyboard variety violations
+  (still-motion tried with each camera move; variety checked for the 60 best). On the rehearsal allocation: 7 swaps, 3D floor
+  met, designed 0.483 -> 0.463, then stuck.
+- WHY STUCK (structural, P03): the 27 essential data rule rows (essential-d2df63a884f0 15, essential-c2cbffd534fc 12) share
+  their unit with the base row, so the unit's common options are only comparison / comparison-split / before-after-wipe
+  (category data/other; caps: maximumSingleTreatmentShare 8% = 20, maxPerEpisode 6, 6) -> comparison 28 (10.8%) + adjacent
+  repeats are forced and the designed ceiling cannot drop. Maps: 38 essential overlays vs floor 16 (fine for the ceiling).
+- NEXT (in order):
+  1. P03 menu-capacity cap (p03_requirements.mjs after scheduleRuleRequirements): for each rule, capacity = sum over its
+     candidateTreatmentIds of min(variationCaps.maxPerEpisode, floor(maximumSingleTreatmentShare x baseShots)) (caps from the
+     same variety profile P07 uses: buildVarietyProfile; targets from loadChannelTargetLock); keep at most capacity rows,
+     evenly spaced by startMs (deterministic), drop the rest; never below the floor's required count (if capacity < required
+     it is already a CAPABILITY_BLOCK). Rule row + test; update test_w358_p00_p03_real counts.
+  2. Wire planVisualMixRepair into p07_allocate as ONE declared episode-level repair round: on VISUAL_MIX_TARGET_MISSED, plan
+     swaps; group by base part; re-produce those parts via allocateBaseAndSignature initialRepair {instruction: mix repair text,
+     violations, proposedSwaps} (editor may accept/alter; receipts + independent review as normal); rebind overlays to the new
+     base (rebindOverlayResolution) and re-gate; record the round in the P07 receipt. Rule row "p07-mix-repair-round".
+     Synthetic editor: apply proposedSwaps when present.
+  3. Rehearsal: W624_RESEED=1 W624_COPY_ROOT=.tmp/w624-rehearsal/20261017T102642Z-02588b60/root node
+     plan/tools/rehearse_ep001_downstream.mjs -> P07 -> P08 -> extend chain to P09-P13.
+- Optional taste item (user to decide): 38 map overlays in one episode (15% of shots) vs floor 6%.
+- Nothing running; all work committed. Usage 21:25: 5h 31%, weekly 94%.
