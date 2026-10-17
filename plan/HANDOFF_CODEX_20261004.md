@@ -5081,3 +5081,47 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Then rerun P07 -> continue P08..P13 in the rehearsal (main() currently runs P06,P07 then the designed chain; extend it to P08-P13).
 - DONE 14:05: the 55 re-derived visual plans are installed in the channel cache (117 -> 172 files). Still to do: completion plan
   rows 3-12, warm preship -> ONE ship -> channel sync/adopt -> EP001 live.
+
+## UPDATE 402 (2026-10-17 ~15:40 SAST) - new account (5h ~30%, weekly ~75%); overlay-on-pending-shot + 4 latent engine bugs fixed; rehearsal at P07 mix; F21 capability floors found
+- Commit 338f86d (engine + rehearsal, affected suite green):
+  - p07-overlay-on-pending-shot (rule row): P07 decides an overlay whose shot is ladder-pending on the pending shot's span
+    (pendingShotRows; own checked source, never base tracking); P08 rebinds overlays to the filled allocation
+    (rebindOverlayResolution; an overlay left without a base row = COVERAGE_BLOCK).
+  - LATENT (would have blocked EP001 at P10): overlays.baseAllocationHash was never moved when P08 filled gaps, P10 bound data values /
+    treatment fallbacks, or P12 repair re-committed the allocation -> compileRenderGraph "overlay baseAllocationHash is stale".
+    P08, P10 and P12 (commitGeneration now also writes overlays) rebind.
+  - LATENT: merged multi-chapter overlay resolution compared chapter 1's decision hash with ALL overlays -> every episode with overlays
+    in 2+ chapters failed validation. partResolutions[].selectedOptionIds + per-part hash + partition check (schema updated).
+  - LATENT: classifyPFailure allowed VISUAL_MIX_TARGET_MISSED / CHANNEL_TARGETS_LOCK_MISMATCH but PipelineStageResultV1 did not ->
+    stage-result write crashed. Classifier now reads CommonErrorV1's enum (single source); guard test keeps the schemas equal.
+  - LATENT: assessAllocationVisualMix attached an overlay to EVERY shot of its beat (F20b multi-shot beats) -> 101 false
+    noConsecutiveSameTreatment violations and a 43% chart share. Now the shot containing the overlay span only.
+  - Six affected-suite failures that predated this session fixed: semantic-frame-review-tiebreak (W629 Haiku route) had no stage owner
+    in p_route_identity (HARDCODED) and was outside the approved-route test (now approved only as the non-accepting tie-break);
+    test_treatment_fixture_qa read plan/tools outside runEngineOnly; test_w358 pinned the provider census at 24 (web-discovery made 25;
+    now derived from the registry); test_p_codex_admission_services used the wall clock against the weekly-expiring Codex catalogue
+    (expired 2026-10-17 02:00 UTC). The catalogue only feeds the always-unqualified native-reservation path; production Luna uses the
+    bounded-response path, so no live impact (docs re-verified today: 1,050,000 context / 128,000 output for luna/astra/sol).
+  - HARDCODED gate files edited (repin at the batched release adoption): build/tools/lib/p_stage_runtime.mjs,
+    build/tools/lib/p_route_identity.mjs, build/config/rule_registry.json.
+  - Rehearsal: synthetic seed keeps the real media mix (synthetic 30 s clip where the requirement's real candidates include video);
+    reseed reopens P06+ via production reopenPStages; synthetic overlay editor picks essential overlays; P08 synthetic services
+    (ladder picks checked by the engine's P05 pair checks, real ladderPickEvidence / review / rebind) and W624_START_STAGE resume chain
+    P06,P07,P08.
+- Rehearsal now: P06 COMPLETE (44 s), P07 BLOCKED VISUAL_MIX_TARGET_MISSED (clean block). Remaining misses are base mix:
+  minimumMovingFootageShare 0.266 (seed: only 70/263 shots have real video candidates -> seed artifact; real P04/P05 demand drives
+  footage), maximumDesignedShare 0.90 (synthetic editor ignores targets), capabilityFloors maps 0 / annotationOverRealMedia 0 /
+  threeDimensional 0.019.
+- ENGINE FINDING F21 (blocks EP001 at P07 whatever the editor does): the locked Titanic Works floors (maps 6%, 3D 4%, data 5%,
+  annotation-over-real-media 10%) are only CHECKED at P07; nothing plans for them. Re-derived EP001 P03: 0 map and 0 annotation
+  opportunities (old P03: 5 route maps). Root causes in p03_requirements.mjs ruleFieldsPresent:
+  1. `coordinates` needs coordinates on P01 places at P03 time, but P01 never has coordinates (P04 resolves them as the rule's
+     required data kind) -> place_change map rule is dead.
+  2. `trackable: false` hard-coded ("until a later stage supplies a trackable candidate") and no later stage does -> the essential
+     tracked-annotation/callout rule is dead. Also P06 overlay options never carry media/transform/anchor, so P07 drops every tracked
+     option: tracking is not wired end-to-end in the P-engine.
+  3. F20 per-shot scheduling lets charts win the single slot over route maps on the same numeric claim (old 5 route maps gone).
+  Design (next): P03 floor-aware planning - coordinates satisfied by a resolvable place (P04 coordinates data kind, fails closed there),
+  trackability decided by P05 visual evidence (subject bbox -> anchor) with callout as the untracked form, floor-aware rule priority
+  in F20 scheduling, and a P03 feasibility projection that fails early with exact numbers instead of at P07.
+- NEXT: F21 design + implementation (completion plan row 13), then rehearsal P07 -> P08 -> P09..P13 synthetic services.
