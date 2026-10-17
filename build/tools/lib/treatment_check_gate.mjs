@@ -499,9 +499,13 @@ const selectorNames = (selector, treatment, ownSelectors) => {
 };
 // Inside its own window (edges included: the check also samples tween boundaries) a seam necessarily covers or superimposes its two subjects (a wipe hides the outgoing subject under the incoming
 // one; a dissolve overlaps them), so those two layout codes are expected there. Everywhere else they still fail.
+// HyperFrames names a finding from its nearest id, so a subject inside the seam's own markup (e.g. #catalog-<id> inside the clip
+// #fixture-<id>) is reported under that inner id: the seam's subtree is its root plus the id roots of its declared outgoing/incoming selectors.
 const SEAM_EXPECTED_CODES = new Set(["text_occluded", "content_overlap"]);
-const seamOverlap = (finding, t) => t.motionKind === "transition" && SEAM_EXPECTED_CODES.has(finding.code) && finding.timeSec !== null
-  && finding.timeSec >= t.startSec - 1e-6 && finding.timeSec <= t.startSec + t.durationSec + 1e-6 && String(finding.selector || "").includes(t.rootSelector);
+const seamRoots = t => [t.rootSelector, ...[t.transition?.outgoing, t.transition?.incoming].map(selector => String(selector || "").trim().split(/[\s>]+/)[0])].filter(root => /^#[\w-]+$/.test(root || ""));
+export const isExpectedSeamOverlap = (finding, t) => t.motionKind === "transition" && SEAM_EXPECTED_CODES.has(finding.code) && finding.timeSec !== null
+  && finding.timeSec >= t.startSec - 1e-6 && finding.timeSec <= t.startSec + t.durationSec + 1e-6 && seamRoots(t).some(root => new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(String(finding.selector || "")));
+const seamOverlap = isExpectedSeamOverlap;
 function belongsTo(finding, treatment, ownSelectors, shared, everyone = []) {
   if (!shared) return true;
   const selector = String(finding.selector || "");

@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {
   CHECK_SAMPLES, HOUSE_MIN_TEXT_PX, MARKER_MIN_OVERLAP, buildMotionSidecar, evaluateTreatmentProbes, normalizeTreatmentDescriptor, parseCheckEnvelope,
-  runTreatmentQaGate, sampleTimesFor,
+  isExpectedSeamOverlap, runTreatmentQaGate, sampleTimesFor,
 } from "./lib/treatment_check_gate.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +46,17 @@ assert.deepEqual(overlay.assertions.map(a => a.kind), ["appearsBy", "staysInFram
 assert.equal(overlay.assertions[0].selector, "#fixture-t1 .label");
 assert.equal(overlay.assertions[0].bySec, 3);
 const transition = buildMotionSidecar([treatmentOf({family: "seam-transition", transition: {outgoing: "#out", incoming: "#in"}})]);
+{
+  // 2026-10-17 qualification #9: light-sweep-pass text_occluded inside its window was reported under the inner #catalog-<id>, not the clip root.
+  const seam = {motionKind: "transition", rootSelector: "#fixture-light-sweep-pass", startSec: 270, durationSec: 6, transition: {outgoing: "#catalog-light-sweep-pass .catalog-seam-outgoing", incoming: "#catalog-light-sweep-pass .catalog-seam-incoming"}};
+  const finding = (selector, timeSec = 273.06, code = "text_occluded") => ({code, selector, timeSec});
+  assert.equal(isExpectedSeamOverlap(finding("#catalog-light-sweep-pass > div:nth-of-type(1) > small"), seam), true, "overlap under the declared seam subject root inside the window is expected");
+  assert.equal(isExpectedSeamOverlap(finding("#fixture-light-sweep-pass > div"), seam), true, "overlap under the clip root is expected");
+  assert.equal(isExpectedSeamOverlap(finding("#catalog-light-sweep-pass > small", 276.5), seam), false, "outside the window it still fails");
+  assert.equal(isExpectedSeamOverlap(finding("#catalog-light-sweep-pass-extra > small"), seam), false, "a different id sharing the prefix is not the seam");
+  assert.equal(isExpectedSeamOverlap(finding("#catalog-directional-wipe > small"), seam), false, "another treatment's subtree is not the seam");
+  assert.equal(isExpectedSeamOverlap(finding("#catalog-light-sweep-pass > small", 273.06, "text_too_small"), seam), false, "other codes still fail");
+}
 assert.deepEqual(transition.assertions.map(row => row.kind), ["appearsBy"], "a seam's outgoing subject is on screen when the window opens, so it is probed, not asserted with before");
 {
   const seam = treatmentOf({family: "seam-transition", transition: {outgoing: "#out", incoming: "#in"}});
