@@ -5323,3 +5323,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   treatment_categories.json, rule_registry.json (+ UPDATE 407 list).
 - NEXT: (1) rehearsal P08 -> P13 (running now: .tmp/t3d/rehearsal14.out); fix what blocks. (2) W630 dispatch (Sol lane or direct).
   (3) sync 3D config into the copy and re-rehearse. Usage 20:50: 5h ~35%, weekly ~90%.
+
+## UPDATE 411 (2026-10-17 ~21:05 SAST) - DeepSeek max measured; rehearsal past P07 into live P08 gap search
+- DeepSeek at reasoning_effort max (c168ea1, POST_VIDEO1_BACKLOG): calibration FAILS the gate (false-reject 18.9% vs 8.1% at the
+  default high; 4x wall clock; over-reads framing margins); grounding 10/13, still hallucinates. Decision unchanged (not a route).
+- Rehearsal .tmp/t3d/rehearsal14.out (pid started 20:41): P07 COMPLETE; P08 running live YouTube gap-fill searches through yt-dlp
+  one query at a time (90 s cap each, no progress log) - not hung (new yt-dlp child every few seconds). When it ends read the
+  P08+ stage lines: grep '"stageId":"P(0[89]|1[0-3])","status"' .tmp/t3d/rehearsal14.out. Then measure P08 wall clock (HARD RULE
+  stage wall-clock review) - sequential per-query yt-dlp is a likely speed-up target (parallel queries / per-stage budget).
+- NEXT unchanged from UPDATE 410: P08-P13 rehearsal fixes, W630 (3D discovery) dispatch, sync 3D config into the copy.
+- Usage 21:05: 5h 48%, weekly 92%.
