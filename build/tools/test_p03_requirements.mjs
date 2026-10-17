@@ -10,7 +10,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
-import {deriveTreatmentOpportunities, deriveVisualRequirementSet, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
+import {deriveTreatmentOpportunities, deriveVisualRequirementSet, foldReplacementRules, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 import {buildShotPacing} from "./lib/shot_pacing.mjs";
@@ -214,6 +214,23 @@ assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback
   assert(ids.includes("opp-r-stat-b3") && !ids.includes("opp-r-phase-b3"), "25 s after the last stat clears its 18 s cooldown; the higher-priority stat takes the shot");
   assert(ids.includes("opp-r-open-b4"), "the next chapter gets its own opener");
   assert(!ids.includes("opp-r-stat-b5"), "a shot shorter than minDurationMs is skipped");
+}
+
+// F20b: a replacement rule on a shot is that shot's presentation (folded into the base row); overlay rules stay separate rows.
+{
+  const base = structuredClone(set.requirements.find(row => row.kind === "base"));
+  const span = base.sourceSpan;
+  const rule = (ruleId, kind, treatments, dataRefs) => ({...structuredClone(base), opportunityId: `opp-${ruleId}`, ruleId, kind, candidateTreatmentIds: treatments, fallbackTreatmentIds: [...treatments], dataRefs, sourceSpan: structuredClone(span)});
+  const before = rule("essential-before-after", "signature", ["before-after-wipe"], [{kind: "paired-states", refIds: ["claim-1"]}]);
+  const stat = rule("essential-stat", "data", ["count-up"], [{kind: "numeric-series", refIds: ["claim-2"]}]);
+  const out = foldReplacementRules([base, before, stat]);
+  assert.deepEqual(out.map(row => row.opportunityId), [base.opportunityId, stat.opportunityId], "the signature row is folded away; the overlay row stays");
+  const shot = out[0];
+  assert.deepEqual(shot.candidateTreatmentIds, ["before-after-wipe"], "the shot is presented by the rule's treatments");
+  assert.equal(shot.ruleId, base.ruleId, "the shot keeps its base identity");
+  assert(shot.dataRefs.some(ref => ref.kind === "paired-states"), "the rule's data needs travel with the shot");
+  const other = rule("essential-3d", "signature", ["object-3d"], []);
+  assert.throws(() => foldReplacementRules([base, before, other]), /more than one replacement rule/, "two replacement rules on one shot fail closed");
 }
 
 console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, and receipt)");

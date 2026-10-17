@@ -11,7 +11,7 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from "./lib/shot_pacing.mjs";
-import {shotRuleId} from "./lib/shot_units.mjs";
+import {opportunityUnitKey,requiresOverlay,shotRuleId} from "./lib/shot_units.mjs";
 import {attachVisualPlans, assertVisualPlanCapacity, claimLevelForPlan} from "./lib/p03_visual_plan.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 
@@ -441,6 +441,33 @@ function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing,
   });
 }
 
+/**
+ * F20b: P07 presents each shot with ONE candidate+treatment that must serve every opportunity on that shot. A scheduled rule that is
+ * not an overlay (a signature such as a before/after wipe) is the shot's presentation, so it is folded into the shot's base row: the
+ * base row takes the rule's treatments and adds its data refs and evidence needs, and the separate rule row is dropped. Without this a
+ * rule whose treatments share nothing with the base (EP001: 17 before/after shots) made the shot impossible. Overlay rules (numbers,
+ * maps, tracking) stay separate rows; P07 resolves them as overlays and never groups them with the base.
+ */
+export function foldReplacementRules(requirements) {
+  const baseByUnit = new Map(requirements.filter(row => row.kind === "base").map(row => [opportunityUnitKey(row), row]));
+  const folded = new Map(), dropped = new Set();
+  for (const row of requirements) {
+    if (row.kind === "base" || requiresOverlay(row)) continue;
+    const base = baseByUnit.get(opportunityUnitKey(row));
+    if (!base) continue;
+    if (folded.has(base.opportunityId)) throw fail("SCHEMA_MISMATCH", `shot ${base.opportunityId} carries more than one replacement rule (${folded.get(base.opportunityId).ruleId}, ${row.ruleId})`);
+    const refs = new Map([...base.dataRefs, ...row.dataRefs].map(ref => [`${ref.kind} ${(ref.refIds || []).join(",")}`, ref]));
+    folded.set(base.opportunityId, {...base, dataRefs: [...refs.values()], candidateTreatmentIds: [...row.candidateTreatmentIds], fallbackTreatmentIds: [...row.fallbackTreatmentIds],
+      evidenceRequired: base.evidenceRequired || row.evidenceRequired, actionRequired: base.actionRequired || row.actionRequired, namedEntityRequired: base.namedEntityRequired || row.namedEntityRequired, ruleId: base.ruleId});
+    dropped.add(row.opportunityId);
+  }
+  return requirements.filter(row => !dropped.has(row.opportunityId)).map(row => {
+    const next = folded.get(row.opportunityId);
+    if (next) requireSchema(next, REQUIREMENT_SCHEMA, "VisualRequirementV1");
+    return next || row;
+  });
+}
+
 /** Derive word-bound, typed requirements from the approved profile and ScriptPackageV2 fields. */
 export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
@@ -554,7 +581,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   // The base visual holds across pauses and chapter silence. Word IDs and sourceSpan remain
   // attached only to spoken words; timing records the presentation interval through the next beat.
   const scheduled=scheduleRuleRequirements(requirements,validatedRules,channelProfile.globalLimits);
-  const shotRequirements=splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId});
+  const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId}));
   const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
     const row=baseRows[index],next=baseRows[index+1];

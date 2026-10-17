@@ -15,7 +15,7 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
-import {opportunityUnitKey} from "./lib/shot_units.mjs";
+import {opportunityUnitKey,requiresOverlay} from "./lib/shot_units.mjs";
 import {buildVarietyProfile} from "./lib/storyboard_variety.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
@@ -159,7 +159,6 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const requiresOverlay=op=>op?.overlay===true||["overlay","numeric","map","tracked","tracked-annotation"].some(value=>String(op?.kind||"").toLowerCase().includes(value))||(op?.dataRefs||[]).some(ref=>["coordinates","numeric","numeric-claim","numeric-series","entity"].includes(String(ref.kind||"").toLowerCase()))||(op?.candidateTreatmentIds||[]).some(id=>/(numeric|map|tracked)/i.test(id));
 export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null}={}){
   const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
   const rows=[];
@@ -212,7 +211,7 @@ export async function produceP07(context){
   // W498: the allocator sees what each candidate shows (P05 visual assessment, carried by the P06 checks) and its media facts.
   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const pendingIds=new Set((inv.ladderPending||[]).map(row=>row.opportunityId));
-  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)),wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
+  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)&&!requiresOverlay(row)),wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
   if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
     const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});

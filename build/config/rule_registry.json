@@ -5877,6 +5877,30 @@
       "status": "enforced"
     },
     {
+      "id": "p03-shot-single-presentation",
+      "statement": "Each shot has one presentation: a scheduled non-overlay rule (signature, e.g. before/after) is folded into its shot's base row (the base row takes the rule's treatments and data refs, the rule row is dropped), and P07 base allocation never groups overlay rules (numbers, maps, tracking) with the shot; they are covered only by overlays (F20b: 41 EP001 shots had a rule with no treatment in common with the base).",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 399 (F20b); EP001 rehearsal 2026-10-17",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "foldReplacementRules"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_allocate.mjs",
+          "symbol": "requiresOverlay"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p03_requirements.mjs",
+          "symbol": "F20b",
+          "assertion": "assert.deepEqual(out.map(row => row.opportunityId), [base.opportunityId, stat.opportunityId], \"the signature row is folded away; the overlay row stays\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",
