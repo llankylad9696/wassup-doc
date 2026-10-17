@@ -4890,3 +4890,11 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: qualification #4 (.tmp/qualify4_20261017.log, with QUAL_ACCEPT_LOST for tracked-annotation + camera-dolly-zoom) and a
   26-minute progress check on treatment reviews; bridge watch.
 - Proposed sessions (cards, not started): tracked-annotation 1-frame lag, camera-dolly-zoom padded-edge reveal.
+
+## UPDATE 393 (2026-10-17 ~10:10 SAST) - qualification #4: +7 PASS gained, 6 lost (fixed in cc713b9); #5 running
+- #4 gained callout, cut-the-curve, evidence-card, map-choropleth, scroll-camera-story, us-map, us-map-flow; camera-dolly-zoom passed.
+  Lost and fixed in cc713b9: edge seams (covered outgoing text lingered after the window -> outgoing hidden once crossed),
+  diagram (timeline axis years collided with a below-axis event value -> axis labels moved below), video (fixture DOM evidence
+  looked for the host inside the section -> found by beat id), map-route (split vote on a choropleth-only check -> map-v1
+  variant-only checks pass explicitly when not applicable; the receipt fingerprint does not bind profile text).
+- RUNNING: qualification #5 (.tmp/qualify5_20261017.log, QUAL_ACCEPT_LOST tracked-annotation + camera-dolly-zoom); bridge watch.
