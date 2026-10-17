@@ -81,7 +81,8 @@ function syntheticP08Services({copyRoot,episode,runId,responses}){
     }
     return {resolutions,deferred:[],ladder,ladderCandidates,terminalLedger:{schemaVersion:"TerminalGapLedgerV1",rows:[]}};
   };
-  const p08CandidateCheck=async({candidate})=>{const pick=built.get(candidate.candidateId);if(!pick)return {status:"DEFERRED",cause:{code:"TRANSPORT_FAILURE"}};return {status:"COMPLETE",reviewed:{check:pick.check,checkContext:pick.checkContext,materialization:{asset:pick.asset}}};};
+  // A rerun reuses the resolver checkpoint, so the pick is rebuilt deterministically (same requirement + salt) when not cached.
+  const p08CandidateCheck=async({candidate,requirement})=>{let pick=built.get(candidate.candidateId);if(!pick&&requirement){const again=syntheticCheckedPair({requirement,motion:true,kit,capabilities,capById,salt:"P08:"});if(again.candidateId===candidate.candidateId){built.set(again.candidateId,again);pick=again;}}if(!pick)return {status:"DEFERRED",cause:{code:"TRANSPORT_FAILURE"}};return {status:"COMPLETE",reviewed:{check:pick.check,checkContext:pick.checkContext,materialization:{asset:pick.asset}}};};
   const lunaClient={complete:async request=>{
     if(request.task!=="p08-independent-review")throw Object.assign(new Error(`no synthetic P08 reviewer response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
     const input=JSON.parse(request.userText),decision={verdict:"PASS",findings:[],gapIds:input.expectedGapIds,failedGapIds:[]},text=JSON.stringify(decision),id=++serial,receipt=makeLunaReceipt({context:{stageId:"P08",runId,policy},taskName:request.task,accountId:"codex-b",transport:"codex-session",sessionId:`w624p08-review-session-${id}`,requestId:`w624p08-review-request-${id}`,responseId:`w624p08-review-response-${id}`,text,requestedOutputTokens:request.requestedOutputTokens});
