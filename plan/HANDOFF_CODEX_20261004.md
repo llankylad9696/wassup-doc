@@ -5079,5 +5079,5 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   buildOverlayOptions skips options whose shot base is pending, (2) the overlay requirement joins pendingIds and the P07 gap slots
   so P08 (or a post-P08 overlay pass) resolves it once the shot is filled. Check how P08 consumes P07 gap slots before choosing (2).
   Then rerun P07 -> continue P08..P13 in the rehearsal (main() currently runs P06,P07 then the designed chain; extend it to P08-P13).
-- Still to do after rehearsal: install the 55 re-derived visual plans into the channel cache (UPDATE 400 command), completion plan
+- DONE 14:05: the 55 re-derived visual plans are installed in the channel cache (117 -> 172 files). Still to do: completion plan
   rows 3-12, warm preship -> ONE ship -> channel sync/adopt -> EP001 live.
