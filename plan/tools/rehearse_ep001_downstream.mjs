@@ -373,7 +373,7 @@ export async function rederiveP03({copy}){
   if(fs.existsSync(marker)&&fs.existsSync(receiptPath(copy.copyRoot,copy.episode,"P03"))){restoreP04P05Templates({...copy,force:process.env.W624_RESEED==="1"});return read(marker);}
   // A previous attempt that failed after the reopen leaves P03 without a receipt; re-derive again (nothing to reopen twice).
   const p03Receipt=receiptPath(copy.copyRoot,copy.episode,"P03"),before=fs.existsSync(p03Receipt)?hash(fs.readFileSync(p03Receipt)):null;
-  const reopen=before===null?{reopened:false,reason:"P03 already reopened by an earlier attempt"}:reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P03",cause:"W624 rehearsal: current engine adoption re-derives P03",details:{synthetic:true}});
+  const reopen=before===null?{reopened:false,reason:"P03 already reopened by an earlier attempt"}:reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P03",cause:"director-reopen",details:{reason:"W624 rehearsal: current engine adoption re-derives P03",synthetic:true}});
   const misses=[],opusClient={getTaskSpec:()=>({model:null,provider:null}),call:async(task,request)=>{misses.push({task,request});throw Object.assign(new Error("rehearsal visual-plan cache miss"),{code:"REHEARSAL_CACHE_MISS"});}};
   const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId:"P03",episode:copy.episode,jobPath:copy.jobPath,services:{pRouteClients:{opusClient,lunaClient:null}}});
   if(misses.length){
@@ -405,7 +405,7 @@ export async function main(){
     const seedMarker=path.join(copy.runDir,"synthetic-p05-seed.json");
     const seed=process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)?await seedSyntheticP05({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId}):read(seedMarker);
     // A new synthetic P05 changes P06's inputs: reopen P06 onward through production reopenPStages, as an adoption would, so no stale work unit survives.
-    if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)){write(seedMarker,seed);reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P06",cause:"W624 rehearsal: synthetic P05 reseed reopens P06 onward",details:{synthetic:true}});}
+    if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)){write(seedMarker,seed);reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P06",cause:"director-reopen",details:{reason:"W624 rehearsal: synthetic P05 reseed reopens P06 onward",synthetic:true}});}
     const responses={schemaVersion:"OfflineRehearsalResponsesV1",label:"SYNTHETIC",episode:copy.episode,responses:{P07:{pRouteClients:{opus:{},luna:{}}}}},priorReportPath=path.join(copy.runDir,"report.json");
     // W624_START_STAGE resumes the stage chain; every earlier stage must already hold a COMPLETE contained receipt.
     const chainStages=REHEARSAL_STAGE_CHAIN,startAt=process.env.W624_START_STAGE?chainStages.indexOf(process.env.W624_START_STAGE):0;

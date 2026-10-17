@@ -13,6 +13,7 @@ import {canonicalizeForHash, sha256Hex} from "./stage_input_fingerprint.mjs";
 import {pRouteInputHashes,pPolicyIdentityHash,pRouteTaskStage,ROUTE_PREFIX} from "./p_route_identity.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
+import {REOPEN_CAUSES} from "./p_replacement_flags.mjs";
 
 const UNSAFE_TRACE_REASONS = new Set(["shell-spawn", "shell-exec", "worker-thread", "fs-glob", "module-hooks-unavailable", "nested-trace", "root-listing", "root-wide-read", "trace-unreadable", "trace-foreign", "node-child-without-trace", "trace-stage-runner-missing", "trace-stage-script-missing"]);
 const STAGES = Array.from({length: 13}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
@@ -593,6 +594,8 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
  */
 export function reopenPStages({root, episode, job = null, firstStage, cause, details = {}} = {}) {
   if (!STAGES.includes(firstStage)) throw new Error("reopen needs a P01-P13 first stage");
+  // The ledger reader (p_replacement_flags readReopenLedger) refuses undeclared causes; refuse them here, at write time.
+  if (!Object.values(REOPEN_CAUSES).includes(cause)) throw Object.assign(new Error(`reopen cause ${JSON.stringify(cause)} is not a declared REOPEN_CAUSES value`), {code: "SCHEMA_MISMATCH"});
   const rootPath = path.resolve(root), pointer = readJson(rootPath, currentPointerFile(episode)), runId = pointer?.runId;
   if (typeof runId !== "string" || !runId) throw new Error("current P run identity is unavailable");
   validateCurrentJob(rootPath, episode, job);

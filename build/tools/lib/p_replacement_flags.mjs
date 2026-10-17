@@ -10,7 +10,8 @@ const RUN = /^run-v1-[a-f0-9]{64}$/;
 const EPISODE = /^EP\d{3,}$/;
 const fail = (code, message) => Object.assign(new Error(message), {code});
 
-export const REOPEN_CAUSES = Object.freeze({P10_OVERLAY: "p10-unremovable-overlay", P06_COVERAGE: "p06-coverage-feedback"});
+// DIRECTOR: an explicit director reopen (engine adoption, rehearsal reseed); its reason travels in the row details.
+export const REOPEN_CAUSES = Object.freeze({P10_OVERLAY: "p10-unremovable-overlay", P06_COVERAGE: "p06-coverage-feedback", DIRECTOR: "director-reopen"});
 
 export function replacementFlagsPath({root, episode, runId}) {
   if (!EPISODE.test(episode || "") || !RUN.test(runId || "")) throw fail("MISSING_FIELD", "replacement flags need a canonical episode and run identity");
