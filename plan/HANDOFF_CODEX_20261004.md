@@ -5060,3 +5060,7 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Visual plans for the re-derived EP001 P03 (55 answers) are installed only in the rehearsal copy; install into the channel cache
   before the live P03 (node plan/tools/p03_plan_requests.mjs install <runDir>/p03-plan-requests-round1|2 <channel>/build/runtime/pipeline/EP001/visual_plans)
   - note the F20b fold does not change plan identities (span-based).
+- 13:47 SAST qualification #10: GATE PASS, 62/62 PASS (no QUAL_ACCEPT_LOST). Receipts committed. Completion plan row 1 DONE.
+  Wall clock: treatment fixture 1677 s (renders 484+497 s, gate 464 s, review 64 s with 21/23 review cache hits); catalog 1055 s
+  (gate 305 s, review 45 s, 45/46 hits). Stored evidence 0 hits both: case identities changed with today's tool edits (expected);
+  a no-change rerun should now reuse nearly everything (prove next).
