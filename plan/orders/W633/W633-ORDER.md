@@ -4,7 +4,9 @@ Authority: user 2026-10-17 (verbatim, DECISIONS row "Gold-standard audit of the 
 what media is available inteligently and transitions and sound design and everything is set up how it should be if there are places
 that need fixing.upgrading efficiency boosting then plan it out and do it ..." and (DECISIONS row "Every stage efficient") "this
 engine is being built in a way that is optimised for tv viewing so all these channels". Director: Opus.
-Kind: complex (audit with measured evidence -> ranked gap map; implement only the fixes marked IMPLEMENT below).
+Kind: facts
+Model: gpt-6-luna (user 2026-10-17: strictly instructed Luna lanes). Facts only: change NO repository file except this order's report.md;
+make no recommendations or design decisions; every claim carries file:line or a measured number with the exact command used.
 START FROM: HEAD after 2093712. Read build/tools/CLAUDE.md, DECISIONS rows 2026-10-17, handoff UPDATE 405-412, the P09/P10/P11/P12
 stage tools, lib/p_render_adapters.mjs, the sound design / audio libs (grep sound_design, audio_mix, ducking, loudness), the
 transition registry/catalog (hyperframes_catalog_adopted.json), skills motion-doctrine / seam-craft / hyperframes-audio for the
@@ -20,9 +22,6 @@ HISTORY (do not redo): treatment visual QA gate W629 (deterministic check + cali
    reading time per on-screen word, pacing (average shot length vs competitor outliers), render resolution/frame rate/bitrate.
 4. Finish: final QA coverage at P12 (what a broadcast QC would check that we do not: black frames, freeze frames, audio dropouts,
    clipping, loudness, A/V sync drift, duplicate frames, flash/PSE).
-## Part B - IMPLEMENT (one commit each, focused test each, rule row each)
-1. Any missing automatic broadcast-QC check from A4 that ffmpeg can measure deterministically (loudness EBU R128 / true peak,
-   black/freeze detect, silence detect, A/V duration match) -> P12 gate check with thresholds from config.
-2. Text below a TV-legible size or outside the title-safe area (A3) -> P10/P11 check that fails closed.
-## Part C - Proposals for the user (do not implement): ranked, with evidence, expected retention/AVD effect and cost.
-Acceptance: Part A complete; Part B tests pass; test_rule_registry; npm run test:affected -- --base 2093712; report.md Parts A-C.
+## Part B - (director follow-up, not this lane) the director designs fixes from Part A.
+## Part C - observed gaps: list each gap Part A found as a fact (what, where, measured effect); no proposals.
+Acceptance: Part A tables complete with evidence; Part C list; report.md in this order directory; git diff shows only report.md.

@@ -107,8 +107,10 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
         orca:*|omniroute:*|agy:*) ;;
         *luna*)
           design="$(grep -m1 -iE '^Design:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Dd]esign:[[:space:]]*//; s/[[:space:]]+$//')"
-          case "$design" in *.astra.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.astra.md' (an Astra decision spec)" >&2; exit 66 ;; esac
-          [ -f "$root/$design" ] || [ -f "$design" ] || { echo "lane refused: Astra design spec not found: $design" >&2; exit 66; } ;;
+          # User 2026-10-17: "strictly instructed luna lanes on the codex accounts from now on" - the director (Opus) freezes the
+          # design in a <spec>.opus.md (Astra specs <spec>.astra.md stay valid).
+          case "$design" in *.astra.md|*.opus.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.opus.md' (director decision spec) or <spec>.astra.md" >&2; exit 66 ;; esac
+          [ -f "$root/$design" ] || [ -f "$design" ] || { echo "lane refused: design spec not found: $design" >&2; exit 66; } ;;
         *) echo "lane refused: implementation runs on gpt-6-luna with an Astra design spec, or on gpt-6-astra (requested $model)" >&2; exit 66 ;;
       esac ;;
     # User 2026-10-09: design/architecture/creative work goes to Opus 5.5 (the director, not a lane). Lanes: complex
