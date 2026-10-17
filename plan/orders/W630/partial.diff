@@ -1,0 +1,37 @@
+diff --git a/build/tools/lib/p_media_adapters.mjs b/build/tools/lib/p_media_adapters.mjs
+index 03aeba1..293b41a 100644
+--- a/build/tools/lib/p_media_adapters.mjs
++++ b/build/tools/lib/p_media_adapters.mjs
+@@ -125,7 +125,11 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
+       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
+       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
+       const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds,fillProviders}).selected;
+-      if(!selected.some(row=>row.providerId===providerId))continue;
++      const categoryDoc=read(context.root,"build/config/treatment_categories.json");
++      const has3dRef=(requirement.dataRefs||[]).some(ref=>ref.kind==="model3d");
++      const has3dTreatment=(requirement.candidateTreatmentIds||[]).some(id=>categoryDoc.treatments?.[id]?.category==="threeDimensional");
++      const model3dView=has3dRef&&has3dTreatment&&(provider.capabilities||[]).includes("model3d")&&(contract.query?.acceptedMediaKinds||[]).includes("model3d");
++      if(!selected.some(row=>row.providerId===providerId)&&!model3dView)continue;
+       if(structuredContext){
+         const capability=protectedContextByProvider[providerId];
+         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
+@@ -134,10 +138,18 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
+         if(capability&&capability.adapterFingerprint!==currentFingerprint){skippedProviders.push({providerId,code:"CAPABILITY_UNAVAILABLE",reason:"protected-context-unqualified"});protectedContextRefused=true;providerVariants.length=0;break;}
+       }
+       try{
+-        const built=buildQueryVariants(requestOptions);
++        const built=selected.some(row=>row.providerId===providerId)?buildQueryVariants(requestOptions):[];
+         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
+         const variants=supplied.length?supplied:queries.length===0?built:[];
+         for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement)))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
++        if(model3dView){
++          const entities=planQueryValues(requirement).entities||[];
++          for(const entity of entities.slice(0,2)){
++            const modelRequirement={...requirement,mediaType:"model3d",requestedMediaType:"model3d",queryKind:"model3d",entities:[entity],queryContext:{...(requirement.queryContext||{}),subject:entity,entities:[entity]},context:{...(requirement.context||{}),entities:[{name:entity}]}};
++            const modelVariants=buildQueryVariants({requirement:modelRequirement,providerId,contract,protectedContext:{...protectedContext,mode:"structured",exactQuery:null,entities:[entity],places:[],eras:[],exclusions:protectedContext.exclusions||[]}});
++            for(const variant of modelVariants){const resolvedRequest=resolvePProviderRequest({root:context.root,requirement:modelRequirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest,mediaType:"model3d",modelEntity:entity});}
++          }
++        }
+       }
+       catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
+     }
