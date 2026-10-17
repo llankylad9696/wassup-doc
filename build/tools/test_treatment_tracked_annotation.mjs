@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mapVideoNormalizedBbox, render, spotlightMotionPadPx, validateParams } from "../treatments/tracked-annotation.mjs";
 import { hoistTreatmentTimedMedia } from "./lib/treatment_registry.mjs";
+import { trackedGhostMetric } from "./render_treatment_fixture.mjs";
 
 const source = { x: .1, y: .2, w: .25, h: .3 };
 const contained = mapVideoNormalizedBbox({
@@ -76,6 +77,20 @@ assert.doesNotMatch(lifted.fragment.timeline, /video\.pause|video\.currentTime/)
   const pad = spotlightMotionPadPx({ rows, width: 1920, height: 1080, fps: 25 });
   assert.ok(pad >= 36 + 21, `spotlight pad covers feather + one frame of motion (got ${pad})`);
   assert.equal(spotlightMotionPadPx({ rows: rows.map(row => ({ ...row, x: 45 / 640 })), width: 1920, height: 1080, fps: 25 }), 36, "a still subject needs only the feather reach");
+}
+
+// Qualification #9: the extracted frame can run one frame ahead of the DOM box, so the lit subject sits partly outside box+margin;
+// that offset strip is the subject, not a ghost. A separate subject-coloured blob still is.
+{
+  const width = 480, height = 270, channels = 3, data = new Uint8Array(width * height * channels).fill(10);
+  const paint = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y += 1) for (let x = x0; x < x0 + w; x += 1) data.set([255, 59, 129], (y * width + x) * channels); };
+  paint(168, 101, 67, 67);
+  const box = "717,447,228,228"; // 1920-space DOM box: 179..236 x 112..169 in this 480-wide frame
+  assert.equal(trackedGhostMetric({ width, height, channels, data }, box).ghostPixels, 0, "the offset subject touching its box is not a ghost");
+  paint(20, 200, 30, 30);
+  const ghost = trackedGhostMetric({ width, height, channels, data }, box);
+  assert.equal(ghost.ghostPixels, 900, "a separate subject-coloured blob is a ghost");
+  assert.deepEqual(ghost.ghostBbox, { x: 20, y: 200, w: 30, h: 30 });
 }
 
 console.log("test_treatment_tracked_annotation: PASS (contain/cover mapping, direct SVG geometry, framework-owned media hoist, readiness, spotlight mask)");

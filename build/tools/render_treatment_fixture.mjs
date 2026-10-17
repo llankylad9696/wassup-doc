@@ -1126,15 +1126,36 @@ function sourceBorderMetric(pixel) {
   return { edgeSourceBorderPixels: border.count, edgeSourceBorderBbox: border.bbox };
 }
 
-function trackedGhostMetric(pixel, trackedBox) {
+export function trackedGhostMetric(pixel, trackedBox) {
   const [rawX, rawY, rawWidth, rawHeight] = String(trackedBox || "").split(",").map(Number);
   const scaleX = pixel.width / CANVAS.width, scaleY = pixel.height / CANVAS.height;
   const [x, y, width, height] = [rawX * scaleX, rawY * scaleY, rawWidth * scaleX, rawHeight * scaleY];
   if (![x, y, width, height].every(Number.isFinite)) return { ghostPixels: null, validTargetBox: false };
+  // A ghost is a SEPARATE subject-coloured blob (a stale or duplicated copy). The blob that touches the tracked box is the subject
+  // itself, even when the extracted frame runs one frame ahead of the DOM box (b957385 measured +23 px at 540 px/s) now that the
+  // spotlight no longer dims its leading edge; counting its offset strip as a ghost failed qualification #9.
   const margin = 8;
-  const outside = (px, py) => px < x - margin || px > x + width + margin || py < y - margin || py > y + height + margin;
-  const ghost = scanPixels(pixel, (r, g, b) => near(r, g, b, RGB.subject, 38), outside);
-  return { ghostPixels: ghost.count, ghostBbox: ghost.bbox, validTargetBox: true };
+  const touches = box => box.x <= x + width + margin && box.x + box.w - 1 >= x - margin && box.y <= y + height + margin && box.y + box.h - 1 >= y - margin;
+  const mask = new Uint8Array(pixel.width * pixel.height);
+  for (let offset = 0, index = 0; offset < pixel.data.length; offset += pixel.channels, index += 1) if (near(pixel.data[offset], pixel.data[offset + 1], pixel.data[offset + 2], RGB.subject, 38)) mask[index] = 1;
+  let count = 0, minX = pixel.width, minY = pixel.height, maxX = -1, maxY = -1;
+  for (let start = 0; start < mask.length; start += 1) {
+    if (!mask[start]) continue;
+    mask[start] = 0;
+    const stack = [start], members = [];
+    let bx0 = pixel.width, by0 = pixel.height, bx1 = -1, by1 = -1;
+    while (stack.length) {
+      const current = stack.pop(), cx = current % pixel.width, cy = Math.floor(current / pixel.width);
+      members.push(current); bx0 = Math.min(bx0, cx); by0 = Math.min(by0, cy); bx1 = Math.max(bx1, cx); by1 = Math.max(by1, cy);
+      for (const [dx, dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]) {
+        const nx = cx + dx, ny = cy + dy, next = ny * pixel.width + nx;
+        if (nx >= 0 && nx < pixel.width && ny >= 0 && ny < pixel.height && mask[next]) { mask[next] = 0; stack.push(next); }
+      }
+    }
+    if (touches({ x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 })) continue;
+    count += members.length; minX = Math.min(minX, bx0); minY = Math.min(minY, by0); maxX = Math.max(maxX, bx1); maxY = Math.max(maxY, by1);
+  }
+  return { ghostPixels: count, ghostBbox: count ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } : null, validTargetBox: true };
 }
 
 function rgbAt(pixel, x, y, radius = 1) {
