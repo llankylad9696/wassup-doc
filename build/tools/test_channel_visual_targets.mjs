@@ -63,6 +63,13 @@ const asOverlay=assessAllocationVisualMix({allocation:{beats},candidates:withMod
 assert(!asOverlay.violations.some(row=>row.key.startsWith("availabilityHeroes")),"a 3D overlay of the model also counts");
 const none=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:target});
 assert(!none.violations.some(row=>row.key.startsWith("availabilityHeroes")||row.key==="capabilityFloors.threeDimensional"),"no 3D model available -> 3D may be omitted");}
+// Ladder-pending shots belong to the finished cut: maximum shares count them in the denominator, minimum shares do not.
+{const capped={...target,variety:{...target.variety,maximumSingleTreatmentShare:0.25}};
+const over=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:capped});
+assert(!over.violations.some(row=>row.key.startsWith("variety.maximumSingleTreatmentShare")),"one of five shots per treatment is within a 25% cap");
+const tight={...target,variety:{...target.variety,maximumSingleTreatmentShare:0.19}};
+assert(assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:tight}).violations.some(row=>row.key==="variety.maximumSingleTreatmentShare.custom-map"),"1/5 exceeds a 19% cap");
+assert(!assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:tight,pendingShotCount:1}).violations.some(row=>row.key.startsWith("variety.maximumSingleTreatmentShare")),"pending-shot-denominator: 1/(5+1 pending) is within a 19% cap");}
 const noMaps=assessAllocationVisualMix({allocation:{beats:beats.slice(1)},candidates,registry:{treatments:arbitrary},targets:target});
 assert(noMaps.violations.some(row=>row.key==="capabilityFloors.maps"));
 assert.throws(()=>requireVisualMixTargets(noMaps),error=>error.code==="VISUAL_MIX_TARGET_MISSED"&&/actual .* target/.test(error.message),"allocation below a floor fails with a typed result");

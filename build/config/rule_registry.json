@@ -6429,6 +6429,25 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "visual-mix-caps-count-pending-shots",
+      "statement": "At P07 the visual-mix maximum shares (designed, generated, evidence card, single treatment) are measured against allocated plus ladder-pending shots, because the pending shots are part of the finished cut that P08 fills and P03 sized the caps on every planned shot; minimum shares stay measured on allocated shots only. P12 re-checks the finished cut with every shot allocated.",
+      "source": "EP001 rehearsal 2026-10-17: 22 comparison shots = 22/279 planned shots (within 8%) but 22/264 allocated (15 ladder-pending) blocked P07",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_role_policy.mjs",
+          "symbol": "pendingShotCount"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_channel_visual_targets.mjs",
+          "symbol": "pending-shot-denominator",
+          "assertion": "assert(!assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:tight,pendingShotCount:1}).violations.some(row=>row.key.startsWith(\"variety.maximumSingleTreatmentShare\")),\"pending-shot-denominator: 1/(5+1 pending) is within a 19% cap\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

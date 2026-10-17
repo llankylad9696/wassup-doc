@@ -167,7 +167,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   // independently as usual, overlays are rebound to the new base, and the round is recorded in the base checkpoint. The gate decides.
   async function mixRepairRound(){
     const registry=loadTreatmentRegistry(root);
-    const before=assessAllocationVisualMix({allocation,candidates,overlays,registry,targets:visualMixTargets,root});
+    const before=assessAllocationVisualMix({allocation,candidates,overlays,registry,targets:visualMixTargets,root,pendingShotCount:pendingShots.length});
     if(!before.violations.length)return null;
     const pinned=new Set(allocation.beats.filter(beat=>(overlays.overlays||[]).some(row=>row.beatId===beat.beatId&&row.wordStartMs>=beat.wordStartMs&&row.wordEndMs<=beat.wordEndMs&&(row.requiresTracking||row.selectedCandidateId===beat.candidateId))).map(beat=>`${beat.beatId}@${beat.wordStartMs}`));
     const unitOptions=new Map(),partOf=new Map(),partInputs=new Map();
@@ -177,7 +177,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
       for(const unit of baseAllocationUnits({...inputs,treatmentRanking}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
     }
     const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[]}).violations.length:()=>0;
-    const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,root});
+    const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,root,pendingShotCount:pendingShots.length});
     if(!plan.swaps.length)return null;
     const swapsByPart=new Map();for(const swap of plan.swaps){const id=partOf.get(swap.unitKey);swapsByPart.set(id,[...(swapsByPart.get(id)||[]),swap]);}
     const instruction=`MIX REPAIR: the merged episode misses the locked channel visual mix (${before.violations.slice(0,12).map(row=>row.key).join(", ")}). proposedSwaps are the fewest single-shot changes, among options already offered for those shots, that meet it without adding storyboard variety violations. Apply each swap unless it clearly harms the narration; if you reject one, choose another offered option for that shot that keeps the mix. Keep every other unit exactly as in previousBeats.`;
@@ -201,7 +201,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     // Overlays on ladder-pending shots have no base row yet (P08 fills them): rebind against base + pending spans, bind to the base.
     const reboundOverlays=bindMergedOverlayInputs(rebindOverlayResolution(overlays,{fromAllocation:allocation,toAllocation:{...next,beats:[...next.beats,...pendingShots]}}),{baseAllocation:next,wordAlignment});
     const checkedOverlay=validateOverlayResolution(reboundOverlays,{baseAllocation:next,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlays do not fit the mix-repaired base: ${checkedOverlay.errors.join("; ")}`),{code:"QA_BLOCK"});
-    const after=assessAllocationVisualMix({allocation:next,candidates,overlays:reboundOverlays,registry,targets:visualMixTargets,root});
+    const after=assessAllocationVisualMix({allocation:next,candidates,overlays:reboundOverlays,registry,targets:visualMixTargets,root,pendingShotCount:pendingShots.length});
     const mixRepair={swaps:plan.swaps.map(({unitKey,from,to})=>({unitKey,from,to})),repairedParts:[...swapsByPart.keys()],before:before.violations.map(({key,actual,target})=>({key,actual,target})),after:after.violations.map(({key,actual,target})=>({key,actual,target})),fromAllocationId:allocation.allocationId};
     const nextBase={allocation:next,reviews:newParts,mixRepair};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:nextBase,payloadHash:renderGraphHash(nextBase)});
     const nextOverlayHash=renderGraphHash({base:next,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})});
@@ -278,7 +278,7 @@ export async function produceP07(context){
   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
   if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
     const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});
-    requireVisualMixTargets(assessAllocationVisualMix({allocation,candidates:p06Candidates,overlays,registry:loadTreatmentRegistry(context.root),targets}));
+    requireVisualMixTargets(assessAllocationVisualMix({allocation,candidates:p06Candidates,overlays,registry:loadTreatmentRegistry(context.root),targets,pendingShotCount:pendingShots.length}));
   }
   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
   const allReviews=[...allocationCheckpoint.reviews,...overlayCheckpoint.reviews],first=allReviews[0]?.review;if(!first)throw Object.assign(new Error("P07 chapter review aggregate is empty"),{code:"QA_BLOCK"});

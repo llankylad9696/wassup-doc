@@ -335,7 +335,7 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
   return {...values, provenance};
 }
 
-export function assessVisualMix(rows = [], targets = {}) {
+export function assessVisualMix(rows = [], targets = {}, {pendingShotCount = 0} = {}) {
   const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0, evidenceCard: 0};
   const capabilityCounts = Object.fromEntries(Object.keys(targets.capabilityFloors || {}).map(key => [key, 0]));
   const treatmentCounts = new Map();
@@ -370,16 +370,19 @@ export function assessVisualMix(rows = [], targets = {}) {
   shares.designed = total ? counts.designedTreatment / total : 0;
   shares.designedOnly = total ? counts.designed / total : 0;
   const warnings = [];
+  // Ladder-pending shots (P07: base still being found, P08 fills them) are part of the finished cut: maximum shares are measured
+  // against allocated + pending shots, minimum shares only against shots that are allocated. P12 re-checks the finished cut.
+  const capTotal = total + (Number.isInteger(pendingShotCount) && pendingShotCount > 0 ? pendingShotCount : 0), capShare = count => capTotal ? count / capTotal : 0;
   const miss = (key, actual, target, relation) => { if (relation === "minimum" ? actual + 1e-9 < target : actual - 1e-9 > target) { violations.push({key, actual, target}); warnings.push(`${key} actual ${actual.toFixed(4)} target ${target.toFixed(4)}`); } };
   for (const key of ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare"])
     if (!Number.isFinite(Number(targets[key]))) throw new Error(`resolved media review contract is missing ${key}`);
   miss("minimumRealVisualShare", shares.footage + shares.stillMotion, targets.minimumRealVisualShare, "minimum");
   miss("minimumMovingFootageShare", shares.footage, targets.minimumMovingFootageShare, "minimum");
-  miss("maximumDesignedShare", shares.designed, targets.maximumDesignedShare, "maximum");
-  miss("maximumGeneratedShare", shares.generated, targets.maximumGeneratedShare, "maximum");
-  if (Number.isFinite(targets.maxEvidenceCardShare)) miss("maxEvidenceCardShare", total ? counts.evidenceCard / total : 0, targets.maxEvidenceCardShare, "maximum");
+  miss("maximumDesignedShare", capShare(counts.designedTreatment), targets.maximumDesignedShare, "maximum");
+  miss("maximumGeneratedShare", capShare(counts.generated), targets.maximumGeneratedShare, "maximum");
+  if (Number.isFinite(targets.maxEvidenceCardShare)) miss("maxEvidenceCardShare", capShare(counts.evidenceCard), targets.maxEvidenceCardShare, "maximum");
   for (const [key, floor] of Object.entries(targets.capabilityFloors || {})) miss(`capabilityFloors.${key}`, total ? capabilityCounts[key] / total : 0, floor, "minimum");
-  if (targets.variety?.maximumSingleTreatmentShare !== undefined) for (const [id, count] of treatmentCounts) miss(`variety.maximumSingleTreatmentShare.${id}`, total ? count / total : 0, targets.variety.maximumSingleTreatmentShare, "maximum");
+  if (targets.variety?.maximumSingleTreatmentShare !== undefined) for (const [id, count] of treatmentCounts) miss(`variety.maximumSingleTreatmentShare.${id}`, capShare(count), targets.variety.maximumSingleTreatmentShare, "maximum");
   const causes = [
     [counts.designedTreatment, "storyboard design treatments, including cards with a reviewed still"],
     [counts.generated, "generated residuals after current real-source coverage"],
@@ -403,7 +406,7 @@ export function loadTreatmentCategories(root = process.cwd()) {
 }
 
 /** Project selected P07/P08 slots using declared treatment categories, then apply one gate at P07 and P12. */
-export function assessAllocationVisualMix({allocation, candidates = [], overlays = [], registry, targets, categories = null, root = process.cwd()} = {}) {
+export function assessAllocationVisualMix({allocation, candidates = [], overlays = [], registry, targets, categories = null, root = process.cwd(), pendingShotCount = 0} = {}) {
   if (!Array.isArray(allocation?.beats) || !allocation.beats.length || !Array.isArray(registry?.treatments)) throw new Error("visual mix requires a complete allocation and treatment registry");
   const declared = registry.treatments.every(row => typeof row.category === "string") ? {} : (categories || loadTreatmentCategories(root));
   const treatments = new Map(registry.treatments.map(row => [row.id, typeof row.category === "string" ? row : {...row, ...(declared[row.id] || {})}]));
@@ -433,7 +436,7 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
     return {beatId:beat.beatId, visualClass:generated ? "generated" : moving ? "footage" : photoBacked ? "photo-backed-design" : real ? "still-motion" : designed ? "designed" : "held", designedTreatment:designed,
       capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, evidenceCard:beat.treatmentId === "evidence-card"};
   });
-  const assessment = assessVisualMix(rows, targets);
+  const assessment = assessVisualMix(rows, targets, {pendingShotCount});
   if (!rows.length) assessment.violations.push({key:"allocation",actual:0,target:1});
   // A reviewed real asset of a hero class (e.g. a 3D model of the subject) is used, never left on the shelf (user 2026-10-17).
   for (const rule of targets.availabilityHeroes || []) {
