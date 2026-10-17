@@ -4881,3 +4881,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   camera-dolly-zoom: the dolly start reveals the padded source edge (the green sentinel in the fixture background).
 - RUNNING: qualification #3 -> .tmp/qualify3_20261017.log (~75 min sequential); bridge watch.
 - Next: GATE PASS -> commit receipts/registry -> rehearsal -> ship -> EP001.
+
+## UPDATE 392 (2026-10-17 ~08:45 SAST) - qualification #3 fail (treatment reviews all transport-failed ~07:00-07:50; catalog seams); fixes; #4 running
+- #3: treatment fixture timed out at 4200 s with zero reviews stored: every flash-lite call failed with a transport error (status
+  undefined) and all 19 key buckets were marked temporarily-unavailable ~07:00 SAST; the catalog's calls an hour later worked
+  (looks like a transient Gemini outage). Catalog: 4 seams still deterministic-fail.
+- 2db1b7a: match-cut cuts mid-beat (cut was 0.2 s in, outgoing never sampled); seam occlusion allowance includes window edges.
+- RUNNING: qualification #4 (.tmp/qualify4_20261017.log, with QUAL_ACCEPT_LOST for tracked-annotation + camera-dolly-zoom) and a
+  26-minute progress check on treatment reviews; bridge watch.
+- Proposed sessions (cards, not started): tracked-annotation 1-frame lag, camera-dolly-zoom padded-edge reveal.
