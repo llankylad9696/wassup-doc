@@ -140,6 +140,10 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
       return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:o.treatmentId==="still-motion"?[{name:"variant",value:["push-in","pan","pull-out","parallax"][(mix.byTreatment["still-motion"]||0)%4]}]:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:100*cost([...placed,rowFor(o)])+mixCost(o,input.visualMixTargets,unit,input.designedBudget)+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick){placed.push(row);mixPlace(pick,unit);}return row;})});
     }
     // Synthetic overlay editor: every essential overlay requirement (charts, numbers) gets its first offered option, as an editor must.
+    if(request.task==="p07-overlay-resolution"&&Array.isArray(input.repair?.proposedOverlaySwaps)){
+      const swaps=new Map(input.repair.proposedOverlaySwaps.map(row=>[row.fromOptionId,row.toOptionId]));
+      return makeEditorial(request,{selectedOptionIds:[...new Set(input.repair.previousSelectedOptionIds.map(id=>swaps.has(id)?swaps.get(id):id).filter(Boolean))].sort()});
+    }
     if(request.task==="p07-overlay-resolution"){
       const p06=read(receiptPath(copyRoot,episode,"P06")),requirementOf=new Map(rolePayload(copyRoot,p06,"overlay-options").items.map(row=>[row.optionId,row.requirementId])),essential=new Set(rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P03")),"opportunities").items.filter(row=>row.requiredness==="essential").map(row=>row.opportunityId)),picked=new Map();
       // Per essential requirement: a tracked option first, then the least-used treatment so far (the per-treatment share cap).
@@ -254,7 +258,8 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
   const clip=syntheticClip(copyRoot,episode,runId),videoTemplate=candidates.items.find(row=>row.mediaType==="video"&&row.contentHash&&row.fieldStates?.mimeType==="VALUE"),videoTemplateAsset=material.assets.find(row=>row.kind==="video");
   if(!videoTemplate||!videoTemplateAsset)throw new Error("no checked video template is available for synthetic clips");
   const videoCandidateIds=new Set(candidates.items.filter(row=>row.mediaType==="video").map(row=>row.candidateId)),motionRequirementIds=new Set(checks.items.filter(row=>videoCandidateIds.has(row.candidateId)).map(row=>row.requirementId));
-  const ladderPolicy=loadFallbackLadderPolicy(copyRoot),held=new Set(requirements.filter(row=>["MANDATORY","REQUIRED","essential"].includes(row.requiredness)&&row.claimLevel!=="abstract"&&planLadder(row,ladderPolicy).length).filter((_,index)=>index%10===0).map(row=>row.opportunityId));
+  const ladderPolicy=loadFallbackLadderPolicy(copyRoot),held=new Set(requirements.filter(row=>row.kind==="base"&&["MANDATORY","REQUIRED","essential"].includes(row.requiredness)&&row.claimLevel!=="abstract"&&planLadder(row,ladderPolicy).length).filter((_,index)=>index%10===0).map(row=>row.opportunityId));
+  // Held = simulated base-footage gaps (ladder-pending shots); essential overlays (data, maps, tracked) are never budget-dropped by P05.
   const currentById=new Map(requirements.map(row=>[row.opportunityId,row]));
   // The archived templates were produced for the old P03; the re-derived P03 keeps a subset of its opportunities, so every row of a
   // requirement the current P03 no longer has is dropped (P06 refuses an option that names a missing current requirement).

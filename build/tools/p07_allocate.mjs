@@ -134,19 +134,22 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   const overlayFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/overlays.checkpoint.json");
   let overlayCheckpoint=readCheckpoint(overlayFile,{kind:"P07_OVERLAYS",inputHash:overlayInputHash,episodeId,runId});
   let overlays=overlayCheckpoint?.overlays;
+  // Overlays on ladder-pending shots are decided with their chapter on the pending shot's span (P08 fills the base and rebinds).
+  const overlayGroupsFor=base=>chapterGroups({allocation:{...base,beats:[...base.beats,...pendingShots]},opportunities:opportunities.map(row=>({...row,wordStartMs:base.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:base.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment});
+  const reviewOverlayPart=async(part,inputHash,chapterId,baseAllocation)=>{
+    const partHash=renderGraphHash({input:inputHash,chapterId,overlays:part});
+    const review=validIndependentReview(await reviewOverlays({allocation:baseAllocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:chapterId});
+    return {chapterId,overlays:part,review,inputHash:partHash};
+  };
+  const mergeOverlayParts=(parts,base)=>bindMergedOverlayInputs(parts.length===1?parts[0].overlays:{...parts[0].overlays,resolutionId:mergedOverlayResolutionId(parts.map(row=>row.overlays.resolutionId)),overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId)),partResolutions:parts.map(row=>({chapterId:row.chapterId,resolutionId:row.overlays.resolutionId,opusDecisionReceipt:row.overlays.opusDecisionReceipt,selectedOptionIds:row.overlays.overlays.map(item=>item.optionId).sort()}))},{baseAllocation:base,options:overlayOptions,wordAlignment});
   if(!overlays){
-    // Overlays on ladder-pending shots are decided with their chapter on the pending shot's span (P08 fills the base and rebinds).
-    const groups=chapterGroups({allocation:{...allocation,beats:[...allocation.beats,...pendingShots]},opportunities:opportunities.map(row=>({...row,wordStartMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment}),parts=[];
+    const groups=overlayGroupsFor(allocation),parts=[];
     const resolvePart=async(chapterId,options)=>{
       const inputs=projectOverlayInputs({baseAllocation:allocation,options,wordAlignment,pendingShots});
       const saved=await partCheckpoint("P07_OVERLAY_PART",chapterId,inputs,async inputHash=>producedAndReviewed({
         produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:chapterId,capabilityFloors:visualMixTargets?.capabilityFloors||null,...extra}),
         previous:part=>({previousSelectedOptionIds:part.overlays.map(row=>row.optionId)}),
-        review:async part=>{
-        const partHash=renderGraphHash({input:inputHash,chapterId,overlays:part});
-        const review=validIndependentReview(await reviewOverlays({allocation:inputs.baseAllocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:chapterId});
-        return {chapterId,overlays:part,review,inputHash:partHash};
-      }}));
+        review:async part=>reviewOverlayPart(part,inputHash,chapterId,inputs.baseAllocation)}));
       const checked=validateOverlayResolution(saved.overlays,inputs);
       if(!checked.valid)throw Object.assign(new Error(`P07 overlay part is stale: ${checked.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
       validIndependentReview(saved.review,{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(saved.overlays.opusDecisionReceipt),inputHash:saved.inputHash});
@@ -154,7 +157,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     };
     for(const group of groups){const ids=new Set(group.beats.map(row=>row.beatId)),options=overlayOptions.filter(row=>ids.has(row.beatId));if(options.length)await resolvePart(group.chapterId,options);}
     if(!parts.length)await resolvePart("empty",[]);
-    overlays=bindMergedOverlayInputs(parts.length===1?parts[0].overlays:{...parts[0].overlays,resolutionId:mergedOverlayResolutionId(parts.map(row=>row.overlays.resolutionId)),overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId)),partResolutions:parts.map(row=>({chapterId:row.chapterId,resolutionId:row.overlays.resolutionId,opusDecisionReceipt:row.overlays.opusDecisionReceipt,selectedOptionIds:row.overlays.overlays.map(item=>item.optionId).sort()}))},{baseAllocation:allocation,options:overlayOptions,wordAlignment});
+    overlays=mergeOverlayParts(parts,allocation);
     const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment,pendingShots});if(!checked.valid)throw new TypeError(`P07 merged overlay resolution rejected: ${checked.errors.join("; ")}`);
     overlayCheckpoint={overlays,reviews:parts};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:overlayInputHash,payload:overlayCheckpoint,payloadHash:renderGraphHash(overlayCheckpoint)});
   }
@@ -200,13 +203,47 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const checked=validateStoryboardAllocation(next,allocationContext);if(!checked.ok)throw Object.assign(new Error(`P07 mix-repaired allocation rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
     // Overlays on ladder-pending shots have no base row yet (P08 fills them): rebind against base + pending spans, bind to the base.
     const reboundOverlays=bindMergedOverlayInputs(rebindOverlayResolution(overlays,{fromAllocation:allocation,toAllocation:{...next,beats:[...next.beats,...pendingShots]}}),{baseAllocation:next,wordAlignment});
-    const checkedOverlay=validateOverlayResolution(reboundOverlays,{baseAllocation:next,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlays do not fit the mix-repaired base: ${checkedOverlay.errors.join("; ")}`),{code:"QA_BLOCK"});
-    const after=assessAllocationVisualMix({allocation:next,candidates,overlays:reboundOverlays,registry,targets:visualMixTargets,root,pendingShotCount:pendingShots.length});
-    const mixRepair={swaps:plan.swaps.map(({unitKey,from,to})=>({unitKey,from,to})),repairedParts:[...swapsByPart.keys()],before:before.violations.map(({key,actual,target})=>({key,actual,target})),after:after.violations.map(({key,actual,target})=>({key,actual,target})),fromAllocationId:allocation.allocationId};
+    let after=assessAllocationVisualMix({allocation:next,candidates,overlays:reboundOverlays,registry,targets:visualMixTargets,root,pendingShotCount:pendingShots.length});
+    // Overlay step: an overlay that repeats the treatment of the adjacent shot gets a proposed alternative (same requirement, another
+    // offered treatment that neither neighbour shows) and its chapter's overlay editor
+    // re-decides that part with the proposal; the part is reviewed independently as usual.
+    let finalOverlays=reboundOverlays,overlayParts=overlayCheckpoint.reviews;const overlaySwaps=[];
+    if(after.violations.some(row=>row.key==="noConsecutiveSameTreatment")){
+      const sorted=[...next.beats].sort((a,b)=>a.wordStartMs-b.wordStartMs||String(a.beatId).localeCompare(String(b.beatId))),rows=after.rows;
+      for(let index=1;index<rows.length;index++){
+        for(const treatmentId of (rows[index].treatmentIds||[]).filter(id=>(rows[index-1].treatmentIds||[]).includes(id))){
+          const beat=sorted[index],overlay=(finalOverlays.overlays||[]).find(row=>row.beatId===beat.beatId&&row.treatmentId===treatmentId&&row.wordStartMs>=beat.wordStartMs&&row.wordEndMs<=beat.wordEndMs);
+          if(!overlay||overlaySwaps.some(row=>row.fromOptionId===overlay.optionId))continue;
+          const neighbours=new Set([...(rows[index-1].treatmentIds||[]),...(rows[index+1]?.treatmentIds||[])]);
+          const alternative=overlayOptions.find(row=>row.requirementId===overlay.requirementId&&row.optionId!==overlay.optionId&&!neighbours.has(row.treatmentId)&&row.beatId===overlay.beatId);
+          if(alternative)overlaySwaps.push({fromOptionId:overlay.optionId,toOptionId:alternative.optionId,beatId:overlay.beatId,treatmentId});
+        }
+      }
+      if(overlaySwaps.length){
+        const groupsO=overlayGroupsFor(next),overlayInstruction=`MIX REPAIR: these selected overlays repeat the treatment of the adjacent shot (noConsecutiveSameTreatment). proposedOverlaySwaps replace each with another offered option for the same requirement (toOptionId). Apply them unless one clearly harms the narration; keep every other selection in previousSelectedOptionIds.`;
+        const touched=new Map();for(const swap of overlaySwaps){const part=overlayParts.find(row=>row.overlays.overlays.some(item=>item.optionId===swap.fromOptionId));if(part)touched.set(part.chapterId,[...(touched.get(part.chapterId)||[]),swap]);}
+        const nextParts=[];
+        for(const part of overlayParts){
+          const swaps=touched.get(part.chapterId);if(!swaps){nextParts.push(part);continue;}
+          const group=groupsO.find(row=>row.chapterId===part.chapterId),ids=new Set((group?.beats||[]).map(row=>row.beatId)),options=overlayOptions.filter(row=>ids.has(row.beatId));
+          const inputs=projectOverlayInputs({baseAllocation:next,options,wordAlignment,pendingShots}),repairRequest={instruction:overlayInstruction,proposedOverlaySwaps:swaps.map(({fromOptionId,toOptionId})=>({fromOptionId,toOptionId})),previousSelectedOptionIds:part.overlays.overlays.map(row=>row.optionId).sort()};
+          const saved=await partCheckpoint("P07_OVERLAY_MIX_REPAIR",part.chapterId,{...inputs,repair:repairRequest},async inputHash=>producedAndReviewed({
+            produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:part.chapterId,capabilityFloors:visualMixTargets?.capabilityFloors||null,...extra,repair:extra.repair?{...repairRequest,...extra.repair,instruction:`${overlayInstruction}\n${extra.repair.instruction}`}:repairRequest}),
+            previous:value=>({previousSelectedOptionIds:value.overlays.map(row=>row.optionId)}),
+            review:async value=>reviewOverlayPart(value,inputHash,part.chapterId,inputs.baseAllocation)}));
+          const checkedPart=validateOverlayResolution(saved.overlays,inputs);if(!checkedPart.valid)throw Object.assign(new Error(`P07 mix-repair overlay part is invalid: ${checkedPart.errors.join("; ")}`),{code:"QA_BLOCK"});
+          nextParts.push(saved);
+        }
+        overlayParts=nextParts;finalOverlays=mergeOverlayParts(overlayParts,next);
+        after=assessAllocationVisualMix({allocation:next,candidates,overlays:finalOverlays,registry,targets:visualMixTargets,root,pendingShotCount:pendingShots.length});
+      }
+    }
+    const checkedOverlay=validateOverlayResolution(finalOverlays,{baseAllocation:next,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlays do not fit the mix-repaired base: ${checkedOverlay.errors.join("; ")}`),{code:"QA_BLOCK"});
+    const mixRepair={swaps:plan.swaps.map(({unitKey,from,to})=>({unitKey,from,to})),overlaySwaps,repairedParts:[...swapsByPart.keys()],before:before.violations.map(({key,actual,target})=>({key,actual,target})),after:after.violations.map(({key,actual,target})=>({key,actual,target})),fromAllocationId:allocation.allocationId};
     const nextBase={allocation:next,reviews:newParts,mixRepair};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:nextBase,payloadHash:renderGraphHash(nextBase)});
     const nextOverlayHash=renderGraphHash({base:next,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})});
-    const nextOverlay={...overlayCheckpoint,overlays:reboundOverlays,reboundFromBase:allocation.allocationId};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:nextOverlayHash,payload:nextOverlay,payloadHash:renderGraphHash(nextOverlay)});
-    return {allocation:next,overlays:reboundOverlays,allocationCheckpoint:nextBase,overlayCheckpoint:nextOverlay};
+    const nextOverlay={...overlayCheckpoint,overlays:finalOverlays,reviews:overlayParts,reboundFromBase:allocation.allocationId};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:nextOverlayHash,payload:nextOverlay,payloadHash:renderGraphHash(nextOverlay)});
+    return {allocation:next,overlays:finalOverlays,allocationCheckpoint:nextBase,overlayCheckpoint:nextOverlay};
   }
   if(visualMixTargets&&!allocationCheckpoint.mixRepair){
     const repaired=await mixRepairRound();
