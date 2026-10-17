@@ -290,7 +290,7 @@ export async function checkpointGap({context,gap,frontier,opusClient,policy,reso
 export async function buildP08FrontierKit({context,requirements,route=null}={}){
   const resolvedRoute=route||context.services?.pRouteClients||createPRouteClients({context});
   // User 2026-10-12: stock libraries are always available to fill gaps the storyboard still has.
-  const acquisition=await adaptS12ProviderFrontier({context,requirements,fillProviders:true});
+  const acquisition=await adaptS12ProviderFrontier({context,requirements,fillProviders:true,openOnly:true});
   const frontier=acquisition.frontier;
   // W512: every uncovered shot walks the fallback ladder; candidates go through the cached P05 pair checks.
   const ladderPolicy=loadFallbackLadderPolicy(context.root),checkPair=context.services?.p08CandidateCheck||(async({candidate,requirement})=>(await import("./p05_checks.mjs")).checkpointPair({...context,stageId:"P05"},{candidate,requirement},null));
@@ -320,7 +320,9 @@ export async function produceP08(context){
   if(optional.items.length){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
     const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
-    const {route,frontier,ladderPolicy,checkPair,policy}=await buildP08FrontierKit({context,requirements:opportunitySet.items});
+    // Only the gap requirements are opened for the ladder search; covered shots are never searched again.
+    const gapIds=new Set(optional.items.map(item=>item.opportunityId));
+    const {route,frontier,ladderPolicy,checkPair,policy}=await buildP08FrontierKit({context,requirements:opportunitySet.items.filter(row=>gapIds.has(row.opportunityId))});
     const gaps=optional.items.map(item=>{
       const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
       if(!originalRequirement||item.eligibility==="REQUIRED_LADDER"&&JSON.stringify(item.requirement)!==JSON.stringify(originalRequirement))throw Object.assign(new Error(`P08 gap ${item.opportunityId} is absent from or differs from current P03 requirements`),{code:"STALE_CHECKPOINT"});

@@ -98,7 +98,7 @@ export function p04DiscoveryReuseIdentity() {
   return reuseValueHash({contract:"p04-page-projection-v2"});
 }
 
-export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false} = {}) {
+export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false, openOnly = false} = {}) {
   const run = context?.services?.providerFrontier;
   if(typeof run==="function")return run({context,requirements,queries});
   const registry = read(context.root, "build/config/provider_registry.json");
@@ -154,6 +154,13 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   // pageIdentity binds the individual requirement, request, adapter, contract,
   // credentials and corpus. Never include the episode's requirement/provider census.
   const reuseIdentity = p04DiscoveryReuseIdentity();
+  // openOnly (P08 gap ladder): the checkpointed frontier is opened for the given requirements and walked lazily by the caller;
+  // running the full discovery here searched every requirement of the episode again (EP001 rehearsal: 30 min budget, 143 requests).
+  if (openOnly) {
+    const {openProviderFrontier} = await import("./provider_frontier.mjs");
+    const frontier = openProviderFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1});
+    return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
+  }
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   // P04 keeps 8 candidates per requirement and one page returns 10-50 per provider; deeper cursors only cost requests.
   const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1,channelProfile:context.profile||{}});
