@@ -5064,3 +5064,20 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Wall clock: treatment fixture 1677 s (renders 484+497 s, gate 464 s, review 64 s with 21/23 review cache hits); catalog 1055 s
   (gate 305 s, review 45 s, 45/46 hits). Stored evidence 0 hits both: case identities changed with today's tool edits (expected);
   a no-change rerun should now reuse nearly everything (prove next).
+
+## UPDATE 401 (2026-10-17 ~14:00 SAST) - 5h at 90%: base allocation passes whole EP001; desktop-bridge transport schemas fixed; next = overlays on pending shots
+- Commits since UPDATE 400: 1488918 qualification #10 receipts (GATE PASS 62/62). 10e630e: every editorial schema that accepts Claude
+  routes now accepts transport claude-desktop-session (production Opus via the desktop bridge, W531, was rejected by P07 overlay, P08 gap,
+  P09 audio, terminal-gap and independent-review schemas); guard test in test_p_editorial_options.mjs. 5ecafce: rehearsal synthetic
+  editor picks by the engine's own evaluateStoryboardVariety. f08b5cb variety fixability. 97d023d F20b. e726dfa fallbackChain.
+- Rehearsal (P07 only: W624_START_STAGE=P07, W624_COPY_ROOT=C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.tmp/w624-rehearsal/
+  20261017T102642Z-02588b60/root): P07 BASE allocation now passes for the whole episode; overlay resolution stops:
+  SCHEMA_MISMATCH "options[1] refers to a beat outside the fixed base allocation" = chart option opp-30dc74c1ef38d5f8d86f66e6
+  (animated-bar-chart, beat b_5ff647fc46de, 336.8-341.4 s) sits on a shot whose BASE row is ladder-pending (not allocated in P07;
+  the synthetic seed holds every 10th essential shot, exactly like a real P06 gap).
+- NEXT (design decision, director): an overlay on a pending shot must be deferred WITH its shot, never dropped: (1) p07_allocate
+  buildOverlayOptions skips options whose shot base is pending, (2) the overlay requirement joins pendingIds and the P07 gap slots
+  so P08 (or a post-P08 overlay pass) resolves it once the shot is filled. Check how P08 consumes P07 gap slots before choosing (2).
+  Then rerun P07 -> continue P08..P13 in the rehearsal (main() currently runs P06,P07 then the designed chain; extend it to P08-P13).
+- Still to do after rehearsal: install the 55 re-derived visual plans into the channel cache (UPDATE 400 command), completion plan
+  rows 3-12, warm preship -> ONE ship -> channel sync/adopt -> EP001 live.
