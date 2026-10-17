@@ -485,8 +485,11 @@ function withSpendLedgerLock(root, fn) {
       break;
     }
     catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      if (Date.now() > deadline) throw new Error("llm_spend.json.lock held past 15s -- possible stuck lock, refusing to proceed");
+      // Windows reports EPERM/EACCES (not EEXIST) while another process's rmdir of the lock is still pending; that is
+      // contention, not a permission failure (2026-10-17: two concurrent qualification fixtures crashed the catalog run on it).
+      if (!["EEXIST", "EPERM", "EACCES"].includes(error.code)) throw error;
+      if (Date.now() > deadline) throw new Error(`llm_spend.json.lock held past 15s (${error.code}) -- possible stuck lock, refusing to proceed`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5 + Math.floor(Math.random() * 20));
     }
   }
   try { return fn(); }
@@ -1488,7 +1491,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
       if (!rotatable || isLastCombo || attempts >= physicalAttemptLimit) { error.attempts = attempts; if (strictMedia) error.countTokensCalls = countTokensCalls; throw error; }
-      console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
+      console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status ?? error.code ?? error.name}); rotating`);
     }
   }
   assertWallTime();

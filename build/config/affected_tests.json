@@ -2322,6 +2322,7 @@
     {
       "path": "build/tools/lib/llm_client.mjs",
       "tests": [
+        "build/tools/test_spend_ledger_lock.mjs",
         "build/tools/test_gemini_rate_limit_cooldown.mjs",
         "build/tools/test_w602_gemini_request_format.mjs",
         "build/tools/test_rule_registry.mjs",

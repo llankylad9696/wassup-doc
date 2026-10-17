@@ -299,8 +299,9 @@ function writeStoredVerdict(root, sha, row) {
 
 // -------------------------------------------------------------------------------------------------------------- voting
 
-// Bounded review concurrency per process: a qualification run otherwise fires every vote of every treatment at once.
-const REVIEW_CONCURRENCY = 4;
+// Bounded vote concurrency per process: a qualification run otherwise fires every vote of every treatment at once. Sized for the
+// fixture's 6 concurrent treatment reviews x 3 votes (2026-10-17: a limit of 4 serialised the 6-way treatment concurrency).
+const REVIEW_CONCURRENCY = 18;
 let activeReviews = 0;
 const reviewQueue = [];
 async function withReviewSlot(action) {

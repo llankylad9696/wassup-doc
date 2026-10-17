@@ -1409,7 +1409,7 @@ async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = fa
   });
   const rows = qa.rows;
   const status = skipSemantic ? "not-run" : rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed";
-  return {status, task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), deterministicGate: qa.gate, rows};
+  return {status, task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), deterministicGate: qa.gate, wallClock: {gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs}, rows};
 }
 
 export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false, only = null } = {}) {
