@@ -5010,3 +5010,36 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Haiku subagents grew to 115-122k tokens on 25-call budgets: keep budgets <=12 calls and narrower Files: for <100k.
 - Editing qualification inputs (build/treatments/**, both fixture tools, treatment_qa_review.mjs, treatment_registry.mjs,
   treatment_qa_profiles.json) during a qualification makes its publish refuse; commit edits, then start the run.
+
+## UPDATE 399 (2026-10-17 ~12:45 SAST) - new account (5h 2%, weekly 77%); run #9 still running; rehearsal re-derives P03
+- Run #9 (from UPDATE 398) still running: catalog reviewing, treatment fixture rendering (pids 26524/2760). Monitor in this session.
+- Finding: the old rehearsal never re-derived P03 - P03's receipt was REUSED (byte-identical) because the copy carries the
+  channel's old engine files and stage reuse identity hashes only the stage entry file. Production is covered differently:
+  applyPEngineRebind reopens every stage whose traced reads (code_identity/<stage>.json, libraries included) changed. Predicted
+  from EP001's traces vs this checkout: the next adoption reopens EP001 from P01 (P00/P02 traces commit-sensitive; P01-P03 reads
+  include changed engine files). So after the ship EP001 re-runs P01->P13 on the new engine.
+- plan/tools/rehearse_ep001_downstream.mjs (uncommitted until the run passes): rederiveP03 reopens the copy from P03 via the
+  production reopenPStages, re-runs P03 with a cache-only visual planner (any miss fails closed), then restores the P04/P05
+  templates and seeds; the P07 STALE_LIVE_P03 known-blocker exemption is removed (every stage failure is now a finding).
+- RUNNING: rehearsal (.tmp/rehearsal_p03_20261017.log).
+- 13:20 SAST: P03 re-derive needed 55 Opus visual plans (5 base: beat identity changed; 45+5 re-plans from the live P06 coverage
+  feedback). Rehearsal now dumps each miss as a prompt (<runDir>/p03-plan-requests); 11 bridge-author agents answered them;
+  plan/tools/p03_plan_requests.mjs validated + installed them into the COPY's plan cache (not yet the channel's). Re-derived P03:
+  COMPLETE, 329 opportunities (was 466), 0 model calls. lib/p03_visual_plan.mjs exports visualPlanCacheEntry (single identity source).
+  Finding: agents first wrote visualRole "diagram" 5x (not in VISUAL_ROLES); they self-corrected; adding the role would re-ask every plan.
+- Seed fix: synthetic P04 data values = exactly the current P03 routed demands (template superset 126 -> 20); missing row fails closed.
+- Qualification #9 catalog FAIL (rc=1, 2413 s): light-sweep-pass text_occluded @273.06 s inside its seam window. Root cause: the gate's
+  seam allowance matched only the clip root #fixture-<id>; HyperFrames names the finding by the inner #catalog-<id>. Fixed in
+  lib/treatment_check_gate.mjs (isExpectedSeamOverlap: also the id roots of transition.outgoing/incoming) + test. Needs run #10.
+  Catalog reviews took 26 min (were 198 s in #8): both fixtures share the 19 Gemini keys -> constant 429s. Look at this next.
+- 12:57 SAST qualification #9 result: GATE FAIL (lost atmosphere, light-sweep-pass, tracked-annotation; camera-dolly-zoom treatment
+  fixture FAIL). Root causes + fixes (all committed): light-sweep-pass = seam allowance selector (77a9d20); camera-dolly-zoom = gate
+  treated a single gated case as an unshared project -> keepsMoving over the whole 121 s timeline, wrong sampling and attribution
+  (ed40393); tracked-annotation spotlight = ghost metric counted the subject's own one-frame-ahead strip (d6d6ece); atmosphere =
+  Haiku tie-break unanswered (no bridge watcher) -> answered 9edf6732 and submitted. Rehearsal commit 30082df reaches P07.
+- RUNNING: qualification #10 (`bash plan/tools/qualify_treatments.sh`, started 12:57 from 30082df, log .tmp/qualify10_20261017.log,
+  run dir .tmp/qualification/20261017_125747). This session watches the bridge (Haiku tie-breaks -> bridge-haiku agent).
+- ENGINE FINDING (next to fix, F20b): P07 groups every opportunity on a shot's word span and needs ONE candidate+treatment for all.
+  F20 removed rule-vs-rule conflicts but not rule-vs-base: 41 scheduled rule shots (data charts essential-c2cbff/d2df63, before/after
+  essential-09ebdf) share no treatment with their base shot -> impossible in production (rehearsal P07 COVERAGE_BLOCK b_318dc18ca406).
+  Synthetic seed also gives each requirement its own candidate (rehearsal-only impossibility for shared-treatment signatures).
