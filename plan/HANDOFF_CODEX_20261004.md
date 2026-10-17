@@ -5125,3 +5125,26 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   trackability decided by P05 visual evidence (subject bbox -> anchor) with callout as the untracked form, floor-aware rule priority
   in F20 scheduling, and a P03 feasibility projection that fails early with exact numbers instead of at P07.
 - NEXT: F21 design + implementation (completion plan row 13), then rehearsal P07 -> P08 -> P09..P13 synthetic services.
+
+## UPDATE 403 (2026-10-17 ~16:55 SAST) - F21 A/C/D committed (5ae07fe); maps/3D/data floors reachable on EP001; part B (tracked annotation) next
+- 5ae07fe (affected suite 181/181): P03 plans the locked capability floors. (A) a named place satisfies the coordinates trigger
+  (P04 resolves coordinates); a rule whose required data has no ref on the beat is skipped. (Shot-level) a beat that splits into N
+  shots holds up to N x maxSimultaneousTreatments rule rows, each anchored on the shot where its evidence is spoken - before, every
+  rule row sat on the beat's first shot, so one rule per BEAT and place maps starved all 32 charts/count-ups. P03 gate
+  (verifyBaseShotPlan) checks one-shot anchoring + per-shot limit. (C) rule priority = first order of the floored categories (<=24
+  real scheduler runs) that meets every floor. (D) projectCapabilityFloors -> P03 CAPABILITY_BLOCK with exact numbers and
+  triggered/kept counts per rule. First consumer of target lock / media review policy / treatment categories is now P03
+  (p_engine_rebind, HARDCODED - 4th HARDCODED file this session with p_stage_runtime, p_route_identity, rule_registry).
+- Real EP001 P03 now: maps, 3D, data floors OK; BLOCKED only on annotationOverRealMedia 0/279 (needs 28). test_w358_p00_p03_real
+  asserts exactly that gap (flip to COMPLETE when part B lands).
+- Rehearsal copy .tmp/w624-rehearsal/20261017T102642Z-02588b60: P03 was reopened by these runs (receipt absent); marker moved to
+  p03-rederive.before-f21.json. Re-run P03 after part B; new map/chart rows will need Opus visual plans (cache misses are dumped
+  as prompts under the run dir -> bridge-author agents -> plan/tools/p03_plan_requests.mjs install, as in UPDATE 399).
+- PART B design (next): tracked annotation end to end. Render graph + P10 moment offsets already handle tracked overlays.
+  1. P03: `trackable` = named entity on the beat with real-media potential (opportunity carries the entity; the rule's untracked
+     form `callout` is category data, so only tracked-annotation counts for the floor).
+  2. P05: for candidates of tracked requirements, ground the entity: Gemini vision bbox (box_2d) on the candidate's chosen moment
+     frame (p05_moment_index) -> check.grounding {bbox, frameTimeSec, model, evidenceHash}; no box -> not trackable (honest miss).
+  3. P06: buildPOverlayOptionSet emits tracked options with media (materialized path), transform (source->render mapping at the
+     moment offset P10 will use) and anchor {bbox, startSec, endSec}; P07 prepareTracking/trackOverlay (OpenCV) already exists.
+  4. Rehearsal + qualification evidence; then rerun EP001 P03 -> P13 rehearsal.
