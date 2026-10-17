@@ -5160,3 +5160,31 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - ASKED THE USER which grounding approach to integrate (options + recommendation in the turn's message). Until answered:
   EP001 P03 stays blocked only on annotationOverRealMedia (0/279 vs 28); everything else in F21 is committed (5ae07fe).
 - Probe script + frames: scratchpad only (nothing committed).
+
+## UPDATE 405 (2026-10-17 ~18:10 SAST) - QUOTA STOP (user). F21 part B committed (55d042b); safe to switch. Read this whole entry.
+- User 2026-10-17: "do what is best" for subject grounding. Measured, not guessed: live probe on 12 real EP001 frames (scratchpad
+  only) - gemini-robotics-er-2-preview placed all 9 present subjects + reported all 3 absent; gemini-3.8-flash agreed;
+  gemini-3.5-flash-lite hallucinated absent objects (bicycle, helicopter) -> never a grounding route. No downloads needed.
+- 55d042b (F21 part B): routes p06-subject-grounding (Robotics-ER) + p06-subject-grounding-check (3.8-flash); lib/p_subject_grounding.mjs
+  (exactly one locator box + check IoU >= 0.5 + size bounds, faults defer, cache under build/runtime/media-cache/subject-grounding);
+  P03 trackable = named entity; P06 planTrackedAnchors (best 3 eligible 16:9 videos, anchor at clamped best P05 moment) -> tracked
+  options (kind tracked + media/transform/anchor/groundingRef); P07 media resolved against root + overlay editor sees the locked
+  capability floors; P10 momentOffsetsForGraph plays a tracked overlay from its anchor (source "tracking-anchor").
+  Real EP001 P03 now meets EVERY floor (test_w358_p00_p03_real asserts COMPLETE with the floor gate).
+- NOT DONE / next account, in order:
+  1. Re-run the full affected suite on 55d042b (it was stopped mid-run for the quota stop; targeted tests all pass):
+     `node build/tools/affected_tests.mjs --base 9c40f7c > .tmp/affected_partb2.log 2>&1` - do not edit files while it runs
+     (POOL_SOURCE_MUTATION). Fix any failure before anything else.
+  2. Rule-registry row for part B (W541): add "p06-tracked-only-when-grounded" (enforcement: lib/p_subject_grounding.mjs
+     decideGrounding + test_p_subject_grounding / test_p04_p06_contract assertions). Not added yet.
+  3. Rehearsal (copy .tmp/w624-rehearsal/20261017T102642Z-02588b60): P03 re-derived on the new engine (389 opportunities, plans
+     all cached). Reseed now stops: "synthetic seed: data demand dv-... of the current P03 has no archived P04 row of the same kind
+     and ref" - the seed must synthesize P04 data values for the NEW map rows (coordinates: use the seed's `known` coordinates
+     table in seedSyntheticP05 for Hoover Dam/Lake Mead/Colorado River/Arizona/Nevada; extend it for every place label present).
+     Then run `W624_RESEED=1 W624_COPY_ROOT=<copy root> node plan/tools/rehearse_ep001_downstream.mjs` -> P06 (expect
+     P06_SUBJECT_GROUNDING log line) -> P07 (visual-mix gate now meaningful) -> P08 (synthetic services exist) -> extend chain to
+     P09-P13 synthetic services.
+  4. Completion plan row 13: mark B DONE after step 1 passes; rows 3-12 remain; then warm preship -> ONE ship -> adopt -> EP001 live.
+- HARDCODED files edited this session (repin at the batched release adoption): p_stage_runtime, p_route_identity, rule_registry,
+  p_engine_rebind, gate_file_tiers, llm_routing, provider_capabilities.
+- Nothing is running. No uncommitted engine work (only untracked plan/orders/* reports and build/.tmp-p04-replay-* scratch).
