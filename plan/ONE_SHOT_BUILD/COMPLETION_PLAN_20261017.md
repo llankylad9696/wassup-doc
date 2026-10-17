@@ -27,6 +27,7 @@ facts_1_20.md and facts_21_39.md (Haiku, evidence only).
 | 8 | HyperFrames QA wiring: keyframes (motion), beats (music cuts), normalize-audio (LUFS), compare (approved 2026-10-10) | motion/sound QA in P10-P12 | todo |
 | 9 | Motion distill (approved 2026-10-11): turn LottieFiles motion-design + GSAP timeline/performance guidance into engine motion rules and deterministic checks | consistent premium motion across channels | todo |
 | 10 | Per-provider circuit breaker + timing targets; tool_invocation_log entry cap | wall clock, disk | todo |
+| 12 | Modal cloud render (W207, in main, disabled): one chapter local vs Modal (per-frame time, start-up, cost, SSIM), check Modal terms on multiple free workspaces, enable if it passes | P11 render is the longest stage | todo |
 | 11 | Background/streamed sourcing (old backlog 1, 21-26): P04 sourcing off the critical path | biggest wall-clock win episode to episode | todo (design) |
 
 ## Needs the user
@@ -34,4 +35,4 @@ facts_1_20.md and facts_21_39.md (Haiku, evidence only).
 |---|---|---|
 | U1 | Real public-domain dated before/after image pair for before-after-wipe qualification (fixture uses a graded stand-in) | permission to download (source, size named before download) |
 | U2 | YouTube Data API provider (competitor outliers for packaging) | add YOUTUBE_API_KEY to .env (agents never edit .env); Analytics OAuth only once the channel has uploads |
-| U3 | Scope: Operator UI v2 (full media suite), Modal cloud render, OmniRoute integrations | in or out of "required before EP001"? |
+| U3 | Scope (answered 2026-10-17): Modal cloud render IN; Operator UI v2 and OmniRoute OUT (after EP001) | done |
