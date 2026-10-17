@@ -144,8 +144,8 @@
       "completenessFrame": "final",
       "checks": [
         "Every visible chart value and label matches its parameter-bound data.",
-        "Labels remain paired with their bars, lines, or comparison values and stay legible.",
-        "The visualization preserves its units, date basis, and source credit."
+        "Every bar, line, state, or comparison value shown carries its own visible label, the labels stay legible, and no grey placeholder box stands in for data or an image.",
+        "Units and date basis are preserved, and a source credit line (for example 'SOURCE ...') is visible in the 90% final-state frame; without a visible source credit this check fails."
       ]
     },
     "catalog-data-viz-reveal-v1": {
@@ -190,7 +190,7 @@
       "completenessFrame": "final",
       "checks": [
         "The texture or grade treatment does not obscure the source subject or evidence.",
-        "Before-and-after states match their parameter-bound labels and source identities.",
+        "When the frame shows before-and-after or split sides, both sides show the same underlying picture (same composition and subject) differing only in grade, colour, or texture, and each side's label matches its parameter-bound label; two different pictures on the two sides fail. Without a split, the single source picture stays intact.",
         "Text and captions retain readable contrast in the designated legibility frames."
       ]
     },
@@ -199,15 +199,16 @@
       "checks": [
         "The authored title, stations, or chapter labels match the treatment parameters.",
         "The visual hierarchy and spatial relationships remain clear and readable.",
-        "No required structure or label is clipped, duplicated, or detached."
+        "No required structure, image, or label is clipped, duplicated, detached, or overlapping another image, marker, label, or the source line.",
+        "Every character renders as a real glyph: a '?' placeholder, an empty box, or mojibake such as 'Â' or 'â€' anywhere in any frame fails."
       ]
     },
     "catalog-seam-transition-v1": {
       "completenessFrame": "final",
       "checks": [
-        "The transition follows its parameter-bound match axis and direction.",
-        "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
-        "The seam is smooth and does not introduce unrelated text or visual content."
+        "A real subject is visible: an outgoing or incoming picture, diagram, map, or a titled card with a heading and a source line. Frames that show only a band, stripe, sweep, line, or a single bare word on a flat colour field have no subject, and this check fails.",
+        "Where outgoing and incoming subjects both appear, the change between them follows the parameter-bound match axis and direction, with no black flashes or edge gaps.",
+        "The seam does not introduce unrelated text or visual content."
       ]
     }
   }
