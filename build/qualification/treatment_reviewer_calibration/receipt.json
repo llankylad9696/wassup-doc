@@ -1,0 +1,455 @@
+{
+  "schemaVersion": "TreatmentReviewerCalibrationReceiptV1",
+  "passed": true,
+  "fingerprint": {
+    "model": "gemini-3.5-flash-lite",
+    "tiebreakModel": "claude-haiku-5-5",
+    "thinkingLevel": "high",
+    "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+    "promptTemplateSha256": "1def3dba30af2bb558e7104d184635915149ff5cd11f74ed5552a448bd55d730",
+    "requestFormatVersion": "semantic-per-frame-v2",
+    "routeSha256": "7dfaef3a1ee65b972eb8e9590c6eeef5b51d36f6a9960075b0a5bb7891e834f0"
+  },
+  "setHash": "c7c3b748b6c118b267dc327261eada5ced3cb190e596742e79b7d347c22a2fff",
+  "inputKind": "full-frames",
+  "repeats": 3,
+  "thresholds": {
+    "repeats": 3,
+    "maxFalseAccepts": 0,
+    "maxFalseRejectRate": 0.1,
+    "minSelfAgreement": 0.95,
+    "minItems": 20
+  },
+  "metrics": {
+    "items": 46,
+    "falseAccepts": 0,
+    "falseRejects": 3,
+    "passLabelledRuns": 111,
+    "failLabelledRuns": 27,
+    "falseRejectRate": 0.02702702702702703,
+    "selfAgreementItems": 44,
+    "selfAgreement": 0.9565217391304348,
+    "blockedRuns": 0,
+    "unsureRuns": 2
+  },
+  "items": [
+    {
+      "id": "hw-arrow",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "hw-box-label",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "hw-callout-circle",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "outline-draw",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "vox-annotate",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "hw-path-text",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "yt-circle-pointer",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "parallax-zoom",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "parallax-unzoom",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "push-in",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "pull-back-reveal",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "rack-focus",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "decline-chart",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "count-up",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "UNSURE",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "number-wheel",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "split-flap-board",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "mk-line-graph",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "animated-bar-chart",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "nyt-graph",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "bar-chart-race",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "comparison-split",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "before-after-wipe",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "us-map-flow",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "us-map",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "marker-highlight",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "strikethrough-replace",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "grain-overlay",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "warm-grain",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "vignette",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "grade-split-reveal",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "pan-stations",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "scroll-camera-story",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "titlecard-calm",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "vignelli",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "swiss-grid",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "lt-side-rule",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "lt-accent-underline",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "cut-the-curve",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "match-cut",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "text-match-cut",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "directional-wipe",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    },
+    {
+      "id": "fade-through",
+      "label": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "UNSURE"
+      ]
+    },
+    {
+      "id": "light-sweep-pass",
+      "label": "FAIL",
+      "verdicts": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ]
+    }
+  ],
+  "frameInputsSha256": "a6cca6b659b25f1fd6b5b4706ab63eab13a9586921d5a078f7de952d1bd53081",
+  "engineCommit": "9db4fb6fdca06ba2d80945c9c52f9fefe3708814",
+  "createdAt": "2026-10-17T02:26:11.952Z",
+  "receiptSha256": "65748484d58885162a30454dcac01e96822b8021768274d93c4d75b022937be3"
+}
