@@ -5188,3 +5188,28 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - HARDCODED files edited this session (repin at the batched release adoption): p_stage_runtime, p_route_identity, rule_registry,
   p_engine_rebind, gate_file_tiers, llm_routing, provider_capabilities.
 - Nothing is running. No uncommitted engine work (only untracked plan/orders/* reports and build/.tmp-p04-replay-* scratch).
+
+## UPDATE 406 (2026-10-17 ~19:40 SAST) - part B verified; rehearsal through P06 with real grounding plumbing; P07 mix block diagnosed
+- 74d145f: rule row p06-tracked-only-when-grounded (UPDATE 405 step 2); test_provider_profiles fixed (pre-existing since F16
+  e76357e: web-discovery fell to the generic "provider-query" native query; now /w/api.php search, its real first leg);
+  DeepSeek measured as a visual reviewer (POST_VIDEO1_BACKLOG: not for EP001; never grounding; candidate paid fallback later).
+  Affected suite on 55d042b: 198/199 (that one test), then 338/338.
+- 8370411 (336/336): extractGroundingFrame used its own ffmpeg lookup (root/node_modules or PATH) -> P06 BLOCKED ENOENT
+  outside the engine root; now media_duration resolveBinary (shared, module-relative). P07 VISUAL_MIX_TARGET_MISSED now
+  names every miss. Rehearsal seed: new F21 places (Boulder City, Ragtown, Hualapai ancestral homelands) get honest
+  UNRESOLVED rows from a same-kind template + synthetic coordinates; tracked-annotation rows get the synthetic clip.
+- Rehearsal (copy root .tmp/w624-rehearsal/20261017T102642Z-02588b60/root - W624_COPY_ROOT must be the root/ subdir):
+  P03 COMPLETE (389), P06 COMPLETE 39 s with P06_SUBJECT_GROUNDING 42/42 GROUNDED (synthetic grounding service),
+  P07 BLOCKED: designed 0.86 (max 0.40), moving 0.27 (min 0.30), 3D 0.031 (min 0.04), adjacent repeats, globe-corridor 0.081.
+  Feasibility over the 259 offered units (scratchpad p07_feas.mjs): min designed 0.027, max 3D 0.745 -> synthetic editor
+  artifact (it minimises variety violations only; real Opus receives visualMixTargets). Max moving 0.270 < 0.30 -> seed
+  artifact (video only where the OLD P03's P05 had video), BUT a live-run risk too: nothing projects footage feasibility
+  before P07 spends Opus.
+- Findings for the user / next design: (1) 193 of 200 "threeDimensional" options are camera-rig-depth-stack (2.5D parallax of
+  a still) -> the 3D floor can be met with no real 3D model; category data is HARDCODED, flagged not changed.
+  (2) Real P04 Wikidata returned AMBIGUOUS for "Arizona" (archived data_values) -> live map rows on Arizona would be
+  unresolved; check coordinates disambiguation with contextTerms before EP001 live.
+- NEXT: (a) target-aware synthetic P07 editor (rehearsal only) + seed motion share >= target so P07 passes -> P08 -> extend
+  chain P09-P13; (b) P06 visual-mix feasibility projection (fail before P07 with exact max-achievable numbers, like P03 D);
+  (c) completion plan rows 3-12; warm preship -> ONE ship -> adopt -> EP001 live.
+- Nothing running. Usage at 19:15: 5h 4%, weekly 90%.
