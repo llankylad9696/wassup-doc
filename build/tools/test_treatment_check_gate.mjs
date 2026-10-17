@@ -214,6 +214,25 @@ try {
   const sharedSidecar = JSON.parse(fs.readFileSync(path.join(project, "index.motion.json"), "utf8"));
   assert.ok(sharedSidecar.assertions.some(a => a.kind === "appearsBy" && a.selector === "#fixture-b" && a.bySec === 9));
   assert.ok(two.projects[0].shared);
+
+  // lint findings go to the treatment whose id appears as whole segments anywhere in the selector token (longest id wins);
+  // only a selector naming no treatment is project-wide (2026-10-17: two video/tracked findings failed all 23 treatments)
+  const lint = await runTreatmentQaGate({
+    fixtureDir: project, cliPath: fakeCli, probeRunner: cleanProbe,
+    runCheck: runCheck(envelopeOf({ok: false, lint: {...section([
+      finding({selector: "#video-fixture-video-full-frame", code: "video_nested_in_timed_element", time: 0}),
+      finding({selector: "#stat-callout-fixture-stat-callout-number", code: "x_stat", time: 0}),
+      finding({selector: "#legacy_fixture-video-legacy-baseline", code: "x_legacy", time: 0}),
+      finding({selector: "html > body", code: "x_project", time: 0}),
+    ]), filesScanned: 1}})),
+    treatments: [{id: "video#full-frame", family: "still-camera", rootSelector: "#fixture-scene-1", startSec: 0, durationSec: 6},
+      {id: "callout#highlight", family: "annotation", rootSelector: "#fixture-scene-2", startSec: 6, durationSec: 6},
+      {id: "stat-callout#number", family: "annotation", rootSelector: "#fixture-scene-3", startSec: 12, durationSec: 6}],
+  });
+  const codes = id => lint.results.find(r => r.treatmentId === id).findings.map(f => f.code).sort();
+  assert.deepEqual(codes("video#full-frame"), ["video_nested_in_timed_element", "x_legacy", "x_project"]);
+  assert.deepEqual(codes("callout#highlight"), ["x_project"], "callout does not inherit stat-callout or video findings");
+  assert.deepEqual(codes("stat-callout#number"), ["x_project", "x_stat"]);
   console.log("test_treatment_check_gate: PASS");
 } finally {
   removeTempDirSafe(dir);

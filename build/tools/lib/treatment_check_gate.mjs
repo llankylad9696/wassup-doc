@@ -459,18 +459,24 @@ export function deterministicSummary(findings, {samples}) {
 
 // In a shared fixture project a finding belongs to the treatment its selector names (root, own selectors, or an id/class token ending
 // in the treatment id, e.g. #catalog-before-after-wipe). A lint/runtime finding that names no treatment is project-wide and belongs to
-// every treatment (2026-10-16: one treatment's `left` tween failed all 46 catalog treatments).
+// every treatment (2026-10-16: one treatment's `left` tween failed all 46 catalog treatments). The id may sit anywhere in the token as
+// whole hyphen-separated segments (#video-fixture-video-full-frame, #tracked-media-fixture-tracked-annotation-ring); when several
+// treatments match, the longest id owns it (stat-callout over callout). 2026-10-17: the ending-only match left those two findings
+// ownerless, so they failed all 23 treatment-fixture treatments.
 const selectorNames = (selector, treatment, ownSelectors) => {
-  if (!selector) return false;
-  if ([...ownSelectors].some(own => selector === own || selector.includes(own))) return true;
-  const id = String(treatment.id).split("#")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`[#.][\\w-]*-${id}(?![\\w-])`).test(selector);
+  if (!selector) return 0;
+  if ([...ownSelectors].some(own => selector === own || selector.includes(own))) return Number.MAX_SAFE_INTEGER;
+  const raw = String(treatment.id).split("#")[0];
+  const id = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`[#.](?:[\\w-]*[-_])?${id}(?:-[\\w-]*)?(?![\\w-])`).test(selector) ? raw.length : 0;
 };
 function belongsTo(finding, treatment, ownSelectors, shared, everyone = []) {
   if (!shared) return true;
   const selector = String(finding.selector || "");
   if (["lint", "runtime", "check"].includes(finding.section)) {
-    const owners = everyone.filter(other => selectorNames(selector, other.treatment, other.own));
+    const scored = everyone.map(other => ({other, score: selectorNames(selector, other.treatment, other.own)})).filter(row => row.score > 0);
+    const best = Math.max(0, ...scored.map(row => row.score));
+    const owners = scored.filter(row => row.score === best).map(row => row.other);
     return owners.length === 0 || owners.some(other => other.treatment.id === treatment.id);
   }
   if (selectorNames(selector, treatment, ownSelectors)) return true;
