@@ -12,7 +12,7 @@ import {buildPCheckedPair} from "../../build/tools/lib/p_candidate_evidence.mjs"
 import {candidateDataKinds,treatmentDataSatisfied} from "../../build/tools/lib/treatment_data.mjs";
 import {createArtifactManifest} from "../../build/tools/lib/artifact_manifest.mjs";
 import {commitPStage,validatePStageReceipt} from "../../build/tools/lib/p_stage_runtime.mjs";
-import {dataDemandValueIds,sealDataValueRow,sealDataValueSet} from "../../build/tools/lib/p_data_values.mjs";
+import {dataDemandValueIds,sealDataValueRow,sealDataValueSet,valueIdFor} from "../../build/tools/lib/p_data_values.mjs";
 import {loadFallbackLadderPolicy,planLadder} from "../../build/tools/lib/fallback_ladder.mjs";
 import {assessP00Currency} from "../../build/tools/lib/p00_context.mjs";
 import {canonicalizeForHash} from "../../build/tools/lib/stage_input_fingerprint.mjs";
@@ -63,7 +63,16 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
   };
   const opusClient={managedEditorialBudget:true,complete:async request=>{
     const input=JSON.parse(request.userText);
-    if(request.task==="p07-base-allocation")return makeEditorial(request,{beats:input.options.map(unit=>({beatId:unit.beatId,candidateId:unit.options[0]?.candidateId,treatmentId:unit.options[0]?.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: first judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]}))});
+    // An editor varies treatments: per unit take the least-recently-used treatment (repeats spaced as far apart as the options allow), so the
+    // engine's storyboard variety gates judge a plausible allocation rather than "first option everywhere".
+    if(request.task==="p07-base-allocation"&&input.repair?.violations&&Array.isArray(input.repair.previousBeats)){
+      // Variety repair (one round, as Opus gets): keep the previous picks; each flagged unit moves to a treatment that is neither flagged for
+      // it nor used by its neighbours, the one whose nearest other use is farthest away.
+      const flagged=new Map();for(const v of input.repair.violations)for(const key of v.unitKeys||[])flagged.set(key,new Set([...(flagged.get(key)||[]),v.treatmentId].filter(Boolean)));
+      const prev=input.repair.previousBeats,count=new Map();for(const row of prev)count.set(row.treatmentId,(count.get(row.treatmentId)||0)+1);
+      return makeEditorial(request,{beats:input.options.map((unit,index)=>{const key=`${unit.beatId}@${unit.wordStartMs}`,before=prev.find(row=>row.beatId===unit.beatId&&row.opportunityIds?.every(id=>unit.opportunityIds.includes(id)))||prev[index];if(!flagged.has(key))return {...before,opportunityIds:unit.opportunityIds,fallbackChain:[],parameterOptions:[]};const avoid=new Set([...flagged.get(key),prev[index-1]?.treatmentId,prev[index+1]?.treatmentId]);const nearest=t=>Math.min(Infinity,...prev.filter(row=>row.treatmentId===t&&!(row.beatId===unit.beatId&&row.wordStartMs===unit.wordStartMs)).map(row=>Math.abs(row.wordStartMs-unit.wordStartMs)));const pick=[...unit.options].filter(o=>!avoid.has(o.treatmentId)).sort((a,b)=>nearest(b.treatmentId)-nearest(a.treatmentId))[0]||unit.options[0];return {beatId:unit.beatId,candidateId:pick.candidateId,treatmentId:pick.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: variety repair",fallbackChain:[],parameterOptions:[]};})});
+    }
+    if(request.task==="p07-base-allocation"){const used=new Map();let previous=null,serialUnit=0;return makeEditorial(request,{beats:input.options.map(unit=>{const ranked=[...unit.options].sort((a,b)=>(used.get(a.treatmentId)??-1)-(used.get(b.treatmentId)??-1));const pick=ranked[0];if(pick){used.set(pick.treatmentId,serialUnit++);previous=pick.treatmentId;}return {beatId:unit.beatId,candidateId:pick?.candidateId,treatmentId:pick?.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: least-used judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]};})});}
     if(request.task==="p07-overlay-resolution")return makeEditorial(request,{selectedOptionIds:[]});
     throw Object.assign(new Error(`no synthetic P07 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
   }};
@@ -169,7 +178,9 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
   const known={"Arizona":[-111.9,34.2],"Nevada":[-116.9,39.3],"Hoover Dam":[-114.74,36.02],"Lake Mead":[-114.6,36.15],"Colorado River":[-114.73,36.01]};let syntheticCoordinates=0;
   // The P04 gate demands exactly the routed data demands of the CURRENT P03 (re-derived above); the archived template covers a superset.
   const demanded=dataDemandValueIds({opportunities:requirements,registryRoot:copyRoot}),templateById=new Map(dataValues.values.map(row=>[row.valueId,row])),absent=demanded.filter(id=>!templateById.has(id));
-  if(absent.length)throw new Error(`synthetic seed: ${absent.length} data demand(s) of the current P03 have no archived P04 row (${absent.slice(0,3).join(", ")})`);
+  // F20b folds a replacement rule's data needs into its shot's base row, so the same (dataKind, refId) demand now carries the base row's
+  // opportunityId: rebuild it from the archived row of the same kind and ref. A demand with no archived kind/ref still fails closed.
+  for(const id of absent){const match=requirements.flatMap(op=>(op.dataRefs||[]).flatMap(ref=>(ref.refIds?.length?ref.refIds:[null]).map(refId=>({op,dataKind:ref.kind,refId})))).find(row=>valueIdFor({opportunityId:row.op.opportunityId,dataKind:row.dataKind,refId:row.refId})===id);const template=match&&dataValues.values.find(row=>row.dataKind===match.dataKind&&(row.refId??null)===(match.refId??null));if(!template)throw new Error(`synthetic seed: data demand ${id} of the current P03 has no archived P04 row of the same kind and ref`);templateById.set(id,sealDataValueRow({...template,opportunityId:match.op.opportunityId}));}
   const rows=demanded.map(id=>templateById.get(id)).map(row=>{if(row.dataKind!=="coordinates"||row.status==="RESOLVED")return row;const label=row.query.label||row.refId,coords=known[label]||[-110+(parseInt(hash(label).slice(0,4),16)%2000)/100,30+(parseInt(hash(label).slice(4,8),16)%1500)/100],url=`https://synthetic.invalid/coordinates/${encodeURIComponent(label)}`,exchange={url,sha256:hash(`SYNTHETIC:${label}`)};syntheticCoordinates++;return sealDataValueRow({...row,status:"RESOLVED",sourceId:"w623-synthetic",value:{type:"coordinate-point",crs:"OGC:CRS84",lon:coords[0],lat:coords[1],label,externalId:null},provenance:{sourceUrl:url,adapter:"w623-synthetic",contractRef:{file:"W623_SYNTHETIC.json",path:null},transport:"synthetic",exchanges:[exchange],disambiguation:{method:"exact-unique-label",matchedTerms:[label]},retrievedAt:new Date().toISOString()},rights:{license:"owned",attribution:"SYNTHETIC W623 coordinate",commercialUse:false,evidenceRef:url},attempts:[{sourceId:"w623-synthetic",rank:1,status:"resolved",code:null,message:"SYNTHETIC rehearsal coordinate",cached:false,nextEligibleAt:null,exchanges:[exchange]}],code:null});});
   const sealedValues=sealDataValueSet({episodeId:episode,runId,registryHash:dataValues.registryHash,values:rows});
   replaceArtifact(copyRoot,p04,"data-sources",dataSources);replaceArtifact(copyRoot,p04,"data-values",sealedValues);
