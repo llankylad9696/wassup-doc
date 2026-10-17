@@ -21,7 +21,8 @@ function existingBinary(candidate) {
   try { return fs.statSync(candidate).isFile() ? candidate : ""; } catch { return ""; }
 }
 
-function resolveBinary(name) {
+/** The project-resolved ffmpeg/ffprobe: FFMPEG_PATH/FFPROBE_PATH, else the packaged static binary (module-relative, so any root works), else PATH. */
+export function resolveBinary(name) {
   const envName = name === "ffmpeg" ? "FFMPEG_PATH" : "FFPROBE_PATH";
   const configured = existingBinary(text(process.env[envName]));
   if (configured) return configured;

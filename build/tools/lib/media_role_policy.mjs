@@ -435,7 +435,9 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
 
 export function requireVisualMixTargets(assessment) {
   const first = assessment?.violations?.[0];
-  if (first) throw Object.assign(new Error(`VISUAL_MIX_TARGET_MISSED ${first.key} actual ${first.actual} target ${first.target}`), {code:"VISUAL_MIX_TARGET_MISSED", assessment});
+  // Every miss is named with its numbers: a run that reports only the first hides the rest until the next attempt.
+  const rest = assessment.violations.slice(1).map(row => `${row.key} actual ${row.actual} target ${row.target}`);
+  if (first) throw Object.assign(new Error(`VISUAL_MIX_TARGET_MISSED ${first.key} actual ${first.actual} target ${first.target}${rest.length ? `; also ${rest.join("; ")}` : ""}`), {code:"VISUAL_MIX_TARGET_MISSED", assessment});
   return assessment;
 }
 

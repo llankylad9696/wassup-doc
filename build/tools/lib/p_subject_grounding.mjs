@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {renameWithRetry} from "./files.mjs";
+import {resolveBinary} from "./media_duration.mjs";
 
 export const GROUNDING_PROMPT_VERSION = "subject-grounding-v1";
 export const GROUNDING_TASKS = Object.freeze({locate: "p06-subject-grounding", check: "p06-subject-grounding-check"});
@@ -56,15 +57,10 @@ export function decideGrounding({locate, check, limits = GROUNDING_LIMITS}) {
   return {status: "GROUNDED", bbox: {x: round(box.x), y: round(box.y), w: round(box.w), h: round(box.h)}, iou: round(iou)};
 }
 
-function ffmpegPath(root) {
-  const bundled = path.join(root, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
-  return process.env.FFMPEG_PATH || (fs.existsSync(bundled) ? bundled : "ffmpeg");
-}
-
 /** One JPEG frame of a source at timeMs (the frame the tracking anchor starts on). */
 export function extractGroundingFrame({root, file, timeMs}) {
   if (!fs.existsSync(file)) throw fail("MISSING_FIELD", "grounding source file is missing");
-  const result = spawnSync(ffmpegPath(root), ["-hide_banner", "-loglevel", "error", "-ss", (Math.max(0, timeMs) / 1000).toFixed(3), "-i", file, "-frames:v", "1", "-q:v", "2", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"], {shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 120000});
+  const result = spawnSync(resolveBinary("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-ss", (Math.max(0, timeMs) / 1000).toFixed(3), "-i", file, "-frames:v", "1", "-q:v", "2", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"], {shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 120000});
   if (result.error || result.status !== 0 || !result.stdout?.length) throw fail("TECHNICAL_REJECT", `grounding frame extraction failed: ${result.error?.message || String(result.stderr || "").slice(0, 200)}`);
   return {bytes: result.stdout, sha256: sha(result.stdout), timeMs};
 }
