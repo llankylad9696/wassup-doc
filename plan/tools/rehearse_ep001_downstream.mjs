@@ -112,12 +112,13 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
   const categoryOf=o=>(categories??=loadTreatmentCategories(copyRoot))[o.treatmentId]?.category||"other";
   const isMoving=o=>["video","footage"].includes(o.candidateSummary?.mediaType);
   const isDesigned=o=>["maps","threeDimensional","data","designed"].includes(categoryOf(o))||!["video","image"].includes(o.candidateSummary?.mediaType);
-  const mixCost=(o,t={})=>{const n=mix.n+1,cat=categoryOf(o);let c=0;
-    if(isDesigned(o)&&(mix.designed+1)/n>(t.maximumDesignedShare??1))c+=6;
+  const mixCost=(o,t={},unit={},budget=null)=>{const n=mix.n+1,cat=categoryOf(o);let c=0;
+    // A unit carrying an essential designed overlay is designed already: give it a real base; others share the remaining budget.
+    if(unit.carriesDesignedOverlay){if(isDesigned(o))c+=6;}else if(isDesigned(o)&&(mix.designed+1)/n>(budget?.designedShareLeftForOtherUnits??t.maximumDesignedShare??1))c+=6;
     if(isMoving(o)&&mix.moving/n<(t.minimumMovingFootageShare??0))c-=4;
     const floor=t.capabilityFloors?.[cat];if(Number.isFinite(floor)&&(mix.byCategory[cat]||0)/n<floor)c-=3;
     if(((mix.byTreatment[o.treatmentId]||0)+1)/n>(t.variety?.maximumSingleTreatmentShare??1)&&n>12)c+=6;return c;};
-  const mixPlace=o=>{mix.n++;if(isDesigned(o))mix.designed++;if(isMoving(o))mix.moving++;const cat=categoryOf(o);mix.byCategory[cat]=(mix.byCategory[cat]||0)+1;mix.byTreatment[o.treatmentId]=(mix.byTreatment[o.treatmentId]||0)+1;};
+  const mixPlace=(o,unit={})=>{mix.n++;if(isDesigned(o)&&!unit.carriesDesignedOverlay)mix.designed++;if(isMoving(o))mix.moving++;const cat=categoryOf(o);mix.byCategory[cat]=(mix.byCategory[cat]||0)+1;mix.byTreatment[o.treatmentId]=(mix.byTreatment[o.treatmentId]||0)+1;};
   const makeEditorial=(request,decision)=>{
     const response=syntheticEditorialResponse({request,decision,stageId:"P07",runId,policy,id:`${++serial}`});
     (responses.responses.P07.pRouteClients.opus[request.task]??=[]).push({requestSchema:request.responseJsonSchema||null,request:JSON.parse(request.userText),decision,synthetic:true});
@@ -131,7 +132,7 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
     if(request.task==="p07-base-allocation"){
       const chapters=input.alignment?.chapters||[],prior=(input.variety?.priorUnits||[]).map(row=>({beatId:String(row.unitKey).split("@")[0],wordStartMs:row.wordStartMs,wordEndMs:row.wordEndMs,candidateId:row.candidateId,treatmentId:row.treatmentId,opportunityIds:[],rationale:"SYNTHETIC: prior part",fallbackChain:[],parameterOptions:[]})),placed=[];
       const cost=rows=>evaluateStoryboardVariety({rows,priorRows:prior,chapters,profile:varietyProfile()}).violations.length;
-      return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:o.treatmentId==="still-motion"?[{name:"variant",value:["push-in","pan","pull-out","parallax"][(mix.byTreatment["still-motion"]||0)%4]}]:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:100*cost([...placed,rowFor(o)])+mixCost(o,input.visualMixTargets)+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick){placed.push(row);mixPlace(pick);}return row;})});
+      return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:o.treatmentId==="still-motion"?[{name:"variant",value:["push-in","pan","pull-out","parallax"][(mix.byTreatment["still-motion"]||0)%4]}]:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:100*cost([...placed,rowFor(o)])+mixCost(o,input.visualMixTargets,unit,input.designedBudget)+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick){placed.push(row);mixPlace(pick,unit);}return row;})});
     }
     // Synthetic overlay editor: every essential overlay requirement (charts, numbers) gets its first offered option, as an editor must.
     if(request.task==="p07-overlay-resolution"){

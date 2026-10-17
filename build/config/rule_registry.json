@@ -6004,6 +6004,25 @@
       "status": "enforced"
     },
     {
+      "id": "p07-base-editor-sees-designed-overlay-budget",
+      "statement": "The P07 base editor is told which allocation units will carry an essential map, chart or 3D overlay (carriesDesignedOverlay, the visual-mix gate's own containment rule) and the designed share left for every other unit (designedBudget), because the gate counts an overlay-carrying shot as designed while overlays are resolved after the base.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 407; EP001 rehearsal 2026-10-17 (designed share 0.57 with base alone at 0.398)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_base_allocation.mjs",
+          "symbol": "designedBudget"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p07_base_allocation.mjs",
+          "symbol": "carriesDesignedOverlay",
+          "assertion": "const mixPayload=JSON.parse(mixRequest.userText);assert.equal(mixPayload.options[0].carriesDesignedOverlay,true,\"F22 the overlay-carrying unit is marked for the base editor\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",

@@ -59,6 +59,11 @@ const valid = await allocateBaseAndSignature({inventory, opportunities, wordAlig
 assert.deepEqual([allocationRoute.task,allocationRoute.provider,allocationRoute.model,allocationRoute.reasoningEffort],["p07-base-allocation","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
+// F22: a unit that will carry an essential designed overlay is marked, and the designed share left for the rest is stated.
+{let mixRequest;const firstUnit=JSON.parse(allocationRoute.userText).options[0],span={opportunityId:"opp-overlay",wordStartMs:firstUnit.wordStartMs,wordEndMs:firstUnit.wordEndMs};
+await allocateBaseAndSignature({inventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices), request => {mixRequest=request;}), opusBudget: budget, visualMixTargets:{maximumDesignedShare:0.4}, designedOverlay:{spans:[span],episodeUnits:10,carryingUnits:2}});
+const mixPayload=JSON.parse(mixRequest.userText);assert.equal(mixPayload.options[0].carriesDesignedOverlay,true,"F22 the overlay-carrying unit is marked for the base editor");
+assert.deepEqual(mixPayload.designedBudget,{episodeUnits:10,unitsCarryingDesignedOverlay:2,designedOverlayShare:0.2,designedShareLeftForOtherUnits:0.2});assert.match(mixRequest.systemText,/carriesDesignedOverlay/);}
 const designedId="designed:"+"a".repeat(24);
 const designedOp={episodeId,requirements:[{opportunityId:"op-designed",beatId:"beat-designed",kind:"data",requiredness:"MANDATORY",candidateTreatmentIds:["map-locator"],wordIds:["w-000001"],dataRefs:[{kind:"coordinates",refIds:["place"]}]}]};
 const designedInventory={...inventory,usable:[{candidateId:designedId,opportunityId:"op-designed",kind:"designed",provenance:"project-designed",treatmentOptions:["map-locator"]}],qualifiedTreatmentCoverage:{covered:1,total:1,opportunities:[{opportunityId:"op-designed",status:"COVERED"}]},capabilitySnapshot:{...capabilities,treatments:[{id:"map-locator",status:"qualified"}]}};

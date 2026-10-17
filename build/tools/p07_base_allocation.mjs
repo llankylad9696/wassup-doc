@@ -178,7 +178,7 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
@@ -237,9 +237,12 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   // compactOptions is the prompt payload (shortlisted options only); fullGroups keeps every qualified option for the engine fallbackChain,
   // which the validator recomputes from all options (the chain was computed from the compact unit's missing allOptions -> always []).
   const fullGroups = [...groups.values()];
-  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+  // A unit that will carry an essential designed overlay (same containment rule as the visual-mix gate) already counts as designed.
+  const carries = group => (designedOverlay?.spans || []).some(span => group.wordStartMs <= span.wordStartMs && span.wordEndMs <= group.wordEndMs);
+  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options, ...(carries(group) ? {carriesDesignedOverlay: true} : {})}));
+  const designedBudget = designedOverlay && visualMixTargets ? (() => { const units = Number.isInteger(designedOverlay.carryingUnits) ? designedOverlay.carryingUnits : 0, share = Math.min(1, units / Math.max(1, designedOverlay.episodeUnits)); return {episodeUnits: designedOverlay.episodeUnits, unitsCarryingDesignedOverlay: units, designedOverlayShare: Number(share.toFixed(4)), designedShareLeftForOtherUnits: Number(Math.max(0, visualMixTargets.maximumDesignedShare - share).toFixed(4))}; })() : null;
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{})})).slice(0, 24)}`;
+  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{}),...(designedBudget?{designedBudget}:{})})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
@@ -251,8 +254,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
     ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
+    ...(designedBudget ? ["A unit marked carriesDesignedOverlay will receive an essential map, chart or 3D overlay after this allocation, so it already counts as designed in maximumDesignedShare: give it real footage or a real still with motion as its base. designedBudget.designedShareLeftForOtherUnits is the designed share left for every other unit across the episode; keep designed base treatments within it."] : []),
   ].join("\n");
-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{})};
+  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{}),...(designedBudget?{designedBudget}:{})};
   const decide=async({attempt=0,repair=null}={})=>{
   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);
