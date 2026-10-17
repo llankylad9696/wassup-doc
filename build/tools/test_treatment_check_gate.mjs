@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {
   CHECK_SAMPLES, HOUSE_MIN_TEXT_PX, MARKER_MIN_OVERLAP, buildMotionSidecar, evaluateTreatmentProbes, normalizeTreatmentDescriptor, parseCheckEnvelope,
-  isExpectedSeamOverlap, runTreatmentQaGate, sampleTimesFor,
+  isExpectedSeamOverlap, runTreatmentQaGate, sampleTimesFor, windowCoversComposition,
 } from "./lib/treatment_check_gate.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +41,15 @@ assert.deepEqual(sampleTimesFor({startSec: 12, durationSec: 6}, 2), [13.5, 16.5]
 // --- motion sidecar per family (the order: motion -> keepsMoving over the root; overlay -> appearsBy + staysInFrame; transition -> before)
 const motion = buildMotionSidecar([treatmentOf({family: "still-camera"})]);
 assert.deepEqual(motion.assertions.find(a => a.kind === "keepsMoving"), {kind: "keepsMoving", withinSelector: "#fixture-t1", maxStaticSec: 3});
+// 2026-10-17 qualification #9: one case (camera-dolly-zoom at 90 s) gated alone inside the 121 s fixture got keepsMoving over the whole
+// timeline ("nothing moves between 0s and 90.24s"). A project is shared unless the one treatment's window is the whole composition.
+{
+  const fixtureHtml = '<div data-start="0" data-duration="121.0000"></div><div id="fixture-scene-41" data-start="90.0000" data-duration="3.0000"></div>';
+  assert.equal(windowCoversComposition({startSec: 90, durationSec: 3}, fixtureHtml), false, "a case inside a longer fixture does not cover it");
+  assert.equal(windowCoversComposition({startSec: 0, durationSec: 121}, fixtureHtml), true, "a treatment spanning the composition covers it");
+  assert.equal(windowCoversComposition({startSec: 0, durationSec: 6}, "<main></main>"), true, "an untimed single-treatment page is covered");
+  assert.equal(buildMotionSidecar([treatmentOf({family: "still-camera"})], {shared: true}).assertions.some(a => a.kind === "keepsMoving"), false, "shared projects use windowed liveness, not keepsMoving");
+}
 const overlay = buildMotionSidecar([treatmentOf({family: "annotation", overlaySelectors: ["#fixture-t1 .label"]})]);
 assert.deepEqual(overlay.assertions.map(a => a.kind), ["appearsBy", "staysInFrame"]);
 assert.equal(overlay.assertions[0].selector, "#fixture-t1 .label");

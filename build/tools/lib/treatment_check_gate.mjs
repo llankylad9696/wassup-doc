@@ -98,8 +98,14 @@ export const defaultMaxStaticSec = durationSec => round3(Math.max(MIN_STATIC_SEC
  * outgoing subject is already on screen when its window opens, so HyperFrames "before" reads it as never appearing); static: appearsBy. keepsMoving is window-agnostic in HyperFrames, so
  * for a project that holds several treatments it is replaced by the windowed liveness probe (see evaluateTreatmentProbes).
  */
-export function buildMotionSidecar(treatments) {
-  const shared = treatments.length > 1;
+/** True when the treatment window is the whole composition (every timed element ends by the window end and the window starts at 0). */
+export function windowCoversComposition(treatment, html) {
+  const ends = [...String(html).matchAll(/data-start="([d.]+)"[^>]*?data-duration="([d.]+)"/g)].map(match => Number(match[1]) + Number(match[2])).filter(Number.isFinite);
+  const compositionEnd = ends.length ? Math.max(...ends) : 0;
+  return treatment.startSec <= 1e-3 && compositionEnd <= treatment.startSec + treatment.durationSec + 1e-3;
+}
+
+export function buildMotionSidecar(treatments, {shared = treatments.length > 1} = {}) {
   const assertions = [];
   for (const t of treatments) {
     const appearBy = round3(t.startSec + (t.appearsByOffsetSec ?? t.durationSec * 0.5));
@@ -567,15 +573,18 @@ export async function runTreatmentQaGate({
 
   const projects = [];
   for (const [projectDir, group] of byProject) {
-    const shared = group.length > 1;
+    let shared = group.length > 1;
     const failAll = (findings, extra = {}) => { for (const t of group) results.set(t.id, failedResult(t.id, findings, samples, {projectDir, ...extra})); projects.push({projectDir, ok: false, reason: findings[0].message}); };
     const gateFinding = (code, message) => ({source: "gate", section: "gate", code, severity: "error", message, selector: null, bbox: null, timeSec: null, sourceFile: null, snapshot: null});
     const indexFile = path.join(projectDir, "index.html");
     if (!fs.existsSync(indexFile)) { failAll([gateFinding("gate_input_invalid", `project has no index.html: ${projectDir}`)]); continue; }
+    // A project is shared unless its one treatment spans the whole composition: gating one case of a multi-case fixture (the incremental
+    // path) must sample that case's window, attribute only its own findings and use windowed liveness (keepsMoving is not window-aware).
+    if (!shared) shared = !windowCoversComposition(group[0], fs.readFileSync(indexFile, "utf8"));
     if (cliError) { failAll([gateFinding("check_unavailable", `the pinned HyperFrames CLI cannot be resolved: ${cliError}`)]); continue; }
     const otherSidecars = fs.readdirSync(projectDir).filter(name => name.endsWith(".motion.json") && name !== SIDECAR_NAME);
     if (otherSidecars.length) { failAll([gateFinding("gate_input_invalid", `unexpected motion sidecar(s) ${otherSidecars.join(", ")} would make check ambiguous`)]); continue; }
-    const sidecar = buildMotionSidecar(group);
+    const sidecar = buildMotionSidecar(group, {shared});
     const sidecarText = `${JSON.stringify(sidecar, null, 2)}\n`;
     if (writeSidecar) fs.writeFileSync(path.join(projectDir, SIDECAR_NAME), sidecarText);
     const args = shared
