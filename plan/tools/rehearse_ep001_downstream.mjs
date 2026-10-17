@@ -12,7 +12,7 @@ import {buildPCheckedPair} from "../../build/tools/lib/p_candidate_evidence.mjs"
 import {candidateDataKinds,treatmentDataSatisfied} from "../../build/tools/lib/treatment_data.mjs";
 import {createArtifactManifest} from "../../build/tools/lib/artifact_manifest.mjs";
 import {commitPStage,validatePStageReceipt} from "../../build/tools/lib/p_stage_runtime.mjs";
-import {sealDataValueRow,sealDataValueSet} from "../../build/tools/lib/p_data_values.mjs";
+import {dataDemandValueIds,sealDataValueRow,sealDataValueSet} from "../../build/tools/lib/p_data_values.mjs";
 import {loadFallbackLadderPolicy,planLadder} from "../../build/tools/lib/fallback_ladder.mjs";
 import {assessP00Currency} from "../../build/tools/lib/p00_context.mjs";
 import {canonicalizeForHash} from "../../build/tools/lib/stage_input_fingerprint.mjs";
@@ -32,6 +32,8 @@ import {emitPChapter} from "../../build/tools/lib/p_render_adapters.mjs";
 import {loadDeliveryProfile} from "../../build/tools/lib/delivery_profiles.mjs";
 import {loadTreatmentRegistry} from "../../build/tools/lib/treatment_registry.mjs";
 import {renderHyperFramesGpu} from "../../build/tools/lib/hyperframes_render_wrapper.mjs";
+import {reopenPStages} from "../../build/tools/lib/p_engine_rebind.mjs";
+import {visualPlanCacheEntry,visualPlanRequestKind} from "../../build/tools/lib/p03_visual_plan.mjs";
 
 const engineRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 // The channel sits beside the engine checkout (../channels) or beside the checkout that owns a lane worktree (../../../channels);
@@ -138,6 +140,11 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
   if(!template||!templateAsset)throw new Error("no checked image template is available for synthetic stills");
   const ladderPolicy=loadFallbackLadderPolicy(copyRoot),held=new Set(requirements.filter(row=>["MANDATORY","REQUIRED","essential"].includes(row.requiredness)&&row.claimLevel!=="abstract"&&planLadder(row,ladderPolicy).length).filter((_,index)=>index%10===0).map(row=>row.opportunityId));
   const currentById=new Map(requirements.map(row=>[row.opportunityId,row]));
+  // The archived templates were produced for the old P03; the re-derived P03 keeps a subset of its opportunities, so every row of a
+  // requirement the current P03 no longer has is dropped (P06 refuses an option that names a missing current requirement).
+  const current=row=>currentById.has(row?.requirementId);
+  const pruneDemand=value=>{for(const key of ["requirements","gaps","notNeeded","deferred"])if(Array.isArray(value[key]))value[key]=value[key].filter(current);return value;};
+  options.items=options.items.filter(current);checks.items=checks.items.filter(current);contexts.items=contexts.items.filter(ctx=>currentById.has(ctx.requirement?.opportunityId));dataSources.sources=dataSources.sources.filter(current);pruneDemand(demand);
   const accepted=checks.items.filter(row=>row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&!held.has(row.requirementId)&&contexts.items.some(ctx=>ctx.requirement?.opportunityId===row.requirementId&&JSON.stringify(ctx.requirement)===JSON.stringify(currentById.get(row.requirementId))&&ctx.contextHash===row.checkContextHash)),acceptedByReq=new Map();for(const row of accepted){const prior=acceptedByReq.get(row.requirementId);if(!prior||(row.visualAssessment?.score||row.luna?.score||0)>(prior.visualAssessment?.score||prior.luna?.score||0))acceptedByReq.set(row.requirementId,row);}
   if(held.size){checks.items=checks.items.filter(row=>!held.has(row.requirementId));for(const ledger of options.items.filter(row=>held.has(row.requirementId)))for(const option of ledger.options){option.status="not-needed";option.reason="budget";}demand.notNeeded=options.items.flatMap(row=>row.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:row.requirementId,candidateId:option.candidateId,status:"not-needed",reason:option.reason||"budget"})));demand.summary.notNeeded=demand.notNeeded.length;}
   const usedRealIds=new Set([...acceptedByReq.values()].map(row=>row.candidateId));for(const asset of material.assets.filter(row=>usedRealIds.has(row.candidateId))){const from=path.join(sourceRoot,asset.path),to=path.join(copyRoot,asset.path);if(!fs.existsSync(from))throw new Error(`accepted source material is absent: ${asset.candidateId}`);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(from,to);}
@@ -155,12 +162,18 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
     if((requirement.dataRefs||[]).length){const dataSourceHash=hash(`SYNTHETIC-data:${candidateId}`),source={runId,requirementId:requirement.opportunityId,providerId:"owned-library",queryVariantId:candidate.provenance.queryVariantId,pageKey:option.pageKey,candidateId,dataSourceHash,dataKinds:[...new Set(requirement.dataRefs.map(row=>row.kind))],status:"completed",frontierEvidence:{status:"completed",attempt:1,nextEligibleAt:null,errors:[]}};dataSources.sources.push(source);option.dataSourceHash=dataSourceHash;}
     candidates.items.push(candidate);checks.items.push(check);contexts.items.push(checkContext);material.assets.push(asset);ledger.options.push(option);syntheticCount++;
   }
+  // The P05 gate recounts the handoff census from the (pruned + synthetic) options, checks and gaps.
+  demand.notNeeded=options.items.flatMap(row=>row.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:row.requirementId,candidateId:option.candidateId,status:"not-needed",reason:option.reason||"budget"})));
+  demand.summary.notNeeded=demand.notNeeded.length;demand.summary.unmet=demand.gaps.length;
   demand.summary.checked=checks.items.length;
   const known={"Arizona":[-111.9,34.2],"Nevada":[-116.9,39.3],"Hoover Dam":[-114.74,36.02],"Lake Mead":[-114.6,36.15],"Colorado River":[-114.73,36.01]};let syntheticCoordinates=0;
-  const rows=dataValues.values.map(row=>{if(row.dataKind!=="coordinates"||row.status==="RESOLVED")return row;const label=row.query.label||row.refId,coords=known[label]||[-110+(parseInt(hash(label).slice(0,4),16)%2000)/100,30+(parseInt(hash(label).slice(4,8),16)%1500)/100],url=`https://synthetic.invalid/coordinates/${encodeURIComponent(label)}`,exchange={url,sha256:hash(`SYNTHETIC:${label}`)};syntheticCoordinates++;return sealDataValueRow({...row,status:"RESOLVED",sourceId:"w623-synthetic",value:{type:"coordinate-point",crs:"OGC:CRS84",lon:coords[0],lat:coords[1],label,externalId:null},provenance:{sourceUrl:url,adapter:"w623-synthetic",contractRef:{file:"W623_SYNTHETIC.json",path:null},transport:"synthetic",exchanges:[exchange],disambiguation:{method:"exact-unique-label",matchedTerms:[label]},retrievedAt:new Date().toISOString()},rights:{license:"owned",attribution:"SYNTHETIC W623 coordinate",commercialUse:false,evidenceRef:url},attempts:[{sourceId:"w623-synthetic",rank:1,status:"resolved",code:null,message:"SYNTHETIC rehearsal coordinate",cached:false,nextEligibleAt:null,exchanges:[exchange]}],code:null});});
+  // The P04 gate demands exactly the routed data demands of the CURRENT P03 (re-derived above); the archived template covers a superset.
+  const demanded=dataDemandValueIds({opportunities:requirements,registryRoot:copyRoot}),templateById=new Map(dataValues.values.map(row=>[row.valueId,row])),absent=demanded.filter(id=>!templateById.has(id));
+  if(absent.length)throw new Error(`synthetic seed: ${absent.length} data demand(s) of the current P03 have no archived P04 row (${absent.slice(0,3).join(", ")})`);
+  const rows=demanded.map(id=>templateById.get(id)).map(row=>{if(row.dataKind!=="coordinates"||row.status==="RESOLVED")return row;const label=row.query.label||row.refId,coords=known[label]||[-110+(parseInt(hash(label).slice(0,4),16)%2000)/100,30+(parseInt(hash(label).slice(4,8),16)%1500)/100],url=`https://synthetic.invalid/coordinates/${encodeURIComponent(label)}`,exchange={url,sha256:hash(`SYNTHETIC:${label}`)};syntheticCoordinates++;return sealDataValueRow({...row,status:"RESOLVED",sourceId:"w623-synthetic",value:{type:"coordinate-point",crs:"OGC:CRS84",lon:coords[0],lat:coords[1],label,externalId:null},provenance:{sourceUrl:url,adapter:"w623-synthetic",contractRef:{file:"W623_SYNTHETIC.json",path:null},transport:"synthetic",exchanges:[exchange],disambiguation:{method:"exact-unique-label",matchedTerms:[label]},retrievedAt:new Date().toISOString()},rights:{license:"owned",attribution:"SYNTHETIC W623 coordinate",commercialUse:false,evidenceRef:url},attempts:[{sourceId:"w623-synthetic",rank:1,status:"resolved",code:null,message:"SYNTHETIC rehearsal coordinate",cached:false,nextEligibleAt:null,exchanges:[exchange]}],code:null});});
   const sealedValues=sealDataValueSet({episodeId:episode,runId,registryHash:dataValues.registryHash,values:rows});
   replaceArtifact(copyRoot,p04,"data-sources",dataSources);replaceArtifact(copyRoot,p04,"data-values",sealedValues);
-  const discoveryDemand=rolePayload(copyRoot,p04,"demand");for(const row of discoveryDemand.requirements)row.expectedAccepts=Math.max(0,row.have*row.acceptRate);replaceArtifact(copyRoot,p04,"demand",discoveryDemand);
+  const discoveryDemand=pruneDemand(rolePayload(copyRoot,p04,"demand"));for(const row of discoveryDemand.requirements)row.expectedAccepts=Math.max(0,row.have*row.acceptRate);replaceArtifact(copyRoot,p04,"demand",discoveryDemand);
   const judgeCalls=rolePayload(copyRoot,p05,"luna-call-receipts");judgeCalls.calls=judgeCalls.calls.filter(call=>checks.items.some(check=>check.candidateHash===String(call.candidateHash||"").replace(/^sha256:/,"")&&check.requirementHash===String(call.requirementHash||"").replace(/^sha256:/,"")));
   for(const [role,payload] of [["candidates",candidates],["checks",checks],["check-contexts",contexts],["motion-options",options],["source-materializations",material],["demand",demand],["luna-call-receipts",judgeCalls]])replaceArtifact(copyRoot,p05,role,payload);
   const currency=assessP00Currency({root:copyRoot,episode,runId});if(!currency.ok)throw new Error(`synthetic seed cannot bind current P00: ${currency.errors.join("; ")}`);
@@ -194,7 +207,15 @@ export function rehearsalCopyFilter(relative,isDirectory,runId,episode){
   return true;
 }
 
-export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot}={}){
+// The archived P04/P05 receipts of the source run are the synthetic seed's templates (W624).
+export function restoreP04P05Templates({copyRoot,episode,archiveRelative,force=false}){
+  // force: a reseed on a reused copy starts again from the archived templates, never from its own earlier synthetic output.
+  if(!force&&fs.existsSync(receiptPath(copyRoot,episode,"P04")))return;
+  const copy={copyRoot};
+  for(const stage of ["P04","P05"]){const archived=read(path.join(copy.copyRoot,archiveRelative,`build/runtime/pipeline/${episode}/receipts/${stage}.json`));for(const row of archived.outputs){for(const relative of [row.path,row.manifestPath]){const from=path.join(copy.copyRoot,archiveRelative,relative),to=path.join(copy.copyRoot,relative);if(!fs.existsSync(from))throw new Error(`archived ${stage} template is missing ${relative}`);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(from,to);}}write(receiptPath(copy.copyRoot,episode,stage),archived);}
+}
+
+export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot,rederiveP03=false}={}){
   const binding=read(path.join(sourceRoot,"build/intake/current_input_binding.json"));
   const pointer=read(path.join(sourceRoot,"build/runtime/pipeline",binding.episode,"current.json"));
   const {episodeId:episode,runId}=pointer;
@@ -206,19 +227,54 @@ export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot}={}){
   const copy=reuse?{copyRoot:path.resolve(reuse),runDir:path.dirname(path.resolve(reuse)),stats:{reused:true}}:createContainedCopy({sourceRoot,scratchRoot:scratch,withCodexCli:false,shouldCopy:(relative,isDirectory)=>rehearsalCopyFilter(relative,isDirectory,runId,episode)});
   isolateCopyGit({copyRoot:copy.copyRoot,sourceRoot});
   bindCopiedQualificationLedger({copyRoot:copy.copyRoot,sourceRoot,episode});
-  if(!fs.existsSync(receiptPath(copy.copyRoot,episode,"P04"))){for(const stage of ["P04","P05"]){const archived=read(path.join(copy.copyRoot,archiveRelative,`build/runtime/pipeline/${episode}/receipts/${stage}.json`));for(const row of archived.outputs){for(const relative of [row.path,row.manifestPath]){const from=path.join(copy.copyRoot,archiveRelative,relative),to=path.join(copy.copyRoot,relative);if(!fs.existsSync(from))throw new Error(`archived ${stage} template is missing ${relative}`);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(from,to);}}write(receiptPath(copy.copyRoot,episode,stage),archived);}}
+  if(!rederiveP03)restoreP04P05Templates({copyRoot:copy.copyRoot,episode,archiveRelative});
   const jobRoot=path.join(copy.copyRoot,"production/jobs"),jobFolder=fs.readdirSync(jobRoot,{withFileTypes:true}).filter(row=>row.isDirectory()).find(row=>{try{return read(path.join(jobRoot,row.name,"job.json")).jobId===pointer.jobId;}catch{return false;}});
   if(!jobFolder)throw new Error(`job missing: ${pointer.jobId}`);
   const jobPath=path.join("production/jobs",jobFolder.name);
   const marker={schemaVersion:"W624DownstreamRehearsalV1",synthetic:true,episode,runId,sourceRunPrefix:prefix,sourceArchive:archiveRelative,preparedAt:new Date().toISOString()};
   fs.writeFileSync(path.join(copy.copyRoot,"W623_SYNTHETIC.json"),JSON.stringify(marker,null,2)+"\n");
-  return {...copy,episode,runId,jobPath,marker};
+  return {...copy,episode,runId,jobPath,marker,archiveRelative,jobId:pointer.jobId};
+}
+
+/**
+ * Mirror the adoption of the current engine: the next ship's engine rebind reopens EP001 at or before P03 (P03's traced reads changed,
+ * e.g. F20 501133b), so the copy reopens from P03 through the production reopen and re-derives P03 with the current engine. Visual
+ * plans come only from the content-addressed cache; a miss fails closed (a rehearsal never makes a model call and never completes P03
+ * with a beat that lost its plan).
+ */
+export async function rederiveP03({copy}){
+  const marker=path.join(copy.runDir,"p03-rederive.json");
+  if(fs.existsSync(marker)&&fs.existsSync(receiptPath(copy.copyRoot,copy.episode,"P03"))){restoreP04P05Templates({...copy,force:process.env.W624_RESEED==="1"});return read(marker);}
+  const before=hash(fs.readFileSync(receiptPath(copy.copyRoot,copy.episode,"P03")));
+  const reopen=reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P03",cause:"W624 rehearsal: current engine adoption re-derives P03",details:{synthetic:true}});
+  const misses=[],opusClient={getTaskSpec:()=>({model:null,provider:null}),call:async(task,request)=>{misses.push({task,request});throw Object.assign(new Error("rehearsal visual-plan cache miss"),{code:"REHEARSAL_CACHE_MISS"});}};
+  const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId:"P03",episode:copy.episode,jobPath:copy.jobPath,services:{pRouteClients:{opusClient,lunaClient:null}}});
+  if(misses.length){
+    // Each miss becomes a prompt file named by its cache entry; plan/tools/p03_plan_requests.mjs installs validated answers into the
+    // content-addressed plan cache (the same entries the live P03 reads after adoption), then the rehearsal runs again.
+    const dir=path.join(copy.runDir,"p03-plan-requests");fs.mkdirSync(dir,{recursive:true});
+    for(const {request} of misses){
+      const kind=visualPlanRequestKind(request.systemText);if(!kind)throw new Error("P03 asked for a model call that is not a visual plan");
+      const entry=visualPlanCacheEntry({replan:kind==="replan",payload:JSON.parse(request.userText)}),stem=entry.name.replace(/\.json$/,"");
+      write(path.join(dir,`${stem}.request.json`),{schemaVersion:"P03PlanRequestV1",kind,cacheName:entry.name,identity:entry.identity,cacheSchemaVersion:entry.schemaVersion,shotIds:(kind==="replan"?JSON.parse(request.userText).replan:JSON.parse(request.userText).shots).map(row=>row.shotId),systemText:request.systemText,userText:request.userText});
+      fs.writeFileSync(path.join(dir,`${stem}.md`),["# P03 visual plan request (Opus, JSON only)","","## System","",request.systemText,"","## User","",request.userText,"","## Output","",`Write ONLY the JSON answer to: ${path.join(dir,`${stem}.answer.json`)}`,""].join("\n"));
+    }
+    throw new Error(`P03 re-derive needs ${misses.length} visual plan(s) that are not cached; prompts in ${dir}`);
+  }
+  if(result.status!=="COMPLETE")throw new Error(`P03 re-derive did not complete: ${result.status} ${result.error?.code||""} ${result.error?.message||""}`);
+  const receipt=read(receiptPath(copy.copyRoot,copy.episode,"P03")),opportunities=rolePayload(copy.copyRoot,receipt,"opportunities").items;
+  const summary={stageId:"P03",status:result.status,wallClockMs:Math.round(performance.now()-start),reopenSeq:reopen.seq,reopenedStages:reopen.reopenedStages,receiptChanged:hash(fs.readFileSync(receiptPath(copy.copyRoot,copy.episode,"P03")))!==before,opportunities:opportunities.length};
+  restoreP04P05Templates(copy);
+  write(marker,summary);
+  return summary;
 }
 
 export async function main(){
-  const copy=prepareCopy();
+  const copy=prepareCopy({rederiveP03:true});
   const ledger={network:[]},guard=process.env.W626_CHAIN_LIVE==="1"?{restore(){}}:installNetworkGuard({ledger});
   try{
+    const p03=await rederiveP03({copy});
+    console.log(JSON.stringify(p03));
     const seedMarker=path.join(copy.runDir,"synthetic-p05-seed.json");
     const seed=process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)?await seedSyntheticP05({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId}):read(seedMarker);
     if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker))write(seedMarker,seed);
@@ -229,17 +285,15 @@ export async function main(){
       const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId,episode:copy.episode,jobPath:copy.jobPath,services});
       stages.push({stageId,status:result.status,error:result.error||null,wallClockMs:Math.round(performance.now()-start)});
       write(path.join(copy.runDir,"offline-responses.json"),responses);
-      write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,seed,stages,networkAttempts:ledger.network});
+      write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,p03,seed,stages,networkAttempts:ledger.network});
       console.log(JSON.stringify(stages.at(-1)));
       if(result.status==="COMPLETE")continue;
-      // The stage-level P07 stays blocked on the stale live P03 (W624 finding; F20 fixed the engine but the live EP001 plan is not re-derived yet).
-      // Every other failure stops the rehearsal. The designed chain below does not depend on that unit.
-      if(!(stageId==="P07"&&result.error?.code==="COVERAGE_BLOCK"&&/no common qualified candidate\/treatment option/.test(result.error?.message||"")))return 1;
-      stages.at(-1).knownBlocker="STALE_LIVE_P03_SHOT_CONFLICT";
+      // P03 is re-derived on the current engine above, so every stage failure is a finding.
+      return 1;
     }
     const chain=await runDesignedChain({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId});
     write(path.join(copy.runDir,"designed-chain.json"),chain);
-    write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,seed,stages,designedChain:{file:"designed-chain.json",wallClockMs:chain.wallClockMs},networkAttempts:ledger.network});
+    write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,p03,seed,stages,designedChain:{file:"designed-chain.json",wallClockMs:chain.wallClockMs},networkAttempts:ledger.network});
     console.log(JSON.stringify({designedChain:"COMPLETE",wallClockMs:chain.wallClockMs,p06:chain.p06,p07:chain.p07,graphHash:chain.p10.graphHash,treatments:chain.p10.nodes.map(node=>node.treatmentId),visualClasses:chain.p10.visualClasses}));
     return 0;
   }finally{guard.restore();}
