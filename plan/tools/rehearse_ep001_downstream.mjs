@@ -34,7 +34,11 @@ import {loadTreatmentRegistry} from "../../build/tools/lib/treatment_registry.mj
 import {renderHyperFramesGpu} from "../../build/tools/lib/hyperframes_render_wrapper.mjs";
 
 const engineRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
-const liveRoot=path.resolve(engineRoot,"../../../channels/titanic-works");
+// The channel sits beside the engine checkout (../channels) or beside the checkout that owns a lane worktree (../../../channels);
+// REHEARSAL_CHANNEL_ROOT overrides. Fail closed when none holds the channel.
+const liveRoot=(()=>{const candidates=[process.env.REHEARSAL_CHANNEL_ROOT,path.resolve(engineRoot,"../channels/titanic-works"),path.resolve(engineRoot,"../../../channels/titanic-works")].filter(Boolean);
+  const found=candidates.find(dir=>fs.existsSync(path.join(dir,"build","intake","current_input_binding.json")));
+  if(!found)throw new Error(`rehearsal: no channel root with build/intake/current_input_binding.json among ${candidates.join(", ")}`);return found;})();
 const scratchRoot=path.join(engineRoot,".tmp/w624-rehearsal");
 const prefix="run-v1-ff3d1146";
 const read=file=>JSON.parse(fs.readFileSync(file,"utf8"));
