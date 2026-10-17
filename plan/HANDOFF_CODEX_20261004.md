@@ -4898,3 +4898,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   looked for the host inside the section -> found by beat id), map-route (split vote on a choropleth-only check -> map-v1
   variant-only checks pass explicitly when not applicable; the receipt fingerprint does not bind profile text).
 - RUNNING: qualification #5 (.tmp/qualify5_20261017.log, QUAL_ACCEPT_LOST tracked-annotation + camera-dolly-zoom); bridge watch.
+
+## UPDATE 394 (2026-10-17 ~10:25 SAST) - qualification speed: per-treatment reuse + concurrent reviews (e0931fb, 50fa729); run #5 running
+- User 2026-10-17 asked why every qualification takes ~80 min and redoes everything (DECISIONS row "Treatment qualification reuses
+  unchanged work"). Measured run #4: treatment 2611 s (two renders 667 s, gate, 23 serial reviews), catalog 2231 s (render 50 s,
+  gate 287 s, 46 serial reviews 1839 s), 0/69 review cache hits: the cache key held qualificationInputsHash (whole tree).
+- e0931fb: caseContentSha256/identityCss (lib/treatment_fixture_qa.mjs) key each review by that treatment's rendered content and own
+  profile; 6 concurrent reviews per fixture; fixtures parallel; WALLCLOCK line per run. Identities verified stable across builds
+  (56 treatment cases, 46 catalog rows, all distinct). Rule treatment-qualification-reuse (50fa729).
+- Run #4-era run #5 was stopped (old slow path). RUNNING: qualification #5 on the new path (.tmp/qualify5_20261017.log, cold cache).
+- Next speed stage: render + gate only changed treatments (needs per-treatment receipts carrying contentSha256 and a merging publish;
+  publish is all-or-nothing today), and the treatment fixture's second (determinism) render only for changed cases.
