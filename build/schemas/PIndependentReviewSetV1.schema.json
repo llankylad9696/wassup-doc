@@ -145,7 +145,8 @@
                       "codex-exec",
                       "codex-session",
                       "agent-space-responses",
-                      "claude-code-cli"
+                      "claude-code-cli",
+                      "claude-desktop-session"
                     ]
                   }
                 }
@@ -196,7 +197,8 @@
                       "codex-exec",
                       "codex-session",
                       "agent-space-responses",
-                      "claude-code-cli"
+                      "claude-code-cli",
+                      "claude-desktop-session"
                     ]
                   }
                 }
@@ -329,7 +331,8 @@
                   "codex-exec",
                   "codex-session",
                   "agent-space-responses",
-                  "claude-code-cli"
+                  "claude-code-cli",
+                  "claude-desktop-session"
                 ]
               },
               "routeEvidence": {
@@ -977,7 +980,8 @@
                       "codex-exec",
                       "codex-session",
                       "agent-space-responses",
-                      "claude-code-cli"
+                      "claude-code-cli",
+                      "claude-desktop-session"
                     ]
                   }
                 }
@@ -1018,7 +1022,8 @@
                       "codex-exec",
                       "codex-session",
                       "agent-space-responses",
-                      "claude-code-cli"
+                      "claude-code-cli",
+                      "claude-desktop-session"
                     ]
                   }
                 }
@@ -1151,7 +1156,8 @@
                   "codex-exec",
                   "codex-session",
                   "agent-space-responses",
-                  "claude-code-cli"
+                  "claude-code-cli",
+                  "claude-desktop-session"
                 ]
               },
               "routeEvidence": {

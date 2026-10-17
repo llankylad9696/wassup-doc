@@ -239,6 +239,7 @@
                 "transport": {
                   "enum": [
                     "claude-code-cli",
+                    "claude-desktop-session",
                     "codex-exec",
                     "codex-session",
                     "agent-space-responses"

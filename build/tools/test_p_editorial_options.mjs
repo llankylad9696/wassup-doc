@@ -60,3 +60,11 @@ test("both runLlmTask and P route clients enter the same frozen dispatcher",asyn
   const clients=createPRouteClients({context:ctx});const result=await clients.opusClient.complete({task:"p07-base-allocation",systemText:input.systemText,userText:`${input.userText} `,jsonMode:true,requestedOutputTokens:120});assert.equal(result.model,"gpt-6-astra");assert.equal(result.routeEvidence.accountId,"codex-b");assert.equal(calls,2);
  }finally{if(previousHost===undefined)delete process.env.P_EDITORIAL_HOST;else process.env.P_EDITORIAL_HOST=previousHost;f.close();}
 });
+
+// 2026-10-17 EP001 rehearsal: production Opus runs through the Claude desktop bridge (transport claude-desktop-session, W531), but every
+// editorial schema that accepts Claude routes listed only claude-code-cli, so P07 overlays, P08, P09 and their reviews rejected live receipts.
+test("every schema that accepts a Claude editorial route accepts the desktop-bridge transport",()=>{
+  const dir=new URL("../schemas/",import.meta.url),missing=[];
+  for(const name of fs.readdirSync(dir)){const schema=JSON.parse(fs.readFileSync(new URL(name,dir),"utf8"));const walk=(node,where)=>{if(!node||typeof node!=="object")return;for(const [key,value] of Object.entries(node)){if(key==="transport"&&Array.isArray(value?.enum)&&value.enum.includes("claude-code-cli")&&!value.enum.includes("claude-desktop-session"))missing.push(`${name}${where}`);walk(value,`${where}.${key}`);}};walk(schema,"");}
+  assert.deepEqual(missing,[]);
+});
