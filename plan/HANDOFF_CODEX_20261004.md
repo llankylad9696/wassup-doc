@@ -4936,3 +4936,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - TODAY PLAN: (1) #8 GATE PASS -> commit receipts/registry; (2) rehearsal P06->P13 PASS or batch-fix; (3) warm preship -> ONE ship
   (no stress paths changed since 27602c0 -> no 5-round stress) -> channel sync + adopt; (4) clear pause 326f557a (UPDATE 361
   procedure) -> EP001 P04->P13 live, director checks every stage's wall clock and output, answers bridge requests; (5) deliver.
+
+## UPDATE 397 (2026-10-17 ~12:25 SAST) - USER: full agent complete before EP001; both blocked treatments fixed; run #9 running
+- User (DECISIONS row "Full agent complete before EP001"): no deferrals, no accepted treatment losses; EP001 only after everything
+  required for all episodes/channels is fixed and shipped. Plan + inventory: plan/ONE_SHOT_BUILD/COMPLETION_PLAN_20261017.md.
+- dc63f5e camera coverage (camera window never leaves source content; dolly pan clamped; shared synthetic dolly scene replaces the
+  padded photo) + fixture root ownership claim. b957385 tracked-annotation spotlight padding (feather + one-frame jitter; 3/3 PASS).
+- Run #8: catalog 46 reviews in 198 s (was 31 min) after eaa0e21; treatment fixture crashed because my build-only probe wiped its
+  root (now prevented by claimFixtureRoot). Contained rehearsal (path fix 2b...): P06 COMPLETE 325 s, P07 COVERAGE_BLOCK on beat
+  b_c0a8e6db2954 = the F20 case: EP001's P03 was produced by the old engine -> P03 must re-derive on the new engine first.
+- RUNNING: qualification #9 (task bphkam3mk, .tmp/qualify9_20261017.log, no QUAL_ACCEPT_LOST). Bridge watcher bglb8btgz.
+- Waiting on the user: U1 download permission (dated before/after pair), U2 YOUTUBE_API_KEY, U3 scope of UI v2 / Modal / OmniRoute.
+- Claude 5h at 89% -> stopping new large work until the 13:30 SAST reset. Next: read #9 (GATE PASS -> commit receipts/registry),
+  then completion plan rows 2-11 in order.
