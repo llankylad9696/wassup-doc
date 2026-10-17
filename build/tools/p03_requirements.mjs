@@ -490,6 +490,33 @@ export function foldReplacementRules(requirements) {
   });
 }
 
+/**
+ * F22: a rule row can only be served by its own treatments, and every capped treatment holds at most
+ * min(variationCaps.maxPerEpisode, maximumSingleTreatmentShare x shots) shots per episode (the P07 variety and visual-mix gates).
+ * Rows beyond that menu capacity can never be allocated without breaking a gate (EP001: 27 essential data rows on a
+ * comparison / comparison-split / before-after-wipe menu of ~32 shots shared with base choices), so they are dropped here,
+ * deterministically and evenly through the episode (bit-reversed order within each rule), in rule priority order.
+ * treatmentCapacity(id) -> shots (Infinity when uncapped).
+ */
+export function capRulesToTreatmentCapacity(requirements, {treatmentCapacity, priorityOf = () => 0} = {}) {
+  if (typeof treatmentCapacity !== "function") return requirements;
+  const remaining = new Map(), left = id => { if (!remaining.has(id)) remaining.set(id, treatmentCapacity(id)); return remaining.get(id); };
+  const byRule = new Map();
+  for (const row of requirements) if (row.kind !== "base" && (row.candidateTreatmentIds || []).length) byRule.set(row.ruleId, [...(byRule.get(row.ruleId) || []), row]);
+  const spread = n => { const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, n)))), order = []; for (let i = 0; i < 1 << bits; i++) { const r = parseInt(i.toString(2).padStart(bits, "0").split("").reverse().join(""), 2); if (r < n) order.push(r); } return order; };
+  const dropped = new Set();
+  for (const [, rows] of [...byRule].sort((a, b) => priorityOf(b[0]) - priorityOf(a[0]) || lexical(a[0], b[0]))) {
+    const timed = [...rows].sort((a, b) => a.timing.startMs - b.timing.startMs || lexical(a.opportunityId, b.opportunityId));
+    for (const index of spread(timed.length)) {
+      const row = timed[index], open = row.candidateTreatmentIds.filter(id => left(id) > 0);
+      if (!open.length) { dropped.add(row.opportunityId); continue; }
+      const take = open.sort((a, b) => left(b) - left(a) || lexical(a, b))[0];
+      if (Number.isFinite(left(take))) remaining.set(take, left(take) - 1);
+    }
+  }
+  return requirements.filter(row => !dropped.has(row.opportunityId));
+}
+
 /** Derive word-bound, typed requirements from the approved profile and ScriptPackageV2 fields. */
 /**
  * F21: the most shots that can carry each locked capability-floor category, from the treatments P03 offers (base choices plus the rule
@@ -509,7 +536,7 @@ export function projectCapabilityFloors({requirements, capabilityFloors, treatme
   });
 }
 
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, capabilityFloors = null, treatmentCategory = null} = {}) {
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, capabilityFloors = null, treatmentCategory = null, treatmentCapacityFor = null} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
   assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
   if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
@@ -636,6 +663,9 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   const evidenceText = new Map([...(scriptPackage.claims || []).map(row => [row.claimId, row.text]), ...(scriptPackage.places || []).map(row => [row.placeId, row.label]), ...(scriptPackage.entities || []).map(row => [row.entityId, row.name])]);
   const anchorTerms = row => (row.dataRefs || []).flatMap(ref => ["numeric-series", "coordinates", "entity", "paired-states"].includes(ref.kind) ? (ref.refIds || []).flatMap(id => termsOf(evidenceText.get(id))) : []);
   let floorByRuleId = new Map();
+  // F22: shots in the episode (the same split plan) size each capped treatment's menu capacity.
+  const episodeShots = [...shotsPerBeat.values()].reduce((sum, n) => sum + n, 0), treatmentCapacity = typeof treatmentCapacityFor === "function" ? id => treatmentCapacityFor(id, episodeShots) : null;
+  const scheduleAndCap = (rows, priority) => capRulesToTreatmentCapacity(scheduleRuleRequirements(rows, validatedRules, channelProfile.globalLimits, {floorByRuleId: priority, shotsPerBeat}), {treatmentCapacity, priorityOf: id => priority.get(id) || 0});
   // Per floored category and rule: triggered rule rows before scheduling (the block message tells triggers from scheduling limits).
   const triggered = new Map();
   for (const row of requirements) if (row.kind !== "base" && typeof treatmentCategory === "function") for (const category of new Set((row.candidateTreatmentIds || []).map(treatmentCategory))) if (Number(capabilityFloors?.[category]) > 0) { const byRule = triggered.get(category) || new Map(); byRule.set(row.ruleId, (byRule.get(row.ruleId) || 0) + 1); triggered.set(category, byRule); }
@@ -649,7 +679,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
       let deficit;
       try {
         const trial = structuredClone(requirements);
-        const rows = foldReplacementRules(splitBaseShots({requirements: scheduleRuleRequirements(trial, validatedRules, channelProfile.globalLimits, {floorByRuleId: priorityFor(order), shotsPerBeat}), narrationAlignment, byWordId, shotPacing, episodeId: scriptPackage.episodeId, anchorTerms, maxPerShot}));
+        const rows = foldReplacementRules(splitBaseShots({requirements: scheduleAndCap(trial, priorityFor(order)), narrationAlignment, byWordId, shotPacing, episodeId: scriptPackage.episodeId, anchorTerms, maxPerShot}));
         deficit = projectCapabilityFloors({requirements: rows, capabilityFloors, treatmentCategory}).reduce((sum, row) => sum + Math.max(0, row.required - row.capacity), 0);
       } catch { deficit = Infinity; }
       if (!best || deficit < best.deficit) best = {order, deficit};
@@ -657,7 +687,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     }
     if (best) floorByRuleId = priorityFor(best.order);
   }
-  const scheduled=scheduleRuleRequirements(requirements,validatedRules,channelProfile.globalLimits,{floorByRuleId,shotsPerBeat});
+  const scheduled=scheduleAndCap(requirements,floorByRuleId);
   const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId,anchorTerms,maxPerShot}));
   const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
@@ -836,7 +866,9 @@ export function capabilityFloorInputs(context){
   if(!isObject(targets?.capabilityFloors))return {};
   const registry=loadTreatmentRegistry(context.root),declared=loadTreatmentCategories(context.root);
   const category=new Map(registry.treatments.map(row=>[row.id,typeof row.category==="string"?row.category:declared[row.id]?.category||null]));
-  return {capabilityFloors:targets.capabilityFloors,treatmentCategory:id=>category.get(id)||null};
+  const caps=new Map(registry.treatments.map(row=>[row.id,row.variationCaps||null])),share=Number(targets.variety?.maximumSingleTreatmentShare);
+  const treatmentCapacityFor=(id,shots)=>{const perEpisode=Number.isInteger(caps.get(id)?.maxPerEpisode)?caps.get(id).maxPerEpisode:Infinity,byShare=declared[id]?.varietyExempt===true||!Number.isFinite(share)?Infinity:Math.floor(share*shots);return Math.min(perEpisode,byShare);};
+  return {capabilityFloors:targets.capabilityFloors,treatmentCategory:id=>category.get(id)||null,treatmentCapacityFor};
 }
 export async function produceP03(context){
   const scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"});

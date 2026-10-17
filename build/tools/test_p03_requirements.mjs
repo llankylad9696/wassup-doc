@@ -10,7 +10,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
-import {deriveTreatmentOpportunities, deriveVisualRequirementSet, foldReplacementRules, projectCapabilityFloors, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
+import {capRulesToTreatmentCapacity, deriveTreatmentOpportunities, deriveVisualRequirementSet, foldReplacementRules, projectCapabilityFloors, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 import {buildShotPacing} from "./lib/shot_pacing.mjs";
@@ -263,4 +263,17 @@ assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback
     error => error.code === "CAPABILITY_BLOCK" && /maps at most 0 of \d+ shots, needs \d+/.test(error.message), "an unreachable floor fails at P03 with the numbers");
 }
 
-console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, receipt, F20/F20b scheduling, F21 floors)");
+// F22: rule rows beyond their treatment menu's episode capacity are dropped, evenly through the episode, never base rows.
+{
+  const ruleRow = (index, ids) => ({opportunityId: `opp-cap-${index}`, kind: "data", ruleId: "rule-data", candidateTreatmentIds: ids, timing: {startMs: index * 1000}});
+  const rows = [{opportunityId: "opp-base", kind: "base", ruleId: "base", candidateTreatmentIds: ["comparison"], timing: {startMs: 0}}, ...Array.from({length: 8}, (_, index) => ruleRow(index, ["comparison", "comparison-split"]))];
+  const capacity = id => ({comparison: 2, "comparison-split": 1})[id] ?? Infinity;
+  const kept = capRulesToTreatmentCapacity(rows, {treatmentCapacity: capacity});
+  assert.equal(kept.filter(row => row.kind === "base").length, 1, "base rows are never dropped");
+  assert.equal(kept.filter(row => row.kind !== "base").length, 3, "F22 rule rows are capped at their treatment menu's capacity");
+  assert.deepEqual(kept.filter(row => row.kind !== "base").map(row => row.timing.startMs), [0, 2000, 4000], "kept rows are spread through the episode");
+  assert.deepEqual(capRulesToTreatmentCapacity([...rows.slice(0, 2), ruleRow(9, ["comparison", "still-motion"])], {treatmentCapacity: id => id === "still-motion" ? Infinity : 0}).map(row => row.opportunityId), ["opp-base", "opp-cap-9"], "an uncapped treatment keeps the row; an exhausted menu drops it");
+  assert.equal(capRulesToTreatmentCapacity(rows, {}).length, rows.length, "no capacity function, no cap");
+}
+
+console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, receipt, F20/F20b scheduling, F21 floors, F22 menu capacity)");

@@ -23,7 +23,7 @@ export function mixViolationScore(violations = []) {
  * overlays, candidates, registry, targets, categories: exactly the gate's inputs; varietyViolations(beats) -> count (the storyboard
  * variety evaluation; a swap may never raise it). Returns {ok, swaps:[{unitKey, from, to}], before, after}.
  */
-export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, maxSwaps = 80, varietyChecks = 60, root} = {}) {
+export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, maxSwaps = 80, varietyChecks = 600, root} = {}) {
   if (!Array.isArray(allocation?.beats) || !(unitOptions instanceof Map) || !targets) throw new TypeError("mix repair needs the allocation, the offered options per unit and the locked targets");
   const assess = beats => assessAllocationVisualMix({allocation: {...allocation, beats}, candidates, overlays, registry, targets, categories, root});
   // Sorted exactly as the gate sorts, so assessment.rows[i] describes beats[i].

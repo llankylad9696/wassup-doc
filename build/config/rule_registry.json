@@ -6023,6 +6023,25 @@
       "status": "enforced"
     },
     {
+      "id": "p03-rule-rows-within-treatment-capacity",
+      "statement": "P03 keeps a profile rule's rows only while its own treatments can still serve them: each capped treatment holds at most min(variationCaps.maxPerEpisode, maximumSingleTreatmentShare x episode shots) rows (variety-exempt treatments are uncapped by share), consumed in rule priority order and evenly through the episode; rows beyond the menu are dropped because P07 could never allocate them without breaking the variety or visual-mix gate. Base rows are never dropped; the capability-floor projection runs after the cap.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 408-409; EP001 rehearsal 2026-10-17 (27 essential data rows on a comparison/comparison-split/before-after-wipe menu)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "capRulesToTreatmentCapacity"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p03_requirements.mjs",
+          "symbol": "capRulesToTreatmentCapacity",
+          "assertion": "assert.equal(kept.filter(row => row.kind !== \"base\").length, 3, \"F22 rule rows are capped at their treatment menu's capacity\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",
