@@ -72,10 +72,15 @@ function alignmentMap(wordAlignment) {
   return words;
 }
 
+// One definition for the allocator and the validator (they drifted: the allocator also accepted op.qualifiedTreatmentIds, so every
+// engine-computed fallbackChain "differed from the engine ranking" in validation, 2026-10-17 rehearsal).
+function treatmentQualifiedFor({treatment, opportunity, coverage, treatmentId}) {
+  return treatment?.status === "qualified" || Boolean(opportunity.qualifiedTreatmentIds?.includes(treatmentId)) || Boolean(coverage && opportunity.candidateTreatmentIds?.includes(treatmentId));
+}
 function availableForOpportunity(inventory, opportunity, capabilities) {
   const rows = inventory.usable.filter(row => isObject(row) && row.opportunityId === opportunity.opportunityId);
   const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === opportunity.opportunityId)?.status === "COVERED";
-  return rows.flatMap(row => row.treatmentOptions.filter(id => capabilities.get(id)?.status === "qualified" || (coverage && opportunity.candidateTreatmentIds?.includes(id)))
+  return rows.flatMap(row => row.treatmentOptions.filter(id => treatmentQualifiedFor({treatment: capabilities.get(id), opportunity, coverage, treatmentId: id}))
     .flatMap(treatmentId => {
       const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...opportunity, ...row }) : null;
       if (treatmentId === "camera-dolly-zoom" && !subjectBbox) return [];
@@ -202,7 +207,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       for (const treatmentId of row.treatmentOptions || []) {
         const treatment = inventory.capabilitySnapshot?.treatments?.find(item => item.id === treatmentId);
         const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === op.opportunityId)?.status === "COVERED";
-        const qualified = treatment?.status === "qualified" || op.qualifiedTreatmentIds?.includes(treatmentId) || (coverage && op.candidateTreatmentIds?.includes(treatmentId));
+        const qualified = treatmentQualifiedFor({treatment, opportunity: op, coverage, treatmentId});
         if (qualified) {
           const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...op, ...row }) : null;
           if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, candidateSummary: candidateSummaryFor(row, op), ...(subjectBbox ? {subjectBbox} : {})});
@@ -229,7 +234,10 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
-  const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+  // compactOptions is the prompt payload (shortlisted options only); fullGroups keeps every qualified option for the engine fallbackChain,
+  // which the validator recomputes from all options (the chain was computed from the compact unit's missing allOptions -> always []).
+  const fullGroups = [...groups.values()];
+  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{})})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
@@ -280,7 +288,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
-      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: group.allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
+      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: episodeId || opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
