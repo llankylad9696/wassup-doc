@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {caseContentSha256, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, fixtureEvidenceKey, identityCss, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const frames = id => ["10%", "50%", "90%"].map((label, i) => ({label, file: `${id}-${i}.png`, timeSec: i}));
@@ -88,6 +88,30 @@ assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", a
   assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"], "a stored PASS older than the 7-day ceiling is re-checked");
   await run(null);
   assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"], "without a gate tool identity nothing is reused");
+  fs.rmSync(store, {recursive: true, force: true});
+}
+
+// Fixture evidence store: a passed unit's rows are reused only under the same key, with intact files, within the 7-day ceiling.
+{
+  const store = fs.mkdtempSync(path.join((await import("node:os")).tmpdir(), "fixture-evidence-"));
+  const sheet = path.join(store, "sheet.png");
+  fs.writeFileSync(sheet, "png-bytes");
+  const unitCases = [{caseId: "map#b", contentSha256: "2".repeat(64)}, {caseId: "map#a", contentSha256: "1".repeat(64)}];
+  const key = fixtureEvidenceKey({fixture: "treatment", unitId: "map", cases: unitCases, context: {producer: "p1"}});
+  assert.equal(key, fixtureEvidenceKey({fixture: "treatment", unitId: "map", cases: [...unitCases].reverse(), context: {producer: "p1"}}), "case order does not change the key");
+  assert.notEqual(key, fixtureEvidenceKey({fixture: "treatment", unitId: "map", cases: unitCases, context: {producer: "p2"}}), "a changed producer changes the key");
+  assert.notEqual(key, fixtureEvidenceKey({fixture: "treatment", unitId: "map", cases: [unitCases[0], {...unitCases[1], contentSha256: "9".repeat(64)}], context: {producer: "p1"}}));
+  assert.throws(() => fixtureEvidenceKey({fixture: "treatment", unitId: "map", cases: [{caseId: "x"}], context: {}}), /content identity/);
+  assert.equal(readFixtureEvidence(store, "treatment", "map", key), null, "nothing stored yet");
+  writeFixtureEvidence(store, "treatment", "map", key, {rows: [1]}, {"contact-sheet": sheet});
+  const stored = readFixtureEvidence(store, "treatment", "map", key);
+  assert.deepEqual(stored.payload, {rows: [1]});
+  assert.equal(fs.readFileSync(path.join(stored.dir, stored.files["contact-sheet"].name), "utf8"), "png-bytes");
+  assert.equal(readFixtureEvidence(store, "treatment", "map", "0".repeat(64)), null, "another key is not reused");
+  assert.equal(readFixtureEvidence(store, "treatment", "map", key, {now: Date.now() + 8 * 24 * 3600 * 1000}), null, "expired evidence is not reused");
+  fs.writeFileSync(path.join(stored.dir, stored.files["contact-sheet"].name), "tampered");
+  assert.equal(readFixtureEvidence(store, "treatment", "map", key), null, "a changed stored file voids the evidence");
+  assert.throws(() => writeFixtureEvidence(store, "treatment", "../x", key, {}), /safe name/);
   fs.rmSync(store, {recursive: true, force: true});
 }
 

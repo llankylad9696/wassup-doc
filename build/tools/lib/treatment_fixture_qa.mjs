@@ -61,6 +61,50 @@ export function caseContentSha256({markup, timeline, css, assets = [], assetRoot
   return digest(canonical({markup: String(markup || ""), timeline: String(timeline || ""), css: String(css || ""), assets: assetRows, shellSha256, extra}));
 }
 
+// ------------------------------------------------------------------------------------------------- fixture evidence store
+// A fixture unit (one treatment with all its variants) that fully passed - pixel/DOM checks, deterministic gate and semantic review -
+// stores its evidence rows under a key of its cases' content identities plus everything else that decides the result (the caller's
+// context: producer hash, gate tool, reviewer fingerprint, the unit's QA profile and registry row). An incremental fixture run renders
+// only units without a matching stored PASS and merges the stored rows for the rest (rule treatment-qualification-reuse). Failures are
+// never stored; a stored PASS expires after the 7-day validate-once ceiling.
+export const FIXTURE_EVIDENCE_DIR = "build/runtime/treatment_fixture_evidence";
+export const FIXTURE_EVIDENCE_SCHEMA = 1;
+export const FIXTURE_EVIDENCE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const safeUnit = value => { if (!/^[a-z0-9][a-z0-9-]*$/.test(String(value || ""))) throw new Error(`fixture evidence unit id is not a safe name: ${value}`); return value; };
+const unitDir = (root, fixture, unitId) => path.join(root, FIXTURE_EVIDENCE_DIR, safeUnit(fixture), safeUnit(unitId));
+
+export function fixtureEvidenceKey({fixture, unitId, cases, context}) {
+  if (!Array.isArray(cases) || !cases.length || cases.some(item => !/^[0-9a-f]{64}$/.test(String(item?.contentSha256 || "")))) throw new Error(`fixture evidence key for ${unitId} needs every case's content identity`);
+  return digest(canonical({schemaVersion: FIXTURE_EVIDENCE_SCHEMA, fixture, unitId,
+    cases: cases.map(item => ({caseId: String(item.caseId), contentSha256: item.contentSha256})).sort((a, b) => a.caseId.localeCompare(b.caseId)), context}));
+}
+
+/** The stored evidence payload for this unit and key, or null (absent, other key, not a PASS, expired, or a stored file is missing). */
+export function readFixtureEvidence(root, fixture, unitId, key, {now = Date.now()} = {}) {
+  try {
+    const dir = unitDir(root, fixture, unitId);
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, "evidence.json"), "utf8"));
+    if (stored?.schemaVersion !== FIXTURE_EVIDENCE_SCHEMA || stored.key !== key || stored.passed !== true || !(now - Date.parse(stored.storedAt) <= FIXTURE_EVIDENCE_MAX_AGE_MS)) return null;
+    for (const file of Object.values(stored.files || {})) if (digest(fs.readFileSync(path.join(dir, file.name))) !== file.sha256) return null;
+    return {...stored, dir};
+  } catch { return null; }
+}
+
+/** Store a passed unit's evidence (files: {label: absolutePath} copied beside it). Never stores a failure. */
+export function writeFixtureEvidence(root, fixture, unitId, key, payload, files = {}) {
+  const dir = unitDir(root, fixture, unitId);
+  fs.mkdirSync(dir, {recursive: true});
+  const stored = {};
+  for (const [label, source] of Object.entries(files)) {
+    const name = `${safeUnit(label)}${path.extname(source)}`;
+    fs.copyFileSync(source, path.join(dir, name));
+    stored[label] = {name, sha256: digest(fs.readFileSync(path.join(dir, name)))};
+  }
+  const file = path.join(dir, "evidence.json"), temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify({schemaVersion: FIXTURE_EVIDENCE_SCHEMA, key, unitId, passed: true, storedAt: new Date().toISOString(), files: stored, payload}, null, 2)}\n`, {flag: "wx"});
+  fs.renameSync(temp, file);
+}
+
 async function mapWithConcurrency(items, limit, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -81,7 +125,9 @@ const gateDescriptor = (item, projectDir) => ({
   overlaySelectors: item.overlaySelectors, decorativeSelectors: item.decorativeSelectors,
 });
 export function gateResultKey({gateToolSha, contentSha256, descriptor}) {
-  const {projectDir, ...portable} = descriptor;
+  // Where the case sits in this run's composition (project, start, scene root id) is not part of the key: the content identity is
+  // composed at t=0, so the same case placed elsewhere in a smaller incremental composition keeps its stored result.
+  const {projectDir, startSec, rootSelector, ...portable} = descriptor;
   return digest(canonical({schemaVersion: 1, gateToolSha, contentSha256, descriptor: portable}));
 }
 function readGateResult(root, key, now = Date.now()) {
