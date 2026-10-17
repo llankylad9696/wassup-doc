@@ -33,6 +33,8 @@ import {loadDeliveryProfile} from "../../build/tools/lib/delivery_profiles.mjs";
 import {loadTreatmentRegistry} from "../../build/tools/lib/treatment_registry.mjs";
 import {renderHyperFramesGpu} from "../../build/tools/lib/hyperframes_render_wrapper.mjs";
 import {reopenPStages} from "../../build/tools/lib/p_engine_rebind.mjs";
+import {buildVarietyProfile,evaluateStoryboardVariety} from "../../build/tools/lib/storyboard_variety.mjs";
+import {loadTreatmentFitPolicy} from "../../build/tools/lib/treatment_ranking.mjs";
 import {visualPlanCacheEntry,visualPlanRequestKind} from "../../build/tools/lib/p03_visual_plan.mjs";
 
 const engineRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
@@ -51,6 +53,8 @@ const receiptPath=(root,episode,stage)=>path.join(root,"build/runtime/pipeline",
 const rolePayload=(root,receipt,role)=>read(path.join(root,receipt.outputs.find(row=>row.role===role).path));
 const taggedHash=value=>`sha256:${hash(typeof value==="string"?value:canonicalizeForHash(value))}`;
 function syntheticP07Services({copyRoot,episode,runId,responses}){
+  let profile=null;
+  const varietyProfile=()=>profile??=buildVarietyProfile({registry:loadTreatmentRegistry(copyRoot),fitPolicy:loadTreatmentFitPolicy(),capabilitySnapshot:rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"capability-snapshot")});
   const policy=rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"policy");
   let serial=0;
   const makeEditorial=(request,decision)=>{
@@ -63,15 +67,14 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
   };
   const opusClient={managedEditorialBudget:true,complete:async request=>{
     const input=JSON.parse(request.userText);
-    // An editor varies treatments: per unit take the least-recently-used treatment (repeats spaced as far apart as the options allow), so the
-    // engine's storyboard variety gates judge a plausible allocation rather than "first option everywhere".
-    if(request.task==="p07-base-allocation"&&input.repair?.violations&&Array.isArray(input.repair.previousBeats)){
-      // Variety repair (one round, as Opus gets): keep the previous picks; each flagged unit moves to a treatment not flagged for it, the one whose nearest other use is farthest away.
-      const flagged=new Map();for(const v of input.repair.violations)for(const key of v.unitKeys||[])flagged.set(key,new Set([...(flagged.get(key)||[]),v.treatmentId].filter(Boolean)));
-      const prev=input.repair.previousBeats,count=new Map();for(const row of prev)count.set(row.treatmentId,(count.get(row.treatmentId)||0)+1);
-      return makeEditorial(request,{beats:input.options.map((unit,index)=>{const key=`${unit.beatId}@${unit.wordStartMs}`,before=prev.find(row=>row.beatId===unit.beatId&&row.opportunityIds?.every(id=>unit.opportunityIds.includes(id)))||prev[index];if(!flagged.has(key))return {...before,opportunityIds:unit.opportunityIds,fallbackChain:[],parameterOptions:[]};const avoid=new Set(flagged.get(key));const nearest=t=>Math.min(Infinity,...[...(input.variety?.priorUnits||[]),...prev].filter(row=>row.treatmentId===t&&!(row.beatId===unit.beatId&&row.wordStartMs===unit.wordStartMs)).map(row=>Math.abs(row.wordStartMs-unit.wordStartMs)));const fits=t=>{const sec=input.variety?.caps?.[t]?.minSpacingSec;return !Number.isFinite(sec)||nearest(t)>=sec*1000;};const pick=[...unit.options].filter(o=>!avoid.has(o.treatmentId)).sort((a,b)=>fits(b.treatmentId)-fits(a.treatmentId)||nearest(b.treatmentId)-nearest(a.treatmentId))[0]||unit.options[0];return {beatId:unit.beatId,candidateId:pick.candidateId,treatmentId:pick.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: variety repair",fallbackChain:[],parameterOptions:[]};})});
+    // The synthetic editor stands in for Opus: per unit, in order, it takes the option that adds the fewest engine variety violations
+    // (the engine's own evaluateStoryboardVariety and profile, built as P07 builds them), so the rehearsal exercises P07's gates with a
+    // plausible allocation instead of re-implementing the caps. The same pass answers the repair round.
+    if(request.task==="p07-base-allocation"){
+      const chapters=input.alignment?.chapters||[],prior=(input.variety?.priorUnits||[]).map(row=>({beatId:String(row.unitKey).split("@")[0],wordStartMs:row.wordStartMs,wordEndMs:row.wordEndMs,candidateId:row.candidateId,treatmentId:row.treatmentId,opportunityIds:[],rationale:"SYNTHETIC: prior part",fallbackChain:[],parameterOptions:[]})),placed=[];
+      const cost=rows=>evaluateStoryboardVariety({rows,priorRows:prior,chapters,profile:varietyProfile()}).violations.length;
+      return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:cost([...placed,rowFor(o)])+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick)placed.push(row);return row;})});
     }
-    if(request.task==="p07-base-allocation"){const caps=input.variety?.caps||{},placed=[...(input.variety?.priorUnits||[])];return makeEditorial(request,{beats:input.options.map(unit=>{const near=t=>Math.min(Infinity,...placed.filter(row=>row.treatmentId===t).map(row=>Math.abs(row.wordStartMs-unit.wordStartMs)));const fits=t=>{const c=caps[t]||{};return (!Number.isFinite(c.minSpacingSec)||near(t)>=c.minSpacingSec*1000)&&(!Number.isInteger(c.maxPerSection)||placed.filter(row=>row.treatmentId===t).length<c.maxPerSection)&&placed.at(-1)?.treatmentId!==t;};const pick=[...unit.options].sort((a,b)=>fits(b.treatmentId)-fits(a.treatmentId)||near(b.treatmentId)-near(a.treatmentId))[0];if(pick)placed.push({treatmentId:pick.treatmentId,wordStartMs:unit.wordStartMs});return {beatId:unit.beatId,candidateId:pick?.candidateId,treatmentId:pick?.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: cap-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]};})});}
     if(request.task==="p07-overlay-resolution")return makeEditorial(request,{selectedOptionIds:[]});
     throw Object.assign(new Error(`no synthetic P07 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
   }};
