@@ -75,7 +75,10 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(realWorkspace!==workspace||!realWorkspace.startsWith(`${realRoot}${path.sep}`))throw fail("TECHNICAL_REJECT","transient media workspace contains a symlink or escapes the project");
   const ownedPath=candidate.providerId==="owned-library"?candidate.providerItemId:candidate.provenance?.ownedPath||null;
   const recipe={providerId:candidate.providerId,providerItemId:candidate.providerItemId,sourceUrl:candidate.directUrl||null,ownedPath,contractHash:candidate.provenance?.contractHash||null};
-  const extension=path.extname(ownedPath||candidate.directUrl||"").replace(/[^.a-z0-9]/gi,"").slice(0,12)||({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
+  // The extension comes from the path only (a URL query such as ?utm_campaign once became ".orgutmcampa") and must be a known media type.
+  const urlPath=value=>{try{return /^https?:\/\//i.test(value)?new URL(value).pathname:value;}catch{return value;}};
+  const rawExtension=path.extname(urlPath(ownedPath||candidate.directUrl||"")).toLowerCase();
+  const extension=/^\.(mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|jpg|jpeg|png|webp|gif|tif|tiff|bmp|svg|mp3|wav|m4a|aac|ogg|flac|json|glb|gltf|pdf)$/.test(rawExtension)?rawExtension:({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
   const sourceObjectKey=sha(`${candidate.providerId}\0${candidate.providerItemId}\0${candidate.contentHash||sha(candidate)}`);
   const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${extension}`);
   const sourceIdentity=!ownedPath&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
