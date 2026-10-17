@@ -10,6 +10,7 @@ import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {rebindOverlayResolution} from "./p07_overlay_resolution.mjs";
 import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
@@ -312,7 +313,7 @@ export function buildP08Gap({opportunity,reason,code="P07_OPTIONAL_OMISSION",que
 
 export async function produceP08(context){
   let allocation=readPArtifact({context,stageId:"P07",role:"allocation",schema:"StoryboardAllocationV1"});
-  const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
+  const p07Allocation=allocation,p07Overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});let overlays=p07Overlays;
   const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
   const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
   let resolutions=[];let p08Review=null;let ladderLedger=null,ladderSource=null;
@@ -354,6 +355,8 @@ export async function produceP08(context){
     const replaced=await replaceFlaggedMedia({context,allocation,overlays,inputs,flaggedCandidateIds:[...flaggedIds],reasons,sourceMaterializations:ladderSource||inputs.sourceMaterializations,inventorySummary:inputs.inventorySummary});
     allocation=replaced.allocation;if(replaced.replaced.length)ladderSource=replaced.sourceMaterializations;
   }
+  // P07 overlays may sit on ladder-pending shots; rebind them to the filled allocation (fails if any overlay lost its base row).
+  try{overlays=rebindOverlayResolution(p07Overlays,{fromAllocation:p07Allocation,toAllocation:allocation});}catch(error){throw Object.assign(new Error(`P08 overlays cannot be rebound to the filled allocation: ${error.message}`),{code:"COVERAGE_BLOCK"});}
   const source=ladderSource||readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
   const overlayOptions=readPArtifact({context,stageId:"P06",role:"overlay-options",schema:"POverlayOptionSetV1"});
   if(overlayOptions?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(overlayOptions.items))throw Object.assign(new Error("P08 requires the current checked P06 overlay option set"),{code:"SCHEMA_MISMATCH"});

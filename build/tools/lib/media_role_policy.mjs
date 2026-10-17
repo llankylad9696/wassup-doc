@@ -404,11 +404,14 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
   const treatments = new Map(registry.treatments.map(row => [row.id, typeof row.category === "string" ? row : {...row, ...(declared[row.id] || {})}]));
   const sources = new Map(candidates.map(row => [row.candidateId, row]));
   const selectedOverlays = Array.isArray(overlays?.overlays) ? overlays.overlays : Array.isArray(overlays) ? overlays : [];
+  const shotsPerBeat = new Map();
+  for (const beat of allocation.beats) shotsPerBeat.set(beat.beatId, (shotsPerBeat.get(beat.beatId) || 0) + 1);
   const rows = [...allocation.beats].sort((a,b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId))).map(beat => {
     const source = sources.get(beat.candidateId) || (isDesignedCandidateId(beat.candidateId) ? designedSourceRow(beat.candidateId) : undefined);
     const base = treatments.get(beat.treatmentId);
     if (!source || !base || !base.category) throw new Error(`visual mix cannot classify selected beat ${beat.beatId}`);
-    const attached = selectedOverlays.filter(row => row.beatId === beat.beatId).map(row => {
+    // An overlay belongs to the one shot row whose span contains it (a beat holds several shots since F20b); without timing only a single-shot beat owns it.
+    const attached = selectedOverlays.filter(row => row.beatId === beat.beatId && (Number.isFinite(row.wordStartMs) && Number.isFinite(row.wordEndMs) ? beat.wordStartMs <= row.wordStartMs && row.wordEndMs <= beat.wordEndMs : shotsPerBeat.get(beat.beatId) === 1)).map(row => {
       const treatment = treatments.get(row.treatmentId);
       const overlaySource = sources.get(row.selectedCandidateId);
       if (!treatment?.category || !overlaySource) throw new Error(`visual mix cannot classify overlay ${row.treatmentId}`);

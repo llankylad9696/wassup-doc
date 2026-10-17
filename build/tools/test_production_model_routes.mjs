@@ -81,6 +81,8 @@ for (const [taskName, route] of Object.entries(routeSources["build/config/llm_ro
   if(route.editorialOptionsRef==="p07-p09-editorial-v1"){assert(["p03-visual-plan","p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"].includes(taskName));continue;}
   const key = `${route.provider}/${route.model}`;
   if (route.provider === "gemini") assert.equal(route.mayAccept, false, `${taskName} Gemini observation route must be non-authoritative`);
+  // W629 (user 2026-10-17 "On tie breaks you can also use haiku surely at low cost"): Haiku only breaks a split vote, never accepts alone.
+  else if (key === "claude-local/claude-haiku-5-5") assert.deepEqual([taskName, route.mayAccept], ["semantic-frame-review-tiebreak", false], `${taskName}: Haiku is approved only as the non-accepting treatment-review tie-break`);
   else assert(allowedDecisionRoutes.has(key), `${taskName} must use an approved production route, found ${key}`);
   for (const model of route.fallbackModels || []) assert(!/astra|gpt-6-sol|opencode/i.test(model), `${taskName} fallback must reject ${model}`);
 }

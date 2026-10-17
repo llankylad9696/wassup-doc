@@ -5901,6 +5901,36 @@
       "status": "enforced"
     },
     {
+      "id": "p07-overlay-on-pending-shot",
+      "statement": "An overlay whose shot is still ladder-pending after P06 is never dropped or blocked: P07 decides it with its chapter on the pending shot's word span (own checked source required, no base tracking), P08 fills the shot and rebinds the overlays to the filled allocation (an overlay left without a base row is COVERAGE_BLOCK), and every later allocation change (P10 data binding, P12 repair) moves the overlays with it so the render graph never sees a stale overlay binding. A merged multi-chapter overlay resolution binds each part's decision hash to that part's own selection.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 401-402; EP001 rehearsal 2026-10-17 (chart opp-30dc74c1ef38d5f8d86f66e6 on pending shot b_5ff647fc46de)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_overlay_resolution.mjs",
+          "symbol": "pendingShotRows"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_overlay_resolution.mjs",
+          "symbol": "rebindOverlayResolution"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p07_overlay.mjs",
+          "symbol": "pendingShots",
+          "assertion": "assert.throws(() => rebindOverlayResolution(onPending, {fromAllocation: pendingBase, toAllocation: pendingBase}), /has no base row/, \"an unfilled pending shot cannot carry its overlay forward\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p07_overlay.mjs",
+          "symbol": "merged",
+          "assertion": "assert.equal(validateOverlayResolution(swapped, {baseAllocation, options: mergedOptions, wordAlignment}).valid, false, \"part selections must match their own decision receipts\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",

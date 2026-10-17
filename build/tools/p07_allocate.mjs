@@ -3,7 +3,7 @@ import {readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mj
 import fs from "node:fs";
 import path from "node:path";
 import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT} from "./p07_base_allocation.mjs";
-import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs} from "./p07_overlay_resolution.mjs";
+import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs,pendingShotRows} from "./p07_overlay_resolution.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
@@ -76,7 +76,7 @@ export function batchAllocationGroups(groups){
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
-export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],candidates=[],checks=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,context}={}){
+export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],pendingShots=[],candidates=[],checks=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,context}={}){
   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
   const visualMixTargets=context?.runConfig?.inputHashes?.["build/config/channel_target_locks.json"] ? loadChannelTargetLock({root,profile:context.profile}).targets : null;
   const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot,treatmentRanking};
@@ -125,14 +125,15 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   const checkedBase=validateStoryboardAllocation(allocation,allocationContext);if(!checkedBase.ok)throw Object.assign(new Error(`P07 base checkpoint failed current validation: ${checkedBase.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(!Array.isArray(allocationCheckpoint.reviews)||!allocationCheckpoint.reviews.length)throw Object.assign(new Error("P07 base checkpoint lacks per-chapter independent reviews"),{code:"STALE_CHECKPOINT"});
   for(const row of allocationCheckpoint.reviews)validIndependentReview(row.review,{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(row.allocation.opusDecisionReceipt),inputHash:row.inputHash});
-  const overlayInputHash=renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment,policy});
+  const overlayInputHash=renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})});
   const overlayFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/overlays.checkpoint.json");
   let overlayCheckpoint=readCheckpoint(overlayFile,{kind:"P07_OVERLAYS",inputHash:overlayInputHash,episodeId,runId});
   let overlays=overlayCheckpoint?.overlays;
   if(!overlays){
-    const groups=chapterGroups({allocation,opportunities:opportunities.map(row=>({...row,wordStartMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment}),parts=[];
+    // Overlays on ladder-pending shots are decided with their chapter on the pending shot's span (P08 fills the base and rebinds).
+    const groups=chapterGroups({allocation:{...allocation,beats:[...allocation.beats,...pendingShots]},opportunities:opportunities.map(row=>({...row,wordStartMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment}),parts=[];
     const resolvePart=async(chapterId,options)=>{
-      const inputs=projectOverlayInputs({baseAllocation:allocation,options,wordAlignment});
+      const inputs=projectOverlayInputs({baseAllocation:allocation,options,wordAlignment,pendingShots});
       const saved=await partCheckpoint("P07_OVERLAY_PART",chapterId,inputs,async inputHash=>producedAndReviewed({
         produce:extra=>resolveOverlays({...inputs,opusClient:withP07EditorialReuse(overlayClient),partId:chapterId,...extra}),
         previous:part=>({previousSelectedOptionIds:part.overlays.map(row=>row.optionId)}),
@@ -148,18 +149,18 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     };
     for(const group of groups){const ids=new Set(group.beats.map(row=>row.beatId)),options=overlayOptions.filter(row=>ids.has(row.beatId));if(options.length)await resolvePart(group.chapterId,options);}
     if(!parts.length)await resolvePart("empty",[]);
-    overlays=bindMergedOverlayInputs(parts.length===1?parts[0].overlays:{...parts[0].overlays,resolutionId:mergedOverlayResolutionId(parts.map(row=>row.overlays.resolutionId)),overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId)),partResolutions:parts.map(row=>({chapterId:row.chapterId,resolutionId:row.overlays.resolutionId,opusDecisionReceipt:row.overlays.opusDecisionReceipt}))},{baseAllocation:allocation,options:overlayOptions,wordAlignment});
-    const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checked.valid)throw new TypeError(`P07 merged overlay resolution rejected: ${checked.errors.join("; ")}`);
+    overlays=bindMergedOverlayInputs(parts.length===1?parts[0].overlays:{...parts[0].overlays,resolutionId:mergedOverlayResolutionId(parts.map(row=>row.overlays.resolutionId)),overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId)),partResolutions:parts.map(row=>({chapterId:row.chapterId,resolutionId:row.overlays.resolutionId,opusDecisionReceipt:row.overlays.opusDecisionReceipt,selectedOptionIds:row.overlays.overlays.map(item=>item.optionId).sort()}))},{baseAllocation:allocation,options:overlayOptions,wordAlignment});
+    const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment,pendingShots});if(!checked.valid)throw new TypeError(`P07 merged overlay resolution rejected: ${checked.errors.join("; ")}`);
     overlayCheckpoint={overlays,reviews:parts};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:overlayInputHash,payload:overlayCheckpoint,payloadHash:renderGraphHash(overlayCheckpoint)});
   }
-  const checkedOverlay=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlay checkpoint failed current validation: ${checkedOverlay.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+  const checkedOverlay=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlay checkpoint failed current validation: ${checkedOverlay.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(!Array.isArray(overlayCheckpoint.reviews)||!overlayCheckpoint.reviews.length)throw Object.assign(new Error("P07 overlay checkpoint lacks per-chapter independent reviews"),{code:"STALE_CHECKPOINT"});
   for(const row of overlayCheckpoint.reviews)validIndependentReview(row.review,{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(row.overlays.opusDecisionReceipt),inputHash:row.inputHash});
   return {allocation,overlays,allocationCheckpoint,overlayCheckpoint,baseInputHash,overlayInputHash,baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
-export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null}={}){
+export function buildOverlayOptions({options,requirements,allocation,alignment,inventory,treatmentRanking=null,pendingShots=[]}={}){
   const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
   const rows=[];
   for(const op of requirements){
@@ -178,6 +179,7 @@ export function buildOverlayOptions({options,requirements,allocation,alignment,i
       for(const treatmentId of treatmentOptions.length===1?treatmentOptions:treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId:op.opportunityId}).filter(id=>treatmentOptions.includes(id)).slice(0,1):[]){
       const tracked=row.kind==="tracked"||treatmentId==="tracked-annotation"||String(op.kind||"").includes("tracked");
       const option={optionId:row.optionId,requirementId:row.requirementId,sourceRef:row.sourceRef,sourceContentSha256:row.sourceContentSha256,pairViewSha256:row.pairViewSha256,rightsRef:row.rightsRef,materializationRef:row.materializationRef,checkRef:row.checkRef,beatId:op.beatId,selectedCandidateId:candidateId,treatmentId,kind:row.kind||op.kind||"overlay",requiresTracking:tracked,startWordId:interval[0].wordId,endWordId:interval.at(-1).wordId,cooldownGroup:op.cooldownGroup||op.ruleId||op.opportunityId,...(op.entityId?{entityId:op.entityId}:{})};
+      if(tracked&&pendingShots.some(shot=>shot.beatId===op.beatId&&shot.wordStartMs<=interval[0].startMs&&interval.at(-1).endMs<=shot.wordEndMs))continue;
       if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
       if(dedicated||op.kind==="overlay")rows.push(option);
       }
@@ -197,7 +199,8 @@ export async function produceP07(context){
   const channelMemory=readChannelMediaMemory(context.root),p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items.map(row=>{const priorUse=priorUseFlag(channelMemory,row,{episodeId:context.episode});return priorUse?{...row,priorUse}:row;});
   const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
   const route=context.services?.pRouteClients||createPRouteClients({context});
-  const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking});
+  const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
+  const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots});
   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
     const beatIds=[...new Set((payload?.beats||payload?.overlays||[]).map(row=>row.beatId).filter(Boolean))].sort(),overlayOptionIds=(payload?.overlays||[]).map(row=>row.optionId).sort();
     const selectedLineage=scope==="P07_OVERLAY"?overlayOptions.filter(option=>overlayOptionIds.includes(option.optionId)):[];
@@ -211,7 +214,7 @@ export async function produceP07(context){
   // W498: the allocator sees what each candidate shows (P05 visual assessment, carried by the P06 checks) and its media facts.
   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const pendingIds=new Set((inv.ladderPending||[]).map(row=>row.opportunityId));
-  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)&&!requiresOverlay(row)),wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
+  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)&&!requiresOverlay(row)),wordAlignment:alignment,overlayOptions,pendingShots,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
   if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
     const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});

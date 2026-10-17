@@ -10,6 +10,7 @@ import {declaredDwellBounds, declaresSafeArea, planOperationTarget, selectOperat
 import {defectMapFromWatchthrough, repairHistory, repairLedgerPath, runP12TargetedRepairLoop} from "./lib/p12_targeted_repair.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {removeTempDirSafe} from "./lib/test_temp.mjs";
+import {renderGraphHash} from "./lib/render_graph.mjs";
 
 // W519: deterministic retime / reframe repairs end to end through the W515 production seams, with the same stubbed heavy collaborators
 // (search kit, P10 compile, P11 render, stage commit). The beat keeps its media; only its treatment changes through the normal generation commit.
@@ -72,8 +73,9 @@ const chainOf = (...ids) => ids.map(treatmentId => ({candidateId: "cand-b1", tre
 
 function stubs(fx, {b1Chain = chainOf("plain", "held", "video-only", "safe-frame", "short-card", "timed-card"), maxRounds} = {}) {
   const log = [], memory = [], commits = [], written = new Map();
-  const p08 = {allocation: {schemaVersion: "StoryboardAllocationV1", allocationId: "alloc-0", beats: [beatRow("b1", 0, {fallbackChain: b1Chain}), beatRow("b2", 1)]},
-    overlays: {overlays: []}, review: {schemaVersion: "PIndependentReviewV1"},
+  const allocation = {schemaVersion: "StoryboardAllocationV1", allocationId: "alloc-0", beats: [beatRow("b1", 0, {fallbackChain: b1Chain}), beatRow("b2", 1)]};
+  const p08 = {allocation,
+    overlays: {schemaVersion: "OverlayResolutionV1", baseAllocationHash: renderGraphHash(allocation), overlays: []}, review: {schemaVersion: "PIndependentReviewV1"},
     assets: {assets: [{candidateId: "cand-b1", kind: "image", sourceHash: hex("media-b1"), recipe: {providerId: "wikimedia"}}, {candidateId: "cand-b2", kind: "image", sourceHash: hex("media-b2"), recipe: {providerId: "wikimedia"}}]}};
   const artifacts = {"P08:allocation": () => p08.allocation, "P08:overlays": () => p08.overlays, "P08:review": () => p08.review, "P08:assets": () => p08.assets, "P10:chapter-input": () => ({chapters: []})};
   const deps = {
@@ -89,13 +91,15 @@ function stubs(fx, {b1Chain = chainOf("plain", "held", "video-only", "safe-frame
     }),
     writeArtifact: ({stageId, role, relativePath, payload}) => {
       const file = path.join(fx.root, relativePath); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(payload));
-      if (stageId === "P08" && role === "allocation") written.set(relativePath, payload);
+      if (stageId === "P08" && ["allocation", "overlays"].includes(role)) written.set(relativePath, payload);
       return {role, path: relativePath, sha256: hex(payload), manifestPath: `${relativePath}.manifest.json`, stageId};
     },
     commitPStage: async ({context, outputs}) => {
       commits.push({stageId: context.stageId, roles: outputs.map(row => row.role)});
       const allocationRow = outputs.find(row => context.stageId === "P08" && row.role === "allocation");
       if (allocationRow) p08.allocation = written.get(allocationRow.path);   // the committed P08 allocation is now the new generation
+      const overlaysRow = outputs.find(row => context.stageId === "P08" && row.role === "overlays");
+      if (overlaysRow) p08.overlays = written.get(overlaysRow.path);         // ... and so are its overlays, rebound to it
       const body = {stageId: context.stageId, stageRunId: context.stageRunId, outputs: outputs.map(({manifest, ...row}) => row), workUnits: []};
       fs.writeFileSync(path.join(fx.root, `build/runtime/pipeline/${EPISODE}/receipts/${context.stageId}.json`), JSON.stringify(body));
       return body;

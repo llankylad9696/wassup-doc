@@ -9,6 +9,8 @@ import {sha256} from "./lib/codex_native_request.mjs";
 import {hashCodexValue,CODEX_MODEL_CATALOGUE,QUALIFIED_CODEX_CLI_PROFILES} from "./lib/codex_admission_catalogue.mjs";
 
 const hashChar=c=>`sha256:${c.repeat(64)}`;
+// Inside the documented catalogue window: a wall clock made these refusals depend on the date (the catalogue expires weekly).
+const catalogueClock=()=>Date.parse(CODEX_MODEL_CATALOGUE.observedAt)+1000;
 function positiveServices(root,clock=()=>Date.parse(CODEX_MODEL_CATALOGUE.observedAt),spawnImpl) {
  const launcher={command:"codex-fixture",args:[],launcherHash:hashChar("a"),version:"fixture-version",platform:process.platform,arch:process.arch};
  const mapping={adapter:"codex-text-native-v1",field:"max_tokens",implementationHash:hashChar("b"),cliControl:{kind:"flag",name:"--fixture-reservation"},qualificationHash:hashChar("c")};
@@ -17,9 +19,9 @@ function positiveServices(root,clock=()=>Date.parse(CODEX_MODEL_CATALOGUE.observ
  return {services:createProductionCodexAdmissionServices({context,clock,dependencies,env:{}}),profile,launcher,mapping};
 }
 test("factory is lazy and unsupported session, modality, and absent profile refuse before dispatch",async()=>{
- assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);let inspections=0;const services=createProductionCodexAdmissionServices({context:{root:process.cwd()},dependencies:{resolveLauncher:async()=>({launcherHash:hashChar("a"),version:"fixture",platform:process.platform,args:["fixture"]}),inspectProfile:async()=>{inspections++;}}});assert.equal(inspections,0);
+ assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);let inspections=0;const services=createProductionCodexAdmissionServices({context:{root:process.cwd()},clock:catalogueClock,dependencies:{resolveLauncher:async()=>({launcherHash:hashChar("a"),version:"fixture",platform:process.platform,args:["fixture"]}),inspectProfile:async()=>{inspections++;}}});assert.equal(inspections,0);
  await assert.rejects(services.codexOutputCapability({model:"gpt-6-luna",accountId:"codex-a",transport:"codex-session"}),e=>e.admissionReason==="SESSION_ADMISSION_UNQUALIFIED");
- const noProfiles=createProductionCodexAdmissionServices({context:{root:process.cwd()},dependencies:{resolveLauncher:async()=>({launcherHash:hashChar("a"),version:"fixture",platform:process.platform,args:["fixture"]})}});
+ const noProfiles=createProductionCodexAdmissionServices({context:{root:process.cwd()},clock:catalogueClock,dependencies:{resolveLauncher:async()=>({launcherHash:hashChar("a"),version:"fixture",platform:process.platform,args:["fixture"]})}});
  await assert.rejects(noProfiles.codexOutputCapability({model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec"}),e=>e.admissionReason==="NATIVE_RESERVATION_UNQUALIFIED");assert.equal(inspections,0);
  const tempBase=path.join(process.cwd(),".tmp");fs.mkdirSync(tempBase,{recursive:true});const mediaRoot=fs.mkdtempSync(path.join(tempBase,"codex-media-refusal-"));try{const positive=positiveServices(mediaRoot);await assert.rejects(positive.services.measureCodexInput({request:{systemText:"x",userText:"y",images:["not-a-path"]},taskName:"p12-independent-review",model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec",requestedOutputTokens:100,reasoningEffort:"high"}),e=>e.admissionReason==="MODALITY_MEASUREMENT_UNQUALIFIED");}finally{removeTestRoot(mediaRoot);}
 });
@@ -27,7 +29,7 @@ test("unsupported inspected installation cannot be presented as a profile and st
  assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);let starts=0;const tempBase=path.join(process.cwd(),".tmp");fs.mkdirSync(tempBase,{recursive:true});
  const launcher={launcherHash:hashChar("a"),version:"0.147.0",platform:process.platform,arch:process.arch,args:["codex.exe"]};
  const unsupportedObservation={schemaVersion:1,model:"gpt-6-luna",transport:"codex-exec",status:"unsupported",supportsOutputReservation:false,validUntil:null,launcher:{version:launcher.version,platform:launcher.platform,arch:launcher.arch,launcherHash:launcher.launcherHash,manifest:{files:[]}},blockers:["NATIVE_RESERVATION_UNQUALIFIED","INPUT_MEASUREMENT_UNQUALIFIED"]};
- const unsupported=createProductionCodexAdmissionServices({context:{root:process.cwd()},dependencies:{resolveLauncher:async()=>launcher,profiles:[unsupportedObservation],spawnImpl:()=>{starts++;throw Error("unexpected inference");}}});
+ const unsupported=createProductionCodexAdmissionServices({context:{root:process.cwd()},clock:catalogueClock,dependencies:{resolveLauncher:async()=>launcher,profiles:[unsupportedObservation],spawnImpl:()=>{starts++;throw Error("unexpected inference");}}});
  await assert.rejects(unsupported.codexOutputCapability({model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec"}),e=>e.admissionReason==="NATIVE_RESERVATION_UNQUALIFIED");
  await assert.rejects(unsupported.measureCodexInput({request:{systemText:"s",userText:"u"},taskName:"p01-context-extract",model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec",requestedOutputTokens:100,reasoningEffort:"medium"}),e=>e.admissionReason==="NATIVE_RESERVATION_UNQUALIFIED");assert.equal(starts,0);
  const measurementRoot=fs.mkdtempSync(path.join(tempBase,"codex-admission-measurement-"));

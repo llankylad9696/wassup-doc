@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 import {caseContentSha256, claimFixtureRoot, fixtureEvidenceKey, identityCss, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -139,7 +140,7 @@ for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/too
   assert.match(source, /readFixtureEvidence\(/);
   assert.match(source, /writeFixtureEvidence\(/);
   assert.match(source, /composeCase\(item, 0, 0\)/, "case identity is composed at t=0 (position-independent)");
-  assert.match(fs.readFileSync(path.join(root, "plan/tools/qualify_treatments.sh"), "utf8"), /incremental=--incremental/);
+  runEngineOnly(root, "qualify_treatments.sh runs the treatment fixture incrementally", () => assert.match(fs.readFileSync(path.join(root, "plan/tools/qualify_treatments.sh"), "utf8"), /incremental=--incremental/));
 }
 
 // Both fixtures call the shared helper (no direct reviewer call that could skip the gate).
@@ -151,7 +152,8 @@ for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/too
 // treatment-qa-no-legacy-stage-names: the P-system treatment QA code carries no S-era stage name (user 2026-10-16: "s27? we are on the new p system").
 for (const file of ["build/tools/lib/treatment_qa_review.mjs", "build/tools/lib/treatment_check_gate.mjs", "build/tools/lib/treatment_fixture_qa.mjs",
   "build/tools/calibrate_treatment_reviewer.mjs", "build/tools/publish_treatment_qualification.mjs", "build/tools/render_catalog_adopted_fixture.mjs",
-  "build/tools/render_treatment_fixture.mjs", "build/tools/lib/p_delivery_adapters.mjs", "plan/tools/qualify_treatments.sh"]) {
+  "build/tools/render_treatment_fixture.mjs", "build/tools/lib/p_delivery_adapters.mjs"]) {
   assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /s27/i, `treatment-qa-no-legacy-stage-names: ${file} names no S-era stage`);
 }
+runEngineOnly(root, "qualify_treatments.sh names no S-era stage", () => assert.doesNotMatch(fs.readFileSync(path.join(root, "plan/tools/qualify_treatments.sh"), "utf8"), /s27/i, "treatment-qa-no-legacy-stage-names: plan/tools/qualify_treatments.sh names no S-era stage"));
 console.log("test_treatment_fixture_qa: PASS");

@@ -36,6 +36,7 @@ import {reopenPStages} from "../../build/tools/lib/p_engine_rebind.mjs";
 import {buildVarietyProfile,evaluateStoryboardVariety} from "../../build/tools/lib/storyboard_variety.mjs";
 import {loadTreatmentFitPolicy} from "../../build/tools/lib/treatment_ranking.mjs";
 import {visualPlanCacheEntry,visualPlanRequestKind} from "../../build/tools/lib/p03_visual_plan.mjs";
+import {validateGapResolution} from "../../build/tools/p08_gap_resolution.mjs";
 
 const engineRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 // The channel sits beside the engine checkout (../channels) or beside the checkout that owns a lane worktree (../../../channels);
@@ -52,18 +53,59 @@ const write=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.
 const receiptPath=(root,episode,stage)=>path.join(root,"build/runtime/pipeline",episode,"receipts",`${stage}.json`);
 const rolePayload=(root,receipt,role)=>read(path.join(root,receipt.outputs.find(row=>row.role===role).path));
 const taggedHash=value=>`sha256:${hash(typeof value==="string"?value:canonicalizeForHash(value))}`;
+const REHEARSAL_STAGE_CHAIN=Object.freeze(["P06","P07","P08"]);
+
+/**
+ * SYNTHETIC P08: each ladder-pending required gap resolves to a synthetic owned clip checked by the engine's own P05 pair checks; the real
+ * P08 then runs its ladder-pick evidence, widened-pick review, allocation update and the overlay rebind onto the filled shots.
+ */
+function syntheticP08Services({copyRoot,episode,runId,responses}){
+  const p00=read(receiptPath(copyRoot,episode,"P00")),policy=rolePayload(copyRoot,p00,"policy"),capabilities=rolePayload(copyRoot,p00,"capability-snapshot"),capById=new Map(capabilities.treatments.map(row=>[row.id,row]));
+  const p05=read(receiptPath(copyRoot,episode,"P05")),candidates=rolePayload(copyRoot,p05,"candidates").items,material=rolePayload(copyRoot,p05,"source-materializations").assets;
+  const kit={still:{...syntheticStill(copyRoot,episode,runId),codec:"mjpeg",durationMs:null},clip:syntheticClip(copyRoot,episode,runId),template:candidates.find(row=>row.mediaType==="image"&&row.contentHash&&row.fieldStates?.mimeType==="VALUE"),videoTemplate:candidates.find(row=>row.mediaType==="video"&&row.contentHash&&row.fieldStates?.mimeType==="VALUE"),templateAsset:material.find(row=>row.kind==="image"),videoTemplateAsset:material.find(row=>row.kind==="video")};
+  for(const [key,value] of Object.entries(kit))if(!value)throw new Error(`synthetic P08 template ${key} is unavailable`);
+  const built=new Map(),log=(responses.responses.P08??={pRouteClients:{opus:{},luna:{}}}).pRouteClients;let serial=0;
+  const p08ResolveGaps=async({gaps})=>{
+    const resolutions=[],ladder=[],ladderCandidates={};
+    for(const gap of gaps){
+      const pick=syntheticCheckedPair({requirement:gap.originalRequirement,motion:true,kit,capabilities,capById,salt:"P08:"});built.set(pick.candidateId,pick);ladderCandidates[pick.candidateId]=pick.candidate;
+      const decision={candidateId:pick.candidateId,terminalCode:"RESOLVED"},response=syntheticEditorialResponse({request:{task:"p08-gap-resolution",systemText:"SYNTHETIC P08 ladder pick",userText:JSON.stringify({gapId:gap.gapId,options:[pick.candidateId]})},decision,stageId:"P08",runId,policy,id:`${++serial}`});
+      const row={schemaVersion:"GapResolutionV1",gapId:gap.gapId,originalRequirement:gap.originalRequirement,completedVariants:gap.completedVariants,providersTried:gap.providersTried,rejectionReasons:gap.rejectionReasons,protectedContext:gap.protectedContext,allowableWidening:gap.allowableWidening,opusDecisionReceipt:{provider:response.provider,model:response.model,requestId:response.requestId,budgetReservationId:response.budgetReservationId,routeEvidence:response.routeEvidence,decisionHash:hash(decision)},terminalCode:"RESOLVED",selectedCandidateId:pick.candidateId};
+      const checked=validateGapResolution(row,{gap});if(!checked.ok)throw new Error(`synthetic P08 resolution is invalid: ${checked.errors.join("; ")}`);
+      resolutions.push(row);(log.opus["p08-gap-resolution"]??=[]).push({decision,synthetic:true});
+      ladder.push({gapId:gap.gapId,opportunityId:gap.originalRequirement.opportunityId,selectedRung:"synthetic-owned",acceptedRung:"synthetic-owned",rungs:[{rung:"synthetic-owned",status:"accepted",attempts:[{providerId:"owned-library",family:"synthetic",key:"synthetic-owned",query:"SYNTHETIC",variantId:null,outcome:"searched",candidates:1,accepted:1}],acceptedCandidateIds:[pick.candidateId]}],generated:{eligible:false,reason:"SYNTHETIC rehearsal pick"}});
+    }
+    return {resolutions,deferred:[],ladder,ladderCandidates,terminalLedger:{schemaVersion:"TerminalGapLedgerV1",rows:[]}};
+  };
+  const p08CandidateCheck=async({candidate})=>{const pick=built.get(candidate.candidateId);if(!pick)return {status:"DEFERRED",cause:{code:"TRANSPORT_FAILURE"}};return {status:"COMPLETE",reviewed:{check:pick.check,checkContext:pick.checkContext,materialization:{asset:pick.asset}}};};
+  const lunaClient={complete:async request=>{
+    if(request.task!=="p08-independent-review")throw Object.assign(new Error(`no synthetic P08 reviewer response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
+    const input=JSON.parse(request.userText),decision={verdict:"PASS",findings:[],gapIds:input.expectedGapIds,failedGapIds:[]},text=JSON.stringify(decision),id=++serial,receipt=makeLunaReceipt({context:{stageId:"P08",runId,policy},taskName:request.task,accountId:"codex-b",transport:"codex-session",sessionId:`w624p08-review-session-${id}`,requestId:`w624p08-review-request-${id}`,responseId:`w624p08-review-response-${id}`,text,requestedOutputTokens:request.requestedOutputTokens});
+    (log.luna[request.task]??=[]).push({decision,synthetic:true});
+    return {text,provider:"codex-subscription",model:"gpt-6-luna",requestId:receipt.requestId,responseId:receipt.responseId,routeEvidence:receipt};
+  }};
+  const opusClient={managedEditorialBudget:true,complete:async request=>{throw Object.assign(new Error(`no synthetic P08 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});}};
+  return {p08ResolveGaps,p08CandidateCheck,pRouteClients:{opusClient,lunaClient,opusBudget:{remainingUsd:100,estimatedUsd:0},getTaskSpec:()=>({maxTokens:8000})}};
+}
+
+/** A SYNTHETIC editorial (Opus-route) response with production-shaped route evidence for the given stage. */
+function syntheticEditorialResponse({request,decision,stageId,runId,policy,id}){
+  const text=JSON.stringify(decision),taskName=request.task,now=new Date().toISOString(),tag=stageId==="P07"?"w624":`w624${stageId.toLowerCase()}`,requestId=`${tag}-editorial-${id}`,responseId=`${tag}-editorial-response-${id}`,sessionId=`${tag}-editorial-session-${id}`,budgetReservationId=`${tag}-synthetic-budget-${id}`;
+  const attempt={attemptId:`${tag}-attempt-${id}`,provider:"claude-local",transport:"claude-desktop-session",model:"claude-opus-5-5",accountId:null,status:"completed",code:null,nextEligibleAt:null,requestId,responseId,usage:{available:false},startedAt:now,completedAt:now};
+  const body={schemaVersion:"PEditorialRouteEvidenceV1",taskName,stageId,runId,policyHash:policy.editorialModelOptions.policyHash,logicalUnitId:taggedHash({taskName,id}),configuredModels:[...policy.editorialModelOptions.group.models],selectedModel:"claude-opus-5-5",provider:"claude-local",transport:"claude-desktop-session",accountId:null,reasoningEffort:"high",returnedModel:"claude-opus-5-5",modelEvidence:"invocation",identitySource:"engine",sessionId,requestId,responseId,providerRequestId:null,providerResponseId:null,budgetReservationId,promptHash:taggedHash({systemText:request.systemText,userText:request.userText}),responseHash:taggedHash(text),usage:{available:false},startedAt:now,completedAt:now,attempts:[attempt]};
+  const routeEvidence={...body,executionHash:taggedHash(body)};
+  return {text,provider:"claude-local",model:"claude-opus-5-5",requestId,responseId,budgetReservationId,routeEvidence};
+}
+
 function syntheticP07Services({copyRoot,episode,runId,responses}){
   let profile=null;
   const varietyProfile=()=>profile??=buildVarietyProfile({registry:loadTreatmentRegistry(copyRoot),fitPolicy:loadTreatmentFitPolicy(),capabilitySnapshot:rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"capability-snapshot")});
   const policy=rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"policy");
   let serial=0;
   const makeEditorial=(request,decision)=>{
-    const text=JSON.stringify(decision),id=++serial,taskName=request.task,now=new Date().toISOString(),requestId=`w624-editorial-${id}`,responseId=`w624-editorial-response-${id}`,sessionId=`w624-editorial-session-${id}`,budgetReservationId=`w624-synthetic-budget-${id}`;
-    const attempt={attemptId:`w624-attempt-${id}`,provider:"claude-local",transport:"claude-desktop-session",model:"claude-opus-5-5",accountId:null,status:"completed",code:null,nextEligibleAt:null,requestId,responseId,usage:{available:false},startedAt:now,completedAt:now};
-    const body={schemaVersion:"PEditorialRouteEvidenceV1",taskName,stageId:"P07",runId,policyHash:policy.editorialModelOptions.policyHash,logicalUnitId:taggedHash({taskName,id}),configuredModels:[...policy.editorialModelOptions.group.models],selectedModel:"claude-opus-5-5",provider:"claude-local",transport:"claude-desktop-session",accountId:null,reasoningEffort:"high",returnedModel:"claude-opus-5-5",modelEvidence:"invocation",identitySource:"engine",sessionId,requestId,responseId,providerRequestId:null,providerResponseId:null,budgetReservationId,promptHash:taggedHash({systemText:request.systemText,userText:request.userText}),responseHash:taggedHash(text),usage:{available:false},startedAt:now,completedAt:now,attempts:[attempt]};
-    const routeEvidence={...body,executionHash:taggedHash(body)};
-    (responses.responses.P07.pRouteClients.opus[taskName]??=[]).push({requestSchema:request.responseJsonSchema||null,request:JSON.parse(request.userText),decision,synthetic:true});
-    return {text,provider:"claude-local",model:"claude-opus-5-5",requestId,responseId,budgetReservationId,routeEvidence};
+    const response=syntheticEditorialResponse({request,decision,stageId:"P07",runId,policy,id:`${++serial}`});
+    (responses.responses.P07.pRouteClients.opus[request.task]??=[]).push({requestSchema:request.responseJsonSchema||null,request:JSON.parse(request.userText),decision,synthetic:true});
+    return response;
   };
   const opusClient={managedEditorialBudget:true,complete:async request=>{
     const input=JSON.parse(request.userText);
@@ -75,7 +117,12 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
       const cost=rows=>evaluateStoryboardVariety({rows,priorRows:prior,chapters,profile:varietyProfile()}).violations.length;
       return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:cost([...placed,rowFor(o)])+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick)placed.push(row);return row;})});
     }
-    if(request.task==="p07-overlay-resolution")return makeEditorial(request,{selectedOptionIds:[]});
+    // Synthetic overlay editor: every essential overlay requirement (charts, numbers) gets its first offered option, as an editor must.
+    if(request.task==="p07-overlay-resolution"){
+      const p06=read(receiptPath(copyRoot,episode,"P06")),requirementOf=new Map(rolePayload(copyRoot,p06,"overlay-options").items.map(row=>[row.optionId,row.requirementId])),essential=new Set(rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P03")),"opportunities").items.filter(row=>row.requiredness==="essential").map(row=>row.opportunityId)),picked=new Map();
+      for(const option of [...input.options].sort((a,b)=>a.optionId.localeCompare(b.optionId))){const requirementId=requirementOf.get(option.optionId);if(essential.has(requirementId)&&!picked.has(requirementId))picked.set(requirementId,option.optionId);}
+      return makeEditorial(request,{selectedOptionIds:[...picked.values()].sort()});
+    }
     throw Object.assign(new Error(`no synthetic P07 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
   }};
   const lunaClient={complete:async request=>{
@@ -144,11 +191,44 @@ function syntheticStill(root,episode,runId){
   return {relative,sha256:hash(fs.readFileSync(file)),bytes:fs.statSync(file).size};
 }
 
+// The synthetic stand-in for a requirement whose real candidates include video is a moving clip, so the rehearsal keeps the real media mix
+// (2026-10-17: an all-still seed made P07 miss the channel's moving-footage floor, an artifact of the seed rather than the engine).
+const SYNTHETIC_CLIP_MS=30000;
+function syntheticClip(root,episode,runId){
+  const relative=`videos/${episode}/_work/${runId}/W623_SYNTHETIC_owned_clip.mp4`,file=path.join(root,relative);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  if(!fs.existsSync(file)){
+    const ffmpeg=require("ffmpeg-static"),result=spawnSync(ffmpeg,["-hide_banner","-loglevel","error","-f","lavfi","-i",`testsrc2=s=1920x1080:r=30:d=${SYNTHETIC_CLIP_MS/1000}`,"-c:v","libx264","-preset","veryfast","-crf","38","-pix_fmt","yuv420p","-an","-movflags","+faststart","-y",file],{shell:false,windowsHide:true,encoding:"utf8",timeout:180000});
+    if(result.error||result.status!==0)throw new Error(`synthetic clip generation failed: ${result.error?.message||result.stderr}`);
+  }
+  write(file+".synthetic.json",{synthetic:true,kind:"owned-test-clip",sha256:`sha256:${hash(fs.readFileSync(file))}`});
+  return {relative,sha256:hash(fs.readFileSync(file)),bytes:fs.statSync(file).size,durationMs:SYNTHETIC_CLIP_MS,codec:"h264"};
+}
+
+/** One synthetic owned candidate for a requirement, checked by the engine's own P05 pair checks (shared by the P05 seed and the P08 ladder picks). */
+function syntheticCheckedPair({requirement,motion,kit,capabilities,capById,salt=""}){
+  const {still,clip,template,videoTemplate,templateAsset,videoTemplateAsset}=kit;
+  const itemId=`SYNTHETIC-${hash(salt+requirement.opportunityId).slice(0,20)}`,candidateId=`owned-library:${itemId}`,rightUrl=`https://synthetic.invalid/rights/${itemId}`,directUrl=`https://synthetic.invalid/media/${itemId}.jpg`;
+  const media=motion?clip:still;
+  const candidate=structuredClone(motion?videoTemplate:template);candidate.candidateId=candidateId;candidate.providerId="owned-library";candidate.providerItemId=itemId;candidate.mediaType="image";candidate.sourceUrl=null;candidate.directUrl=directUrl;candidate.thumbnailUrl=null;candidate.rights={status:"KNOWN",license:"owned",statement:"SYNTHETIC W623 owned test still",evidenceUri:rightUrl};candidate.technical={mimeType:"image/jpeg",codec:"mjpeg",bytes:still.bytes,width:1920,height:1080,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null};candidate.relevance={queryTerms:[],matchedTerms:[],coverage:1,score:100,warning:false};candidate.contentHash=still.sha256;candidate.requestHash=hash(`SYNTHETIC:${candidateId}`);candidate.fieldStates={mediaType:"VALUE",sourceUrl:"NOT_APPLICABLE",directUrl:"VALUE",thumbnailUrl:"NOT_APPLICABLE",rights:"VALUE",mimeType:"VALUE",codec:"VALUE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"UNKNOWN",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"};candidate.provenance={contractHash:hash("SYNTHETIC-owned-contract"),requestHash:candidate.requestHash,rawRecordHash:hash(candidateId),queryVariantId:hash(candidateId).slice(0,24),retrievedAt:new Date().toISOString()};candidate.transferRecipe={providerId:"owned-library",providerItemId:itemId,recordUri:null,adapterHash:hash("SYNTHETIC-adapter"),contractHash:candidate.provenance.contractHash,sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}};
+  if(motion){candidate.mediaType="video";candidate.directUrl=`https://synthetic.invalid/media/${itemId}.mp4`;candidate.rights.statement="SYNTHETIC rehearsal owned test clip";candidate.technical={mimeType:"video/mp4",codec:"h264",bytes:clip.bytes,width:1920,height:1080,durationMs:clip.durationMs,frameRate:30,colorSpace:null,audioChannels:null};candidate.contentHash=clip.sha256;candidate.fieldStates={...candidate.fieldStates,durationMs:"VALUE",frameRate:"VALUE"};candidate.transferRecipe.sourceKind="video";}
+  const rubric={...(requirement.relevanceRubric||{}),minimumScore:0,minimumCoverage:0,observationRequired:false},checkContext=buildCandidateCheckContext({requirement,rubric}),probe={status:"PASS",measured:{durationMs:media.durationMs,bytes:media.bytes,codec:media.codec,width:1920,height:1080,mediaKind:"video",fileSha256:media.sha256},evidenceRef:{kind:"media-probe",sha256:media.sha256,source:"local-file",path:path.basename(media.relative)}};
+  const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:probe});if(check.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")throw new Error(`synthetic check rejected ${requirement.opportunityId}: ${check.checks.filter(row=>row.status!=="PASS"&&row.status!=="NOT_APPLICABLE").map(row=>row.type+":"+row.reason).join(";")}`);
+  const asset=structuredClone(motion?videoTemplateAsset:templateAsset);asset.assetId=`asset-v1-${hash(candidateId)}`;asset.candidateId=candidateId;asset.kind=motion?"video":"image";asset.path=media.relative;asset.sourceHash=media.sha256;asset.rightsReceiptHash=check.checks.find(row=>row.type==="rights").evidenceRef.sha256;asset.recipe={providerId:"owned-library",sourceUrl:null,providerItemId:itemId,contractHash:candidate.provenance.contractHash,parametersHash:hash(motion?"SYNTHETIC-clip":"SYNTHETIC-still")};asset.geometry={width:1920,height:1080};asset.probeHash=media.sha256;asset.lifetime="transient-candidate";asset.inputHashes={candidate:hash(candidate)};
+  check.checkedPair=buildPCheckedPair({candidate,requirement,check,checkContext,materialization:{sourceHash:media.sha256,probe}});if(validateCandidateCheck(check).length)throw new Error(`synthetic pair is invalid for ${requirement.opportunityId}`);
+  const treatmentId=(requirement.candidateTreatmentIds||[]).find(id=>{const row=capById.get(id);return row?.status==="qualified"&&treatmentDataSatisfied(row,candidateDataKinds(requirement));});if(!treatmentId)throw new Error(`no qualified synthetic still treatment for ${requirement.opportunityId}`);
+  return {candidate,check,checkContext,asset,treatmentId,itemId,candidateId};
+}
+
 export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,runId}){
   const p00=read(receiptPath(copyRoot,episode,"P00")),p03=read(receiptPath(copyRoot,episode,"P03")),p04=read(receiptPath(copyRoot,episode,"P04")),p05=read(receiptPath(copyRoot,episode,"P05"));
   const requirements=rolePayload(copyRoot,p03,"opportunities").items,candidates=rolePayload(copyRoot,p05,"candidates"),checks=rolePayload(copyRoot,p05,"checks"),contexts=rolePayload(copyRoot,p05,"check-contexts"),options=rolePayload(copyRoot,p05,"motion-options"),material=rolePayload(copyRoot,p05,"source-materializations"),demand=rolePayload(copyRoot,p05,"demand"),dataSources=rolePayload(copyRoot,p04,"data-sources"),dataValues=rolePayload(copyRoot,p04,"data-values"),capabilities=rolePayload(copyRoot,p00,"capability-snapshot");
   const still=syntheticStill(copyRoot,episode,runId),template=candidates.items.find(row=>row.mediaType==="image"&&row.contentHash&&row.fieldStates?.mimeType==="VALUE"),templateAsset=material.assets.find(row=>row.kind==="image");
   if(!template||!templateAsset)throw new Error("no checked image template is available for synthetic stills");
+  still.codec="mjpeg";still.durationMs=null;
+  const clip=syntheticClip(copyRoot,episode,runId),videoTemplate=candidates.items.find(row=>row.mediaType==="video"&&row.contentHash&&row.fieldStates?.mimeType==="VALUE"),videoTemplateAsset=material.assets.find(row=>row.kind==="video");
+  if(!videoTemplate||!videoTemplateAsset)throw new Error("no checked video template is available for synthetic clips");
+  const videoCandidateIds=new Set(candidates.items.filter(row=>row.mediaType==="video").map(row=>row.candidateId)),motionRequirementIds=new Set(checks.items.filter(row=>videoCandidateIds.has(row.candidateId)).map(row=>row.requirementId));
   const ladderPolicy=loadFallbackLadderPolicy(copyRoot),held=new Set(requirements.filter(row=>["MANDATORY","REQUIRED","essential"].includes(row.requiredness)&&row.claimLevel!=="abstract"&&planLadder(row,ladderPolicy).length).filter((_,index)=>index%10===0).map(row=>row.opportunityId));
   const currentById=new Map(requirements.map(row=>[row.opportunityId,row]));
   // The archived templates were produced for the old P03; the re-derived P03 keeps a subset of its opportunities, so every row of a
@@ -162,13 +242,7 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
   const capById=new Map(capabilities.treatments.map(row=>[row.id,row]));let syntheticCount=0;
   for(const requirement of requirements){
     if(acceptedByReq.has(requirement.opportunityId)||held.has(requirement.opportunityId))continue;
-    const itemId=`SYNTHETIC-${hash(requirement.opportunityId).slice(0,20)}`,candidateId=`owned-library:${itemId}`,rightUrl=`https://synthetic.invalid/rights/${itemId}`,directUrl=`https://synthetic.invalid/media/${itemId}.jpg`;
-    const candidate=structuredClone(template);candidate.candidateId=candidateId;candidate.providerId="owned-library";candidate.providerItemId=itemId;candidate.mediaType="image";candidate.sourceUrl=null;candidate.directUrl=directUrl;candidate.thumbnailUrl=null;candidate.rights={status:"KNOWN",license:"owned",statement:"SYNTHETIC W623 owned test still",evidenceUri:rightUrl};candidate.technical={mimeType:"image/jpeg",codec:"mjpeg",bytes:still.bytes,width:1920,height:1080,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null};candidate.relevance={queryTerms:[],matchedTerms:[],coverage:1,score:100,warning:false};candidate.contentHash=still.sha256;candidate.requestHash=hash(`SYNTHETIC:${candidateId}`);candidate.fieldStates={mediaType:"VALUE",sourceUrl:"NOT_APPLICABLE",directUrl:"VALUE",thumbnailUrl:"NOT_APPLICABLE",rights:"VALUE",mimeType:"VALUE",codec:"VALUE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"UNKNOWN",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"};candidate.provenance={contractHash:hash("SYNTHETIC-owned-contract"),requestHash:candidate.requestHash,rawRecordHash:hash(candidateId),queryVariantId:hash(candidateId).slice(0,24),retrievedAt:new Date().toISOString()};candidate.transferRecipe={providerId:"owned-library",providerItemId:itemId,recordUri:null,adapterHash:hash("SYNTHETIC-adapter"),contractHash:candidate.provenance.contractHash,sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}};
-    const rubric={...(requirement.relevanceRubric||{}),minimumScore:0,minimumCoverage:0,observationRequired:false},checkContext=buildCandidateCheckContext({requirement,rubric}),probe={status:"PASS",measured:{durationMs:null,bytes:still.bytes,codec:"mjpeg",width:1920,height:1080,mediaKind:"video",fileSha256:still.sha256},evidenceRef:{kind:"media-probe",sha256:still.sha256,source:"local-file",path:path.basename(still.relative)}};
-    const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:probe});if(check.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")throw new Error(`synthetic check rejected ${requirement.opportunityId}: ${check.checks.filter(row=>row.status!=="PASS"&&row.status!=="NOT_APPLICABLE").map(row=>row.type+":"+row.reason).join(";")}`);
-    const asset=structuredClone(templateAsset);asset.assetId=`asset-v1-${hash(candidateId)}`;asset.candidateId=candidateId;asset.kind="image";asset.path=still.relative;asset.sourceHash=still.sha256;asset.rightsReceiptHash=check.checks.find(row=>row.type==="rights").evidenceRef.sha256;asset.recipe={providerId:"owned-library",sourceUrl:null,providerItemId:itemId,contractHash:candidate.provenance.contractHash,parametersHash:hash("SYNTHETIC-still")};asset.geometry={width:1920,height:1080};asset.probeHash=still.sha256;asset.lifetime="transient-candidate";asset.inputHashes={candidate:hash(candidate)};
-    check.checkedPair=buildPCheckedPair({candidate,requirement,check,checkContext,materialization:{sourceHash:still.sha256,probe}});if(validateCandidateCheck(check).length)throw new Error(`synthetic pair is invalid for ${requirement.opportunityId}`);
-    const treatmentId=(requirement.candidateTreatmentIds||[]).find(id=>{const row=capById.get(id);return row?.status==="qualified"&&treatmentDataSatisfied(row,candidateDataKinds(requirement));});if(!treatmentId)throw new Error(`no qualified synthetic still treatment for ${requirement.opportunityId}`);
+    const motion=motionRequirementIds.has(requirement.opportunityId),{candidate,check,checkContext,asset,treatmentId,candidateId}=syntheticCheckedPair({requirement,motion,kit:{still,clip,template,videoTemplate,templateAsset,videoTemplateAsset},capabilities,capById});
     const ledger=options.items.find(row=>row.requirementId===requirement.opportunityId);if(!ledger)throw new Error(`missing motion options for ${requirement.opportunityId}`);const option=structuredClone(ledger.options[0]||options.items.find(row=>row.options.length)?.options[0]);if(!option)throw new Error("no motion option template");option.optionId=`motion-v1-${hash(candidateId+treatmentId).slice(0,32)}`;option.providerId="owned-library";option.queryVariantId=candidate.provenance.queryVariantId;option.pageKey=`page-v1-${hash(candidateId)}`;option.candidateId=candidateId;option.treatmentId=treatmentId;option.dataSourceHash=null;option.audioOption={kind:"none",candidateId:null,sourceHash:null};option.generationEligibility={eligible:false,reason:"POLICY_NOT_ELIGIBLE"};delete option.status;delete option.reason;
     if((requirement.dataRefs||[]).length){const dataSourceHash=hash(`SYNTHETIC-data:${candidateId}`),source={runId,requirementId:requirement.opportunityId,providerId:"owned-library",queryVariantId:candidate.provenance.queryVariantId,pageKey:option.pageKey,candidateId,dataSourceHash,dataKinds:[...new Set(requirement.dataRefs.map(row=>row.kind))],status:"completed",frontierEvidence:{status:"completed",attempt:1,nextEligibleAt:null,errors:[]}};dataSources.sources.push(source);option.dataSourceHash=dataSourceHash;}
     candidates.items.push(candidate);checks.items.push(check);contexts.items.push(checkContext);material.assets.push(asset);ledger.options.push(option);syntheticCount++;
@@ -290,11 +364,16 @@ export async function main(){
     console.log(JSON.stringify(p03));
     const seedMarker=path.join(copy.runDir,"synthetic-p05-seed.json");
     const seed=process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)?await seedSyntheticP05({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId}):read(seedMarker);
-    if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker))write(seedMarker,seed);
-    const responses={schemaVersion:"OfflineRehearsalResponsesV1",label:"SYNTHETIC",episode:copy.episode,responses:{P07:{pRouteClients:{opus:{},luna:{}}}}},priorReportPath=path.join(copy.runDir,"report.json"),prior=process.env.W624_START_STAGE==="P07"&&fs.existsSync(priorReportPath)?read(priorReportPath):null,stages=Array.isArray(prior?.stages)?prior.stages.filter(row=>row.stageId==="P06"):[];
-    if(process.env.W624_START_STAGE==="P07"&&!stages.length){const receipt=read(receiptPath(copy.copyRoot,copy.episode,"P06")),gate=rolePayload(copy.copyRoot,receipt,"inventory-gate");if(gate.status!=="PASS")throw new Error("P07 resume requires a passing contained P06 gate");stages.push({stageId:"P06",status:"COMPLETE",error:null,wallClockMs:null,receiptHash:hash(fs.readFileSync(receiptPath(copy.copyRoot,copy.episode,"P06")))});}
-    for(const stageId of (process.env.W624_START_STAGE==="P07"?["P07"]:["P06","P07"])){
-      const services=stageId==="P06"?{p06GapRecovery:async({gaps})=>gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"SYNTHETIC rehearsal gap",retryable:false}}))}:syntheticP07Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses});
+    // A new synthetic P05 changes P06's inputs: reopen P06 onward through production reopenPStages, as an adoption would, so no stale work unit survives.
+    if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)){write(seedMarker,seed);reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P06",cause:"W624 rehearsal: synthetic P05 reseed reopens P06 onward",details:{synthetic:true}});}
+    const responses={schemaVersion:"OfflineRehearsalResponsesV1",label:"SYNTHETIC",episode:copy.episode,responses:{P07:{pRouteClients:{opus:{},luna:{}}}}},priorReportPath=path.join(copy.runDir,"report.json");
+    // W624_START_STAGE resumes the stage chain; every earlier stage must already hold a COMPLETE contained receipt.
+    const chainStages=REHEARSAL_STAGE_CHAIN,startAt=process.env.W624_START_STAGE?chainStages.indexOf(process.env.W624_START_STAGE):0;
+    if(startAt<0)throw new Error(`W624_START_STAGE must be one of ${chainStages.join(", ")}`);
+    const prior=startAt>0&&fs.existsSync(priorReportPath)?read(priorReportPath):null,stages=Array.isArray(prior?.stages)?prior.stages.filter(row=>chainStages.indexOf(row.stageId)>-1&&chainStages.indexOf(row.stageId)<startAt&&row.status==="COMPLETE"):[];
+    for(const earlier of chainStages.slice(0,startAt))if(!stages.some(row=>row.stageId===earlier)){const file=receiptPath(copy.copyRoot,copy.episode,earlier);if(!fs.existsSync(file))throw new Error(`resume at ${chainStages[startAt]} requires a contained ${earlier} receipt`);if(earlier==="P06"&&rolePayload(copy.copyRoot,read(file),"inventory-gate").status!=="PASS")throw new Error("resume requires a passing contained P06 gate");stages.push({stageId:earlier,status:"COMPLETE",error:null,wallClockMs:null,receiptHash:hash(fs.readFileSync(file))});}
+    for(const stageId of chainStages.slice(startAt)){
+      const services=stageId==="P08"?syntheticP08Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses}):stageId==="P06"?{p06GapRecovery:async({gaps})=>gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"SYNTHETIC rehearsal gap",retryable:false}}))}:syntheticP07Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses});
       const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId,episode:copy.episode,jobPath:copy.jobPath,services});
       stages.push({stageId,status:result.status,error:result.error||null,wallClockMs:Math.round(performance.now()-start)});
       write(path.join(copy.runDir,"offline-responses.json"),responses);

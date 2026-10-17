@@ -549,8 +549,11 @@ export function recordPStageFailure(context,stageId,code,attempt,classified){
   context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash,adoptedEngineTreeHash:context.adoptedEngineTreeHash});
   return true;
 }
+// One source of truth for stage error codes: CommonErrorV1 (PipelineStageResultV1.error.code must list the same codes; test_p_stage_runtime).
+// EP001 rehearsal 2026-10-17: a classifier-only code (VISUAL_MIX_TARGET_MISSED) crashed the stage-result write instead of blocking cleanly.
+export const P_STAGE_ERROR_CODES=Object.freeze([...JSON.parse(fs.readFileSync(new URL("../../schemas/CommonErrorV1.schema.json",import.meta.url),"utf8")).properties.code.enum]);
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
-  const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT","CHANNEL_TARGETS_LOCK_MISMATCH","VISUAL_MIX_TARGET_MISSED","oversized-completion","invalid-structured-completion","truncated-completion","output-budget-rejected","CAPABILITY_UNAVAILABLE","BILLING_EVIDENCE_UNAVAILABLE","PAUSE_CHECKPOINT","STAGE_PAUSED"]);
+  const allowed=new Set(P_STAGE_ERROR_CODES);
   // W583: transient network and Windows file-lock codes are transport failures (backoff + retry), and a provider content error
   // (one candidate's bytes) is a unit rejection, never SCHEMA_MISMATCH. EP001 2026-10-15: unknown codes blocked whole stages
   // as non-retryable and the unattended pipeline sat idle for hours.

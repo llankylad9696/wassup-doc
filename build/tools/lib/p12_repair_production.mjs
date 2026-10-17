@@ -11,6 +11,7 @@ import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 import {createBeatReplacementKit, deriveStageContext, loadReplacementInputs, locateBeatRow} from "./p08_beat_replacement.mjs";
 import {recordRepairDecision} from "./channel_media_memory.mjs";
 import {readPChapterInputs} from "./p_chapter_inputs.mjs";
+import {rebindOverlayResolution} from "../p07_overlay_resolution.mjs";
 
 // W515: production wiring of the W509 repair loop's seams. context.services.p12.targetedRepair = createP12ProductionRepairSeams({context}).
 //
@@ -186,10 +187,13 @@ export function createP12ProductionRepairSeams({context, deps = {}} = {}) {
 
   async function commitGeneration(rs, chapterIds) {
     const {kit} = ensure(), generation = rs.round;
-    const rebuilt = await kit.rebuild({allocation: rs.allocation, overlays: rs.p08.overlays, review: rs.p08.review, sourceMaterializations: rs.source});
+    // The overlays move with the repaired allocation (same rows and spans), so P10 sees one consistent selection.
+    const overlays = rebindOverlayResolution(rs.p08.overlays, {fromAllocation: rs.p08.allocation, toAllocation: rs.allocation});
+    const rebuilt = await kit.rebuild({allocation: rs.allocation, overlays, review: rs.p08.review, sourceMaterializations: rs.source});
     const selection = `build/runtime/pipeline/${episode}/runs/${runId}/selection/g${generation}`;
     await commitStage({stageId: "P08", keepStageRun: true, outputs: [
       {role: "allocation", relativePath: `${selection}/allocation.json`, payload: rs.allocation, schema: "StoryboardAllocationV1"},
+      {role: "overlays", relativePath: `${selection}/overlays.json`, payload: overlays, schema: "OverlayResolutionV1"},
       {role: "assets", relativePath: `${selection}/assets.json`, payload: rebuilt.manifest, schema: "AssetMaterializationManifestV1"},
       {role: "census", relativePath: `${selection}/census.json`, payload: rebuilt.census, schema: "SelectedMediaCensusV3"},
       {role: "closure", relativePath: `${selection}/closure.json`, payload: rebuilt.closure, schema: "PSelectionClosureV1"}]});

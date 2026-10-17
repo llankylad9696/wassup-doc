@@ -7,6 +7,7 @@ import path from "node:path";
 import {createP12ProductionRepairSeams, writeGenerationArtifact} from "./lib/p12_repair_production.mjs";
 import {defectMapFromWatchthrough, repairLedgerPath, runP12TargetedRepairLoop} from "./lib/p12_targeted_repair.mjs";
 import {removeTempDirSafe} from "./lib/test_temp.mjs";
+import {renderGraphHash} from "./lib/render_graph.mjs";
 
 // W515: the production P12 repair seams end to end with stubbed heavy collaborators (search, P10 compile, P11 render, stage commit):
 // defect -> P08 replacement -> chapter-scoped P10 -> exactly one chapter re-rendered -> accepted + memory rows; worse -> snapshot restored + REJECT row.
@@ -48,7 +49,7 @@ function fixture() {
 function stubs(fx) {
   const log = [], memory = [], commits = [];
   const allocation = {schemaVersion: "StoryboardAllocationV1", beats: [{beatId: "b1", candidateId: "cand-b1", treatmentId: "t", opportunityIds: ["o1"]}, {beatId: "b2", candidateId: "cand-b2", treatmentId: "t", opportunityIds: ["o2"]}]};
-  const p08 = {allocation, overlays: {overlays: []}, review: {schemaVersion: "PIndependentReviewV1"}, assets: {assets: [{candidateId: "cand-b1", sourceHash: hex("old-media"), recipe: {providerId: "wikimedia"}}]}};
+  const p08 = {allocation, overlays: {schemaVersion: "OverlayResolutionV1", baseAllocationHash: renderGraphHash(allocation), overlays: []}, review: {schemaVersion: "PIndependentReviewV1"}, assets: {assets: [{candidateId: "cand-b1", sourceHash: hex("old-media"), recipe: {providerId: "wikimedia"}}]}};
   const artifacts = {"P08:allocation": () => p08.allocation, "P08:overlays": () => p08.overlays, "P08:review": () => p08.review, "P08:assets": () => p08.assets, "P10:chapter-input": () => ({chapters: []})};
   const deps = {
     readArtifact: ({stageId, role}) => { const value = artifacts[`${stageId}:${role}`]; assert.ok(value, `unexpected read ${stageId}:${role}`); return value(); },
@@ -103,7 +104,7 @@ test("accepted repair: P08 replacement, chapter-scoped P10, exactly one chapter 
     observe: async () => critic("first", {b1: true}), ...seams});
   assert.equal(result, "delivered");
   assert.deepEqual(log, ["load-inputs", "retrieval:b1:cand-b1", "prepare:cand-new", "rebuild:cand-new", "p10:g1:chapter-one:P10", "p11:g1:chapter-one:P11"]);
-  assert.deepEqual(commits.map(row => [row.stageId, row.roles.sort().join(",")]), [["P08", "allocation,assets,census,closure,kept"], ["P09", "kept"], ["P10", "kept"], ["P11", "kept"]]);
+  assert.deepEqual(commits.map(row => [row.stageId, row.roles.sort().join(",")]), [["P08", "allocation,assets,census,closure,kept,overlays"], ["P09", "kept"], ["P10", "kept"], ["P11", "kept"]]);
   assert.deepEqual(commits.slice(0, 2).map(row => row.stageRunId), ["P08-first", "P09-first"], "P08/P09 keep the attempt identity their evidence is bound to");
   assert.equal(fx.read(`videos/${EPISODE}/chapters/chapter-one/render.mp4`), "repaired-chapter-one");
   assert.equal(fx.read(`videos/${EPISODE}/chapters/chapter-two/render.mp4`), "original-two", "the unaffected chapter is never touched");

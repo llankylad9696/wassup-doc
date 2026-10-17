@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
+import {rebindOverlayResolution} from "./p07_overlay_resolution.mjs";
 import {buildPChapterInputIndex,chapterRenderDependencyHash} from "./lib/p_chapter_inputs.mjs";
 import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requirePVisualSequence} from "./lib/p_visual_integrity.mjs";
 import {loadFramingPolicy} from "./lib/media_geometry.mjs";
@@ -149,7 +150,7 @@ export async function bindAndMaterializeAllocation({context,allocation,opportuni
 export async function produceP10(context,{generation=null}={}){
   if(generation!==null&&(!Number.isInteger(generation)||generation<1))throw new TypeError("P10 generation must be a positive integer");
   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
-  const overlays=readPArtifact({context,stageId:"P08",role:"overlays",schema:"OverlayResolutionV1"});
+  const p08Overlays=readPArtifact({context,stageId:"P08",role:"overlays",schema:"OverlayResolutionV1"});
   const census=readPArtifact({context,stageId:"P08",role:"census",schema:"SelectedMediaCensusV3"});
   const assets=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
   const p08Review=readPArtifact({context,stageId:"P08",role:"review",schema:"PIndependentReviewV1"});
@@ -164,6 +165,8 @@ export async function produceP10(context,{generation=null}={}){
   const inventory=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
   const {treatmentFallbacks,designedAssets}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor});
   const boundAllocation=treatmentFallbacks.allocation;
+  // Data values and treatment fallbacks change the allocation identity; the overlays move with it (same rows, same spans).
+  const overlays=rebindOverlayResolution(p08Overlays,{fromAllocation:allocation,toAllocation:boundAllocation});
   const assetById=new Map([...assets.assets,...audioAssets.assets,...designedAssets].map(row=>[row.assetId,row]));
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});

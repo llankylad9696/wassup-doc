@@ -101,3 +101,9 @@ const runtimeSource=fs.readFileSync(new URL("./lib/p_stage_runtime.mjs",import.m
 console.log("P stage runtime tests passed");
 // P02 owns narration_alignment.v1.json: P00 must never freeze it as an input, or every later run's P02 finds P00 stale (2026-10-11).
 assert.match(runtimeSource,/if\(path\.basename\(rel\)==="narration_alignment\.v1\.json"\)continue;/,"P00 never freezes P02's narration alignment output");
+// One source of truth for stage error codes: every classifier code must be writable in a stage result (EP001 rehearsal 2026-10-17:
+// VISUAL_MIX_TARGET_MISSED was classifier-only and crashed the P07 stage-result write instead of blocking the run cleanly).
+{const common=JSON.parse(fs.readFileSync(new URL("../schemas/CommonErrorV1.schema.json",import.meta.url),"utf8")).properties.code.enum,stageResult=JSON.parse(fs.readFileSync(new URL("../schemas/PipelineStageResultV1.schema.json",import.meta.url),"utf8")).properties.error.properties.code.enum;
+assert.deepEqual([...stageResult].sort(),[...common].sort(),"PipelineStageResultV1 error codes equal CommonErrorV1 codes");
+for(const code of common.filter(row=>row!=="STAGE_PAUSED")){const classified=classifyPFailure({error:Object.assign(new Error(`fixture ${code}`),{code})});assert.equal(classified.error.code,code,`${code} keeps its code`);assert.deepEqual(validateSchema(classified.error,JSON.parse(fs.readFileSync(new URL("../schemas/CommonErrorV1.schema.json",import.meta.url),"utf8"))),[],`${code} classifies to a valid CommonErrorV1`);}
+const mix=classifyPFailure({error:Object.assign(new Error("VISUAL_MIX_TARGET_MISSED maps actual 0 target 2"),{code:"VISUAL_MIX_TARGET_MISSED"})});assert.deepEqual([mix.error.action,mix.status],["BLOCK_RUN","BLOCKED"]);}

@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {trackOverlay} from "./tracking_worker.mjs";
-import {resolveOverlays, validateOverlayResolution} from "./p07_overlay_resolution.mjs";
+import {resolveOverlays, validateOverlayResolution, pendingShotRows, rebindOverlayResolution, bindMergedOverlayInputs, mergedOverlayResolutionId} from "./p07_overlay_resolution.mjs";
+import {renderGraphHash} from "./lib/render_graph.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build overlay test fixtures");
@@ -91,5 +92,43 @@ await assert.rejects(resolveOverlays({baseAllocation, options: cooldownOptions, 
 const unreadable = {...lowerThirdOption, startWordId: "w-000004", endWordId: "w-000004"};
 await assert.rejects(resolveOverlays({baseAllocation, options: [unreadable], wordAlignment, opusClient: clientFor({selectedOptionIds: [unreadable.optionId]})}), /minimum readable word duration/);
 
+// An overlay on a ladder-pending shot (P06 found no base footage yet) is decided in P07 on the pending shot's span, then P08 rebinds it to the filled row.
+const lineage = {requirementId: "op-2-chart", sourceRef: "source-v1-fixture-chart", sourceContentSha256: sha("chart"), pairViewSha256: sha("chart-pair"), rightsRef: "rights-fixture", materializationRef: "materialization-fixture", checkRef: "check-fixture"};
+const pendingBase = {...structuredClone(baseAllocation), beats: [structuredClone(baseAllocation.beats[0])]};
+const chartOption = {...lowerThirdOption, ...lineage, optionId: "option-chart", selectedCandidateId: "chart-candidate", treatmentId: "animated-bar-chart", kind: "chart"};
+const pendingShots = pendingShotRows({requirements: [{opportunityId: "op-2", beatId: "beat-2", sourceSpan: {wordIds: ["w-000003", "w-000004"]}}, {opportunityId: "op-2-chart", beatId: "beat-2", kind: "overlay", sourceSpan: {wordIds: ["w-000003", "w-000004"]}}], ladderPending: [{opportunityId: "op-2"}, {opportunityId: "op-2-chart"}], wordAlignment, isOverlayRequirement: row => row.kind === "overlay"});
+assert.deepEqual(pendingShots, [{beatId: "beat-2", opportunityId: "op-2", wordStartMs: 1500, wordEndMs: 2800, pending: true}], "only the pending base shot becomes a pending row");
+await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [chartOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-chart"]})}), /outside the fixed base allocation/, "without the pending shot the option has no row");
+let pendingRequest;
+const onPending = await resolveOverlays({baseAllocation: pendingBase, options: [chartOption], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: ["option-chart"]}, request => {pendingRequest = request;})});
+assert.deepEqual(JSON.parse(pendingRequest.userText).pendingShots, pendingShots, "the editor sees which shots are still pending");
+assert.match(pendingRequest.systemText, /pendingShots/);
+assert.equal(validateOverlayResolution(onPending, {baseAllocation: pendingBase, options: [chartOption], wordAlignment, pendingShots}).valid, true);
+assert.equal(validateOverlayResolution(onPending, {baseAllocation: pendingBase, options: [chartOption], wordAlignment}).valid, false);
+await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [{...lowerThirdOption, optionId: "option-no-lineage"}], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /ladder-pending shot op-2 needs its own checked source/);
+await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [{...trackedOption, ...lineage, beatId: "beat-2", startWordId: "w-000003", endWordId: "w-000004"}], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /ladder-pending shot op-2 needs its own checked source and no base tracking/);
+await assert.rejects(resolveOverlays({baseAllocation, options: [chartOption], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /overlaps an allocated base row/, "a pending row never shadows an allocated row");
+const filled = {...pendingBase, allocationId: "allocation-filled", beats: [...pendingBase.beats, {...structuredClone(baseAllocation.beats[1]), candidateId: "ladder-candidate"}]};
+const rebound = rebindOverlayResolution(onPending, {fromAllocation: pendingBase, toAllocation: filled});
+assert.equal(rebound.baseAllocationHash, renderGraphHash(filled), "rebound hash matches the P10 render-graph allocation check");
+assert.deepEqual(rebound.overlays, onPending.overlays);
+assert.throws(() => rebindOverlayResolution(onPending, {fromAllocation: pendingBase, toAllocation: pendingBase}), /has no base row/, "an unfilled pending shot cannot carry its overlay forward");
+assert.throws(() => rebindOverlayResolution(onPending, {fromAllocation: filled, toAllocation: filled}), /not bound to the allocation/);
+
+// A merged multi-chapter resolution: each part's decision hash covers only its own selection.
+const partA = await resolveOverlays({baseAllocation, options: [lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third"]})});
+const labelX = labelOption("label-x", "w-000001", "w-000002");
+const partB = await resolveOverlays({baseAllocation, options: [labelX], wordAlignment, opusClient: clientFor({selectedOptionIds: ["label-x"]})});
+const mergedOptions = [labelX, lowerThirdOption];
+const parts = [["chapter-a", partA], ["chapter-b", partB]].map(([chapterId, part]) => ({chapterId, resolutionId: part.resolutionId, opusDecisionReceipt: part.opusDecisionReceipt, selectedOptionIds: part.overlays.map(row => row.optionId).sort()}));
+const merged = bindMergedOverlayInputs({...partA, resolutionId: mergedOverlayResolutionId(parts.map(row => row.resolutionId)), overlays: [...partA.overlays, ...partB.overlays].sort((a, b) => a.optionId.localeCompare(b.optionId)), partResolutions: parts}, {baseAllocation, wordAlignment});
+assert.deepEqual(validateOverlayResolution(merged, {baseAllocation, options: mergedOptions, wordAlignment}), {valid: true, errors: []}, "a merged resolution with selections in several chapters validates");
+const swapped = structuredClone(merged);
+[swapped.partResolutions[0].selectedOptionIds, swapped.partResolutions[1].selectedOptionIds] = [swapped.partResolutions[1].selectedOptionIds, swapped.partResolutions[0].selectedOptionIds];
+assert.equal(validateOverlayResolution(swapped, {baseAllocation, options: mergedOptions, wordAlignment}).valid, false, "part selections must match their own decision receipts");
+const dropped = structuredClone(merged);
+dropped.overlays = dropped.overlays.slice(1);
+assert.equal(validateOverlayResolution(dropped, {baseAllocation, options: mergedOptions, wordAlignment}).valid, false, "parts must partition the merged overlays");
+
 removeTempDirSafe(root);
-console.log("test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown and readability)");
+console.log("test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown, readability, pending shots + rebind, merged part receipts)");

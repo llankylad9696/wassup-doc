@@ -41,6 +41,13 @@ const beats=arbitrary.map((t,i)=>({beatId:`b${i}`,candidateId:`c${i}`,treatmentI
 const candidates=beats.map((beat,i)=>({candidateId:beat.candidateId,mediaType:i===3?"video":"image"}));
 const mix=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:target});
 assert.deepEqual(mix.capabilityCounts,{maps:1,threeDimensional:1,data:1,annotationOverRealMedia:1},"capability floors derive from registry categories with arbitrary IDs");
+// A beat holds several shots: an overlay counts only on the shot whose span contains it (EP001 rehearsal 2026-10-17: one chart per beat
+// was counted on all five shots -> 101 false noConsecutiveSameTreatment violations and a 43% chart share).
+{const shots=[0,1,2].map(i=>({beatId:"b-multi",candidateId:`shot${i}`,treatmentId:"custom-still",wordStartMs:i*1000,wordEndMs:(i+1)*1000})),shotCandidates=shots.map(row=>({candidateId:row.candidateId,mediaType:"video"}));
+const chart={beatId:"b-multi",selectedCandidateId:"shot1",treatmentId:"custom-chart",wordStartMs:1100,wordEndMs:1900};
+const multi=assessAllocationVisualMix({allocation:{beats:shots},candidates:shotCandidates,overlays:{overlays:[chart]},registry:{treatments:arbitrary},targets:{...target,variety:{...target.variety,noConsecutiveSameTreatment:true}}});
+assert.deepEqual(multi.rows.map(row=>row.treatmentIds),[[],["custom-chart"],[]],"the overlay attaches only to the shot containing it");
+assert(!multi.violations.some(row=>row.key==="noConsecutiveSameTreatment"),"one overlay never makes adjacent shots repeat a treatment");}
 const noMaps=assessAllocationVisualMix({allocation:{beats:beats.slice(1)},candidates,registry:{treatments:arbitrary},targets:target});
 assert(noMaps.violations.some(row=>row.key==="capabilityFloors.maps"));
 assert.throws(()=>requireVisualMixTargets(noMaps),error=>error.code==="VISUAL_MIX_TARGET_MISSED"&&/actual .* target/.test(error.message),"allocation below a floor fails with a typed result");

@@ -2,19 +2,47 @@ import crypto from "node:crypto";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 
 /** Scope the editorial request; the merged output is rebound and validated globally. */
-export function projectOverlayInputs({baseAllocation,options,wordAlignment}) {
+export function projectOverlayInputs({baseAllocation,options,wordAlignment,pendingShots=[]}) {
   const ids=new Set(options.map(row=>row.beatId));
-  const beats=baseAllocation.beats.filter(row=>ids.has(row.beatId));
-  const chapters=(wordAlignment.chapters||[]).filter(ch=>beats.some(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs));
+  const beats=baseAllocation.beats.filter(row=>ids.has(row.beatId)),pending=pendingShots.filter(row=>ids.has(row.beatId));
+  const chapters=(wordAlignment.chapters||[]).filter(ch=>[...beats,...pending].some(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs));
   if(!chapters.length&&wordAlignment.chapters?.length)chapters.push(wordAlignment.chapters[0]);
   const words=wordAlignment.words.filter(word=>chapters.some(ch=>word.startMs<ch.endMs&&word.endMs>ch.startMs));
   const alignment={...wordAlignment,words:words.length?words:wordAlignment.words.slice(0,1),chapters,provenance:{...wordAlignment.provenance,inputFingerprint:reuseValueHash({words,chapters})}};
   const mediaHashes=options.filter(row=>row.requiresTracking).map(row=>({optionId:row.optionId,sha256:mediaHash(mediaFile(row.media))}));
-  return {baseAllocation:{...baseAllocation,allocationId:`alloc-v1-${reuseValueHash(beats).slice(0,24)}`,beats,opusDecisionReceipt:beats[0]?.opusDecisionReceipt||baseAllocation.opusDecisionReceipt},options,wordAlignment:alignment,mediaHashes};
+  return {baseAllocation:{...baseAllocation,allocationId:`alloc-v1-${reuseValueHash(beats).slice(0,24)}`,beats,opusDecisionReceipt:beats[0]?.opusDecisionReceipt||baseAllocation.opusDecisionReceipt},options,wordAlignment:alignment,mediaHashes,...(pending.length?{pendingShots:pending}:{})};
 }
 
 export function bindMergedOverlayInputs(value,{baseAllocation,wordAlignment}) {
   return {...value,baseAllocationHash:hashValue(baseAllocation),wordAlignmentHash:hashValue(wordAlignment)};
+}
+
+/**
+ * Shots whose base media is still ladder-pending after P06 (P08 fills them). An overlay on such a shot is decided in P07 with
+ * the others and placed on the pending shot's word span; P08 rebinds it to the filled row (rebindOverlayResolution).
+ */
+export function pendingShotRows({requirements,ladderPending=[],wordAlignment,isOverlayRequirement}) {
+  if(typeof isOverlayRequirement!=="function")throw new TypeError("pendingShotRows requires the overlay-requirement predicate");
+  const pendingIds=new Set(ladderPending.map(row=>row.opportunityId)),words=new Map((wordAlignment?.words||[]).map(word=>[word.wordId,word])),rows=[];
+  for(const row of requirements||[]){
+    if(!pendingIds.has(row.opportunityId)||!row.beatId||isOverlayRequirement(row))continue;
+    const span=(row.sourceSpan?.wordIds||row.wordIds||[]).map(id=>words.get(id));
+    if(!span.length||span.some(word=>!word))throw new TypeError(`pending shot ${row.opportunityId} lacks current word timing`);
+    rows.push({beatId:row.beatId,opportunityId:row.opportunityId,wordStartMs:Math.min(...span.map(word=>word.startMs)),wordEndMs:Math.max(...span.map(word=>word.endMs)),pending:true});
+  }
+  return rows.sort((a,b)=>a.wordStartMs-b.wordStartMs||a.opportunityId.localeCompare(b.opportunityId));
+}
+
+/** P08/P10: move a P07 resolution onto the allocation that replaced its base (filled pending shots, bound data values); every overlay must land on a real row. */
+export function rebindOverlayResolution(value,{fromAllocation,toAllocation}) {
+  if(!isObject(value)||value.schemaVersion!=="OverlayResolutionV1"||!Array.isArray(value.overlays))throw new TypeError("rebind requires an OverlayResolutionV1");
+  if(value.baseAllocationHash!==hashValue(fromAllocation))throw new TypeError("overlay resolution is not bound to the allocation it is rebound from");
+  if(toAllocation?.episodeId!==value.episodeId||!Array.isArray(toAllocation.beats))throw new TypeError("rebind target allocation does not match the overlay episode");
+  for(const row of value.overlays){
+    const beat=allocationRowForSpan(toAllocation.beats,row.beatId,row.wordStartMs,row.wordEndMs);
+    if(!beat||row.wordStartMs<beat.wordStartMs||row.wordEndMs>beat.wordEndMs)throw new TypeError(`overlay ${row.optionId} has no base row in the rebound allocation (beat ${row.beatId})`);
+  }
+  return {...value,baseAllocationHash:hashValue(toAllocation)};
 }
 import fs from "node:fs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
@@ -100,9 +128,19 @@ function mediaFile(media) {
 
 function mediaHash(file) { return sha256(fs.readFileSync(file)); }
 
-function prepareOptionContext({baseAllocation, options, wordAlignment}) {
+function pendingShotList(pendingShots, beats) {
+  if (!Array.isArray(pendingShots)) throw new TypeError("pendingShots must be an array");
+  for (const [index, row] of pendingShots.entries()) {
+    if (!exactKeys(row, ["beatId", "opportunityId", "wordStartMs", "wordEndMs", "pending"]) || row.pending !== true || !text(row.beatId) || !text(row.opportunityId) || !Number.isInteger(row.wordStartMs) || !Number.isInteger(row.wordEndMs) || row.wordEndMs <= row.wordStartMs) throw new TypeError(`pendingShots[${index}] is malformed`);
+    if ([...beats.values()].some(beat => beat.beatId === row.beatId && beat.wordStartMs < row.wordEndMs && row.wordStartMs < beat.wordEndMs)) throw new TypeError(`pendingShots[${index}] overlaps an allocated base row`);
+  }
+  return pendingShots;
+}
+
+function prepareOptionContext({baseAllocation, options, wordAlignment, pendingShots = []}) {
   const beats = allocationBeatMap(baseAllocation);
   const words = wordMap(wordAlignment);
+  const pending = pendingShotList(pendingShots, beats);
   if (!Array.isArray(options)) throw new TypeError("options must be an array");
   const seen = new Set();
   const rows = options.map((option, index) => {
@@ -124,8 +162,10 @@ function prepareOptionContext({baseAllocation, options, wordAlignment}) {
     if ((normalizedKind === "tracked-annotation" || /(^|[-_])tags?($|[-_])/.test(normalizedKind)) && !option.requiresTracking) throw new TypeError(`${label} tags require render-space tracking`);
     if (option.entityId !== undefined && !text(option.entityId)) throw new TypeError(`${label}.entityId must be a non-empty string when present`);
     const optionStart = words.get(option.startWordId), optionEnd = words.get(option.endWordId);
-    const beat = allocationRowForSpan([...beats.values()], option.beatId, optionStart?.startMs, optionEnd?.endMs);
+    const beat = allocationRowForSpan([...beats.values(), ...pending], option.beatId, optionStart?.startMs, optionEnd?.endMs);
     if (!beat) throw new TypeError(`${label} refers to a beat outside the fixed base allocation`);
+    // A pending shot has no base candidate yet: only an overlay with its own checked source and no tracking of the base can sit on it.
+    if (beat.pending && (option.sourceRef === undefined || option.requiresTracking)) throw new TypeError(`${label} on ladder-pending shot ${beat.opportunityId} needs its own checked source and no base tracking`);
     if (option.selectedCandidateId !== beat.candidateId && option.sourceRef === undefined) throw new TypeError(`${label} candidate does not match the fixed base allocation`);
     const startWord = words.get(option.startWordId), endWord = words.get(option.endWordId);
     if (!startWord || !endWord || endWord.alignmentIndex < startWord.alignmentIndex) throw new TypeError(`${label} has stale or reversed word alignment IDs`);
@@ -220,20 +260,21 @@ function buildOverlay(option, trackingResult, selectedRows) {
 }
 
 /** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
-export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
-  const context = prepareOptionContext({baseAllocation, options, wordAlignment});
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
+  const context = prepareOptionContext({baseAllocation, options, wordAlignment, pendingShots});
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
   const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
   const optionSetHash = hashValue(options);
-  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash};
+  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash, ...(pendingShots.length ? {pendingShotsHash: hashValue(pendingShots)} : {})};
   const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
   const systemText = [
     "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
+    ...(pendingShots.length ? ["pendingShots are shots whose base footage is still being found and will fill the same word span; judge their overlays on the narration and the overlay's own content."] : []),
   ].join("\n");
-  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions};
+  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,...(pendingShots.length?{pendingShots}:{})};
   const decide=async({attempt=0,repair:repairPayload=null}={})=>{
   const userText=JSON.stringify(repairPayload?{...payload,repair:repairPayload}:payload);
   let response;
@@ -265,7 +306,7 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
     overlays,
     opusDecisionReceipt: {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: authoredRequestId, ...(response?.routeEvidence?{budgetReservationId:response.budgetReservationId,routeEvidence:response.routeEvidence}:{}), decisionHash: hashValue({selectedOptionIds: selectedIds})},
   };
-  const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment});
+  const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment, pendingShots});
   if (!checked.valid) throw modelOutputFault(`overlay resolution rejected: ${checked.errors.join("; ")}`,checked.errors);
   return value;
   };
@@ -330,13 +371,21 @@ export function validateOverlayResolution(value, context = {}) {
       errors.push(`${label} includes tracking evidence for an untracked overlay`);
     }
   }
-  if (receipt?.decisionHash !== hashValue({selectedOptionIds: ids})) errors.push("Opus decision hash does not match the resolved option IDs");
   const parts = value.partResolutions;
   if (parts !== undefined) {
     // A merged resolution binds every chapter part to its own Opus request; the top-level receipt is the first part's.
+    // Each part's decision hash covers only that part's selection, so the parts' selections must partition the merged overlays.
     if (!Array.isArray(parts) || parts.length < 2 || parts.some(part => !text(part?.opusDecisionReceipt?.requestId) || part.resolutionId !== receiptResolutionId(part.opusDecisionReceipt)) || new Set(parts.map(part => part?.chapterId)).size !== parts.length) errors.push("merged resolution parts do not bind their Opus request receipts");
     else if (value.resolutionId !== mergedOverlayResolutionId(parts.map(part => part.resolutionId)) || !sameValue(receipt, parts[0].opusDecisionReceipt)) errors.push("merged resolutionId does not bind its part receipts");
-  } else if (text(receipt?.requestId) && value.resolutionId !== receiptResolutionId(receipt)) errors.push("resolutionId does not match its Opus request receipt");
+    else {
+      if (parts.some(part => !Array.isArray(part.selectedOptionIds) || part.opusDecisionReceipt.decisionHash !== hashValue({selectedOptionIds: part.selectedOptionIds}))) errors.push("a merged part's Opus decision hash does not match its selected option IDs");
+      const partIds = parts.flatMap(part => Array.isArray(part.selectedOptionIds) ? part.selectedOptionIds : []);
+      if (new Set(partIds).size !== partIds.length || !sameValue([...partIds].sort(), [...ids].sort())) errors.push("merged part selections do not partition the resolved option IDs");
+    }
+  } else {
+    if (receipt?.decisionHash !== hashValue({selectedOptionIds: ids})) errors.push("Opus decision hash does not match the resolved option IDs");
+    if (text(receipt?.requestId) && value.resolutionId !== receiptResolutionId(receipt)) errors.push("resolutionId does not match its Opus request receipt");
+  }
   for (const row of rows) if (Number.isInteger(row?.density) && row.density !== maxDensityFor(row, rows)) errors.push(`overlay ${row.optionId} density is not the deterministic overlap count`);
   const policy = validateOverlayDensityReadability(rows, {wordAlignment: context.wordAlignment});
   errors.push(...policy.errors);

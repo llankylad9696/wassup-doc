@@ -16,6 +16,12 @@ assert.ok(fixtureEpisode);
 assert.equal(assertFixtureEpisode(fixtureEpisode,"validate fixture scope"),fixtureEpisode);
 const expectedEligible=["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"];
 const unavailableContracts=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
+// Derived, not a literal: every enabled non-fixture provider with a contract (the literal 24 went stale when web-discovery was added).
+function enabledRealCensus(fixture){
+  const registry=JSON.parse(fs.readFileSync(path.join(fixture.channelRoot,"build/config/provider_registry.json"),"utf8")),rows=Array.isArray(registry.providers)?registry.providers:Object.entries(registry.providers||{}).map(([id,row])=>({id,...row}));
+  const enabledReal=new Set(rows.filter(row=>row.enabled===true&&row.tier!=="fixture").map(row=>row.id||row.providerId));
+  return fixture.snapshot.rows.filter(row=>row.contractHash!==null&&enabledReal.has(row.providerId)).map(row=>row.providerId).sort();
+}
 
 test("adopted qualification controls provider routes through an independent channel fixture",async t=>{
   const fixture=createAdoptedProviderChannelFixture();
@@ -27,7 +33,9 @@ test("adopted qualification controls provider routes through an independent chan
   try{
     Date.now=()=>fixture.testClock;
     const result=qualifyProviderRoutes({context:{root:fixture.channelRoot,episode:fixture.target.episodeId}});
-    assert.equal(result.allProviderIds.length,24,"enabled real-provider census remains complete");
+    const expectedCensus=enabledRealCensus(fixture);
+    assert.ok(expectedCensus.length>=24,"the census fixture covers the real provider set");
+    assert.deepEqual([...result.allProviderIds].sort(),expectedCensus,"enabled real-provider census remains complete");
     assert.deepEqual(result.eligibleProviderIds,expectedEligible,"anchored adopted evidence qualifies the seven committed free documented routes");
     assert.equal(result.qualificationError,undefined);
   }finally{Date.now=previousNow;}
@@ -41,7 +49,7 @@ test("adopted qualification controls provider routes through an independent chan
     try{
       Date.now=()=>fixture.testClock;
       const result=qualifyProviderRoutes({context:{root:fixture.channelRoot,episode:fixture.target.episodeId}});
-      assert.equal(result.allProviderIds.length,24);
+      assert.deepEqual([...result.allProviderIds].sort(),enabledRealCensus(fixture));
       assert.deepEqual(result.eligibleProviderIds,[]);
       assert.match(result.qualificationError,/qualification-lineage|lineage/i);
     }finally{Date.now=originalNow;}
