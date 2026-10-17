@@ -11,7 +11,7 @@ import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
-import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -208,7 +208,9 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
   const reviewedStill = path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "commons-public-domain-depth-photo.jpg");
   const reviewedRights = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "rights.json"), "utf8"));
   if (sha(fs.readFileSync(reviewedStill)) !== reviewedRights.materialization?.sha256 || reviewedRights.rights?.license !== "public-domain") throw new Error("catalog fixture public-domain still or rights receipt is stale");
-  fs.copyFileSync(reviewedStill, path.join(PROTO_ROOT, sourceRel));
+  // Copy only when missing or different: rewriting an identical file in the stable root failed under a Windows file lock (errno -4094).
+  const stagedStill = path.join(PROTO_ROOT, sourceRel);
+  if (!fs.existsSync(stagedStill) || sha(fs.readFileSync(stagedStill)) !== reviewedRights.materialization.sha256) fs.copyFileSync(reviewedStill, stagedStill);
   const subjectMask = Buffer.from(`<svg width="960" height="640" xmlns="http://www.w3.org/2000/svg"><defs><filter id="soft"><feGaussianBlur stdDeviation=".7"/></filter></defs><path filter="url(#soft)" fill="white" d="M298 484 C315 458 340 410 392 375 C400 350 414 330 438 315 C446 295 452 270 455 244 C454 226 451 210 452 190 C453 138 468 88 510 76 C558 67 589 101 594 145 C600 170 600 190 610 205 C615 222 606 240 589 247 C588 259 602 267 635 273 C678 283 700 311 715 366 C729 412 715 460 689 478 C657 500 611 506 574 522 C552 534 541 545 519 546 L403 546 C376 538 350 534 329 527 C311 522 302 514 300 501 C267 542 230 544 208 530 C191 519 197 489 211 480 C231 466 256 472 278 480 Z"/></svg>`);
   await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).composite([{input: await sharp(subjectMask).png().resize(1920, 1080, {fit: "cover", position: "centre"}).png().toBuffer(), blend: "dest-in"}]).png().toFile(path.join(PROTO_ROOT, foregroundRel));
   write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
@@ -274,6 +276,9 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
       syntheticData: true,
       params,
       rendererModule: treatment.renderer?.module || null,
+      // Content identity inputs (hashed once the shell is known). The catalog renderer emits one shared CSS block into every
+      // fragment; only the rules that can reach #catalog-<this id> count, so editing another treatment's rule reuses this one.
+      contentParts: { markup: clips.at(-1), timeline: timelines.at(-1), css: identityCss(fragment.css, { rootIdPrefix: "#catalog-", ownId: item.id }), assets: fragment.assets || [] },
     });
   }
   const gsapSource = fs.readFileSync(path.join(ROOT, "assets/vendor/gsap.min.js"), "utf8");
@@ -282,6 +287,12 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
   write(path.join(PROJECT, "assets/vendor/gsap.min.js"), strictSafeGsap);
   const total = items.length * DURATION;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.catalog-fixture-incoming{position:absolute;inset:0;background:linear-gradient(135deg,#19354a,#52717a 58%,#d2a64f)}.catalog-fixture-incoming-copy{position:absolute;left:220px;bottom:150px;display:grid;gap:18px;padding:34px 42px;background:#071a2bf2;color:#e7f2f5;font-family:Inter,sans-serif}.catalog-fixture-incoming-copy small{font:600 24px 'IBM Plex Mono WD',monospace;color:#f2a900}.catalog-fixture-incoming-copy strong{font:700 58px 'Barlow Condensed WD',sans-serif}.catalog-fixture-incoming-copy span{font:24px 'IBM Plex Mono WD',monospace}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();const sections=[...document.querySelectorAll('[data-source-bearing="true"]')];for(const section of sections)if(!section.querySelector('img[src]'))throw new Error('catalog fixture source image element is missing: '+section.dataset.catalogFixture);const images=sections.flatMap(section=>[...section.querySelectorAll('img[src]')]);Promise.all(images.map(async image=>{await image.decode();if(!image.complete||image.naturalWidth<=0)throw new Error('catalog fixture source image failed decode: '+image.closest('[data-catalog-fixture]')?.dataset.catalogFixture+' '+image.currentSrc);})).then(()=>{window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;});},0));}})();</script></main></body></html>`;
+  // The shell is the page minus every row's own markup/CSS/timeline (base styles, vendor GSAP, stage, total duration).
+  const shellSha256 = crypto.createHash("sha256").update(html.replace(css.join("\n"), "").replace(clips.join("\n"), "").replace(timelines.join("\n"), "") + strictSafeGsap).digest("hex");
+  for (const row of rows) {
+    row.contentSha256 = caseContentSha256({ ...row.contentParts, assetRoot: PROJECT, shellSha256 });
+    delete row.contentParts;
+  }
   write(path.join(PROJECT, "index.html"), html);
   return { rows, total, registryHash, qaProfilesHash };
 }
@@ -371,7 +382,7 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
   // Deterministic HyperFrames check gate over every case, then the pinned semantic review on the full-resolution frames (W629).
   const qa = await runTreatmentFixtureQa({
     root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash,
-    cases: reviewInputs.map(({row, sheet}) => ({caseId: row.id, treatmentId: row.id, ...catalogGateDescriptor(row), frames: sheet.samples.map(sample => ({label: sample.label, file: sample.file, timeSec: sample.timeSec}))})),
+    cases: reviewInputs.map(({row, sheet}) => ({caseId: row.id, treatmentId: row.id, contentSha256: row.contentSha256, ...catalogGateDescriptor(row), frames: sheet.samples.map(sample => ({label: sample.label, file: sample.file, timeSec: sample.timeSec}))})),
     treatments: Object.fromEntries(reviewInputs.map(({row, result, sheet}) => [row.id, {qaProfile: row.qaProfile, rendererModule: row.rendererModule,
       profile: {checks: row.qaChecks, completenessFrame: row.completenessFrame, legibilityFrames: row.legibilityFrames},
       contactSheetFile: sheet.file, contactSheetRelative: result.contactSheet, contactSheetSha256: result.contactSha256}])),

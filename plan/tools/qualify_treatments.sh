@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Full treatment qualification (2026-10-16, replaces the W366-era runner and .tmp/f17/qual_full.sh): the two fixtures run one after the
-# other (2026-10-17: run in parallel, their semantic reviews contended for the same Gemini keys and the catalog fixture hit its timeout);
+# Full treatment qualification (2026-10-16, replaces the W366-era runner and .tmp/f17/qual_full.sh): the two fixtures run in parallel
+# (reviews are cached per treatment content and bounded, see lib/treatment_fixture_qa.mjs);
 # each runs the deterministic HyperFrames check gate then the pinned semantic review (lib/treatment_fixture_qa.mjs), then
 # publish_treatment_qualification.mjs writes receipts (it refuses semantic-review PASS rows without a matching calibration receipt).
 # Gate: publish succeeded; no PASS lost against the receipts before the run, except ids named in QUAL_ACCEPT_LOST="id=reason;id=reason"
@@ -19,12 +19,18 @@ if (!r.ok) { console.error("semantic review routes invalid: " + r.errors.join(";
 T="$(node -p 'require("os").tmpdir()')"; O=".tmp/qualification/$(date +%Y%m%d_%H%M%S)"; mkdir -p "$O"
 echo "start $(date +%T) head $(git rev-parse --short HEAD) -> $O"
 s=$(date +%s)
-timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc"
-s=$(date +%s)
-timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc"
+# Parallel again (2026-10-17): reviews are now keyed by each treatment's rendered content (unchanged treatments reuse their cached
+# verdict) and bounded per fixture, so the two fixtures no longer saturate the keys the way two serial full re-reviews did.
+( timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc" ) &
+( timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc" ) &
+wait
 cat "$O/treatment.rc" "$O/catalog.rc"; tail -2 "$O/treatment.out" | cut -c1-300; tail -2 "$O/catalog.out" | cut -c1-300
 treatment_summary="$T/wassupdoc-treatment-fixture-render/summary.json"; catalog_summary="$T/wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json"
 cp "$treatment_summary" "$O/treatment-summary.json" 2>/dev/null; cp "$catalog_summary" "$O/catalog-summary.json" 2>/dev/null
+# Wall-clock review (rule: every run's phases are measured): renders, gate, review, and how many reviews were served from cache.
+node -e 'for (const f of process.argv.slice(1)) { try { const s = require(require("path").resolve(f)); const r = s.semanticReview || {}; const rows = r.rows || [];
+  const renders = (s.renders || []).map(x => Math.round(x.elapsedSeconds) + "s").join("+") || (s.wallClock ? Math.round(s.wallClock.render / 1000) + "s" : "?");
+  console.log("WALLCLOCK " + f.split(/[\\/]/).pop() + ": renders " + renders + ", gate " + Math.round((r.deterministicGate?.wallClockMs ?? s.wallClock?.gateMs ?? 0) / 1000) + "s, review " + Math.round((s.wallClock?.reviewMs ?? 0) / 1000) + "s, reviews " + rows.length + " (cache hits " + rows.filter(x => x.cacheHit).length + ")"); } catch (e) { console.log("WALLCLOCK " + f + ": unreadable " + e.message); } }' "$O/treatment-summary.json" "$O/catalog-summary.json"
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const o={};for(const f of fs.readdirSync(d))o[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;fs.writeFileSync(process.argv[1],JSON.stringify(o));' "$O/verdicts_before.json"
 node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary" > "$O/publish.out" 2>&1; publish=$?; echo "publish rc=$publish"; tail -4 "$O/publish.out" | cut -c1-300
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const b=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const a={};for(const f of fs.readdirSync(d))a[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;

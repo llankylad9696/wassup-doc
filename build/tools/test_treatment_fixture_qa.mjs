@@ -6,14 +6,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const frames = id => ["10%", "50%", "90%"].map((label, i) => ({label, file: `${id}-${i}.png`, timeSec: i}));
 const cases = [
-  {caseId: "map#a", treatmentId: "map", rootSelector: "#s0", startSec: 0, durationSec: 6, motionKind: "motion", params: {a: 1}, frames: frames("a")},
-  {caseId: "map#b", treatmentId: "map", rootSelector: "#s1", startSec: 6, durationSec: 6, motionKind: "motion", params: {b: 1}, frames: frames("b")},
-  {caseId: "count-up", treatmentId: "count-up", rootSelector: "#s2", startSec: 12, durationSec: 6, family: "data-viz", params: {value: 47}, numeric: {selector: ".v", target: 47}, frames: frames("c")},
+  {caseId: "map#a", treatmentId: "map", contentSha256: "1".repeat(64), rootSelector: "#s0", startSec: 0, durationSec: 6, motionKind: "motion", params: {a: 1}, frames: frames("a")},
+  {caseId: "map#b", treatmentId: "map", contentSha256: "2".repeat(64), rootSelector: "#s1", startSec: 6, durationSec: 6, motionKind: "motion", params: {b: 1}, frames: frames("b")},
+  {caseId: "count-up", treatmentId: "count-up", contentSha256: "3".repeat(64), rootSelector: "#s2", startSec: 12, durationSec: 6, family: "data-viz", params: {value: 47}, numeric: {selector: ".v", target: 47}, frames: frames("c")},
 ];
 const treatments = {
   map: {qaProfile: "p", profile: {checks: ["x"]}, rendererModule: "build/tools/lib/treatment_fixture_qa.mjs"},
@@ -41,6 +41,24 @@ assert.equal(out.rows.find(row => row.treatmentId === "count-up").passed, true);
 const offline = await runTreatmentFixtureQa({root, projectDir: root, episode: "EP999", cases, treatments, runGate, runReview: () => { throw new Error("no model call offline"); }, skipSemantic: true});
 assert(offline.rows.every(row => row.passed === false && row.semantic === "not-run"), "an offline run still gates but never passes without the semantic review");
 await assert.rejects(() => runTreatmentFixtureQa({root, projectDir: root, cases: [cases[0], cases[0]], treatments, runGate, runReview}), /duplicated/);
+
+// Content identity (2026-10-17): the review cache is keyed by what is rendered for a treatment, not the whole qualification tree.
+assert.notEqual(map.renderIdentity.engineTreeSha256, reviewCalls.find(call => call.treatmentId === "count-up").renderIdentity.engineTreeSha256, "each treatment carries its own content identity");
+assert.equal(map.qaProfileSha256, null, "the review hashes the treatment's own profile, not the whole profiles file");
+await assert.rejects(() => runTreatmentFixtureQa({root, projectDir: root, cases: [{...cases[2], contentSha256: undefined}], treatments, runGate, runReview}), /no content identity/);
+const ordered = await runTreatmentFixtureQa({root, projectDir: root, episode: "EP999", cases, treatments, runGate, reviewConcurrency: 2,
+  runReview: async args => { await new Promise(resolve => setTimeout(resolve, args.treatmentId === "map" ? 30 : 1)); return {treatmentId: args.treatmentId, passed: true, deterministic: {}}; }});
+assert.deepEqual(ordered.rows.map(row => row.treatmentId), ["map", "count-up"], "concurrent reviews keep the case order");
+const sharedCss = "@font-face{font-family:x;src:url(a.woff2)}.shared{color:red}#catalog-a .x{top:0}#catalog-b .y{top:1}#catalog-a .p,#catalog-b .q{left:0}";
+const cssA = identityCss(sharedCss, {rootIdPrefix: "#catalog-", ownId: "a"});
+assert.ok(cssA.includes(".shared{color:red}") && cssA.includes("#catalog-a .x") && cssA.includes("#catalog-a .p,#catalog-b .q") && cssA.includes("@font-face"));
+assert.ok(!cssA.includes("#catalog-b .y"), "a rule that only names another treatment's root does not affect this identity");
+assert.ok(!identityCss(sharedCss, {rootIdPrefix: "#catalog-", ownId: "abc"}).includes("#catalog-a .x"), "a prefix of another id is not a match");
+const shellSha256 = "f".repeat(64);
+const ida = caseContentSha256({markup: "<a/>", timeline: "t", css: cssA, shellSha256});
+assert.equal(ida, caseContentSha256({markup: "<a/>", timeline: "t", css: identityCss(sharedCss.replace("top:1", "top:9"), {rootIdPrefix: "#catalog-", ownId: "a"}), shellSha256}), "editing another treatment's rule reuses this one");
+assert.notEqual(ida, caseContentSha256({markup: "<a/>", timeline: "t", css: identityCss(sharedCss.replace("color:red", "color:blue"), {rootIdPrefix: "#catalog-", ownId: "a"}), shellSha256}), "a shared rule change invalidates");
+assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", assets: [{file: "missing.png"}], assetRoot: root, shellSha256}), /cannot hash asset/);
 
 // Both fixtures call the shared helper (no direct reviewer call that could skip the gate).
 for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {

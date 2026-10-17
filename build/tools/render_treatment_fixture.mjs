@@ -30,7 +30,7 @@ import {
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
-import {runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -729,6 +729,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     // media_missing_data_start). A nested <video data-start> plays the wrong source frames; tracked media without data-start is not
     // owned by HyperFrames. The hoisted tracked video sits at z-index 1, above the fixture section background (z auto) and below the
     // tracked overlay (z 2), so the section no longer paints over the subject.
+    const mediaBefore = treatmentMedia.length;
     const lifted = hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: itemDuration, trackIndex: 1 });
     fragment = lifted.fragment;
     if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml.replace("z-index:0;", "z-index:1;"));
@@ -751,9 +752,18 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     item.durationSec = itemDuration;
     item.beatId = beat.id;
     item.qa = fragment.qa;
+    // Content identity inputs (hashed once the page shell is known): exactly what this case puts on the page.
+    item.contentParts = { markup: [...treatmentMedia.slice(mediaBefore), clips.at(-1)].join("\n"), timeline: timelines.at(-1), css: fragment.css, assets: [...(fragment.assets || []), ...(baseStaged?.assets || [])] };
   }
   const total = cursor;
   const html = `<!doctype html><html><head><meta charset="utf-8">${buildOnly ? "" : treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
+  // The shell is the page minus every case's own markup/CSS/timeline (vendor scripts, base styles, stage, total duration).
+  const shellSha256 = crypto.createHash("sha256").update(html.replace(css.join("\n"), "").replace(`${treatmentMedia.join("\n")}${clips.join("\n")}`, "").replace(timelines.join("\n"), "")).digest("hex");
+  for (const item of cases) {
+    if (!item.contentParts) continue;
+    item.contentSha256 = caseContentSha256({ ...item.contentParts, assetRoot: COMPOSITION_DIR, shellSha256 });
+    delete item.contentParts;
+  }
   fs.writeFileSync(path.join(COMPOSITION_DIR, "index.html"), html);
   fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest.json"), `${JSON.stringify({ schemaVersion: 1, fps: PROJECT_FPS, width: 1920, height: 1080, durationSec: total, cases: cases.map(({ params: _params, media: _media, ...row }) => row) }, null, 2)}\n`);
   return { cases, total, trackingCacheHit: video.cacheHit, registryHash };
@@ -1391,7 +1401,7 @@ async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = fa
   const qa = await runTreatmentFixtureQa({
     root: ROOT, projectDir: COMPOSITION_DIR, episode: FIXTURE_EPISODE, qaProfileSha256: sha256(qaProfilesPath), treatments, skipSemantic,
     cases: reviewed.map(({item, index}) => ({
-      caseId: `${item.treatmentId}#${item.variant}`, treatmentId: item.treatmentId, rootSelector: `#fixture-scene-${index}`,
+      caseId: `${item.treatmentId}#${item.variant}`, treatmentId: item.treatmentId, contentSha256: item.contentSha256, rootSelector: `#fixture-scene-${index}`,
       motionKind: OVERLAY_TREATMENTS.has(item.treatmentId) ? "overlay" : "motion", startSec: item.startSec, durationSec: item.durationSec, params: item.params,
       decorativeSelectors: [".fixture-label"],
       frames: ["10%", "50%", "90%"].map((label, sample) => ({label, file: frameFiles[index * 3 + sample], timeSec: item.startSec + item.durationSec * [.1, .5, .9][sample]})),
