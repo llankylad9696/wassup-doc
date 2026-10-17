@@ -14,6 +14,14 @@
       "tests": ["build/tools/test_designed_assets.mjs"]
     },
     {
+      "path": "plan/tools/p03_plan_requests.mjs",
+      "tests": ["plan/tools/test_p03_plan_requests.mjs"]
+    },
+    {
+      "path": "plan/tools/test_p03_plan_requests.mjs",
+      "tests": ["plan/tools/test_p03_plan_requests.mjs"]
+    },
+    {
       "path": "plan/tools/rehearse_ep001_downstream.mjs",
       "tests": ["plan/tools/test_rehearse_ep001_downstream.mjs"]
     },

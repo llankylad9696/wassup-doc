@@ -106,6 +106,14 @@ export function legacyVisualPlanIdentity(payload, {model = null, provider = null
   return sha({version: LEGACY_VISUAL_PLAN_VERSION, system: LEGACY_SYSTEM_TEXT, payload, model, provider});
 }
 
+/** Cache identity and file name of one beat's base plan or re-plan (the single definition; offline tools answering a request use it too). */
+export function visualPlanCacheEntry({replan, payload, route = {model: null, provider: null}}) {
+  const identity = sha({version: replan ? VISUAL_REPLAN_VERSION : VISUAL_PLAN_VERSION, system: replan ? REPLAN_SYSTEM_TEXT : SYSTEM_TEXT, payload, model: route.model ?? null, provider: route.provider ?? null});
+  return {identity, name: `${replan ? "replan-" : ""}${identity}.json`, schemaVersion: replan ? "VisualReplanBeatCacheV1" : "VisualPlanBeatCacheV1"};
+}
+/** Which request a system text belongs to (null = not a visual-plan request). */
+export const visualPlanRequestKind = systemText => systemText === SYSTEM_TEXT ? "base" : systemText === REPLAN_SYSTEM_TEXT ? "replan" : null;
+
 /** Attach visualPlan to every requirement; one cached editorial call per beat, all beats in parallel (bounded). */
 export async function attachVisualPlans({context, requirements, alignment, client, concurrency = 16, cacheDir = null}) {
   if (!client || typeof client.call !== "function") return {requirements, planned: 0, failedBeats: []};
@@ -185,8 +193,8 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   }
   const replanBeat = async (beat, finalPlans, weak, legacyRows) => {
     const payload = {...beatFrame(beat), previousBeat: previousBeatOf.get(beat.beatId), ...replanBody(beat, finalPlans, weak)};
-    const identity = sha({version: VISUAL_REPLAN_VERSION, system: REPLAN_SYSTEM_TEXT, payload, ...route});
-    const file = path.join(dir, `replan-${identity}.json`);
+    const {identity, name} = visualPlanCacheEntry({replan: true, payload, route});
+    const file = path.join(dir, name);
     const hit = readRows(file);
     if (hit) return hit;
     if (legacyRows) { writeRows(file, {schemaVersion: "VisualReplanBeatCacheV1", identity, shots: legacyRows, adoptedFrom: LEGACY_VISUAL_REPLAN_VERSION}); return legacyRows; }
@@ -197,8 +205,8 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   };
   const planBeat = async beat => {
     const payload = {...beatFrame(beat), previousBeat: previousBeatOf.get(beat.beatId), shots: baseShots(beat)};
-    const identity = sha({version: VISUAL_PLAN_VERSION, system: SYSTEM_TEXT, payload, ...route});
-    const file = path.join(dir, `${identity}.json`);
+    const {identity, name} = visualPlanCacheEntry({replan: false, payload, route});
+    const file = path.join(dir, name);
     let rows = readRows(file), adopted = false;
     if (rows) cached++;
     else if (legacy.get(beat.beatId)?.base) {

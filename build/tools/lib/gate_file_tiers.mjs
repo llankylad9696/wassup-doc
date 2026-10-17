@@ -707,6 +707,8 @@ export const GATE_FILES_HARDCODED = [
 export const GATE_FILES_AUTO = [
   "plan/tools/rehearse_ep001_downstream.mjs",
   "plan/tools/test_rehearse_ep001_downstream.mjs",
+  "plan/tools/p03_plan_requests.mjs",
+  "plan/tools/test_p03_plan_requests.mjs",
   "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
   "build/tools/lib/gemini_media_escalation.mjs",
   "build/tools/live_model_route_contract_check.mjs",
