@@ -4843,3 +4843,9 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   overlaps), plus the prompt rule "absent from every frame is a failure". Focused tests pass. Labels unchanged.
 - RUNNING: targeted calibration over 12 items (.tmp/calibration_targeted_20261017.log, --only, no receipt) + bridge watch.
 - Next: targeted result OK -> full calibration (receipt) -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001.
+
+## UPDATE 388 (2026-10-17 ~03:00 SAST) - targeted recalibration PASS (12 items, 0 FA, 0 FR, agreement 1.0); full calibration running
+- 192ec47 concrete checks proven on the 6 former false-accept items + 6 same-profile PASS items (report run-2026-10-17T00-54-39-074Z).
+- RUNNING: full calibration -> receipt (.tmp/calibration_full2_20261017.log); bridge watch (now waits 45 s then lists a batch).
+- Next: receipt PASS -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001. If selfAgreement falls short,
+  look at camera-dolly-zoom / number-wheel (split in the previous full run).
