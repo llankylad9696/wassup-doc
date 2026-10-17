@@ -48,14 +48,15 @@ function edgeSeamTimeline(id, duration, windowSec) {
     // Outgoing shot -> the through-colour card fills the frame -> the incoming shot appears under it -> the card clears.
     const half = windowSec / 2, mid = at + half;
     return push + `tl.fromTo('${root} .catalog-art',{autoAlpha:0},{autoAlpha:1,duration:${half.toFixed(3)},ease:'power1.in'},t0+${at.toFixed(3)});`
-      + `tl.fromTo('${root} .catalog-seam-incoming',{autoAlpha:0},{autoAlpha:1,duration:.04,ease:'none'},t0+${mid.toFixed(3)});`
+      + `tl.fromTo('${root} .catalog-seam-incoming',{autoAlpha:0},{autoAlpha:1,duration:.04,ease:'none'},t0+${mid.toFixed(3)});tl.set('${root} .catalog-seam-outgoing',{autoAlpha:0},t0+${(mid + .04).toFixed(3)});`
       + `tl.to('${root} .catalog-art',{autoAlpha:0,duration:${half.toFixed(3)},ease:'power1.out'},t0+${(mid + .04).toFixed(3)});`;
   }
   const band = `tl.fromTo('${root} .seam-shape',{x:-2200},{x:2200,duration:${windowSec.toFixed(3)},ease:'power1.inOut'},t0+${at.toFixed(3)});`;
   const reveal = id === "directional-wipe"
     ? `tl.fromTo('${root} .catalog-seam-incoming',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${windowSec.toFixed(3)},ease:'power1.inOut'},t0+${at.toFixed(3)});`
     : `tl.fromTo('${root} .catalog-seam-incoming',{opacity:0},{opacity:1,duration:${(windowSec * .3).toFixed(3)},ease:'none'},t0+${(at + windowSec * .35).toFixed(3)});`;
-  return push + reveal + band;
+  // Once the seam has crossed, the outgoing shot leaves the composition (no covered text lingers under the incoming shot).
+  return push + reveal + band + `tl.set('${root} .catalog-seam-outgoing',{autoAlpha:0},t0+${end.toFixed(3)});`;
 }
 
 // Match cut: the scale-matched cut sits mid-beat so both shots are on screen long enough to read (2026-10-17: it cut 0.2 s into the

@@ -47,12 +47,12 @@
         "Map attribution is visible and readable throughout the sampled frames.",
         "The named place, route endpoints, or choropleth regions match the treatment parameters.",
         "The map canvas contains clearly rendered land, water, and road features rather than only overlays on a dark background.",
-        "The route variant visibly grows its yellow route line from the 10% frame through the 50% and 90% frames.",
+        "Route variant: the yellow route line visibly grows from the 10% frame through the 50% and 90% frames. Applies only when the frames show that variant; for any other map variant this check passes (say it does not apply).",
         "Map title, place/endpoint labels, and attribution remain readable when the 1080p frame is downscaled to a 390px mobile viewport.",
-        "The choropleth variant visibly shades the named countries with distinct region-fill colours.",
+        "Choropleth variant: the named countries are shaded with distinct region-fill colours. Applies only when the frames show that variant; for any other map variant this check passes (say it does not apply).",
         "Local PMTiles extract boundaries have continuous land fill matching the Natural Earth layer at left and right edges.",
-        "Every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples.",
-        "Route labels are placed along a normal to the local route segment, with collision avoidance against the full route polyline."
+        "Route variant: every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples. Applies only when the frames show that variant; for any other map variant this check passes (say it does not apply).",
+        "Route variant: route labels sit along a normal to the local route segment and do not collide with the route polyline. Applies only when the frames show that variant; for any other map variant this check passes (say it does not apply)."
       ]
     },
     "globe-v1": {

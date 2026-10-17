@@ -916,7 +916,7 @@ async function collectDomEvidence(cases) {
       const samples = [];
       for (const fraction of [.1, .5, .9]) {
         const time = item.startSec + item.durationSec * fraction;
-        const sample = await page.evaluate(async ({ index, time, expected }) => {
+        const sample = await page.evaluate(async ({ index, time, expected, beatId }) => {
           const timeline = window.__timelines?.["treatment-fixture"];
           timeline?.seek(time, false);
           const pending = [];
@@ -970,7 +970,8 @@ async function collectDomEvidence(cases) {
           const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
           const stillBackground = treatmentRoot?.querySelector('[data-role="background"]');
           const stillForeground = treatmentRoot?.querySelector('[data-role="foreground"]');
-          const videoHost = root?.querySelector('video[data-storyboard-media="true"]');
+          // Video hosts live at the top level (as gen.mjs places them), so the beat's host is found by its storyboard beat id.
+          const videoHost = root?.querySelector('video[data-storyboard-media="true"]') || (beatId ? [...document.querySelectorAll('video[data-storyboard-media="true"]')].find(node => node.dataset.storyboardBeat === beatId) : null);
           const videoCredit = root?.querySelector('[data-credit-position="bottom-left"]');
           const objectRoot = root?.querySelector('.tr-object-3d');
           const objectCallouts = [...(objectRoot?.querySelectorAll('[data-callout-index]') || [])].map(node => {
@@ -1005,7 +1006,7 @@ async function collectDomEvidence(cases) {
             video: videoHost ? {muted: videoHost.muted, playsInline: videoHost.playsInline, offset: Number(videoHost.dataset.mediaOffset || 0), creditRequired: videoHost.dataset.creditRequired === "true", audioPolicy: videoHost.dataset.creditAudioPolicy, creditFor: videoHost.dataset.creditFor, id: videoHost.id, rect: rectInfo(videoHost)} : null,
             videoCredit: videoCredit ? {text: videoCredit.textContent?.trim() || "", rect: rectInfo(videoCredit), visible: visible(videoCredit)} : null,
           };
-        }, { index: item.index, time, expected: item.qa?.expectText || [] });
+        }, { index: item.index, time, expected: item.qa?.expectText || [], beatId: item.beatId || null });
         sample.routeLabelClearancePx = sample.routeLabels.map(label => routeStrokeClearance(sample.routePoints, label.rect, sample.routeStrokeWidthPx));
         samples.push(sample);
       }

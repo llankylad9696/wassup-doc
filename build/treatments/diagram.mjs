@@ -380,6 +380,7 @@ function renderCrossSection(params, look, canvas, beat, id) {
   return {svg, selectors: [`#${id}-dam-wall`, `#${id}-water-gauge`], assets: [], qa: labels};
 }
 
+// Axis years sit below the deepest staggered event label (y + 104 + 2*52 + 48): at y + 196 they collided with a below-axis event value.
 function renderTimeline(params, look, canvas, beat, id) {
   const colors = theme(look);
   const rows = params.events || params.items;
@@ -391,7 +392,7 @@ function renderTimeline(params, look, canvas, beat, id) {
   const ticks = Array.from({ length: Math.min(7, Math.max(3, rows.length + 1)) }, (_, index) => min + (max - min) * index / (Math.min(7, Math.max(3, rows.length + 1)) - 1));
   const tickMarkup = ticks.map((year) => {
     const x = xFor(year);
-    return `<g><line class="diagram-grid" x1="${x.toFixed(3)}" y1="${y - 150}" x2="${x.toFixed(3)}" y2="${y + 150}"/><text class="diagram-muted" x="${x.toFixed(3)}" y="${y + 196}" text-anchor="middle">${esc(fmt(year))}</text></g>`;
+    return `<g><line class="diagram-grid" x1="${x.toFixed(3)}" y1="${y - 150}" x2="${x.toFixed(3)}" y2="${y + 150}"/><text class="diagram-muted" x="${x.toFixed(3)}" y="${y + 300}" text-anchor="middle">${esc(fmt(year))}</text></g>`;
   }).join("");
   const eventMarkup = rows.map((row, index) => {
     const year = years[index], x = xFor(year), above = index % 2 === 0;
