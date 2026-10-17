@@ -189,7 +189,7 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     return base;
   }
   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(["cut-the-curve", "text-match-cut", "directional-wipe", "light-sweep-pass", "fade-through"].includes(id) ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
+  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, direction: "forward", transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset.", ...(["cut-the-curve", "text-match-cut", "directional-wipe", "light-sweep-pass", "fade-through", "match-cut"].includes(id) ? { outgoingSubject: { label: "Outgoing address", sourceId: "SYNTH-source-address", file: "commons-public-domain-depth-photo.jpg", sha256: sourceSha }, incomingSubject: { label: "Incoming diagram", sourceId: "SYNTH-source-diagram", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))) } } : {}) }, sparingApproval: id === "light-sweep-pass" };
 }
 
 function mimeSvg() {
@@ -220,10 +220,10 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
     prefix: "camera-dolly-zoom",
   });
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
-  // Before/after must show the SAME place at two times: the later state is the same reviewed still, regraded, with a visible
-  // added structure (a fixture stand-in for real dated imagery), never an unrelated image.
-  await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).modulate({saturation: 1.12, brightness: 1.08})
-    .composite([{input: Buffer.from(`<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b46b"/><stop offset="1" stop-color="#9cc4dd"/></linearGradient></defs><rect x="1290" y="170" width="360" height="250" fill="#6b4a2b"/><rect x="1306" y="186" width="328" height="218" fill="url(#sky)"/><path d="M1306 404 L1306 330 C1360 290 1410 300 1460 326 C1510 280 1580 286 1634 318 L1634 404 Z" fill="#4f6e45"/><path d="M1306 404 L1306 364 C1400 340 1500 352 1634 346 L1634 404 Z" fill="#3b5634"/><circle cx="1560" cy="236" r="22" fill="#fbe3a1"/></svg>`), top: 0, left: 0}])
+  // Before/after must show the SAME place at two times: the later state is the same reviewed still with a clearly different grade
+  // (a fixture stand-in for real dated imagery, never an unrelated image). 2026-10-17: a composited framed picture read as an image
+  // placeholder to the reviewer, so the stand-in is a grade change only.
+  await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).modulate({saturation: 1.45, brightness: 1.14, hue: -14}).linear(1.08, -6)
     .jpeg({quality: 88}).toFile(path.join(PROTO_ROOT, "synthetic-same-place-later.jpg"));
   for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg", "synthetic-same-place-later.jpg", cameraDollyZoom.source.relative, cameraDollyZoom.depthMap.relative, cameraDollyZoom.foreground.relative]) stageCatalogMediaFile(relative);
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
