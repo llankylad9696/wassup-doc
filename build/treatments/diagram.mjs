@@ -209,9 +209,9 @@ function baseCss(selector, colors) {
   return `${selector}{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:${colors.panel};color:${colors.ink};font-family:${colors.bodyFont};}\n` +
     `${selector} svg{display:block;width:100%;height:100%;}\n` +
     `${selector} .diagram-title{font-family:${colors.displayFont};font-size:clamp(24px,3.2vw,58px);font-weight:800;letter-spacing:.015em;fill:${colors.ink};}\n` +
-    `${selector} .diagram-label{font-size:clamp(18px,1.65vw,34px);font-weight:650;fill:${colors.ink};}\n` +
-    `${selector} .diagram-muted{font-size:clamp(15px,1.25vw,26px);fill:${colors.muted};}\n` +
-    `${selector} .diagram-value{font-family:${colors.displayFont};font-size:clamp(18px,1.5vw,31px);font-weight:750;fill:${colors.ink};}\n` +
+    `${selector} .diagram-label{font-size:clamp(36px,1.95vw,44px);font-weight:650;fill:${colors.ink};}\n` +
+    `${selector} .diagram-muted{font-size:clamp(34px,1.8vw,40px);fill:${colors.muted};}\n` +
+    `${selector} .diagram-value{font-family:${colors.displayFont};font-size:clamp(34px,1.85vw,42px);font-weight:750;fill:${colors.ink};}\n` +
     `${selector} .diagram-axis{stroke:${colors.line};stroke-width:3;vector-effect:non-scaling-stroke;}\n` +
     `${selector} .diagram-grid{stroke:${colors.line};stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke;}\n` +
     `${selector} .diagram-marker{stroke:${colors.accent};stroke-width:4;vector-effect:non-scaling-stroke;}\n` +

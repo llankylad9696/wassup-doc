@@ -666,7 +666,7 @@ ${cssSelector} .object3d-scale-bar{display:block;width:32px;min-height:1px;backg
 ${cssSelector} .object3d-scale-bar-reference{opacity:.72;}
 ${cssSelector} .object3d-scale-bar-object{opacity:1;}
 ${cssSelector} .object3d-rights-guard{position:absolute;z-index:5;right:4.5%;top:7%;padding:7px 10px;border:1px solid ${palette.accent2};border-radius:3px;color:${palette.accent2};background:${palette.panel};font-size:clamp(12px,.8vw,16px);font-weight:700;letter-spacing:.04em;}
-${cssSelector} .object3d-source-disclosure,${cssSelector} .object3d-reconstruction-disclosure{position:absolute;z-index:5;left:5%;bottom:6%;padding:8px 12px;background:${palette.panel};color:${palette.ink};font-size:clamp(14px,.9vw,20px);}
+${cssSelector} .object3d-source-disclosure,${cssSelector} .object3d-reconstruction-disclosure{position:absolute;z-index:5;left:5%;bottom:6%;padding:8px 12px;background:${palette.panel};color:${palette.ink};font-size:clamp(34px,1.8vw,40px);}
 ${cssSelector} .object3d-reconstruction-disclosure{left:auto;right:5%;top:7%;bottom:auto;border:1px solid ${palette.accent2};color:${palette.accent2};font-weight:700;}
 ${cssSelector} [data-object3d-loading][aria-hidden="true"]{display:none;}
 ${cssSelector} [hidden]{display:none !important;}`;

@@ -348,7 +348,8 @@ export function evaluateTreatmentProbes({treatment, samples, minTextPx = HOUSE_M
   const reported = new Set();
   for (const sample of samples) {
     for (const row of sample.texts) {
-      if (row.decorative || !isVisible(row) || row.opacity < FULLY_SHOWN_OPACITY || row.fontPx >= minTextPx) continue;
+      // 0.05 px absorbs transform-scale rounding (a 32px label measured 31.99px under a 0.9997 scale).
+      if (row.decorative || !isVisible(row) || row.opacity < FULLY_SHOWN_OPACITY || row.fontPx >= minTextPx - 0.05) continue;
       const key = `${row.selector}|${row.text}`;
       if (reported.has(key)) continue;
       reported.add(key);

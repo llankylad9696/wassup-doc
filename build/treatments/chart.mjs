@@ -121,12 +121,12 @@ function baseCss(selector, colors) {
   return `${selector}{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:${colors.panel};color:${colors.ink};font-family:${colors.bodyFont};}\n` +
     `${selector} svg{display:block;width:100%;height:100%;}\n` +
     `${selector} .chart-title{font-family:${colors.displayFont};font-size:clamp(24px,3.2vw,58px);font-weight:800;letter-spacing:.015em;fill:${colors.ink};}\n` +
-    `${selector} .chart-label{font-size:clamp(17px,1.45vw,30px);font-weight:650;fill:${colors.ink};}\n` +
-    `${selector} .chart-value{font-family:${colors.displayFont};font-size:clamp(17px,1.35vw,28px);font-weight:750;fill:${colors.ink};}\n` +
-    `${selector} .chart-muted{font-size:clamp(15px,1.15vw,24px);fill:${colors.muted};}\n` +
+    `${selector} .chart-label{font-size:clamp(36px,1.9vw,44px);font-weight:650;fill:${colors.ink};}\n` +
+    `${selector} .chart-value{font-family:${colors.displayFont};font-size:clamp(34px,1.85vw,42px);font-weight:750;fill:${colors.ink};}\n` +
+    `${selector} .chart-muted{font-size:clamp(34px,1.8vw,40px);fill:${colors.muted};}\n` +
     `${selector} .chart-axis{stroke:${colors.line};stroke-width:3;vector-effect:non-scaling-stroke;}\n` +
     `${selector} .chart-grid{stroke:${colors.line};stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke;}\n` +
-    `${selector} .chart-source{font-size:clamp(15px,1.15vw,24px);fill:${colors.muted};}\n` +
+    `${selector} .chart-source{font-size:clamp(34px,1.8vw,40px);fill:${colors.muted};}\n` +
     `${selector} .chart-mark{vector-effect:non-scaling-stroke;}`;
 }
 

@@ -103,11 +103,11 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
   const body = `<div data-role="choropleth-legend"><div data-role="legend-title">${escapeHtml(params.legendTitle)}</div>${sorted.map((row, index) => `<div data-role="legend-row" data-index="${index}"><span data-role="legend-swatch" style="background:${regionColorForValue(Number(row.value),low,high,theme)}"></span><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join("")}<div data-role="source-line">${escapeHtml(params.sourceLine)}</div></div>`;
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
   const extraCss = `${selector} [data-role="choropleth-legend"]{position:absolute;right:64px;top:64px;width:430px;padding:26px 28px;background:${theme.panel}f0;border-top:7px solid ${theme.accent};color:${theme.text};z-index:8;box-shadow:0 20px 55px #0008}` +
-    `${selector} [data-role="legend-title"]{font-family:${theme.displayFont};font-size:31px;font-weight:820;line-height:1.08;margin-bottom:18px}` +
-    `${selector} [data-role="legend-row"]{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:13px;min-height:38px;font-size:22px}` +
+    `${selector} [data-role="legend-title"]{font-family:${theme.displayFont};font-size:36px;font-weight:820;line-height:1.08;margin-bottom:18px}` +
+    `${selector} [data-role="legend-row"]{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:13px;min-height:46px;font-size:34px}` +
     `${selector} [data-role="legend-swatch"]{display:block;width:16px;height:16px;border-radius:3px;box-shadow:0 0 0 1px ${theme.text}55}` +
     `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
-    `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
+    `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:34px;line-height:1.25}`;
   const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
   const runtimeParams = {...params, __regionValueFillExpression: regionFillExpression(params, theme, low, high)};
   const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="choropleth-legend"]`)},{opacity:0,x:42},{opacity:1,x:0,duration:${Math.min(.5, duration * .18).toFixed(4)},ease:"power3.out"},t0+${Math.min(.18, duration * .08).toFixed(4)});` + sorted.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="legend-row"][data-index="${index}"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34 + index * .07, Math.max(0, duration - reveal)).toFixed(4)});`).join("") +

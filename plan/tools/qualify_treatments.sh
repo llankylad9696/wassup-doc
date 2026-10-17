@@ -29,4 +29,12 @@ node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts
 const ch=Object.keys({...a,...b}).filter(k=>a[k]!==b[k]).map(k=>k+":"+b[k]+"->"+a[k]);console.log("PASS before",Object.values(b).filter(v=>v==="PASS").length,"after",Object.values(a).filter(v=>v==="PASS").length,"changes",ch.join(" ")||"none");
 const need=(process.env.QUAL_REQUIRED||"").split(/\s+/).filter(Boolean);const bad=need.filter(k=>a[k]!=="PASS");const lost=Object.keys(b).filter(k=>b[k]==="PASS"&&a[k]!=="PASS");
 console.log(bad.length||lost.length?"GATE FAIL need "+bad.join(",")+" lost "+lost.join(","):"GATE PASS");process.exit(bad.length||lost.length?2:0)' "$O/verdicts_before.json"
+gate=$?
+# A failed gate never leaves regressed receipts or capability snapshots in the working tree (production reads them): keep the
+# published copies under $O for diagnosis and restore the committed ones.
+if [ "$gate" -ne 0 ]; then
+  mkdir -p "$O/published" && cp -r build/qualification/treatments build/config/treatment_registry.json "$O/published/" 2>/dev/null
+  git checkout -- build/qualification/treatments build/config/treatment_registry.json && echo "restored committed receipts (published copies in $O/published)"
+fi
 echo "done $(date +%T)"
+exit "$gate"
