@@ -5043,3 +5043,20 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   F20 removed rule-vs-rule conflicts but not rule-vs-base: 41 scheduled rule shots (data charts essential-c2cbff/d2df63, before/after
   essential-09ebdf) share no treatment with their base shot -> impossible in production (rehearsal P07 COVERAGE_BLOCK b_318dc18ca406).
   Synthetic seed also gives each requirement its own candidate (rehearsal-only impossibility for shared-treatment signatures).
+
+## UPDATE 400 (2026-10-17 ~13:20 SAST) - F20b + two latent P07 bugs fixed; rehearsal reaches P07 variety; qualification #10 catalog PASS
+- Commits: 97d023d F20b (P03 folds a scheduled non-overlay rule into its shot's base row; P07 base allocation excludes overlay
+  rules; requiresOverlay in lib/shot_units.mjs; rule p03-shot-single-presentation). e726dfa P07 engine fallbackChain was ALWAYS []
+  (computed from compact prompt units without allOptions) -> validator rejected every beat; allocator/validator share one
+  qualified predicate. f08b5cb variety: a violation is fixable only if an alternative satisfies the same cap itself.
+  a2e8c19/7aa5bbc rehearsal seed + cap-aware synthetic editor.
+- Rehearsal (copy .tmp/w624-rehearsal/20261017T102642Z-02588b60/root, rerun P07 only with W624_START_STAGE=P07 and
+  W624_COPY_ROOT=<Windows path>): P03 303 opportunities, P06 COMPLETE, P07 now stops at VARIETY_MIN_SPACING b_c0906bc9e972@112723
+  after the one repair round - the SYNTHETIC editor's picks, not an engine fault so far. Next: make the synthetic editor reuse the
+  engine's own fit check (evaluateStoryboardVariety per candidate pick) instead of re-implementing caps, then continue P07 -> P13.
+- Qualification #10 (started 12:57 from 30082df): catalog PASS 46/46 (1055 s); treatment fixture still running. Bridge watch armed in
+  this session (Haiku tie-breaks). On finish: GATE PASS -> commit build/qualification/treatments + treatment_registry.json.
+- Windows: plan/tools/rehearse_ep001_downstream.mjs is often write-locked for node writeFileSync (errno -4094); the Edit tool works.
+- Visual plans for the re-derived EP001 P03 (55 answers) are installed only in the rehearsal copy; install into the channel cache
+  before the live P03 (node plan/tools/p03_plan_requests.mjs install <runDir>/p03-plan-requests-round1|2 <channel>/build/runtime/pipeline/EP001/visual_plans)
+  - note the F20b fold does not change plan identities (span-based).
