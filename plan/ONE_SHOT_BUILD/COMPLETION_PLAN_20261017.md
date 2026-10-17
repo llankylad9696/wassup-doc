@@ -17,7 +17,7 @@ facts_1_20.md and facts_21_39.md (Haiku, evidence only).
 ## Remaining - engineering (director; Codex quota out, Haiku for frozen 1-3 file pieces)
 | # | Item | Why it matters for every episode | Status |
 |---|---|---|---|
-| 1 | Qualification run #9 with NO accepted losses (all 69 treatments PASS) | every treatment available to the planner | RUNNING |
+| 1 | Qualification with NO accepted losses (all treatments PASS) | every treatment available to the planner | DONE: run #10 GATE PASS 62/62 (1488918) |
 | 2 | EP001 P03 re-derive on the new engine (F20 same-shot fix) in the contained rehearsal, then P06->P13 rehearsal to P13 PASS | P07-P13 never ran on real data | IN PROGRESS: P03 re-derived, P06 PASS, P07 blocked by F21 (row 13); P08 synthetic services ready |
 | 3 | F10: one verified long video serves several beats through distinct scenes (order W621) | more real footage, fewer gaps | todo |
 | 4 | F9: ship speed - test closures far too wide, warm preship cache (W622) | every release 35-45 min | todo |
@@ -29,7 +29,7 @@ facts_1_20.md and facts_21_39.md (Haiku, evidence only).
 | 10 | Per-provider circuit breaker + timing targets; tool_invocation_log entry cap | wall clock, disk | todo |
 | 12 | Modal cloud render (W207, in main, disabled): one chapter local vs Modal (per-frame time, start-up, cost, SSIM), check Modal terms on multiple free workspaces, enable if it passes | P11 render is the longest stage | todo |
 | 11 | Background/streamed sourcing (old backlog 1, 21-26): P04 sourcing off the critical path | biggest wall-clock win episode to episode | todo (design) |
-| 13 | F21 capability floors are planned, not only checked (handoff UPDATE 402): (A) map trigger accepts a resolvable place (P04 resolves coordinates); (C) floor-aware rule priority in P03 F20 scheduling; (D) P03 floor-feasibility projection fails early with exact numbers; (B) tracked annotation end-to-end (P05 subject grounding bbox -> P06 anchored overlay options -> P07 tracking) | locked floors (maps 6%, 3D 4%, data 5%, annotation 10%) are unreachable today: EP001 blocks at P07 whatever the editor does | next (A, C, D first; B design) |
+| 13 | F21 capability floors are planned, not only checked (handoff UPDATE 402-404; A, C, D DONE 5ae07fe; B waits on the grounding choice): (A) map trigger accepts a resolvable place (P04 resolves coordinates); (C) floor-aware rule priority in P03 F20 scheduling; (D) P03 floor-feasibility projection fails early with exact numbers; (B) tracked annotation end-to-end (P05 subject grounding bbox -> P06 anchored overlay options -> P07 tracking) | locked floors (maps 6%, 3D 4%, data 5%, annotation 10%) are unreachable today: EP001 blocks at P07 whatever the editor does | next (A, C, D first; B design) |
 
 ## Needs the user
 | # | Item | Ask |
