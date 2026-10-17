@@ -4909,3 +4909,18 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Run #4-era run #5 was stopped (old slow path). RUNNING: qualification #5 on the new path (.tmp/qualify5_20261017.log, cold cache).
 - Next speed stage: render + gate only changed treatments (needs per-treatment receipts carrying contentSha256 and a merging publish;
   publish is all-or-nothing today), and the treatment fixture's second (determinism) render only for changed cases.
+
+## UPDATE 395 (2026-10-17 ~11:15 SAST) - incremental qualification landed (768bdc6); run #7 seeding evidence
+- Run #5: treatment fixture fine (21 PASS + the 2 accepted losses); catalog crashed on the spend-ledger lock (Windows EPERM while
+  another process's rmdir is pending; two fixtures now run concurrently). Fixed bd55998 (retry EPERM/EACCES with backoff;
+  test_spend_ledger_lock reproduces). Run #6 stopped: vote concurrency 18 saturated the uplink.
+- Measured: reviews are upload-bound (~0.3 MB/s; frames ~1.1 MB PNG each, 3 votes upload them 3x). 4/process = 131 calls in 33 min;
+  18/process = same rate + 26 upload timeouts. Vote concurrency now 6/process; frames extracted as lossless PNG with mixed
+  prediction (pixel-identical, ~45% smaller). JPEG would be ~85% smaller but changes pixels -> needs recalibration (not done).
+- 98f9a5f/1b8f3fd/768bdc6: gate results reused per case (content + descriptor + treatmentGateToolSha); fixture evidence store
+  (build/runtime/treatment_fixture_evidence); treatment-fixture case identity composed at t=0 (verified identical under --only);
+  every full run stores passed units' evidence; qualify_treatments.sh runs the treatment fixture with --incremental (QUAL_FULL=1
+  forces full) so only units without a stored PASS are rendered (both determinism renders), gated and reviewed.
+- RUNNING: qualification #7 (.tmp/qualify7_20261017.log, task bmjs3iqar): seeds treatment evidence; catalog reuses reviews/gate.
+- Next: read WALLCLOCK; GATE PASS -> commit receipts/registry; run #8 with no changes should take a few minutes (proof of reuse);
+  then rehearsal -> one ship -> EP001 P04-P13.
