@@ -12,6 +12,7 @@ import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 import {caseContentSha256, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {treatmentGateToolSha} from "./lib/treatment_check_gate.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -298,7 +299,7 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
 }
 
 function extractFrame(video, time, out) {
-  const result = spawnSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-ss", String(time), "-i", video, "-frames:v", "1", "-y", out], { encoding: "utf8", timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
+  const result = spawnSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-ss", String(time), "-i", video, "-frames:v", "1", "-pred", "mixed", "-compression_level", "9", "-y", out], { encoding: "utf8", timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
   if (result.status !== 0 || !fs.existsSync(out)) throw new Error(`fixture frame extraction failed at ${time}s: ${result.stderr || result.error?.message || "no output"}`);
 }
 
@@ -381,7 +382,7 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
   lap("framesAndSheets");
   // Deterministic HyperFrames check gate over every case, then the pinned semantic review on the full-resolution frames (W629).
   const qa = await runTreatmentFixtureQa({
-    root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash,
+    root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash, gateToolSha: treatmentGateToolSha({root: ROOT}),
     cases: reviewInputs.map(({row, sheet}) => ({caseId: row.id, treatmentId: row.id, contentSha256: row.contentSha256, ...catalogGateDescriptor(row), frames: sheet.samples.map(sample => ({label: sample.label, file: sample.file, timeSec: sample.timeSec}))})),
     treatments: Object.fromEntries(reviewInputs.map(({row, result, sheet}) => [row.id, {qaProfile: row.qaProfile, rendererModule: row.rendererModule,
       profile: {checks: row.qaChecks, completenessFrame: row.completenessFrame, legibilityFrames: row.legibilityFrames},

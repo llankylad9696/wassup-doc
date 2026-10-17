@@ -30,7 +30,9 @@ import {
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
-import {caseContentSha256, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, fixtureEvidenceKey, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
+import {treatmentGateToolSha} from "./lib/treatment_check_gate.mjs";
+import {readSemanticReviewRouting, reviewerFingerprint} from "./lib/treatment_qa_review.mjs";
 import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -704,12 +706,12 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   const strictSafeGsap = gsapSource.replace("e((t=t||self).window=t.window||{})", "e((t=t||self).window||{})");
   if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
   fs.writeFileSync(gsapTarget, strictSafeGsap);
-  const clips = [], css = [], timelines = [], treatmentMedia = [];
-  let cursor = 0;
-  for (const [index, item] of cases.entries()) {
+  // One case's page parts at a timeline position. The page places each case at its real position; the content identity uses the
+  // same case composed alone at t=0 as scene 0, so it does not change when other treatments are added, removed or re-ordered and
+  // an incremental run can reuse an unchanged treatment's stored evidence (rule treatment-qualification-reuse, 2026-10-17).
+  const composeCase = (item, start, index) => {
     const itemDuration = Number(item.fixtureDurationSec) || DURATION;
-    const start = cursor;
-    cursor += itemDuration;
+    const media = [];
     const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + itemDuration, durationSec: itemDuration, narrationText: `${item.treatmentId} ${item.variant}` };
     const renderParams = item.treatmentId === "tracked-annotation"
       ? { ...item.params, trackingResult: {...item.params.trackingResult, keyframes: item.params.trackingResult.keyframes.map(row => fixtureTrackingKeyframe(row, start))} }
@@ -729,36 +731,48 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     // media_missing_data_start). A nested <video data-start> plays the wrong source frames; tracked media without data-start is not
     // owned by HyperFrames. The hoisted tracked video sits at z-index 1, above the fixture section background (z auto) and below the
     // tracked overlay (z 2), so the section no longer paints over the subject.
-    const mediaBefore = treatmentMedia.length;
     const lifted = hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: itemDuration, trackIndex: 1 });
     fragment = lifted.fragment;
-    if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml.replace("z-index:0;", "z-index:1;"));
+    if (lifted.mediaHtml) media.push(lifted.mediaHtml.replace("z-index:0;", "z-index:1;"));
     if (item.treatmentId === "video") {
       const host = /<video\b[^>]*\bclass="clip storyboard-media"[^>]*><\/video>/i.exec(fragment.html);
       if (!host) throw new Error(`treatment video beat ${beat.id}: no storyboard video host to place at the top level`);
       fragment = { ...fragment, html: fragment.html.replace(host[0], "") };
-      treatmentMedia.push(host[0]);
+      media.push(host[0]);
     }
     const base = item.baseImage ? `<img class="fixture-base" src="${esc(item.baseImage)}" alt="" />` : "";
     const baseStaged = item.baseImage
       ? stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
       : null;
     const baseHtml = baseStaged ? baseStaged.html.replace(/^<div data-treatment="fixture-base">|<\/div>$/g, "") : "";
-    clips.push(`<section id="fixture-scene-${index}" class="clip fixture-beat" data-treatment-fixture="${esc(item.treatmentId)}" data-variant="${esc(item.variant)}" data-start="${start.toFixed(4)}" data-duration="${itemDuration.toFixed(4)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});">${baseHtml}${fragment.html}<div class="fixture-label">${esc(item.treatmentId)} / ${esc(item.variant)}</div></section>`);
-    if (fragment.css.trim()) css.push(fragment.css);
-    timelines.push(`{const t0=${start.toFixed(4)};${fragment.timeline}\n}`);
+    const clip = `<section id="fixture-scene-${index}" class="clip fixture-beat" data-treatment-fixture="${esc(item.treatmentId)}" data-variant="${esc(item.variant)}" data-start="${start.toFixed(4)}" data-duration="${itemDuration.toFixed(4)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});">${baseHtml}${fragment.html}<div class="fixture-label">${esc(item.treatmentId)} / ${esc(item.variant)}</div></section>`;
+    return { media, clip, css: fragment.css, timeline: `{const t0=${start.toFixed(4)};${fragment.timeline}\n}`, assets: [...(fragment.assets || []), ...(baseStaged?.assets || [])], beat, qa: fragment.qa, itemDuration };
+  };
+  const clips = [], css = [], timelines = [], treatmentMedia = [];
+  let cursor = 0;
+  for (const [index, item] of cases.entries()) {
+    const start = cursor;
+    const placed = composeCase(item, start, index);
+    cursor += placed.itemDuration;
+    treatmentMedia.push(...placed.media);
+    clips.push(placed.clip);
+    if (placed.css.trim()) css.push(placed.css);
+    timelines.push(placed.timeline);
     item.index = index;
     item.startSec = start;
-    item.durationSec = itemDuration;
-    item.beatId = beat.id;
-    item.qa = fragment.qa;
-    // Content identity inputs (hashed once the page shell is known): exactly what this case puts on the page.
-    item.contentParts = { markup: [...treatmentMedia.slice(mediaBefore), clips.at(-1)].join("\n"), timeline: timelines.at(-1), css: fragment.css, assets: [...(fragment.assets || []), ...(baseStaged?.assets || [])] };
+    item.durationSec = placed.itemDuration;
+    item.beatId = placed.beat.id;
+    item.qa = placed.qa;
+    // Content identity inputs (hashed once the page shell is known): what this case puts on the page, composed at t=0.
+    const alone = start === 0 && index === 0 ? placed : composeCase(item, 0, 0);
+    item.contentParts = { markup: [...alone.media, alone.clip].join("\n"), timeline: alone.timeline, css: alone.css, assets: alone.assets };
   }
   const total = cursor;
-  const html = `<!doctype html><html><head><meta charset="utf-8">${buildOnly ? "" : treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
-  // The shell is the page minus every case's own markup/CSS/timeline (vendor scripts, base styles, stage, total duration).
-  const shellSha256 = crypto.createHash("sha256").update(html.replace(css.join("\n"), "").replace(`${treatmentMedia.join("\n")}${clips.join("\n")}`, "").replace(timelines.join("\n"), "")).digest("hex");
+  const page = ({ duration = 0, cssText = "", bodyHtml = "", timelineText = "" } = {}) => `<!doctype html><html><head><meta charset="utf-8">${buildOnly ? "" : treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${cssText}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${duration.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${bodyHtml}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelineText}tl.set({},{},${duration.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
+  const html = page({ duration: total, cssText: css.join("\n"), bodyHtml: `${treatmentMedia.join("\n")}${clips.join("\n")}`, timelineText: timelines.join("\n") });
+  // The shell is the page with no case content and zero duration (vendor scripts, base styles, stage): position-independent like
+  // the case identity.
+  const shellSha256 = crypto.createHash("sha256").update(page()).digest("hex");
   for (const item of cases) {
     if (!item.contentParts) continue;
     item.contentSha256 = caseContentSha256({ ...item.contentParts, assetRoot: COMPOSITION_DIR, shellSha256 });
@@ -1065,7 +1079,7 @@ function extractFrames(videoFile, prefix, cases, renderFps = PROJECT_FPS) {
   }
   const expression = frameNumbers.map(frame => `eq(n\\,${frame})`).join("+");
   const pattern = path.join(FRAMES_DIR, `${prefix}-%04d.png`);
-  const result = run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", videoFile, "-vf", `select=${expression}`, "-fps_mode", "vfr", "-start_number", "0", pattern], { timeout: 15 * 60 * 1000 });
+  const result = run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", videoFile, "-vf", `select=${expression}`, "-fps_mode", "vfr", "-start_number", "0", "-pred", "mixed", "-compression_level", "9", pattern], { timeout: 15 * 60 * 1000 });
   if (result.status !== 0) throw new Error(`fixture frame extraction failed: ${result.stderr}`);
   const files = frameNumbers.map((_, index) => path.join(FRAMES_DIR, `${prefix}-${String(index).padStart(4, "0")}.png`));
   if (files.some(file => !fs.existsSync(file))) throw new Error(`fixture frame extraction produced ${files.filter(file => fs.existsSync(file)).length}/${files.length} frames`);
@@ -1384,7 +1398,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
 const OVERLAY_TREATMENTS = new Set(["callout", "tracked-annotation", "stat-callout", "evidence-card"]);
 // Deterministic HyperFrames check gate over every fixture case, then the pinned semantic review per treatment on its full-resolution
 // frames (W629). skipSemantic keeps the local-only run offline: the gate still runs, the model review does not.
-async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = false} = {}) {
+async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = false, gateToolSha = null} = {}) {
   const registry = loadTreatmentRegistry(ROOT);
   const qaProfilesPath = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
   const qaProfiles = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
@@ -1399,7 +1413,7 @@ async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = fa
       contactSheetFile: file, contactSheetRelative: file ? relativeRoot(file) : null, contactSheetSha256: file && fs.existsSync(file) ? sha256(file) : null};
   }
   const qa = await runTreatmentFixtureQa({
-    root: ROOT, projectDir: COMPOSITION_DIR, episode: FIXTURE_EPISODE, qaProfileSha256: sha256(qaProfilesPath), treatments, skipSemantic,
+    root: ROOT, projectDir: COMPOSITION_DIR, episode: FIXTURE_EPISODE, qaProfileSha256: sha256(qaProfilesPath), treatments, skipSemantic, gateToolSha,
     cases: reviewed.map(({item, index}) => ({
       caseId: `${item.treatmentId}#${item.variant}`, treatmentId: item.treatmentId, contentSha256: item.contentSha256, rootSelector: `#fixture-scene-${index}`,
       motionKind: OVERLAY_TREATMENTS.has(item.treatmentId) ? "overlay" : "motion", startSec: item.startSec, durationSec: item.durationSec, params: item.params,
@@ -1412,13 +1426,20 @@ async function runFixtureQa(cases, frameFiles, contactSheets, {skipSemantic = fa
   return {status, task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), deterministicGate: qa.gate, wallClock: {gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs}, rows};
 }
 
-export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false, only = null } = {}) {
-  resolveFixtureBrowser();
-  const built = await buildTreatmentFixtureComposition({fast, hoover, only});
-  recordHyperframesDoctor();
-  // Hardening fast mode keeps 18 representative beats across every treatment; pixel-only samples
-  // use 5 fps so the 10%/50%/90% checks land on exact timeline frames.
-  const renderFps = pixelOnly ? Math.min(PROJECT_FPS, fast ? 5 : 5) : PROJECT_FPS;
+// Incremental qualification (rule treatment-qualification-reuse, 2026-10-17; user: "why isn't it saving its results and only redoing
+// what failed"). A unit is one treatment id with all its variants and legacy baselines, or the brand component fixture. Every full
+// default run stores each fully passed unit's evidence (pixel/DOM rows, gate + semantic review row, contact sheet) under its cases'
+// t=0 content identities plus this context; an --incremental run renders, checks and reviews only units without a matching stored
+// PASS (in a composition of just those units, both determinism renders included) and merges the stored rows for the rest. Editing
+// this producer, the gate tool, the reviewer route/prompt, a unit's QA profile or its registry row re-runs the affected units.
+const evidenceUnit = item => item.treatmentId;
+function evidenceKeys(cases, context) {
+  const groups = new Map();
+  for (const item of cases) groups.set(evidenceUnit(item), [...(groups.get(evidenceUnit(item)) || []), {caseId: `${item.treatmentId}#${item.variant}`, contentSha256: item.contentSha256}]);
+  return new Map([...groups].map(([unitId, rows]) => [unitId, fixtureEvidenceKey({fixture: "treatment", unitId, cases: rows, context: context(unitId)})]));
+}
+
+async function renderAndCheck(built, {renderFps, fast, pixelOnly, gateToolSha}) {
   const renderA = hyperframesRender(path.join(FIXTURE_ROOT, "render-a.mp4"), {fps: renderFps});
   const renderB = hyperframesRender(path.join(FIXTURE_ROOT, "render-b.mp4"), {fps: renderFps});
   const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases, renderFps);
@@ -1434,7 +1455,64 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     row.passed = Object.values(row.checks).every(Boolean);
   }
   const contactSheets = await makeContactSheets(built.cases, firstFrames);
-  const semanticReview = await runFixtureQa(built.cases, firstFrames, contactSheets, {skipSemantic: pixelOnly});
+  const semanticReview = await runFixtureQa(built.cases, firstFrames, contactSheets, {skipSemantic: pixelOnly, gateToolSha});
+  return {renders: [renderA, renderB], results, domEvidence, contactSheets, semanticReview};
+}
+
+export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false, only = null, incremental = false } = {}) {
+  resolveFixtureBrowser();
+  let built = await buildTreatmentFixtureComposition({fast, hoover, only});
+  recordHyperframesDoctor();
+  // Hardening fast mode keeps 18 representative beats across every treatment; pixel-only samples
+  // use 5 fps so the 10%/50%/90% checks land on exact timeline frames.
+  const renderFps = pixelOnly ? Math.min(PROJECT_FPS, fast ? 5 : 5) : PROJECT_FPS;
+  // Evidence is stored by every full default run and reused only with --incremental; fast, hoover, pixel-only and --only runs do neither.
+  const evidenceMode = !pixelOnly && !fast && !hoover && !only;
+  const gateToolSha = treatmentGateToolSha({root: ROOT});
+  const registryRows = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "treatment_registry.json"), "utf8")).treatments;
+  const qaProfiles = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "treatment_qa_profiles.json"), "utf8"));
+  const reviewer = evidenceMode ? reviewerFingerprint(readSemanticReviewRouting(ROOT).routing) : null;
+  const producerHash = sha256(fileURLToPath(import.meta.url));
+  const evidenceContext = unitId => {
+    const row = registryRows.find(entry => entry.id === unitId) || null;
+    const {status: _status, qualificationRefs: _refs, ...registryRow} = row || {};
+    return {producerHash, gateToolSha, reviewer, renderFps, registryRow: row ? registryRow : null, qaProfile: row ? qaProfiles.profiles?.[row.qaProfile] ?? null : null};
+  };
+  const fullCaseOrder = new Map(built.cases.map((item, index) => [`${item.treatmentId}#${item.variant}`, index]));
+  const fullManifestPath = path.join(FIXTURE_ROOT, "fixture-manifest.json");
+  const fullManifestHash = sha256(fullManifestPath), fullManifest = fs.readFileSync(fullManifestPath);
+  const reused = new Map();
+  if (evidenceMode && incremental) {
+    for (const [unitId, key] of evidenceKeys(built.cases, evidenceContext)) { const stored = readFixtureEvidence(ROOT, "treatment", unitId, key); if (stored) reused.set(unitId, stored); }
+    const rerun = [...new Set(built.cases.map(evidenceUnit))].filter(unitId => !reused.has(unitId));
+    if (reused.size && rerun.length) {
+      built = await buildTreatmentFixtureComposition({fast, hoover, only: rerun});
+      fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest-full.json"), fullManifest);
+    }
+  }
+  const renderedUnits = [...new Set(built.cases.map(evidenceUnit))].filter(unitId => !reused.has(unitId));
+  const fresh = renderedUnits.length ? await renderAndCheck(built, {renderFps, fast, pixelOnly, gateToolSha})
+    : {renders: [], results: [], domEvidence: [], contactSheets: {}, semanticReview: {status: "passed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), deterministicGate: null, wallClock: {gateMs: 0, reviewMs: 0}, rows: []}};
+  const {results, domEvidence, contactSheets, semanticReview} = fresh;
+  for (const [unitId, stored] of reused) {
+    results.push(...stored.payload.results);
+    domEvidence.push(...stored.payload.domEvidence);
+    if (stored.payload.semanticRow) semanticReview.rows.push({...stored.payload.semanticRow, evidenceReused: true});
+    if (stored.payload.contactSheet && stored.files?.["contact-sheet"]) {
+      const target = path.join(FIXTURE_ROOT, ...stored.payload.contactSheet.split("/"));
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      fs.copyFileSync(path.join(stored.dir, stored.files["contact-sheet"].name), target);
+      contactSheets[unitId] = stored.payload.contactSheet;
+    }
+  }
+  if (reused.size) {
+    const position = row => fullCaseOrder.get(`${row.treatmentId}#${row.variant}`) ?? Number.MAX_SAFE_INTEGER;
+    results.sort((a, b) => position(a) - position(b));
+    domEvidence.sort((a, b) => position(a) - position(b));
+    const firstOf = id => Math.min(...[...fullCaseOrder].filter(([caseId]) => caseId.startsWith(`${id}#`)).map(([, index]) => index));
+    semanticReview.rows.sort((a, b) => firstOf(a.treatmentId) - firstOf(b.treatmentId));
+    semanticReview.status = semanticReview.rows.every(row => row.passed) ? "passed" : semanticReview.rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed";
+  }
   const failed = results.filter(row => !row.passed);
   const stillRows = results.filter(row => row.treatmentId === "still-motion");
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
@@ -1452,7 +1530,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const summary = {
     schemaVersion: 5,
     fixtureId: "treatment-fixture-v5",
-    fixtureManifestHash: sha256(path.join(FIXTURE_ROOT, "fixture-manifest.json")),
+    fixtureManifestHash: fullManifestHash,
     qaProfilesHash: sha256(path.join(ROOT, "build", "config", "treatment_qa_profiles.json")),
     registryHash: built.registryHash,
     producerHash: sha256(fileURLToPath(import.meta.url)),
@@ -1472,7 +1550,8 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     beatDurationSec: DURATION,
     beatCount: built.cases.length,
     durationSec: built.total,
-    renders: [renderA, renderB].map(row => ({ ...row, secondsPerBeat: row.elapsedSeconds / built.cases.length })),
+    renders: fresh.renders.map(row => ({ ...row, secondsPerBeat: row.elapsedSeconds / built.cases.length })),
+    evidenceReuse: {reusedUnits: [...reused.keys()], renderedUnits},
     peakMemoryBytes: null,
     peakMemoryNote: "HyperFrames CLI did not expose child-process peak memory telemetry.",
     thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20, sourceBorderPixels: 0, mapExtractBoundaryMaxChannelDiff: 30, globeEndpointMarkerPixels: 35, routeLabelClearancePx: 16, objectCalloutFontSizePx: 28, objectMarginFraction: .08, chartLineConnectedFraction: .68 },
@@ -1497,6 +1576,17 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
       ...semanticReview.rows.filter(row => !row.passed).map(row => ({ treatmentId: row.treatmentId, kind: row.deterministic?.passed === false ? "deterministic-gate" : "semantic-review", verdict: row.verdict, errorClass: row.errorClass || null, reason: row.reason || row.note || null })),
     ],
   };
+  if (evidenceMode) {
+    const keys = evidenceKeys(built.cases, evidenceContext);
+    for (const unitId of renderedUnits) {
+      const rows = results.filter(row => evidenceUnit(row) === unitId);
+      const semanticRow = semanticReview.rows.find(row => row.treatmentId === unitId) || null;
+      const componentUnit = rows.length > 0 && rows.every(row => row.componentFixture);
+      if (!rows.length || !rows.every(row => row.passed) || !(componentUnit || (semanticRow?.passed === true && semanticRow.verdict === "PASS"))) continue;
+      const sheet = contactSheets[unitId] ? path.join(FIXTURE_ROOT, ...contactSheets[unitId].split("/")) : null;
+      writeFixtureEvidence(ROOT, "treatment", unitId, keys.get(unitId), {results: rows, domEvidence: domEvidence.filter(row => evidenceUnit(row) === unitId), semanticRow, contactSheet: contactSheets[unitId] || null}, sheet ? {"contact-sheet": sheet} : {});
+    }
+  }
   if (only) { summary.partialOnly = only; fs.writeFileSync(PARTIAL_SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`); return summary; }
   fs.writeFileSync(SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
@@ -1524,7 +1614,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const pixelOnly = process.argv.includes("--pixel-only");
     const onlyIndex = process.argv.indexOf("--only"), only = onlyIndex >= 0 ? String(process.argv[onlyIndex + 1] || "").split(",").map(value => value.trim()).filter(Boolean) : null;
     if (only && !only.length) throw new Error("--only needs a comma-separated treatment id list");
-    const summary = await buildAndRenderTreatmentFixture({ pixelOnly, fast: process.argv.includes("--fast"), hoover: process.argv.includes("--hoover"), only });
+    const summary = await buildAndRenderTreatmentFixture({ pixelOnly, fast: process.argv.includes("--fast"), hoover: process.argv.includes("--hoover"), only, incremental: process.argv.includes("--incremental") });
     console.log(`render_treatment_fixture: ${summary.status.toUpperCase()} (${summary.beatCount} beats, ${summary.durationSec}s, ${Object.keys(summary.contactSheets).length} contact sheets)`);
     console.log(only ? PARTIAL_SUMMARY_FILE : SUMMARY_FILE);
     if (summary.status === "failed" || !summary.pixelChecksPassed) process.exitCode = 1;

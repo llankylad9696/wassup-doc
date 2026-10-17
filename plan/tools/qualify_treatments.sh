@@ -21,7 +21,10 @@ echo "start $(date +%T) head $(git rev-parse --short HEAD) -> $O"
 s=$(date +%s)
 # Parallel again (2026-10-17): reviews are now keyed by each treatment's rendered content (unchanged treatments reuse their cached
 # verdict) and bounded per fixture, so the two fixtures no longer saturate the keys the way two serial full re-reviews did.
-( timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc" ) &
+# --incremental: only treatments without a stored PASS for their current content/producer/gate/reviewer/profile are rendered,
+# checked and reviewed; the rest merge their stored evidence (QUAL_FULL=1 forces a full treatment fixture run).
+incremental=--incremental; [ "${QUAL_FULL:-0}" = 1 ] && incremental=
+( timeout 4200 node build/tools/render_treatment_fixture.mjs $incremental > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc" ) &
 ( timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc" ) &
 wait
 cat "$O/treatment.rc" "$O/catalog.rc"; tail -2 "$O/treatment.out" | cut -c1-300; tail -2 "$O/catalog.out" | cut -c1-300
@@ -32,7 +35,7 @@ cp "$treatment_summary" "$O/treatment-summary.json" 2>/dev/null; cp "$catalog_su
 node -e 'const started = Number(process.argv[1]) * 1000; for (const f of process.argv.slice(2)) { try { const s = require(require("path").resolve(f)); const r = s.semanticReview || {}; const rows = r.rows || [];
   if (!(Date.parse(s.generatedAt || 0) >= started)) { console.log("WALLCLOCK " + f.split(/[\\/]/).pop() + ": STALE (generated " + s.generatedAt + ", before this run)"); continue; }
   const renders = (s.renders || []).map(x => Math.round(x.elapsedSeconds) + "s").join("+") || (s.wallClock ? Math.round(s.wallClock.render / 1000) + "s" : "?");
-  console.log("WALLCLOCK " + f.split(/[\\/]/).pop() + ": renders " + renders + ", gate " + Math.round((r.wallClock?.gateMs ?? r.deterministicGate?.wallClockMs ?? 0) / 1000) + "s, review " + Math.round((r.wallClock?.reviewMs ?? 0) / 1000) + "s, reviews " + rows.length + " (cache hits " + rows.filter(x => x.cacheHit).length + ")"); } catch (e) { console.log("WALLCLOCK " + f + ": unreadable " + e.message); } }' "$s" "$O/treatment-summary.json" "$O/catalog-summary.json"
+  console.log("WALLCLOCK " + f.split(/[\\/]/).pop() + ": renders " + renders + ", gate " + Math.round((r.wallClock?.gateMs ?? r.deterministicGate?.wallClockMs ?? 0) / 1000) + "s, review " + Math.round((r.wallClock?.reviewMs ?? 0) / 1000) + "s (cache hits " + (r.deterministicGate?.cacheHits ?? 0) + "/" + (r.deterministicGate?.cases ?? 0) + "), reviews " + rows.length + " (cache hits " + rows.filter(x => x.cacheHit).length + ", stored evidence " + rows.filter(x => x.evidenceReused).length + ")" + (s.evidenceReuse ? ", units rendered " + s.evidenceReuse.renderedUnits.length + " reused " + s.evidenceReuse.reusedUnits.length : "")); } catch (e) { console.log("WALLCLOCK " + f + ": unreadable " + e.message); } }' "$s" "$O/treatment-summary.json" "$O/catalog-summary.json"
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const o={};for(const f of fs.readdirSync(d))o[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;fs.writeFileSync(process.argv[1],JSON.stringify(o));' "$O/verdicts_before.json"
 node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary" > "$O/publish.out" 2>&1; publish=$?; echo "publish rc=$publish"; tail -4 "$O/publish.out" | cut -c1-300
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const b=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const a={};for(const f of fs.readdirSync(d))a[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;

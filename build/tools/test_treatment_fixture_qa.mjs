@@ -115,6 +115,18 @@ assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", a
   fs.rmSync(store, {recursive: true, force: true});
 }
 
+// Both fixtures reuse gate results; the treatment fixture stores and reuses unit evidence; qualification runs it incrementally.
+for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
+  assert.match(fs.readFileSync(path.join(root, file), "utf8"), /gateToolSha: treatmentGateToolSha\(|gateToolSha\b/, `${file} passes the gate tool identity`);
+}
+{
+  const source = fs.readFileSync(path.join(root, "build/tools/render_treatment_fixture.mjs"), "utf8");
+  assert.match(source, /readFixtureEvidence\(/);
+  assert.match(source, /writeFixtureEvidence\(/);
+  assert.match(source, /composeCase\(item, 0, 0\)/, "case identity is composed at t=0 (position-independent)");
+  assert.match(fs.readFileSync(path.join(root, "plan/tools/qualify_treatments.sh"), "utf8"), /incremental=--incremental/);
+}
+
 // Both fixtures call the shared helper (no direct reviewer call that could skip the gate).
 for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");

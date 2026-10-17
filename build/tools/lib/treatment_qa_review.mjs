@@ -299,9 +299,12 @@ function writeStoredVerdict(root, sha, row) {
 
 // -------------------------------------------------------------------------------------------------------------- voting
 
-// Bounded vote concurrency per process: a qualification run otherwise fires every vote of every treatment at once. Sized for the
-// fixture's 6 concurrent treatment reviews x 3 votes (2026-10-17: a limit of 4 serialised the 6-way treatment concurrency).
-const REVIEW_CONCURRENCY = 18;
+// Bounded vote concurrency per process: a qualification run otherwise fires every vote of every treatment at once. Sized to the
+// upload link, not to the key pool: each vote uploads full-resolution frames (~1 MB each) and the measured link carries ~0.3 MB/s.
+// 2026-10-17 measurement: 4 per process (2 fixtures, 8 in flight) completed 131 calls in 33 min (p50 40 s); 18 per process completed
+// the same rate but timed out 26 uploads (p50 189 s, "network"). Throughput comes from fewer bytes and fewer reviews (content-identity
+// reuse, incremental fixtures), not more parallel uploads.
+const REVIEW_CONCURRENCY = 6;
 let activeReviews = 0;
 const reviewQueue = [];
 async function withReviewSlot(action) {
