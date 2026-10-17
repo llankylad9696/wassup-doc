@@ -4849,3 +4849,9 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: full calibration -> receipt (.tmp/calibration_full2_20261017.log); bridge watch (now waits 45 s then lists a batch).
 - Next: receipt PASS -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001. If selfAgreement falls short,
   look at camera-dolly-zoom / number-wheel (split in the previous full run).
+
+## UPDATE 389 (2026-10-17 ~04:40 SAST) - reviewer calibration PASS + receipt committed (649bbfa); qualify_treatments.sh running
+- Full calibration: 46 items x3, falseAccepts 0, falseRejectRate 0.027, selfAgreement 0.957 (threshold 0.95), unsure 2.
+  Thin margin: count-up (PASS/UNSURE/FAIL) and fade-through (one UNSURE) split; tighten their checks if a future run falls short.
+- RUNNING: `bash plan/tools/qualify_treatments.sh` -> .tmp/qualify_20261017.log (outputs .tmp/qualification/<stamp>/), plus bridge watch.
+- Next: review verdict diff, commit receipts -> rehearsal P03->P13 with one real GPU chapter -> warm preship -> ONE ship -> EP001.
