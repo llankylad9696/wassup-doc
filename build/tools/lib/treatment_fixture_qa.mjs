@@ -210,3 +210,23 @@ export async function runTreatmentFixtureQa({
   });
   return {gate: {gateVersion: gate.gateVersion, hyperframesVersion: gate.hyperframesVersion, passed: gate.passed, projects: gate.projects, wallClockMs: gateMs, cases: cases.length, cacheHits: reused.size}, reviewWallClockMs: Date.now() - reviewStarted, rows};
 }
+
+// ------------------------------------------------------------------------------------------------- fixture root ownership
+// 2026-10-17: a build-only check wiped the treatment fixture root while a qualification run was rendering into it (render-b output
+// directory vanished). A fixture claims its working root before wiping it: <root>.owner.json names the owning pid; a live owner
+// other than this process makes the claim fail, a dead owner's claim is taken over. Released when this process exits.
+export function claimFixtureRoot(dir) {
+  const ownerFile = `${path.resolve(dir)}.owner.json`;
+  try {
+    const owner = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+    if (owner?.pid && owner.pid !== process.pid) {
+      let alive = false;
+      try { process.kill(owner.pid, 0); alive = true; } catch (error) { alive = error.code === "EPERM"; }
+      if (alive) throw Object.assign(new Error(`fixture root ${dir} is in use by process ${owner.pid} (started ${owner.startedAt}); wait for it or stop it`), {classification: "fixture_root_busy"});
+    }
+  } catch (error) { if (error.classification === "fixture_root_busy") throw error; }
+  fs.mkdirSync(path.dirname(ownerFile), {recursive: true});
+  fs.writeFileSync(ownerFile, `${JSON.stringify({pid: process.pid, startedAt: new Date().toISOString()})}\n`);
+  process.once("exit", () => { try { if (JSON.parse(fs.readFileSync(ownerFile, "utf8")).pid === process.pid) fs.unlinkSync(ownerFile); } catch { /* already gone */ } });
+  return ownerFile;
+}

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {caseContentSha256, fixtureEvidenceKey, identityCss, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
+import {caseContentSha256, claimFixtureRoot, fixtureEvidenceKey, identityCss, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const frames = id => ["10%", "50%", "90%"].map((label, i) => ({label, file: `${id}-${i}.png`, timeSec: i}));
@@ -113,6 +113,21 @@ assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", a
   assert.equal(readFixtureEvidence(store, "treatment", "map", key), null, "a changed stored file voids the evidence");
   assert.throws(() => writeFixtureEvidence(store, "treatment", "../x", key, {}), /safe name/);
   fs.rmSync(store, {recursive: true, force: true});
+}
+
+// Fixture root ownership: a live other owner blocks the wipe; a dead owner is taken over; both fixtures claim before wiping.
+{
+  const base = fs.mkdtempSync(path.join((await import("node:os")).tmpdir(), "fixture-claim-"));
+  const dir = path.join(base, "root");
+  fs.writeFileSync(`${dir}.owner.json`, JSON.stringify({pid: process.ppid || 1, startedAt: "x"}));
+  assert.throws(() => claimFixtureRoot(dir), /in use by process/, "a live owner blocks the claim");
+  fs.writeFileSync(`${dir}.owner.json`, JSON.stringify({pid: 2147483646, startedAt: "x"}));
+  assert.equal(JSON.parse(fs.readFileSync(claimFixtureRoot(dir), "utf8")).pid, process.pid, "a dead owner's claim is taken over");
+  fs.rmSync(base, {recursive: true, force: true});
+  for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.ok(source.indexOf("claimFixtureRoot(") > 0 && source.indexOf("claimFixtureRoot(") < source.indexOf("fs.rmSync(", source.indexOf("claimFixtureRoot(") - 400), `${file} claims its root before wiping it`);
+  }
 }
 
 // Both fixtures reuse gate results; the treatment fixture stores and reuses unit evidence; qualification runs it incrementally.

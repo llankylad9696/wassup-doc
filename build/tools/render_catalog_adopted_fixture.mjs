@@ -11,7 +11,8 @@ import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
-import {caseContentSha256, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
+import {writeDollyScene} from "./lib/dolly_fixture_scene.mjs";
+import {caseContentSha256, claimFixtureRoot, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
 import {treatmentGateToolSha} from "./lib/treatment_check_gate.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
@@ -34,57 +35,6 @@ const usFixtureSha = sha(fs.readFileSync(usFixtureFile));
 const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
 
 function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
-
-async function normalizedAlphaBounds(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  let left = info.width, top = info.height, right = -1, bottom = -1;
-  for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
-    if (data[(y * info.width + x) * info.channels + 3] > 0) {
-      left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
-    }
-  }
-  if (right < left || bottom < top) throw new Error("catalog fixture foreground cutout has no non-transparent pixels");
-  return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
-}
-
-async function padCameraSourceSet({ source, depthMap, foreground, prefix }) {
-  const foregroundBounds = await normalizedAlphaBounds(foreground.file);
-  const metadata = await Promise.all([source.file, depthMap.file, foreground.file].map(file => sharp(file).metadata()));
-  if (metadata.some(image => !image.width || !image.height)) throw new Error("camera fixture source set contains an image with missing dimensions");
-  const horizontalScale = Math.max(1, foregroundBounds.w / .7);
-  const verticalScale = Math.max(1, foregroundBounds.h / .7);
-  const { width: sourceWidth, height: sourceHeight } = metadata[0];
-  const sourcePixels = await sharp(source.file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const channels = sourcePixels.info.channels;
-  const edgeTotals = [0, 0, 0];
-  let edgeSamples = 0;
-  const addEdge = (x, y) => {
-    const offset = (y * sourceWidth + x) * channels;
-    for (let channel = 0; channel < 3; channel += 1) edgeTotals[channel] += sourcePixels.data[offset + channel];
-    edgeSamples += 1;
-  };
-  for (let x = 0; x < sourceWidth; x += 1) { addEdge(x, 0); addEdge(x, sourceHeight - 1); }
-  for (let y = 1; y < sourceHeight - 1; y += 1) { addEdge(0, y); addEdge(sourceWidth - 1, y); }
-  const edgeMean = { r: Math.round(edgeTotals[0] / edgeSamples), g: Math.round(edgeTotals[1] / edgeSamples), b: Math.round(edgeTotals[2] / edgeSamples), alpha: 1 };
-  const padded = {};
-  for (const [index, [name, asset, background]] of [
-    ["source", source, edgeMean],
-    ["depthMap", depthMap, { r: 0, g: 0, b: 0, alpha: 1 }],
-    ["foreground", foreground, { r: 0, g: 0, b: 0, alpha: 0 }],
-  ].entries()) {
-    const { width, height } = metadata[index];
-    const horizontalPadding = Math.ceil(width * (horizontalScale - 1));
-    const verticalPadding = Math.ceil(height * (verticalScale - 1));
-    const left = Math.ceil(horizontalPadding / 2), right = Math.floor(horizontalPadding / 2);
-    const top = Math.ceil(verticalPadding / 2), bottom = Math.floor(verticalPadding / 2);
-    const file = path.join(PROTO_ROOT, `${prefix}-${name}-padded.png`);
-    await sharp(asset.file).extend({ left, right, top, bottom, background }).resize(width, height, { fit: "fill" }).png().toFile(file);
-    padded[name] = { file, relative: path.basename(file), sha256: sha(fs.readFileSync(file)) };
-  }
-  const bounds = await normalizedAlphaBounds(padded.foreground.file);
-  if (bounds.w > .70 || bounds.h > .70) throw new Error(`padded camera fixture subject exceeds 70% of frame (${bounds.w.toFixed(4)} x ${bounds.h.toFixed(4)})`);
-  return { ...padded, target: bounds };
-}
 
 function stageCatalogMediaFile(relative) {
   const source = path.resolve(PROTO_ROOT, relative);
@@ -122,7 +72,7 @@ function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
     const depthTreatment = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"].includes(id);
     const params = { source: id === "camera-dolly-zoom" ? { ...source, sha256: cameraDollyZoom.source.sha256 } : source, target, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .1, fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.relative : "commons-public-domain-subject.png", foregroundSha256: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.sha256 : subjectSha } : {}) };
     if (id === "rack-focus") params.focusPlanes = [{ label: "Foreground test plane", sourceId: source.sourceId }, { label: "Background test plane", sourceId: source.sourceId }];
-    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = cameraDollyZoom.target; params.frameMarginFraction = .09; }
+    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = cameraDollyZoom.target; params.contentBounds = cameraDollyZoom.contentBounds; params.frameMarginFraction = .09; }
     return params;
   }
   if (family === "data-viz") {
@@ -198,6 +148,7 @@ function mimeSvg() {
 }
 
 export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}) {
+  claimFixtureRoot(PROTO_ROOT);
   fs.rmSync(PROJECT, { recursive: true, force: true });
   fs.rmSync(CONTACT_DIR, { recursive: true, force: true });
   fs.mkdirSync(path.join(PROJECT, "assets", "vendor"), { recursive: true });
@@ -216,12 +167,10 @@ export async function buildCatalogAdoptedFixtureComposition({ only = null } = {}
   await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).composite([{input: await sharp(subjectMask).png().resize(1920, 1080, {fit: "cover", position: "centre"}).png().toBuffer(), blend: "dest-in"}]).png().toFile(path.join(PROTO_ROOT, foregroundRel));
   write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
   const subjectSha = sha(fs.readFileSync(path.join(PROTO_ROOT, foregroundRel)));
-  const cameraDollyZoom = await padCameraSourceSet({
-    source: { file: path.join(PROTO_ROOT, sourceRel) },
-    depthMap: { file: path.join(PROTO_ROOT, depthRel) },
-    foreground: { file: path.join(PROTO_ROOT, foregroundRel) },
-    prefix: "camera-dolly-zoom",
-  });
+  // camera-dolly-zoom uses the shared synthetic scene (lib/dolly_fixture_scene.mjs): a padded photo cannot make a valid dolly source.
+  const dollyFiles = { source: "camera-dolly-zoom-source.png", foreground: "camera-dolly-zoom-foreground.png", depthMap: "camera-dolly-zoom-depth.png" };
+  const dollyScene = await writeDollyScene({ sourceFile: path.join(PROTO_ROOT, dollyFiles.source), foregroundFile: path.join(PROTO_ROOT, dollyFiles.foreground), depthMapFile: path.join(PROTO_ROOT, dollyFiles.depthMap) });
+  const cameraDollyZoom = { ...Object.fromEntries(Object.entries(dollyFiles).map(([name, relative]) => [name, { file: path.join(PROTO_ROOT, relative), relative, sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, relative))) }])), ...dollyScene };
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
   // Before/after must show the SAME place at two times: the later state is the same reviewed still with a clearly different grade
   // (a fixture stand-in for real dated imagery, never an unrelated image). 2026-10-17: a composited framed picture read as an image

@@ -167,6 +167,23 @@ for (const id of ["push-in", "camera-dolly-zoom"]) {
   assert.equal(foreground[1], foreground[2], "dolly zoom holds the subject size constant");
   assert.ok(Number(photo[2]) - Number(photo[1]) >= .15, "dolly zoom background scale change is at least 15% so the move reads clearly across 10/50/90%");
 }
+// Camera coverage (2026-10-17): the photo layer's visible window never leaves the source content, for an off-centre subject and for
+// a source with declared contentBounds (border/letterbox/padding); a dolly that cannot satisfy both subject margin and coverage is refused.
+{
+  const windowOf = ({scale, x, y}) => ({u0: 0.5 - (0.5 + x / 1920) / scale, u1: 0.5 + (0.5 - x / 1920) / scale, v0: 0.5 - (0.5 + y / 1080) / scale, v1: 0.5 + (0.5 - y / 1080) / scale});
+  const inside = (w, b) => w.u0 >= b.x - 1e-9 && w.u1 <= b.x + b.w + 1e-9 && w.v0 >= b.y - 1e-9 && w.v1 <= b.y + b.h + 1e-9;
+  for (const [label, extra, bounds] of [
+    ["off-centre subject", { target: { x: .62, y: .12, w: .22, h: .3 } }, { x: 0, y: 0, w: 1, h: 1 }],
+    ["bordered source", { target: { x: .4, y: .3, w: .2, h: .35 }, contentBounds: { x: .04, y: .05, w: .92, h: .9 } }, { x: .04, y: .05, w: .92, h: .9 }],
+  ]) {
+    const dolly = createCatalogAdoptedRenderer({ id: "camera-dolly-zoom" }).render({ params: { ...camParams("camera-dolly-zoom"), ...extra }, media: reviewedMedia, beat: { durationSec: 6, heroMoment: true } });
+    const m = dolly.timeline.match(/\.catalog-photo',\{scale:([\d.]+),x:(-?[\d.]+),y:(-?[\d.]+)\},\{scale:([\d.]+),x:(-?[\d.]+),y:(-?[\d.]+)/);
+    assert.ok(m, `${label}: dolly photo keyframes found`);
+    for (const key of [{scale: +m[1], x: +m[2], y: +m[3]}, {scale: +m[4], x: +m[5], y: +m[6]}]) assert.ok(inside(windowOf(key), bounds), `${label}: camera window stays inside the source content (${JSON.stringify(key)})`);
+  }
+  const refused = validateCatalogAdoptedParams("camera-dolly-zoom", { ...camParams("camera-dolly-zoom"), heroMoment: true, target: { x: .2, y: .15, w: .55, h: .7 }, contentBounds: { x: .15, y: .13, w: .7, h: .74 } }, { media: reviewedMedia, beat: { heroMoment: true } });
+  assert.ok(refused.errors.some(error => /cannot keep the subject inside its margin while the frame stays inside the source content/.test(error)), "a padded source too tight for the dolly is refused");
+}
 {
   const target = { x: .36, y: .28, w: .28, h: .38 };
   const geometry = markerHighlightGeometry(target, "Synthetic source text");

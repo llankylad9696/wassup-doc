@@ -30,7 +30,8 @@ import {
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
-import {caseContentSha256, fixtureEvidenceKey, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
+import {writeDollyScene} from "./lib/dolly_fixture_scene.mjs";
+import {caseContentSha256, claimFixtureRoot, fixtureEvidenceKey, readFixtureEvidence, runTreatmentFixtureQa, writeFixtureEvidence} from "./lib/treatment_fixture_qa.mjs";
 import {treatmentGateToolSha} from "./lib/treatment_check_gate.mjs";
 import {readSemanticReviewRouting, reviewerFingerprint} from "./lib/treatment_qa_review.mjs";
 import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
@@ -281,6 +282,13 @@ export function choroplethFixtureCameras() {
   return { wideCamera: { center: [24.5,-27], zoom: 4.9, bearing: 0, pitch: 0 }, targetCamera: { center: [25,-27], zoom: 5.0, bearing: 0, pitch: 0 } };
 }
 
+// camera-dolly-zoom uses the shared synthetic scene (lib/dolly_fixture_scene.mjs): a padded photo cannot make a valid dolly source.
+async function makeDollyZoomScene(record, dir) {
+  const files = { source: path.join(dir, "camera-dolly-zoom-source.png"), foreground: path.join(dir, "camera-dolly-zoom-foreground.png"), depthMap: path.join(dir, "camera-dolly-zoom-depth.png") };
+  const scene = await writeDollyScene({ sourceFile: files.source, foregroundFile: files.foreground, depthMapFile: files.depthMap });
+  return { source: record(files.source), foreground: record(files.foreground), depthMap: record(files.depthMap), ...scene };
+}
+
 async function makeParallaxPhotoFixture() {
   const source = path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "commons-public-domain-depth-photo.jpg");
   const rightsFile = path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "rights.json");
@@ -299,12 +307,7 @@ async function makeParallaxPhotoFixture() {
   await sharp(backgroundFile).composite([{ input: await sharp(mask).png().resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer(), blend: "dest-in" }]).png().toFile(foregroundFile);
   const depthMapSvg = Buffer.from(`<svg width="${CANVAS.width}" height="${CANVAS.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="depth"><stop stop-color="#151515"/><stop offset=".5" stop-color="#858585"/><stop offset="1" stop-color="#f4f4f4"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#depth)"/></svg>`);
   await sharp(depthMapSvg).png().toFile(depthMapFile);
-  const cameraDollyZoom = await padCameraSourceSet({
-    source: { file: backgroundFile },
-    depthMap: { file: depthMapFile },
-    foreground: { file: foregroundFile },
-    prefix: "camera-dolly-zoom",
-  });
+  const cameraDollyZoom = await makeDollyZoomScene(path => ({ file: path, relative: relativeRoot(path), sha256: sha256(path) }), SOURCE_DIR);
   return {
     background: { file: backgroundFile, relative: relativeRoot(backgroundFile), sha256: sha256(backgroundFile) },
     foreground: { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) },
@@ -312,57 +315,6 @@ async function makeParallaxPhotoFixture() {
     cameraDollyZoom,
     rightsFile: relativeRoot(rightsFile), sourceSha256: rights.materialization.sha256,
   };
-}
-
-async function normalizedAlphaBounds(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  let left = info.width, top = info.height, right = -1, bottom = -1;
-  for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
-    if (data[(y * info.width + x) * info.channels + 3] > 0) {
-      left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
-    }
-  }
-  if (right < left || bottom < top) throw new Error("camera fixture foreground cutout has no non-transparent pixels");
-  return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
-}
-
-async function padCameraSourceSet({ source, depthMap, foreground, prefix }) {
-  const foregroundBounds = await normalizedAlphaBounds(foreground.file);
-  const metadata = await Promise.all([source.file, depthMap.file, foreground.file].map(file => sharp(file).metadata()));
-  if (metadata.some(image => !image.width || !image.height)) throw new Error("camera fixture source set contains an image with missing dimensions");
-  const horizontalScale = Math.max(1, foregroundBounds.w / .7);
-  const verticalScale = Math.max(1, foregroundBounds.h / .7);
-  const { width: sourceWidth, height: sourceHeight } = metadata[0];
-  const sourcePixels = await sharp(source.file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const channels = sourcePixels.info.channels;
-  const edgeTotals = [0, 0, 0];
-  let edgeSamples = 0;
-  const addEdge = (x, y) => {
-    const offset = (y * sourceWidth + x) * channels;
-    for (let channel = 0; channel < 3; channel += 1) edgeTotals[channel] += sourcePixels.data[offset + channel];
-    edgeSamples += 1;
-  };
-  for (let x = 0; x < sourceWidth; x += 1) { addEdge(x, 0); addEdge(x, sourceHeight - 1); }
-  for (let y = 1; y < sourceHeight - 1; y += 1) { addEdge(0, y); addEdge(sourceWidth - 1, y); }
-  const edgeMean = { r: Math.round(edgeTotals[0] / edgeSamples), g: Math.round(edgeTotals[1] / edgeSamples), b: Math.round(edgeTotals[2] / edgeSamples), alpha: 1 };
-  const padded = {};
-  for (const [index, [name, asset, background]] of [
-    ["source", source, edgeMean],
-    ["depthMap", depthMap, { r: 0, g: 0, b: 0, alpha: 1 }],
-    ["foreground", foreground, { r: 0, g: 0, b: 0, alpha: 0 }],
-  ].entries()) {
-    const { width, height } = metadata[index];
-    const horizontalPadding = Math.ceil(width * (horizontalScale - 1));
-    const verticalPadding = Math.ceil(height * (verticalScale - 1));
-    const left = Math.ceil(horizontalPadding / 2), right = Math.floor(horizontalPadding / 2);
-    const top = Math.ceil(verticalPadding / 2), bottom = Math.floor(verticalPadding / 2);
-    const file = path.join(SOURCE_DIR, `${prefix}-${name}-padded.png`);
-    await sharp(asset.file).extend({ left, right, top, bottom, background }).resize(width, height, { fit: "fill" }).png().toFile(file);
-    padded[name] = { file, relative: relativeRoot(file), sha256: sha256(file) };
-  }
-  const bounds = await normalizedAlphaBounds(padded.foreground.file);
-  if (bounds.w > .70 || bounds.h > .70) throw new Error(`padded camera fixture subject exceeds 70% of frame (${bounds.w.toFixed(4)} x ${bounds.h.toFixed(4)})`);
-  return { ...padded, target: bounds };
 }
 
 function makeGlobeTexture() {
@@ -585,7 +537,9 @@ function makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {f
     const treatmentMedia = cameraDollyZoom
       ? { file: cameraDollyZoom.source.relative, sha256: cameraDollyZoom.source.sha256, width: CANVAS.width, height: CANVAS.height, mediaType: "image" }
       : cameraMedia;
-    const treatmentSource = { ...cameraSource, sha256: treatmentMedia.sha256 };
+    const treatmentSource = cameraDollyZoom
+      ? { sourceId: "SYNTH-CAMERA-DOLLY-SCENE", citation: "Synthetic camera-dolly-zoom qualification scene (lib/dolly_fixture_scene.mjs); not factual evidence.", sha256: treatmentMedia.sha256 }
+      : { ...cameraSource, sha256: treatmentMedia.sha256 };
     const params = {
       source: treatmentSource, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: .1,
       ...(depthCameraIds.has(treatmentId) ? {
@@ -594,7 +548,7 @@ function makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {f
         reconstruction: true, reconstructionLabel: "Illustrative reconstruction",
       } : {}),
       ...(treatmentId === "rack-focus" ? { focusPlanes: [{ label: "Foreground fixture plane", sourceId: cameraSource.sourceId }, { label: "Background fixture plane", sourceId: cameraSource.sourceId }] } : {}),
-      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true, target: cameraDollyZoom.target } : {}),
+      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true, target: cameraDollyZoom.target, contentBounds: cameraDollyZoom.contentBounds } : {}),
     };
     add(treatmentId, "default", params, treatmentMedia, { cameraFamily: true, fixtureDurationSec: treatmentId === "rack-focus" ? 5 : 3 });
   }
@@ -674,6 +628,7 @@ export function legacyVideoFragment(item, beat) {
 
 export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false, only = null} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
+  claimFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });

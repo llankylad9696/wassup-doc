@@ -170,6 +170,33 @@ function targetErrors(target, errors) {
     if (target.x < 0 || target.y < 0 || target.w <= 0 || target.h <= 0 || target.x + target.w > 1 || target.y + target.h > 1) errors.push("target must fit inside normalized source bounds");
   }
 }
+// Camera coverage (2026-10-17): a still-camera move must never show past the photo's real content - the edge of the image element
+// (a dark void) or a border/letterbox/padding baked into the source. contentBounds is the normalized rectangle of real content
+// (default: the whole frame). The visible window of a layer scaled by s about its centre and shifted by (x, y) px spans
+// u in [0.5 - (0.5 + x/W)/s, 0.5 + (0.5 - x/W)/s] (same for v); keeping it inside contentBounds needs a minimum scale and clamps the pan.
+const FULL_FRAME = Object.freeze({x: 0, y: 0, w: 1, h: 1});
+function contentBoundsOf(params = {}) { return params.contentBounds || FULL_FRAME; }
+export function minCoverScale(bounds = FULL_FRAME) {
+  const axis = (start, extent) => { const room = Math.min(0.5 - start, start + extent - 0.5); return room > 0 ? 0.5 / room : Infinity; };
+  // +0.0001 so the 4-decimal timeline scale never rounds below the cover scale.
+  return Math.max(1, axis(bounds.x, bounds.w) + 1e-4, axis(bounds.y, bounds.h) + 1e-4);
+}
+export function coverWindow({scale, x = 0, y = 0, bounds = FULL_FRAME, width, height}) {
+  const s = Math.max(scale, minCoverScale(bounds));
+  const clampAxis = (value, size, start, extent) => {
+    const low = (0.5 - s * (start + extent - 0.5)) * size, high = (s * (0.5 - start) - 0.5) * size;
+    // Half a pixel inside the exact limit so the 2-decimal timeline values can never round past the content edge.
+    const safeLow = Math.min(low + 0.5, (low + high) / 2), safeHigh = Math.max(high - 0.5, (low + high) / 2);
+    return Math.min(safeHigh, Math.max(safeLow, value));
+  };
+  return {scale: s, x: clampAxis(x, width, bounds.x, bounds.w), y: clampAxis(y, height, bounds.y, bounds.h)};
+}
+function contentBoundsErrors(bounds, errors) {
+  if (bounds === undefined) return;
+  targetErrors(bounds, errors);
+  if (errors.length) return;
+  if (!Number.isFinite(minCoverScale(bounds)) || minCoverScale(bounds) > 2) errors.push("contentBounds must contain the frame centre with enough content to fill the frame at no more than 2x");
+}
 function validate(params, input = {}, id = "") {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
@@ -193,6 +220,7 @@ function validate(params, input = {}, id = "") {
   if (id === "outline-draw" && (!Array.isArray(params.target?.points) || params.target.points.length < 3 || params.target.points.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1))) errors.push("outline-draw requires a source-bound normalized target.points path");
   if (id === "hw-path-text" && (!Array.isArray(params.pathPoints) || params.pathPoints.length < 2 || params.pathPoints.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1))) errors.push("hw-path-text requires source-bound normalized pathPoints");
   if (CAMERA_TREATMENTS.has(id)) {
+    contentBoundsErrors(params.contentBounds, errors);
     const media = input?.media || {};
     if (!text(media.file || media.sourceFile || media.path || params.imageFile)) errors.push("still-camera treatments require the currently bound image media file");
     sourceErrors(params, errors);
@@ -211,6 +239,7 @@ function validate(params, input = {}, id = "") {
       if (params.target && ["x", "y", "w", "h"].every(key => number(params.target[key]))) {
         const margin = params.frameMarginFraction ?? 0.1;
         if (params.target.w > 1 - margin * 2 || params.target.h > 1 - margin * 2) errors.push("camera-dolly-zoom subject bbox must fit inside the requested object margin before motion");
+        else if (minCoverScale(contentBoundsOf(params)) > (1 - margin * 2) / Math.max(params.target.w, params.target.h)) errors.push("camera-dolly-zoom cannot keep the subject inside its margin while the frame stays inside the source content");
       }
     }
   }
@@ -419,13 +448,14 @@ function cameraScales(id, params = {}) {
   const near = 1.02;
   const far = near + (id === "camera-dolly-zoom" ? 0.32 : 0.08) * amplitude;
   const pullBack = id === "pull-back-reveal" || id === "parallax-unzoom";
-  let from = pullBack ? far : near;
-  let to = pullBack ? near : far;
+  const cover = minCoverScale(contentBoundsOf(params));
+  let from = Math.max(cover, pullBack ? far : near);
+  let to = Math.max(cover, pullBack ? near : far);
   if (id === "camera-dolly-zoom") {
     const margin = params.frameMarginFraction ?? 0.1;
     const maxScale = (1 - margin * 2) / Math.max(params.target.w, params.target.h);
-    from = Math.min(from, maxScale);
-    to = Math.min(to, maxScale);
+    from = Math.max(cover, Math.min(from, maxScale));
+    to = Math.max(cover, Math.min(to, maxScale));
     const foreground = Math.min(1.02, maxScale);
     return { from, to, foregroundFrom: foreground, foregroundTo: foreground, maxScale, amplitude };
   }
@@ -472,15 +502,16 @@ function renderFor(id, input = {}) {
   const focusBlurPx = id === "rack-focus" ? 8 + 3 * camera.amplitude : 0;
   const cameraWidth = Number(input.canvas?.width || look.canvas?.width) || 1920;
   const cameraHeight = Number(input.canvas?.height || look.canvas?.height) || 1080;
-  const dollyFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.from, cameraWidth, cameraHeight) : null;
-  const dollyTo = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.to, cameraWidth, cameraHeight) : null;
+  const covered = (scale, offset) => coverWindow({scale, ...offset, bounds: contentBoundsOf(params), width: cameraWidth, height: cameraHeight});
+  const dollyFrom = id === "camera-dolly-zoom" ? covered(camera.from, dollyZoomOffset(params.target, camera.from, cameraWidth, cameraHeight)) : null;
+  const dollyTo = id === "camera-dolly-zoom" ? covered(camera.to, dollyZoomOffset(params.target, camera.to, cameraWidth, cameraHeight)) : null;
   const dollyForegroundFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundFrom, cameraWidth, cameraHeight) : null;
   const dollyForegroundTo = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundTo, cameraWidth, cameraHeight) : null;
   const cameraTimeline = CAMERA_TREATMENTS.has(id) ? id === "rack-focus"
     ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(${focusBlurPx.toFixed(2)}px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(${focusBlurPx.toFixed(2)}px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : id === "parallax-zoom" || id === "parallax-unzoom" || id === "camera-rig-depth-stack" || id === "camera-dolly-zoom"
       ? id === "camera-dolly-zoom"
-        ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)},x:${dollyFrom.x.toFixed(2)},y:${dollyFrom.y.toFixed(2)}},{scale:${camera.to.toFixed(4)},x:${dollyTo.x.toFixed(2)},y:${dollyTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${camera.foregroundFrom.toFixed(4)},x:${dollyForegroundFrom.x.toFixed(2)},y:${dollyForegroundFrom.y.toFixed(2)}},{scale:${camera.foregroundTo.toFixed(4)},x:${dollyForegroundTo.x.toFixed(2)},y:${dollyForegroundTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+        ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${dollyFrom.scale.toFixed(4)},x:${dollyFrom.x.toFixed(2)},y:${dollyFrom.y.toFixed(2)}},{scale:${dollyTo.scale.toFixed(4)},x:${dollyTo.x.toFixed(2)},y:${dollyTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${camera.foregroundFrom.toFixed(4)},x:${dollyForegroundFrom.x.toFixed(2)},y:${dollyForegroundFrom.y.toFixed(2)}},{scale:${camera.foregroundTo.toFixed(4)},x:${dollyForegroundTo.x.toFixed(2)},y:${dollyForegroundTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
         : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${(id === "parallax-unzoom" ? camera.from + .08 : camera.from).toFixed(4)}},{scale:${id === "parallax-unzoom" ? camera.to.toFixed(4) : (camera.to + .08).toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
       : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : "";
