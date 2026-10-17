@@ -313,7 +313,7 @@ ${selector} .comparison-ranked .comparison-copy{padding:${orientation === "portr
 ${selector} .comparison-image-frame{position:relative;min-height:${orientation === "portrait" ? "32%" : "38%"};overflow:hidden;background:color-mix(in srgb,var(--cmp-ink) 72%,var(--cmp-paper));}
 ${selector} .comparison-image{display:block;width:100%;height:100%;min-height:100%;object-fit:cover;transform-origin:center;}
 ${selector} .comparison-copy{padding:${orientation === "portrait" ? "12px 14px 16px" : "14px 18px 18px"};min-height:0;}
-${selector} .comparison-label{font-family:var(--cmp-display);font-size:clamp(17px,2.2vw,40px);font-weight:800;line-height:1.03;letter-spacing:-.025em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+${selector} .comparison-label{font-family:var(--cmp-display);font-size:clamp(17px,2.2vw,40px);font-weight:800;line-height:1.14;letter-spacing:-.025em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex-shrink:0;padding-bottom:.08em;}
 ${selector} .comparison-year{display:block;margin-top:5px;color:var(--cmp-accent);font-family:var(--cmp-display);font-size:clamp(34px,1.8vw,38px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
 ${selector} .comparison-facts{list-style:none;margin:${orientation === "portrait" ? "10px 0 0" : "12px 0 0"};padding:0;display:grid;gap:5px;color:color-mix(in srgb,var(--cmp-paper) 78%,var(--cmp-muted));font-size:clamp(34px,1.8vw,38px);line-height:1.18;}
 ${selector} .comparison-facts li{position:relative;padding-left:14px;overflow-wrap:anywhere;}

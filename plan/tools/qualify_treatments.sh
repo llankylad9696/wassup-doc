@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Full treatment qualification (2026-10-16, replaces the W366-era runner and .tmp/f17/qual_full.sh): both fixtures render in parallel
-# (GPU), each runs the deterministic HyperFrames check gate then the pinned semantic review (lib/treatment_fixture_qa.mjs), then
+# Full treatment qualification (2026-10-16, replaces the W366-era runner and .tmp/f17/qual_full.sh): the two fixtures run one after the
+# other (2026-10-17: run in parallel, their semantic reviews contended for the same Gemini keys and the catalog fixture hit its timeout);
+# each runs the deterministic HyperFrames check gate then the pinned semantic review (lib/treatment_fixture_qa.mjs), then
 # publish_treatment_qualification.mjs writes receipts (it refuses semantic-review PASS rows without a matching calibration receipt).
-# Gate: no PASS lost against the receipts before the run, plus every id in QUAL_REQUIRED (space separated) PASS.
+# Gate: publish succeeded; no PASS lost against the receipts before the run, except ids named in QUAL_ACCEPT_LOST="id=reason;id=reason"
+# (a deliberate, logged acceptance of a defect the run found); every id in QUAL_REQUIRED (space separated) PASS.
 # Usage: bash plan/tools/qualify_treatments.sh            (outputs in .tmp/qualification/<stamp>/)
 set -u
 cd "$(dirname "$0")/../.."
@@ -17,18 +19,22 @@ if (!r.ok) { console.error("semantic review routes invalid: " + r.errors.join(";
 T="$(node -p 'require("os").tmpdir()')"; O=".tmp/qualification/$(date +%Y%m%d_%H%M%S)"; mkdir -p "$O"
 echo "start $(date +%T) head $(git rev-parse --short HEAD) -> $O"
 s=$(date +%s)
-( timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc" ) &
-( timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc" ) &
-wait
+timeout 4200 node build/tools/render_treatment_fixture.mjs > "$O/treatment.out" 2>&1; echo "treatment rc=$? secs=$(( $(date +%s)-s ))" > "$O/treatment.rc"
+s=$(date +%s)
+timeout 4200 node build/tools/render_catalog_adopted_fixture.mjs > "$O/catalog.out" 2>&1; echo "catalog rc=$? secs=$(( $(date +%s)-s ))" > "$O/catalog.rc"
 cat "$O/treatment.rc" "$O/catalog.rc"; tail -2 "$O/treatment.out" | cut -c1-300; tail -2 "$O/catalog.out" | cut -c1-300
 treatment_summary="$T/wassupdoc-treatment-fixture-render/summary.json"; catalog_summary="$T/wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json"
 cp "$treatment_summary" "$O/treatment-summary.json" 2>/dev/null; cp "$catalog_summary" "$O/catalog-summary.json" 2>/dev/null
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const o={};for(const f of fs.readdirSync(d))o[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;fs.writeFileSync(process.argv[1],JSON.stringify(o));' "$O/verdicts_before.json"
-node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary" > "$O/publish.out" 2>&1; echo "publish rc=$?"; tail -4 "$O/publish.out" | cut -c1-300
+node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary" > "$O/publish.out" 2>&1; publish=$?; echo "publish rc=$publish"; tail -4 "$O/publish.out" | cut -c1-300
 node -e 'const fs=require("fs");const d="build/qualification/treatments/receipts";const b=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const a={};for(const f of fs.readdirSync(d))a[f.replace(".json","")]=JSON.parse(fs.readFileSync(d+"/"+f,"utf8")).verdict;
 const ch=Object.keys({...a,...b}).filter(k=>a[k]!==b[k]).map(k=>k+":"+b[k]+"->"+a[k]);console.log("PASS before",Object.values(b).filter(v=>v==="PASS").length,"after",Object.values(a).filter(v=>v==="PASS").length,"changes",ch.join(" ")||"none");
-const need=(process.env.QUAL_REQUIRED||"").split(/\s+/).filter(Boolean);const bad=need.filter(k=>a[k]!=="PASS");const lost=Object.keys(b).filter(k=>b[k]==="PASS"&&a[k]!=="PASS");
-console.log(bad.length||lost.length?"GATE FAIL need "+bad.join(",")+" lost "+lost.join(","):"GATE PASS");process.exit(bad.length||lost.length?2:0)' "$O/verdicts_before.json"
+const need=(process.env.QUAL_REQUIRED||"").split(/\s+/).filter(Boolean);const bad=need.filter(k=>a[k]!=="PASS");
+const accepted=Object.fromEntries((process.env.QUAL_ACCEPT_LOST||"").split(";").map(p=>p.split("=")).filter(p=>p[0]&&p[1]).map(([k,...r])=>[k.trim(),r.join("=").trim()]));
+const allLost=Object.keys(b).filter(k=>b[k]==="PASS"&&a[k]!=="PASS");const lost=allLost.filter(k=>!accepted[k]);
+for(const k of allLost.filter(k=>accepted[k]))console.log("ACCEPTED LOSS "+k+": "+accepted[k]);
+const publishFailed=process.argv[2]!=="0";if(publishFailed)console.log("publish failed: receipts were not regenerated");
+const fail=publishFailed||bad.length||lost.length;console.log(fail?"GATE FAIL need "+bad.join(",")+" lost "+lost.join(","):"GATE PASS");process.exit(fail?2:0)' "$O/verdicts_before.json" "$publish"
 gate=$?
 # A failed gate never leaves regressed receipts or capability snapshots in the working tree (production reads them): keep the
 # published copies under $O for diagnosis and restore the committed ones.

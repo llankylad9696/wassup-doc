@@ -279,9 +279,9 @@ function renderScaleLadder(params, look, canvas, beat, id) {
   }).join("");
   const itemMarkup = rows.map((row, index) => {
     const value = values[index], x = map(value), above = index % 2 === 0;
-    const labelY = above ? y - 72 - (index % 3) * 28 : y + 114 + (index % 3) * 28;
+    const labelY = above ? y - 84 - (index % 3) * 52 : y + 126 + (index % 3) * 52;
     const valueText = fmtWithUnit(value, row.unit || params.unit);
-    return `<g id="${id}-item-${index}" class="diagram-item" data-diagram-item="${index}" data-value="${value}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="12" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 10 : labelY - 34).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 24 : labelY + 28).toFixed(3)}" text-anchor="middle">${esc(valueText)}</text></g>`;
+    return `<g id="${id}-item-${index}" class="diagram-item" data-diagram-item="${index}" data-value="${value}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="12" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 12 : labelY - 44).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 46 : labelY + 48).toFixed(3)}" text-anchor="middle">${esc(valueText)}</text></g>`;
   }).join("");
   const progress = `<rect id="${id}-ladder-progress" x="${x0}" y="${(y - 5).toFixed(3)}" width="0" height="10" rx="5" fill="${esc(colors.accent2)}"/>`;
   const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-ladder"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>${progress}${tickMarkup}${itemMarkup}</g>${svgEnd()}`;
@@ -395,9 +395,9 @@ function renderTimeline(params, look, canvas, beat, id) {
   }).join("");
   const eventMarkup = rows.map((row, index) => {
     const year = years[index], x = xFor(year), above = index % 2 === 0;
-    const labelY = above ? y - 84 - (index % 3) * 26 : y + 86 + (index % 3) * 26;
+    const labelY = above ? y - 92 - (index % 3) * 52 : y + 104 + (index % 3) * 52;
     const yearLabel = text(row.yearLabel || row.dateLabel || row.displayDate || row.year);
-    return `<g id="${id}-event-${index}" class="diagram-item" data-diagram-event="${index}" data-year="${year}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="13" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 12 : labelY - 36).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 24 : labelY + 29).toFixed(3)}" text-anchor="middle">${esc(yearLabel)}</text></g>`;
+    return `<g id="${id}-event-${index}" class="diagram-item" data-diagram-event="${index}" data-year="${year}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="13" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 12 : labelY - 44).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 46 : labelY + 48).toFixed(3)}" text-anchor="middle">${esc(yearLabel)}</text></g>`;
   }).join("");
   const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-timeline-viewport"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/><rect id="${id}-timeline-progress" x="${x0}" y="${y - 8}" width="0" height="16" rx="8" fill="${colors.accent2}"/>${tickMarkup}${eventMarkup}</g>${svgEnd()}`;
   const selectors = rows.map((_, index) => `#${id}-event-${index}`);
