@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { mapVideoNormalizedBbox, render, validateParams } from "../treatments/tracked-annotation.mjs";
+import { mapVideoNormalizedBbox, render, spotlightMotionPadPx, validateParams } from "../treatments/tracked-annotation.mjs";
 import { hoistTreatmentTimedMedia } from "./lib/treatment_registry.mjs";
 
 const source = { x: .1, y: .2, w: .25, h: .3 };
@@ -68,5 +68,14 @@ assert.match(lifted.mediaHtml, /data-start="6\.0000"/);
 assert.match(lifted.mediaHtml, /data-track-index="80"/);
 assert.match(lifted.fragment.timeline, /document\.getElementById\("tracked-media-tracked-hoist"\)/);
 assert.doesNotMatch(lifted.fragment.timeline, /video\.pause|video\.currentTime/);
+
+// 2026-10-17: the spotlight hole is padded by its feather reach plus the subject's largest per-frame movement, so a one-frame
+// video/overlay offset never darkens the subject (reviewers saw a "ghost" with the 12 px pad).
+{
+  const rows = [0, 1, 2].map(t => ({ t, x: (45 + 180 * t) / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360 }));
+  const pad = spotlightMotionPadPx({ rows, width: 1920, height: 1080, fps: 25 });
+  assert.ok(pad >= 36 + 21, `spotlight pad covers feather + one frame of motion (got ${pad})`);
+  assert.equal(spotlightMotionPadPx({ rows: rows.map(row => ({ ...row, x: 45 / 640 })), width: 1920, height: 1080, fps: 25 }), 36, "a still subject needs only the feather reach");
+}
 
 console.log("test_treatment_tracked_annotation: PASS (contain/cover mapping, direct SVG geometry, framework-owned media hoist, readiness, spotlight mask)");
