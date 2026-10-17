@@ -46,7 +46,16 @@ assert.deepEqual(overlay.assertions.map(a => a.kind), ["appearsBy", "staysInFram
 assert.equal(overlay.assertions[0].selector, "#fixture-t1 .label");
 assert.equal(overlay.assertions[0].bySec, 3);
 const transition = buildMotionSidecar([treatmentOf({family: "seam-transition", transition: {outgoing: "#out", incoming: "#in"}})]);
-assert.deepEqual(transition.assertions[0], {kind: "before", a: "#out", b: "#in"});
+assert.deepEqual(transition.assertions.map(row => row.kind), ["appearsBy"], "a seam's outgoing subject is on screen when the window opens, so it is probed, not asserted with before");
+{
+  const seam = treatmentOf({family: "seam-transition", transition: {outgoing: "#out", incoming: "#in"}});
+  const side = (opacity, sel) => ({selector: sel, opacity, bbox: opacity ? {x: 0, y: 0, width: 400, height: 300} : null});
+  const seamSamples = (outFirst, inLast) => settledSamples(time => facts(time, {}), ).map((sample, i, all) => ({...sample,
+    transition: {outgoing: side(i === 0 ? outFirst : 1, "#out"), incoming: side(i === all.length - 1 ? inLast : 0, "#in")}}));
+  assert.deepEqual(evaluateTreatmentProbes({treatment: seam, samples: seamSamples(1, 1)}).map(f => f.code), [], "both subjects shown at the seam edges passes");
+  assert.deepEqual(evaluateTreatmentProbes({treatment: seam, samples: seamSamples(0, 0)}).map(f => f.code).sort(),
+    ["probe_transition_incoming_missing", "probe_transition_outgoing_missing"], "a bare band with no subjects fails both edges");
+}
 const shared = buildMotionSidecar([treatmentOf(), treatmentOf({id: "t2", rootSelector: "#fixture-t2", startSec: 6})]);
 assert.ok(shared.assertions.every(a => a.kind !== "keepsMoving"), "keepsMoving is not window-aware, so a multi-treatment project uses the windowed liveness probe instead");
 assert.equal(shared.assertions.find(a => a.selector === "#fixture-t2").bySec, 9, "appearsBy is absolute project time");

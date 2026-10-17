@@ -93,7 +93,8 @@ export const defaultMaxStaticSec = durationSec => round3(Math.max(MIN_STATIC_SEC
 
 /**
  * Motion intent sidecar (`*.motion.json`) for one project. motion: keepsMoving over the treatment root; overlay: appearsBy +
- * staysInFrame; transition: before(outgoing, incoming); static: appearsBy. keepsMoving is window-agnostic in HyperFrames, so
+ * staysInFrame; transition: appearsBy on the root (the outgoing/incoming subjects are probed, see evaluateTreatmentProbes: a seam's
+ * outgoing subject is already on screen when its window opens, so HyperFrames "before" reads it as never appearing); static: appearsBy. keepsMoving is window-agnostic in HyperFrames, so
  * for a project that holds several treatments it is replaced by the windowed liveness probe (see evaluateTreatmentProbes).
  */
 export function buildMotionSidecar(treatments) {
@@ -108,7 +109,6 @@ export function buildMotionSidecar(treatments) {
     } else if (t.motionKind === "overlay") {
       for (const selector of targets) { assertions.push({kind: "appearsBy", selector, bySec: appearBy}); assertions.push({kind: "staysInFrame", selector}); }
     } else if (t.motionKind === "transition") {
-      assertions.push({kind: "before", a: t.transition.outgoing, b: t.transition.incoming});
       assertions.push({kind: "appearsBy", selector: t.rootSelector, bySec: appearBy});
     } else {
       assertions.push({kind: "appearsBy", selector: t.rootSelector, bySec: appearBy});
@@ -224,7 +224,7 @@ function summarizeEnvelope(envelope) {
  * self-contained (it is serialised). It reads facts only; every rule is evaluated in Node by evaluateTreatmentProbes.
  */
 export async function collectProbeFacts(args) {
-  const {timeSec, rootSelector, numericSelector, markerBox, markerText, decorativeSelectors, canvas} = args;
+  const {timeSec, rootSelector, numericSelector, markerBox, markerText, transitionOutgoing, transitionIncoming, decorativeSelectors, canvas} = args;
   const rootEl = document.querySelector("[data-composition-id]");
   const compositionId = rootEl?.getAttribute("data-composition-id");
   const timelines = window.__timelines || {};
@@ -300,6 +300,10 @@ export async function collectProbeFacts(args) {
   if (markerBox && markerText) {
     const box = root.querySelector(markerBox), text = root.querySelector(markerText);
     facts.marker = {boxSelector: markerBox, textSelector: markerText, box: box ? rect(box) : null, boxOpacity: box ? opacityOf(box) : 0, text: text ? rect(text) : null, textOpacity: text ? opacityOf(text) : 0};
+  }
+  if (transitionOutgoing && transitionIncoming) {
+    const subject = selector => { const node = document.querySelector(selector); return node ? {selector, bbox: rect(node), opacity: Math.round(opacityOf(node) * 1000) / 1000} : {selector, bbox: null, opacity: 0}; };
+    facts.transition = {outgoing: subject(transitionOutgoing), incoming: subject(transitionIncoming)};
   }
   facts.canvas = canvas;
   return facts;
@@ -382,7 +386,15 @@ export function evaluateTreatmentProbes({treatment, samples, minTextPx = HOUSE_M
     }
   }
 
-  // 5. windowed liveness for projects that hold several treatments (HyperFrames keepsMoving is not window-aware).
+  // 5. a seam shows its outgoing subject at the first sample and its incoming subject at the last (a bare band has neither).
+  if (treatment.motionKind === "transition" && treatment.transition) {
+    const first = samples[0], last = samples.at(-1);
+    const seen = (sample, side) => sample.transition?.[side] && isVisible(sample.transition[side]);
+    if (!seen(first, "outgoing")) add("probe_transition_outgoing_missing", `the outgoing subject ${treatment.transition.outgoing} is not visible when the seam opens`, first, {selector: treatment.transition.outgoing, bbox: first.transition?.outgoing?.bbox ?? null});
+    if (!seen(last, "incoming")) add("probe_transition_incoming_missing", `the incoming subject ${treatment.transition.incoming} is not visible when the seam closes`, last, {selector: treatment.transition.incoming, bbox: last.transition?.incoming?.bbox ?? null});
+  }
+
+  // 6. windowed liveness for projects that hold several treatments (HyperFrames keepsMoving is not window-aware).
   if (shared && treatment.motionKind === "motion" && samples.length > 1) {
     const maxStatic = treatment.maxStaticSec ?? defaultMaxStaticSec(treatment.durationSec);
     let runStart = samples[0].timeSec;
@@ -433,7 +445,8 @@ export async function runBrowserProbes({projectDir, jobs, browserPath = null}) {
       for (const timeSec of job.timesSec) {
         byTreatment[job.treatmentId].push(await page.evaluate(collectProbeFacts, {
           timeSec, rootSelector: job.rootSelector, numericSelector: job.numericSelector || null, markerBox: job.markerBox || null,
-          markerText: job.markerText || null, decorativeSelectors: job.decorativeSelectors || [], canvas: CANVAS,
+          markerText: job.markerText || null, transitionOutgoing: job.transitionOutgoing || null, transitionIncoming: job.transitionIncoming || null,
+          decorativeSelectors: job.decorativeSelectors || [], canvas: CANVAS,
         }));
       }
     }
@@ -470,6 +483,11 @@ const selectorNames = (selector, treatment, ownSelectors) => {
   const id = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`[#.](?:[\\w-]*[-_])?${id}(?:-[\\w-]*)?(?![\\w-])`).test(selector) ? raw.length : 0;
 };
+// Inside its own window a seam necessarily covers or superimposes its two subjects (a wipe hides the outgoing subject under the incoming
+// one; a dissolve overlaps them), so those two layout codes are expected there. Everywhere else they still fail.
+const SEAM_EXPECTED_CODES = new Set(["text_occluded", "content_overlap"]);
+const seamOverlap = (finding, t) => t.motionKind === "transition" && SEAM_EXPECTED_CODES.has(finding.code) && finding.timeSec !== null
+  && finding.timeSec > t.startSec + 1e-6 && finding.timeSec < t.startSec + t.durationSec - 1e-6 && String(finding.selector || "").includes(t.rootSelector);
 function belongsTo(finding, treatment, ownSelectors, shared, everyone = []) {
   if (!shared) return true;
   const selector = String(finding.selector || "");
@@ -563,6 +581,7 @@ export async function runTreatmentQaGate({
       probeResult = await probeRunner({projectDir, jobs: group.map(t => ({
         treatmentId: t.id, rootSelector: t.rootSelector, timesSec: sampleTimesFor(t, samples), numericSelector: t.numeric?.selector || null,
         markerBox: t.marker?.boxSelector || null, markerText: t.marker?.textSelector || null, decorativeSelectors: t.decorativeSelectors,
+        transitionOutgoing: t.transition?.outgoing || null, transitionIncoming: t.transition?.incoming || null,
       }))});
     } catch (error) { probeError = error; }
     const htmlSha256 = digest(fs.readFileSync(indexFile));
@@ -572,7 +591,7 @@ export async function runTreatmentQaGate({
     const everyone = group.map(t => ({treatment: t, own: ownOf(t)}));
     for (const t of group) {
       const own = ownOf(t);
-      const findings = checkFindings.filter(finding => belongsTo(finding, t, own, shared, everyone));
+      const findings = checkFindings.filter(finding => belongsTo(finding, t, own, shared, everyone) && !seamOverlap(finding, t));
       if (probeError) findings.push(gateFinding("probe_run_failed", `the project probes did not run: ${probeError.message}`));
       else {
         const facts = probeResult?.byTreatment?.[t.id];
