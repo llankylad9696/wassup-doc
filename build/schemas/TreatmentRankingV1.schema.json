@@ -4,14 +4,14 @@
   "title": "TreatmentRankingV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "episodeId", "runId", "channelId", "profileHash", "policyHash", "catalogHash", "inventoryHash", "shortlistSize", "fallbackDepth", "noveltySnapshot", "rows", "rankingHash"],
+  "required": ["schemaVersion", "episodeId", "runId", "channelId", "profileHash", "policyHash", "catalogHash", "inventoryHash", "shortlistSize", "baselineTreatmentIds", "fallbackDepth", "noveltySnapshot", "rows", "rankingHash"],
   "properties": {
     "schemaVersion": {"const": "TreatmentRankingV1"},
     "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"},
     "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
     "channelId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
     "profileHash": {"$ref": "#/$defs/hash"}, "policyHash": {"$ref": "#/$defs/hash"}, "catalogHash": {"$ref": "#/$defs/hash"}, "inventoryHash": {"$ref": "#/$defs/hash"},
-    "shortlistSize": {"type": "integer", "minimum": 2, "maximum": 8}, "fallbackDepth": {"type": "integer", "minimum": 0, "maximum": 4},
+    "shortlistSize": {"type": "integer", "minimum": 2, "maximum": 8}, "baselineTreatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 4, "uniqueItems": true}, "fallbackDepth": {"type": "integer", "minimum": 0, "maximum": 4},
     "noveltySnapshot": {"$ref": "#/$defs/noveltySnapshot"}, "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}, "rankingHash": {"$ref": "#/$defs/hash"}
   },
   "$defs": {

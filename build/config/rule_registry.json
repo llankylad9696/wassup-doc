@@ -5985,6 +5985,25 @@
       "status": "enforced"
     },
     {
+      "id": "p07-real-media-baselines-always-offered",
+      "statement": "Every P07 shot shortlist carries the ranked top N treatments plus each available plain real-media baseline (treatment_fit_policy baselineTreatmentIds: still-motion, video). Novelty penalties push the baselines out of the top N after a few uses, and every other real-media motion treatment is capped at 4-6 per episode, so without them no editor can reach the channel's real-visual and designed-share targets (F22: EP001 rehearsal, 76 of 259 shots could be non-designed against 60% required).",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 407; EP001 rehearsal 2026-10-17 (still-motion available on 212 usable rows, offered on 7 shots)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/treatment_ranking.mjs",
+          "symbol": "baselineTreatmentIds"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_ranking.mjs",
+          "symbol": "beat shortlist and engine fallback chain",
+          "assertion": "for(const id of baselines.filter(id=>candidates.includes(id)))assert.ok(shortlist.some(row=>row.treatmentId===id),`F22 baseline ${id} is always offered when available`);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",

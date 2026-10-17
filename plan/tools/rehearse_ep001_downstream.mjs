@@ -27,7 +27,7 @@ import {adaptS22RenderGraphInputs} from "../../build/tools/lib/p_render_adapters
 import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requirePVisualSequence} from "../../build/tools/lib/p_visual_integrity.mjs";
 import {loadFramingPolicy} from "../../build/tools/lib/media_geometry.mjs";
 import {enhancePSelectedMedia} from "../../build/tools/lib/p_media_enhance.mjs";
-import {assessAllocationVisualMix,assessRenderGraphVisualMix} from "../../build/tools/lib/media_role_policy.mjs";
+import {assessAllocationVisualMix,assessRenderGraphVisualMix,loadTreatmentCategories} from "../../build/tools/lib/media_role_policy.mjs";
 import {buildPChapterInputIndex} from "../../build/tools/lib/p_chapter_inputs.mjs";
 import {emitPChapter} from "../../build/tools/lib/p_render_adapters.mjs";
 import {loadDeliveryProfile} from "../../build/tools/lib/delivery_profiles.mjs";
@@ -106,6 +106,18 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
   const varietyProfile=()=>profile??=buildVarietyProfile({registry:loadTreatmentRegistry(copyRoot),fitPolicy:loadTreatmentFitPolicy(),capabilitySnapshot:rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"capability-snapshot")});
   const policy=rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"policy");
   let serial=0;
+  // Like a real editor given visualMixTargets, the synthetic editor steers the running episode mix toward the locked targets
+  // (designed ceiling, moving-footage and capability floors, single-treatment cap) after the variety rules.
+  let categories=null;const overlayUses={};const mix={n:0,designed:0,moving:0,byCategory:{},byTreatment:{}};
+  const categoryOf=o=>(categories??=loadTreatmentCategories(copyRoot))[o.treatmentId]?.category||"other";
+  const isMoving=o=>["video","footage"].includes(o.candidateSummary?.mediaType);
+  const isDesigned=o=>["maps","threeDimensional","data","designed"].includes(categoryOf(o))||!["video","image"].includes(o.candidateSummary?.mediaType);
+  const mixCost=(o,t={})=>{const n=mix.n+1,cat=categoryOf(o);let c=0;
+    if(isDesigned(o)&&(mix.designed+1)/n>(t.maximumDesignedShare??1))c+=6;
+    if(isMoving(o)&&mix.moving/n<(t.minimumMovingFootageShare??0))c-=4;
+    const floor=t.capabilityFloors?.[cat];if(Number.isFinite(floor)&&(mix.byCategory[cat]||0)/n<floor)c-=3;
+    if(((mix.byTreatment[o.treatmentId]||0)+1)/n>(t.variety?.maximumSingleTreatmentShare??1)&&n>12)c+=6;return c;};
+  const mixPlace=o=>{mix.n++;if(isDesigned(o))mix.designed++;if(isMoving(o))mix.moving++;const cat=categoryOf(o);mix.byCategory[cat]=(mix.byCategory[cat]||0)+1;mix.byTreatment[o.treatmentId]=(mix.byTreatment[o.treatmentId]||0)+1;};
   const makeEditorial=(request,decision)=>{
     const response=syntheticEditorialResponse({request,decision,stageId:"P07",runId,policy,id:`${++serial}`});
     (responses.responses.P07.pRouteClients.opus[request.task]??=[]).push({requestSchema:request.responseJsonSchema||null,request:JSON.parse(request.userText),decision,synthetic:true});
@@ -119,12 +131,14 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
     if(request.task==="p07-base-allocation"){
       const chapters=input.alignment?.chapters||[],prior=(input.variety?.priorUnits||[]).map(row=>({beatId:String(row.unitKey).split("@")[0],wordStartMs:row.wordStartMs,wordEndMs:row.wordEndMs,candidateId:row.candidateId,treatmentId:row.treatmentId,opportunityIds:[],rationale:"SYNTHETIC: prior part",fallbackChain:[],parameterOptions:[]})),placed=[];
       const cost=rows=>evaluateStoryboardVariety({rows,priorRows:prior,chapters,profile:varietyProfile()}).violations.length;
-      return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:cost([...placed,rowFor(o)])+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick)placed.push(row);return row;})});
+      return makeEditorial(request,{beats:input.options.map(unit=>{const rowFor=o=>({beatId:unit.beatId,wordStartMs:unit.wordStartMs,wordEndMs:unit.wordEndMs,candidateId:o.candidateId,treatmentId:o.treatmentId,opportunityIds:unit.opportunityIds,rationale:"SYNTHETIC: engine-variety-aware judged option for this rehearsal unit",fallbackChain:[],parameterOptions:o.treatmentId==="still-motion"?[{name:"variant",value:["push-in","pan","pull-out","parallax"][(mix.byTreatment["still-motion"]||0)%4]}]:[]});const episodeFull=t=>{const max=input.variety?.caps?.[t]?.maxPerEpisode;return Number.isInteger(max)&&(input.variety?.episodeUses?.[t]||0)+placed.filter(row=>row.treatmentId===t).length>=max;};const scored=unit.options.map((o,index)=>({o,index,cost:100*cost([...placed,rowFor(o)])+mixCost(o,input.visualMixTargets)+(episodeFull(o.treatmentId)?1000:0)}));const pick=scored.sort((a,b)=>a.cost-b.cost||a.index-b.index)[0]?.o;const row=pick?rowFor(pick):rowFor({});if(pick){placed.push(row);mixPlace(pick);}return row;})});
     }
     // Synthetic overlay editor: every essential overlay requirement (charts, numbers) gets its first offered option, as an editor must.
     if(request.task==="p07-overlay-resolution"){
       const p06=read(receiptPath(copyRoot,episode,"P06")),requirementOf=new Map(rolePayload(copyRoot,p06,"overlay-options").items.map(row=>[row.optionId,row.requirementId])),essential=new Set(rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P03")),"opportunities").items.filter(row=>row.requiredness==="essential").map(row=>row.opportunityId)),picked=new Map();
-      for(const option of [...input.options].sort((a,b)=>(a.kind==="tracked"?0:1)-(b.kind==="tracked"?0:1)||a.optionId.localeCompare(b.optionId))){const requirementId=requirementOf.get(option.optionId);if(essential.has(requirementId)&&!picked.has(requirementId))picked.set(requirementId,option.optionId);}
+      // Per essential requirement: a tracked option first, then the least-used treatment so far (the per-treatment share cap).
+      const byRequirement=new Map();for(const option of [...input.options].sort((a,b)=>a.optionId.localeCompare(b.optionId))){const requirementId=requirementOf.get(option.optionId);if(essential.has(requirementId))byRequirement.set(requirementId,[...(byRequirement.get(requirementId)||[]),option]);}
+      for(const [requirementId,rows] of [...byRequirement].sort((a,b)=>a[0].localeCompare(b[0]))){const best=[...rows].sort((a,b)=>(a.kind==="tracked"?0:1)-(b.kind==="tracked"?0:1)||(overlayUses[a.treatmentId]||0)-(overlayUses[b.treatmentId]||0)||a.optionId.localeCompare(b.optionId))[0];picked.set(requirementId,best.optionId);overlayUses[best.treatmentId]=(overlayUses[best.treatmentId]||0)+1;}
       return makeEditorial(request,{selectedOptionIds:[...picked.values()].sort()});
     }
     throw Object.assign(new Error(`no synthetic P07 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
@@ -220,8 +234,9 @@ function syntheticCheckedPair({requirement,motion,kit,capabilities,capById,salt=
   const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:probe});if(check.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")throw new Error(`synthetic check rejected ${requirement.opportunityId}: ${check.checks.filter(row=>row.status!=="PASS"&&row.status!=="NOT_APPLICABLE").map(row=>row.type+":"+row.reason).join(";")}`);
   const asset=structuredClone(motion?videoTemplateAsset:templateAsset);asset.assetId=`asset-v1-${hash(candidateId)}`;asset.candidateId=candidateId;asset.kind=motion?"video":"image";asset.path=media.relative;asset.sourceHash=media.sha256;asset.rightsReceiptHash=check.checks.find(row=>row.type==="rights").evidenceRef.sha256;asset.recipe={providerId:"owned-library",sourceUrl:null,providerItemId:itemId,contractHash:candidate.provenance.contractHash,parametersHash:hash(motion?"SYNTHETIC-clip":"SYNTHETIC-still")};asset.geometry={width:1920,height:1080};asset.probeHash=media.sha256;asset.lifetime="transient-candidate";asset.inputHashes={candidate:hash(candidate)};
   check.checkedPair=buildPCheckedPair({candidate,requirement,check,checkContext,materialization:{sourceHash:media.sha256,probe}});if(validateCandidateCheck(check).length)throw new Error(`synthetic pair is invalid for ${requirement.opportunityId}`);
-  const treatmentId=(requirement.candidateTreatmentIds||[]).find(id=>{const row=capById.get(id);return row?.status==="qualified"&&treatmentDataSatisfied(row,candidateDataKinds(requirement));});if(!treatmentId)throw new Error(`no qualified synthetic still treatment for ${requirement.opportunityId}`);
-  return {candidate,check,checkContext,asset,treatmentId,itemId,candidateId};
+  // Every qualified treatment the requirement lists (as real P05 offers candidate x treatment), bounded like a real option ledger.
+  const treatmentIds=(requirement.candidateTreatmentIds||[]).filter(id=>{const row=capById.get(id);return row?.status==="qualified"&&treatmentDataSatisfied(row,candidateDataKinds(requirement));}).slice(0,4),treatmentId=treatmentIds[0];if(!treatmentId)throw new Error(`no qualified synthetic still treatment for ${requirement.opportunityId}`);
+  return {candidate,check,checkContext,asset,treatmentId,treatmentIds,itemId,candidateId};
 }
 
 export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,runId}){
@@ -246,12 +261,13 @@ export async function seedSyntheticP05({copyRoot,sourceRoot=liveRoot,episode,run
   const capById=new Map(capabilities.treatments.map(row=>[row.id,row]));let syntheticCount=0;
   for(const requirement of requirements){
     if(acceptedByReq.has(requirement.opportunityId)||held.has(requirement.opportunityId))continue;
-    // A tracked-annotation requirement (F21 part B) is grounded on video only, so its synthetic source is the clip.
-    const motion=motionRequirementIds.has(requirement.opportunityId)||(requirement.candidateTreatmentIds||[]).some(id=>TRACKED_TREATMENT_IDS.includes(id)),{candidate,check,checkContext,asset,treatmentId,candidateId}=syntheticCheckedPair({requirement,motion,kit:{still,clip,template,videoTemplate,templateAsset,videoTemplateAsset},capabilities,capById});
+    // A tracked-annotation requirement (F21 part B) is grounded on video only, so its synthetic source is the clip; a further
+    // deterministic 35% of rows get the clip so the seed is not capped below the moving-footage target by the OLD P03 video set.
+    const motion=motionRequirementIds.has(requirement.opportunityId)||(requirement.candidateTreatmentIds||[]).some(id=>TRACKED_TREATMENT_IDS.includes(id))||parseInt(hash(`SYNTHETIC-motion:${requirement.opportunityId}`).slice(0,4),16)%100<35,{candidate,check,checkContext,asset,treatmentId,treatmentIds,candidateId}=syntheticCheckedPair({requirement,motion,kit:{still,clip,template,videoTemplate,templateAsset,videoTemplateAsset},capabilities,capById});
     // A requirement the archived P04 never saw (new F21 map/tracked rows, re-anchored shots) gets an empty ledger from a template row.
     let ledger=options.items.find(row=>row.requirementId===requirement.opportunityId);if(!ledger){const template=options.items.find(row=>row.options.length);if(!template)throw new Error("no motion option ledger template");ledger={...structuredClone(template),requirementId:requirement.opportunityId,options:[]};options.items.push(ledger);}const option=structuredClone(ledger.options[0]||options.items.find(row=>row.options.length)?.options[0]);if(!option)throw new Error("no motion option template");option.optionId=`motion-v1-${hash(candidateId+treatmentId).slice(0,32)}`;option.providerId="owned-library";option.queryVariantId=candidate.provenance.queryVariantId;option.pageKey=`page-v1-${hash(candidateId)}`;option.candidateId=candidateId;option.treatmentId=treatmentId;option.dataSourceHash=null;option.audioOption={kind:"none",candidateId:null,sourceHash:null};option.generationEligibility={eligible:false,reason:"POLICY_NOT_ELIGIBLE"};delete option.status;delete option.reason;
     if((requirement.dataRefs||[]).length){const dataSourceHash=hash(`SYNTHETIC-data:${candidateId}`),source={runId,requirementId:requirement.opportunityId,providerId:"owned-library",queryVariantId:candidate.provenance.queryVariantId,pageKey:option.pageKey,candidateId,dataSourceHash,dataKinds:[...new Set(requirement.dataRefs.map(row=>row.kind))],status:"completed",frontierEvidence:{status:"completed",attempt:1,nextEligibleAt:null,errors:[]}};dataSources.sources.push(source);option.dataSourceHash=dataSourceHash;}
-    candidates.items.push(candidate);checks.items.push(check);contexts.items.push(checkContext);material.assets.push(asset);ledger.options.push(option);syntheticCount++;
+    candidates.items.push(candidate);checks.items.push(check);contexts.items.push(checkContext);material.assets.push(asset);ledger.options.push(option);for(const extra of treatmentIds.slice(1))ledger.options.push({...structuredClone(option),optionId:`motion-v1-${hash(candidateId+extra).slice(0,32)}`,treatmentId:extra});syntheticCount++;
   }
   // The P05 gate recounts the handoff census from the (pruned + synthetic) options, checks and gaps.
   demand.notNeeded=options.items.flatMap(row=>row.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:row.requirementId,candidateId:option.candidateId,status:"not-needed",reason:option.reason||"budget"})));

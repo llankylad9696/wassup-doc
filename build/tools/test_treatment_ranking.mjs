@@ -36,7 +36,7 @@ test("fit policy fails closed",()=>{
 test("map rules derive every fitting qualified map treatment, not a fixed list",()=>{
   const rule=profile.essentialRules.find(row=>row.ruleId==="essential-84eea8201858");
   const make=ids=>({opportunity:{ruleId:rule.ruleId,kind:opportunityKindForRule(rule),trigger:rule.trigger,dataRefs:[{kind:"coordinates",refIds:ids},{kind:"source-claim",refIds:["c1"]}]},rule,profile,catalog});
-  assert.deepEqual(deriveCandidateTreatmentIds(make(["p1","p2"])),["globe-corridor","map-locator","map-route"]);assert.deepEqual(deriveCandidateTreatmentIds(make(["p1"])),["map-locator"]);assert.ok(!deriveCandidateTreatmentIds(make(["p1","p2"])).includes("still-motion"));
+  assert.deepEqual(deriveCandidateTreatmentIds(make(["p1","p2"])),["globe-corridor","map-choropleth","map-locator","map-route"]);assert.deepEqual(deriveCandidateTreatmentIds(make(["p1"])),["map-choropleth","map-locator"]);assert.ok(!deriveCandidateTreatmentIds(make(["p1","p2"])).includes("still-motion"));
 });
 test("numeric rules offer every qualified numeric-series treatment",()=>{
   const rule=profile.essentialRules.find(row=>row.ruleId==="essential-c2cbffd534fc"),ids=deriveCandidateTreatmentIds({opportunity:{ruleId:rule.ruleId,kind:opportunityKindForRule(rule),trigger:rule.trigger,dataRefs:[{kind:"numeric-series",refIds:["n1"]},{kind:"source-claim",refIds:["c1"]}]},rule,profile,catalog});
@@ -44,7 +44,7 @@ test("numeric rules offer every qualified numeric-series treatment",()=>{
 });
 test("bans exclude, preferences include but never restrict",()=>{
   const mapRule=profile.essentialRules.find(row=>row.ruleId==="essential-84eea8201858"),ban={...profile,forbiddenRules:[{ruleId:"ban-globe",scope:"channel",trigger:{event:"any",requiredFields:[]},treatmentFamily:"map",treatmentIds:["globe-corridor"],evidenceRefs:["obs-maps-location-1"],reason:"fixture"}]};
-  const mapIds=deriveCandidateTreatmentIds({opportunity:{ruleId:mapRule.ruleId,kind:opportunityKindForRule(mapRule),trigger:mapRule.trigger,dataRefs:[{kind:"coordinates",refIds:["p1","p2"]},{kind:"source-claim",refIds:["c1"]}]},rule:mapRule,profile:ban,catalog});assert.deepEqual(mapIds,["map-locator","map-route"]);
+  const mapIds=deriveCandidateTreatmentIds({opportunity:{ruleId:mapRule.ruleId,kind:opportunityKindForRule(mapRule),trigger:mapRule.trigger,dataRefs:[{kind:"coordinates",refIds:["p1","p2"]},{kind:"source-claim",refIds:["c1"]}]},rule:mapRule,profile:ban,catalog});assert.deepEqual(mapIds,["map-choropleth","map-locator","map-route"]);
   const rule=profile.optionalRules.find(row=>row.ruleId==="optional-fe85eebe71f8"),ids=deriveCandidateTreatmentIds({opportunity:{ruleId:rule.ruleId,kind:"signature",trigger:rule.trigger,dataRefs:[{kind:"media-candidate",refIds:["m1"]}]},rule,profile,catalog});const camera=catalog.rows.filter(row=>row.family==="still-camera"&&row.status==="qualified"&&row.roles.includes("signature")&&row.requiredDataKinds?.every(kind=>["media-candidate"].includes(kind))).map(row=>row.id);assert.ok(ids.includes("still-motion")&&camera.every(id=>ids.includes(id)));
   const bases=deriveCandidateTreatmentIds({opportunity:{ruleId:"base:x",kind:"base",trigger:{event:"primary-visual",requiredFields:[]},dataRefs:[]},profile,catalog});assert.ok(!bases.some(id=>["seam-transition","archival-texture","atmosphere"].includes(id)));
 });
@@ -71,7 +71,11 @@ test("exploration is seeded and promotes an under-used fitting treatment",()=>{
 });
 test("beat shortlist and engine fallback chain",()=>{
   const candidates=deriveCandidateTreatmentIds({opportunity:{ruleId:"base:x",kind:"base",trigger:{event:"primary-visual",requiredFields:[]},dataRefs:[]},profile,catalog}),opportunities=Array.from({length:6},(_,i)=>op(i,candidates)),inventory={candidateHash:sha("inv"),usable:opportunities.map((row,i)=>({opportunityId:row.opportunityId,candidateId:"c"+(i+1),treatmentOptions:candidates}))},ranking=rankEpisodeTreatments({episodeId:episode,runId,opportunities,inventory,profile,catalog,noveltySnapshot:noRecords(makeTestTempDir("w439-shortlist-"))}),options=candidates.map(treatmentId=>({candidateId:"c1",treatmentId})),shortlist=beatShortlist({ranking,opportunityIds:[opportunities[0].opportunityId],options});
-  assert.equal(shortlist.length,4);assert.deepEqual(engineFallbackChain({ranking,opportunityIds:[opportunities[0].opportunityId],options,selected:{treatmentId:shortlist[1].treatmentId,candidateId:"c1"}}).map(row=>row.treatmentId),[shortlist[0].treatmentId,shortlist[2].treatmentId]);assert.ok(!engineFallbackChain({ranking,opportunityIds:[opportunities[0].opportunityId],options:options.filter(row=>row.treatmentId!==shortlist[0].treatmentId),selected:{treatmentId:shortlist[1].treatmentId,candidateId:"c1"}}).some(row=>row.treatmentId===shortlist[0].treatmentId));
+  const baselines=ranking.baselineTreatmentIds,ranked=shortlist.filter(row=>row.rank<=ranking.shortlistSize),beyond=shortlist.slice(ranking.shortlistSize);
+  assert.equal(ranked.length,4);assert.ok(beyond.every(row=>baselines.includes(row.treatmentId)),"only real-media baselines follow the ranked top N");
+  for(const id of baselines.filter(id=>candidates.includes(id)))assert.ok(shortlist.some(row=>row.treatmentId===id),`F22 baseline ${id} is always offered when available`);
+  assert.deepEqual(shortlist.map(row=>row.rank),shortlist.map((_,index)=>index+1));
+  assert.deepEqual(engineFallbackChain({ranking,opportunityIds:[opportunities[0].opportunityId],options,selected:{treatmentId:shortlist[1].treatmentId,candidateId:"c1"}}).map(row=>row.treatmentId),[shortlist[0].treatmentId,shortlist[2].treatmentId]);assert.ok(!engineFallbackChain({ranking,opportunityIds:[opportunities[0].opportunityId],options:options.filter(row=>row.treatmentId!==shortlist[0].treatmentId),selected:{treatmentId:shortlist[1].treatmentId,candidateId:"c1"}}).some(row=>row.treatmentId===shortlist[0].treatmentId));
 });
 test("novelty snapshot counts only delivered earlier episodes and freezes per run",()=>{
   const root=makeTestTempDir("w439-history-");fs.mkdirSync(path.join(root,"build/retention/receipts"),{recursive:true});

@@ -27,7 +27,7 @@ const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}
 
 export function validateTreatmentFitPolicy(policy) {
   const errors = [];
-  const top = ["schemaVersion", "rule", "roles", "legacyFamilies", "familyRoles", "nonSpecificDataKinds", "intent", "scoring", "novelty", "exploration", "shortlistSize", "usageLedgerDir", "retentionReceiptDir"];
+  const top = ["schemaVersion", "rule", "roles", "legacyFamilies", "familyRoles", "nonSpecificDataKinds", "intent", "scoring", "novelty", "exploration", "shortlistSize", "baselineTreatmentIds", "usageLedgerDir", "retentionReceiptDir"];
   if (!exactKeys(policy, top)) errors.push("policy keys must exactly match the TreatmentFitPolicyV1 contract");
   if (policy?.schemaVersion !== "TreatmentFitPolicyV1") errors.push("schemaVersion must be TreatmentFitPolicyV1");
   if (typeof policy?.rule !== "string" || !policy.rule.trim()) errors.push("rule must be a non-empty string");
@@ -53,6 +53,7 @@ export function validateTreatmentFitPolicy(policy) {
   else { for (const key of noveltyKeys) if (!Number.isInteger(novelty[key]) || novelty[key] < 0) errors.push(`novelty.${key} must be a non-negative integer`); if (novelty.crossEpisodeWindow < 1 || novelty.crossEpisodeWindow > 10) errors.push("novelty.crossEpisodeWindow must be 1..10"); if (novelty.maxPenalty > 100) errors.push("novelty.maxPenalty must be <= 100"); }
   if (!exactKeys(policy?.exploration, ["share", "maxFitGap"]) || typeof policy.exploration.share !== "number" || policy.exploration.share < 0 || policy.exploration.share > 0.25 || !Number.isInteger(policy.exploration.maxFitGap) || policy.exploration.maxFitGap < 0 || policy.exploration.maxFitGap > 100) errors.push("exploration keys or values are invalid");
   if (!Number.isInteger(policy?.shortlistSize) || policy.shortlistSize < 2 || policy.shortlistSize > 8) errors.push("shortlistSize must be 2..8");
+  if (!Array.isArray(policy?.baselineTreatmentIds) || !policy.baselineTreatmentIds.length || policy.baselineTreatmentIds.length > 4 || !unique(policy.baselineTreatmentIds) || policy.baselineTreatmentIds.some(id => !SLUG.test(id) || !policy.legacyFamilies?.[id])) errors.push("baselineTreatmentIds must be 1..4 unique treatments with a declared family");
   if (policy?.usageLedgerDir !== "build/retention/treatment_usage") errors.push("usageLedgerDir is invalid");
   if (policy?.retentionReceiptDir !== "build/retention/receipts") errors.push("retentionReceiptDir is invalid");
   return {ok: errors.length === 0, errors};
@@ -264,7 +265,7 @@ export function rankEpisodeTreatments({episodeId, runId, opportunities, inventor
     if (provisionalTreatmentId) { const row = rowById.get(provisionalTreatmentId); withinT.set(provisionalTreatmentId, (withinT.get(provisionalTreatmentId) || 0) + 1); withinF.set(row.family, (withinF.get(row.family) || 0) + 1); }
     rows.push({opportunityId: op.opportunityId, beatId: op.beatId, kind: op.kind, startMs: op.timing.startMs, exploration, provisionalTreatmentId, ranked});
   }
-  const result = {schemaVersion: "TreatmentRankingV1", episodeId, runId, channelId: profile.channelId, profileHash: profile.profileHash, policyHash: catalog.policyHash, catalogHash: catalog.catalogHash, inventoryHash: inventory.candidateHash, shortlistSize: policy.shortlistSize, fallbackDepth: profile.fallbackPolicy.maxDepth, noveltySnapshot, rows};
+  const result = {schemaVersion: "TreatmentRankingV1", episodeId, runId, channelId: profile.channelId, profileHash: profile.profileHash, policyHash: catalog.policyHash, catalogHash: catalog.catalogHash, inventoryHash: inventory.candidateHash, shortlistSize: policy.shortlistSize, baselineTreatmentIds: [...policy.baselineTreatmentIds], fallbackDepth: profile.fallbackPolicy.maxDepth, noveltySnapshot, rows};
   result.rankingHash = canonicalHash(result);
   return result;
 }
@@ -284,7 +285,11 @@ export function beatShortlist({ranking, opportunityIds, options} = {}) {
     const current = treatments.get(entry.treatmentId) || {treatmentId: entry.treatmentId, minRank: Infinity, score: -Infinity};
     current.minRank = Math.min(current.minRank, entry.rank); current.score = Math.max(current.score, entry.score); treatments.set(entry.treatmentId, current);
   }
-  return [...treatments.values()].sort((a, b) => a.minRank - b.minRank || b.score - a.score || a.treatmentId.localeCompare(b.treatmentId)).slice(0, ranking?.shortlistSize || 0).map((row, index) => ({...row, rank: index + 1}));
+  // The ranked top N, then the plain real-media baselines (play the footage, still with motion) whenever they are available: novelty
+  // pushes them out of the top N after a few uses, yet they are the uncapped backbone the channel's real-visual targets need (F22).
+  const ordered = [...treatments.values()].sort((a, b) => a.minRank - b.minRank || b.score - a.score || a.treatmentId.localeCompare(b.treatmentId));
+  const top = ordered.slice(0, ranking?.shortlistSize || 0), baselines = ordered.slice(top.length).filter(row => (ranking?.baselineTreatmentIds || []).includes(row.treatmentId));
+  return [...top, ...baselines].map((row, index) => ({...row, rank: index + 1}));
 }
 export function engineFallbackChain({ranking, opportunityIds, options, selected} = {}) {
   return beatShortlist({ranking, opportunityIds, options}).filter(row => row.treatmentId !== selected.treatmentId && options.some(option => option.candidateId === selected.candidateId && option.treatmentId === row.treatmentId)).slice(0, ranking.fallbackDepth).map(row => ({treatmentId: row.treatmentId, candidateId: selected.candidateId}));
