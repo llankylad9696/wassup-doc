@@ -4855,3 +4855,18 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Thin margin: count-up (PASS/UNSURE/FAIL) and fade-through (one UNSURE) split; tighten their checks if a future run falls short.
 - RUNNING: `bash plan/tools/qualify_treatments.sh` -> .tmp/qualify_20261017.log (outputs .tmp/qualification/<stamp>/), plus bridge watch.
 - Next: review verdict diff, commit receipts -> rehearsal P03->P13 with one real GPU chapter -> warm preship -> ONE ship -> EP001.
+
+## UPDATE 390 (2026-10-17 ~05:50 SAST) - qualification #1 GATE FAIL (18 lost) -> 6 fix commits; qualification #2 running
+- Calibration receipt PASS committed (649bbfa). qualify_treatments.sh #1 (04:26-05:14): fixture failures, publish wrote BLOCKED
+  receipts (reverted, never committed). Causes and fixes:
+  f33524f gate attribution: ids matched anywhere in the selector token (a video + a tracked lint finding had failed all 23).
+  1b299fe seams: outgoing/incoming subject probe replaces HyperFrames "before"; in-window occlusion of a seam's own subjects allowed.
+  3ad77ae fade-through with subjects was blank (root-opacity branch first); match-cut optional subject pair; before-after-wipe
+          fixture after-state = regrade (framed picture read as placeholder).
+  4eaa7e0 treatment fixture places timed media top-level like gen.mjs (video hosts; hoisted tracked media); undefined-identifier
+          scan knows the gate's in-page globals (was failing at HEAD).
+  c11547f text >= 32px floor in chart/diagram/comparison/map-choropleth/globe-corridor/object-3d/tracked-annotation; 0.05px rounding;
+          qualify_treatments.sh now restores committed receipts on gate failure.
+- RUNNING: qualify_treatments.sh #2 -> .tmp/qualify2_20261017.log; bridge watch.
+- Next: GATE PASS -> commit receipts -> rehearsal -> ship -> EP001. Open follow-up: real dated public-domain before/after pair
+  (needs a download, ask user); count-up/fade-through calibration agreement margin thin.
