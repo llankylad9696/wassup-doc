@@ -5213,3 +5213,31 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   chain P09-P13; (b) P06 visual-mix feasibility projection (fail before P07 with exact max-achievable numbers, like P03 D);
   (c) completion plan rows 3-12; warm preship -> ONE ship -> adopt -> EP001 live.
 - Nothing running. Usage at 19:15: 5h 4%, weekly 90%.
+
+## UPDATE 407 (2026-10-17 ~21:00 SAST) - F22 found + two engine fixes; rehearsal P07 designed share 0.86 -> 0.48; next = P03 floored-category over-planning
+- 214efac F22 (186/186): P07 offered each shot only its novelty-penalised top-4 treatments while every real-media motion treatment
+  is capped 4-6/episode -> at most 76/259 EP001 shots could be non-designed vs 60% required, for ANY editor. still-motion was
+  available on 212 usable rows but offered on 7. Fix: treatment_fit_policy baselineTreatmentIds [still-motion, video]
+  (the variety-exempt real-media backbone) always follow the ranked top N in beatShortlist (validator + P08 use the same
+  function); TreatmentRankingV1 carries baselineTreatmentIds. Rule row p07-real-media-baselines-always-offered.
+  test_treatment_ranking map lists fixed for map-choropleth (failed on HEAD).
+- 41db945 (183/183 + new assertion): P07 base editor payload marks carriesDesignedOverlay units (essential overlay whose every
+  treatment is maps/3D/data/designed, gate containment rule) + designedBudget {episodeUnits, unitsCarryingDesignedOverlay,
+  designedOverlayShare, designedShareLeftForOtherUnits}; prompt line. Rule row p07-base-editor-sees-designed-overlay-budget.
+- Rehearsal stand-ins (plan/tools/rehearse_ep001_downstream.mjs, rehearsal only): seed offers each requirement up to 4 fitting
+  treatments (real P05 shape; one option per requirement made overlay caps impossible), 35% synthetic footage, tracked rows on
+  video; synthetic base editor target-aware (variety x100 first, then mix incl. designedBudget, rotates still-motion moves);
+  overlay editor least-used treatment per essential requirement.
+- Rehearsal now: P03 OK, P06 OK (42/42 grounded, 39 s), P07 BLOCKED VISUAL_MIX: designed 0.483 (max 0.40), comparison 10.8%
+  (cap 8%) + adjacent repeat, 3D 0.035 (min 0.04). Moving footage, maps, data, annotation floors and other caps now pass.
+- ROOT CAUSE LEFT (engine, P03): floored categories are over-planned as ESSENTIAL: 38 map overlays (floor 6% = 16), 27 essential
+  data base units (floor 5% = 13; 28 comparison picks), 45 tracked annotations (floor 10% = 26). Essential rows cannot be
+  dropped, so they eat the designed ceiling. NEXT: P03 F21-C/D extension - keep essential floored-rule rows within a band
+  (e.g. floor x 1.5, best-anchored first) and demote the rest to optional so P07 may use them; projectCapabilityFloors also
+  projects the designed ceiling (min designed = forced-designed units + essential designed overlays) and blocks at P03 with
+  numbers. Then re-run rehearsal (W624_RESEED=1 W624_COPY_ROOT=.tmp/w624-rehearsal/20261017T102642Z-02588b60/root) -> P08 ->
+  extend chain P09-P13.
+- Still open from 406: 3D floor met mostly by camera-rig-depth-stack (2.5D) - flagged to user; Wikidata AMBIGUOUS "Arizona".
+- HARDCODED edited this session (repin at batched release adoption): treatment_fit_policy.json, TreatmentRankingV1 schema,
+  treatment_ranking.mjs, p07_allocate.mjs, p07_base_allocation.mjs, rule_registry.json, media_role_policy.mjs (+ earlier list).
+- Nothing running. Usage ~20:50: 5h ~25%, weekly ~93%.
