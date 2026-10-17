@@ -51,7 +51,7 @@
         "maxEvidenceCardShare": 0.04,
         "capabilityFloors": {
           "maps": 0.06,
-          "threeDimensional": 0.04,
+          "threeDimensional": 0,
           "data": 0.05,
           "annotationOverRealMedia": 0.1
         },
@@ -61,7 +61,10 @@
           "maxConsecutiveHeavy": 2,
           "noConsecutiveSameTreatment": true
         },
-        "provenance": "W554 director decision 2026-10-13"
+        "availabilityHeroes": [
+          {"mediaType": "model3d", "category": "threeDimensional", "minShotsPerAsset": 1}
+        ],
+        "provenance": "W554 director decision 2026-10-13; 3D floor replaced by availabilityHeroes (user 2026-10-17)"
       }
     }
   },

@@ -13,7 +13,11 @@ const policy=read("media_review_policy.json"),lock=read("channel_target_locks.js
 const target=resolveVisualMixTargets(policy,{channel_id:"titanic-works"});
 assert.equal(loadChannelTargetLock({root,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash,"Titanic Works resolves exactly the locked target object");
 assert.deepEqual([target.minimumRealVisualShare,target.minimumMovingFootageShare,target.maximumDesignedShare,target.maximumGeneratedShare,target.maxEvidenceCardShare],[0.55,0.30,0.40,0.02,0.04]);
-assert.deepEqual(target.capabilityFloors,{maps:0.06,threeDimensional:0.04,data:0.05,annotationOverRealMedia:0.10});
+assert.deepEqual(target.capabilityFloors,{maps:0.06,threeDimensional:0,data:0.05,annotationOverRealMedia:0.10},"user 2026-10-17: no 3D share floor (a topic may have no 3D asset)");
+assert.deepEqual(target.availabilityHeroes,[{mediaType:"model3d",category:"threeDimensional",minShotsPerAsset:1}],"user 2026-10-17: every reviewed 3D model gets a hero shot");
+{const bad=structuredClone(policy);bad.visualMixTargets.byChannel["titanic-works"].availabilityHeroes=[{mediaType:"model3d",category:"nope",minShotsPerAsset:1}];
+assert.throws(()=>resolveVisualMixTargets(bad,{channel_id:"titanic-works"}),/invalid availability heroes/);}
+assert.equal(JSON.parse(fs.readFileSync(path.join(root,"build/config/treatment_categories.json"),"utf8")).treatments["camera-rig-depth-stack"].category,"other","a 2.5D depth-stack camera move over a still is not 3D (user 2026-10-17)");
 assert.equal(target.variety.maximumSingleTreatmentShare,0.08);
 const generic=resolveVisualMixTargets(policy,{channel_id:"different-channel",format:"documentary"});
 assert.equal(generic.minimumRealVisualShare,policy.visualMixTargets.defaults.minimumRealVisualShare,"another channel keeps default targets");
@@ -48,6 +52,17 @@ const chart={beatId:"b-multi",selectedCandidateId:"shot1",treatmentId:"custom-ch
 const multi=assessAllocationVisualMix({allocation:{beats:shots},candidates:shotCandidates,overlays:{overlays:[chart]},registry:{treatments:arbitrary},targets:{...target,variety:{...target.variety,noConsecutiveSameTreatment:true}}});
 assert.deepEqual(multi.rows.map(row=>row.treatmentIds),[[],["custom-chart"],[]],"the overlay attaches only to the shot containing it");
 assert(!multi.violations.some(row=>row.key==="noConsecutiveSameTreatment"),"one overlay never makes adjacent shots repeat a treatment");}
+// availabilityHeroes: a reviewed 3D model in the inventory must be shown in a 3D treatment at least once; none in inventory -> no demand.
+{const model={candidateId:"m3d",mediaType:"model3d"},withModel=[...candidates,model];
+const unused=assessAllocationVisualMix({allocation:{beats},candidates:withModel,registry:{treatments:arbitrary},targets:target});
+assert.deepEqual(unused.violations.filter(row=>row.key==="availabilityHeroes.model3d").map(row=>row.candidateIds),[["m3d"]],"an unused reviewed 3D model is a named miss");
+const heroBeats=beats.map(row=>row.treatmentId==="custom-object"?{...row,candidateId:"m3d"}:row);
+const used=assessAllocationVisualMix({allocation:{beats:heroBeats},candidates:withModel,registry:{treatments:arbitrary},targets:target});
+assert(!used.violations.some(row=>row.key.startsWith("availabilityHeroes")),"a 3D hero shot of the model satisfies the rule");
+const asOverlay=assessAllocationVisualMix({allocation:{beats},candidates:withModel,overlays:{overlays:[{beatId:"b0",selectedCandidateId:"m3d",treatmentId:"custom-object",wordStartMs:100,wordEndMs:900}]},registry:{treatments:arbitrary},targets:target});
+assert(!asOverlay.violations.some(row=>row.key.startsWith("availabilityHeroes")),"a 3D overlay of the model also counts");
+const none=assessAllocationVisualMix({allocation:{beats},candidates,registry:{treatments:arbitrary},targets:target});
+assert(!none.violations.some(row=>row.key.startsWith("availabilityHeroes")||row.key==="capabilityFloors.threeDimensional"),"no 3D model available -> 3D may be omitted");}
 const noMaps=assessAllocationVisualMix({allocation:{beats:beats.slice(1)},candidates,registry:{treatments:arbitrary},targets:target});
 assert(noMaps.violations.some(row=>row.key==="capabilityFloors.maps"));
 assert.throws(()=>requireVisualMixTargets(noMaps),error=>error.code==="VISUAL_MIX_TARGET_MISSED"&&/actual .* target/.test(error.message),"allocation below a floor fails with a typed result");

@@ -324,6 +324,11 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
         variety.maxConsecutiveHeavy !== policy.visualFillPriority?.maxConsecutiveHeavy ||
         variety.noConsecutiveSameTreatment !== policy.visualFillPriority?.noConsecutiveSameTreatment)
       throw new Error(`media review policy has invalid visual variety for ${channelKey}`);
+    // availabilityHeroes (user 2026-10-17): no share floor for an asset class that may not exist for a topic; every reviewed asset of
+    // that class the inventory does hold must carry at least minShotsPerAsset hero shots in a treatment of that category.
+    if (values.availabilityHeroes !== undefined && (!Array.isArray(values.availabilityHeroes) || values.availabilityHeroes.some(row => typeof row?.mediaType !== "string" || !row.mediaType ||
+        !Object.hasOwn(values.capabilityFloors, row.category) || !Number.isInteger(row.minShotsPerAsset) || row.minShotsPerAsset < 1)))
+      throw new Error(`media review policy has invalid availability heroes for ${channelKey}`);
     provenance.capabilityFloors = {path:`visualMixTargets.byChannel.${channelKey}.capabilityFloors`,source:"build/config/media_review_policy.json",decision:channel.provenance};
     provenance.variety = {path:`visualMixTargets.byChannel.${channelKey}.variety`,source:"build/config/media_review_policy.json",decision:channel.provenance};
   }
@@ -430,6 +435,20 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
   });
   const assessment = assessVisualMix(rows, targets);
   if (!rows.length) assessment.violations.push({key:"allocation",actual:0,target:1});
+  // A reviewed real asset of a hero class (e.g. a 3D model of the subject) is used, never left on the shelf (user 2026-10-17).
+  for (const rule of targets.availabilityHeroes || []) {
+    const mediumOf = row => String(row?.mediaType || row?.type || row?.kind || "").toLowerCase();
+    const uses = new Map(candidates.filter(row => mediumOf(row) === rule.mediaType).map(row => [row.candidateId, 0]));
+    const count = (candidateId, treatmentId) => { if (uses.has(candidateId) && treatments.get(treatmentId)?.category === rule.category) uses.set(candidateId, uses.get(candidateId) + 1); };
+    for (const beat of allocation.beats) count(beat.candidateId, beat.treatmentId);
+    for (const row of selectedOverlays) count(row.selectedCandidateId, row.treatmentId);
+    const unused = [...uses].filter(([, n]) => n < rule.minShotsPerAsset).map(([id]) => id).sort();
+    if (unused.length) {
+      assessment.violations.push({key:`availabilityHeroes.${rule.mediaType}`, actual:unused.length, target:0, candidateIds:unused});
+      assessment.warnings.push(`availabilityHeroes.${rule.mediaType} ${unused.length} reviewed asset(s) without a ${rule.category} hero shot: ${unused.join(",")}`);
+      assessment.status = "warning";
+    }
+  }
   return {...assessment, rows};
 }
 

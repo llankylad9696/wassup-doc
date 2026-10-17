@@ -34,7 +34,7 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
   const expand = option => option.treatmentId === "still-motion" && !(option.parameterOptions || []).length ? STILL_MOTION_MOVES.map(value => ({...option, parameterOptions: [{name: "variant", value}]})) : [option];
   while (current.violations.length && swaps.length < maxSwaps) {
     // Shots worth trying: for a ceiling, cap or adjacent-repeat miss only the shots that cause it; for a floor, every shot.
-    const keys = current.violations.map(row => row.key), floorMiss = keys.some(key => /^(capabilityFloors.|minimum)/.test(key));
+    const keys = current.violations.map(row => row.key), floorMiss = keys.some(key => /^(capabilityFloors.|minimum|availabilityHeroes.)/.test(key));
     const named = new Set(current.violations.flatMap(row => row.key.startsWith("variety.maximumSingleTreatmentShare.") ? [row.key.split(".").at(-1)] : row.key === "noConsecutiveSameTreatment" ? [String(row.actual)] : []));
     const relevant = index => floorMiss || (keys.includes("maximumDesignedShare") && current.rows[index]?.designedTreatment) || (current.rows[index]?.treatmentIds || []).some(id => named.has(id));
     const trials = [];

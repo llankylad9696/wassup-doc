@@ -6381,6 +6381,30 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "visual-mix-3d-hero-when-available",
+      "statement": "There is no 3D share floor: a topic may have no real 3D asset, and a 2.5D depth-stack camera move over a still (camera-rig-depth-stack) is a camera move, not 3D. Every reviewed real 3D model (mediaType model3d) that reaches the P06 inventory must be shown in at least one hero shot in a threeDimensional treatment (base or overlay); the P07 base editor is told so whenever its part offers one, and the visual-mix gate (P07 and P12) names any unused model.",
+      "source": "User 2026-10-17 (verbatim): \"no camera rig depth stack shouldn't count towards 3D minimums but the point of the 3d minimum was to ensure that if there was 3D assets that would go well with the video like with an eiffel tower 3D asset from NASA we bring it in can flash a highlight label it with annotations ... So if available they MUST be assigned to a beat for a hero moment/hero moments but if not available then its not necessary.\"",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_role_policy.mjs",
+          "symbol": "availabilityHeroes"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_base_allocation.mjs",
+          "symbol": "heroMediaTypes"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_channel_visual_targets.mjs",
+          "symbol": "availabilityHeroes",
+          "assertion": "assert.deepEqual(unused.violations.filter(row=>row.key===\"availabilityHeroes.model3d\").map(row=>row.candidateIds),[[\"m3d\"]],\"an unused reviewed 3D model is a named miss\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "locks": {
     "titanic-works": {
-      "targetHash": "sha256:745b97e20b1a328fe6f41f7e008e11a84adf975cdecc12f164b169c35be64f87",
-      "provenance": "W554 director decision 2026-10-13"
+      "targetHash": "sha256:95a27744e0f03cfed58b8a9e9bd30a0905f108bd0699865bf014d6091b329336",
+      "provenance": "W554 director decision 2026-10-13; 3D share floor replaced by availabilityHeroes (user 2026-10-17)"
     }
   }
 }
