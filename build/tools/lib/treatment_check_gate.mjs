@@ -13,6 +13,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {createNetworkIsolatedHyperFramesCli} from "./hyperframes_render_wrapper.mjs";
 import {hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions} from "./hyperframes_binaries.mjs";
 
@@ -148,6 +149,18 @@ function resolveCheckCli({root, hyperframesRoot, cliPath}) {
 }
 
 const OFFLINE_ENV = {HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9", NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true"};
+
+/**
+ * Identity of everything that decides a gate result besides the case itself (2026-10-17 qualification reuse): this module, the
+ * CLI isolation/binary helpers it runs through, and the resolved HyperFrames version. A case whose content and descriptor are
+ * unchanged under the same tool identity gets the same result, so its stored PASS is reused instead of re-checked.
+ */
+export function treatmentGateToolSha({root = process.cwd(), hyperframesRoot = null, cliPath = null} = {}) {
+  const {cli} = resolveCheckCli({root, hyperframesRoot, cliPath});
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const sources = ["treatment_check_gate.mjs", "hyperframes_render_wrapper.mjs", "hyperframes_binaries.mjs"].map(name => [name, digest(fs.readFileSync(path.join(here, name)))]);
+  return digest(canonicalJson({gateVersion: TREATMENT_CHECK_GATE_VERSION, hyperframesVersion: readHyperframesVersion(cli), sources, samples: CHECK_SAMPLES, minTextPx: HOUSE_MIN_TEXT_PX}));
+}
 
 /** Default executor: spawnSync of the pinned CLI, shell:false. Tests inject a fake with the same shape. */
 export function spawnHyperframesCheck({cli, args, cwd, timeoutMs = 20 * 60 * 1000}) {
@@ -564,7 +577,9 @@ export async function runTreatmentQaGate({
     const args = shared
       ? ["check", projectDir, "--json", "--at", [...new Set(group.flatMap(t => sampleTimesFor(t, samples)))].sort((a, b) => a - b).join(","), "--at-transitions", "--snapshots", "--max-issues", "400", "--timeout", "20000"]
       : ["check", projectDir, "--json", "--samples", String(samples), "--at-transitions", "--snapshots", "--timeout", "20000"];
+    const checkStarted = Date.now();
     const run = runCheck({cli, args, cwd: projectDir});
+    const checkMs = Date.now() - checkStarted;
     if (run.error) { failAll([gateFinding("check_run_failed", `hyperframes check did not run: ${run.error}`)]); continue; }
     const parsed = parseCheckEnvelope(run.stdout);
     if (!parsed.ok) { failAll([gateFinding("check_envelope_invalid", `${parsed.reason}${run.stderr ? ` (stderr: ${String(run.stderr).slice(0, 200)})` : ""}`)]); continue; }
@@ -578,6 +593,7 @@ export async function runTreatmentQaGate({
     }
 
     let probeResult = null, probeError = null;
+    const probeStarted = Date.now();
     try {
       probeResult = await probeRunner({projectDir, jobs: group.map(t => ({
         treatmentId: t.id, rootSelector: t.rootSelector, timesSec: sampleTimesFor(t, samples), numericSelector: t.numeric?.selector || null,
@@ -587,7 +603,7 @@ export async function runTreatmentQaGate({
     } catch (error) { probeError = error; }
     const htmlSha256 = digest(fs.readFileSync(indexFile));
     const sidecarSha256 = digest(sidecarText);
-    projects.push({projectDir, ok: envelope.ok, shared, args, checkSummary, hyperframesVersion, htmlSha256, sidecarSha256});
+    projects.push({projectDir, ok: envelope.ok, shared, args, checkSummary, hyperframesVersion, htmlSha256, sidecarSha256, wallClockMs: {check: checkMs, probes: Date.now() - probeStarted}});
     const ownOf = t => new Set([t.rootSelector, ...t.overlaySelectors, ...(t.transition ? [t.transition.outgoing, t.transition.incoming] : [])]);
     const everyone = group.map(t => ({treatment: t, own: ownOf(t)}));
     for (const t of group) {

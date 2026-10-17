@@ -61,6 +61,36 @@ assert.equal(ida, caseContentSha256({markup: "<a/>", timeline: "t", css: identit
 assert.notEqual(ida, caseContentSha256({markup: "<a/>", timeline: "t", css: identityCss(sharedCss.replace("color:red", "color:blue"), {rootIdPrefix: "#catalog-", ownId: "a"}), shellSha256}), "a shared rule change invalidates");
 assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", assets: [{file: "missing.png"}], assetRoot: root, shellSha256}), /cannot hash asset/);
 
+// Rule treatment-qualification-reuse: a gate PASS is reused for an unchanged case under an unchanged gate tool; failures, changed
+// content, a changed gate tool and expired results are re-checked.
+{
+  const store = fs.mkdtempSync(path.join((await import("node:os")).tmpdir(), "gate-reuse-"));
+  const calls = [];
+  const gateRun = async args => { calls.push(args.treatments.map(t => t.id)); return runGate(args); };
+  const run = (gateToolSha, list = cases) => runTreatmentFixtureQa({root: store, projectDir: store, episode: "EP999", cases: list, treatments, runGate: gateRun, runReview, skipSemantic: true, gateToolSha});
+  const first = await run("t1");
+  assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"]);
+  assert.equal(first.gate.cacheHits, 0);
+  const second = await run("t1");
+  assert.deepEqual(calls.at(-1), ["map#b"], "only the failed case is re-checked");
+  assert.equal(second.gate.cacheHits, 2);
+  assert.equal(second.rows.find(row => row.treatmentId === "count-up").deterministic.passed, true, "a reused PASS still passes");
+  assert.equal(second.rows.find(row => row.treatmentId === "map").deterministic.passed, false, "a re-checked failure still fails the treatment");
+  await run("t1", [cases[0], cases[1], {...cases[2], contentSha256: "4".repeat(64)}]);
+  assert.deepEqual(calls.at(-1), ["map#b", "count-up"], "changed content is re-checked");
+  await run("t2");
+  assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"], "a changed gate tool re-checks everything");
+  for (const name of fs.readdirSync(path.join(store, "build/runtime/treatment_gate_results"))) {
+    const file = path.join(store, "build/runtime/treatment_gate_results", name), stored = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({...stored, storedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString()}));
+  }
+  await run("t2");
+  assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"], "a stored PASS older than the 7-day ceiling is re-checked");
+  await run(null);
+  assert.deepEqual(calls.at(-1), ["map#a", "map#b", "count-up"], "without a gate tool identity nothing is reused");
+  fs.rmSync(store, {recursive: true, force: true});
+}
+
 // Both fixtures call the shared helper (no direct reviewer call that could skip the gate).
 for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");

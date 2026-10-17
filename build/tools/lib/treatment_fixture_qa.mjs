@@ -70,6 +70,36 @@ async function mapWithConcurrency(items, limit, fn) {
 }
 export const REVIEW_CONCURRENCY = 6;
 
+// Gate result reuse (2026-10-17, rule treatment-qualification-reuse): a case's deterministic gate PASS is stored under its content
+// identity, its gate descriptor and the gate tool identity (treatmentGateToolSha); an unchanged case under an unchanged gate is not
+// re-checked. Only PASS is stored (a failure is always re-run), and a stored PASS expires after the 7-day validate-once ceiling.
+export const GATE_RESULT_DIR = "build/runtime/treatment_gate_results";
+export const GATE_RESULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const gateDescriptor = (item, projectDir) => ({
+  id: item.caseId, family: item.family, motionKind: item.motionKind, rootSelector: item.rootSelector, startSec: item.startSec,
+  durationSec: item.durationSec, projectDir, params: item.params, numeric: item.numeric, marker: item.marker, transition: item.transition,
+  overlaySelectors: item.overlaySelectors, decorativeSelectors: item.decorativeSelectors,
+});
+export function gateResultKey({gateToolSha, contentSha256, descriptor}) {
+  const {projectDir, ...portable} = descriptor;
+  return digest(canonical({schemaVersion: 1, gateToolSha, contentSha256, descriptor: portable}));
+}
+function readGateResult(root, key, now = Date.now()) {
+  try {
+    const stored = JSON.parse(fs.readFileSync(path.join(root, GATE_RESULT_DIR, `${key}.json`), "utf8"));
+    if (stored?.schemaVersion === 1 && stored.key === key && stored.result?.passed === true && now - Date.parse(stored.storedAt) <= GATE_RESULT_MAX_AGE_MS) return stored;
+  } catch { /* absent or unreadable: re-check */ }
+  return null;
+}
+function writeGateResult(root, key, {gateVersion, hyperframesVersion, result}) {
+  const file = path.join(root, GATE_RESULT_DIR, `${key}.json`);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify({schemaVersion: 1, key, storedAt: new Date().toISOString(), gateVersion, hyperframesVersion, result}, null, 2)}
+`, {flag: "wx"});
+  fs.renameSync(temp, file);
+}
+
 /**
  * cases: [{caseId, treatmentId, contentSha256, rootSelector, startSec, durationSec, family?, motionKind?, params, numeric?, marker?, transition?,
  *          overlaySelectors?, decorativeSelectors?, frames: [{label: "10%", file, timeSec}]}]
@@ -78,7 +108,7 @@ export const REVIEW_CONCURRENCY = 6;
  * Returns {gate, rows} where rows are the per-treatment semantic review rows (each carries .deterministic).
  */
 export async function runTreatmentFixtureQa({
-  root, projectDir, episode, cases, treatments, qaProfileSha256, hyperframesRoot = null,
+  root, projectDir, episode, cases, treatments, qaProfileSha256, hyperframesRoot = null, gateToolSha = null,
   runGate = runTreatmentQaGate, runReview = reviewTreatmentContactSheet, skipSemantic = false, reviewConcurrency = REVIEW_CONCURRENCY,
 } = {}) {
   if (!Array.isArray(cases) || !cases.length) throw new Error("treatment fixture QA needs at least one case");
@@ -90,16 +120,17 @@ export async function runTreatmentFixtureQa({
     if (!/^[0-9a-f]{64}$/.test(String(item.contentSha256 || ""))) throw new Error(`treatment fixture QA case ${item.caseId} has no content identity (caseContentSha256)`);
   }
   const gateStarted = Date.now();
-  const gate = await runGate({
-    root, fixtureDir: projectDir, hyperframesRoot,
-    treatments: cases.map(item => ({
-      id: item.caseId, family: item.family, motionKind: item.motionKind, rootSelector: item.rootSelector, startSec: item.startSec,
-      durationSec: item.durationSec, projectDir, params: item.params, numeric: item.numeric, marker: item.marker, transition: item.transition,
-      overlaySelectors: item.overlaySelectors, decorativeSelectors: item.decorativeSelectors,
-    })),
-  });
+  const descriptors = cases.map(item => gateDescriptor(item, projectDir));
+  const keys = new Map(gateToolSha ? cases.map((item, index) => [item.caseId, gateResultKey({gateToolSha, contentSha256: item.contentSha256, descriptor: descriptors[index]})]) : []);
+  const reused = new Map();
+  for (const [caseId, key] of keys) { const stored = readGateResult(root, key); if (stored) reused.set(caseId, stored); }
+  const pending = descriptors.filter(descriptor => !reused.has(descriptor.id));
+  const fresh = pending.length ? await runGate({root, fixtureDir: projectDir, hyperframesRoot, treatments: pending})
+    : {gateVersion: [...reused.values()][0].gateVersion, hyperframesVersion: [...reused.values()][0].hyperframesVersion, passed: true, results: [], projects: []};
+  for (const row of fresh.results) if (row.passed === true && keys.has(row.treatmentId)) writeGateResult(root, keys.get(row.treatmentId), {gateVersion: fresh.gateVersion, hyperframesVersion: fresh.hyperframesVersion, result: row});
+  const gate = {...fresh, passed: fresh.passed && [...reused.values()].every(stored => stored.result.passed === true)};
   const gateMs = Date.now() - gateStarted, reviewStarted = Date.now();
-  const byCase = new Map(gate.results.map(row => [row.treatmentId, row]));
+  const byCase = new Map([...[...reused].map(([caseId, stored]) => [caseId, {...stored.result, cacheHit: true}]), ...fresh.results.map(row => [row.treatmentId, row])]);
   const groups = new Map();
   for (const item of cases) groups.set(item.treatmentId, [...(groups.get(item.treatmentId) || []), item]);
   // Treatments are independent reviews: run them concurrently (3 votes each) instead of one after another.
@@ -131,5 +162,5 @@ export async function runTreatmentFixtureQa({
     });
     return {...row, deterministic: {...row.deterministic, findings: deterministic.findings}};
   });
-  return {gate: {gateVersion: gate.gateVersion, hyperframesVersion: gate.hyperframesVersion, passed: gate.passed, projects: gate.projects, wallClockMs: gateMs}, reviewWallClockMs: Date.now() - reviewStarted, rows};
+  return {gate: {gateVersion: gate.gateVersion, hyperframesVersion: gate.hyperframesVersion, passed: gate.passed, projects: gate.projects, wallClockMs: gateMs, cases: cases.length, cacheHits: reused.size}, reviewWallClockMs: Date.now() - reviewStarted, rows};
 }
