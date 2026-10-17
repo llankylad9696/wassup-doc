@@ -5270,3 +5270,25 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
      plan/tools/rehearse_ep001_downstream.mjs -> P07 -> P08 -> extend chain to P09-P13.
 - Optional taste item (user to decide): 38 map overlays in one episode (15% of shots) vs floor 6%.
 - Nothing running; all work committed. Usage 21:25: 5h 31%, weekly 94%.
+
+## UPDATE 409 (2026-10-17 ~22:40 SAST) - QUOTA STOP (weekly 97%). P03 capacity cap + planner landed; P07 one shot from passing. Safe to switch.
+- a508dd0 (affected 182/182): P03 capRulesToTreatmentCapacity (UPDATE 408 step 1 DONE): rule rows kept only while their own
+  treatments can serve them (min(variationCaps.maxPerEpisode, maximumSingleTreatmentShare x episode shots); variety-exempt
+  uncapped by share), rule priority order, bit-reversed spread; base rows never dropped; floor projection after the cap.
+  capabilityFloorInputs supplies treatmentCapacityFor. Rule row p03-rule-rows-within-treatment-capacity; test_p03_requirements
+  + test_w358_p00_p03_real pass. planVisualMixRepair: variety checked down the whole ranked list (cap 600) - the top 60 were all
+  variety-rejected while valid swaps sat lower.
+- 36 P03 re-plans authored (6 bridge-author runs) and installed into the rehearsal copy AND
+  ../channels/titanic-works/build/runtime/pipeline/EP001/visual_plans (rounds 1-2 were already there) -> live P03 reuses them.
+  Prompts/answers: <runDir>/p03-plan-requests-round3. Marker moved: p03-rederive.before-f22cap.json.
+- Rehearsal now (W624_RESEED=1 W624_COPY_ROOT=.tmp/w624-rehearsal/20261017T102642Z-02588b60/root):
+  P03 OK, P06 OK (40/40 grounded), P07 BLOCKED: designed 0.443 (max 0.40), 3D 0.034 (min 0.04), comparison 0.0833 (cap 0.08);
+  adjacent repeats gone. Planner on that allocation (scratchpad mix_repair_probe.mjs): 14 swaps -> designed ceiling and 3D floor
+  MET; only comparison 22/264 vs cap 21 left (probe's variety context uses one chapter list, so it may over-block that last swap).
+- NEXT (exact): UPDATE 408 step 2 - wire planVisualMixRepair into p07_allocate as ONE declared episode-level repair round
+  (on VISUAL_MIX_TARGET_MISSED: plan swaps with the real per-part variety context; group by base part; re-produce each touched
+  part via allocateBaseAndSignature initialRepair {instruction, violations, proposedSwaps}; independent review as normal; rebind
+  overlays (rebindOverlayResolution); re-gate; record the round in the P07 receipt; rule row p07-mix-repair-round). Synthetic
+  editor applies proposedSwaps. If comparison still sits one over the cap, let the planner also swap the overlay-carrying
+  shots' bases. Then rehearsal -> P08 -> extend chain P09-P13.
+- Nothing running. All work committed (only untracked plan/orders/* reports and .tmp scratch).
