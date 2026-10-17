@@ -5292,3 +5292,34 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   editor applies proposedSwaps. If comparison still sits one over the cap, let the planner also swap the overlay-carrying
   shots' bases. Then rehearsal -> P08 -> extend chain P09-P13.
 - Nothing running. All work committed (only untracked plan/orders/* reports and .tmp scratch).
+
+## UPDATE 410 (2026-10-17 ~20:50 SAST) - 3D rule changed (user); P07 mix-repair round landed; rehearsal P07 COMPLETE; P08+ rehearsal running
+- User 2026-10-17 (DECISIONS row "3D hero when available"): camera-rig-depth-stack is a 2.5D camera move (category other); no 3D share
+  floor (titanic-works threeDimensional 0); availabilityHeroes: every reviewed model3d in the P06 inventory must get a threeDimensional
+  hero shot (gate P07/P12 + base editor line). Channel target lock re-pinned 745b97e2 -> 95a27744. bf39d59. Maps: director decision,
+  no extra map cap (floor 6%, 8% per-treatment cap, map-mode rule, 40% designed ceiling bound repetition).
+- Live probe: NASA 3D / Smithsonian 3D / Poly Haven have nothing relevant for EP001 subjects -> no 3D hero for EP001. But P04 never
+  searches 3D providers for model3d-tagged requirements (0 model3d queries on 8 tagged rows) and P05 has no model3d evidence sheet:
+  frozen order plan/orders/W630/W630-ORDER.md (pre-EP001 per DECISIONS "Full agent complete"). NOT dispatched yet.
+- 94bedd8 + 100728c + e73fa1b: P07 mix repair round (rule p07-mix-repair-round): planner swaps among offered options -> editor
+  re-decides touched base parts -> independent review -> overlays rebound (pending spans kept); overlay step: an overlay repeating the
+  adjacent shot's treatment gets a same-requirement alternative and its part's overlay editor re-decides. Recorded in base checkpoint
+  (mixRepair) and reused. baseAllocationUnits exported (shared by editor request and planner). Unit test in test_p07_base_allocation.
+- b718efc + a2a95fc: maximum shares count ladder-pending shots (rule visual-mix-caps-count-pending-shots; 22/279 planned vs 22/264
+  allocated comparison); P07 post-stage gate measures the same way and checks base coverage on non-overlay rows only.
+- Latent bugs reached for the first time and fixed: a78ee42 P07 complete review roles (schema enum); e73fa1b schema_check resolves
+  Sibling.schema.json#/pointer refs (StoryboardAllocationV1 receipt); fb49920 Luna fixture logicalUnitId sha256; error messages name
+  the failing schema item.
+- Rehearsal (W624_RESEED=1 W624_COPY_ROOT=.tmp/w624-rehearsal/20261017T102642Z-02588b60/root): P03 OK, P06 OK, P07 COMPLETE (14 base
+  swaps; designed ceiling, 3D floor, comparison cap met). Seed now holds only base shots (essential overlays never budget-dropped).
+  The copy's director hold was moved aside (copy root build/runtime/autopilot_pause_request.rehearsal-lifted.json); live hold intact.
+  NOTE: the rehearsal copy still runs the OLD channel config (3D floor 0.04, camera-rig as 3D): engine code is current, copy
+  build/config is a snapshot. Sync the 3D config set into the copy (expect P03 re-plan cascade) after P08-P13 are rehearsed.
+- DeepSeek effort (user question): the earlier checks sent no effort param -> API default = thinking ON, effort HIGH (not low).
+  Re-run at max (scratchpad a70d0aca.../deepseek_calib.mjs --effort max, ground_compare.mjs): grounding 10/13 (high was 9/13; still
+  hallucinates an absent bicycle; Robotics-ER 13/13). Calibration at max: running (see below / next UPDATE).
+- HARDCODED edited (repin at batched release): media_role_policy.mjs, p07_allocate.mjs, p07_base_allocation.mjs, p07_mix_repair.mjs,
+  p_stage_gates/P07.mjs, schema_check.mjs, p_stage_runtime.mjs, media_review_policy.json, channel_target_locks.json,
+  treatment_categories.json, rule_registry.json (+ UPDATE 407 list).
+- NEXT: (1) rehearsal P08 -> P13 (running now: .tmp/t3d/rehearsal14.out); fix what blocks. (2) W630 dispatch (Sol lane or direct).
+  (3) sync 3D config into the copy and re-rehearse. Usage 20:50: 5h ~35%, weekly ~90%.
