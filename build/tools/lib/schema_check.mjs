@@ -143,10 +143,13 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
 
   if (schema.$ref !== undefined) {
-    const sibling = resolveSiblingSchema(schema.$ref);
-    const target = sibling || resolveLocalRef(effectiveRoot, schema.$ref);
+    // "Sibling.schema.json#/pointer" resolves the pointer inside the sibling schema, which is also the root for its own local refs.
+    const split = typeof schema.$ref === "string" ? /^([^#]+)(#\/.*)$/.exec(schema.$ref) : null;
+    const siblingRoot = split ? resolveSiblingSchema(split[1]) : null;
+    const sibling = split ? (siblingRoot && resolveLocalRef(siblingRoot, split[2])) : resolveSiblingSchema(schema.$ref);
+    const target = sibling || (split ? null : resolveLocalRef(effectiveRoot, schema.$ref));
     if (!target) return [`${at}: unsupported or unresolved local schema reference ${JSON.stringify(schema.$ref)}`];
-    append(errors, validate(value, target, pointer, sibling || effectiveRoot));
+    append(errors, validate(value, target, pointer, split ? siblingRoot : sibling || effectiveRoot));
   }
 
   if (schema.type !== undefined) {

@@ -216,6 +216,12 @@ check("a non-matching oneOf branch over a 300k-item array reports one error inst
   assert.match(errors[0], /exactly one oneOf branch; matched 0/);
 });
 
+// A sibling-file JSON pointer ref (StoryboardAllocationV1 opusDecisionReceipt -> BeatAllocationV1 $defs/receipt) resolves inside the sibling.
+{
+  const refSchema = {type: "object", properties: {receipt: {$ref: "BeatAllocationV1.schema.json#/$defs/receipt"}}};
+  assert.ok(!validate({receipt: {}}, refSchema).some(error => /unresolved/.test(error)), "sibling-pointer-ref: Sibling.schema.json#/pointer resolves");
+  assert.ok(validate({receipt: "x"}, refSchema).length > 0, "the resolved sibling definition is enforced");
+}
 if (failures) {
   console.error(`\nSCHEMA VALIDATOR TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);

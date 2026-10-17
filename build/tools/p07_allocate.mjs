@@ -215,7 +215,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
           const beat=sorted[index],overlay=(finalOverlays.overlays||[]).find(row=>row.beatId===beat.beatId&&row.treatmentId===treatmentId&&row.wordStartMs>=beat.wordStartMs&&row.wordEndMs<=beat.wordEndMs);
           if(!overlay||overlaySwaps.some(row=>row.fromOptionId===overlay.optionId))continue;
           const neighbours=new Set([...(rows[index-1].treatmentIds||[]),...(rows[index+1]?.treatmentIds||[])]);
-          const alternative=overlayOptions.find(row=>row.requirementId===overlay.requirementId&&row.optionId!==overlay.optionId&&!neighbours.has(row.treatmentId)&&row.beatId===overlay.beatId);
+          const requirementId=overlayOptions.find(row=>row.optionId===overlay.optionId)?.requirementId,alternative=requirementId&&overlayOptions.find(row=>row.requirementId===requirementId&&row.optionId!==overlay.optionId&&!neighbours.has(row.treatmentId)&&row.beatId===overlay.beatId);
           if(alternative)overlaySwaps.push({fromOptionId:overlay.optionId,toOptionId:alternative.optionId,beatId:overlay.beatId,treatmentId});
         }
       }
