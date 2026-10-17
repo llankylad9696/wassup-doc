@@ -4949,3 +4949,64 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - Waiting on the user: U1 download permission (dated before/after pair), U2 YOUTUBE_API_KEY, U3 scope of UI v2 / Modal / OmniRoute.
 - Claude 5h at 89% -> stopping new large work until the 13:30 SAST reset. Next: read #9 (GATE PASS -> commit receipts/registry),
   then completion plan rows 2-11 in order.
+
+## UPDATE 398 (2026-10-17 ~12:05 SAST) - FULL HANDOFF (account switch; this account 5h at 90%). Read this whole entry.
+
+### Mandate now (DECISIONS rows dated 2026-10-17, newest wins)
+- "Full agent complete before EP001; nothing left unfinished": no deferrals, no accepted treatment losses (never pass
+  QUAL_ACCEPT_LOST for a production treatment). EP001 resumes only after ONE batched ship that contains everything below.
+- Scope: Modal cloud render IN; Operator UI v2 and OmniRoute OUT (after EP001).
+- Download permission granted for the dated before/after pair (U1).
+- Single source of truth for remaining work: plan/ONE_SHOT_BUILD/COMPLETION_PLAN_20261017.md (rows 1-12 + U1/U2). Tick rows there.
+
+### What is RUNNING
+- Qualification #9: `bash plan/tools/qualify_treatments.sh` started 11:59 SAST from head 39bf4e1 (inputs unchanged since);
+  log .tmp/qualify9_20261017.log, run dir .tmp/qualification/20261017_115920/ (treatment.out, catalog.out, *.rc appear at the
+  end). It was launched by the old session; if that session is gone the process may still run - check
+  `Get-CimInstance Win32_Process -Filter "Name='node.exe'"` for render_treatment_fixture / render_catalog_adopted_fixture.
+  It is the FIRST run with the treatment evidence store, so the treatment fixture renders all 23 units (~15-25 min); catalog
+  reuses gate results (45/46 hit in #8) and reviews take ~3-4 min now.
+- Do NOT run any fixture build/--only/--build-only while a qualification runs (claimFixtureRoot now refuses, but don't test it).
+- Bridge watcher (old session) answers Claude Haiku tie-break requests; a new session restarts it:
+  `node plan/tools/claude_bridge.mjs pending-groups --max-requests 4` -> Agent(subagent_type bridge-haiku, model haiku, brief with
+  Files:/Budget:/Stop:) -> `node plan/tools/claude_bridge.mjs submit-answers`.
+
+### On run #9 finish
+- `grep -E "WALLCLOCK|rc=|PASS before|GATE|lost" .tmp/qualify9_20261017.log`.
+- GATE PASS -> `git add build/qualification/treatments build/config/treatment_registry.json` and commit ("treatment receipts:
+  qualification #9"). Then a no-change rerun of qualify_treatments.sh must take only a few minutes (proof of reuse; record WALLCLOCK).
+- GATE FAIL -> the script restored committed receipts and kept published copies in <run dir>/published. Read the failing rows:
+  node -e on <run dir>/treatment-summary.json / catalog-summary.json semanticReview.rows (verdict, votes[].checks failing
+  observations, deterministic.summary). Fix the renderer/fixture root cause, commit, rerun (incremental: only changed units rerun).
+
+### Done today (all committed, tests green)
+- Qualification speed: per-treatment content identity (t=0 composition, stable under --only), review cache, gate result reuse
+  (treatmentGateToolSha), fixture evidence store (build/runtime/treatment_fixture_evidence), --incremental treatment fixture,
+  lossless smaller frames, WALLCLOCK line (e0931fb..768bdc6).
+- Gemini client root cause (eaa0e21): admission reserved the 48k output budget against INPUT TPM; llm_client tried only 2 keys per
+  semantic call. Fixed -> 18/18 concurrent votes; catalog 46 reviews 31 min -> 198 s. Affects all production Gemini stages.
+- Spend-ledger lock EPERM under concurrency (bd55998); rehearsal channel path (2b... commit "Downstream rehearsal finds the channel").
+- camera-dolly-zoom (dc63f5e): coverWindow/minCoverScale/contentBounds in catalog_adopted.mjs; lib/dolly_fixture_scene.mjs synthetic
+  scene for both fixtures. tracked-annotation (b957385): spotlightMotionPadPx (feather 2 sigma + max per-frame motion).
+
+### Next steps in order (COMPLETION_PLAN rows)
+1. Run #9 -> commit receipts (above).
+2. Contained rehearsal: `node plan/tools/rehearse_ep001_downstream.mjs` (~9 min; log .tmp/rehearsal_downstream_20261017.log)
+   reached P06 COMPLETE, P07 COVERAGE_BLOCK beat b_c0a8e6db2954 because the copied EP001 P03 output predates F20 (501133b).
+   Extend the rehearsal to re-derive P03 on the current engine in the scratch copy (visual-plan bridge answers are
+   content-addressed; new requests go to the Claude bridge -> bridge-author agents), then P06->P13 to PASS; batch-fix findings.
+3. Rows 3-12 (F10 W621 order, F9 W622, calibration margin, S-era ids, providers W361, HyperFrames QA wiring, motion distill,
+   provider circuit breaker/timing, background sourcing design, Modal W207 qualification). U1: download the dated public-domain
+   before/after pair (permission granted), add rights record, use it in render_catalog_adopted_fixture.mjs before-after-wipe.
+4. Warm preship -> ONE ship (`plan/tools/ship_release.sh`; no stress-path changes since the last release so far -> no 5-round
+   stress) -> channel sync + adopt.
+5. Clear EP001 pause 326f557a-c81a-4c16-a353-1c041dc839f5 (procedure in UPDATE 361) -> EP001 P03 re-derive -> P04..P13 live,
+   checking every stage's wall clock and output.
+
+### Lessons today (do not repeat)
+- Measure before theorising: the "upload bandwidth" theory was wrong; a raw 18-request probe found the client bug in minutes.
+- Windows file locks (errno -4094) on writes: retry with a short sleep (scratch scripts did).
+- Write regex/newline/quote-heavy edit scripts with the Write tool; bash heredocs/node -e mangle backslashes and apostrophes.
+- Haiku subagents grew to 115-122k tokens on 25-call budgets: keep budgets <=12 calls and narrower Files: for <100k.
+- Editing qualification inputs (build/treatments/**, both fixture tools, treatment_qa_review.mjs, treatment_registry.mjs,
+  treatment_qa_profiles.json) during a qualification makes its publish refuse; commit edits, then start the run.
