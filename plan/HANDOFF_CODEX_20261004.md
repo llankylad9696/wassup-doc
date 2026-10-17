@@ -4833,3 +4833,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: calibration (.tmp/calibration_20261017.log, started 01:06, writes at end; verdict cache build/runtime/treatment_qa_verdicts)
   and bridge watch.
 - Next: unchanged (calibration verdict -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001).
+
+## UPDATE 387 (2026-10-17 ~02:50 SAST) - calibration FAIL (14 false accepts) -> concrete checks; targeted recalibration running
+- Full calibration (Haiku tie-break) FAIL: falseAccepts 14/27 FAIL-labelled runs, falseRejectRate 0.063, selfAgreement 0.870.
+  False accepts: directional-wipe 3, scroll-camera-story 3, grade-split-reveal 3, before-after-wipe 2, light-sweep-pass 2,
+  text-match-cut 1. Cause: vague profile checks plus a prompt saying motion belongs to the gate, so flash-lite passed a bare band.
+- Fix (committed): catalog-seam-transition/structure/data-viz/archival-texture checks are now concrete and frame-observable (bare
+  band/stripe/single word = no subject; split sides must show the same picture; visible SOURCE credit; no '?' or mojibake; no
+  overlaps), plus the prompt rule "absent from every frame is a failure". Focused tests pass. Labels unchanged.
+- RUNNING: targeted calibration over 12 items (.tmp/calibration_targeted_20261017.log, --only, no receipt) + bridge watch.
+- Next: targeted result OK -> full calibration (receipt) -> catalog rerun alone -> qualify_treatments.sh -> rehearsal -> ship -> EP001.
