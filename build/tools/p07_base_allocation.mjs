@@ -178,9 +178,8 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
-  if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
-  if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
+/** The allocation units one base-allocation call offers (shared by the editor request and the P07 mix-repair planner). */
+export function baseAllocationUnits({inventory, opportunities, wordAlignment, candidates = [], checks = [], treatmentRanking = null} = {}) {
   const ops = opportunityRows(opportunities);
   if (ops.some(op => !isObject(op) || !text(op.opportunityId) || !text(op.beatId))) throw new TypeError("opportunities contain missing or malformed IDs");
   const candidatesById = new Map(candidates.map(row => [row.candidateId, row]));
@@ -230,6 +229,13 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       if (!group.options.length) throw new TypeError(`beat ${group.beatId} has no ranked shortlist option`);
     }
   }
+  return {ops, words, groups};
+}
+
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
+  if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
+  if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
+  const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking});
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);

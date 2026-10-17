@@ -6405,6 +6405,30 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p07-mix-repair-round",
+      "statement": "When the merged P07 allocation misses the locked channel visual mix, P07 runs exactly one declared episode-level repair round: planVisualMixRepair proposes the fewest single-shot swaps among options already offered for those shots (overlays held fixed; a shot whose overlay is tracked on, or uses, its own base clip is never swapped; no added storyboard variety violation), the editor re-decides each touched part with the proposed swaps, each re-decided part is independently reviewed, overlays are rebound to the new base, and the round (swaps, before/after) is recorded in the base checkpoint so a rerun reuses it. The visual-mix gate then decides; a remaining miss blocks with every violation named.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 408 step 2 and UPDATE 409; EP001 rehearsal 2026-10-17 (editor per part cannot meet seven episode-wide numeric targets in one pass)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_allocate.mjs",
+          "symbol": "mixRepairRound"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p07_mix_repair.mjs",
+          "symbol": "planVisualMixRepair"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p07_base_allocation.mjs",
+          "symbol": "p07-mix-repair-round",
+          "assertion": "assert.equal(repairs.length,1,\"p07-mix-repair-round: one declared repair request reaches the editor\");"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

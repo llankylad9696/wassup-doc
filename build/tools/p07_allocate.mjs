@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import {readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT} from "./p07_base_allocation.mjs";
-import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs,pendingShotRows} from "./p07_overlay_resolution.mjs";
+import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT,baseAllocationUnits} from "./p07_base_allocation.mjs";
+import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs,pendingShotRows,rebindOverlayResolution} from "./p07_overlay_resolution.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
@@ -16,7 +16,8 @@ import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey,requiresOverlay} from "./lib/shot_units.mjs";
-import {buildVarietyProfile} from "./lib/storyboard_variety.mjs";
+import {buildVarietyProfile,evaluateStoryboardVariety} from "./lib/storyboard_variety.mjs";
+import {planVisualMixRepair} from "./lib/p07_mix_repair.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {assessAllocationVisualMix,loadTreatmentCategories,requireVisualMixTargets} from "./lib/media_role_policy.mjs";
@@ -92,28 +93,30 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     atomicJson(file,{schemaVersion:1,kind,episodeId,runId,stageRunId,inputHash,payload,payloadHash:renderGraphHash(payload)});
     return payload;
   };
+  const reviewBasePart=async(part,inputHash,chapterId)=>{
+    const partHash=renderGraphHash({input:inputHash,chapterId,allocation:part});
+    const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:chapterId});
+    return {chapterId,allocation:part,review,inputHash:partHash};
+  };
+  const partVarietyFor=(inputOps,inputs,parts)=>variety?{...variety,signatureOpportunityIds:(variety.signatureOpportunityIds||[]).filter(id=>inputOps.some(row=>row.opportunityId===id)||parts.some(part=>part.allocation.beats.some(row=>row.opportunityIds.includes(id)))),chapters:(wordAlignment.chapters||[]).filter(ch=>ch.startMs<=Math.max(...inputs.wordAlignment.words.map(word=>word.startMs))),priorRows:parts.flatMap(row=>row.allocation.beats),fairUseCandidateIds:(variety.fairUseCandidateIds||[]).filter(id=>inputs.inventory.usable.some(row=>row.candidateId===id)||parts.some(part=>part.allocation.beats.some(row=>row.candidateId===id)))}:null;
   const baseFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/base.checkpoint.json");
   let allocationCheckpoint=readCheckpoint(baseFile,{kind:"P07_BASE",inputHash:baseInputHash,episodeId,runId});
   let allocation=allocationCheckpoint?.allocation;
+  const boundedOpportunities=opportunities.map(row=>{
+    const ids=row.sourceSpan?.wordIds||row.wordIds||[],words=ids.map(id=>wordAlignment.words.find(word=>word.wordId===id)).filter(Boolean);
+    return {...row,wordStartMs:Math.min(...words.map(word=>word.startMs)),wordEndMs:Math.max(...words.map(word=>word.endMs))};
+  });
+  const groups=batchAllocationGroups(chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment}));
+  if(designedOverlay){const units=new Map();for(const row of boundedOpportunities){const key=opportunityUnitKey(row),unit=units.get(key)||{wordStartMs:Infinity,wordEndMs:-Infinity};unit.wordStartMs=Math.min(unit.wordStartMs,row.wordStartMs);unit.wordEndMs=Math.max(unit.wordEndMs,row.wordEndMs);units.set(key,unit);}designedOverlay.carryingUnits=[...units.values()].filter(unit=>designedOverlay.spans.some(span=>unit.wordStartMs<=span.wordStartMs&&span.wordEndMs<=unit.wordEndMs)).length;}
   if(!allocation){
-    const boundedOpportunities=opportunities.map(row=>{
-      const ids=row.sourceSpan?.wordIds||row.wordIds||[],words=ids.map(id=>wordAlignment.words.find(word=>word.wordId===id)).filter(Boolean);
-      return {...row,wordStartMs:Math.min(...words.map(word=>word.startMs)),wordEndMs:Math.max(...words.map(word=>word.endMs))};
-    });
-    const groups=batchAllocationGroups(chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment}));
-    if(designedOverlay){const units=new Map();for(const row of boundedOpportunities){const key=opportunityUnitKey(row),unit=units.get(key)||{wordStartMs:Infinity,wordEndMs:-Infinity};unit.wordStartMs=Math.min(unit.wordStartMs,row.wordStartMs);unit.wordEndMs=Math.max(unit.wordEndMs,row.wordEndMs);units.set(key,unit);}designedOverlay.carryingUnits=[...units.values()].filter(unit=>designedOverlay.spans.some(span=>unit.wordStartMs<=span.wordStartMs&&span.wordEndMs<=unit.wordEndMs)).length;}
     const parts=[];
     for(const group of groups){
       const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
-      const partVariety=variety?{...variety,signatureOpportunityIds:(variety.signatureOpportunityIds||[]).filter(id=>inputOps.some(row=>row.opportunityId===id)||parts.some(part=>part.allocation.beats.some(row=>row.opportunityIds.includes(id)))),chapters:(wordAlignment.chapters||[]).filter(ch=>ch.startMs<=Math.max(...inputs.wordAlignment.words.map(word=>word.startMs))),priorRows:parts.flatMap(row=>row.allocation.beats),fairUseCandidateIds:(variety.fairUseCandidateIds||[]).filter(id=>inputs.inventory.usable.some(row=>row.candidateId===id)||parts.some(part=>part.allocation.beats.some(row=>row.candidateId===id)))}:null;
+      const partVariety=partVarietyFor(inputOps,inputs,parts);
       const saved=await partCheckpoint("P07_BASE_PART",group.chapterId,{...inputs,variety:partVariety,prefix:variety?parts.map(row=>row.inputHash):[]},async inputHash=>producedAndReviewed({
         produce:extra=>allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets,designedOverlay,partId:group.chapterId,...extra}),
         previous:part=>({previousBeats:previousBeatsOf(part)}),
-        review:async part=>{
-        const partHash=renderGraphHash({input:inputHash,chapterId:group.chapterId,allocation:part});
-        const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash,partId:group.chapterId});
-        return {chapterId:group.chapterId,allocation:part,review,inputHash:partHash};
-      }}));
+        review:async part=>reviewBasePart(part,inputHash,group.chapterId)}));
       const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment});
       if(!check.ok)throw Object.assign(new Error(`P07 part is stale: ${check.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
       validIndependentReview(saved.review,{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(saved.allocation.opusDecisionReceipt),inputHash:saved.inputHash});
@@ -158,7 +161,58 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   const checkedOverlay=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlay checkpoint failed current validation: ${checkedOverlay.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(!Array.isArray(overlayCheckpoint.reviews)||!overlayCheckpoint.reviews.length)throw Object.assign(new Error("P07 overlay checkpoint lacks per-chapter independent reviews"),{code:"STALE_CHECKPOINT"});
   for(const row of overlayCheckpoint.reviews)validIndependentReview(row.review,{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(row.overlays.opusDecisionReceipt),inputHash:row.inputHash});
-  return {allocation,overlays,allocationCheckpoint,overlayCheckpoint,baseInputHash,overlayInputHash,baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
+  // F22 mix repair round (rule p07-mix-repair-round): the per-part editor rarely meets the episode-wide locked mix exactly, so once
+  // per episode the planner proposes the fewest single-shot swaps among options P07 already offered (overlays held fixed; a shot whose
+  // overlay is tracked on its own base clip is never swapped), the editor re-decides each touched part with them, the part is reviewed
+  // independently as usual, overlays are rebound to the new base, and the round is recorded in the base checkpoint. The gate decides.
+  async function mixRepairRound(){
+    const registry=loadTreatmentRegistry(root);
+    const before=assessAllocationVisualMix({allocation,candidates,overlays,registry,targets:visualMixTargets,root});
+    if(!before.violations.length)return null;
+    const pinned=new Set(allocation.beats.filter(beat=>(overlays.overlays||[]).some(row=>row.beatId===beat.beatId&&row.wordStartMs>=beat.wordStartMs&&row.wordEndMs<=beat.wordEndMs&&(row.requiresTracking||row.selectedCandidateId===beat.candidateId))).map(beat=>`${beat.beatId}@${beat.wordStartMs}`));
+    const unitOptions=new Map(),partOf=new Map(),partInputs=new Map();
+    for(const group of groups){
+      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
+      partInputs.set(group.chapterId,{inputOps,inputs});
+      for(const unit of baseAllocationUnits({...inputs,treatmentRanking}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
+    }
+    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[]}).violations.length:()=>0;
+    const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,root});
+    if(!plan.swaps.length)return null;
+    const swapsByPart=new Map();for(const swap of plan.swaps){const id=partOf.get(swap.unitKey);swapsByPart.set(id,[...(swapsByPart.get(id)||[]),swap]);}
+    const instruction=`MIX REPAIR: the merged episode misses the locked channel visual mix (${before.violations.slice(0,12).map(row=>row.key).join(", ")}). proposedSwaps are the fewest single-shot changes, among options already offered for those shots, that meet it without adding storyboard variety violations. Apply each swap unless it clearly harms the narration; if you reject one, choose another offered option for that shot that keeps the mix. Keep every other unit exactly as in previousBeats.`;
+    const newParts=[];
+    for(const row of allocationCheckpoint.reviews){
+      const swaps=swapsByPart.get(row.chapterId);
+      if(!swaps){newParts.push(row);continue;}
+      const {inputOps,inputs}=partInputs.get(row.chapterId),partVariety=partVarietyFor(inputOps,inputs,newParts);
+      const repairRequest={instruction,violations:before.violations.slice(0,20).map(({key,actual,target})=>({key,actual,target})),proposedSwaps:swaps.map(({beatId,wordStartMs,from,to})=>({beatId,wordStartMs,from,to})),previousBeats:previousBeatsOf(row.allocation)};
+      const saved=await partCheckpoint("P07_BASE_MIX_REPAIR",row.chapterId,{part:row.inputHash,repair:repairRequest,variety:partVariety},async inputHash=>producedAndReviewed({
+        produce:extra=>allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets,designedOverlay,partId:row.chapterId,...extra,repair:extra.repair?{...repairRequest,...extra.repair,instruction:`${instruction}\n${extra.repair.instruction}`}:repairRequest}),
+        previous:part=>({previousBeats:previousBeatsOf(part)}),
+        review:async part=>reviewBasePart(part,inputHash,row.chapterId)}));
+      const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment});
+      if(!check.ok)throw Object.assign(new Error(`P07 mix-repair part is invalid: ${check.errors.join("; ")}`),{code:"QA_BLOCK"});
+      newParts.push(saved);
+    }
+    const beats=newParts.flatMap(row=>row.allocation.beats).sort((a,b)=>a.wordStartMs-b.wordStartMs||a.beatId.localeCompare(b.beatId));
+    const next={...newParts[0].allocation,allocationId:`alloc-v1-${renderGraphHash(newParts.map(row=>({chapterId:row.chapterId,allocationId:row.allocation.allocationId}))).slice(0,24)}`,beats};
+    const checked=validateStoryboardAllocation(next,allocationContext);if(!checked.ok)throw Object.assign(new Error(`P07 mix-repaired allocation rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
+    // Overlays on ladder-pending shots have no base row yet (P08 fills them): rebind against base + pending spans, bind to the base.
+    const reboundOverlays=bindMergedOverlayInputs(rebindOverlayResolution(overlays,{fromAllocation:allocation,toAllocation:{...next,beats:[...next.beats,...pendingShots]}}),{baseAllocation:next,wordAlignment});
+    const checkedOverlay=validateOverlayResolution(reboundOverlays,{baseAllocation:next,options:overlayOptions,wordAlignment,pendingShots});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlays do not fit the mix-repaired base: ${checkedOverlay.errors.join("; ")}`),{code:"QA_BLOCK"});
+    const after=assessAllocationVisualMix({allocation:next,candidates,overlays:reboundOverlays,registry,targets:visualMixTargets,root});
+    const mixRepair={swaps:plan.swaps.map(({unitKey,from,to})=>({unitKey,from,to})),repairedParts:[...swapsByPart.keys()],before:before.violations.map(({key,actual,target})=>({key,actual,target})),after:after.violations.map(({key,actual,target})=>({key,actual,target})),fromAllocationId:allocation.allocationId};
+    const nextBase={allocation:next,reviews:newParts,mixRepair};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:nextBase,payloadHash:renderGraphHash(nextBase)});
+    const nextOverlayHash=renderGraphHash({base:next,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})});
+    const nextOverlay={...overlayCheckpoint,overlays:reboundOverlays,reboundFromBase:allocation.allocationId};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:nextOverlayHash,payload:nextOverlay,payloadHash:renderGraphHash(nextOverlay)});
+    return {allocation:next,overlays:reboundOverlays,allocationCheckpoint:nextBase,overlayCheckpoint:nextOverlay};
+  }
+  if(visualMixTargets&&!allocationCheckpoint.mixRepair){
+    const repaired=await mixRepairRound();
+    if(repaired){allocation=repaired.allocation;overlays=repaired.overlays;allocationCheckpoint=repaired.allocationCheckpoint;overlayCheckpoint=repaired.overlayCheckpoint;}
+  }
+  return {allocation,overlays,allocationCheckpoint,overlayCheckpoint,baseInputHash,overlayInputHash:renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})}),baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");

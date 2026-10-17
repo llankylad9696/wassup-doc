@@ -129,6 +129,11 @@ function syntheticP07Services({copyRoot,episode,runId,responses}){
     // The synthetic editor stands in for Opus: per unit, in order, it takes the option that adds the fewest engine variety violations
     // (the engine's own evaluateStoryboardVariety and profile, built as P07 builds them), so the rehearsal exercises P07's gates with a
     // plausible allocation instead of re-implementing the caps. The same pass answers the repair round.
+    // P07 mix-repair round: the synthetic editor accepts every proposed swap and keeps the other units as they were.
+    if(request.task==="p07-base-allocation"&&Array.isArray(input.repair?.proposedSwaps)){
+      const swaps=new Map(input.repair.proposedSwaps.map(row=>[`${row.beatId}@${row.wordStartMs}`,row.to]));
+      return makeEditorial(request,{beats:input.repair.previousBeats.map(row=>{const to=swaps.get(`${row.beatId}@${row.wordStartMs}`);return to?{...row,candidateId:to.candidateId,treatmentId:to.treatmentId,parameterOptions:to.parameterOptions||[],rationale:"SYNTHETIC: accepted mix-repair swap",fallbackChain:[]}:{...row,fallbackChain:[]};})});
+    }
     if(request.task==="p07-base-allocation"){
       const chapters=input.alignment?.chapters||[],prior=(input.variety?.priorUnits||[]).map(row=>({beatId:String(row.unitKey).split("@")[0],wordStartMs:row.wordStartMs,wordEndMs:row.wordEndMs,candidateId:row.candidateId,treatmentId:row.treatmentId,opportunityIds:[],rationale:"SYNTHETIC: prior part",fallbackChain:[],parameterOptions:[]})),placed=[];
       const cost=rows=>evaluateStoryboardVariety({rows,priorRows:prior,chapters,profile:varietyProfile()}).violations.length;

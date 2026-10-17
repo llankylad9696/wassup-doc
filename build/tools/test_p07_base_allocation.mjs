@@ -11,6 +11,8 @@ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
 import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
+import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
+import {canonicalJson} from "./lib/p00_context.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -164,5 +166,37 @@ try {
   const completed=await allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-2",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient:async()=>{throw new Error("unchanged base allocation must be reused");},overlayClient:request=>{overlayCalls++;return clientFor({selectedOptionIds:[]})(request);},opusBudget:budget,context:lunaContext,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)});
   assert.equal(baseCalls,1,"overlay recovery reuses the exact base checkpoint");assert.equal(completed.overlays.overlays.length,0);assert.equal(overlayCalls,2);
 } finally {const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(checkpointRoot).startsWith(tempBase));removeTempDirSafe(checkpointRoot);lunaFixture.cleanup();}
+
+// P07 mix-repair round (rule p07-mix-repair-round): a merged allocation over the locked designed ceiling gets one declared round:
+// the planner's swap is handed to the editor, the part is re-reviewed, the round is recorded, and a rerun reuses it.
+{
+  const mixRoot=makeTestTempDir("p07-mix-repair-");
+  const mixLuna=createLunaTransportFixture({taskName:"p07-independent-review",base:process.cwd()}),runId="run-v1-"+"e".repeat(64),mixContext0={...mixLuna.context,root:mixRoot,episode:episodeId,runId,stageId:"P07"};
+  try{
+    fs.mkdirSync(path.join(mixRoot,"build/config"),{recursive:true});
+    for(const name of ["treatment_registry.json","treatment_categories.json"])fs.copyFileSync(path.join(process.cwd(),"build/config",name),path.join(mixRoot,"build/config",name));
+    const policy={visualMixTargets:{defaults:{minimumRealVisualShare:0,minimumMovingFootageShare:0,maximumDesignedShare:0.4,maximumGeneratedShare:1},byFormat:{},byChannel:{"fixture-channel":{maximumDesignedShare:0.4}}},visualFillPriority:{maxEvidenceCardShare:1,maxConsecutiveHeavy:2,noConsecutiveSameTreatment:true}};
+    fs.writeFileSync(path.join(mixRoot,"build/config/media_review_policy.json"),JSON.stringify(policy));
+    const targets=resolveVisualMixTargets(policy,{channelId:"fixture-channel"});
+    fs.writeFileSync(path.join(mixRoot,"build/config/channel_target_locks.json"),JSON.stringify({schemaVersion:1,locks:{"fixture-channel":{targetHash:`sha256:${sha(canonicalJson(targets))}`,provenance:"fixture"}}}));
+    const mixContext={...mixContext0,profile:{channelId:"fixture-channel"},runConfig:{inputHashes:{"build/config/channel_target_locks.json":"fixture"}}};
+    const mixOps=[{opportunityId:"op-base",beatId:"beat-base",kind:"base",requiredness:"MANDATORY",candidateTreatmentIds:["push-in"],wordIds:["w-000001"]},{opportunityId:"op-signature",beatId:"beat-signature",kind:"signature",requiredness:"MANDATORY",candidateTreatmentIds:["map-choropleth","push-in"],wordIds:["w-000002"]}];
+    const mixInventory={...inventory,usable:[{candidateId:"candidate-base",opportunityId:"op-base",treatmentOptions:["push-in"]},{candidateId:"candidate-signature",opportunityId:"op-signature",treatmentOptions:["map-choropleth","push-in"]}],capabilitySnapshot:{registryHash:inventory.capabilitySnapshotHash,treatments:[{id:"push-in",status:"qualified"},{id:"map-choropleth",status:"qualified"}]}};
+    const mixAlignment={artifactType:"NarrationAlignmentV1",schemaVersion:"1.0.0",audio:{sha256:sha("fixture-audio"),durationMs:1000,sampleRateHz:48000},words:wordAlignment.words,chapters:[{chapterId:"chapter-fixture",startMs:0,endMs:1000,startWordId:"w-000001",endWordId:"w-000002"}],provenance:{source:"S05",retained:true,sourceArtifactPath:`videos/${episodeId}/build/transcript/audio.json`,sourceArtifactHash:sha("source-audio"),adapter:"narration-alignment-v1",adapterVersion:"1.0.0",engineCommit:"a".repeat(40),inputFingerprint:sha("alignment")}};
+    const review=async({allocation:reviewed,overlays,scope,inputHash})=>{const producerRequest=overlays?overlays.opusDecisionReceipt.requestId:reviewed.opusDecisionReceipt.requestId;const text=JSON.stringify({verdict:"PASS",findings:[]}),routeEvidence=makeLunaReceipt({context:mixContext,taskName:"p07-independent-review",accountId:"codex-b",transport:"codex-session",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`,responseId:`review-response-${scope}`,text,requestedOutputTokens:8000});
+      return {episodeId,runId,reviewId:`review-${scope}`,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:producerRequest,requestId:producerRequest},reviewerIdentity:{provider:"codex-subscription",model:"gpt-6-luna",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`,accountId:"codex-b",transport:"codex-session"},route:{provider:"codex-subscription",model:"gpt-6-luna",reasoningEffort:"high",accountId:"codex-b",transport:"codex-session"},routeEvidence,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:[],verdict:"PASS",requestId:`independent-${scope}`,responseId:`response-${scope}`,usage:{available:false},reviewedAt:"2026-10-03T00:00:00.000Z"};};
+    const repairs=[];
+    const mixBase=async request=>{const input=JSON.parse(request.userText);if(input.repair?.proposedSwaps){repairs.push(input.repair);const swaps=new Map(input.repair.proposedSwaps.map(row=>[row.beatId,row.to]));return clientFor({beats:input.repair.previousBeats.map(row=>({...row,...(swaps.get(row.beatId)?{candidateId:swaps.get(row.beatId).candidateId,treatmentId:swaps.get(row.beatId).treatmentId}:{}),fallbackChain:[],parameterOptions:[]}))})(request);}
+      return clientFor(decision([{beatId:"beat-base",candidateId:"candidate-base",treatmentId:"push-in",opportunityIds:["op-base"]},{beatId:"beat-signature",candidateId:"candidate-signature",treatmentId:"map-choropleth",opportunityIds:["op-signature"]}]))(request);};
+    const args={root:mixRoot,episodeId,runId,stageRunId:"stage-attempt-1",inventory:mixInventory,opportunities:mixOps,wordAlignment:mixAlignment,candidates:[{candidateId:"candidate-base",mediaType:"video"},{candidateId:"candidate-signature",mediaType:"image"}],overlayClient:clientFor({selectedOptionIds:[]}),opusBudget:budget,context:mixContext,reviewAllocation:review,reviewOverlays:review};
+    const repaired=await allocateWithSeparateCheckpoints({...args,baseClient:mixBase});
+    assert.equal(repairs.length,1,"p07-mix-repair-round: one declared repair request reaches the editor");
+    assert.deepEqual(repairs[0].proposedSwaps.map(row=>[row.beatId,row.from.treatmentId,row.to.treatmentId]),[["beat-signature","map-choropleth","push-in"]],"the planner proposes the single swap that meets the designed ceiling");
+    assert.equal(repaired.allocation.beats.find(row=>row.beatId==="beat-signature").treatmentId,"push-in");
+    assert.deepEqual(repaired.allocationCheckpoint.mixRepair.after,[],"the round is recorded with the post-repair assessment");
+    const again=await allocateWithSeparateCheckpoints({...args,stageRunId:"stage-attempt-2",baseClient:async()=>{throw new Error("a recorded mix repair must be reused");},overlayClient:async()=>{throw new Error("rebound overlays must be reused");}});
+    assert.equal(again.allocation.allocationId,repaired.allocation.allocationId,"a rerun reuses the repaired base and rebound overlays");
+  }finally{removeTempDirSafe(mixRoot);mixLuna.cleanup();}
+}
 
 console.log("P07a base allocation PASS: enumerated IDs, mandatory signature coverage, current capability, word timing, budget exhaustion, and Opus outage pause verified.");
