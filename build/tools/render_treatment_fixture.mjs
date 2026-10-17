@@ -725,14 +725,19 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
         ? item.treatmentId === "video" ? legacyVideoFragment(item, beat) : legacyStillFragment(item, beat)
         : renderTreatmentFragment(loaded.get(item.treatmentId), renderInput);
     fragment = stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}`, fragment);
-    // Keep the tracked subject and its overlay in one treatment stacking
-    // context. Hoisting the video above the section lets the later full-frame
-    // fixture section paint its pink background over the subject.
-    const lifted = item.treatmentId === "tracked-annotation"
-      ? { fragment, mediaHtml: "" }
-      : hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: itemDuration, trackIndex: 1 });
+    // Timed media lives at the top level exactly as gen.mjs places it (2026-10-17: HyperFrames lint video_nested_in_timed_element /
+    // media_missing_data_start). A nested <video data-start> plays the wrong source frames; tracked media without data-start is not
+    // owned by HyperFrames. The hoisted tracked video sits at z-index 1, above the fixture section background (z auto) and below the
+    // tracked overlay (z 2), so the section no longer paints over the subject.
+    const lifted = hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: itemDuration, trackIndex: 1 });
     fragment = lifted.fragment;
-    if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml);
+    if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml.replace("z-index:0;", "z-index:1;"));
+    if (item.treatmentId === "video") {
+      const host = /<video\b[^>]*\bclass="clip storyboard-media"[^>]*><\/video>/i.exec(fragment.html);
+      if (!host) throw new Error(`treatment video beat ${beat.id}: no storyboard video host to place at the top level`);
+      fragment = { ...fragment, html: fragment.html.replace(host[0], "") };
+      treatmentMedia.push(host[0]);
+    }
     const base = item.baseImage ? `<img class="fixture-base" src="${esc(item.baseImage)}" alt="" />` : "";
     const baseStaged = item.baseImage
       ? stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
