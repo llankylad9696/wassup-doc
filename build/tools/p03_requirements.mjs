@@ -14,6 +14,9 @@ import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from 
 import {opportunityUnitKey,requiresOverlay,shotRuleId} from "./lib/shot_units.mjs";
 import {attachVisualPlans, assertVisualPlanCapacity, claimLevelForPlan} from "./lib/p03_visual_plan.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
+import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+import {loadTreatmentCategories} from "./lib/media_role_policy.mjs";
+import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -64,7 +67,7 @@ function hashValue(value) {
 
 function requireSchema(value, schema, label) {
   const errors = validateJsonSchema(value, schema);
-  if (errors.length) throw fail("SCHEMA_MISMATCH", `${label} failed schema validation`, errors);
+  if (errors.length) throw fail("SCHEMA_MISMATCH", `${label} failed schema validation${value?.opportunityId ? ` (${value.opportunityId})` : ""}: ${errors.slice(0, 3).join("; ")}`, errors);
 }
 
 function requireAlignmentSchema(value) {
@@ -244,7 +247,9 @@ function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId, beat,
     distance: numericClaims.some(row => /\b(?:distance|kilomet(?:er|re)|mile|metre|meter|feet|foot)\b/iu.test(row.text)),
     endpoints: context.places.length >= 2,
     route: context.places.length >= 2 && context.actions.length > 0,
-    coordinates: placeCoordinates,
+    // F21: P01 places never carry coordinates; P04 resolves each place's coordinates as the rule's required "coordinates" data kind
+    // (Wikidata first) and an unresolved place fails there. Requiring them here made every place map rule dead.
+    coordinates: placeCoordinates || placeRows.length > 0 && placeRows.every(row => text(row.label)),
     // P01 has no image or tracking evidence. Stay false until a later provider stage
     // supplies an actual trackable media candidate.
     trackable: false,
@@ -298,10 +303,14 @@ function validateRule(rule, requiredness, treatmentById) {
  * eligible beat: the chapter opener); rows of one cooldownGroup are at least minSpacingMs apart; a rule has at most maxCount rows in
  * any 60 s window (the validator's pacing window); and one shot carries at most globalLimits.maxSimultaneousTreatments rule rows.
  */
-export function scheduleRuleRequirements(requirements, validatedRules, globalLimits = {}) {
-  // Priority: chapter-scope rules (positional openers), then trigger specificity (more required evidence fields: a sourced number with
+export function scheduleRuleRequirements(requirements, validatedRules, globalLimits = {}, {floorByRuleId = new Map(), shotsPerBeat = new Map()} = {}) {
+  // Rule rows are beat-wide here (shots are split afterwards), so a beat that splits into N shots holds up to N x maxSimultaneousTreatments
+  // rule rows; splitBaseShots then anchors each row on its own shot (F21: one rule per BEAT starved charts once place maps fired).
+  // Priority: chapter-scope rules (positional openers), then the channel's locked capability floor the rule serves (F21: a rule whose
+  // treatments carry a floored category - maps, annotation over real media - claims a contested shot before an unfloored one, so the
+  // locked visual identity is reachable), then trigger specificity (more required evidence fields: a sourced number with
   // value+unit+source outranks a place+entity heuristic), then requiredness and profile order.
-  const rank = ({rule, requiredness}, index) => [rule.scope === "chapter" ? 0 : 1, -rule.trigger.requiredFields.length, requiredness === "essential" ? 0 : 1, index];
+  const rank = ({rule, requiredness}, index) => [rule.scope === "chapter" ? 0 : 1, -(floorByRuleId.get(rule.ruleId) || 0), -rule.trigger.requiredFields.length, requiredness === "essential" ? 0 : 1, index];
   const ranked = validatedRules.map((row, index) => ({ruleId: row.rule.ruleId, key: rank(row, index)})).sort((x, y) => x.key.reduce((d, v, i) => d || v - y.key[i], 0));
   const priority = new Map(ranked.map((row, index) => [row.ruleId, index]));
   const ruleById = new Map(validatedRules.map(({rule}) => [rule.ruleId, rule]));
@@ -320,7 +329,7 @@ export function scheduleRuleRequirements(requirements, validatedRules, globalLim
     if (rule.scope === "chapter" && chapterRule.has(`${rule.ruleId}|${row.chapterId}`)) continue;
     if ((byGroup.get(group) || []).some(time => Math.abs(time - start) < spacing)) continue;
     if (Number.isInteger(rule.maxCount) && (byRule.get(rule.ruleId) || []).filter(time => time > start - 60000 && time <= start).length >= rule.maxCount) continue;
-    if ((perShot.get(shotKey) || 0) >= maxPerShot) continue;
+    if ((perShot.get(shotKey) || 0) >= maxPerShot * (shotsPerBeat.get(row.beatId) || 1)) continue;
     kept.add(row.opportunityId);
     perShot.set(shotKey, (perShot.get(shotKey) || 0) + 1);
     byGroup.set(group, [...(byGroup.get(group) || []), start]);
@@ -417,22 +426,34 @@ function plannedBeatShots({episodeId, spans, narrationAlignment, byWordId, shotP
   });
 }
 
-function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId}) {
+function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId, anchorTerms = null, maxPerShot = 1}) {
   const bases = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
   const plans = plannedBeatShots({episodeId, spans: bases.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
   const wordAt = id => narrationAlignment.words[byWordId.get(id)];
   const spanFor = (base, wordIds) => ({...structuredClone(base.sourceSpan), wordIds: [...wordIds], startMs: wordAt(wordIds[0]).startMs, endMs: wordAt(wordIds.at(-1)).endMs});
   const timingFor = span => ({startWordId: span.wordIds[0], endWordId: span.wordIds.at(-1), startMs: span.startMs, endMs: span.endMs, durationMs: span.endMs - span.startMs});
-  const shotsByOpportunity = new Map(), anchorByBeat = new Map();
+  const shotsByOpportunity = new Map(), shotsByBeat = new Map(), shotLoad = new Map();
   bases.forEach((base, index) => {
     if (!plans[index].split) return;
     const rows = plans[index].shots.map(shot => { const sourceSpan = spanFor(base, shot.wordIds); return {...structuredClone(base), opportunityId: shot.opportunityId, ruleId: shot.ruleId, sourceSpan, timing: timingFor(sourceSpan)}; });
     shotsByOpportunity.set(base.opportunityId, rows);
-    anchorByBeat.set(base.beatId, rows[0].sourceSpan);
+    shotsByBeat.set(base.beatId, rows);
   });
+  // Each rule row goes on the shot where its evidence is spoken (claim numbers, place or entity names: most matching words), else the
+  // earliest shot with room; a shot holds at most maxPerShot rule rows. Without anchor terms every row keeps the first shot.
+  const anchorFor = row => {
+    const shots = shotsByBeat.get(row.beatId);
+    if (!shots) return null;
+    const terms = typeof anchorTerms === "function" ? new Set(anchorTerms(row)) : null;
+    if (!terms) return shots[0].sourceSpan;
+    const scored = shots.map((shot, index) => ({shot, index, load: shotLoad.get(shot.opportunityId) || 0, score: shot.sourceSpan.wordIds.filter(id => terms.has(String(wordAt(id)?.text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""))).length}));
+    const pick = scored.filter(row => row.load < maxPerShot).sort((a, b) => b.score - a.score || a.index - b.index)[0] || scored[0];
+    shotLoad.set(pick.shot.opportunityId, pick.load + 1);
+    return pick.shot.sourceSpan;
+  };
   return requirements.flatMap(row => {
     if (shotsByOpportunity.has(row.opportunityId)) return shotsByOpportunity.get(row.opportunityId);
-    const anchor = row.kind === "base" ? null : anchorByBeat.get(row.beatId);
+    const anchor = row.kind === "base" ? null : anchorFor(row);
     if (!anchor) return [row];
     const sourceSpan = structuredClone(anchor);
     const anchored = {...row, opportunityId: `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: sourceSpan.wordIds}).slice(0, 24)}`, sourceSpan, timing: timingFor(sourceSpan)};
@@ -469,7 +490,25 @@ export function foldReplacementRules(requirements) {
 }
 
 /** Derive word-bound, typed requirements from the approved profile and ScriptPackageV2 fields. */
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing} = {}) {
+/**
+ * F21: the most shots that can carry each locked capability-floor category, from the treatments P03 offers (base choices plus the rule
+ * rows on the same shot). It is an upper bound for P07's visual-mix gate: a category below its floor here can never pass there, so
+ * P03 fails early with exact numbers instead of after sourcing.
+ */
+export function projectCapabilityFloors({requirements, capabilityFloors, treatmentCategory} = {}) {
+  if (!isObject(capabilityFloors) || typeof treatmentCategory !== "function" || !Array.isArray(requirements)) throw fail("MISSING_FIELD", "capability floor projection needs the locked floors, the treatment categories and the requirements");
+  const baseRows = requirements.filter(row => row.kind === "base"), ruleRows = requirements.filter(row => row.kind !== "base");
+  const categoriesOf = row => new Set((row.candidateTreatmentIds || []).map(treatmentCategory).filter(Boolean));
+  const shotOf = row => baseRows.find(base => base.beatId === row.beatId && base.sourceSpan.wordIds.includes(row.sourceSpan?.wordIds?.[0]));
+  const carried = new Map(baseRows.map(row => [row, categoriesOf(row)]));
+  for (const row of ruleRows) { const shot = shotOf(row); if (shot) for (const category of categoriesOf(row)) carried.get(shot).add(category); }
+  return Object.entries(capabilityFloors).filter(([, floor]) => Number(floor) > 0).sort(([a], [b]) => lexical(a, b)).map(([category, floor]) => {
+    const capacity = baseRows.filter(row => carried.get(row).has(category)).length, required = Math.ceil(Number(floor) * baseRows.length - 1e-9);
+    return {category, floor: Number(floor), shots: baseRows.length, capacity, required, ok: capacity >= required};
+  });
+}
+
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, capabilityFloors = null, treatmentCategory = null} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
   assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
   if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
@@ -535,6 +574,9 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
       if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId, beat, scriptPackage)) continue;
       const ruleKind = opportunityKindForRule(rule);
       const ruleDataRefs = rule.requiredDataKinds.map(kind => ({kind, refIds: dataRefIds(kind, beat, chapter.chapterId, context)}));
+      // A rule whose required data has nothing on this beat (e.g. a place map whose rule needs a source claim on an unsourced beat)
+      // cannot be served here, exactly like a missing trigger field.
+      if (ruleDataRefs.some(ref => !ref.refIds.length)) continue;
       const ruleChoices = deriveCandidateTreatmentIds({opportunity: {ruleId: rule.ruleId, kind: ruleKind, trigger: rule.trigger, dataRefs: ruleDataRefs}, rule, profile: channelProfile, catalog: fitCatalog});
       if (!ruleChoices.length) {
         if (requiredness === "essential") throw fail("CAPABILITY_UNAVAILABLE", `no qualified treatment fits essential rule ${rule.ruleId} on beat ${beat.beatId}`);
@@ -580,8 +622,42 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
 
   // The base visual holds across pauses and chapter silence. Word IDs and sourceSpan remain
   // attached only to spoken words; timing records the presentation interval through the next beat.
-  const scheduled=scheduleRuleRequirements(requirements,validatedRules,channelProfile.globalLimits);
-  const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId}));
+  // F21: floored categories compete for the same shots (route maps and charts both fire on numeric claims), so one static priority
+  // starves a floor (EP001: maps first left charts 0 shots). Try each priority order of the floored categories that have rules (at most
+  // 4! = 24 runs of the real scheduler, shot split and fold) and keep the first order whose projection meets every floor, else the
+  // order with the smallest total deficit; the earliest category in the order ranks highest. Unfloored rules rank 0.
+  // Shots per beat (the same plan splitBaseShots applies) and each rule row's spoken evidence terms for anchoring it on its shot.
+  const maxPerShot = Number.isInteger(channelProfile.globalLimits?.maxSimultaneousTreatments) && channelProfile.globalLimits.maxSimultaneousTreatments > 0 ? channelProfile.globalLimits.maxSimultaneousTreatments : 1;
+  const baseForShots = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
+  const shotPlans = plannedBeatShots({episodeId: scriptPackage.episodeId, spans: baseForShots.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
+  const shotsPerBeat = new Map(baseForShots.map((row, index) => [row.beatId, shotPlans[index].split ? shotPlans[index].shots.length : 1]));
+  const termsOf = value => String(value || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(token => token.length > 2 || /\d/.test(token));
+  const evidenceText = new Map([...(scriptPackage.claims || []).map(row => [row.claimId, row.text]), ...(scriptPackage.places || []).map(row => [row.placeId, row.label]), ...(scriptPackage.entities || []).map(row => [row.entityId, row.name])]);
+  const anchorTerms = row => (row.dataRefs || []).flatMap(ref => ["numeric-series", "coordinates", "entity", "paired-states"].includes(ref.kind) ? (ref.refIds || []).flatMap(id => termsOf(evidenceText.get(id))) : []);
+  let floorByRuleId = new Map();
+  // Per floored category and rule: triggered rule rows before scheduling (the block message tells triggers from scheduling limits).
+  const triggered = new Map();
+  for (const row of requirements) if (row.kind !== "base" && typeof treatmentCategory === "function") for (const category of new Set((row.candidateTreatmentIds || []).map(treatmentCategory))) if (Number(capabilityFloors?.[category]) > 0) { const byRule = triggered.get(category) || new Map(); byRule.set(row.ruleId, (byRule.get(row.ruleId) || 0) + 1); triggered.set(category, byRule); }
+  if (capabilityFloors && typeof treatmentCategory === "function") {
+    const serves = (rule, category) => (rule.preferredTreatmentIds || []).some(id => treatmentCategory(id) === category);
+    const contested = [...triggered.keys()].sort(lexical);
+    const priorityFor = order => new Map(validatedRules.map(({rule}) => [rule.ruleId, Math.max(0, ...order.map((category, index) => serves(rule, category) ? order.length - index : 0))]));
+    const permutations = list => list.length <= 1 ? [list] : list.flatMap((item, index) => permutations([...list.slice(0, index), ...list.slice(index + 1)]).map(rest => [item, ...rest]));
+    let best = null;
+    for (const order of permutations(contested)) {
+      let deficit;
+      try {
+        const trial = structuredClone(requirements);
+        const rows = foldReplacementRules(splitBaseShots({requirements: scheduleRuleRequirements(trial, validatedRules, channelProfile.globalLimits, {floorByRuleId: priorityFor(order), shotsPerBeat}), narrationAlignment, byWordId, shotPacing, episodeId: scriptPackage.episodeId, anchorTerms, maxPerShot}));
+        deficit = projectCapabilityFloors({requirements: rows, capabilityFloors, treatmentCategory}).reduce((sum, row) => sum + Math.max(0, row.required - row.capacity), 0);
+      } catch { deficit = Infinity; }
+      if (!best || deficit < best.deficit) best = {order, deficit};
+      if (deficit === 0) break;
+    }
+    if (best) floorByRuleId = priorityFor(best.order);
+  }
+  const scheduled=scheduleRuleRequirements(requirements,validatedRules,channelProfile.globalLimits,{floorByRuleId,shotsPerBeat});
+  const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId,anchorTerms,maxPerShot}));
   const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
     const row=baseRows[index],next=baseRows[index+1];
@@ -590,6 +666,10 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     row.timing.durationMs=row.timing.endMs-row.timing.startMs;
     if(row.timing.durationMs<1)throw fail("COVERAGE_BLOCK",`Base visual interval for ${row.beatId} has no positive presentation duration`);
     requireSchema(row,REQUIREMENT_SCHEMA,"VisualRequirementV1");
+  }
+  if (capabilityFloors) {
+    const short = projectCapabilityFloors({requirements: shotRequirements, capabilityFloors, treatmentCategory}).filter(row => !row.ok);
+    if (short.length) throw fail("CAPABILITY_BLOCK", `P03 cannot reach the locked channel capability floors: ${short.map(row => `${row.category} at most ${row.capacity} of ${row.shots} shots, needs ${row.required} (floor ${row.floor}; triggered rule rows before scheduling: ${[...(triggered.get(row.category) || new Map())].map(([ruleId, count]) => `${ruleId}=${count}`).join(",") || "none"}; kept by scheduling: ${[...(triggered.get(row.category) || new Map()).keys()].map(ruleId => `${ruleId}=${scheduled.filter(item => item.ruleId === ruleId).length}`).join(",") || "none"})`).join("; ")}`, short);
   }
 
   const set = {
@@ -684,7 +764,7 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
 }
 
 /** W442: re-derive the shot split from the frozen pacing and current alignment; any difference is an error. */
-export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId} = {}) {
+export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId, maxPerShot = null} = {}) {
   const pacingCheck = validateShotPacing(shotPacing);
   if (!pacingCheck.ok) return {ok: false, errors: pacingCheck.errors.map(issue => `shot pacing: ${issue}`)};
   if (!Array.isArray(requirements) || !Array.isArray(narrationAlignment?.words) || !Number.isSafeInteger(narrationAlignment?.audio?.durationMs) || typeof episodeId !== "string") return {ok: false, errors: ["shot plan inputs are missing"]};
@@ -710,10 +790,14 @@ export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing
     if (group.rows.length !== plan.shots.length) errors.push(`beat ${group.beatId} has ${group.rows.length} base shot(s) but the measured pacing plan has ${plan.shots.length}`);
     else plan.shots.forEach((shot, k) => { const row = group.rows[k]; if (row.ruleId !== shot.ruleId || row.opportunityId !== shot.opportunityId || JSON.stringify(row.sourceSpan.wordIds) !== JSON.stringify(shot.wordIds)) errors.push(`beat ${group.beatId} shot ${k + 1} differs from the measured pacing plan`); });
     if (!plan.split) return;
-    const anchor = plan.shots[0].wordIds;
+    // F21: a rule row sits exactly on ONE shot of its beat (where its evidence is spoken), at most maxPerShot rule rows per shot.
+    const load = new Map();
     for (const row of requirements.filter(item => item?.kind !== "base" && item?.beatId === group.beatId)) {
-      const expectedId = `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: anchor}).slice(0, 24)}`;
-      if (JSON.stringify(row.sourceSpan?.wordIds) !== JSON.stringify(anchor) || row.opportunityId !== expectedId) errors.push(`rule opportunity ${row.opportunityId} is not anchored to the first shot of beat ${group.beatId}`);
+      const shot = plan.shots.find(item => JSON.stringify(item.wordIds) === JSON.stringify(row.sourceSpan?.wordIds));
+      const expectedId = shot ? `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: shot.wordIds}).slice(0, 24)}` : null;
+      if (!shot || row.opportunityId !== expectedId) { errors.push(`rule opportunity ${row.opportunityId} is not anchored to one shot of beat ${group.beatId}`); continue; }
+      load.set(shot.opportunityId, (load.get(shot.opportunityId) || 0) + 1);
+      if (Number.isInteger(maxPerShot) && load.get(shot.opportunityId) > maxPerShot) errors.push(`shot ${shot.opportunityId} of beat ${group.beatId} carries more than ${maxPerShot} rule rows`);
     }
   });
   return {ok: errors.length === 0, errors};
@@ -744,13 +828,24 @@ export function validateRequirementDerivationReceipt(value) {
   return {valid: errors.length === 0, errors};
 }
 
+/** The locked channel capability floors and each treatment's declared category (the same sources P07's visual-mix gate uses). */
+export function capabilityFloorInputs(context){
+  if(!context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"])return {};
+  const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});
+  if(!isObject(targets?.capabilityFloors))return {};
+  const registry=loadTreatmentRegistry(context.root),declared=loadTreatmentCategories(context.root);
+  const category=new Map(registry.treatments.map(row=>[row.id,typeof row.category==="string"?row.category:declared[row.id]?.category||null]));
+  return {capabilityFloors:targets.capabilityFloors,treatmentCategory:id=>category.get(id)||null};
+}
 export async function produceP03(context){
   const scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"});
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const binding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
   if(binding.beatWordSpans.length!==scriptPackage.beats.length)throw Object.assign(new Error("P02 bound spans do not cover every retained beat"),{code:"COVERAGE_BLOCK"});
   Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
-  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing:loadFrozenShotPacing(context)});
+  // F21: the channel's locked capability floors steer rule priority and are projected here (P07 gates the final mix).
+  const floors=capabilityFloorInputs(context);
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing:loadFrozenShotPacing(context),...floors});
   // W496: one cached editorial call per beat plans every shot (role, ideal frame, own subject/place/era, exclusions, search set).
   // Production runs carry the route policy; tests inject pRouteClients or skip (never a real model call from a fixture).
   const planClients=context.services?.pRouteClients||(context.policy?.productionLunaTransport?createPRouteClients({context}):null);

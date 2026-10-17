@@ -332,8 +332,9 @@ export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot,rederiveP03
 export async function rederiveP03({copy}){
   const marker=path.join(copy.runDir,"p03-rederive.json");
   if(fs.existsSync(marker)&&fs.existsSync(receiptPath(copy.copyRoot,copy.episode,"P03"))){restoreP04P05Templates({...copy,force:process.env.W624_RESEED==="1"});return read(marker);}
-  const before=hash(fs.readFileSync(receiptPath(copy.copyRoot,copy.episode,"P03")));
-  const reopen=reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P03",cause:"W624 rehearsal: current engine adoption re-derives P03",details:{synthetic:true}});
+  // A previous attempt that failed after the reopen leaves P03 without a receipt; re-derive again (nothing to reopen twice).
+  const p03Receipt=receiptPath(copy.copyRoot,copy.episode,"P03"),before=fs.existsSync(p03Receipt)?hash(fs.readFileSync(p03Receipt)):null;
+  const reopen=before===null?{reopened:false,reason:"P03 already reopened by an earlier attempt"}:reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P03",cause:"W624 rehearsal: current engine adoption re-derives P03",details:{synthetic:true}});
   const misses=[],opusClient={getTaskSpec:()=>({model:null,provider:null}),call:async(task,request)=>{misses.push({task,request});throw Object.assign(new Error("rehearsal visual-plan cache miss"),{code:"REHEARSAL_CACHE_MISS"});}};
   const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId:"P03",episode:copy.episode,jobPath:copy.jobPath,services:{pRouteClients:{opusClient,lunaClient:null}}});
   if(misses.length){

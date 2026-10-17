@@ -10,7 +10,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
-import {deriveTreatmentOpportunities, deriveVisualRequirementSet, foldReplacementRules, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
+import {deriveTreatmentOpportunities, deriveVisualRequirementSet, foldReplacementRules, projectCapabilityFloors, scheduleRuleRequirements, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 import {buildShotPacing} from "./lib/shot_pacing.mjs";
@@ -233,4 +233,34 @@ assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback
   assert.throws(() => foldReplacementRules([base, before, other]), /more than one replacement rule/, "two replacement rules on one shot fail closed");
 }
 
-console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, and receipt)");
+// F21 (EP001 rehearsal 2026-10-17): the locked capability floors are planned at P03, not only checked at P07.
+{
+  // A: a place without P01 coordinates still triggers a coordinates rule; P04 resolves the coordinates as the rule's data kind.
+  const coordRule = {...rule, ruleId: "essential-place-coordinates", trigger: {event: "place_change", requiredFields: ["coordinates", "place"]}};
+  const placeProfile = structuredClone(profile);placeProfile.essentialRules = [coordRule];placeProfile.optionalRules = [];placeProfile.profileHash = profileHash(placeProfile);
+  const placed = deriveVisualRequirementSet({fitCatalog, shotPacing, scriptPackage, narrationAlignment: alignment, channelProfile: placeProfile, capabilitySnapshot: snapshot});
+  assert(!scriptPackage.places.some(place => place.coordinates), "the fixture place has no coordinates, like every P01 place");
+  assert(placed.requirements.some(row => row.ruleId === coordRule.ruleId), "a named place satisfies the coordinates trigger");
+
+  // C: a rule serving a floored category claims a contested shot before an equally specific unfloored rule.
+  const mk = (ruleId, beatId, startMs) => ({opportunityId: `opp-${ruleId}-${beatId}`, ruleId, beatId, chapterId: "c1", kind: "data", requiredness: "essential", timing: {startWordId: `w-${beatId}`, endWordId: `w-${beatId}e`, startMs, endMs: startMs + 2000, durationMs: 2000}});
+  const stat = {ruleId: "r-stat", scope: "trigger", trigger: {event: "numeric_claim", requiredFields: ["source", "unit", "value"]}, minSpacingMs: 0, maxCount: 3, minDurationMs: 900, cooldownGroup: "stat"};
+  const route = {ruleId: "r-route", scope: "trigger", trigger: {event: "numeric_claim", requiredFields: ["distance", "endpoints", "route"]}, minSpacingMs: 0, maxCount: 3, minDurationMs: 900, cooldownGroup: "map"};
+  const rows = [{kind: "base", opportunityId: "base-1", beatId: "b1"}, mk("r-stat", "b1", 0), mk("r-route", "b1", 0)], rules = [stat, route].map(row => ({rule: row, requiredness: "essential"}));
+  assert.deepEqual(scheduleRuleRequirements(rows, rules, {maxSimultaneousTreatments: 1}).map(row => row.opportunityId), ["base-1", "opp-r-stat-b1"], "without floors profile order decides the tie");
+  assert.deepEqual(scheduleRuleRequirements(rows, rules, {maxSimultaneousTreatments: 1}, {floorByRuleId: new Map([["r-route", 0.06]])}).map(row => row.opportunityId), ["base-1", "opp-r-route-b1"], "the floored map rule takes the shot");
+  // A beat that splits into two shots holds two rule rows (one per shot after anchoring); EP001: one rule per BEAT starved every chart.
+  assert.deepEqual(scheduleRuleRequirements(rows, rules, {maxSimultaneousTreatments: 1}, {shotsPerBeat: new Map([["b1", 2]])}).map(row => row.opportunityId), ["base-1", "opp-r-stat-b1", "opp-r-route-b1"], "a two-shot beat carries both rules");
+
+  // D: the projection is an upper bound per floored category; a category nobody offers fails P03 with exact numbers.
+  const category = id => ({"map-route": "maps", "camera-rig-depth-stack": "threeDimensional", "hw-arrow": "annotationOverRealMedia"})[id] || null;
+  const shot = (id, words, treatments) => ({kind: "base", opportunityId: id, beatId: "b1", sourceSpan: {wordIds: words}, candidateTreatmentIds: treatments});
+  const projected = projectCapabilityFloors({capabilityFloors: {maps: 0.5, threeDimensional: 0.5, annotationOverRealMedia: 0.1}, treatmentCategory: category, requirements: [
+    shot("s1", ["w1", "w2"], ["camera-rig-depth-stack"]), shot("s2", ["w3"], ["push-in"]),
+    {kind: "data", opportunityId: "r1", beatId: "b1", sourceSpan: {wordIds: ["w3"]}, candidateTreatmentIds: ["map-route"]}]});
+  assert.deepEqual(projected.map(row => [row.category, row.capacity, row.required, row.ok]), [["annotationOverRealMedia", 0, 1, false], ["maps", 1, 1, true], ["threeDimensional", 1, 1, true]], "rule rows count on the shot that holds them");
+  assert.throws(() => deriveVisualRequirementSet({fitCatalog, shotPacing, scriptPackage, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot, capabilityFloors: {maps: 0.06}, treatmentCategory: category}),
+    error => error.code === "CAPABILITY_BLOCK" && /maps at most 0 of \d+ shots, needs \d+/.test(error.message), "an unreachable floor fails at P03 with the numbers");
+}
+
+console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, receipt, F20/F20b scheduling, F21 floors)");

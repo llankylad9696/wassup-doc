@@ -5901,6 +5901,30 @@
       "status": "enforced"
     },
     {
+      "id": "p03-capability-floors-planned",
+      "statement": "The channel's locked capability floors (maps, 3D, data, annotation over real media) are planned at P03, not only checked at P07: a named place satisfies the coordinates trigger (P04 resolves the coordinates), rule priority searches the orders of the floored categories for one that meets every floor, a beat that splits into N shots holds up to N x maxSimultaneousTreatments rule rows each anchored on the shot where its evidence is spoken, and P03 fails CAPABILITY_BLOCK with exact numbers when a floor is unreachable.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 402-403 (F21); EP001 rehearsal 2026-10-17 (0 maps, 0 annotation, charts starved)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "projectCapabilityFloors"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "verifyBaseShotPlan"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p03_requirements.mjs",
+          "symbol": "F21",
+          "assertion": "assert.deepEqual(scheduleRuleRequirements(rows, rules, {maxSimultaneousTreatments: 1}, {shotsPerBeat: new Map([[\"b1\", 2]])}).map(row => row.opportunityId), [\"base-1\", \"opp-r-stat-b1\", \"opp-r-route-b1\"], \"a two-shot beat carries both rules\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p07-overlay-on-pending-shot",
       "statement": "An overlay whose shot is still ladder-pending after P06 is never dropped or blocked: P07 decides it with its chapter on the pending shot's word span (own checked source required, no base tracking), P08 fills the shot and rebinds the overlays to the filled allocation (an overlay left without a base row is COVERAGE_BLOCK), and every later allocation change (P10 data binding, P12 repair) moves the overlays with it so the render graph never sees a stale overlay binding. A merged multi-chapter overlay resolution binds each part's decision hash to that part's own selection.",
       "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 401-402; EP001 rehearsal 2026-10-17 (chart opp-30dc74c1ef38d5f8d86f66e6 on pending shot b_5ff647fc46de)",
