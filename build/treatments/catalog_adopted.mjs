@@ -58,6 +58,10 @@ function edgeSeamTimeline(id, duration, windowSec) {
   return push + reveal + band;
 }
 
+// Match cut: the scale-matched cut sits mid-beat so both shots are on screen long enough to read (2026-10-17: it cut 0.2 s into the
+// beat, so the outgoing shot was gone before the first sample).
+const matchCutAt = (duration, windowSec) => Math.max(0, duration / 2 - windowSec / 2);
+
 // Text match cut: the bound text stays locked in place while the outgoing shot crosses into the incoming shot around the cut.
 export function textMatchCutWindow(duration, windowSec, cutFraction) {
   const cut = duration * cutFraction;
@@ -485,7 +489,7 @@ function renderFor(id, input = {}) {
   const curveSpeed = 72;
   const flowLength = id === "us-map-flow" ? Math.ceil(params.flow.coordinates.slice(1).reduce((total, point, index) => total + Math.hypot((point[0] - params.flow.coordinates[index][0]) * 1480, (point[1] - params.flow.coordinates[index][1]) * 690), 0)) : 0;
   const timeline = id === "cut-the-curve" ? `tl.set('#catalog-${id} .catalog-curve-incoming',{opacity:0},t0);tl.fromTo('#catalog-${id} .catalog-curve-outgoing',{${curveAxis}:${(-curveSign * curveSpeed * curveCut).toFixed(2)}},{${curveAxis}:0,duration:${curveCut.toFixed(3)},ease:'none'},t0);tl.set('#catalog-${id} .catalog-curve-outgoing',{opacity:0},t0+${curveCut.toFixed(3)});tl.set('#catalog-${id} .catalog-curve-incoming',{opacity:1},t0+${curveCut.toFixed(3)});tl.fromTo('#catalog-${id} .catalog-curve-incoming',{${curveAxis}:0},{${curveAxis}:${(curveSign * curveSpeed * (duration - curveCut) * params.seam.speedRatio).toFixed(2)},duration:${(duration - curveCut).toFixed(3)},ease:'none'},t0+${curveCut.toFixed(3)});`
-    : id === "match-cut" ? `tl.fromTo('#catalog-${id} .catalog-match-cut-outgoing',{scale:1},{scale:1.08,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.set('#catalog-${id} .catalog-match-cut-outgoing',{opacity:0},t0+${(transitionDuration / 2).toFixed(3)});tl.set('#catalog-${id} .catalog-match-cut-incoming',{opacity:1,scale:1.08},t0+${(transitionDuration / 2).toFixed(3)});tl.to('#catalog-${id} .catalog-match-cut-incoming',{scale:1,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
+    : id === "match-cut" ? `tl.fromTo('#catalog-${id} .catalog-match-cut-outgoing',{scale:1},{scale:1.08,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0+${matchCutAt(duration, transitionDuration).toFixed(3)});tl.set('#catalog-${id} .catalog-match-cut-outgoing',{opacity:0},t0+${(matchCutAt(duration, transitionDuration) + transitionDuration / 2).toFixed(3)});tl.set('#catalog-${id} .catalog-match-cut-incoming',{opacity:1,scale:1.08},t0+${(matchCutAt(duration, transitionDuration) + transitionDuration / 2).toFixed(3)});tl.to('#catalog-${id} .catalog-match-cut-incoming',{scale:1,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(matchCutAt(duration, transitionDuration) + transitionDuration / 2).toFixed(3)});`
     : id === "fade-through" && !seamSubjects(id, params.seam)
     ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
     : id === "marker-highlight" ? (() => { const m = markerHighlightGeometry(params.target, params.quote || params.label); return `tl.fromTo('#catalog-${id} .catalog-marker-highlight-fill',{attr:{width:0}},{attr:{width:${m.boxWidth}},duration:${(duration * .8).toFixed(3)},ease:'none'},t0);`; })()

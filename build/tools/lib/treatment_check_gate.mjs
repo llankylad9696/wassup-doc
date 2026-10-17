@@ -484,11 +484,11 @@ const selectorNames = (selector, treatment, ownSelectors) => {
   const id = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`[#.](?:[\\w-]*[-_])?${id}(?:-[\\w-]*)?(?![\\w-])`).test(selector) ? raw.length : 0;
 };
-// Inside its own window a seam necessarily covers or superimposes its two subjects (a wipe hides the outgoing subject under the incoming
+// Inside its own window (edges included: the check also samples tween boundaries) a seam necessarily covers or superimposes its two subjects (a wipe hides the outgoing subject under the incoming
 // one; a dissolve overlaps them), so those two layout codes are expected there. Everywhere else they still fail.
 const SEAM_EXPECTED_CODES = new Set(["text_occluded", "content_overlap"]);
 const seamOverlap = (finding, t) => t.motionKind === "transition" && SEAM_EXPECTED_CODES.has(finding.code) && finding.timeSec !== null
-  && finding.timeSec > t.startSec + 1e-6 && finding.timeSec < t.startSec + t.durationSec - 1e-6 && String(finding.selector || "").includes(t.rootSelector);
+  && finding.timeSec >= t.startSec - 1e-6 && finding.timeSec <= t.startSec + t.durationSec + 1e-6 && String(finding.selector || "").includes(t.rootSelector);
 function belongsTo(finding, treatment, ownSelectors, shared, everyone = []) {
   if (!shared) return true;
   const selector = String(finding.selector || "");
