@@ -5955,6 +5955,36 @@
       "status": "enforced"
     },
     {
+      "id": "p06-tracked-only-when-grounded",
+      "statement": "A tracked annotation exists only when its named subject is grounded in the anchor frame: the locator (Robotics-ER) returns exactly one box, an independent check model (3.8-flash) agrees at IoU >= 0.5, and the box is a trackable size. No box, two boxes, disagreement or a whole-frame box is never trackable (the untracked callout form remains); a transport fault defers instead of reading as absent. P06 emits a tracked option only with a grounded anchor.",
+      "source": "plan/HANDOFF_CODEX_20261004.md UPDATE 404-405; live probe 2026-10-17 (flash-lite hallucinated absent subjects; Robotics-ER placed 9/9 and reported 3/3 absent)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_subject_grounding.mjs",
+          "symbol": "decideGrounding"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p06_inventory_gate.mjs",
+          "symbol": "buildPOverlayOptionSet"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_subject_grounding.mjs",
+          "symbol": "decideGrounding",
+          "assertion": "assert.equal(decideGrounding({locate: [a, {x: 0.6, y: 0.6, w: 0.2, h: 0.2}], check: [a]}).status, \"AMBIGUOUS\", \"two candidate subjects: refuse rather than guess\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_p06_contract.mjs",
+          "symbol": "trackedLedgers",
+          "assertion": "assert.ok(!ungrounded.items.some(row=>row.treatmentId===\"tracked-annotation\"),\"no grounding, no tracked option\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p03-rule-scheduling-enforced",
       "statement": "P03 enforces each profile rule's own scheduling fields: minDurationMs, chapter scope (once per chapter), cooldown spacing, maxCount per 60 s window, and globalLimits.maxSimultaneousTreatments per shot; priority is chapter scope, then trigger specificity, then requiredness and profile order (F20: EP001 had chapter_open and phase_change essentials on the same 50 shots).",
       "source": "plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F20; plan/orders/W624/W624-REPORT.md",

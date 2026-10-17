@@ -223,6 +223,8 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
     case "fixture-local": endpoint = "fixture-manifest"; params.q = q; break;
     case "loc": endpoint = `/${item.mediaType === "video" ? "film-and-videos" : item.mediaType === "map" ? "maps" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "newspapers" : "photos"}/`; params.q = q; params.fo = "json"; break;
     case "youtube": endpoint = "/youtube/v3/search"; params.q = q; params.type = "video"; break;
+    // First leg of searchWebDiscovery: the Wikipedia article search whose references seed the institutional pages.
+    case "web-discovery": endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srsearch = q; break;
     case "nasa": endpoint = "/search"; params.q = conciseSubjectAnchor(query, item) || compactProviderQuery(query, 2) || q; params.media_type = item.mediaType === "video" ? "video" : "image"; if (firstYear) { params.year_start = firstYear; params.year_end = firstYear + (era[0].endsWith("s") ? 9 : 0); } break;
     default: endpoint = "provider-query";
   }

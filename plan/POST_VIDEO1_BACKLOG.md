@@ -130,3 +130,13 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
 - Not adopted: transcript-api (yt-dlp subs exist), Ollama, Tube Archivist/TubeSync, YouTube.js, YouTube-operational-API,
   BERTopic, SerpApi/DataForSEO. Optional later (not approved yet): OpenCLIP thumbnail similarity, KeyBERT tags, Trends alpha.
 - Change lands via ship; a packaging-evidence change needs the P12 packaging rebinding check (UPDATE 246 stale binding).
+
+## DeepSeek V4.1 Flash as paid fallback visual reviewer (measured 2026-10-17; user: "however you decide")
+- Measured on the production calibration set (46 director-labelled treatments, same prompt/schema/parser/vote rule, K=1):
+  0 false accepts, false-reject rate 8.1% (gate <= 10%; production Gemini 3.5 flash-lite 2.7%), 4/46 split votes
+  (Gemini 2/138), ~36 s per vote, $0.06 for 138 votes (~$0.0004/vote). Accepts images (`deepseek-flash`); V4-Pro is text-only.
+- Subject grounding, 13 hand-labelled cases: DeepSeek 9/13 and unstable between runs (same box IoU 0.8 -> 0.0), hallucinated
+  an absent bicycle; Robotics-ER (production locator) 13/13, 3.8-flash (check) 12/13. Never a grounding route.
+- Decision: not in production for EP001 (Gemini reviewer is better, free, already calibrated). After EP001, candidate PAID
+  FALLBACK reviewer for when the free Gemini pools are exhausted: full K=3 calibration receipt (~$0.20), route + fingerprint,
+  rule row; provider is currently `provider-deprecated` in provider_registry.json, so re-enabling is a registry change.
