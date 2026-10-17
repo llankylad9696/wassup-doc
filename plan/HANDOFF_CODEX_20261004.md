@@ -4870,3 +4870,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: qualify_treatments.sh #2 -> .tmp/qualify2_20261017.log; bridge watch.
 - Next: GATE PASS -> commit receipts -> rehearsal -> ship -> EP001. Open follow-up: real dated public-domain before/after pair
   (needs a download, ask user); count-up/fade-through calibration agreement margin thin.
+
+## UPDATE 391 (2026-10-17 ~07:10 SAST) - qualification #2 fail (catalog timeout under parallel review contention); fixes; #3 running
+- #2: treatment fixture 18/23 PASS; catalog timed out at 4200 s (both fixtures' reviews on the same keys); publish refused the
+  stale catalog summary, yet the old script printed GATE PASS (fixed: publish failure now fails the gate).
+- 13278ff: label spacing for the larger text (chart stacked, diagram ladder/timeline, comparison label); qualify_treatments.sh runs
+  fixtures sequentially and takes explicit QUAL_ACCEPT_LOST="id=reason;..." losses.
+- Real defects left BLOCKED on purpose (accepted losses in run #3, follow-up orders needed):
+  tracked-annotation: overlay ~1 frame behind the HyperFrames-owned video (hoisted like production gen.mjs:1121), spotlight ghost.
+  camera-dolly-zoom: the dolly start reveals the padded source edge (the green sentinel in the fixture background).
+- RUNNING: qualification #3 -> .tmp/qualify3_20261017.log (~75 min sequential); bridge watch.
+- Next: GATE PASS -> commit receipts/registry -> rehearsal -> ship -> EP001.
