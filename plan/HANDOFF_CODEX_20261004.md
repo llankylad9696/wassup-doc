@@ -5707,3 +5707,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   the global codex.ps1 and deferred); gemini actual-media FAILED combined_mismatch (model heard 2 tones in the 3-tone clip). History:
   2 of 9 live runs gave that wrong answer (~25% false "match"). NOT retried-until-pass. Next: design a robust P12 observation (e.g.
   2-of-3 agreement on independent keys, or the stronger model for the correspondence question) before P12 is reached.
+
+## UPDATE 441 (2026-10-18 ~23:20 SAST) - W647 COLLECTED; EP001 canary P00-P04 COMPLETE, P05-P06 RUNNING; W648/W649/W650/W651a lanes RUNNING
+- W647 merged 73867bc + COLLECTED fad715a (gate pass). 316f93c: W648/W649/W650 frozen orders, W648a/b facts, lane.sh exports
+  TQP_VENV_CV_PYTHON (lanes have no venv-cv), DECISIONS row "Install and download permission" (user verbatim).
+- Canary P00-P04 COMPLETE (stopped before P05). P04 took 2036 s vs 595 s baseline (STAGE_WALLCLOCK_REVIEW SLOWER_FOR_SAME_WORK;
+  P04_DEMAND unmet=240 budgetRemainingMs=0; 91 yt-dlp ~83 s deadlines). Facts lane W651a (account C) diagnoses it -> speed fix order.
+- RUNNING: canary P05-P06 (`.tmp/ep001_canary_p07.sh`, log <channel>/build/runtime/autopilot_canary_p07_20261018.log, stops
+  before P07 so W647 ships first) + `claude_bridge.mjs watch` (BRIDGE_PENDING -> pending-groups -> bridge-haiku agent -> submit-answers).
+- RUNNING lanes (Luna): W650 (B, collect gate in isolated worktree), W648 (C, P12 accepts confirmed), W649 (B, SigLIP shadow +
+  benchmark), W651a (C, P04 wall-clock facts). Collect each with collect_lane.sh --merge (after W650 lands, the gate is isolated).
+- W646 REGATE: the main-checkout regate was invalidated (new untracked order files changed `git status` mid-pool -> would be
+  POOL_SOURCE_MUTATION; killed). Re-running isolated in .worktrees/regate-W646 (log .tmp/regate_W646.log; base d25606a). On rc=0
+  write plan/orders/W646/COLLECTED.md; retire regate-W646 with retire_worktrees.sh.
+- NEXT: ship #4 batch (W646 + W647 + W648 when collected; profile-binding check + readiness ahead-gaps first), then canary P07-P13.
