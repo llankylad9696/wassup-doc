@@ -3,7 +3,7 @@ import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
-import {purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
+import {purgeSupersededRunMedia, purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
 import {readControlPacket} from "./control_packet.mjs";
 import {readRegistry} from "./channel_projects.mjs";
 import {appendReleaseTimingEvents} from "./stage_timing.mjs";
@@ -660,6 +660,19 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     }
   } catch (error) {
     const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: "episode-media", ruleId: "terminal-episode-media", stale: true, reason: "episode media cleanup failed", action: "retained-error", error: String(error?.message || error)};
+    appendJournal(base, event);
+    actions.push(event);
+  }
+  // Storage HARD RULE: superseded-run media of a live episode is released as soon as the current run's P05 proves it dead.
+  try {
+    for (const purge of purgeSupersededRunMedia({root: base})) {
+      if (!purge.supersededRuns.length) continue;
+      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}/superseded-runs`, ruleId: "superseded-run-media", stale: true, reason: `runs superseded by ${purge.currentRunId}; ${purge.filesRemoved} files (${purge.bytesFreed} bytes) removed, ${purge.kept} retained for live P05 cache entries`, action: purge.status === "PURGED" ? "removed" : "retained-error"};
+      appendJournal(base, event);
+      actions.push(event);
+    }
+  } catch (error) {
+    const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: "episode-media", ruleId: "superseded-run-media", stale: true, reason: "superseded run media cleanup failed", action: "retained-error", error: String(error?.message || error)};
     appendJournal(base, event);
     actions.push(event);
   }

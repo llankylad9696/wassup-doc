@@ -396,3 +396,60 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
   receipt={...receipt,status:"PURGED",purgedAt:new Date().toISOString()};atomicJson(base,receiptPath,receipt);
   return {...receipt,receiptPath,receiptSha256:sha256File(safeProjectFile(base,receiptPath,"P13 purge receipt"))};
 }
+
+// Storage HARD RULE (2026-10-18: 49.7 GB of EP001 media sat in three superseded runs that P13 never purges, because P13 only
+// removes its own run). Once the current run has committed P05, a superseded run's media is dead unless a P05 cache entry the
+// current run actually uses (its identity is in that run's checks/units) points at it and the current run holds no identical copy;
+// P05 serves a purged prior-run file from the current run's copy (p05_pair.mjs), and a missing one re-checks that pair once.
+// Only videos/<EP>/_work/run-v1-<hash> directories other than current.json's run are touched; links are unlinked, never followed.
+const RUN_DIR = /^run-v1-[a-f0-9]{64}$/;
+const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+export function purgeSupersededRunMedia({root = process.cwd(), dryRun = false, lockRetry = PURGE_LOCK_RETRY} = {}) {
+  const base = path.resolve(root), pipelineRoot = path.join(base, "build", "runtime", "pipeline"), results = [];
+  if (!fs.existsSync(pipelineRoot)) return results;
+  for (const episode of fs.readdirSync(pipelineRoot).filter(name => /^EP\d{3}$/.test(name)).sort()) {
+    const current = readJson(base, `build/runtime/pipeline/${episode}/current.json`)?.runId;
+    const p05 = readJson(base, `build/runtime/pipeline/${episode}/receipts/P05.json`);
+    const work = path.join(base, "videos", episode, "_work");
+    if (!RUN_DIR.test(current || "") || p05?.runId !== current || !fs.existsSync(work) || fs.lstatSync(work).isSymbolicLink()) continue;
+    const units = path.join(pipelineRoot, episode, "runs", current, "checks", "units");
+    if (!fs.existsSync(units)) continue;
+    const live = new Set(fs.readdirSync(units).filter(name => name.endsWith(".json")).map(name => name.replace(/^recheck-/, "").slice(0, -5)));
+    const referenced = new Set(), cache = path.join(pipelineRoot, episode, "checks_cache");
+    if (fs.existsSync(cache)) for (const name of fs.readdirSync(cache)) {
+      if (!name.endsWith(".json") || !live.has(name.slice(0, -5))) continue;
+      for (const match of fs.readFileSync(path.join(cache, name), "utf8").matchAll(/_work(?:\\|\/)+(run-v1-[a-f0-9]{64})(?:\\|\/)+([^"\/]+)/g)) referenced.add(`${match[1]}/${match[2]}`);
+    }
+    const currentDir = path.join(work, current);
+    const runs = fs.readdirSync(work, {withFileTypes: true}).filter(entry => entry.isDirectory() && RUN_DIR.test(entry.name) && entry.name !== current).map(entry => entry.name).sort();
+    let filesRemoved = 0, bytesFreed = 0, kept = 0;
+    const locked = [];
+    const remove = (target, top) => {
+      const stat = fs.lstatSync(target);
+      if (stat.isSymbolicLink()) { if (!dryRun) fs.unlinkSync(target); return; }
+      if (stat.isDirectory()) {
+        for (const name of fs.readdirSync(target)) remove(path.join(target, name), top);
+        if (!dryRun && !removeLocked(target, {directory: true, ...lockRetry})) locked.push(rel(path.relative(base, target)));
+        return;
+      }
+      if (dryRun || removeLocked(target, lockRetry)) { filesRemoved += 1; bytesFreed += stat.size; } else locked.push(rel(path.relative(base, target)));
+    };
+    for (const run of runs) {
+      const dir = path.join(work, run);
+      if (fs.lstatSync(dir).isSymbolicLink()) { if (!dryRun) fs.unlinkSync(dir); continue; }
+      let retained = 0;
+      for (const name of fs.readdirSync(dir)) {
+        const target = path.join(dir, name), copy = path.join(currentDir, name);
+        const servedByCopy = () => { try { const a = fs.lstatSync(target), b = fs.lstatSync(copy); return a.isFile() && b.isFile() && !b.isSymbolicLink() && a.size === b.size && fileSha(target) === fileSha(copy); } catch { return false; } };
+        if (referenced.has(`${run}/${name}`) && !servedByCopy()) { retained += 1; continue; }
+        remove(target, dir);
+      }
+      kept += retained;
+      if (!dryRun && !retained && fs.existsSync(dir) && !fs.readdirSync(dir).length) removeLocked(dir, {directory: true, ...lockRetry});
+    }
+    const result = {episode, currentRunId: current, supersededRuns: runs, filesRemoved, bytesFreed, kept, dryRun, status: locked.length ? "LOCKED" : "PURGED", lockedPaths: locked};
+    if (!dryRun && runs.length) atomicJson(base, `build/runtime/episode-media-retention/${episode}.superseded.json`, {schemaVersion: 1, at: new Date().toISOString(), ...result});
+    results.push(result);
+  }
+  return results;
+}

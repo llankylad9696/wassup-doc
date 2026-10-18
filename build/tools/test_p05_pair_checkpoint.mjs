@@ -47,6 +47,11 @@ try{
   assert.equal(reusedMedia.reviewed.materialization.asset.path,currentMediaPath);
   assert.equal(reusedMedia.reviewed.materialization.pcCandidate.relativePath,currentMediaPath);
   assert(fs.existsSync(path.join(root,currentMediaPath)),"new run receives its own media copy");
+  assert(fs.statSync(path.join(root,currentMediaPath)).nlink>=2,"the new run's media is a hard link to the prior run's bytes, not a duplicate copy");
+  fs.rmSync(mediaFile);
+  const afterSupersededPurge=await checkpointPair({...mediaContext,runId:nextRun.runId},mediaPair,null);
+  assert.equal(mediaCalls,1,"a purged superseded run's media is served by the current run's own copy without a re-check");
+  assert.equal(afterSupersededPurge.reviewed.materialization.asset.path,currentMediaPath);
   fs.rmSync(path.join(root,"videos/EP937/_work"),{recursive:true,force:true});
   const thirdRunId=`run-v1-${"c".repeat(64)}`,thirdMediaPath=`videos/EP937/_work/${thirdRunId}/source.bin`,thirdMediaFile=path.join(root,thirdMediaPath);
   const purgedContext={...mediaContext,runId:thirdRunId,services:{candidateChecks:async()=>{mediaCalls++;fs.mkdirSync(path.dirname(thirdMediaFile),{recursive:true});fs.writeFileSync(thirdMediaFile,"fixture media");return {check:{decision:"REJECT"},checkContext:{requirement},materialization:{asset:{path:thirdMediaPath,sourceHash},file:thirdMediaFile,pcCandidate:{relativePath:thirdMediaPath}},checkedCandidate:candidate};}}};

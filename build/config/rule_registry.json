@@ -6547,6 +6547,55 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p03-folded-signature-keeps-shot-media-treatments",
+      "statement": "When P03 folds a replacement (signature) rule into a shot, the shot offers the rule's treatments beside its own media treatments (candidate and fallback sets are the same sorted union), so a signature the shot cannot bind at P10 falls back to the same footage instead of blocking the shot.",
+      "source": "EP001 rehearsal 2026-10-18: 34 essential literal shots carried only before-after-wipe/comparison/comparison-split (no paired-states binder exists) and P10 failed every ranked treatment",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "foldReplacementRules"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p03_requirements.mjs",
+          "symbol": "falls back to the shot's own footage",
+          "assertion": "an unbindable signature falls back to the shot's own footage"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "superseded-run-media-released",
+      "statement": "Storage HARD RULE: once an episode's current run has committed P05, every stale-state sweep releases superseded-run media under videos/<EP>/_work/run-v1-*, keeping only files a P05 cache entry the current run uses still needs and the current run lacks; P05 cross-run reuse hard-links the prior run's bytes instead of copying them and serves a purged prior-run file from the current run's own copy.",
+      "source": "user hard rule (cleanup whenever possible, no unnecessary storage); 2026-10-18 census: 49.7 GB of EP001 media in three superseded runs that P13 never purges",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/episode_media_retention.mjs",
+          "symbol": "purgeSupersededRunMedia"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/stale_state.mjs",
+          "symbol": "superseded-run-media"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_superseded_run_media_purge.mjs",
+          "symbol": "purgeSupersededRunMedia",
+          "assertion": "dead and unreferenced superseded media is released"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_pair_checkpoint.mjs",
+          "symbol": "hard link",
+          "assertion": "a purged superseded run's media is served by the current run's own copy without a re-check"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

@@ -61,13 +61,16 @@ export async function checkpointPair(context,pair,fairUse){
       if(asset){
         const base=path.resolve(context.root),oldFile=path.resolve(base,asset.path),workspace=path.resolve(base,"videos",context.episode,"_work"),current=path.resolve(workspace,context.runId);
         if(!oldFile.startsWith(`${workspace}${path.sep}`))throw Object.assign(new Error("P05 cached pair media is outside the episode workspace"),{code:"STALE_CHECKPOINT"});
-        const cachedMediaUsable=fs.existsSync(oldFile)&&fs.lstatSync(oldFile).isFile()&&!fs.lstatSync(oldFile).isSymbolicLink()&&crypto.createHash("sha256").update(fs.readFileSync(oldFile)).digest("hex")===asset.sourceHash;
+        const usableMedia=file=>fs.existsSync(file)&&fs.lstatSync(file).isFile()&&!fs.lstatSync(file).isSymbolicLink()&&crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")===asset.sourceHash;
+        // A superseded run's media may be purged once the current run holds its own copy (storage HARD RULE); that copy then serves.
+        const currentCopy=path.join(current,path.basename(oldFile)),oldUsable=usableMedia(oldFile),cachedMediaUsable=oldUsable||(oldFile!==currentCopy&&usableMedia(currentCopy));
         // A prior run's media can be purged (P13) or changed; re-check this pair once for the current run instead of aborting P05.
         if(!cachedMediaUsable){if(!unit.reused)throw Object.assign(new Error("P05 cached pair media is stale"),{code:"STALE_CHECKPOINT"});reused=false;
           const fresh=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}:run:${context.runId}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(pairCapabilityProjection(context.capabilitySnapshot)),route:sha(P05_JUDGE_ROUTE)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/recheck-${identity}.json`,schemaName:"P05PairCheckpointV1"},produce:producePair});
           reused=fresh.reused===true;result=JSON.parse(fresh.outputBytes.toString("utf8"));}else{
+        // The current run takes a hard link to the prior run's immutable, hash-checked bytes instead of a duplicate copy (copy only where linking fails).
         const newFile=path.join(current,path.basename(oldFile));
-        if(oldFile!==newFile){fs.mkdirSync(current,{recursive:true});if(fs.existsSync(newFile)){if(!fs.lstatSync(newFile).isFile()||fs.lstatSync(newFile).isSymbolicLink()||crypto.createHash("sha256").update(fs.readFileSync(newFile)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 current run media conflicts with cached pair"),{code:"STALE_CHECKPOINT"});}else fs.copyFileSync(oldFile,newFile);}
+        if(oldFile!==newFile){fs.mkdirSync(current,{recursive:true});if(fs.existsSync(newFile)){if(!fs.lstatSync(newFile).isFile()||fs.lstatSync(newFile).isSymbolicLink()||crypto.createHash("sha256").update(fs.readFileSync(newFile)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 current run media conflicts with cached pair"),{code:"STALE_CHECKPOINT"});}else if(oldUsable){try{fs.linkSync(oldFile,newFile);}catch{fs.copyFileSync(oldFile,newFile);}}}
         const oldRelative=asset.path,newRelative=path.relative(base,newFile).replaceAll("\\","/");
         const rebind=value=>typeof value==="string"?(value===oldRelative?newRelative:value===oldFile?newFile:value):Array.isArray(value)?value.map(rebind):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,rebind(item)])):value;
         result=rebind(result);}
