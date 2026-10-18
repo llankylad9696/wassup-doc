@@ -13,10 +13,12 @@ for name in "$@"; do
   # Protected (MANDATE.md disk hygiene, 2026-10-07): release infrastructure and the active EP001 candidate trees.
   case "$name" in ENG-rel|EP001-readiness|W383|main-baseline) echo "skip $name: protected"; continue;; esac
   case "$name" in */*|..*|"") echo "skip $name: invalid name"; continue;; esac
-  wt="$root/.worktrees/$name"
+  # RETIRE_PARENT selects the worktree parent; only the two repo-owned parents are allowed (2026-10-18: Claude agent worktrees).
+  parent="${RETIRE_PARENT:-.worktrees}"; case "$parent" in .worktrees|.claude/worktrees) ;; *) echo "REFUSED $name: RETIRE_PARENT must be .worktrees or .claude/worktrees"; continue;; esac
+  wt="$root/$parent/$name"
   [ -d "$wt" ] || { echo "skip $name: missing"; continue; }
   wt_real="$(realpath "$wt")" || { echo "REFUSED $name: worktree path cannot be resolved"; continue; }
-  case "$wt_real" in "$root_real"/.worktrees/*) ;; *) echo "REFUSED $name: resolved worktree is outside the engine .worktrees root"; continue ;; esac
+  case "$wt_real" in "$root_real/$parent"/*) ;; *) echo "REFUSED $name: resolved worktree is outside the engine $parent root"; continue ;; esac
   git -c safe.directory=* -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
   git -c safe.directory=* -C "$wt" rev-parse HEAD > "$out/$name.head" 2>/dev/null || echo unregistered > "$out/$name.head"
   # Keep the worktree's commits reachable after removal (unmerged lane commits would otherwise be garbage-collected).
