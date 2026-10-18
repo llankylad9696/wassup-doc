@@ -5669,3 +5669,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   PRESHIP_SLOWEST from ship j, next frozen speed-up; (4) COMPLETION_PLAN rows 3 (W621 long video multi-scene), 10 (provider circuit
   breaker), 12 (Modal render trial), 11 (streamed sourcing design) as Luna lanes on B/C while live stages run.
 - RUNNING now: ship 20261018j (wave 1 = 430) + canary-on-success; W642 merge+gate waiter (after preship); W642a dispatch waiter.
+
+## UPDATE 437 (2026-10-18 ~21:15 SAST) - ship j past preship (548/548, pool 31 min vs 79); W642 collected; W644 RUNNING
+- Ship 20261018j: preship completed 21:03 (pool wall 1869 s, utilisation 27.9%, critical path = test_engine_release_train 910 s);
+  now engine:release; the same background command runs bash .tmp/ep001_canary_p05.sh on rc=0.
+- W642 merged 892a05c (gate pass) + COLLECTED; ad2d8bc lane.sh rotation B, C, default last (+ registry row, test).
+- W642a facts collected: lane worktrees have no node_modules (lane.sh never prepared it); EPERM = <main>/.git/tqp-cache not writable.
+  W644 RUNNING (.worktrees/W644): node_modules junction + .lane_links manifest, retire unlinks manifest entries before its recursive
+  scan, tqp-cache writable root. Collect via collect_lane.sh --merge W644 <sha>, then verify one live lane worktree by hand.
+- QUEUED: W643a facts (test_engine_release_train time breakdown) dispatches when ship j exits.
