@@ -398,9 +398,9 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
 }
 
 // Storage HARD RULE (2026-10-18: 49.7 GB of EP001 media sat in three superseded runs that P13 never purges, because P13 only
-// removes its own run). Once the current run has committed P05, a superseded run's media is dead unless a P05 cache entry the
-// current run actually uses (its identity is in that run's checks/units) points at it and the current run holds no identical copy;
-// P05 serves a purged prior-run file from the current run's copy (p05_pair.mjs), and a missing one re-checks that pair once.
+// removes its own run). Once the current run has committed P05, a superseded run's file is released when no episode record names it
+// or the current run holds identical bytes (P05 then serves the current copy, p05_pair.mjs); a file an episode cache still names
+// stays until the user-confirmed episode clear (W569).
 // Only videos/<EP>/_work/run-v1-<hash> directories other than current.json's run are touched; links are unlinked, never followed.
 const RUN_DIR = /^run-v1-[a-f0-9]{64}$/;
 const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -412,16 +412,22 @@ export function purgeSupersededRunMedia({root = process.cwd(), dryRun = false, l
     const p05 = readJson(base, `build/runtime/pipeline/${episode}/receipts/P05.json`);
     const work = path.join(base, "videos", episode, "_work");
     if (!RUN_DIR.test(current || "") || p05?.runId !== current || !fs.existsSync(work) || fs.lstatSync(work).isSymbolicLink()) continue;
-    const units = path.join(pipelineRoot, episode, "runs", current, "checks", "units");
-    if (!fs.existsSync(units)) continue;
-    const live = new Set(fs.readdirSync(units).filter(name => name.endsWith(".json")).map(name => name.replace(/^recheck-/, "").slice(0, -5)));
-    const referenced = new Set(), cache = path.join(pipelineRoot, episode, "checks_cache");
-    if (fs.existsSync(cache)) for (const name of fs.readdirSync(cache)) {
-      if (!name.endsWith(".json") || !live.has(name.slice(0, -5))) continue;
-      for (const match of fs.readFileSync(path.join(cache, name), "utf8").matchAll(/_work(?:\\|\/)+(run-v1-[a-f0-9]{64})(?:\\|\/)+([^"\/]+)/g)) referenced.add(`${match[1]}/${match[2]}`);
-    }
     const currentDir = path.join(work, current);
     const runs = fs.readdirSync(work, {withFileTypes: true}).filter(entry => entry.isDirectory() && RUN_DIR.test(entry.name) && entry.name !== current).map(entry => entry.name).sort();
+    // W569: every cache and record of the episode stays usable until the user confirms the episode clear, so a superseded-run file that
+    // ANY episode record outside the superseded runs' own artifacts names (P05 cache entries, model calls, receipts, plans, the current
+    // run) is kept unless the current run holds identical bytes; only unreferenced files and exact duplicates are released.
+    const referenced = new Set(), supersededRunDirs = new Set(runs.map(run => path.join(pipelineRoot, episode, "runs", run)));
+    const scan = dir => {
+      for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+        const full = path.join(dir, entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) { if (!supersededRunDirs.has(full)) scan(full); continue; }
+        if (!/\.jsonl?$/.test(entry.name)) continue;
+        for (const match of fs.readFileSync(full, "utf8").matchAll(/_work(?:\\|\/)+(run-v1-[a-f0-9]{64})(?:\\|\/)+([^"\/]+)/g)) referenced.add(`${match[1]}/${match[2]}`);
+      }
+    };
+    scan(path.join(pipelineRoot, episode));
     let filesRemoved = 0, bytesFreed = 0, kept = 0;
     const locked = [];
     const remove = (target, top) => {

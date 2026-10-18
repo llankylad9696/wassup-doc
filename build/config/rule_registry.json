@@ -6612,7 +6612,7 @@
     },
     {
       "id": "superseded-run-media-released",
-      "statement": "Storage HARD RULE: once an episode's current run has committed P05, every stale-state sweep releases superseded-run media under videos/<EP>/_work/run-v1-*, keeping only files a P05 cache entry the current run uses still needs and the current run lacks; P05 cross-run reuse hard-links the prior run's bytes instead of copying them and serves a purged prior-run file from the current run's own copy.",
+      "statement": "Storage HARD RULE: once an episode's current run has committed P05, every stale-state sweep releases superseded-run media under videos/<EP>/_work/run-v1-*, releasing only files that no episode record outside the superseded runs names, or that the current run holds byte-identically (W569: anything an episode cache names stays until the user-confirmed clear); P05 cross-run reuse hard-links the prior run's bytes instead of copying them and serves a purged prior-run file from the current run's own copy.",
       "source": "user hard rule (cleanup whenever possible, no unnecessary storage); 2026-10-18 census: 49.7 GB of EP001 media in three superseded runs that P13 never purges",
       "enforcement": [
         {
@@ -6629,7 +6629,7 @@
           "kind": "test",
           "file": "build/tools/test_superseded_run_media_purge.mjs",
           "symbol": "purgeSupersededRunMedia",
-          "assertion": "dead and unreferenced superseded media is released"
+          "assertion": "media only the superseded run itself names, and unreferenced media, is released"
         },
         {
           "kind": "test",
