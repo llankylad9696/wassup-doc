@@ -11,6 +11,12 @@ import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {loadFairUsePolicy,sourceCreditCss,sourceCreditHtml} from "./fair_use_fallback.mjs";
 import {applyLookGrade} from "./look_grade.mjs";
+import {titleSafeInsets} from "./adaptive_contract.mjs";
+
+export function pTitleSafeZoneCss(width,height){
+  const safe=titleSafeInsets({width,height});
+  return `.p-safe-zone{position:absolute;inset:${safe.top} ${safe.right} ${safe.bottom} ${safe.left};overflow:hidden}.p-safe-credit{pointer-events:none}.p-safe-credit .p-source-credit{left:0;bottom:0}`;
+}
 
 const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const HASH=/^[a-f0-9]{64}$/i;
@@ -169,7 +175,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
       const framingStyle=pVisualFramingStyle(node);
       const source=kind==="video"?(hasWindow?`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" style="${framingStyle}" src="${escape(rel)}" alt=""/>`;
       const credit=["video","image"].includes(kind)&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
-      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
+      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit ? `<div class="p-safe-zone p-safe-credit" data-safe-zone="true">${credit}</div>` : ""}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
       if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
     const overlayInput=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId);
@@ -179,7 +185,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   const dirRel=`videos/${ep}/chapters/${chapterInput.chapterId}`,dir=projectFile(root,dirRel);fs.mkdirSync(dir,{recursive:true});
   const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const name=`support-${item.sha256}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
   const compositionId=`p11-${ep}-${chapterInput.chapterId}`;
-  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}.p-safe-zone{position:absolute;inset:8%;overflow:hidden}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-no-timeline data-duration="${((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
+  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}${pTitleSafeZoneCss(width,height)}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-no-timeline data-duration="${((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
   if(designedTimelines.length){
     // W626: a chapter with designed layers carries the staged vendor head, a local GSAP and one paused master timeline (the fixture-render contract).
     const gsapSource=fs.readFileSync(projectFile(root,"assets/vendor/gsap.min.js"),"utf8"),strictSafeGsap=gsapSource.replace("e((t=t||self).window=t.window||{})","e((t=t||self).window||{})");

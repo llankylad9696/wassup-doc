@@ -10,8 +10,17 @@ import {auditPPremiumGates} from "./p_premium_gates.mjs";
 
 const checkNames=["structure","sequence","text","layout","content","media"];
 const HASH=/^[a-f0-9]{64}$/i;
+const TITLE_SAFE_ISSUE_CODES=new Set(["clipped_text","container_overflow","text_box_overflow","canvas_overflow"]);
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 function fail(code,message){throw Object.assign(new Error(message),{code});}
+
+function textOutsideTitleSafeFindings(issues,chapterId){
+  return (Array.isArray(issues)?issues:[]).filter(issue=>TITLE_SAFE_ISSUE_CODES.has(issue?.code)).map(issue=>{
+    const selector=issue.selector||issue.elementSelector||issue.element||issue.target||"unknown element";
+    const timestamp=issue.timestamp??issue.time??issue.timeMs??issue.sampleTime??"unknown time";
+    return `TEXT_OUTSIDE_TITLE_SAFE chapter ${chapterId} element ${selector} timestamp ${timestamp} code ${issue.code}`;
+  });
+}
 
 // P11 audit identity excludes only reverse audit bindings. Artifact receipts still
 // bind the full serialized manifest bytes; P12 continues to use that full hash.
@@ -39,12 +48,18 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
     structure:html.includes(`data-composition-id="p11-${context.episode}-${chapterInput.chapterId}"`)&&html.includes("<main")&&html.includes("</main>"),
     sequence:JSON.stringify(actual)===JSON.stringify(expected)&&items.every((row,index)=>!index||row.startMs>=items[index-1].startMs),
     text:!/<script\b[^>]*>\s*(?:undefined|null|\[object Object\])/i.test(html)&&!html.includes("NaN"),
-    layout:/data-width="\d+"/.test(html)&&/data-height="\d+"/.test(html)&&/overflow:hidden/.test(html)&&(!expected.length||/data-safe-zone="true"/.test(html)),
+    layout:/data-width="\d+"/.test(html)&&/data-height="\d+"/.test(html)&&/overflow:hidden/.test(html)&&expected.every(id=>{
+      const marker=`data-node-id="${id}"`,start=html.indexOf(marker);if(start<0)return false;
+      const next=html.indexOf('<div class="clip"',start+marker.length),fragment=html.slice(start,next<0?undefined:next);
+      // A designed layer (map, chart, 3D) is a full-bleed graphic by design and is not inset; every other visual node's text sits in the title-safe zone.
+      return /data-safe-zone="true"/.test(fragment)||/data-designed-asset="/.test(fragment);
+    }),
     content:expected.every(id=>html.includes(`data-node-id="${id}"`))&&chapterInput.overlays.every(row=>html.includes(row.treatmentId))&&(chapterInput.assets||[]).filter(row=>row.credit&&Math.max(row.timelineStartMs,chapterInput.presentationStartMs)<Math.min(row.timelineEndMs,chapterInput.presentationEndMs)).every(row=>html.includes(`data-credit-for="${row.assetId}"`)),
     media:items.some(row=>row.kind==="audio"&&row.id===`chapter-mix-${chapterInput.chapterId}`)&&items.every(row=>Number.isInteger(row.startMs)&&Number.isInteger(row.durationMs)&&row.durationMs>=0),
   };
   checks.media=checks.media&&sourceOffsetsValid&&!new RegExp('<video\\b(?![^>]*\\bmuted\\b)[^>]*>','i').test(html);
   if(hyperframesCheck?.status!=="PASS")findings.push(`pinned HyperFrames check failed: ${hyperframesCheck?.errors?.join("; ")||"status not PASS"}`);
+  findings.push(...textOutsideTitleSafeFindings(hyperframesCheck?.issues,chapterInput.chapterId));
   for(const name of checkNames)if(!checks[name])findings.push(`${name} audit failed`);
   if(composition?.schemaVersion==="PChapterManifestV1"&&timeline.schemaVersion!=="PChapterTimelineV1")findings.push("premium audit requires current PChapterTimelineV1");
   if(timeline.schemaVersion==="PChapterTimelineV1"){

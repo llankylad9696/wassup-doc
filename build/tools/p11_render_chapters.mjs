@@ -163,10 +163,14 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
   finally{await session?.close?.();}
 }
 
-async function runPinnedCompositionCheck(context,chapterInput){
+export async function runPinnedCompositionCheck(context,chapterInput){
   const dir=path.join(context.root,"videos",context.episode,"chapters",chapterInput.chapterId),isolated=createNetworkIsolatedHyperFramesCli(context.root);
-  const result=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
-  return result.error||result.status!==0?{status:"FAIL",errors:[result.error?.message||result.stderr||`pinned HyperFrames check exited ${result.status}`]}:{status:"PASS",stdout:result.stdout||""};
+  const result=spawnSync(process.execPath,[isolated.cli,"check",dir,"--json"],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+  let report;
+  try{report=JSON.parse(result.stdout||"");}catch(error){return {status:"FAIL",errors:[result.error?.message||result.stderr||`pinned HyperFrames check returned invalid JSON: ${error.message}`],issues:[]};}
+  const issues=[];const visit=value=>{if(Array.isArray(value)){for(const row of value)visit(row);return;}if(value&&typeof value==="object"){if(typeof value.code==="string")issues.push(value);for(const [key,child] of Object.entries(value))if(key!=="code")visit(child);}};visit(report);
+  const errors=result.error||result.status!==0?[result.error?.message||result.stderr||`pinned HyperFrames check exited ${result.status}`]:[];
+  return {status:errors.length?"FAIL":"PASS",errors,issues,report};
 }
 
 // W515: `generation` (>=1) publishes beside the first pass (render/g<N>/); `onlyChapterIds` prepares, renders and audits exactly those chapters and carries the

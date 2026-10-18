@@ -78,6 +78,22 @@ const BASE = Object.freeze({
   spatial: { maxPerFiveMinutes: 3, minSameModeSpacingSec: 45 },
 });
 
+/** TV title-safe inset derived from the shared adaptive text margins. */
+export function titleSafeInsets({ width, height } = {}) {
+  const canvasWidth = Number(width), canvasHeight = Number(height);
+  if (!Number.isFinite(canvasWidth) || canvasWidth <= 0 || !Number.isFinite(canvasHeight) || canvasHeight <= 0) {
+    throw new TypeError("titleSafeInsets requires positive finite width and height");
+  }
+  const margins = BASE.text.safeMarginPx;
+  const percent = (value, dimension) => `${Number((value / dimension * 100).toFixed(6)).toString()}%`;
+  return Object.freeze({
+    top: percent(margins.top, canvasHeight),
+    right: percent(margins.right, canvasWidth),
+    bottom: percent(margins.bottom, canvasHeight),
+    left: percent(margins.left, canvasWidth),
+  });
+}
+
 const CORE_PRESETS = Object.freeze({
   documentary: { cuts: [9, 17], minShot: 2.5, maxShot: 16, maxTransition: "dissolve", kinds: ["cut", "dissolve", "push"], ambience: -31, ambienceDensity: 0.65, voMargin: 12, wpm: [125, 150], pause: 1.12, read: 2.8, font: 42, words: 12, sfx: [0.2, 0.9], pattern: 105, cold: 12, payoff: 75, devices: ["question", "promise", "evidence-reveal"], maxMap: 2, mapSpace: 60, chapter: 300, source: { archival: 0.5, stock: 0.35, generated: 0.08, sot: 0.16, designed: 0.22, evidence: 0.5 }, literal: "literal-with-context" },
   listicle_senior: { cuts: [9, 12], minShot: 3, maxShot: 14, maxTransition: "push", kinds: ["cut", "dissolve", "push"], ambience: -36, ambienceDensity: 0.35, voMargin: 15, wpm: [118, 140], pause: 1.32, read: 3.2, font: 48, words: 10, sfx: [0.1, 0.65], pattern: 90, cold: 8, payoff: 36, devices: ["calm-question", "clear-promise", "relevance-first"], maxMap: 1, mapSpace: 90, source: { archival: 0.4, stock: 0.25, generated: 0.06, sot: 0.15, designed: 0.2, evidence: 0.5 }, literal: "literal-first" },

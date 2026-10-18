@@ -1121,6 +1121,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/shared_provider_cache.mjs",
   "build/tools/test_w529_p04_speed.mjs",
   "build/tools/test_p11_render_route.mjs",
+  "build/tools/test_title_safe_containment.mjs",
   "build/tools/test_render_oracle_static.mjs",
   "build/tools/test_flash_detection.mjs",
   "build/tools/test_p12_p13_pipeline.mjs",

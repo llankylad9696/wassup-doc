@@ -1044,6 +1044,30 @@
       "status": "enforced"
     },
     {
+      "id": "tv-title-safe-containment",
+      "statement": "Rendered chapter text uses the shared adaptive text margins as its title-safe inset, and every visual node fragment is contained by its own safe-zone wrapper; pinned browser layout issues for clipped or overflowing text fail P11 at any severity.",
+      "source": "plan/orders/W635/W635.opus.md: Design steps 1-3 and Acceptance",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/adaptive_contract.mjs",
+          "symbol": "titleSafeInsets"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_chapter_audit.mjs",
+          "symbol": "TEXT_OUTSIDE_TITLE_SAFE"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_title_safe_containment.mjs",
+          "symbol": "TEXT_OUTSIDE_TITLE_SAFE",
+          "assertion": "assert(audit.findings.some(row=>row.startsWith(\"TEXT_OUTSIDE_TITLE_SAFE\")),`outside safe-zone did not fail containment: ${JSON.stringify(check.report)}`);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "parallax-depth-is-suggestion-only",
       "statement": "Depth maps suggest relative depth only; they do not establish factual meaning, rights, treatment eligibility, or foreground-layer authorization.",
       "source": "docs/PARALLAX_CONTRACT.md: Depth remains a geometric suggestion; it does not establish factual meaning or rights.",
