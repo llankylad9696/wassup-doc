@@ -20,9 +20,12 @@ authorizeMediaReviewTransmission({root,actor:"agent",userStatement,reason:"isola
 const jpeg=await sharp({create:{width:2,height:2,channels:3,background:{r:20,g:140,b:220}}}).jpeg().toBuffer();
 const wav=Buffer.alloc(46);wav.write("RIFF",0);wav.writeUInt32LE(38,4);wav.write("WAVE",8);wav.write("fmt ",12);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(2,40);wav.writeInt16LE(0,44);
 const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
+const canonicalTest=value=>Array.isArray(value)?`[${value.map(canonicalTest).join(",")}]`:value&&typeof value==="object"?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${canonicalTest(value[key])}`).join(",")}}`:JSON.stringify(value);
 fs.mkdirSync(path.join(root,"media"),{recursive:true});fs.writeFileSync(path.join(root,"media/frame.jpg"),jpeg);fs.writeFileSync(path.join(root,"media/voice.wav"),wav);
 const request={schemaVersion:1,requestId:"fixture-review-call",episode,runId:"fixture-run",scope:"P05_OBSERVATION",itemId:"fixture-item",producer:{provider:"local-renderer",model:"renderer-v1",requestId:"producer-render-1",sessionId:null},frames:[{mediaId:"frame-1",path:"media/frame.jpg",sha256:hash(jpeg),mimeType:"image/jpeg"}],audio:[{mediaId:"voice-1",path:"media/voice.wav",sha256:hash(wav),mimeType:"audio/wav"}],promptQuestions:[{questionId:"q-image",mediaIds:["frame-1"],question:"What is visibly shown?"},{questionId:"q-audio",mediaIds:["voice-1"],question:"What sound is audible?"},{questionId:"q-pair",mediaIds:["frame-1","voice-1"],question:"Describe the visible and audible facts separately."}],qualificationPath:"build/qualification/not-qualified.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
 assert.equal(validateGeminiActualMediaRequest(request).requestId,request.requestId);
+const imageOnly={...request,audio:[],promptQuestions:[request.promptQuestions[0]]};
+assert.equal(validateGeminiActualMediaRequest(imageOnly).audio.length,0,"image-only review requests are valid for the P12 fallback");
 assert.throws(()=>validateGeminiActualMediaRequest({...request,promptQuestions:[request.promptQuestions[1]]}));
 assert.throws(()=>validateGeminiActualMediaRequest({...request,promptQuestions:[{...request.promptQuestions[0],mediaIds:["frame-1","frame-1"]},request.promptQuestions[1],request.promptQuestions[2]]}));
 const observer=createGeminiActualMediaObserver({root});
@@ -35,6 +38,33 @@ for(const name of Object.keys(process.env).filter(name=>/^GEMINI_API_KEY(_\d+)?$
 for(let index=0;index<8;index++){const name=index===0?"GEMINI_API_KEY":`GEMINI_API_KEY_${index+1}`;priorGeminiEnv.set(name,priorGeminiEnv.get(name));process.env[name]=`fixture-gemini-key-${index+1}`;}
 process.env.PRODUCTION_AGENT="agent";
 const env={...loadEnv(root),...process.env},buckets=geminiConfiguredKeyBucketPairs(env).map(pair=>pair.bucketId);
+const injectedResult=(args,verdict,answer,sequence)=>{
+  const hashText=value=>hash(Buffer.from(value));
+  const attached=new Set((args.actualMediaManifest||[]).map(m=>m.mediaId));
+  const rows=request.promptQuestions.filter(q=>q.mediaIds.every(id=>attached.has(id))).map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer}));
+  const text=JSON.stringify({observations:rows,verdict,findings:[]}),startedAt=new Date().toISOString(),completedAt=new Date(Date.now()+1).toISOString();
+  const media=args.actualMediaManifest||[];
+  return {text,finishReason:"stop",responseId:`injected-response-${sequence}`,authoredBy:{promptSha256:hashText(`${args.systemText}\n---\n${args.userText}`)},usage:{inputTokens:10,outputTokens:10},mediaTransportEvidence:{requestId:args.actualMediaRequestId,provider:"gemini",model:"gemini-3.5-flash-lite",endpoint:"generateContent",providerProjectKeyBucket:buckets[0],providerResponseId:`injected-provider-response-${sequence}`,requestBodySha256:"a".repeat(64),responseBodySha256:hashText(text),responseSchemaSha256:hashText(canonicalTest(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA)),inputTokenSource:"gemini-countTokens",tokenCount:10,countTokensCalls:1,startedAt,completedAt,finishReason:"STOP",media:media.map(m=>({...m}))}};
+};
+const observeInjected=async({verdicts,answers=[],audio=true,escalation={effectiveVerdict:"FAIL",outcome:"confirmed",receipt:{outcome:"confirmed"}},imageAnswer="image tie-break"})=>{
+  let sequence=0;const calls=[];const runTask=async(_root,task,args)=>{calls.push({task,id:args.actualMediaRequestId});sequence++;if(task==="p12-media-tiebreak-image")return {text:JSON.stringify({observations:[{questionId:"q-image",mediaIds:["frame-1"],answer:imageAnswer}],verdict:"PASS",findings:[]}),responseId:"image-tiebreak-response",authoredBy:{provider:"claude-local",model:"claude-haiku-5-5"}};return injectedResult(args,verdicts[sequence-1],answers[sequence-1]||"synthetic observation",sequence);};
+  const escalate=async()=>typeof escalation==="function"?escalation():escalation;const injected=createGeminiActualMediaObserver({root,runTask,escalate,qualificationMode:true});
+  const req=audio?request:imageOnly;return {result:await injected.observe(req),calls};
+};
+// Qualification mode fingerprints the qualification file it is given; the injected cases need it to exist.
+fs.mkdirSync(path.join(root,"build/qualification"),{recursive:true});fs.writeFileSync(path.join(root,"build/qualification/not-qualified.json"),"{}\n");
+const confirmed=await observeInjected({verdicts:["PASS","PASS"],answers:[" Café\nBLUE ","café blue"]});
+assert.equal(confirmed.result.observation.verdict,"PASS");assert.equal(confirmed.calls.length,2);assert.ok(confirmed.result.evidence.confirmationSha256);
+const mismatch=await observeInjected({verdicts:["PASS","FAIL"],escalation:{effectiveVerdict:"FAIL",outcome:"overridden",receipt:{outcome:"overridden"}}});
+assert.equal(mismatch.result.observation.verdict,"FAIL");
+const thirdMajority=await observeInjected({verdicts:["PASS","FAIL","PASS"],escalation:{effectiveVerdict:"PASS",outcome:"unconfirmed",receipt:{outcome:"unconfirmed"}}});
+assert.equal(thirdMajority.result.observation.verdict,"PASS");assert.ok(thirdMajority.result.evidence.calls.some(c=>c.requestId.endsWith("-third")));
+const noMajority=await observeInjected({verdicts:["PASS","FAIL","UNCERTAIN"],answers:["one","two","three"],escalation:{effectiveVerdict:"PASS",outcome:"unconfirmed",receipt:{outcome:"unconfirmed"}}});
+assert.equal(noMajority.result.observation.verdict,"FAIL");assert.ok(noMajority.result.observation.findings.some(f=>f.code==="UNCONFIRMED_ACCEPT"));
+const imageTie=await observeInjected({verdicts:["PASS","FAIL"],audio:false,escalation:{effectiveVerdict:"PASS",outcome:"unconfirmed",receipt:{outcome:"unconfirmed"}}});
+assert.equal(imageTie.calls.at(-1).task,"p12-media-tiebreak-image");assert.equal(imageTie.result.observation.verdict,"PASS");
+const firstFail=await observeInjected({verdicts:["FAIL"],escalation:{effectiveVerdict:"FAIL",outcome:"confirmed",receipt:{outcome:"confirmed"}}});
+assert.equal(firstFail.calls.length,1);assert.equal(firstFail.result.observation.verdict,"FAIL");
 let generateBody=null,countBody=null,generateCalls=0,countCalls=0;
 globalThis.fetch=async (url,options={})=>{
   const body=JSON.parse(options.body);

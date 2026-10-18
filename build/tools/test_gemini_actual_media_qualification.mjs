@@ -5,7 +5,7 @@ import path from "node:path";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {validateGeminiActualMediaQualification,validateGeminiActualMediaSpendAuthority,qualifyGeminiActualMedia,scoreGeminiActualMediaCase} from "./lib/gemini_actual_media_qualification.mjs";
-import {validateGeminiActualMediaRequest} from "./lib/gemini_actual_media_observer.mjs";
+import {validateGeminiActualMediaRequest,createGeminiActualMediaObserver} from "./lib/gemini_actual_media_observer.mjs";
 
 const root=makeTestTempDir("gemini-actual-media-qualification-");
 const episode=assertFixtureEpisode(`EP${"9"}${"02"}`);
@@ -15,6 +15,9 @@ const auth=validateGeminiActualMediaSpendAuthority({root,path:"build/config/stan
 assert.equal(auth.ok,true);
 assert.equal(validateGeminiActualMediaSpendAuthority({root,path:"build/config/missing.json",model:"gemini-3.5-flash-lite"}).ok,false);
 const config=JSON.parse(fs.readFileSync(path.join(root,"build/config/standing_user_authorizations.json"),"utf8"));config.geminiFreeTierReview[0].enabled=false;fs.writeFileSync(path.join(root,"build/config/standing_user_authorizations.json"),JSON.stringify(config));
+assert.equal(typeof createGeminiActualMediaObserver,"function","qualification uses the production observer adapter");
+assert.match(fs.readFileSync(new URL("./lib/gemini_actual_media_qualification.mjs",import.meta.url),"utf8"),/observer\.observe\(/,"qualification scores responses from the production observer");
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8")).tasks["p12-media-tiebreak-image"],{provider:"claude-local",model:"claude-haiku-5-5",requiresVision:true,requiresAudio:false,maxTokens:6000,mayAccept:false,allowModelFallback:false,fallbackModels:[],rule:"W648: image-only tie-break for an unconfirmed P12 PASS when gemini-3.8-flash is unavailable (user 2026-10-18)"});
 assert.equal(validateGeminiActualMediaSpendAuthority({root,path:"build/config/standing_user_authorizations.json",model:"gemini-3.5-flash-lite"}).code,"SPEND_AUTHORITY_REQUIRED");
 copy("build/config/standing_user_authorizations.json");
 const unavailable=validateGeminiActualMediaQualification({root,path:"build/qualification/fixture-available.json",model:"gemini-3.5-flash-lite"});
@@ -29,7 +32,7 @@ const fake=Buffer.from([0xff,0xd8,0xff,0xd9]);
 fs.writeFileSync(path.join(root,"synthetic.jpg"),fake);
 const request={schemaVersion:1,requestId:"qualification-fixture",episode,runId:"synthetic-run",scope:"QUALIFICATION",itemId:"synthetic-case",producer:{provider:"fixture",model:"fixture-v1",requestId:"source-producer",sessionId:null},frames:[{mediaId:"frame",path:"synthetic.jpg",sha256:hash(fake),mimeType:"image/jpeg"}],audio:[{mediaId:"voice",path:"synthetic.jpg",sha256:hash(fake),mimeType:"audio/wav"}],promptQuestions:[{questionId:"both",mediaIds:["frame","voice"],question:"Describe both media."}],qualificationPath:"qualification.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
 assert.equal(validateGeminiActualMediaRequest(request).scope,"QUALIFICATION");
-const dry=await qualifyGeminiActualMedia({root,manifestPath:"build/qualification/missing-manifest.json",spendAuthorityPath:"build/config/standing_user_authorizations.json",outDir:"build/qualification/dry",maxRequests:8,maxUsd:0,live:false});
+const dry=await qualifyGeminiActualMedia({root,manifestPath:"build/qualification/missing-manifest.json",spendAuthorityPath:"build/config/standing_user_authorizations.json",outDir:"build/qualification/dry",maxRequests:24,maxUsd:0,live:false});
 assert.equal(dry.status,"INVALID");assert.equal(dry.exitCode,2,"missing director-derived benchmark fails before any dispatch");
 assert.equal(fs.existsSync(path.join(root,"build/runtime/gemini_admission/state.json")),false,"qualification validation did not initialize provider admission state");
 removeTempDirSafe(root);

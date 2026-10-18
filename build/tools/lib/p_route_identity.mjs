@@ -13,7 +13,7 @@ export const P_ROUTE_TASK_STAGES = Object.freeze({
   "p12-independent-review":"P12", "p12-creative-acceptance":"P12", "gemini-actual-media-observer":"P12", "gemini-watchthrough-image-observer":"P12", "gemini-media-escalator":"P09",
   "gemini-p-audio-observer":"P09", "gemini-p-audio-reviewer":"P09",
   "media-triage-metadata":"P00", "media-triage-visual":"P00", "media-review":"P00",
-  "media-review-structured":"P00", "media-review-strong":"P00", "semantic-frame-review":"P00", "semantic-frame-review-tiebreak":"P00", "p06-subject-grounding":"P06", "p06-subject-grounding-check":"P06",
+  "media-review-structured":"P00", "media-review-strong":"P00", "semantic-frame-review":"P00", "semantic-frame-review-tiebreak":"P00", "p12-media-tiebreak-image":"P12", "p06-subject-grounding":"P06", "p06-subject-grounding-check":"P06",
   "snapshot-smoke-review":"P00", "generated-image-review":"P00", "temporal-frame-verdict-review":"P00",
   "narration-review":"P00", "music-review":"P00", "sfx-review":"P00", "owned-library-review":"P00",
   "script-draft":"P00", "script-revise":"P00", "storyboard-revision-draft":"P00",

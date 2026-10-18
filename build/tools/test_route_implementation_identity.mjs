@@ -58,7 +58,7 @@ test("route prompt and task spec changes stale their own identity",()=>withSourc
   mutate(root,"build/tools/lib/gemini_p_audio_qualification.mjs","Describe only the attached audible evidence","Describe only the attached recorded evidence");
   assert.notDeepEqual(p09(root),before[0]);assert.deepEqual(p12(root),before[1]);
   const after=[p09(root),p12(root)];
-  mutate(root,"build/tools/lib/gemini_actual_media_qualification.mjs","Observe the attached media only.","Observe the attached media carefully.");
+  mutate(root,"build/tools/lib/gemini_actual_media_qualification.mjs","qualification countTokens invocation cap reached","qualification countTokens call cap reached");// W648: the prompt now lives in the observer
   assert.deepEqual(p09(root),after[0]);assert.notDeepEqual(p12(root),after[1]);
   const prior=p12(root),config=path.join(root,"build/config/llm_routing.json"),routing=JSON.parse(fs.readFileSync(config,"utf8"));
   routing.tasks["gemini-actual-media-observer"].maxTokens-=1;fs.writeFileSync(config,JSON.stringify(routing));

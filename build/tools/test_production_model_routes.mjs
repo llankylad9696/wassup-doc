@@ -82,7 +82,9 @@ for (const [taskName, route] of Object.entries(routeSources["build/config/llm_ro
   const key = `${route.provider}/${route.model}`;
   if (route.provider === "gemini") assert.equal(route.mayAccept, false, `${taskName} Gemini observation route must be non-authoritative`);
   // W629 (user 2026-10-17 "On tie breaks you can also use haiku surely at low cost"): Haiku only breaks a split vote, never accepts alone.
-  else if (key === "claude-local/claude-haiku-5-5") assert.deepEqual([taskName, route.mayAccept], ["semantic-frame-review-tiebreak", false], `${taskName}: Haiku is approved only as the non-accepting treatment-review tie-break`);
+  // DECISIONS "P12 media review: accepts are confirmed; tie-break never stops production (2026-10-18)": Haiku is also the image-only
+  // P12 tie-break when gemini-3.8-flash is unavailable. Both routes are non-accepting.
+  else if (key === "claude-local/claude-haiku-5-5") assert.ok(["semantic-frame-review-tiebreak", "p12-media-tiebreak-image"].includes(taskName) && route.mayAccept === false, `${taskName}: Haiku is approved only as a non-accepting tie-break (treatment review or P12 image)`);
   else assert(allowedDecisionRoutes.has(key), `${taskName} must use an approved production route, found ${key}`);
   for (const model of route.fallbackModels || []) assert(!/astra|gpt-6-sol|opencode/i.test(model), `${taskName} fallback must reject ${model}`);
 }
