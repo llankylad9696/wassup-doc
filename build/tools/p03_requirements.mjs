@@ -466,7 +466,7 @@ function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing,
 /**
  * F20b: P07 presents each shot with ONE candidate+treatment that must serve every opportunity on that shot. A scheduled rule that is
  * not an overlay (a signature such as a before/after wipe) is the shot's presentation, so it is folded into the shot's base row: the
- * base row takes the rule's treatments and adds its data refs and evidence needs, and the separate rule row is dropped. Without this a
+ * base row adds the rule's treatments to its own and adds its data refs and evidence needs, and the separate rule row is dropped. Without this a
  * rule whose treatments share nothing with the base (EP001: 17 before/after shots) made the shot impossible. Overlay rules (numbers,
  * maps, tracking) stay separate rows; P07 resolves them as overlays and never groups them with the base.
  */
@@ -479,7 +479,11 @@ export function foldReplacementRules(requirements) {
     if (!base) continue;
     if (folded.has(base.opportunityId)) throw fail("SCHEMA_MISMATCH", `shot ${base.opportunityId} carries more than one replacement rule (${folded.get(base.opportunityId).ruleId}, ${row.ruleId})`);
     const refs = new Map([...base.dataRefs, ...row.dataRefs].map(ref => [`${ref.kind} ${(ref.refIds || []).join(",")}`, ref]));
-    folded.set(base.opportunityId, {...base, dataRefs: [...refs.values()], candidateTreatmentIds: [...row.candidateTreatmentIds], fallbackTreatmentIds: [...row.fallbackTreatmentIds],
+    // The shot keeps its own media treatments beside the rule's: a signature the shot's data cannot bind (no P10 paired-states binder
+    // for before/after or comparison) then falls back to the same footage instead of failing every ranked option (2026-10-18
+    // rehearsal: 34 literal shots carried only before-after-wipe/comparison/comparison-split and P10 blocked).
+    const treatments = [...new Set([...row.candidateTreatmentIds, ...base.candidateTreatmentIds])].sort();
+    folded.set(base.opportunityId, {...base, dataRefs: [...refs.values()], candidateTreatmentIds: treatments, fallbackTreatmentIds: [...treatments],
       evidenceRequired: base.evidenceRequired || row.evidenceRequired, actionRequired: base.actionRequired || row.actionRequired, namedEntityRequired: base.namedEntityRequired || row.namedEntityRequired, ruleId: base.ruleId});
     dropped.add(row.opportunityId);
   }

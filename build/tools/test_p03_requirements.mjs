@@ -226,7 +226,9 @@ assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback
   const out = foldReplacementRules([base, before, stat]);
   assert.deepEqual(out.map(row => row.opportunityId), [base.opportunityId, stat.opportunityId], "the signature row is folded away; the overlay row stays");
   const shot = out[0];
-  assert.deepEqual(shot.candidateTreatmentIds, ["before-after-wipe"], "the shot is presented by the rule's treatments");
+  assert.deepEqual(shot.candidateTreatmentIds, [...new Set(["before-after-wipe", ...base.candidateTreatmentIds])].sort(), "the shot offers the rule's treatments beside its own media treatments");
+  assert.deepEqual(shot.fallbackTreatmentIds, shot.candidateTreatmentIds, "the fallback set is the same union");
+  assert(base.candidateTreatmentIds.every(id => shot.candidateTreatmentIds.includes(id)), "an unbindable signature falls back to the shot's own footage (2026-10-18 rehearsal P10)");
   assert.equal(shot.ruleId, base.ruleId, "the shot keeps its base identity");
   assert(shot.dataRefs.some(ref => ref.kind === "paired-states"), "the rule's data needs travel with the shot");
   const other = rule("essential-3d", "signature", ["object-3d"], []);
