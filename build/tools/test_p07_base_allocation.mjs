@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {allocateBaseAndSignature, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
+import {allocateBaseAndSignature, foldedRuleOutcomes, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
 import {allocateWithSeparateCheckpoints,buildP07GapSlots} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
@@ -61,6 +61,17 @@ const valid = await allocateBaseAndSignature({inventory, opportunities, wordAlig
 assert.deepEqual([allocationRoute.task,allocationRoute.provider,allocationRoute.model,allocationRoute.reasoningEffort],["p07-base-allocation","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
+{
+  const foldedRequirements = [{...opportunities.requirements[0], foldedRules: [{ruleId: "before-after", requiredness: "essential", minCount: 1, treatmentIds: ["map"]}]}];
+  const selected = [valid.beats[0]], offered = [{opportunityIds: ["op-base"], options: [{treatmentId: "map"}]}];
+  const short = foldedRuleOutcomes({beats: selected, requirements: foldedRequirements, options: offered});
+  assert.deepEqual(short, [{ruleId: "before-after", eligible: 1, needed: 1, used: 0, status: "short"}], "short: offered essential folded treatment records the miss");
+  assert(validateStoryboardAllocation({...valid, foldedRuleOutcomes: short}, context).errors.includes("FOLDED_RULE_SHORT before-after needs 1 uses 0"));
+  assert.deepEqual(foldedRuleOutcomes({beats: [{...selected[0], treatmentId: "map"}], requirements: foldedRequirements, options: offered}), [{ruleId: "before-after", eligible: 1, needed: 1, used: 1, status: "met"}], "met: selected folded treatment satisfies its minimum");
+  assert.deepEqual(foldedRuleOutcomes({beats: selected, requirements: foldedRequirements, options: [{opportunityIds: ["op-base"], options: [{treatmentId: "push"}]}]}), [{ruleId: "before-after", eligible: 0, needed: 0, used: 0, status: "unavailable-no-verified-pair"}], "unavailable: no offered verified-pair treatment is recorded without an error");
+  const unavailable = foldedRuleOutcomes({beats: selected, requirements: foldedRequirements, options: [{opportunityIds: ["op-base"], options: [{treatmentId: "push"}]}]});
+  assert.equal(validateStoryboardAllocation({...valid, foldedRuleOutcomes: unavailable}, context).ok, true, "unavailable-no-verified-pair never blocks allocation");
+}
 // F22: a unit that will carry an essential designed overlay is marked, and the designed share left for the rest is stated.
 {let mixRequest;const firstUnit=JSON.parse(allocationRoute.userText).options[0],span={opportunityId:"opp-overlay",wordStartMs:firstUnit.wordStartMs,wordEndMs:firstUnit.wordEndMs};
 await allocateBaseAndSignature({inventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices), request => {mixRequest=request;}), opusBudget: budget, visualMixTargets:{maximumDesignedShare:0.4}, designedOverlay:{spans:[span],episodeUnits:10,carryingUnits:2}});

@@ -477,13 +477,19 @@ export function foldReplacementRules(requirements) {
     if (row.kind === "base" || requiresOverlay(row)) continue;
     const base = baseByUnit.get(opportunityUnitKey(row));
     if (!base) continue;
-    if (folded.has(base.opportunityId)) throw fail("SCHEMA_MISMATCH", `shot ${base.opportunityId} carries more than one replacement rule (${folded.get(base.opportunityId).ruleId}, ${row.ruleId})`);
+    const existingRules = folded.get(base.opportunityId)?.foldedRules || base.foldedRules || [];
+    if (existingRules.some(rule => rule.ruleId !== row.ruleId)) throw fail("SCHEMA_MISMATCH", `shot ${base.opportunityId} carries more than one replacement rule (${existingRules[0].ruleId}, ${row.ruleId})`);
     const refs = new Map([...base.dataRefs, ...row.dataRefs].map(ref => [`${ref.kind} ${(ref.refIds || []).join(",")}`, ref]));
     // The shot keeps its own media treatments beside the rule's: a signature the shot's data cannot bind (no P10 paired-states binder
     // for before/after or comparison) then falls back to the same footage instead of failing every ranked option (2026-10-18
     // rehearsal: 34 literal shots carried only before-after-wipe/comparison/comparison-split and P10 blocked).
     const treatments = [...new Set([...row.candidateTreatmentIds, ...base.candidateTreatmentIds])].sort();
+    const foldedRules = new Map(existingRules.map(rule => [rule.ruleId, rule]));
+    const previousRule = foldedRules.get(row.ruleId);
+    foldedRules.set(row.ruleId, {ruleId: row.ruleId, requiredness: row.requiredness, minCount: Math.max(previousRule?.minCount || 0, row.minCount || 0),
+      treatmentIds: [...new Set([...(previousRule?.treatmentIds || []), ...(row.candidateTreatmentIds || [])])].sort()});
     folded.set(base.opportunityId, {...base, dataRefs: [...refs.values()], candidateTreatmentIds: treatments, fallbackTreatmentIds: [...treatments],
+      foldedRules: [...foldedRules.values()].sort((a, b) => lexical(a.ruleId, b.ruleId)),
       evidenceRequired: base.evidenceRequired || row.evidenceRequired, actionRequired: base.actionRequired || row.actionRequired, namedEntityRequired: base.namedEntityRequired || row.namedEntityRequired, ruleId: base.ruleId});
     dropped.add(row.opportunityId);
   }
@@ -648,6 +654,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
         inventoryQuery,
         status: "DERIVED",
       };
+      Object.defineProperty(requirement, "minCount", {value: rule.minCount, enumerable: false});
       requireSchema(requirement, REQUIREMENT_SCHEMA, "VisualRequirementV1");
       requirements.push(requirement);
     }
