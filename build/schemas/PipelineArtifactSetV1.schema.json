@@ -170,6 +170,43 @@
               "namedEntityRequired": {
                 "type": "boolean"
               },
+              "foldedRules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ruleId",
+                    "requiredness",
+                    "minCount",
+                    "treatmentIds"
+                  ],
+                  "properties": {
+                    "ruleId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requiredness": {
+                      "enum": [
+                        "essential",
+                        "optional"
+                      ]
+                    },
+                    "minCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "treatmentIds": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              },
               "claimLevel": {
                 "enum": [
                   "literal",
