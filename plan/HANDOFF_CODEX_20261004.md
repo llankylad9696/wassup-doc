@@ -5424,3 +5424,20 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   bottom-up; refuses protected trees; verified junction + hard-link targets survive). Removed old rehearsal copy
   .tmp/w624-rehearsal/20261017T093409Z-e3a1d756 (5.4 GB logical, mostly hard links). Disk 41 GB free (92% used). A du census of .tmp,
   .worktrees, .claude/worktrees, videos, channel videos/runtime is running (task bk2ozm4j3); next: remove what is unneeded with the tool.
+
+## UPDATE 416 (2026-10-18 ~11:35 SAST) - ship #1 FAILED preship (4 tests, fixed); ship #1b RUNNING; P09 rehearsal fixes x5 more; 22 GB freed
+- Ship 10:10 failed preship (release not started): test_artifact_set_schema_sync (W637 mediaType -> schema synced), test_treatment_fallback
+  (callout qualified 10-17; fixture now sets its own unqualified state), test_w495_p04_sourcing (regexes behind bf2288d/openOnly),
+  test_w606 (audio benchmark approval had expired; dry-run now validates inside the approval window - no clock-driven failure). c18f7e1.
+  Preship took 2315 s vs 554 s baseline: genuine - widely imported libs changed, 519/541 tests re-ran (not a reuse defect).
+- RUNNING: ship #1b `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` from dcd43b4 (log
+  plan/orders/W449/ship_20261018b_runner.out). After adopt: remove my 10-16 hold, start canary `--stop-before P09` (see UPDATE 415).
+- P09 rehearsal fixes after UPDATE 415 (ALL need ship #2 before the canary passes P08): 0247248 selection offers each requirement only
+  its own options; 9bf5fd4 audition/selection checkpoints for changed inputs are redone (was a permanent STALE_CHECKPOINT block - reopen
+  can't clear a never-completed stage); dcd43b4 audition schemas admit escalated-review evidence (firstPassResponse/escalation/
+  effectiveVerdict); b24e734 option rights receipt from the pair materialization. Rehearsal tool: W624_REOPEN_FROM (54b9985).
+  RUNNING: rehearsal35 -> .tmp/t3d/rehearsal35.out.
+- Storage: retire_worktrees.sh RETIRE_PARENT=.claude/worktrees retired all 11 Claude agent worktrees (patches + refs/archive/worktrees/*
+  kept; 41 -> 63 GB free).
+- Open notes: gemini-3.8-flash used by P09 media escalation (20 RPD/key class - check volume); llm_client warns opus/3.8-flash have no
+  pricing rows (cost lower bound only).
