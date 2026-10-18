@@ -6611,6 +6611,25 @@
       "status": "enforced"
     },
     {
+      "id": "preship-fail-fast-first-wave",
+      "statement": "The preship pool runs tests changed directly, importing changed files, or failing in the previous preship as wave one, records failures, and stops before remaining pool work and suite evidence unless PRESHIP_FAIL_FAST=0.",
+      "source": "DECISIONS row 111; W640 design, steps 1-4 (2026-10-18)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/affected_tests.mjs",
+          "symbol": "preshipFirstWave"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_preship_fail_fast.mjs",
+          "symbol": "preship-fail-fast-first-wave",
+          "assertion": "assert.ok(failedAt >= 0 && evidenceAt > failedAt, \"wave1 fail-fast return occurs before suite evidence\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "superseded-run-media-released",
       "statement": "Storage HARD RULE: once an episode's current run has committed P05, every stale-state sweep releases superseded-run media under videos/<EP>/_work/run-v1-*, releasing only files that no episode record outside the superseded runs names, or that the current run holds byte-identically (W569: anything an episode cache names stays until the user-confirmed clear); P05 cross-run reuse hard-links the prior run's bytes instead of copying them and serves a purged prior-run file from the current run's own copy.",
       "source": "user hard rule (cleanup whenever possible, no unnecessary storage); 2026-10-18 census: 49.7 GB of EP001 media in three superseded runs that P13 never purges",
