@@ -9,7 +9,7 @@ import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
-import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
+import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,fitTreatment,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from "./lib/shot_pacing.mjs";
 import {opportunityUnitKey,requiresOverlay,shotRuleId} from "./lib/shot_units.mjs";
 import {attachVisualPlans, assertVisualPlanCapacity, claimLevelForPlan} from "./lib/p03_visual_plan.mjs";
@@ -588,8 +588,9 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     sourceSpan.startMs = firstWord.startMs;
     sourceSpan.endMs = lastWord.endMs;
     const baseDataRefs=beat.claimIds.length>0?[{kind:"source-claim",refIds:dataRefIds("source-claim",beat,chapter.chapterId,context)}]:[];
-    const baseChoices=deriveCandidateTreatmentIds({opportunity:{ruleId:`base:${beat.beatId}`,kind:"base",trigger:{event:"primary-visual",requiredFields:[]},dataRefs:baseDataRefs},rule:null,profile:channelProfile,catalog:fitCatalog});
-    if(!baseChoices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");
+    const baseProbe={ruleId:`base:${beat.beatId}`,kind:"base",trigger:{event:"primary-visual",requiredFields:[]},dataRefs:baseDataRefs};
+    const baseChoices=deriveCandidateTreatmentIds({opportunity:baseProbe,rule:null,profile:channelProfile,catalog:fitCatalog});
+    if(!baseChoices.length){const codes={};for(const row of fitCatalog.rows){const code=fitTreatment({row,opportunity:baseProbe,rule:null,profile:channelProfile,catalog:fitCatalog}).code;codes[code]=(codes[code]||0)+1;}throw fail("CAPABILITY_UNAVAILABLE",`no qualified profile treatment is available for a primary beat visual (beat ${beat.beatId}; fit codes ${JSON.stringify(codes)})`);}
     const baseOpportunityId = `opp-${hashValue({episodeId: scriptPackage.episodeId, beatId: beat.beatId, ruleId: `base:${beat.beatId}`, kind: "base"}).slice(0, 24)}`;
     const factual = beat.claimIds.length > 0;
     const baseRequirement = {
