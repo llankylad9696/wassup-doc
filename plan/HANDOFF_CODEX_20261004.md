@@ -5519,3 +5519,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   derivative (node sourceHash changes) -> catalog renderer requires media.sha256 == source.sha256. Binder must run on final bytes.
 - RUNNING: ship #1e (fd58344) preship since 15:00. NEXT: adopt -> remove 10-16 hold -> canary `--stop-before P05`; ship #2 from HEAD
   before P05; W639/W638 frozen designs -> Luna lanes; COMPLETION_PLAN rows 3-12 still todo (plan/ONE_SHOT_BUILD/COMPLETION_PLAN_20261017.md).
+
+## UPDATE 421 (2026-10-18 ~16:00 SAST) - lanes: W639 (impl) + W638b (facts) RUNNING; W639a/W638a collected; disk 67 GB free
+- W639 Luna implementation lane: first two dispatches stopped correctly on a relative design path (order fixed in 069c489; stale
+  worktree retired). RUNNING on .worktrees/W639 (HEAD 069c489). Collect: read plan/orders/W639/report.md (in the worktree), review the
+  diff against plan/orders/W639/W639.opus.md, run its Acceptance, merge, COLLECTED marker, retire with plan/tools/retire_worktrees.sh.
+- W638a facts collected (plan/orders/W638a/facts.md): no capture dates in CandidateV2; matching_angle inferred from place+entity;
+  folded before/after rule loses ruleId/minCount (P07 never enforces it). Direction: the pair comes from the claim's own cited source
+  (EP001 S64 = NASA Earth Observatory "Lake Mead Keeps Dropping", dated Landsat pair). W638b facts lane RUNNING (web-discovery fetcher,
+  P04 data-source adapter interface, the S64 page images/captions/licence, two-image comparison routes). Then freeze W638.opus.md.
+- W639a facts collected (plan/orders/W639a/facts.md). W552B2 stale lane worktree retired via retire_worktrees.sh (patch kept under
+  archive/worktree-patches-20261018/). LESSON: I removed W639a/W638a with plain `git worktree remove --force`; verified main
+  node_modules / build/runtime/{tools,bin,venv-cv} intact, but ALWAYS use plan/tools/retire_worktrees.sh (lane worktrees carry junctions).
+- Ship #1e still in preship (started 15:00). Canary launcher ready: bash .tmp/ep001_canary_p05.sh (graceful watcher stop -> clear hold
+  326f557a -> `--canary --stop-before P05`; log <channel>/build/runtime/autopilot_canary_p05_20261018.log).
