@@ -5,22 +5,22 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 51,
+  "generation": 52,
   "predecessor": {
-    "generation": 50,
-    "digest": "fa0a5494af1ba1d7db947f1d9980e98acb92e5a6fc7460d4d4bcf6df37efb2ab",
-    "adoptionDigest": "f0cb8e42488b8b5897fa3fcd3780a610c700101cda19a1d96ca97c241b523e5e"
+    "generation": 51,
+    "digest": "8bda52ea8891aad8c70864592f568414f6fc9ec0ef452744481bb8fbabe2b587",
+    "adoptionDigest": "8bf42fa8b80bfd1ba7c2e3309311cb8fdcf8c890ef3ed4034f8ba87b296d9686"
   },
-  "inventoryHash": "57cb874f2bc8d05106d5176ec627b0b9052e310b97eeae298339aaad56cb4336",
+  "inventoryHash": "4e01495c9fdabe6ef371d96d580fac5cf80a905fac1c0e2e344646801303a550",
   "sourceHashes": {
-    "registry": "761300153309e6a42d9937cf290df6e899efd684f3485096cf31a5a5e04e5f8b",
-    "contracts": "d479f5d27a7d7fad79eb958b8d322e68e60bfe619e7bf22cd7f5ce5931705272",
-    "docs": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
-    "receipts": "7deeff75d358705a2e7ff4903a61d5fa1f6c765d8af89b9b372fe6dafe3a304c"
+    "registry": "01e32dc9f117a17e8121620cfea10dc89b6a812afde441b67df074a250883d1d",
+    "contracts": "50e1d6a6612101015fe059c955d4957a9a4029aed1e13f04342fad5cde59944b",
+    "docs": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+    "receipts": "d0eaa7141a8bdb2aba6373711440c9e0a43f65960790d742d58f05c95d2c0459"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "27602c03d0a85132003c6163e689d41b182f6a8105e65cfd5dc67f17f174729f",
-  "issuedAt": "2026-10-16T10:37:26.839Z",
+  "validatorEngineTreeHash": "4eb7eddaa54b6806cdd8cec46414153cf3c8bb1aa1422185d18230accb65527d",
+  "issuedAt": "2026-10-18T18:26:08.598Z",
   "rows": [
     {
       "providerId": "agent-space",
@@ -42,16 +42,9 @@
     },
     {
       "providerId": "brandfetch",
-      "status": "qualified",
+      "status": "stale",
       "contractHash": "5f2df8bb5850220d21dc7e55277f7bb7e5c4e52a793653b7bc25f284e5e9cb55",
-      "receiptHash": "d1f2871d451cddbc38702eb670e80d03e7f4f680e15835f0d2217d5ce558af76",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
-      "requestHash": "de4b3abae97d109bdca92685e5eac8b67543d8c3b3ba61cfef9e682e689a3e68",
-      "responseHash": "3541bbe62f256eee13216d8d740e81af460ae6bcf2ea9c5dacfcab408d54499f",
-      "observedAt": "2026-10-09T18:52:44.188Z",
-      "expiresAt": "2026-10-16T18:52:44.188Z",
-      "protectedContext": null,
-      "credentialFingerprint": "7e3cb86cc7435c00cd310a8697bc4bad17ea7bed6f45103639e734e22daab3ca"
+      "reason": "expired"
     },
     {
       "providerId": "claude-local",
@@ -64,7 +57,7 @@
       "status": "qualified",
       "contractHash": "73567e18ac3d8f7734f79a8091db34b6b7461ebd86ffa3323f9deb52b0086fd6",
       "receiptHash": "886ce6b8709adfebe59cdf641afbe206cbc6ec35fc0fdfcd652d9fe7fcc30aa5",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "d41c32ed03add380b539c050aed15e5ffb1e3a4dd22d3817cc2e0e2b1b171fb6",
       "responseHash": "7857f17bff92ff06fe0113d956a31aa245bcb8e52b90a948adbf3c1248942a71",
       "observedAt": "2026-10-12T07:57:55.817Z",
@@ -83,7 +76,7 @@
       "status": "qualified",
       "contractHash": "c437d65f47f206b366ad41771feee14ed159e8d7a83b48719b93ab2d5e85a441",
       "receiptHash": "ddd451f9a54fc983faeff296021512682302e1c10603540ebe638881e69e21d4",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "bf90145936ae9780dc6ac303f27a0d9634c75d0521687400c47baa6798a501c1",
       "responseHash": "7fd2a2ff4e0577d5f5c24ea9aacaa339c4b58cccebf7e13f56815b9e0f57f520",
       "observedAt": "2026-10-13T05:51:27.003Z",
@@ -96,7 +89,7 @@
       "status": "qualified",
       "contractHash": "c03d9015e4a3df2c2c75ce4f0d9e54d48642f819c357381353be00fefeaf66f6",
       "receiptHash": "4a37ea17243d1f607fd051cd87f4d2c9121b935f3177e5ec5ec48bd1062ce791",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "eb98b279776ca63b862123503898808d18eb9f319f88dd9c68e593c7265a9cf4",
       "responseHash": "51519d9cd49964808018b898bf51cfb9341f3d3bea8c60b2f83162925239d905",
       "observedAt": "2026-10-11T20:38:37.636Z",
@@ -133,7 +126,7 @@
       "status": "qualified",
       "contractHash": "c2dfb753d49f49593683dd0682c4cbb8eb085c1768d4910cd322b2e7e0a0f336",
       "receiptHash": "4dec2599097fbe780bc7d158d4e9e2e321074b828bba2a570161c2bcbd42731b",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "9b2c9fa3bdd38cdd83b61e0308cfdbabf628cab21477d49ca5fdc796378e7b35",
       "responseHash": "53990355333efac024e9a007a159f6bae786c816bc836ee4468ed1a4bfe71cf7",
       "observedAt": "2026-10-11T20:38:39.075Z",
@@ -164,115 +157,12 @@
       "status": "qualified",
       "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
       "receiptHash": "60b6efcc13225fdc4f05cf769381a956eb60433ab3212f80f66fb41494911cbe",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "8f3edefa9d0e9de5f22419373ff1bf2691f81bd83487a61d5c7acb6d01157837",
       "responseHash": "38cece9c8438282994e3e7b5fa214c0038a262428f4efba382b82305ae4898c8",
       "observedAt": "2026-10-16T10:05:40.770Z",
       "expiresAt": "2026-10-23T10:05:40.770Z",
-      "protectedContext": {
-        "schemaVersion": "PProtectedContextQualificationV1",
-        "providerId": "nara",
-        "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
-        "adapterFingerprint": "e7e17bb608617c4995d833838fa68024e53a687635124a464cf2586aaa5bbb14",
-        "profileId": "anchored-text-reviewed-context-v1",
-        "profileHash": "c7e6ce89b68ea66ac9f79222a8e48c7b3c1b452faa0129eac24bd722cbf5f421",
-        "benchmarkHash": "475227820ff1eb20dc861534a5360c0d2e8a4b17a491bbde4112a21dc3a6ae7a",
-        "benchmarkResultHash": "7a65f9622909b2b34cb8b24776fe1587b02ce103e6dc98e653d97057911c0b44",
-        "probeType": "live",
-        "verdict": "PASS",
-        "observedAt": "2026-10-16T10:06:26.720Z",
-        "baseVariant": {
-          "schemaVersion": "1.0.0",
-          "variantId": "f0b0371a98b4262084f820f3",
-          "requirementId": "protected-context-qualification",
-          "providerId": "nara",
-          "queryKind": "archival",
-          "query": "Titanic Atlantic Ocean nineteen twelve historic photograph",
-          "filters": [],
-          "protectedContext": {
-            "mode": "structured",
-            "exactQuery": null,
-            "entities": [
-              "Titanic"
-            ],
-            "places": [
-              "Atlantic Ocean"
-            ],
-            "eras": [
-              "nineteen twelve"
-            ],
-            "exclusions": [
-              "modern replicas"
-            ]
-          },
-          "negativeContext": [
-            "modern replicas"
-          ],
-          "documentedMaxQueryChars": null,
-          "effectiveMaxQueryChars": 96,
-          "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
-          "cursor": null,
-          "canonicalKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670"
-        },
-        "widenedVariant": {
-          "schemaVersion": "1.0.0",
-          "variantId": "2194a5829c3093d976333d06",
-          "requirementId": "protected-context-qualification",
-          "providerId": "nara",
-          "queryKind": "archival",
-          "query": "Titanic Atlantic Ocean nineteen twelve historic photograph historical sea photo",
-          "filters": [],
-          "protectedContext": {
-            "mode": "structured",
-            "exactQuery": null,
-            "entities": [
-              "Titanic"
-            ],
-            "places": [
-              "Atlantic Ocean"
-            ],
-            "eras": [
-              "nineteen twelve"
-            ],
-            "exclusions": [
-              "modern replicas"
-            ]
-          },
-          "negativeContext": [
-            "modern replicas"
-          ],
-          "documentedMaxQueryChars": null,
-          "effectiveMaxQueryChars": 96,
-          "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
-          "cursor": null,
-          "canonicalKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95"
-        },
-        "transactions": [
-          {
-            "wireQueryHash": "5a12b304ee2d88c4fc7dba4e74e31a7ef75220e0298f3db62050f6f9aef1fb1a",
-            "queryParameter": "q",
-            "endpointOrigin": "https://catalog.archives.gov",
-            "endpointPath": "/api/v2/records/search",
-            "requestHash": "5da1abf558024068dd3eb7ddee8ec7ae6dc27bb5f47f16727614c14ebe86d902",
-            "responseHash": "8aa1a7fed6a5dc7c82dbdf7d237fe1c9de726977b625d35fa5a33ff5b226e741",
-            "variantKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670",
-            "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
-            "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
-          },
-          {
-            "wireQueryHash": "50f172423fc510239bb3072a9e6535eeda6a8d9a90ca067b04d7c3756d3bc297",
-            "queryParameter": "q",
-            "endpointOrigin": "https://catalog.archives.gov",
-            "endpointPath": "/api/v2/records/search",
-            "requestHash": "0df21d3a45f2a8e0e0863dd07c853eb9a462b06fa14de77be3e2edfe8d3b4cbd",
-            "responseHash": "7ef11c16f0a8c91c35f499195fded26294c48f5140b476915e555c2c7c0ad3e5",
-            "variantKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95",
-            "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
-            "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
-          }
-        ],
-        "error": null
-      },
+      "protectedContext": null,
       "credentialFingerprint": "710804b89fd0270c0a3480055ec0b386ac905e928ef43de5d1375905ca2aff0f"
     },
     {
@@ -280,7 +170,7 @@
       "status": "qualified",
       "contractHash": "48df6245fcba4a55dea85c53566f40ac4a14f7cdcd2a97573597effcdca669cd",
       "receiptHash": "a73bfd2e7e16ea417ec88ba88173aee791e80100c2d0e33f733fac3733f4bcf1",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "4fe8f6f4545b50094e27b25e567da32d288d83c3bc835f8a6d30c03fa787565e",
       "responseHash": "f23cb46fd7392ecc4785fb9f28846cbfc8fb3fe2a2e61065ee3c77f3a7fe36b5",
       "observedAt": "2026-10-12T06:30:38.994Z",
@@ -290,23 +180,16 @@
     },
     {
       "providerId": "nasa-3d",
-      "status": "qualified",
+      "status": "stale",
       "contractHash": "bd97cad3d95dd937b47572aa8cd208b32f640fc4d24e2fe44ccea4c335f6ff88",
-      "receiptHash": "7afc1f1f6c3cb7ee8d83eadcc99a65c4a3ac54d9b338cccd5661f97c730772fb",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
-      "requestHash": "ecca9b08db93d13fe386089ced42fabebb7937b386c550fd761efb4ab159a120",
-      "responseHash": "a395aafc2851889c34abb328e15a7e2b1f19be9ce59625a3379e25370acf051c",
-      "observedAt": "2026-10-09T18:53:00.390Z",
-      "expiresAt": "2026-10-16T18:53:00.390Z",
-      "protectedContext": null,
-      "credentialFingerprint": "30732fff4b03fdf81085ca605fe2eb46886d2bf2ae9d621f3d1ef12421d45a64"
+      "reason": "expired"
     },
     {
       "providerId": "nasa-svs",
       "status": "qualified",
       "contractHash": "84b43d660456ad39e0ef2e1406df4feafce995a829d15a229d2621d5036ff409",
       "receiptHash": "ba36aa49006370f44a5a2a2e33b13e7f184fe82aae44c2c848a071eb1bd08b49",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "d2fc0ad1ec418a9e604e0ebaffa62a42d1d2e8559cd8a00ff0a33a04e04cce90",
       "responseHash": "9a84c08ec386682921e7114364e2cce402ee8f73f1918c4cc3952d457d09a8d1",
       "observedAt": "2026-10-12T06:30:42.179Z",
@@ -325,7 +208,7 @@
       "status": "qualified",
       "contractHash": "dae34e6465b8c20e7e21577bea3dc9ae2eb7b90841bfce9f745de0284c95f16a",
       "receiptHash": "7a2f0f856ae62d3de75c31d1b50e5306cb7e7159bd2ddda9c39390cbb72fbb80",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "3031bf39e0d191bbcd7bdbf81f7dd5de61b63f043985dfc98e2c2bae18ef452b",
       "responseHash": "cbe0365bc488f2fcea4570bba71429ab5187ddad0f4c9b733d1cb456b99413a2",
       "observedAt": "2026-10-12T06:30:36.508Z",
@@ -338,7 +221,7 @@
       "status": "qualified",
       "contractHash": "d5bbf9f2a8cfe26f33db71fb5ad2386b007b4033fbb64180150c7ed54e884580",
       "receiptHash": "418d78e741855b752a22254f8b9350c1b4753caf08fc38e9eacb296918b0bc1a",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "963d9ebbb0ff50e884e0e5cd48f789d0d4e5adde702649bcddcd69cc190b4e49",
       "responseHash": "fd6138c8bbcbf3d5d8727d441f82bc57ddb345efa4745dc6aebaa3f4ff0af677",
       "observedAt": "2026-10-13T05:51:28.000Z",
@@ -351,7 +234,7 @@
       "status": "qualified",
       "contractHash": "ff2a95ecfb67544cc15230ef039a3d5f1385bb6eb24ae618760e78009c270938",
       "receiptHash": "7bf90f66b42a6996cf3b62369c50959f31b84b9480928e2b543a69e4fb60d107",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "f6aed16312132ae2bd25b387479b17a08692e17db4e337fe8b0a18d9d6795e81",
       "responseHash": "822bb86b0f1acf6c40d11534832db5e6a88bba85e41a49f49bc986c10f97b334",
       "observedAt": "2026-10-11T20:38:42.631Z",
@@ -361,23 +244,16 @@
     },
     {
       "providerId": "polyhaven",
-      "status": "qualified",
+      "status": "stale",
       "contractHash": "dc473046f8eafb90986edd1a45235c6595347cd2892b151e9dc042625f09503b",
-      "receiptHash": "c14c1a0e02227ed59a4faec494e7b88b1249f26dd98dd38d08c6d18ba795dff7",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
-      "requestHash": "57aa7846e20447189320b4ec9dc0e5334157fec38eb2b64a8020067301fca752",
-      "responseHash": "4ac2a76766b5264ce4b236dcef6fa8c3a57e05e657d5ad436b3cf61a780e2711",
-      "observedAt": "2026-10-09T18:53:10.455Z",
-      "expiresAt": "2026-10-16T18:53:10.455Z",
-      "protectedContext": null,
-      "credentialFingerprint": "8120297833c1a4059fa6e0d816ca0610ab851c993d7d46b4e8f4e8c4db7813c2"
+      "reason": "expired"
     },
     {
       "providerId": "smithsonian",
       "status": "qualified",
       "contractHash": "148360430b0f95d14b64e285ef45b6301bb1213b2da9f7d1178d49876b12afd0",
       "receiptHash": "2d5bc2446048371d7e4469d2540751eb0792fe1f9863a4e6ed8fb83015058a95",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "17d9fdb0178124ce34c250905e6bc6a827974561bb9b5c9e6c33303b0d523554",
       "responseHash": "30dbfeb124bf638811aa48450aff9ad34e75eab95d511338b02a572cf458cb4b",
       "observedAt": "2026-10-11T20:38:45.642Z",
@@ -396,7 +272,7 @@
       "status": "qualified",
       "contractHash": "fa070547e7e299884a6883f27829cbddbe517d6f1470777262e7c222e6d18e7c",
       "receiptHash": "a1f3e0f379629003aa359838b2dfed5274ed2d945680b9fcbed91d8b46719ce1",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "b8718db2a9101fb2d4dcb7614bf77d5085a9c4ae3d78450fd09e9830f23dd23c",
       "responseHash": "eb23136f6f8b90279be464cb15615922f173a2e9b12fc58b8db212f377655ad5",
       "observedAt": "2026-10-12T06:30:38.093Z",
@@ -415,7 +291,7 @@
       "status": "qualified",
       "contractHash": "d61e35fe5a5cf49b41a71afe76288220d041696ca37bb1b7e9ee6bc412ebda33",
       "receiptHash": "7e687a20e3ab65822bebb73aa9cb819b2c629137561b2f8c8d2fb5e183be1289",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "64a3b323f94569e499a9180d7aec99157d7f809b2fab2e4eaec06945a5120f9b",
       "responseHash": "1dc3a2542a11cecee28ac5c7d48be85db358ba35ed3bb42797a9e8547c260ef6",
       "observedAt": "2026-10-12T06:30:43.070Z",
@@ -424,11 +300,24 @@
       "credentialFingerprint": "adef5a9ec38ce5c820d21f94d644afdde78d4960881538a8ffc092491867a6b5"
     },
     {
+      "providerId": "web-discovery",
+      "status": "qualified",
+      "contractHash": "e539ca67f5748b12dec509f792b0558d39ec11d7a09a0d4423b6a0129c0ce3a8",
+      "receiptHash": "7c5dd88a8091589e9de7c2ed51c7d0816175c9c3a0f17e5a09be5a08d9bd734f",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "c1264078b5d15d78c22e5a81cc6542e48a200f5ffee34d9f42569391718854df",
+      "responseHash": "cfba0c66d56bcbcf3471043623378b5ca3fb3c2dc16bb096546e6edbddbc3e36",
+      "observedAt": "2026-10-16T14:25:37.931Z",
+      "expiresAt": "2026-10-23T14:25:37.931Z",
+      "protectedContext": null,
+      "credentialFingerprint": "7dd90581ed870f2bc6fc1a7b64a080f36635719babc64d47b5a2b1a20e5f30f9"
+    },
+    {
       "providerId": "wikimedia",
       "status": "qualified",
       "contractHash": "0c10c4755c441a94e4869a39dab1fa10fbf118d3de94a55bb67223344351a2a2",
       "receiptHash": "02e38bb6e4161528274ec2f43cf0cf6326c0f7dfcb9e7f75fd5df5b98a6e3311",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "19810dd63fb7568c93f19c8557fc6e363b32166bdf93e9112947f266d56c3a34",
       "responseHash": "859de406f5070f89b1d7d6efe80ac98045cf55b709931fe200052e67de5de586",
       "observedAt": "2026-10-12T07:57:58.008Z",
@@ -441,7 +330,7 @@
       "status": "qualified",
       "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
       "receiptHash": "5d62eccb991a2cba688a9de54ac05c56b7ec1679b44b28aa914e1e20edf29108",
-      "docsHash": "8abbcb13fb66bb86baab0393a0c9e7b64b7eb05f463e8b8b627fca171d110c9c",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
       "requestHash": "09820b257e1a43f035c624366a7e7e2b1869baa14be72bebacf071f4f78571a2",
       "responseHash": "2d6ad5b71f1af1f8941c22d4e03e978f5f047af71aded08bfb84975512d81c6a",
       "observedAt": "2026-10-11T20:38:50.601Z",
