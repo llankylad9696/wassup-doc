@@ -6632,6 +6632,16 @@
       "status": "enforced"
     },
     {
+      "id": "preship-pool-critical-path-priority",
+      "statement": "The preship pool keeps the longest recorded critical-path tests at normal process priority and runs other tests below normal; TQP_POOL_PRIORITY=0 disables the priority adjustment.",
+      "source": "DECISIONS row 111; W646 design, steps 1-3 (2026-10-18)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/affected_tests.mjs", "symbol": "poolPriorityTests"},
+        {"kind": "test", "file": "build/tools/test_pool_priority.mjs", "symbol": "preship-pool-critical-path-priority", "assertion": "assert.ok(source.includes(\"os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL)\"), \"non-priority children use below-normal priority\");"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "preship-fail-fast-first-wave",
       "statement": "The preship pool runs tests changed directly, importing changed files, or failing in the previous preship as wave one, records failures, and stops before remaining pool work and suite evidence unless PRESHIP_FAIL_FAST=0.",
       "source": "DECISIONS row 111; W640 design, steps 1-4 (2026-10-18)",

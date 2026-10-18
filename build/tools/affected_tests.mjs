@@ -1134,6 +1134,19 @@ export function recordedTestDurations(root) {
   return new Map([...durations].map(([test, value]) => [test, value.durationMs]));
 }
 
+export function poolPriorityTests(tests, durations) {
+  const recorded = [];
+  for (const test of tests) {
+    const duration = Number(durations instanceof Map ? durations.get(normalize(test)) ?? durations.get(test) : durations?.[normalize(test)] ?? durations?.[test]);
+    if (Number.isFinite(duration) && duration >= 0) recorded.push({test, duration});
+  }
+  const max = Math.max(0, ...recorded.map(row => row.duration));
+  return new Set(recorded.filter(row => row.duration >= max * 0.5 && row.duration >= 120_000)
+    .sort((left, right) => right.duration - left.duration)
+    .slice(0, 2)
+    .map(row => normalize(row.test)));
+}
+
 export function orderSerialLaneTests(root, tests, {durations = null, changedTests = null} = {}) {
   const recorded = durations || recordedTestDurations(root);
   return [...tests].sort((left, right) => {
@@ -1184,6 +1197,8 @@ async function poolMain(args) {
   const concurrency = Math.max(1, Number(args[args.indexOf("--pool-json") + 1]) || 1);
   const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
+  const priority = process.env.TQP_POOL_PRIORITY === "0" ? new Set() : poolPriorityTests(tests, recordedTestDurations(root));
+  process.stderr.write(`POOL_PRIORITY normal=${priority.size ? [...priority].join(",") : "none"}\n`);
   const earlyTests = new Set(JSON.parse(process.env.TQP_EARLY_TESTS || "[]"));
   const runOne = index => new Promise(resolve => {
     const test = tests[index], chunks = [], startedAt = new Date(), startedClock = Date.now();
@@ -1193,6 +1208,9 @@ async function poolMain(args) {
     try { child = spawn(command[0], command.slice(1), {cwd: root, env: launch.env, windowsHide: true, shell: false}); }
     catch (error) { launch.finish(); throw error; }
     launch.setChildPid(child.pid);
+    if (priority.size > 0 && !priority.has(normalize(test))) {
+      try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
+    }
     const timer = setTimeout(() => terminateTestTree(child), timeoutArg || testTimeoutMs(test));
     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
     let childError = null;
