@@ -6568,6 +6568,25 @@
       "status": "enforced"
     },
     {
+      "id": "committed-treatment-qualifications-current",
+      "statement": "The engine's committed treatment qualifications must match its current qualification inputs; non-render code never goes into a qualification input file (treatment_registry.mjs, renderers, QA review), because any byte change there unqualifies every treatment and P03 blocks.",
+      "source": "2026-10-18: an allocation helper added to treatment_registry.mjs (7a8bd55) unqualified all 62 treatments; caught by test_w358 before ship",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/qualification_identity.mjs",
+          "symbol": "qualificationInputsHash"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_qualification_identity.mjs",
+          "symbol": "committed treatment qualifications are stale",
+          "assertion": "every committed treatment qualification loads against the current engine"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "superseded-run-media-released",
       "statement": "Storage HARD RULE: once an episode's current run has committed P05, every stale-state sweep releases superseded-run media under videos/<EP>/_work/run-v1-*, keeping only files a P05 cache entry the current run uses still needs and the current run lacks; P05 cross-run reuse hard-links the prior run's bytes instead of copying them and serves a purged prior-run file from the current run's own copy.",
       "source": "user hard rule (cleanup whenever possible, no unnecessary storage); 2026-10-18 census: 49.7 GB of EP001 media in three superseded runs that P13 never purges",

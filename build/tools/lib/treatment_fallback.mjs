@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import {validate} from "./schema_check.mjs";
-import {validateTreatmentParams,fillRequiredEnumParams} from "./treatment_registry.mjs";
+import {validateTreatmentParams} from "./treatment_registry.mjs";
+import {fillRequiredEnumParams} from "./treatment_params.mjs";
 import {canonicalHash} from "./data_source_router.mjs";
 
 const fail = (code, message, details) => Object.assign(new Error(message), {code, ...(details ? {details} : {})});

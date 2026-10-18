@@ -22,7 +22,8 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
   return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
 }
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
-import {loadTreatmentRegistry,fillRequiredEnumParams} from "./lib/treatment_registry.mjs";
+import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
 
 let registryById=null;
 export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registry=null}={}){

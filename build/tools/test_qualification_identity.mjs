@@ -84,6 +84,14 @@ try {
   const staleContext = {...context, qualifications: loadTreatmentQualifications({root, registry}), qualificationInputsHash: staleHash};
   assert.deepEqual(staleContext.qualifications, [], "stale index is not loaded");
   assert.equal(buildCapabilitySnapshot(staleContext).treatments[0].status, "blocked", "stale qualification fails closed");
+  // The committed engine's own treatment qualifications must match its current qualification inputs: an edit to a qualification
+  // input (e.g. a helper added to treatment_registry.mjs, 2026-10-18) silently unqualified every treatment and blocked P03.
+  if (fs.existsSync(path.join(sourceRoot, "build/qualification/treatments/index.json"))) {
+    const sourceRegistry = JSON.parse(fs.readFileSync(path.join(sourceRoot, "build/config/treatment_registry.json"), "utf8"));
+    const index = JSON.parse(fs.readFileSync(path.join(sourceRoot, "build/qualification/treatments/index.json"), "utf8"));
+    assert.equal(index.qualificationInputsHash, qualificationInputsHash(sourceRoot), `committed treatment qualifications are stale: a qualification input (${QUALIFICATION_INPUT_PATHS.join(", ")}) changed without re-qualification - move non-render code out of those files or re-qualify`);
+    assert.equal(loadTreatmentQualifications({root: sourceRoot, registry: sourceRegistry}).length, index.treatments.length, "every committed treatment qualification loads against the current engine");
+  }
   console.log("test_qualification_identity: PASS");
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
