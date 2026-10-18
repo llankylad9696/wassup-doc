@@ -215,6 +215,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_affected_tests_pool_runner.mjs",
   "build/tools/test_pool_worker_budget.mjs",
   "build/tools/test_pool_priority.mjs",
+  "build/tools/test_siglip_scorer.mjs",
   "build/tools/fixtures/affected_tests_pool_fixture.mjs",
   "build/tools/test_canonical_test_reuse.mjs",
   "build/tools/lib/disk_budget.mjs",
@@ -1160,6 +1161,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_subagent_model_guard.mjs",
   // Free lane models (orca:/omniroute:) and their qualification records (user 2026-10-16).
   "build/config/free_lane_models.json",
+  "build/config/local_vision_models.json",
   // Gemini CLI lane route settings (user 2026-10-16: Gemini Pro account via CLI, model on high, strict instructions).
   "build/config/agy_lane_permissions.json",
   "build/tools/test_lane_free_route.mjs",

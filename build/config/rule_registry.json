@@ -379,6 +379,10 @@
     {
       "file": "build/config/youtube_transformative_policy.json",
       "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/local_vision_models.json",
+      "tier": "AUTO"
     }
   ],
   "rules": [
@@ -6787,6 +6791,45 @@
       "enforcement": [
         {"kind": "validator", "file": "plan/tools/ship_release.sh", "symbol": "SHIP_PROFILE_BINDING current"},
         {"kind": "test", "file": "plan/tools/test_ship_profile_binding_check.mjs", "symbol": "ship-preflight-profile-binding-current", "assertion": "assert.ok(checkAt>preflightAt&&checkAt<preshipAt&&checkAt<releaseAt,"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-local-vision-models",
+      "statement": "build/config/local_vision_models.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/local_vision_models.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "local-vision-model-shadow-only",
+      "statement": "SigLIP scores are recorded in shadow mode and decide nothing until a measured promotion.",
+      "source": "plan/orders/W649/W649.opus.md: Professional baseline; scores are shadow evidence only.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/siglip_scorer.mjs",
+          "symbol": "scoreImageText"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_siglip_scorer.mjs",
+          "symbol": "readiness false when a model file hash differs",
+          "assertion": "readiness false when a model file hash differs"
+        }
       ],
       "status": "enforced"
     }

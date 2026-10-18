@@ -1,0 +1,530 @@
+{
+  "schemaVersion": 1,
+  "model": "Xenova/siglip-base-patch16-224",
+  "score": "raw-cosine",
+  "mode": "shadow",
+  "summary": {
+    "pairs": 80,
+    "positives": 8,
+    "rejects": 72,
+    "rocAuc": 0.7395833333333334,
+    "thresholds": [
+      {
+        "percentile": 5,
+        "threshold": -0.044724085927009584,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 4
+      },
+      {
+        "percentile": 10,
+        "threshold": -0.035548094660043716,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 7
+      },
+      {
+        "percentile": 15,
+        "threshold": -0.0323899632319808,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 12
+      },
+      {
+        "percentile": 20,
+        "threshold": -0.025327114015817637,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 16
+      },
+      {
+        "percentile": 25,
+        "threshold": -0.010697967528055111,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 20
+      },
+      {
+        "percentile": 30,
+        "threshold": -0.005815275882681212,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 24
+      },
+      {
+        "percentile": 35,
+        "threshold": 0.006696899980306613,
+        "trueAcceptsKept": 8,
+        "falseAcceptsCaught": 28
+      },
+      {
+        "percentile": 40,
+        "threshold": 0.011945017551382383,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 30
+      },
+      {
+        "percentile": 45,
+        "threshold": 0.017531912308186293,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 34
+      },
+      {
+        "percentile": 50,
+        "threshold": 0.020248545799404383,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 38
+      },
+      {
+        "percentile": 55,
+        "threshold": 0.03389330906793478,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 42
+      },
+      {
+        "percentile": 60,
+        "threshold": 0.04069745639959971,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 46
+      },
+      {
+        "percentile": 65,
+        "threshold": 0.04533429816365242,
+        "trueAcceptsKept": 6,
+        "falseAcceptsCaught": 50
+      },
+      {
+        "percentile": 70,
+        "threshold": 0.050290569663047784,
+        "trueAcceptsKept": 5,
+        "falseAcceptsCaught": 53
+      },
+      {
+        "percentile": 75,
+        "threshold": 0.059223826974630356,
+        "trueAcceptsKept": 4,
+        "falseAcceptsCaught": 56
+      },
+      {
+        "percentile": 80,
+        "threshold": 0.06730688711007438,
+        "trueAcceptsKept": 4,
+        "falseAcceptsCaught": 60
+      },
+      {
+        "percentile": 85,
+        "threshold": 0.07678564600646498,
+        "trueAcceptsKept": 3,
+        "falseAcceptsCaught": 63
+      },
+      {
+        "percentile": 90,
+        "threshold": 0.08535236815611519,
+        "trueAcceptsKept": 2,
+        "falseAcceptsCaught": 66
+      },
+      {
+        "percentile": 95,
+        "threshold": 0.09420745645960171,
+        "trueAcceptsKept": 1,
+        "falseAcceptsCaught": 69
+      }
+    ]
+  },
+  "pairs": [
+    {
+      "pairId": "opp-08b5898d1ac72c353c6dbd2a|commons-agency:133447269",
+      "label": "REJECT",
+      "score": -0.03402905911207199
+    },
+    {
+      "pairId": "opp-08b5898d1ac72c353c6dbd2a|commons-agency:27329829",
+      "label": "SUBSTITUTE",
+      "score": 0.00975792109966278
+    },
+    {
+      "pairId": "opp-08b5898d1ac72c353c6dbd2a|commons-agency:75042517",
+      "label": "REJECT",
+      "score": -0.035548094660043716
+    },
+    {
+      "pairId": "opp-08b5898d1ac72c353c6dbd2a|commons-agency:75042518",
+      "label": "REJECT",
+      "score": -0.009781130589544773
+    },
+    {
+      "pairId": "opp-08b5898d1ac72c353c6dbd2a|commons-agency:75042519",
+      "label": "REJECT",
+      "score": -0.049988627433776855
+    },
+    {
+      "pairId": "opp-0935d5a8d867748f0f83e183|commons-agency:133447269",
+      "label": "REJECT",
+      "score": -0.03402905911207199
+    },
+    {
+      "pairId": "opp-0935d5a8d867748f0f83e183|commons-agency:27329829",
+      "label": "SUBSTITUTE",
+      "score": 0.00975792109966278
+    },
+    {
+      "pairId": "opp-0935d5a8d867748f0f83e183|commons-agency:75042517",
+      "label": "REJECT",
+      "score": -0.035548094660043716
+    },
+    {
+      "pairId": "opp-40d0137dd459fc9c670a0212|commons-agency:133447269",
+      "label": "REJECT",
+      "score": -0.03402905911207199
+    },
+    {
+      "pairId": "opp-40d0137dd459fc9c670a0212|commons-agency:75042532",
+      "label": "REJECT",
+      "score": -0.030003461986780167
+    },
+    {
+      "pairId": "opp-40d0137dd459fc9c670a0212|commons-agency:75042533",
+      "label": "REJECT",
+      "score": -0.019119810312986374
+    },
+    {
+      "pairId": "opp-8de14be8c03130cc5c108a85|commons-agency:17394293",
+      "label": "SUBSTITUTE",
+      "score": 0.051429588347673416
+    },
+    {
+      "pairId": "opp-c3c28bd516e98e40037c2490|pexels:30278672",
+      "label": "REJECT",
+      "score": 0.062086060643196106
+    },
+    {
+      "pairId": "opp-c3c28bd516e98e40037c2490|pexels:12062112",
+      "label": "REJECT",
+      "score": 0.04069745788971583
+    },
+    {
+      "pairId": "opp-c3c28bd516e98e40037c2490|pexels:13126811",
+      "label": "REJECT",
+      "score": 0.04003417988618215
+    },
+    {
+      "pairId": "opp-c3c28bd516e98e40037c2490|pexels:15214960",
+      "label": "REJECT",
+      "score": 0.04490483303864797
+    },
+    {
+      "pairId": "opp-c3c28bd516e98e40037c2490|pexels:15214962",
+      "label": "REJECT",
+      "score": 0.05826975156863531
+    },
+    {
+      "pairId": "opp-7b88629e1e1093bfac3caff5|wikimedia:147046930",
+      "label": "REJECT",
+      "score": -0.03700200095772743
+    },
+    {
+      "pairId": "opp-5855f8c0ac2ac55d98d57f48|commons-agency:75042518",
+      "label": "REJECT",
+      "score": -0.009781121276319027
+    },
+    {
+      "pairId": "opp-5855f8c0ac2ac55d98d57f48|commons-agency:75042519",
+      "label": "REJECT",
+      "score": -0.04998863488435745
+    },
+    {
+      "pairId": "opp-5855f8c0ac2ac55d98d57f48|commons-agency:75042523",
+      "label": "REJECT",
+      "score": -0.06060449033975601
+    },
+    {
+      "pairId": "opp-5855f8c0ac2ac55d98d57f48|commons-agency:75042525",
+      "label": "REJECT",
+      "score": -0.04444700479507446
+    },
+    {
+      "pairId": "opp-5855f8c0ac2ac55d98d57f48|commons-agency:75042526",
+      "label": "REJECT",
+      "score": -0.03210071101784706
+    },
+    {
+      "pairId": "opp-d52be9f3d1c3a3431ff9237d|commons-agency:75042523",
+      "label": "REJECT",
+      "score": -0.06060449033975601
+    },
+    {
+      "pairId": "opp-d52be9f3d1c3a3431ff9237d|commons-agency:75042525",
+      "label": "REJECT",
+      "score": -0.04444700479507446
+    },
+    {
+      "pairId": "opp-d52be9f3d1c3a3431ff9237d|commons-agency:75042526",
+      "label": "REJECT",
+      "score": -0.03210071101784706
+    },
+    {
+      "pairId": "opp-d52be9f3d1c3a3431ff9237d|commons-agency:75042532",
+      "label": "REJECT",
+      "score": -0.030003461986780167
+    },
+    {
+      "pairId": "opp-d52be9f3d1c3a3431ff9237d|commons-agency:75042533",
+      "label": "REJECT",
+      "score": -0.01911979913711548
+    },
+    {
+      "pairId": "opp-3f34092f42bc4c4b3c518d18|commons-agency:30453536",
+      "label": "REJECT",
+      "score": -0.02415802702307701
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:10315153",
+      "label": "REJECT",
+      "score": 0.05208261807759603
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:11806641",
+      "label": "REJECT",
+      "score": 0.09413870424032211
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:13448387",
+      "label": "REJECT",
+      "score": 0.08978209892908733
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:19711740",
+      "label": "REJECT",
+      "score": 0.10554024328788121
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:31487151",
+      "label": "REJECT",
+      "score": 0.10069412738084793
+    },
+    {
+      "pairId": "opp-549fac408b1df43dbb68892d|pexels:3720052",
+      "label": "REJECT",
+      "score": 0.01701594392458598
+    },
+    {
+      "pairId": "opp-b989865bc7436c2eebcff1c4|pexels:10315153",
+      "label": "REJECT",
+      "score": 0.027558327962954838
+    },
+    {
+      "pairId": "opp-b989865bc7436c2eebcff1c4|pexels:12178881",
+      "label": "REJECT",
+      "score": -0.013448478343586126
+    },
+    {
+      "pairId": "opp-b989865bc7436c2eebcff1c4|pexels:15214960",
+      "label": "REJECT",
+      "score": -0.005211723347504933
+    },
+    {
+      "pairId": "opp-b989865bc7436c2eebcff1c4|pexels:27114531",
+      "label": "REJECT",
+      "score": 0.013850148146351179
+    },
+    {
+      "pairId": "opp-b989865bc7436c2eebcff1c4|pexels:31415620",
+      "label": "REJECT",
+      "score": -0.008383738497893015
+    },
+    {
+      "pairId": "opp-5488e4ca5a9b8cb9384a4fee|pexels:10315153",
+      "label": "REJECT",
+      "score": 0.01461857371032238
+    },
+    {
+      "pairId": "opp-5488e4ca5a9b8cb9384a4fee|pexels:27114531",
+      "label": "REJECT",
+      "score": 0.009943934778372446
+    },
+    {
+      "pairId": "opp-5488e4ca5a9b8cb9384a4fee|pexels:31415620",
+      "label": "REJECT",
+      "score": -0.00304746573480467
+    },
+    {
+      "pairId": "opp-5488e4ca5a9b8cb9384a4fee|pexels:39623809",
+      "label": "REJECT",
+      "score": 0.011776178454359373
+    },
+    {
+      "pairId": "opp-85992f210cae5deb3171b7fc|pexels:12062112",
+      "label": "REJECT",
+      "score": 0.040697455406188965
+    },
+    {
+      "pairId": "opp-85992f210cae5deb3171b7fc|pexels:30278672",
+      "label": "REJECT",
+      "score": 0.06208605319261551
+    },
+    {
+      "pairId": "opp-85992f210cae5deb3171b7fc|pexels:38994378",
+      "label": "REJECT",
+      "score": 0.07028717423478763
+    },
+    {
+      "pairId": "opp-85992f210cae5deb3171b7fc|pexels:39623809",
+      "label": "REJECT",
+      "score": 0.06657654295365016
+    },
+    {
+      "pairId": "opp-a42836f5aa9252dc9571dbdf|pexels:13448387",
+      "label": "REJECT",
+      "score": 0.07885564615329106
+    },
+    {
+      "pairId": "opp-a42836f5aa9252dc9571dbdf|pexels:30278487",
+      "label": "REJECT",
+      "score": 0.09551374862591426
+    },
+    {
+      "pairId": "opp-a42836f5aa9252dc9571dbdf|pexels:30320691",
+      "label": "REJECT",
+      "score": 0.047158790131409965
+    },
+    {
+      "pairId": "opp-a42836f5aa9252dc9571dbdf|pexels:31487151",
+      "label": "REJECT",
+      "score": 0.05454280103246371
+    },
+    {
+      "pairId": "opp-bbdfaa864cfb301ed4a6a516|pexels:12062112",
+      "label": "REJECT",
+      "score": 0.040697455406188965
+    },
+    {
+      "pairId": "opp-bbdfaa864cfb301ed4a6a516|pexels:13126811",
+      "label": "REJECT",
+      "score": 0.04003417988618215
+    },
+    {
+      "pairId": "opp-bbdfaa864cfb301ed4a6a516|pexels:30278672",
+      "label": "REJECT",
+      "score": 0.06208605319261551
+    },
+    {
+      "pairId": "opp-bbdfaa864cfb301ed4a6a516|pexels:38994378",
+      "label": "REJECT",
+      "score": 0.07028716926773389
+    },
+    {
+      "pairId": "opp-c214bc4f0f7ccb7381797c93|pexels:11806641",
+      "label": "REJECT",
+      "score": 0.012057576949397722
+    },
+    {
+      "pairId": "opp-c214bc4f0f7ccb7381797c93|pexels:13448387",
+      "label": "REJECT",
+      "score": 0.01816459186375141
+    },
+    {
+      "pairId": "opp-c214bc4f0f7ccb7381797c93|pexels:31415620",
+      "label": "REJECT",
+      "score": 0.019972105510532856
+    },
+    {
+      "pairId": "opp-c214bc4f0f7ccb7381797c93|pexels:3720052",
+      "label": "REJECT",
+      "score": -0.00023141068716843924
+    },
+    {
+      "pairId": "opp-c0a1396d115d536e1a72bafa|youtube:wu9qy4DyKlo",
+      "label": "IDEAL",
+      "score": 0.0848601758480072
+    },
+    {
+      "pairId": "opp-ec2a660bb667d765c2edf637|youtube:MyPr-lUoDNg",
+      "label": "REJECT",
+      "score": 0.0010121464729309082
+    },
+    {
+      "pairId": "opp-86f6ac75b93cc3488e135851|youtube:bfRJupRndiA",
+      "label": "SUBSTITUTE",
+      "score": 0.09269099682569504
+    },
+    {
+      "pairId": "opp-07f8bf314157547e29f6ce48|youtube:U9WQJmAE4fY",
+      "label": "REJECT",
+      "score": 0.09376855939626694
+    },
+    {
+      "pairId": "opp-8fefaa461de8fb818dec6739|youtube:dyW45siFbbY",
+      "label": "REJECT",
+      "score": 0.024180414155125618
+    },
+    {
+      "pairId": "opp-4776f37a749eb869a072942b|youtube:xVNQMpeHngY",
+      "label": "REJECT",
+      "score": 0.017954068258404732
+    },
+    {
+      "pairId": "opp-1691f426b2efcee1adff3fae|youtube:bCqBH08aF0E",
+      "label": "REJECT",
+      "score": 0.07958920300006866
+    },
+    {
+      "pairId": "opp-5a0b2439ef97eaf14aebbb50|youtube:uiy4an385Oo",
+      "label": "IDEAL",
+      "score": 0.049019888043403625
+    },
+    {
+      "pairId": "opp-3dcc978b2943599b3eea693b|youtube:smzj6_8dEDw",
+      "label": "REJECT",
+      "score": -0.0072235651314258575
+    },
+    {
+      "pairId": "opp-bbdbbce6585813a062ada755|youtube:rZqN8fHv8nY",
+      "label": "REJECT",
+      "score": 0.018892422318458557
+    },
+    {
+      "pairId": "opp-24eca35eb660a35fa4d43549|youtube:DavIoWHmBUE",
+      "label": "REJECT",
+      "score": 0.04268310219049454
+    },
+    {
+      "pairId": "opp-9853518c77b8f6d6e276c781|youtube:zkEl_bbpei0",
+      "label": "SUBSTITUTE",
+      "score": 0.11831775307655334
+    },
+    {
+      "pairId": "opp-923edd8ca1d4906ffaefd9c5|youtube:UtMiy4u1j8M",
+      "label": "REJECT",
+      "score": 0.04980241879820824
+    },
+    {
+      "pairId": "opp-7fddaae8e2078071888cc6b8|youtube:mTHFetWT5XM",
+      "label": "REJECT",
+      "score": 0.02052498608827591
+    },
+    {
+      "pairId": "opp-67826eab979a97ed6a40dfba|youtube:NICraH4GzUs",
+      "label": "REJECT",
+      "score": 0.028868960216641426
+    },
+    {
+      "pairId": "opp-dece13b4960947d04ec9ba1d|youtube:oQocd2FWiG8",
+      "label": "SUBSTITUTE",
+      "score": 0.07022826373577118
+    },
+    {
+      "pairId": "opp-af38a7dc8dd02f176cb64652|youtube:PhW2BjFQCZM",
+      "label": "REJECT",
+      "score": 0.07642035186290741
+    },
+    {
+      "pairId": "opp-b61368322f7c24e4ee24540e|youtube:czmCLiRuMlk",
+      "label": "REJECT",
+      "score": 0.07961069792509079
+    },
+    {
+      "pairId": "opp-783e5fd984470baa24b6cdf9|youtube:h7thQh5WjF0",
+      "label": "REJECT",
+      "score": 0.044966116547584534
+    },
+    {
+      "pairId": "opp-3703b4147f019ceb4aaec193|youtube:G5ENRePypRc",
+      "label": "REJECT",
+      "score": 0.04601806402206421
+    }
+  ]
+}
