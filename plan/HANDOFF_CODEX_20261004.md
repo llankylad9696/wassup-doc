@@ -5640,3 +5640,9 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: ship 20261018i (log plan/orders/W449/ship_20261018i_runner.out); waiter starts bash .tmp/ep001_canary_p05.sh on rc=0.
 - RUNNING: W641 Luna lane (.worktrees/W641; dispatched when ship h ended). Collect: review vs plan/orders/W641/W641.opus.md,
   Acceptance incl. the two fixture timing lines, merge, COLLECTED, retire. Ships in the next batch (not in ship i).
+
+## UPDATE 434 (2026-10-18 ~20:45 SAST) - W641 merged (next batch); ship i RUNNING
+- W641 COLLECTED: merged de10d35. Lane stopped correctly at step 5; director finished it (test_pool_worker_budget.mjs, tier entry,
+  registry row preship-pool-cpu-bounded-budget, general-lane queue cap restored). Fixture create 58.7 s -> 33.4 s. 8 tests PASS.
+  Empty .worktrees/W641 dir held by a handle (harmless). NOT in ship i; goes in the next batch with anything else found.
+- RUNNING: ship 20261018i (batched ship #2) + waiter -> bash .tmp/ep001_canary_p05.sh on rc=0.
