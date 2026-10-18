@@ -145,7 +145,11 @@
           "type": "boolean"
         },
         "claimLevel": {
-          "enum": ["literal", "representative", "abstract"]
+          "enum": [
+            "literal",
+            "representative",
+            "abstract"
+          ]
         },
         "visualPlan": {
           "type": "object",
@@ -299,6 +303,43 @@
             "planHash": {
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          }
+        },
+        "foldedRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ruleId",
+              "requiredness",
+              "minCount",
+              "treatmentIds"
+            ],
+            "properties": {
+              "ruleId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "requiredness": {
+                "enum": [
+                  "essential",
+                  "optional"
+                ]
+              },
+              "minCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "treatmentIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             }
           }
         }
