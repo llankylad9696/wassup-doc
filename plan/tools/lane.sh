@@ -167,6 +167,8 @@ fi
 # (W646 lane: EPERM on .git/canonical_test_traces). Lanes keep them under their own worktree .tmp (gitignored) via the existing
 # affected_tests.mjs local-root overrides; the value must equal the worktree root as node resolves it.
 export TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$(cygpath -w "$wt")" TQP_TEST_LOCAL_REUSE_LEDGER_ROOT="$(cygpath -w "$wt")"
+# Lane worktrees have no build/runtime/venv-cv (gitignored runtime); CV tools read this env to use the main checkout venv.
+export TQP_VENV_CV_PYTHON="$(cygpath -w "$root/build/runtime/venv-cv/Scripts/python.exe")"
 # Lane worktrees have no .env (gitignored): W488's live probes reported PEXELS/DPLA keys "absent" though the main
 # checkout had them (2026-10-11). Network lanes get the main .env PATH through the engine's ENGINE_ENV_FILE fallback
 # (build/tools/lib/env.mjs resolveEnvFile); no value is copied or printed.

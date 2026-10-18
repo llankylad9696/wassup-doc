@@ -1,0 +1,1 @@
+[plan/orders/W648b/facts.md](/c:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W648b/plan/orders/W648b/facts.md) contains sections one through five in the requested order. `git status --short` shows only that report file.
