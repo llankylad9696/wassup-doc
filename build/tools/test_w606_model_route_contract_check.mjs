@@ -9,7 +9,8 @@ import {validateLlmCompletion} from "./lib/llm_limits.mjs";
 import {validateGeminiMediaEscalationRoute,validateGeminiMediaEscalationReceipt,parseGeminiMediaEscalationAnswer,settleGeminiMediaEscalationReservation} from "./lib/gemini_media_escalation.mjs";
 import {bindGeminiActualMediaResponse} from "./lib/gemini_actual_media_observer.mjs";
 
-const result=dryRun(process.cwd());
+const audioBenchmark=JSON.parse(fs.readFileSync(path.join(process.cwd(),"build/qualification/benchmarks/gemini_p_audio_v1/manifest.json"),"utf8"));
+const result=dryRun(process.cwd(),{now:new Date(Date.parse(audioBenchmark.approvedAt)+60000)});
 assert.equal(result.status,"DRY_VALID");
 assert.equal(result.cases.actualMedia,4);
 assert.equal(result.cases.watchthroughImage,2);

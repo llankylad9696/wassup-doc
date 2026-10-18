@@ -27,7 +27,8 @@ test("an essential signature beat blocks instead of degrading",async()=>{
   await assert.rejects(()=>resolve({treatmentId:"push-in",fallbackChain:[{treatmentId:"parallax-zoom",candidateId:"cand-1"}]},{opportunities:[{opportunityId:"opp-1",kind:"signature",requiredness:"essential"}]}),{code:"COVERAGE_BLOCK",message:/every ranked treatment failed/});
 });
 test("unqualified and unbound options are recorded with their codes",async()=>{
-  const unqualified=await resolve({treatmentId:"callout"});assert.equal(unqualified.receipt.rows[0].attempts[0].code,"TREATMENT_UNQUALIFIED");
+  // The unqualified state is set in this fixture's own snapshot (callout was qualified 2026-10-17; live registry state must not decide the test).
+  const unqualified=await resolve({treatmentId:"callout"},{capabilitySnapshot:{...capabilitySnapshot,treatments:capabilitySnapshot.treatments.map(row=>row.id==="callout"?{...row,status:"blocked"}:row)}});assert.equal(unqualified.receipt.rows[0].attempts[0].code,"TREATMENT_UNQUALIFIED");
   await assert.rejects(()=>resolve({treatmentId:"push-in"},{opportunities:[{opportunityId:"opp-1",kind:"signature",requiredness:"essential"}],prepareBeat:()=>{throw Object.assign(new Error("coordinate p1 unresolved"),{code:"COVERAGE_BLOCK"});}}),error=>error.code==="COVERAGE_BLOCK"&&error.details.attempts[0].code==="DATA_BINDING_FAILED"&&/coordinate p1 unresolved/.test(error.details.attempts[0].reason));
 });
 test("receipt verification fails closed",async()=>{

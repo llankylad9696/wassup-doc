@@ -20,8 +20,10 @@ const audioManifest="build/qualification/benchmarks/gemini_p_audio_v1/manifest.j
 const read=(root,p)=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));
 const value=row=>{assert(row&&row.status==="VALUE"&&["PASS","FAIL","UNCERTAIN"].includes(row.verdict),"a route returned UNKNOWN or malformed instead of a VALUE verdict");return row;};
 
-export function dryRun(root=process.cwd()){
-  const routing=read(root,"build/config/llm_routing.json"),actual=read(root,actualManifest),image=read(root,imageManifest),audio=validateGeminiPAudioBenchmark({root,manifestPath:audioManifest});
+// `now` lets a structural test validate the benchmark inside its approval window (the seven-day director approval is a live-run gate,
+// not an engine-contract property; a test must not start failing because a week passed).
+export function dryRun(root=process.cwd(),{now=new Date()}={}){
+  const routing=read(root,"build/config/llm_routing.json"),actual=read(root,actualManifest),image=read(root,imageManifest),audio=validateGeminiPAudioBenchmark({root,manifestPath:audioManifest,now});
   assert(validatePActualMediaPolicy({routing}).ok,"actual-media route policy is invalid");
   assert(validatePFinalWatchthroughPolicy({routing}).ok,"watch-through route policy is invalid");
   buildPipelinePolicy({routing,root});
