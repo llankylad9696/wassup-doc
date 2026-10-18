@@ -145,3 +145,14 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
 - Decision: not in production for EP001 (Gemini reviewer is better, free, already calibrated). After EP001, candidate PAID
   FALLBACK reviewer for when the free Gemini pools are exhausted: full K=3 calibration receipt (~$0.20), route + fingerprint,
   rule row; provider is currently `provider-deprecated` in provider_registry.json, so re-enabling is a registry change.
+
+## W636 channel generality - deferred by director 2026-10-18 (design below; no EP001 effect)
+- Source: W632 audit Part A.2. Twice blocked/re-scoped (plan/orders/W636/report.blocked1.md, DEFERRED.md).
+- Novelty "not channel-filtered" is NOT a bug: receipts live under context.root = the channel's own project, and usage
+  records are checked record.channelId===channelId (treatment_ranking.mjs:197). Dropped.
+- media_role_policy.mjs:88,275 literals reach only autopilot_supervisor.mjs (S-era S15 widening) and reviewed_still_asset.mjs:
+  first prove whether those paths are live in the P pipeline; dead -> delete wholesale (replace-not-edit), live -> vocabulary.
+- p03_visual_plan.mjs:70-71 and p05_claude_judge.mjs:47-48 prompt examples -> domain_strategies runtimeVocabulary. HARD
+  constraint: for titanic-works the assembled P03 SYSTEM/REPLAN texts and P05 judge/tiebreak texts stay BYTE-IDENTICAL (test pins
+  the HEAD sha) so P03 plan and P05 judgement reuse identities do not change. Plumbing: p05_pair.mjs P05_JUDGE_ROUTE (module
+  constant) becomes per-channel; visualPlanRequestKind needs the vocabulary (plan/tools/rehearse_ep001_downstream.mjs:386 caller).
