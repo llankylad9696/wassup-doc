@@ -6760,7 +6760,7 @@
     },
     {
       "id": "lane-collect-merges-through-affected-gate",
-      "statement": "Collecting a lane through merge mode requires a clean tracked main worktree, merges the named lane commit without fast-forwarding, runs the affected-test gate against the pre-merge base, reverts a failed gate with a new commit, and records successful collection before retiring the lane.",
+      "statement": "Collecting a lane through merge mode integrates the named lane commit in an isolated integration worktree, runs the affected-test gate against the pre-merge base, advances main only after the gate passes, and records successful collection before retiring both worktrees.",
       "source": "plan/orders/W642/W642.opus.md steps 1-4 (frozen 2026-10-18)",
       "enforcement": [
         {"kind": "validator", "file": "plan/tools/collect_lane.sh", "symbol": "--merge"},
