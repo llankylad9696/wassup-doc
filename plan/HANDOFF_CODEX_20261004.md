@@ -5602,3 +5602,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   (see the report's "Failed tests" line; e.g. test_audio_timeline). NEXT account: check each of the 4 on clean HEAD first (pre-existing
   vs W638-caused), then review diff vs plan/orders/W638/W638.opus.md Part 1, merge by sha, COLLECTED, retire_worktrees.sh W638.
 - All lanes now finished. Collect queue: W640 (UPDATE 427), W638 Part 1. Then fix test_storyboard_variety (UPDATE 428), ONE ship #2.
+
+## UPDATE 430 (2026-10-18 ~19:40 SAST, new 5-hour window) - all lanes collected; ship #2 next
+- 04d8af1 fixes ship #1f's failure (test_storyboard_variety fixture rows declare kind image).
+- W640 merged 663065a (director fix: wave 1 used planned.changedFiles, which planPreshipPool never returns - every ship would crash;
+  now preshipChangedPaths). W638 Part 1 merged 605eed0 (director fixes: NOT_FOUND -> NOT_RESOLVED row code; fetch/robots/download
+  failures are TRANSIENT_FAILURE/RIGHTS_UNKNOWN outcomes, never a P04 crash). Registry conflict resolved (293 rules PASS).
+  W638/W640/W639/W638P2 all COLLECTED; worktrees retired (empty W640/W638P2 dirs held by handles; harmless).
+- RUNNING: local acceptance sweep on main (17 tests) before ship #2; W641a facts lane (.worktrees/W641a): why preship ran 4738 s at
+  18% utilisation (serial release-train chain, 184 fresh executions, 11 untraceable tests). Collect facts -> frozen speed-up design.
+- NEXT: sweep green -> ONE ship #2 from HEAD (batched: W638, W638P2, W639, W640, variety fix) -> adopt -> bash .tmp/ep001_canary_p05.sh.
