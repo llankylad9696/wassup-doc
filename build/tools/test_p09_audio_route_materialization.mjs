@@ -48,3 +48,17 @@ try{
   assert.equal(reused.creditCost,0);assert.equal(reused.candidates[0].contentHash,stored.sha256,"the stored bed is reused without spending credits");
 }finally{removeTempDirSafe(temp);}
 console.log("P09 audio route materialization passed");
+
+// p09-selection-offers-only-own-options: a requirement is offered only options bound to its own kind + requirementId.
+{
+  const {selectPAudioOptions}=await import("./p09_audio_plan.mjs");
+  const allocation={allocationId:"alloc",beats:[{beatId:"b1",opportunityIds:["op1"],wordStartMs:0,wordEndMs:1000}]};
+  const options=[{optionId:"o-chapter",kind:"music",requirementId:"chapter:c1",candidateId:"cand-1"},{optionId:"o-beat",kind:"music",requirementId:"b1",candidateId:"cand-2"}];
+  const requirements=[{kind:"music",requirementId:"chapter:c1",beatId:"b1"},{kind:"music",requirementId:"b1",beatId:"b1"}];
+  const auditions=["cand-1","cand-2"].map(candidateId=>({candidateId,decision:"PASS",audioHash:"a".repeat(64),windowHash:"b".repeat(64),window:{startMs:0,endMs:1000},observation:{summary:"fixture",scorecard:{}}}));
+  let seen=null;
+  const opusClient=async request=>{seen=JSON.parse(request.userText);return {provider:"claude-local",model:"claude-opus-5-5",text:JSON.stringify({selections:seen.available.map(row=>({kind:row.kind,requirementId:row.requirementId,optionId:row.options[0]||null,silenceReason:null}))})};};
+  try{await selectPAudioOptions({allocation,options,opusClient,requirements,auditions,root});}catch{/* only the offered options are under test */}
+  assert.deepEqual(seen.available.map(row=>[row.requirementId,row.options]),[["chapter:c1",["o-chapter"]],["b1",["o-beat"]]],"each requirement is offered only its own options");
+}
+console.log("P09 selection binding passed");
