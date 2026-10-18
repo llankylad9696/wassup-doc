@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import {validate} from "./schema_check.mjs";
-import {validateTreatmentParams} from "./treatment_registry.mjs";
+import {validateTreatmentParams,fillRequiredEnumParams} from "./treatment_registry.mjs";
 import {canonicalHash} from "./data_source_router.mjs";
 
 const fail = (code, message, details) => Object.assign(new Error(message), {code, ...(details ? {details} : {})});
@@ -25,6 +25,8 @@ export async function resolveTreatmentFallbacks({allocation, opportunities, inve
       const current = capability.get(option.treatmentId), treatment = registered.get(option.treatmentId);
       if (!current || current.status !== "qualified") { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNQUALIFIED", reason: `treatment ${option.treatmentId} is not qualified in the current capability snapshot`}); return null; }
       if (!treatment) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "TREATMENT_UNREGISTERED", reason: `treatment ${option.treatmentId} is not registered`}); return null; }
+      const filledParams = fillRequiredEnumParams(treatment, trial.parameterOptions);
+      if (filledParams.filled.length) { trial.parameterOptions = filledParams.parameterOptions; trial.rationale = `${trial.rationale || ""} [engine default: ${filledParams.filled.map(item => `${item.name}=${item.value}`).join(", ")}]`.trim(); }
       let prepared;
       try { prepared = await prepareBeat(trial); } catch (error) { attempts.push({treatmentId: option.treatmentId, candidateId: option.candidateId, source: option.source, outcome: "FAILED", code: "DATA_BINDING_FAILED", reason: String(error?.message || error).slice(0, 500)}); return null; }
       const errors = validateTreatmentParams(treatment, Object.fromEntries((prepared.parameterOptions || []).map(row => [row.name, row.value])));

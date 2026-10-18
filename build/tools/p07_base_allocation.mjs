@@ -22,17 +22,12 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
   return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
 }
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
-import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {loadTreatmentRegistry,fillRequiredEnumParams} from "./lib/treatment_registry.mjs";
 
-// A required enum treatment parameter the editor left out is filled from the treatment's own schema (its declared default, else its
-// first allowed value) and noted in the rationale, so P10 never blocks a valid pick on an omitted mode (2026-10-18 rehearsal: an
-// object-3d beat had no "variant" and P10 failed every ranked treatment). Non-enum required params stay the binder's job.
 let registryById=null;
 export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registry=null}={}){
   if(!registryById||registry){const rows=(registry||loadTreatmentRegistry()).treatments||[];registryById=new Map(rows.map(row=>[row.id,row]));}
-  const schema=registryById.get(treatmentId)?.paramsSchema,present=new Set((parameterOptions||[]).map(row=>row?.name)),filled=[];
-  for(const key of schema?.required||[]){if(present.has(key))continue;const rule=schema.properties?.[key];const value=rule&&Object.hasOwn(rule,"default")?rule.default:Array.isArray(rule?.enum)&&rule.enum.length?rule.enum[0]:undefined;if(value===undefined)continue;filled.push({name:key,value});}
-  return {parameterOptions:[...(parameterOptions||[]),...filled],filled};
+  return fillRequiredEnumParams(registryById.get(treatmentId),parameterOptions);
 }
 
 const TASK = "p07-base-allocation";
