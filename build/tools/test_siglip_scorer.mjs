@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {EventEmitter} from "node:events";
+import {fileURLToPath} from "node:url";
 import {scoreImageText, siglipReady} from "./lib/siglip_scorer.mjs";
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "siglip-scorer-"));
@@ -46,10 +47,10 @@ try {
   await assert.rejects(scoreImageText({root: temp, images: ["one.jpg"], texts: ["query"], spawnImpl: fakeSpawn}), error => error.code === "SIGLIP_UNAVAILABLE");
   if (oldPython === undefined) delete process.env.TQP_VENV_CV_PYTHON; else process.env.TQP_VENV_CV_PYTHON = oldPython;
   // local-vision-model-shadow-only: no production stage or library imports the scorer until a measured promotion.
-  const toolsDir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const toolsDir = path.dirname(fileURLToPath(import.meta.url));
   const productionFiles = [...fs.readdirSync(toolsDir).filter(name => /\.mjs$/.test(name) && !name.startsWith("test_")).map(name => path.join(toolsDir, name)),
     ...fs.readdirSync(path.join(toolsDir, "lib")).filter(name => /\.mjs$/.test(name) && name !== "siglip_scorer.mjs").map(name => path.join(toolsDir, "lib", name))];
-  const importers = productionFiles.filter(file => /siglip_scorer/.test(fs.readFileSync(file, "utf8")));
+  const importers = productionFiles.filter(file => /(?:from|import)\s*\(?\s*["'][^"']*siglip_scorer/.test(fs.readFileSync(file, "utf8")));
   assert.deepEqual(importers, [], "SigLIP scores decide nothing in production (shadow only)");
   // SigLIP was trained with fixed 64-token "max_length" padding; batch-longest padding degraded AUC 0.74 -> 0.65 (W649 benchmark).
   const scoreSource = fs.readFileSync(path.join(toolsDir, "siglip_score.py"), "utf8");
