@@ -100,7 +100,7 @@ console.log("P09 SFX collapse passed");
 // object-canonical-never-hashed-raw: provider_contracts.canonicalJson returns an OBJECT; passing it to Hash.update throws
 // ERR_INVALID_ARG_TYPE (W583 in P09, again in the P09 gate 2026-10-18). Any file importing it must hash through sha256().
 {
-  const offenders=[],walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory()){if(!["node_modules","fixtures"].includes(entry.name))walk(file);continue;}if(!entry.name.endsWith(".mjs"))continue;const text=fs.readFileSync(file,"utf8");if(/import\s*\{[^}]*\bcanonicalJson\b[^}]*\}\s*from\s*"[^"]*provider_contracts\.mjs"/.test(text)&&/\.update\(\s*canonicalJson\(/.test(text))offenders.push(path.relative(root,file));}};
+  const offenders=[],walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory()){if(!["node_modules","fixtures"].includes(entry.name))walk(file);continue;}if(!entry.name.endsWith(".mjs"))continue;const text=fs.readFileSync(file,"utf8");if(/import\s*\{[^}]*\bcanonicalJson\b[^}]*\}\s*from\s*"[^"]*provider_contracts\.mjs"/.test(text)&&text.split(/\r?\n/).some(line=>!/^\s*\/\//.test(line)&&/\.update\(\s*canonicalJson\(/.test(line)))offenders.push(path.relative(root,file));}};
   walk(path.join(root,"build/tools"));
   assert.deepEqual(offenders,[],"files hashing provider_contracts.canonicalJson objects raw");
 }
