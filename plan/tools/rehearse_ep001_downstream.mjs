@@ -54,7 +54,7 @@ const write=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.
 const receiptPath=(root,episode,stage)=>path.join(root,"build/runtime/pipeline",episode,"receipts",`${stage}.json`);
 const rolePayload=(root,receipt,role)=>read(path.join(root,receipt.outputs.find(row=>row.role===role).path));
 const taggedHash=value=>`sha256:${hash(typeof value==="string"?value:canonicalizeForHash(value))}`;
-const REHEARSAL_STAGE_CHAIN=Object.freeze(["P06","P07","P08"]);
+const REHEARSAL_STAGE_CHAIN=Object.freeze(["P06","P07","P08","P09","P10","P11","P12","P13"]);
 // SYNTHETIC P06 subject grounding: the synthetic clips are test patterns and the network guard blocks the grounding models, so every
 // grounded subject sits at a fixed centre box (labelled). Real grounding is covered by test_p_subject_grounding and the live probe.
 const syntheticSubjectGrounding=async({subject,frame})=>({schemaVersion:"SubjectGroundingV1",identity:hash({synthetic:true,subject,frame:frame.sha256}),subject,frameSha256:frame.sha256,frameTimeMs:frame.timeMs,status:"GROUNDED",bbox:{x:0.4,y:0.3,w:0.2,h:0.3},iou:1,synthetic:true});
@@ -91,6 +91,31 @@ function syntheticP08Services({copyRoot,episode,runId,responses}){
   }};
   const opusClient={managedEditorialBudget:true,complete:async request=>{throw Object.assign(new Error(`no synthetic P08 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});}};
   return {p08ResolveGaps,p08CandidateCheck,pRouteClients:{opusClient,lunaClient,opusBudget:{remainingUsd:100,estimatedUsd:0},getTaskSpec:()=>({maxTokens:8000})}};
+}
+
+/**
+ * P09 stand-ins: only the editorial calls are SYNTHETIC (the Opus selection takes each requirement's first audited option, else its
+ * approved silence reason; the Luna review passes every expected cue). Free Openverse/Freesound sourcing and the Gemini auditions run
+ * for real when P09 is a live stage (W624_LIVE_STAGES), which shadow-tests the live P09 adapters; so does the paid Suno (AI33Pro) bed route
+ * (user 2026-10-18: "you can use paid suno its fine suno from ai33pro").
+ */
+function syntheticP09Services({copyRoot,episode,runId,responses}){
+  const policy=rolePayload(copyRoot,read(receiptPath(copyRoot,episode,"P00")),"policy"),log=(responses.responses.P09??={pRouteClients:{opus:{},luna:{}}}).pRouteClients;let serial=0;
+  const opusClient={managedEditorialBudget:true,complete:async request=>{
+    if(request.task!=="p09-audio-selection")throw Object.assign(new Error(`no synthetic P09 editorial response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
+    const input=JSON.parse(request.userText),selections=input.available.map(row=>{if(row.options.length)return {kind:row.kind,requirementId:row.requirementId,optionId:row.options[0],silenceReason:null};const silence=input.approvedSilenceReasons.find(item=>item.kind===row.kind&&item.requirementId===row.requirementId);return {kind:row.kind,requirementId:row.requirementId,optionId:null,silenceReason:silence?.reason??null};});
+    const decision={selections},response=syntheticEditorialResponse({request,decision,stageId:"P09",runId,policy,id:`${++serial}`});
+    (log.opus[request.task]??=[]).push({decision,synthetic:true});
+    return response;
+  }};
+  const lunaClient={getTaskSpec:()=>({maxTokens:8000}),complete:async request=>{
+    if(request.task!=="p09-independent-review")throw Object.assign(new Error(`no synthetic P09 reviewer response for ${request.task}`),{code:"AUTH_UNAVAILABLE"});
+    const input=JSON.parse(request.userText),decision={verdict:"PASS",cueReviews:input.expectedCueIds.map(cueId=>({cueId,verdict:"PASS",findings:[]}))},text=JSON.stringify(decision),id=++serial;
+    const receipt=makeLunaReceipt({context:{stageId:"P09",runId,policy},taskName:request.task,accountId:"codex-b",transport:"codex-session",sessionId:`w624p09-review-session-${id}`,requestId:`w624p09-review-request-${id}`,responseId:`w624p09-review-response-${id}`,text,requestedOutputTokens:request.requestedOutputTokens});
+    (log.luna[request.task]??=[]).push({decision,synthetic:true});
+    return {text,provider:"codex-subscription",model:"gpt-6-luna",sessionId:receipt.sessionId,requestId:receipt.requestId,responseId:receipt.responseId,accountId:receipt.accountId,transport:receipt.transport,routeEvidence:receipt};
+  }};
+  return {pRouteClients:{opusClient,lunaClient,opusBudget:{remainingUsd:100,estimatedUsd:0},getTaskSpec:()=>({maxTokens:8000})}};
 }
 
 /** A SYNTHETIC editorial (Opus-route) response with production-shaped route evidence for the given stage. */
@@ -400,7 +425,8 @@ export async function rederiveP03({copy}){
 
 export async function main(){
   const copy=prepareCopy({rederiveP03:true});
-  const ledger={network:[]},guard=process.env.W626_CHAIN_LIVE==="1"?{restore(){}}:installNetworkGuard({ledger});
+  const ledger={network:[]},offline=process.env.W626_CHAIN_LIVE!=="1",liveStages=new Set(String(process.env.W624_LIVE_STAGES||"").split(",").map(row=>row.trim()).filter(Boolean));
+  let guard=offline?installNetworkGuard({ledger}):{restore(){}};
   try{
     const p03=await rederiveP03({copy});
     console.log(JSON.stringify(p03));
@@ -415,9 +441,12 @@ export async function main(){
     const prior=startAt>0&&fs.existsSync(priorReportPath)?read(priorReportPath):null,stages=Array.isArray(prior?.stages)?prior.stages.filter(row=>chainStages.indexOf(row.stageId)>-1&&chainStages.indexOf(row.stageId)<startAt&&row.status==="COMPLETE"):[];
     for(const earlier of chainStages.slice(0,startAt))if(!stages.some(row=>row.stageId===earlier)){const file=receiptPath(copy.copyRoot,copy.episode,earlier);if(!fs.existsSync(file))throw new Error(`resume at ${chainStages[startAt]} requires a contained ${earlier} receipt`);if(earlier==="P06"&&rolePayload(copy.copyRoot,read(file),"inventory-gate").status!=="PASS")throw new Error("resume requires a passing contained P06 gate");stages.push({stageId:earlier,status:"COMPLETE",error:null,wallClockMs:null,receiptHash:hash(fs.readFileSync(file))});}
     for(const stageId of chainStages.slice(startAt)){
-      const services=stageId==="P08"?syntheticP08Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses}):stageId==="P06"?{subjectGrounding:syntheticSubjectGrounding,p06GapRecovery:async({gaps})=>gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"SYNTHETIC rehearsal gap",retryable:false}}))}:syntheticP07Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses});
-      const start=performance.now(),result=await runStageInProcess({copyRoot:copy.copyRoot,stageId,episode:copy.episode,jobPath:copy.jobPath,services});
-      stages.push({stageId,status:result.status,error:result.error||null,wallClockMs:Math.round(performance.now()-start)});
+      const services=stageId==="P09"?syntheticP09Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses}):stageId==="P08"?syntheticP08Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses}):stageId==="P06"?{subjectGrounding:syntheticSubjectGrounding,p06GapRecovery:async({gaps})=>gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"SYNTHETIC rehearsal gap",retryable:false}}))}:syntheticP07Services({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId,responses});
+      // W624_LIVE_STAGES=P09,...: that stage runs with the network guard lifted (free providers + Gemini for real); every other stage stays offline.
+      const live=offline&&liveStages.has(stageId);if(live)guard.restore();
+      let result;const start=performance.now();
+      try{result=await runStageInProcess({copyRoot:copy.copyRoot,stageId,episode:copy.episode,jobPath:copy.jobPath,services});}finally{if(live)guard=installNetworkGuard({ledger});}
+      stages.push({stageId,status:result.status,error:result.error||null,live,wallClockMs:Math.round(performance.now()-start)});
       write(path.join(copy.runDir,"offline-responses.json"),responses);
       write(path.join(copy.runDir,"report.json"),{schemaVersion:"W624DownstreamRehearsalReportV1",synthetic:true,copyRoot:copy.copyRoot,p03,seed,stages,networkAttempts:ledger.network});
       console.log(JSON.stringify(stages.at(-1)));

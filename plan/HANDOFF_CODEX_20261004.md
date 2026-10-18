@@ -5361,3 +5361,26 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   no lip-sync offset check). W631 (stage efficiency census) still undispatched - run it on Luna as Kind facts after the rehearsal
   reaches P13 (it uses the same rehearsal copy).
 - Usage 22:00: 5h ~75%, weekly 95%. Safe to switch accounts. Nothing uncommitted except lane-owned plan/orders/*/dispatch.out.
+
+## UPDATE 413 (2026-10-18 ~09:35 SAST) - W637 collected; W634/W635 re-dispatched; W636 deferred; rehearsal chain extended to P13, P09 running live
+- W637 COLLECTED (b1df638): P04 model3d search view + entity relevance (test_p04_model3d_routing). Director fixes on collection: Luna had
+  deleted the still-used planQueryValues import (ReferenceError), and the provider-loop catch in p_media_adapters.mjs turned ANY error into
+  a silent "protected-context-unqualified" provider skip -> now rethrows ReferenceError/SyntaxError (guarded in the same test).
+  Worktrees W634-W637 retired (retire_worktrees.sh).
+- W634/W635/W636 had all stopped on scope gaps in my orders (reports moved to plan/orders/<ID>/report.blocked1.md). Re-issued (10d2c0f):
+  W634 flash/PSE detection now appended to audit_final_media.mjs's existing single-decode ffmpeg chain (no second decode; file added to
+  Files). W635 measured containment = pinned `hyperframes check --json` layout codes (clipped_text/container_overflow/text_box_overflow/
+  canvas_overflow at any severity, 2 px tolerance) + .p-safe-zone inset from adaptive_contract safeMarginPx (10%, was 8%); p11_render_chapters
+  added to Files. Lanes no longer run npm run test:affected (EPERM writing .git traces in the lane sandbox; preship runs the full suite).
+  RUNNING since ~09:26: .worktrees/W634, .worktrees/W635 (logs plan/orders/<ID>/lane.log). Collect as usual.
+- W636 DEFERRED post-EP001 (plan/POST_VIDEO1_BACKLOG.md "W636 channel generality"; plan/orders/W636/DEFERRED.md): novelty filter is
+  not a bug (receipts are per channel root; usage records already channel-checked); P03/P05 prompt examples must stay byte-identical for
+  titanic-works or EP001's P03/P05 reuse identities change; media_role_policy literals reach only S-era paths (prove liveness first).
+- Rehearsal: plan/tools/rehearse_ep001_downstream.mjs chain now P06..P13; new syntheticP09Services (Opus selection + Luna review
+  synthetic; Openverse/Freesound/Gemini audition/paid Suno real) and W624_LIVE_STAGES=<stages> lifts the network guard for those stages
+  only. User 2026-10-18: "you can use paid suno its fine suno from ai33pro". rehearsal21 (offline P09) = BACKOFF TRANSPORT_FAILURE
+  (expected, bed sourcing needs network). RUNNING: rehearsal22 = W624_LIVE_STAGES=P09 W624_START_STAGE=P09
+  W624_COPY_ROOT=.tmp/w624-rehearsal/20261017T102642Z-02588b60/root -> .tmp/t3d/rehearsal22.out. NEXT: read it; fix each finding;
+  re-run from the failing stage; P11 renders for real (long).
+- Usage 09:33: 5h 11%, weekly 97% (resets 10:00 SAST). Still open from audits: W632 (P07 per-shot evidence persistence, 2nd-channel P00
+  fixture SCHEMA_MISMATCH), W633 (seam continuity, short dropouts, lip-sync offset), W630 steps 4-6, W631 census after rehearsal hits P13.
