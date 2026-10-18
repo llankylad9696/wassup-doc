@@ -5533,3 +5533,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   node_modules / build/runtime/{tools,bin,venv-cv} intact, but ALWAYS use plan/tools/retire_worktrees.sh (lane worktrees carry junctions).
 - Ship #1e still in preship (started 15:00). Canary launcher ready: bash .tmp/ep001_canary_p05.sh (graceful watcher stop -> clear hold
   326f557a -> `--canary --stop-before P05`; log <channel>/build/runtime/autopilot_canary_p05_20261018.log).
+
+## UPDATE 422 (2026-10-18 ~16:15 SAST) - ship #1e FAILED preship (2 tests, fixed); ship #1f RUNNING (hotfix reason); lanes W639 + W638 RUNNING
+- Ship #1e preship failed: test_p_stage_runtime (my 3e289fa attempt-supersede moved a TAMPERED output away instead of letting reuse
+  fail STALE_CHECKPOINT) and plan/tools/test_stale_state (my a1adafe changed the pinned retire guard message). d5e6603 fixes both:
+  supersede only an intact earlier output (on-disk hash == recorded) that differs; identical bytes reused; guard text restored.
+- RUNNING: ship #1f from d5e6603 with SHIP_HOTFIX_REASON (EP001 held; run ready stages while lanes finish), log
+  plan/orders/W449/ship_20261018f_runner.out. After adopt: bash .tmp/ep001_canary_p05.sh (stop before P05).
+- RUNNING lanes: W639 (.worktrees/W639) and W638 Part 1 (.worktrees/W638, re-dispatched after its correct stop: DataValueSetV1 +
+  p_data_values validator added to the design). Both report to plan/orders/<id>/report.md in their worktree. Collect each: review diff
+  vs design, run Acceptance, merge, COLLECTED, retire_worktrees.sh. W638 Part 2 (folded rule minCount at P07) after W639 merges;
+  policy "verified pair available -> must use; none -> recorded, never faked" to confirm with the user.
