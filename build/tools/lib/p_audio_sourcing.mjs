@@ -95,6 +95,20 @@ export async function captureGeneratedAudio({context,candidate,download=null}){
   Object.defineProperty(captured,"captureExtension",{value:ext,enumerable:false});return captured;
 }
 
+// Reuse (HARD RULE): a searched audio class's result for one episode demand is stored once and reused on every later attempt, so its
+// candidates (incl. provenance.retrievedAt) and therefore their rights receipts stay identical (2026-10-18 rehearsal: re-searching gave
+// each attempt a new receipt, forcing re-download + re-audition and breaking the audition/option/asset binding at the P09 gate).
+// Every non-generated class is covered (Freesound's adapter searches live although its class is "owned-library"); generated classes
+// have their own reuse (sunoAdapter). Only non-empty results are stored.
+export async function reusedSearch({context,cls,demand,run}){
+  if(!cls||cls.acquisition==="generated"||!context?.episode)return run();
+  const root=rootFor(context),file=path.join(root,"videos",context.episode,"_work","audio_search",`${hash({adapter:`${cls.id}-v1`,kind:demand.kind,query:demand.query,demandId:demand.demandId})}.json`);
+  try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved?.schemaVersion===1&&Array.isArray(saved.result?.candidates)&&saved.result.candidates.length){for(const row of saved.result.candidates)candidateText.set(row,saved.text?.[row.candidateId]??demand.query);return saved.result;}}catch{}
+  const result=await run();
+  if(Array.isArray(result?.candidates)&&result.candidates.length){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${process.pid}.tmp`;fs.writeFileSync(tmp,JSON.stringify({schemaVersion:1,result,text:Object.fromEntries(result.candidates.map(row=>[row.candidateId,candidateText.get(row)??demand.query]))})+"\n");fs.renameSync(tmp,file);}
+  return result;
+}
+
 export const AUDIO_CLASS_ADAPTERS=Object.freeze({"owned-sfx-kit":ownedAdapter,"openverse-cc0-cc-by":openverseAdapter,"freesound-sfx":freesoundAdapter,"suno-ai33-ambience":sunoAdapter});
 
 export function deriveAudioDemands({allocation,alignment,opportunities,audioPolicy}={}){
@@ -126,7 +140,7 @@ export async function sourcePAudioCandidates({context,demands,registry,registryH
       const cls=selectedClass(registry,audioPolicy,rank.classId);if(!rank.selected){attempts.push({classId:rank.classId,status:"skipped",code:rank.code,candidateIds:[],creditCost:null,message:null});continue;}
       const adapter=AUDIO_CLASS_ADAPTERS[rank.classId];if(!adapter){attempts.push({classId:rank.classId,status:"skipped",code:"NO_ADAPTER",candidateIds:[],creditCost:null,message:null});continue;}
       const providerId=firstProvider(cls),preflight=classifyAudioSource({registry,audioPolicy,providerId,kind:demand.kind,license:cls.licenses?.[0]||null});if(!preflight.ok){attempts.push({classId:rank.classId,status:"skipped",code:preflight.code==="AUDIO_ROUTE_UNQUALIFIED"?"CLASS_BLOCKED":preflight.code==="SOURCE_CLASS_NOT_APPROVED"?"CLASS_NOT_APPROVED":"KIND_FORBIDDEN",candidateIds:[],creditCost:null,message:null});continue;}
-      try{const adapterContext={...context,audioSourcingLedger:{demands:rows}},result=await adapter({demand,cls,context:adapterContext,transport:transports[rank.classId]});const made=(result.candidates||[]).map(row=>checkedCandidate(row,demand.kind)),valid=[];for(const candidate of made){const errors=validateCandidateV2(candidate);if(errors.length)throw Object.assign(new Error("audio adapter returned an invalid CandidateV2"),{code:"PROVIDER_SHAPE_ERROR"});const licenseCheck=classifyAudioSource({registry,audioPolicy,providerId:candidate.providerId,kind:demand.kind,license:candidate.rights.license});if(!licenseCheck.ok)continue;valid.push(candidate);}
+      try{const adapterContext={...context,audioSourcingLedger:{demands:rows}},result=await reusedSearch({context,cls,demand,run:()=>adapter({demand,cls,context:adapterContext,transport:transports[rank.classId]})});const made=(result.candidates||[]).map(row=>checkedCandidate(row,demand.kind)),valid=[];for(const candidate of made){const errors=validateCandidateV2(candidate);if(errors.length)throw Object.assign(new Error("audio adapter returned an invalid CandidateV2"),{code:"PROVIDER_SHAPE_ERROR"});const licenseCheck=classifyAudioSource({registry,audioPolicy,providerId:candidate.providerId,kind:demand.kind,license:candidate.rights.license});if(!licenseCheck.ok)continue;valid.push(candidate);}
         const distinct=[...new Map(valid.map(row=>[row.candidateId,row])).values()].slice(0,3);for(const candidate of distinct)if(!candidates.some(row=>row.candidateId===candidate.candidateId))candidates.push(candidate);
         const status=distinct.length?"resolved":(result.code==="EMPTY_LIBRARY"?"failed":"resolved"),code=distinct.length?(result.code==="LICENSE_FILTERED"?"LICENSE_FILTERED":null):(result.code||"NO_RESULTS");attempts.push({classId:rank.classId,status,code,candidateIds:distinct.map(row=>row.candidateId),creditCost:Number.isInteger(result.creditCost)?result.creditCost:null,message:result.message||null});if(demand.kind==="music"&&status==="resolved") {resolved=true;break;}
       }catch(error){const failure=coerceError(error);attempts.push({classId:rank.classId,status:"failed",code:failure.code,candidateIds:[],creditCost:null,message:String(failure.message||failure.code).slice(0,500)});if(demand.kind==="music"&&["TRANSPORT_FAILURE","RATE_LIMIT","QUOTA_EXHAUSTED"].includes(failure.code))break;}

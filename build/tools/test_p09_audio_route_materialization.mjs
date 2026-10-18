@@ -105,3 +105,21 @@ console.log("P09 SFX collapse passed");
   assert.deepEqual(offenders,[],"files hashing provider_contracts.canonicalJson objects raw");
 }
 console.log("canonical hashing guard passed");
+
+// p09-audio-search-reused: a searched class's result for an episode demand is stored once and reused (stable candidates -> stable
+// rights receipts -> reused auditions); generated classes bypass it; empty results are not stored.
+{
+  const {reusedSearch}=await import("./lib/p_audio_sourcing.mjs");
+  const dir=makeTestTempDir("p09-search-reuse-");
+  try{
+    const context={root:dir,episode:"EP901"},cls={id:"openverse-cc0-cc-by",acquisition:"search"},demand={demandId:"opp-1",kind:"sfx",query:"steel clank"};
+    let calls=0;const run=async()=>{calls++;return {candidates:[{candidateId:"openverse-x",provenance:{retrievedAt:new Date(Date.now()+calls).toISOString()}}],code:null};};
+    const first=await reusedSearch({context,cls,demand,run}),second=await reusedSearch({context,cls,demand,run});
+    assert.equal(calls,1,"the second attempt reuses the stored search");assert.deepEqual(second.candidates,first.candidates,"reused candidates are byte-identical (same retrievedAt)");
+    let generated=0;await reusedSearch({context,cls:{id:"suno-ai33-ambience",acquisition:"generated"},demand,run:async()=>{generated++;return {candidates:[]};}});await reusedSearch({context,cls:{id:"suno-ai33-ambience",acquisition:"generated"},demand,run:async()=>{generated++;return {candidates:[]};}});
+    assert.equal(generated,2,"generated classes are not cached here");
+    let empty=0;const none=async()=>{empty++;return {candidates:[],code:"NO_RESULTS"};};await reusedSearch({context,cls,demand:{...demand,demandId:"opp-2"},run:none});await reusedSearch({context,cls,demand:{...demand,demandId:"opp-2"},run:none});
+    assert.equal(empty,2,"empty results are retried, not stored");
+  }finally{removeTempDirSafe(dir);}
+}
+console.log("P09 audio search reuse passed");
