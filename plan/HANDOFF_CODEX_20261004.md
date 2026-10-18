@@ -5733,3 +5733,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - W649: two correct stops (archive gitignored -> absolute main path; encoder exports have no logit scale/bias -> raw cosine,
   percentile thresholds). Third run RUNNING (lane3.log, B).
 - RUNNING: W648 lane (C); W646 regate isolated (.tmp/regate_W646.log); canary P05-P06 (bridge watch running; answered 1 Haiku req).
+
+## UPDATE 443 (2026-10-19 ~00:00 SAST) - W646 + W649 COLLECTED; P05 met only 2/389 (archival sourcing gap is the EP001 blocker); P06 hash fix
+- W649 COLLECTED bf9f2a3 via the new isolated collect gate (first live use: ff merge, 4 tests). Director fix: SigLIP text padding to
+  fixed 64 tokens + bicubic -> benchmark AUC 0.651 -> 0.740 (keeps 8/8 true accepts, catches 12/72 rejects at p15). Verdict: free
+  pre-filter candidate only, stays shadow (test asserts no production import). Model copied to main build/runtime/tools/models.
+- W646 COLLECTED (isolated regate: 350 pass; test_auto_repair_runner load-flake passes alone).
+- Canary P05-P06 rc=1: P05 2071 s (CPU_BOUND_HOTSPOT 1294 s CPU) with P05_DEMAND met=2 unmet=387 - inventory is thin because P04
+  admission refused EVERY DPLA (304) / Smithsonian (15) / USGS (8) query ("provider route is unavailable"; makeFailure erases the real
+  admitProtectedContext message) and Wikimedia/LoC/NARA/IA got zero query variants (W651b facts). P06 then failed PRecoveryLedgerV1:
+  "sha256:sha256:" (receipt hashes already prefixed) -> fixed 5676749 + test.
+- RUNNING: W651c diagnosis lane (C; offline reproduce of the admission refusal + why archival providers have no variants);
+  W648 lane (C). NEXT: frozen W652 fix from W651c (admission cause + keep real messages + archival planning + YouTube speed + false
+  wall-clock comparison) -> collect W648/W652 -> ship #4 (W646, W647, W648, W649, W650, P06 fix, W652) -> canary rerun from P04.
