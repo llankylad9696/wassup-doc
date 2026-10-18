@@ -5562,3 +5562,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   CONFIRMED (rule row p07-folded-rule-min-count-or-recorded-miss). Dispatch Part 2 to Luna after W639 merges.
 - Running unchanged: ship #1f preship (since 15:53); lanes W639, W638 Part 1 (worktree has edits in progress; its report.md is the
   stale first-stop copy), W640. Next: collect each lane on completion; ship #1f adopt -> bash .tmp/ep001_canary_p05.sh.
+
+## UPDATE 425 (2026-10-18 ~16:40 SAST) - W639 merged; W638P2 dispatched; ship #1f still in preship
+- W639 COLLECTED: merged dcdd1b7 (lane f920988). Director review fix: still-derivation readiness used process.cwd() (production runs
+  from the channel dir, so depth/target treatments would silently never be offered); now the engine root. 13 acceptance tests PASS.
+  Worktree retired via retire_worktrees.sh. W639 lands in ship #2 (not in #1f).
+- RUNNING lanes: W638 Part 1 (.worktrees/W638), W640 preship fail-fast (.worktrees/W640), W638P2 (.worktrees/W638P2, frozen
+  plan/orders/W638P2/W638P2.opus.md: P03 foldedRules + P07 FOLDED_RULE_SHORT validation + foldedRuleOutcomes receipt). All three
+  touch rule_registry.json (append rows): resolve on merge. Collect each: review vs design, Acceptance, merge, COLLECTED, retire.
+- Ship #1f (log plan/orders/W449/ship_20261018f_runner.out) -> adopt -> bash .tmp/ep001_canary_p05.sh. Then ship #2 = W639 + W638 +
+  W638P2 + W640 batched.
