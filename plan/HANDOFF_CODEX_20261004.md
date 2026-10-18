@@ -5572,3 +5572,11 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   touch rule_registry.json (append rows): resolve on merge. Collect each: review vs design, Acceptance, merge, COLLECTED, retire.
 - Ship #1f (log plan/orders/W449/ship_20261018f_runner.out) -> adopt -> bash .tmp/ep001_canary_p05.sh. Then ship #2 = W639 + W638 +
   W638P2 + W640 batched.
+
+## UPDATE 426 (2026-10-18 ~17:10 SAST) - W638P2 merged; ship #1f still in preship
+- W638P2 COLLECTED: merged efe1edd (lane 66c8631). Lane stopped correctly twice (StoryboardAllocationV1; then the exact-key guards).
+  Director added foldedRuleOutcomes to p07_overlay_resolution.mjs:112 and p08_gap_resolution.mjs:480 key guards. 13 tests PASS.
+  Worktree unregistered and emptied; the empty .worktrees/W638P2 dir is held by a process handle (harmless; rmdir later).
+  Main node_modules / build/runtime/{tools,venv-cv} verified intact.
+- Ship #2 batch so far: W639 (dcdd1b7) + W638P2 (efe1edd). Still RUNNING: W638 Part 1 (.worktrees/W638), W640 (.worktrees/W640).
+- Ship #1f in preship since 15:53 (log plan/orders/W449/ship_20261018f_runner.out) -> adopt -> bash .tmp/ep001_canary_p05.sh.
