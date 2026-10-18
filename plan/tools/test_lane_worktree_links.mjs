@@ -20,6 +20,7 @@ runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
   assert.match(lane,/lane note: node_modules junction not created/);
 
   assert.match(lane,/mkdir -p "\$root\/\.git\/tqp-cache"/);
+  assert.ok(lane.includes('export TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$(cygpath -w "$wt")" TQP_TEST_LOCAL_REUSE_LEDGER_ROOT="$(cygpath -w "$wt")"'),"lanes keep the canonical test cache in their own worktree .tmp");
   assert.match(lane,/sandbox_workspace_write\.writable_roots=\[\\"\$cache_root\\"\]/);
   assert.match(lane,/cygpath -m "\$root\/\.git\/tqp-cache"/);
 

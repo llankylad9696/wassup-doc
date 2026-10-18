@@ -163,6 +163,10 @@ else
   # network is on by default; credentials stay behind net=1 so a test cannot make a live paid call by accident.
   [ "$net" != "0" ] && extra=(-c sandbox_workspace_write.network_access=true -c "sandbox_workspace_write.writable_roots=[\"$cache_root\"]")
 fi
+# The canonical test cache, its traces and the reuse ledger live in the shared git dir, which the lane sandbox may not write
+# (W646 lane: EPERM on .git/canonical_test_traces). Lanes keep them under their own worktree .tmp (gitignored) via the existing
+# affected_tests.mjs local-root overrides; the value must equal the worktree root as node resolves it.
+export TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$(cygpath -w "$wt")" TQP_TEST_LOCAL_REUSE_LEDGER_ROOT="$(cygpath -w "$wt")"
 # Lane worktrees have no .env (gitignored): W488's live probes reported PEXELS/DPLA keys "absent" though the main
 # checkout had them (2026-10-11). Network lanes get the main .env PATH through the engine's ENGINE_ENV_FILE fallback
 # (build/tools/lib/env.mjs resolveEnvFile); no value is copied or printed.
