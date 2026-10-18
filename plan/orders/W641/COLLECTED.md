@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18 by director (Opus): merged (lane 5327bccdc8e6ae820e175d8c9719e4907d74497e). Lane stopped correctly at step 5 (no gate-tier anchor; tests are listed individually). Director: restored the general-lane queue cap, wrote test_pool_worker_budget.mjs, tier entry, registry row. Fixture create 58.7 s -> 33.4 s. 8 acceptance tests PASS.
