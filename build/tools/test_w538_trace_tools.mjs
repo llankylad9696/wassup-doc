@@ -16,6 +16,7 @@ fs.writeFileSync(path.join(root, "chrome-headless-shell.exe"), "fixture executab
 fs.writeFileSync(path.join(root, "input.txt"), "first");
 fs.writeFileSync(path.join(root, "list.txt"), "file 'input.txt'\n");
 fs.writeFileSync(path.join(root, "overlay.txt"), "overlay");
+fs.writeFileSync(path.join(root, "grade.cube"), "LUT_3D_SIZE 2\n");
 fs.mkdirSync(path.join(root, "package"));
 fs.writeFileSync(path.join(root, "package", "main.py"), "import helper\n");
 fs.writeFileSync(path.join(root, "package", "helper.py"), "value = 1\n");
@@ -31,6 +32,8 @@ childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-f", "concat", "-i
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "mystery=foo", "output.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-y", "tone.wav"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-framerate", "12", "-i", "input.txt", "-ac", "2", "-sample_fmt", "s16", "tone.wav"], {cwd: root, env: {...process.env}, shell: false});
+const lut = path.join(root, "grade.cube").split(String.fromCharCode(92)).join("/").replace(/^([A-Za-z]):/, "$1" + String.fromCharCode(92) + ":");
+childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "lut3d=file=" + lut + ":interp=tetrahedral", "-y", "graded.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "python.exe"), ["package/main.py"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "chrome-headless-shell.exe"), ["file:///outside.html"], {cwd: root, shell: false});
 `);
@@ -48,6 +51,8 @@ process.on("exit", () => {
     assert.ok(trace.reads.includes("input.txt"), "media argument is a bound input");
     assert.ok(trace.reads.includes("list.txt"), "concat list is a bound input");
     assert.ok(trace.reads.includes("overlay.txt"), "filter movie is a bound input");
+    assert.ok(trace.reads.includes("grade.cube"), "an ffmpeg-escaped absolute lut3d path (C\\:/...) is unescaped and bound");
+    assert.ok(![...trace.reads, ...(trace.probes || [])].some(entry => /^[A-Za-z]\/:/.test(entry)), "no drive-colon artefact paths such as C/:/... (2026-10-18 preship)");
     assert.ok(!trace.reads.some(entry => /sine=/.test(entry)) && !(trace.probes || []).some(entry => /sine=/.test(entry)), "a lavfi generator input is a filtergraph, not a file probe");
     assert.ok(!trace.reasons.includes("tool-unresolved-filter:sine"), "lavfi sine is a known generator");
     assert.ok(!trace.reasons.includes("tool-unrecognized-option:ffmpeg"), "known ffmpeg input and audio options remain traceable");

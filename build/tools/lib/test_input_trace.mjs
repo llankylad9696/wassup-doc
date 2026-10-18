@@ -305,12 +305,13 @@ function install(root, dir) {
     }
   }
   function filterInputs(value, cwd, name) {
-    const refs = [...value.matchAll(/(?:^|[,;:])(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=(?:'([^']+)'|"([^"]+)"|([^,;:]+))/g)];
+    const refs = [...value.matchAll(/(?:^|[,;:])(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=(?:'([^']+)'|"([^"]+)"|((?:\\.|[^,;:\\])+))/g)];
     for (const ref of refs) {
       const raw = ref[1] || ref[2] || ref[3];
       const nested = /^(?:file|filename)=(.+)$/.exec(raw);
       if (raw.includes("=") && !nested) { state.reasons.add("tool-unresolved-filter-reference"); continue; }
-      localToolInput(nested ? nested[1] : raw, cwd, name);
+      // ffmpeg filter escaping (\: for a drive colon, \\, \'): unescape before resolving, or C\:/x.cube became the bogus probe "C/:/x.cube" (2026-10-18).
+      localToolInput((nested ? nested[1] : raw).replace(/\\(.)/g, "$1"), cwd, name);
     }
     if (/\b(?:movie|amovie|subtitles|ass|lut3d|lut|fontfile|textfile|filename|file)=/.test(value) && !refs.length) state.reasons.add("tool-unresolved-filter-reference");
     // Only these built-in filters are known to operate on the supplied streams without opening implicit files.

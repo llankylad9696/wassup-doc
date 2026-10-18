@@ -66,7 +66,7 @@ export function canonicalTraceInputKind(input) {
     try { const decoded = decode(payload); valid = /^[A-Za-z0-9_-]+$/.test(payload) && encodeTraceInput(decoded) === payload && isTraceablePythonProbe(decoded); }
     catch { valid = false; }
   }
-  if (!valid) throw new Error("canonical test plan external input payload is malformed");
+  if (!valid) throw new Error(`canonical test plan external input payload is malformed: ${String(input).slice(0, 160)}`);
   return kind;
 }
 

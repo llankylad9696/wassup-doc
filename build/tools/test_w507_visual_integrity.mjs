@@ -10,6 +10,7 @@ import {loadFramingPolicy} from "./lib/media_geometry.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {pVisualFramingStyle,resolvePVisualSource} from "./lib/p_render_adapters.mjs";
 import {resolveLookFfmpegPath} from "./lib/look_grade.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const H=x=>x.repeat(64);
 function fixture(count=2,{sameHash=false,sameIntent=false,kind="image",provider="stock",creator=null,place=""}={}){
@@ -66,7 +67,9 @@ test("evidentiary material keeps its source colours and is not graded",async()=>
 test("P11 materializes and reuses the exact P10 LUT grade for an image",async t=>{
   const probe=spawnSync(resolveLookFfmpegPath(process.cwd()),["-version"],{encoding:"utf8",windowsHide:true,shell:false});
   if(probe.error?.code==="EPERM"||probe.error?.code==="ENOENT"){t.skip(`FFmpeg execution unavailable: ${probe.error.code}`);return;}
-  const root=fs.mkdtempSync(path.join(process.cwd(),"build/runtime/w507-grade-"));
+  // Test temp root outside the repo (an in-repo mkdtemp put a random absolute path into the canonical trace and failed preship
+  // validation_recorded on 2026-10-18).
+  const root=makeTestTempDir("w507-grade-");
   try{const source=path.join(root,"source.png");await sharp({create:{width:40,height:40,channels:3,background:{r:120,g:90,b:60}}}).png().toFile(source);
     const sourceHash=crypto.createHash("sha256").update(fs.readFileSync(source)).digest("hex");
     const asset={assetId:"asset-grade",kind:"image",path:"source.png",sourceHash};
@@ -75,5 +78,5 @@ test("P11 materializes and reuses the exact P10 LUT grade for an image",async t=
     const firstHash=crypto.createHash("sha256").update(fs.readFileSync(first)).digest("hex");assert.notEqual(firstHash,sourceHash);
     const second=resolvePVisualSource({root,episode:"EP901",runId:"run-one",asset,node});assert.equal(second,first);assert.equal(crypto.createHash("sha256").update(fs.readFileSync(second)).digest("hex"),firstHash);
     assert.equal(resolvePVisualSource({root,episode:"EP901",runId:"run-one",asset,node:{...node,treatmentParameters:{visualIntegrity:{grade:{applied:false}}}}}),source);
-  }finally{fs.rmSync(root,{recursive:true,force:true});}
+  }finally{removeTempDirSafe(root);}
 });
