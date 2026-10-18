@@ -38,6 +38,22 @@ for name in "$@"; do
   fi
   w="$(cygpath -w "$wt")"
   powershell.exe -NoProfile -Command "
+    \$manifest = Join-Path '$w' '.lane_links'
+    if (Test-Path -LiteralPath \$manifest -PathType Leaf) {
+      foreach (\$entry in [IO.File]::ReadAllLines(\$manifest)) {
+        if ([string]::IsNullOrWhiteSpace(\$entry) -or \$entry.Contains('..') -or \$entry.Contains('/') -or \$entry.Contains('\\') -or [IO.Path]::IsPathRooted(\$entry)) {
+          Write-Output ('REFUSED lane link entry: ' + \$entry); exit 4
+        }
+        \$target = Join-Path '$w' \$entry
+        if (Test-Path -LiteralPath \$target) {
+          \$item = Get-Item -LiteralPath \$target -Force
+          if ((\$item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            cmd /c ('rmdir "' + \$target + '"') 2>\$null
+            if (Test-Path -LiteralPath \$target) { Write-Output ('REFUSED lane link remains: ' + \$entry); exit 4 }
+          }
+        }
+      }
+    }
     \$links = Get-ChildItem -LiteralPath '$w' -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue
     foreach (\$l in \$links) { cmd /c rmdir \"\$(\$l.FullName)\" 2>\$null; if (Test-Path -LiteralPath \$l.FullName) { [IO.File]::Delete(\$l.FullName) } }
     \$left = @(Get-ChildItem -LiteralPath '$w' -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue)
