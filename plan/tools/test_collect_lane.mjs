@@ -93,4 +93,7 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   }
   const laneSource=fs.readFileSync(path.join(root,"plan/tools/lane.sh"),"utf8");
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
+  // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
+  const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];
+  assert.deepEqual(homes.map(line=>line.startsWith("[ -f")?"listed":line),["listed",'echo "default"'],"lane.sh lists the extra Codex homes before the default home");
 });

@@ -6715,6 +6715,16 @@
       "status": "enforced"
     },
     {
+      "id": "lane-codex-listed-accounts-first",
+      "statement": "Luna lanes rotate over the listed Codex homes (B, C) first; the default Codex home is the last fallback only.",
+      "source": "DECISIONS row Overnight 2026-10-18 (user verbatim: only codex B and C lanes actually have quota so use them equally)",
+      "enforcement": [
+        {"kind": "validator", "file": "plan/tools/lane.sh", "symbol": "codex_all_homes"},
+        {"kind": "test", "file": "plan/tools/test_collect_lane.mjs", "symbol": "lane-codex-listed-accounts-first", "assertion": "assert.deepEqual(homes.map(line=>line.startsWith(\"[ -f\")?\"listed\":line),[\"listed\",'echo \"default\"'],\"lane.sh lists the extra Codex homes before the default home\");"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "lane-collect-merges-through-affected-gate",
       "statement": "Collecting a lane through merge mode requires a clean tracked main worktree, merges the named lane commit without fast-forwarding, runs the affected-test gate against the pre-merge base, reverts a failed gate with a new commit, and records successful collection before retiring the lane.",
       "source": "plan/orders/W642/W642.opus.md steps 1-4 (frozen 2026-10-18)",

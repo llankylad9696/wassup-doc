@@ -255,10 +255,12 @@ note_codex_exhausted() {
 # directory listed one per line in .tmp/codex_homes (e.g. C:/Users/<you>/.codex-b). Each account
 # keeps its own exhaustion marker, so an exhausted account is skipped until its stated reset time.
 # Load sharing (user 2026-10-03): each lane starts at the next account in round-robin order (.tmp/codex_rr);
-# the other accounts stay fallbacks. LANE_CODEX_ACCOUNT=<n> (0 = default home) pins the starting account.
+# the other accounts stay fallbacks. LANE_CODEX_ACCOUNT=<n> (0 = first listed home) pins the starting account.
+# User 2026-10-18 (DECISIONS "Overnight 2026-10-18"): only Codex B and C carry quota, so lanes alternate over the listed homes and
+# the default home is the last fallback.
 codex_all_homes() {
-  echo "default"
   [ -f "$root/.tmp/codex_homes" ] && grep -vE '^\s*(#|$)' "$root/.tmp/codex_homes"
+  echo "default"
 }
 codex_home_count="$(codex_all_homes | wc -l)"
 if [ -n "${LANE_CODEX_ACCOUNT:-}" ]; then codex_rr_start=$(( LANE_CODEX_ACCOUNT % codex_home_count ))
