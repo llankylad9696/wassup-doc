@@ -480,11 +480,14 @@ function supersedeOlderRunOutput(context,relativePath){
 function supersedeEarlierAttemptOutput({context,store,workUnitId,bytes}){
   const prior=store.readWorkUnit(workUnitId);if(!prior)return false;
   const receipt=context.paths?.receipts?path.join(context.paths.receipts,`${context.stageId}.json`):null;if(!receipt||fs.existsSync(receipt))return false;
-  if(prior.outputBytesHash!==`sha256:${sha256Hex(bytes)}`&&typeof prior.artifact?.relativePath==="string"){
-    const f=contained(context.root,prior.artifact.relativePath),manifestFile=`${f}.manifest.json`,rel=path.relative(context.root,f).split(path.sep).join("/");
-    const dest=contained(context.root,`build/runtime/pipeline/${context.episode}/runs/${context.runId}/superseded/attempt-${String(prior.outputBytesHash).replace(/^sha256:/,"").slice(0,16)}/${rel}`);
-    fs.mkdirSync(path.dirname(dest),{recursive:true});if(fs.existsSync(f))fs.renameSync(f,dest);if(fs.existsSync(manifestFile))fs.renameSync(manifestFile,`${dest}.manifest.json`);
-  }
+  // Only an intact earlier output that differs from this attempt's bytes is superseded. Identical bytes are reused as they are, and a
+  // missing or changed file is left to the reuse path, which fails closed with STALE_CHECKPOINT (tamper detection, test_p_stage_runtime).
+  const priorHash=String(prior.outputBytesHash||"").replace(/^sha256:/,"");
+  if(priorHash===sha256Hex(bytes)||typeof prior.artifact?.relativePath!=="string")return false;
+  const f=contained(context.root,prior.artifact.relativePath),manifestFile=`${f}.manifest.json`,rel=path.relative(context.root,f).split(path.sep).join("/");
+  if(!fs.existsSync(f)||hashFile(f)!==`sha256:${priorHash}`)return false;
+  const dest=contained(context.root,`build/runtime/pipeline/${context.episode}/runs/${context.runId}/superseded/attempt-${priorHash.slice(0,16)}/${rel}`);
+  fs.mkdirSync(path.dirname(dest),{recursive:true});fs.renameSync(f,dest);if(fs.existsSync(manifestFile))fs.renameSync(manifestFile,`${dest}.manifest.json`);
   store.deleteWorkUnits([workUnitId]);return true;
 }
 export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {

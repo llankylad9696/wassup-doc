@@ -18,7 +18,7 @@ for name in "$@"; do
   wt="$root/$parent/$name"
   [ -d "$wt" ] || { echo "skip $name: missing"; continue; }
   wt_real="$(realpath "$wt")" || { echo "REFUSED $name: worktree path cannot be resolved"; continue; }
-  case "$wt_real" in "$root_real/$parent"/*) ;; *) echo "REFUSED $name: resolved worktree is outside the engine $parent root"; continue ;; esac
+  case "$wt_real" in "$root_real/$parent"/*) ;; *) echo "REFUSED $name: resolved worktree is outside the engine .worktrees root (parent $parent)"; continue ;; esac
   git -c safe.directory=* -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
   git -c safe.directory=* -C "$wt" rev-parse HEAD > "$out/$name.head" 2>/dev/null || echo unregistered > "$out/$name.head"
   # Keep the worktree's commits reachable after removal (unmerged lane commits would otherwise be garbage-collected).
