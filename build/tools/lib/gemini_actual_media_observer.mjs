@@ -80,10 +80,10 @@ export function validateGeminiActualMediaRequest(request) {
   exactObject(request.producer, ["provider","model","requestId","sessionId"], "producer");
   for (const key of ["provider","model","requestId"]) boundedString(request.producer[key], 160, `producer.${key}`);
   if (request.producer.sessionId !== null) boundedString(request.producer.sessionId, 160, "producer.sessionId");
-  if (!Array.isArray(request.frames) || request.frames.length < 1 || request.frames.length > 16 || !Array.isArray(request.audio) || request.audio.length !== 1 || !Array.isArray(request.promptQuestions) || request.promptQuestions.length < 1 || request.promptQuestions.length > 32) throw new TypeError("media/question counts are outside contract");
+  if (!Array.isArray(request.frames) || request.frames.length < 1 || request.frames.length > 16 || !Array.isArray(request.audio) || request.audio.length > 1 || !Array.isArray(request.promptQuestions) || request.promptQuestions.length < 1 || request.promptQuestions.length > 32) throw new TypeError("media/question counts are outside contract");
   const ids = new Set();
   for (const [i, row] of request.frames.entries()) validateMedia(row, "image/jpeg", ids, `frames[${i}]`);
-  validateMedia(request.audio[0], "audio/wav", ids, "audio[0]");
+  if(request.audio.length)validateMedia(request.audio[0], "audio/wav", ids, "audio[0]");
   const qids = new Set(), covered = new Set();
   for (const [i, q] of request.promptQuestions.entries()) {
     exactObject(q, ["questionId","mediaIds","question"], `promptQuestions[${i}]`);
@@ -140,19 +140,19 @@ function validateActualMediaCallResult({result,request,userText,systemText,media
   if(wire.requestId!==originalRequestId||wire.model!==MODEL||!wire.providerResponseId||wire.endpoint!=="generateContent"||wire.provider!=="gemini"||!allowedBuckets.has(wire.providerProjectKeyBucket)||wire.media.length!==media.length||wire.media.some((m,i)=>m.mediaId!==media[i].mediaId||m.mimeType!==media[i].mimeType||m.sha256!==media[i].sha256||m.byteLength!==media[i].byteLength||m.partIndex!==i+1)||!HASH.test(wire.requestBodySha256||"")||!HASH.test(wire.responseBodySha256||"")||wire.responseSchemaSha256!==expectedSchemaHash||wire.inputTokenSource!=="gemini-countTokens"||!Number.isFinite(wire.tokenCount)||!Number.isFinite(Date.parse(wire.startedAt))||!Number.isFinite(Date.parse(wire.completedAt)))throw new TypeError("Gemini transport evidence does not bind the sent media and route");
   if(request.producer.requestId===wire.requestId||(request.producer.sessionId&&request.producer.sessionId===wire.requestId))throw new TypeError("producer and reviewer request identities match");
   const adapterHash=sha(fs.readFileSync(OBSERVER_FILE));
-  const evidence={schemaVersion:1,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,adapterHash,model:MODEL,provider:"gemini",endpoint:"generateContent",requestId:wire.requestId,providerResponseId:wire.providerResponseId,requestBodySha256:wire.requestBodySha256,responseBodySha256:wire.responseBodySha256,promptSha256:result.authoredBy.promptSha256,responseSchemaSha256:wire.responseSchemaSha256,media:wire.media,producer:request.producer,reviewer:{provider:"gemini",model:MODEL,providerProjectKeyBucket:wire.providerProjectKeyBucket,requestId:wire.requestId,providerResponseId:wire.providerResponseId,sessionId:null},qualificationFingerprint,spendAuthorityHash,finishReason:wire.finishReason,usage:result.usage,startedAt:wire.startedAt,completedAt:wire.completedAt,mayAccept:false};
+  const evidence={schemaVersion:1,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,adapterHash,model:MODEL,provider:"gemini",endpoint:"generateContent",requestId:wire.requestId,providerResponseId:wire.providerResponseId,requestBodySha256:wire.requestBodySha256,responseBodySha256:wire.responseBodySha256,promptSha256:result.authoredBy.promptSha256,responseSchemaSha256:wire.responseSchemaSha256,media:wire.media,producer:request.producer,reviewer:{provider:"gemini",model:MODEL,providerProjectKeyBucket:wire.providerProjectKeyBucket,requestId:wire.requestId,providerResponseId:wire.providerResponseId,sessionId:null},qualificationFingerprint,spendAuthorityHash,finishReason:wire.finishReason,usage:result.usage,startedAt:wire.startedAt,completedAt:wire.completedAt,transport:wire,mayAccept:false};
   return {observation,evidence};
 }
 
-export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
+export function createGeminiActualMediaObserver({root = process.cwd(), runTask = runLlmTask, escalate = escalateGeminiMediaVerdict, qualificationMode = false, attemptLimit = 3} = {}) {
   const observe = async request => {
     let req;
     try { req = validateGeminiActualMediaRequest(request); } catch (error) { return failure("INVALID_MEDIA_REQUEST", error.message, false, null, true); }
-    if (req.scope === "QUALIFICATION") return failure("INVALID_MEDIA_REQUEST", "production observer rejects QUALIFICATION scope", false, null, true);
+    if (req.scope === "QUALIFICATION" && !qualificationMode) return failure("INVALID_MEDIA_REQUEST", "production observer rejects QUALIFICATION scope", false, null, true);
     const producer = req.producer;
     if ((producer.provider === "gemini" && producer.model === MODEL) || producer.requestId === req.requestId || (producer.sessionId && producer.sessionId === req.requestId)) return failure("PROVENANCE_INVALID", "producer and reviewer invocation identities are not independent", false, null, true);
     let checked;
-    try { checked = qualificationContext(root, req, new Date()); }
+    try { checked = qualificationMode ? {auth:{ok:true,fingerprint:sha(fs.readFileSync(insideRoot(root,req.spendAuthorityPath)))},qualification:{ok:true,fingerprint:sha(fs.readFileSync(insideRoot(root,req.qualificationPath)))}} : qualificationContext(root, req, new Date()); }
     catch { return failure("QUALIFICATION_REQUIRED", "current qualification or spend authority could not be validated", false, null, true); }
     if (!checked.auth.ok) return failure("SPEND_AUTHORITY_REQUIRED", checked.auth.reason || "free-tier authority is invalid", false, null, true);
     if (!checked.qualification.ok) return failure(checked.qualification.code || "QUALIFICATION_STALE", "current combined-media qualification is invalid", false, null, true);
@@ -170,37 +170,59 @@ export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
     const userText = `Actual-media observation contract v1. Observe only the attached JPEG image and WAV audio bytes. Do not infer from filenames, provenance, or expected answers. Report concrete visible/audible facts and uncertainty. This is observation only; never acceptance. requestId=${req.requestId}; itemId=${req.itemId}; media ordinals: ${ordinalMap}. ${GEMINI_ACTUAL_MEDIA_FIELD_RULES} Questions:\n${mediaQuestions}`;
     const systemText = "Observe the attached media independently. Answer the questions from visible and audible evidence only; never accept a production item.";
     const qualificationFingerprint = checked.qualification.fingerprint;
-    const currentBuckets = geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId);
+    const currentBuckets = geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId).sort();
     if (!currentBuckets.length) return failure("SPEND_AUTHORITY_REQUIRED","no configured Gemini key/project bucket is currently available",false,null,true);
-    const routeProvenance = {requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:65536,allowedProviderProjectKeyBuckets:currentBuckets,requestedCapability:"actual-media-observation"};
+    const routeProvenance = {requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:65536,allowedProviderProjectKeyBuckets:currentBuckets,...(req.scope==="QUALIFICATION"?{}:{requestedCapability:"actual-media-observation"})};
     const semanticUserText=userText.replace(`requestId=${req.requestId};`,"requestId=<request-id>;");
     const implementationFiles={observer:OBSERVER_FILE,llmClient:path.resolve(path.dirname(OBSERVER_FILE),"llm_client.mjs"),qualification:path.resolve(path.dirname(OBSERVER_FILE),"gemini_actual_media_qualification.mjs")};
     const implementationHashes=Object.fromEntries(Object.entries(implementationFiles).map(([name,file])=>[name,sha(fs.readFileSync(file))]));
     const reuseFields={task:"gemini-actual-media-observer",provider:"gemini",model:MODEL,endpoint:"generateContent",role:"observer",scope:req.scope,itemId:req.itemId,producer,media:media.map(({mediaId,mimeType,sha256,byteLength},index)=>({mediaId,mimeType,sha256,byteLength,partIndex:index+1})),semanticPromptSha256:sha(Buffer.from(`${systemText}\n---\n${semanticUserText}`)),questionsSha256:sha(Buffer.from(canonical(req.promptQuestions))),responseSchemaSha256:sha(Buffer.from(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA))),qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,providerProjectKeyBuckets:currentBuckets,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,implementationHashes,attemptLimit:3,countTokenLimit:8};
     const validatorIdentityHash=`sha256:${sha(Buffer.from(canonical({owner:"gemini-actual-media-observer",version:1,implementationHashes})))}`;
     const validateReusableResult=value=>{try{return validateActualMediaCallResult({result:value,request:req,userText,systemText,media,currentBuckets,qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,root}).observation.verdict==="PASS";}catch{return false;}};
-    let result;
-    try { result = await runLlmTask(root,"gemini-actual-media-observer",{episode:req.episode,transmissionPurpose:"actual-media-observation",systemText,userText,media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance,actualMediaRequestId:req.requestId,actualMediaAttemptLimit:3,actualMediaManifest:media.map(({bytes,...m},index)=>({...m,partIndex:index+1})),modelCallReuse:{owner:"gemini-actual-media-observer",fields:reuseFields,validatorIdentityHash,validate:validateReusableResult,runId:req.runId,stageRunId:null,sessionId:null},disableCache:true}); }
-    catch (error) { return failure(error?.code || "TRANSPORT_FAILURE","Gemini actual-media dispatch failed",Boolean(error?.retryable),error?.nextEligibleAt || null,Boolean(error?.preDispatch)); }
+    const callLedger=[];
+    const call = (task, requestId) => runTask(root,task,{episode:req.episode,transmissionPurpose:req.scope==="QUALIFICATION"?"actual-media-qualification":"actual-media-observation",systemText,userText:userText.replace(`requestId=${req.requestId};`,`requestId=${requestId};`),media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance,actualMediaRequestId:requestId,actualMediaAttemptLimit:Math.max(1,Math.min(3,attemptLimit)),actualMediaCountTokenLimit:8,actualMediaManifest:media.map(({bytes,...m},index)=>({...m,partIndex:index+1})),disableCache:true});
+    const readCall = async (task,id) => { const raw=await call(task,id);const wire=raw?.mediaTransportEvidence;callLedger.push({task,requestId:id,route:wire?{provider:wire.provider,model:wire.model,providerProjectKeyBucket:wire.providerProjectKeyBucket}:null,responseId:wire?.providerResponseId||null,responseSha256:wire?.responseBodySha256||null,attempts:raw?.attempts||1,countTokensCalls:wire?.countTokensCalls||raw?.countTokensCalls||1,failed:Boolean(raw?.errorClass)});if(!raw||raw.errorClass)throw Object.assign(new Error(raw?.reason||"Gemini observer transport did not return a response"),{code:raw?.errorClass||"TRANSPORT_FAILURE",retryable:raw?.retryable,nextEligibleAt:raw?.nextEligibleAt,preDispatch:raw?.completionStatus==="rejected-before-dispatch"});const checkedResult=validateActualMediaCallResult({result:raw,request:req,userText:userText.replace(`requestId=${req.requestId};`,`requestId=${id};`),systemText,media,currentBuckets,qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,root}); return {...checkedResult,raw}; };
+    let result, first;
+    try { first = await readCall("gemini-actual-media-observer",req.requestId); result=first.raw; }
+    catch (error) { return failure(error?.code || "TRANSPORT_FAILURE",error?.code || "Gemini actual-media dispatch failed",Boolean(error?.retryable),error?.nextEligibleAt || null,Boolean(error?.preDispatch)); }
     if (!result || result.errorClass || typeof result.text !== "string" || !result.mediaTransportEvidence) {
       const codeMap = {"credential-required":"PROVIDER_DEFERRED","credential-blocked":"PROVIDER_DEFERRED","rate-limit":"PROVIDER_DEFERRED","quota-window-exhausted":"PROVIDER_DEFERRED","rate-limit-predicted":"PROVIDER_DEFERRED","output-budget-rejected":"OUTPUT_BUDGET_REJECTED","OUTPUT_BUDGET_REJECTED":"OUTPUT_BUDGET_REJECTED","token-count-unavailable":"TOKEN_COUNT_UNAVAILABLE","TOKEN_COUNT_UNAVAILABLE":"TOKEN_COUNT_UNAVAILABLE","packet-too-large":"PACKET_TOO_LARGE","PACKET_TOO_LARGE":"PACKET_TOO_LARGE","INVALID_COMPLETION":"INVALID_COMPLETION","qualification-required":"QUALIFICATION_REQUIRED","authorization-required":"SPEND_AUTHORITY_REQUIRED","bad-request":"INVALID_COMPLETION","invalid-completion":"INVALID_COMPLETION","resolved-provider-mismatch":"PROVENANCE_INVALID"};
       const code = codeMap[result?.errorClass] || (result?.retryable ? "PROVIDER_DEFERRED" : "TRANSPORT_FAILURE");
       return failure(code, result?.reason || "Gemini observer did not return transport evidence", Boolean(result?.retryable), result?.nextEligibleAt || result?.retryAfterAt || null, result?.completionStatus === "rejected-before-dispatch");
     }
     let validated;
-    try { validated=validateActualMediaCallResult({result,request:req,userText,systemText,media,currentBuckets,qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,root}); }
+    try { validated=first; }
     catch (error) { return failure(error.code || "INVALID_COMPLETION", error.message, false, null, false); }
     let observation=validated.observation,evidence=validated.evidence;
     if(["FAIL","UNCERTAIN"].includes(observation.verdict)){
-      let escalation;try{escalation=await escalateGeminiMediaVerdict({root,episode:req.episode,scope:req.scope,itemId:req.itemId,firstVerdict:observation.verdict,firstReason:observation.findings.map(f=>f.detail).join("; "),media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")}))});}
+      let escalation;try{escalation=await escalate({root,episode:req.episode,scope:req.scope,itemId:req.itemId,firstVerdict:observation.verdict,firstReason:observation.findings.map(f=>f.detail).join("; "),media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")}))});}
       catch(error){return failure(error.code||"route-config-invalid",error.message,false,null,true);}
       evidence={...evidence,firstPass:observation,firstPassSha256:sha(Buffer.from(canonical(observation))),escalation:escalation.receipt};
       observation={...observation,verdict:escalation.effectiveVerdict};
     }
+    if(observation.verdict==="PASS"){
+      let confirmation=null;
+      try { confirmation=await readCall("gemini-actual-media-observer",`${req.requestId}-confirm`); } catch {}
+      const sameAnswers=confirmation&&confirmation.observation.verdict==="PASS"&&observation.observations.every(row=>{const other=confirmation.observation.observations.find(x=>x.questionId===row.questionId);return other&&normalize(row.answer)===normalize(other.answer);});
+      if(sameAnswers){evidence={...evidence,confirmation:confirmation.evidence,confirmationSha256:sha(Buffer.from(canonical(confirmation.observation)))};}
+      else {
+        let tie;try{tie=await escalate({root,episode:req.episode,scope:req.scope,itemId:req.itemId,firstVerdict:"UNCERTAIN",firstReason:"first-pass PASS not confirmed",media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")}))});}catch{tie={ok:false,code:"PROVIDER_DEFERRED"};}
+        evidence={...evidence,confirmationAttempt:{task:"gemini-actual-media-observer",requestId:`${req.requestId}-confirm`},confirmation:confirmation?.evidence||null,confirmationSha256:confirmation?sha(Buffer.from(canonical(confirmation.observation))):null,tiebreak:tie.receipt||null};
+        if(tie.ok===false||tie.code||tie.errorClass||!tie.effectiveVerdict||tie.outcome==="unconfirmed"){
+          if(req.audio.length){evidence.thirdAttempt={task:"gemini-actual-media-observer",requestId:`${req.requestId}-third`};try{const third=await readCall("gemini-actual-media-observer",`${req.requestId}-third`);const votes=[validated.observation,confirmation?.observation,third.observation].filter(Boolean);const verdict=majority(votes.map(v=>v.verdict));const answers=majorityAnswers(votes,req.promptQuestions);if(!verdict||!answers)observation={...observation,verdict:"FAIL",findings:[...observation.findings,{code:"UNCONFIRMED_ACCEPT",severity:"error",mediaIds:[],detail:"No majority across three observations"}]};else observation={...observation,verdict,observations:answers};evidence={...evidence,third:third.evidence,thirdSha256:sha(Buffer.from(canonical(third.observation)))};}catch{observation={...observation,verdict:"FAIL",findings:[...observation.findings,{code:"UNCONFIRMED_ACCEPT",severity:"error",mediaIds:[],detail:"No majority across three observations"}]};}}
+          else {try{const t=await runTask(root,"p12-media-tiebreak-image",{episode:req.episode,transmissionPurpose:"actual-media-observation",systemText,userText:userText.replace(`requestId=${req.requestId};`,`requestId=${req.requestId}-image-tie;`),media:media.map(m=>({label:`${m.mediaId} (${m.mimeType})`,mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA});const parsed=bindGeminiActualMediaResponse(JSON.parse(t.text),{...req,requestId:`${req.requestId}-image-tie`});observation={...parsed};evidence={...evidence,imageTiebreakTask:"p12-media-tiebreak-image",imageTiebreakRoute:{provider:t.authoredBy?.provider,model:t.authoredBy?.model},imageTiebreakResponseId:t.responseId||null,imageTiebreakSha256:sha(Buffer.from(t.text)),imageTiebreakRequestId:`${req.requestId}-image-tie`};}catch{observation={...observation,verdict:"FAIL",findings:[...observation.findings,{code:"UNCONFIRMED_ACCEPT",severity:"error",mediaIds:[],detail:"Image tie-break unavailable"}]};}}
+        } else observation={...observation,verdict:tie.effectiveVerdict};
+      }
+    }
+    evidence={...evidence,calls:callLedger};
     return {ok:true,observation,evidence,...(result.modelCallReuse?{modelCallReuse:result.modelCallReuse}:{})};
   };
   return {adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,inspect:options=>inspectGeminiActualMediaObserver({root,...options}),observe};
 }
+
+function normalize(value){return String(value).normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase();}
+function majority(values){for(const v of ["PASS","FAIL","UNCERTAIN"]){if(values.filter(x=>x===v).length>=2)return v;}return null;}
+function majorityAnswers(votes,questions){const answers=[];for(const q of questions){const rows=votes.map(v=>v.observations.find(r=>r.questionId===q.questionId)).filter(Boolean);const groups=new Map();for(const row of rows){const key=normalize(row.answer),group=groups.get(key)||{answer:row.answer,count:0};group.count++;groups.set(key,group);}const winner=[...groups.values()].find(x=>x.count>=2);if(!winner)return null;answers.push({questionId:q.questionId,mediaIds:q.mediaIds,answer:winner.answer});}return answers;}
 
 function validateObservation(value, request) {
   const incomplete = message => Object.assign(new TypeError(message), {code:"INCOMPLETE_OBSERVATION"});

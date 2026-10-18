@@ -569,6 +569,17 @@
       "googleRequestFormat": {"mediaResolution": "MEDIA_RESOLUTION_HIGH", "thinkingLevel": "high"},
       "adapterContractVersion": "gemini-watchthrough-image-v1"
     },
+    "p12-media-tiebreak-image": {
+      "provider": "claude-local",
+      "model": "claude-haiku-5-5",
+      "requiresVision": true,
+      "requiresAudio": false,
+      "maxTokens": 6000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "fallbackModels": [],
+      "rule": "W648: image-only tie-break for an unconfirmed P12 PASS when gemini-3.8-flash is unavailable (user 2026-10-18)"
+    },
     "media-review-structured": {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",

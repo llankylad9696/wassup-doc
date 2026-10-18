@@ -6789,7 +6789,8 @@
         {"kind": "test", "file": "plan/tools/test_ship_profile_binding_check.mjs", "symbol": "ship-preflight-profile-binding-current", "assertion": "assert.ok(checkAt>preflightAt&&checkAt<preshipAt&&checkAt<releaseAt,"}
       ],
       "status": "enforced"
-    }
+    },
+    {"id":"p12-accepts-confirmed-tiebreak-fallback","statement":"P12 actual-media PASS judgments require an independent confirmation; unresolved accepts use a bounded tie-break fallback and never stop production.","source":"plan/orders/W648/W648.opus.md steps 1-4 (frozen 2026-10-18)","enforcement":[{"symbol":"function majorityAnswers","file":"build/tools/lib/gemini_actual_media_observer.mjs","kind":"validator"},{"symbol":"image-only review requests are valid for the P12 fallback","assertion":"image-only review requests are valid for the P12 fallback","file":"build/tools/test_gemini_actual_media_observer.mjs","kind":"test"}],"status":"enforced"}
   ],
   "memoryCoverage": {
     "feedback_ship_wallclock_review.md": [
