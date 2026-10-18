@@ -213,6 +213,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_affected_tests_pool_identity.mjs",
   "build/tools/test_affected_tests_pool_shared.mjs",
   "build/tools/test_affected_tests_pool_runner.mjs",
+  "build/tools/test_pool_worker_budget.mjs",
   "build/tools/fixtures/affected_tests_pool_fixture.mjs",
   "build/tools/test_canonical_test_reuse.mjs",
   "build/tools/lib/disk_budget.mjs",

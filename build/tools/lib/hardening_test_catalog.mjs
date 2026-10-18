@@ -86,8 +86,20 @@ export function hardeningTestArguments(name) {
 // Workers per dedicated resource lane. git-heavy tests each build their own temp repos; they were serialized for load
 // timeouts, not conflicts, and one serial lane (~30 min: release-train 955 s + genesis 272 s + ...) set every preship's
 // wall clock (2026-10-11). Generous timeouts plus the solo rerun of any pooled failure cover the load. Longest-first.
-const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3, "fs-heavy": 4});
+const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3, "fs-heavy": 2});
 export const resourceLaneWorkers = resource => RESOURCE_LANE_WORKERS[resource] || 1;
+
+export function poolWorkerBudget({cpuCount, requestedGeneral, resourceQueues}) {
+  if (!Number.isInteger(cpuCount) || cpuCount <= 0) throw new TypeError("cpuCount must be a positive integer");
+  if (!Number.isInteger(requestedGeneral) || requestedGeneral <= 0) throw new TypeError("requestedGeneral must be a positive integer");
+  const resources = Object.fromEntries(Object.entries(resourceQueues).map(([resource, queueLength]) => [
+    resource,
+    Math.min(resourceLaneWorkers(resource), queueLength),
+  ]));
+  const total = Math.max(2, cpuCount - 1);
+  const general = Math.max(2, Math.min(requestedGeneral, total - Object.values(resources).reduce((sum, workers) => sum + workers, 0)));
+  return {total, general, resources};
+}
 
 export function hardeningTestResource(name) {
   return RESOURCE_BY_TEST[path.posix.basename(String(name).replaceAll("\\", "/"))] || "general";

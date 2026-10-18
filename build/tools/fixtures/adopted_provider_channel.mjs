@@ -38,6 +38,9 @@ function cloneAtCapturedSource({canonicalRepo,destination,processTemp}){
   git(repoRoot,["-c",safe,"clone","--shared","--no-checkout","--single-branch","--no-tags","--",canonicalRepo,destination],{tempRoot:processTemp});
   git(destination,["config","core.autocrlf","false"],{tempRoot:processTemp});
   git(destination,["config","core.longpaths","true"],{tempRoot:processTemp});
+  git(destination,["config","checkout.workers","0"],{tempRoot:processTemp});
+  git(destination,["config","core.preloadIndex","true"],{tempRoot:processTemp});
+  git(destination,["config","core.fscache","true"],{tempRoot:processTemp});
   const after=git(repoRoot,["-c",safe,"-C",canonicalRepo,"rev-parse","--verify","HEAD^{commit}"],{tempRoot:processTemp});
   requireCondition(after===before,"source HEAD changed during shared fixture clone");
   git(destination,["cat-file","-e",`${before}^{commit}`],{tempRoot:processTemp});
