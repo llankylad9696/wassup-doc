@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18 by director (Opus): merged dcdd1b7 (lane f920988). Review fix: stillDerivationReady/groundingReady resolved from process.cwd(); production runs from the channel dir, so depth/target treatments would silently never be offered. Now ENGINE_ROOT. Stray build/tools/.depthtest.png removed. 13 acceptance tests PASS; test:affected left to preship.
