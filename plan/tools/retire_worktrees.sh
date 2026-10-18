@@ -48,7 +48,8 @@ for name in "$@"; do
         if (Test-Path -LiteralPath \$target) {
           \$item = Get-Item -LiteralPath \$target -Force
           if ((\$item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            cmd /c ('rmdir "' + \$target + '"') 2>\$null
+            # Non-recursive delete of a reparse point removes the link only, never its target (cmd rmdir quoting failed live, 2026-10-18).
+            try { [IO.Directory]::Delete(\$target, \$false) } catch { }
             if (Test-Path -LiteralPath \$target) { Write-Output ('REFUSED lane link remains: ' + \$entry); exit 4 }
           }
         }

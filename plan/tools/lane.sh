@@ -81,9 +81,8 @@ if [ ! -d "$wt" ]; then
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
   # W644: record the shared dependency junction so retirement can unlink only what this dispatcher created.
   if [ -d "$root/node_modules" ] && [ ! -e "$wt/node_modules" ]; then
-    wt_windows="$(cygpath -w "$wt")"
-    modules_windows="$(cygpath -w "$root/node_modules")"
-    if cmd //c mklink /J "${wt_windows}\\node_modules" "$modules_windows" >/dev/null 2>&1; then
+    # Node creates the junction: cmd mklink fails under Git Bash argument conversion ("Invalid switch", live probe 2026-10-18).
+    if node -e 'require("fs").symlinkSync(process.argv[1], process.argv[2], "junction")' "$(cygpath -w "$root/node_modules")" "$(cygpath -w "$wt")\\node_modules" >/dev/null 2>&1; then
       printf '%s\n' node_modules >> "$wt/.lane_links"
     else
       echo "lane note: node_modules junction not created" >&2

@@ -12,7 +12,7 @@ const retire=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"u
 runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
   const add=lane.indexOf('git -C "$root" worktree add --detach "$wt" HEAD');
   const added=lane.indexOf('added=1',add);
-  const link=lane.indexOf('cmd //c mklink /J',added);
+  const link=lane.indexOf('symlinkSync(process.argv[1], process.argv[2], "junction")',added);
   assert.ok(add>=0 && added>add && link>added,"junction creation follows a successful worktree add");
   assert.ok(lane.indexOf('[ "$added" = 1 ]',added)<link,"junction creation is guarded by added=1");
   assert.match(lane,/\[ -d "\$root\/node_modules" \] && \[ ! -e "\$wt\/node_modules" \]/);
@@ -30,6 +30,8 @@ runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
   assert.match(retire,/Contains\('\.\.'\)/,"entries containing .. are refused");
   assert.match(retire,/Contains\('\/'\)/,"entries containing forward separators are refused");
   assert.match(retire,/Contains\('\\\\'\)/,"entries containing backslash separators are refused");
-  assert.match(retire,/cmd \/c rmdir/,"manifest reparse points are removed with rmdir");
+  // Live probe 2026-10-18: `cmd //c mklink /J` and the quoted `cmd /c rmdir` both failed under Git Bash/PowerShell quoting.
+  assert.ok(retire.includes("[IO.Directory]::Delete(\\$target, \\$false)"),"manifest reparse points are removed link-only (non-recursive)");
+  assert.ok(lane.includes('symlinkSync(process.argv[1], process.argv[2], "junction")')&&!lane.includes("mklink /J"),"lane.sh creates the junction with node, not cmd mklink");
   assert.ok(retire.includes("if (Test-Path -LiteralPath \\$target) { Write-Output ('REFUSED lane link remains:"),"manifest targets are checked after unlink");
 });
