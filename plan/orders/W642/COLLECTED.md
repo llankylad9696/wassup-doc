@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18T19:05Z merge=892a05ceee65509f221b5c392ebfe2354bf819ab lane=cf4d156 gate=pass base=2085dda (bootstrap collect by hand; gate = npm.cmd run test:affected --base pre-merge, 2 selected + test_collect_lane.mjs run directly PASS)
