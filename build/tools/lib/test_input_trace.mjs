@@ -6,7 +6,7 @@ import nodeModule from "node:module";
 import childProcess from "node:child_process";
 import workerThreads from "node:worker_threads";
 import {fileURLToPath} from "node:url";
-import {encodeTraceInput, isTraceableGitQuery, isTraceablePythonProbe, PYTHON_OPENCV_PROBE, resolveTraceTool, testInputDigest} from "./canonical_test_cache_inputs.mjs";
+import {encodeTraceInput, isCanonicalRepoInputPath, isTraceableGitQuery, isTraceablePythonProbe, PYTHON_OPENCV_PROBE, resolveTraceTool, testInputDigest} from "./canonical_test_cache_inputs.mjs";
 
 export const TRACE_ROOT_ENV = "TQP_TEST_TRACE_ROOT";
 export const TRACE_DIR_ENV = "TQP_TEST_TRACE_DIR";
@@ -150,7 +150,13 @@ function install(root, dir) {
     if (raw == null) return {kind: "ignore"};
     const absolute = absolutePath(raw), candidate = key(absolute);
     if (generatedFileKeys.has(candidate) || [...generatedKeys].some(base => under(candidate, base)) || (inHarnessTemp && under(candidate, harnessTemp))) return {kind: "ignore"};
-    for (const base of rootKeys) if (under(candidate, base)) return {kind: "root", rel: absolute.slice(base.length).replace(/^[\\/]+/, "").replaceAll("\\", "/")};
+    for (const base of rootKeys) if (under(candidate, base)) {
+      const rel = absolute.slice(base.length).replace(/^[\\/]+/, "").replaceAll("\\", "/");
+      // An in-root name a release manifest cannot carry as a repo path (a test stat'ing a message string containing ":" or "\",
+      // 2026-10-18 ship: "build/channel_project.json is invalid: ${...}") binds by its absolute path, like an outside input.
+      if (rel && rel !== ".git" && !rel.startsWith(".git/") && !isCanonicalRepoInputPath(rel)) return {kind: "outside", absolute};
+      return {kind: "root", rel};
+    }
     if (ignoreKeys.some(base => under(candidate, base))) return {kind: "ignore"};
     return {kind: "outside", absolute};
   }

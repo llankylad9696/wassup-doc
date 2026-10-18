@@ -26,6 +26,8 @@ const pathsOnly = process.argv.includes("--paths-only");
 fs.writeFileSync(path.join(root, "child.mjs"), `import childProcess from "node:child_process";
 import path from "node:path";
 const root = process.cwd();
+import fs from "node:fs";
+fs.existsSync("build/channel_project.json is invalid: oops");
 // Execution may be denied by a sandbox. prepare() still has to bind inputs before child_process returns the denial.
 childProcess.spawnSync(path.join(root, "ffprobe.exe"), ["-v", "error", "-show_format", "input.txt"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-y", "-f", "concat", "-i", "list.txt", "-filter_complex", "movie=overlay.txt,scale=320:240", "output.mp4"], {cwd: root, shell: false});
@@ -56,6 +58,7 @@ process.on("exit", () => {
     assert.ok(!trace.reads.some(entry => /sine=/.test(entry)) && !(trace.probes || []).some(entry => /sine=/.test(entry)), "a lavfi generator input is a filtergraph, not a file probe");
     assert.ok(!trace.reasons.includes("tool-unresolved-filter:sine"), "lavfi sine is a known generator");
     assert.ok(!trace.reasons.includes("tool-unrecognized-option:ffmpeg"), "known ffmpeg input and audio options remain traceable");
+    assert.ok(![...trace.reads, ...(trace.probes || [])].some(entry => entry.includes("is invalid:")), "an in-root non-repo-path name (a stat on a message string) binds as an external input, never a malformed @probe (2026-10-18 ship)");
     assert.ok(trace.trees.includes("package"), "Python package imports are a tree input");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffprobe"), pathsOnly, "P-stage path-only identity stays conservative");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffmpeg"), pathsOnly, "P-stage path-only identity stays conservative");
