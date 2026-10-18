@@ -6733,6 +6733,18 @@
         {"kind": "test", "file": "plan/tools/test_collect_lane.mjs", "symbol": "lane-collect-merges-through-affected-gate", "assertion": "assert.equal(result.status,0"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "lane-worktree-dependency-junction",
+      "statement": "New lane worktrees may use a recorded node_modules junction to the engine root, affected-test cache writes are limited to the Git common-dir tqp-cache, and retirement validates and unlinks only manifest-listed reparse points before its recursive safety scan.",
+      "source": "plan/orders/W644/W644.opus.md steps 1-4 (frozen 2026-10-18)",
+      "enforcement": [
+        {"kind": "validator", "file": "plan/tools/lane.sh", "symbol": "mklink /J"},
+        {"kind": "validator", "file": "plan/tools/lane.sh", "symbol": "sandbox_workspace_write.writable_roots"},
+        {"kind": "validator", "file": "plan/tools/retire_worktrees.sh", "symbol": ".lane_links"},
+        {"kind": "test", "file": "plan/tools/test_lane_worktree_links.mjs", "symbol": "lane-worktree-dependency-junction source assertions", "assertion": "assert.ok(manifest>=0 && validation>manifest && firstScan>validation,"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

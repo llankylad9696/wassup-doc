@@ -79,6 +79,16 @@ if [ ! -d "$wt" ]; then
   added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
+  # W644: record the shared dependency junction so retirement can unlink only what this dispatcher created.
+  if [ -d "$root/node_modules" ] && [ ! -e "$wt/node_modules" ]; then
+    wt_windows="$(cygpath -w "$wt")"
+    modules_windows="$(cygpath -w "$root/node_modules")"
+    if cmd //c mklink /J "${wt_windows}\\node_modules" "$modules_windows" >/dev/null 2>&1; then
+      printf '%s\n' node_modules >> "$wt/.lane_links"
+    else
+      echo "lane note: node_modules junction not created" >&2
+    fi
+  fi
 fi
 # Bind the worktree identity and the dispatch authority (2026-10-02: lanes refused orders whose worktree had no
 # runtime sidecar and whose order lacked the standard authority paragraph). The director owns both, not the lane.
@@ -143,12 +153,16 @@ if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
   # Repair workers stay network-isolated whatever the lane default is.
   [ "$net" = "1" ] && { echo "repair workers are always network-isolated" >&2; exit 64; }
   net=0
-  extra=(-c sandbox_workspace_write.network_access=false)
+  mkdir -p "$root/.git/tqp-cache"
+  cache_root="$(cygpath -m "$root/.git/tqp-cache")"
+  extra=(-c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[\"$cache_root\"]")
 else
-  extra=(-c sandbox_workspace_write.network_access=false)
+  mkdir -p "$root/.git/tqp-cache"
+  cache_root="$(cygpath -m "$root/.git/tqp-cache")"
+  extra=(-c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[\"$cache_root\"]")
   # W598 (user 2026-10-15: "if they would benefit from network access or anything like that aswell then give them access"):
   # network is on by default; credentials stay behind net=1 so a test cannot make a live paid call by accident.
-  [ "$net" != "0" ] && extra=(-c sandbox_workspace_write.network_access=true)
+  [ "$net" != "0" ] && extra=(-c sandbox_workspace_write.network_access=true -c "sandbox_workspace_write.writable_roots=[\"$cache_root\"]")
 fi
 # Lane worktrees have no .env (gitignored): W488's live probes reported PEXELS/DPLA keys "absent" though the main
 # checkout had them (2026-10-11). Network lanes get the main .env PATH through the engine's ENGINE_ENV_FILE fallback

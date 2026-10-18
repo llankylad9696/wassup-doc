@@ -148,3 +148,5 @@ __pycache__/
 build/*.json.*.tmp
 %SystemDrive%/
 /build/qualification/gemini_evidence_v1.json
+/node_modules
+/.lane_links
