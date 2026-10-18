@@ -5696,14 +5696,3 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - 10a6df0 lane.sh: lanes set TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT / TQP_TEST_LOCAL_REUSE_LEDGER_ROOT to their worktree (cache,
   traces, ledger under <wt>/.tmp) - W646 lane hit EPERM on <main>/.git/canonical_test_traces. node_modules junction proven in W645.
 - RUNNING: ship 20261018k preship (+canary on rc=0); W621a facts lane (long video multi-scene use P05-P10) -> frozen W621 design.
-
-## UPDATE 440 (2026-10-18 ~22:25 SAST) - SHIP #3 ADOPTED; EP001 LIVE canary P00-P02 COMPLETE, P03 RUNNING
-- Ship 20261018k rc=0 (adopt 543 s vs 39 s baseline - speed item). Canary (stop before P05) live: P00 (286 s), P01, P02 done; P03
-  running. Log: <channel>/build/runtime/autopilot_canary_p05_20261018.log.
-- W645 merged 3c48465 (ship preflight profile-binding check; collect gate runs plan/tools tests); W646 merged 5039d0c (gate running).
-  Both ship in the next batch with W647 (RUNNING lane: P07 retention reuse cap).
-- P12 AHEAD GAP (readiness): route.actual-media + route.watchthrough QUALIFICATION_STALE (llm_client callGemini + withSpendLedgerLock
-  changed today). Requalified 22:20: gemini_p_audio QUALIFIED (reused); Luna watchthrough re-running with CODEX_CLI_PATH (first run used
-  the global codex.ps1 and deferred); gemini actual-media FAILED combined_mismatch (model heard 2 tones in the 3-tone clip). History:
-  2 of 9 live runs gave that wrong answer (~25% false "match"). NOT retried-until-pass. Next: design a robust P12 observation (e.g.
-  2-of-3 agreement on independent keys, or the stronger model for the correspondence question) before P12 is reached.
