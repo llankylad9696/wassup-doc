@@ -5656,3 +5656,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   must carry a Consumers: line when touching build/schemas (lane.sh refusal, in W642); (3) lane worktrees cannot run the full check
   (vendor/HyperFrames/EPERM) -> W642a facts (queued: dispatches when ship j preship ends), then a fix design.
 - From W642 merge on: collect every lane ONLY via plan/tools/collect_lane.sh --merge.
+
+## UPDATE 436 (2026-10-18 ~21:05 SAST) - OVERNIGHT MANDATE (user away); plan for the night
+- DECISIONS row "Overnight 2026-10-18" (verbatim): keep working unattended; after a quota stop resume at the 5-hour reset; goals EP001
+  + full agent; install checkpoint/resume/reuse + speed-ups (ships, episode runs); Luna on Codex B and C equally, exact orders,
+  director reviews and debugs before merge.
+- Codex accounts probed 21:00: A, B, C all answer. B's exhaustion marker (until 10-22) was FALSE -> renamed
+  .tmp/codex_quota_exhausted_until.codex_b.false-20261018. Next: lane.sh account order B, C, then default last (after W642 merges,
+  lane.sh is in W642).
+- Night order of work: (1) ship j -> adopt -> canary P00-P04 -> review -> live P05 onward to P13, fixing each live failure with a
+  focused fix + batched ship; (2) collect W642 (merge gate) and W642a (lane env facts) -> lane-env fix order; (3) ship speed: read
+  PRESHIP_SLOWEST from ship j, next frozen speed-up; (4) COMPLETION_PLAN rows 3 (W621 long video multi-scene), 10 (provider circuit
+  breaker), 12 (Modal render trial), 11 (streamed sourcing design) as Luna lanes on B/C while live stages run.
+- RUNNING now: ship 20261018j (wave 1 = 430) + canary-on-success; W642 merge+gate waiter (after preship); W642a dispatch waiter.
