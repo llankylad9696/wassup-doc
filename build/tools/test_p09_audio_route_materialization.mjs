@@ -23,6 +23,9 @@ assert.equal(audioRouteApproval({context,providerId:"pexels",kind:"music"}).ok,f
 assert.equal(audioRouteApproval({context:{...context,policy:{audioPolicyRef:{path:relative,sha256:"0".repeat(64)}}},providerId:"freesound",kind:"sfx"}).code,"AUDIO_POLICY_UNAVAILABLE","changed policy bytes fail closed");
 const source=fs.readFileSync(path.join(root,"build/tools/lib/p_production_media_services.mjs"),"utf8");
 assert.match(source,/if\(\["music","sfx"\]\.includes\(candidate\.mediaType\)\)\{\s*const verdict=audioRouteApproval/,"materialize routes audio candidates through the audio registry");
+// Searched audio downloads directly under its own audio adapter contract; the visual transfer (contract hash + adopted qualification) is visual-only.
+const audioBranch=source.slice(source.indexOf('if(["music","sfx"].includes(candidate.mediaType)){'),source.indexOf("}else{",source.indexOf('if(["music","sfx"].includes(candidate.mediaType)){')));
+assert.match(audioBranch,/-audio-v1/,"audio branch checks the audio adapter contract");assert.doesNotMatch(audioBranch,/materializePProviderTransfer|readAdoptedProviderQualification/,"audio never uses the visual transfer path");
 // p09-generated-audio-captured-at-generation: a Suno bed's bytes are stored once at generation and bound by content hash.
 const temp=makeTestTempDir("p09-generated-audio-");
 try{

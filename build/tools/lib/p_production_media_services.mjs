@@ -113,10 +113,17 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
       if(!verdict.ok)throw fail("CAPABILITY_UNAVAILABLE",`audio route ${candidate.providerId} is not approved for ${candidate.mediaType}: ${verdict.code}`);
       // A generated bed is captured into the episode store at generation (p_audio_sourcing captureGeneratedAudio); it is never refetched.
       if(verdict.acquisition==="generated")throw fail("STALE_CHECKPOINT",`generated audio ${candidate.candidateId} (contentHash ${candidate.contentHash||"none"}, ext ${extension}) is not in the episode media store`);
+      // Searched audio (Openverse/Freesound) carries its audio adapter contract (`<provider>-audio-v1`), not a visual transfer contract:
+      // its approved route downloads the https clip directly, bounded (2026-10-18 rehearsal: every SFX failed the visual contract hash).
+      if(!/^https:\/\//i.test(candidate.directUrl||""))throw fail("AUTH_UNAVAILABLE","audio candidate has no https clip URL");
+      if(candidate.provenance?.contractHash!==sha(`${candidate.providerId}-audio-v1`))throw fail("STALE_CHECKPOINT",`audio candidate ${candidate.candidateId} was not produced by the current ${candidate.providerId} audio adapter`);
+      const {download}=await import("./http.mjs"),part=`${file}.part`;
+      try{await (context.services?.downloadAudio||download)(candidate.directUrl,part,{maxBytes:200*1024*1024,timeoutMs:Number(context.policy?.transferTimeoutMs)||120000,expectedKind:"audio"});}
+      catch(error){fs.rmSync(part,{force:true});throw fail(error?.code&&/RATE|TIMEOUT|ECONN|TRANSPORT/.test(error.code)?error.code:"TRANSPORT_FAILURE",`audio download failed for ${candidate.candidateId}: ${String(error?.message||error).slice(0,300)}`);}
+      bytes=fs.readFileSync(part);fs.rmSync(part,{force:true});
     }else{
       const {qualifyProviderRoutes}=await import("./p_media_adapters.mjs");
       if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
-    }
     const {loadProviderContract,contractHash}=await import("./provider_contracts.mjs");
     if(contractHash(loadProviderContract(root,candidate.providerId))!==candidate.provenance?.contractHash)throw fail("STALE_CHECKPOINT","candidate provider contract hash is stale");
     const {readAdoptedProviderQualification}=await import("./provider_qualification_release.mjs");
@@ -128,6 +135,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
     await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
     bytes=fs.readFileSync(file);
+    }
   }
   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
   const contentSha256=sha(bytes);
