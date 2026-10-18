@@ -166,3 +166,14 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
   full vs the bathtub ring), P08 materializes and reviews both (rights, integrity, framing match - matching_angle), P10 binds
   `items`/`states` from the two materialized assets with their hashes + rights receipts; a pair that fails any check falls back as now.
 - Tests: binder unit test, P07 two-candidate selection, P10 render-graph closure includes both assets, P12 review of the wipe.
+
+## W639 P-engine derivations for premium treatments that P07 now gates out - director 2026-10-18 (premium; high value)
+- 82472c1 makes P07 offer only treatments whose required params the engine binds (rule p07-offers-only-engine-bindable-treatments).
+  Still NOT bindable (so never offered): 2.5D camera moves (parallax-zoom/unzoom, camera-rig-depth-stack, rack-focus, camera-dolly-zoom:
+  depthMap + foregroundFile/Sha256 [+ focusPlanes, heroMoment]); annotations needing a subject `target` (hw-*, outline-draw, vox-annotate,
+  marker-highlight, yt-circle-pointer, freeze-frame-dressing); pan-stations `stations`, scroll-camera-story `chapters`; paired states (W638);
+  grade-split-reveal `states`; seam transitions (`seam`, P12 owns); atmosphere `seed`.
+- Design: a P08 derivation step per selected still: depth estimation + verified cutout (legacy build/tools/cutout.mjs + a depth model;
+  maskConfidence >= 0.9 per the renderer contract), hash-bound under the run media root; P06 subject grounding (already two-model for
+  tracked-annotation) supplies normalized `target` rects; then extend lib/p10_param_binders.mjs (one place) so P07 offers them again.
+- Tests: binder unit tests per family + the P07 gate flips to offered once the derivation exists.

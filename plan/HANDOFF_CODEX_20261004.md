@@ -5478,3 +5478,21 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - NEXT: ship #1d result -> if adopted: remove my 10-16 hold (../channels/titanic-works/build/runtime/autopilot_pause_request.json) and run
   canary `npm.cmd run autopilot -- --canary --stop-before P03` (P00-P02 only - P03 must run on ship #2). Then ship #2 from HEAD (P03 fold,
   storage, all P09 fixes) -> canary `--stop-before P09`.
+
+## UPDATE 419 (2026-10-18 ~15:40 SAST) - qualification break caught + fixed; P10 binder/P07 gate; ship #1e RUNNING; rehearsal53 RUNNING
+- CAUGHT before live: 7a8bd55 put fillRequiredEnumParams in treatment_registry.mjs, a TREATMENT-QUALIFICATION INPUT -> all 62 treatments
+  unqualified -> P03 CAPABILITY_UNAVAILABLE (test_w358 failed; I first misread it as local env). 655556f moves the helper to
+  lib/treatment_params.mjs (registry bytes restored = qualifications valid, no re-qualification) + guard in test_qualification_identity
+  (rule committed-treatment-qualifications-current). fd58344 P03 error names fit codes.
+- Ship #1d STOPPED (carried the bad bytes); orphan preship pool killed. RUNNING: ship #1e from fd58344
+  (plan/orders/W449/ship_20261018e_runner.out) = tracer + P03 fold + qualification fix + storage + all P09 fixes.
+- Rehearsal52 (P03 re-derived with the fold fix, synthetic P05 reseeded): P06-P09 COMPLETE (P09 live 328 s); P10 blocked on
+  designed-scene cardHeadline. Offline probe: 110/279 P07 picks unbindable at P10 (camera moves: source+depth; title cards: title;
+  designed-scene: cardHeadline; paired states). 0d342dc P10 fallback collects ALL failing beats per pass (batch rule). 82472c1
+  lib/p10_param_binders.mjs: P10 binds media `source` (P08 asset hash + CandidateV2 rights), titles/headlines from the beat's script
+  context (place > proper entity > claim; headline claim-first; never truncated/invented), consts; P07 offers only engine-bindable options
+  (rule p07-offers-only-engine-bindable-treatments). Unbindable premium families -> backlog W639 (depth/cutout/targets) + W638 (pairs).
+  RUNNING: rehearsal53 (W624_REOPEN_FROM=P07 W624_START_STAGE=P07 W624_LIVE_STAGES=P09) -> .tmp/t3d/rehearsal53.out.
+- NEXT: ship #1e adopted -> remove 10-16 hold -> canary `npm.cmd run autopilot -- --canary --stop-before P07` in the channel (P00-P06
+  live; P07 must run on ship #2 = 0d342dc + 82472c1 + rehearsal fixes). Superseded-run purge (49.7 GB) fires on the first sweep after
+  the live run commits P05.
