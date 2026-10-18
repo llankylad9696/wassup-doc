@@ -1,0 +1,51 @@
+# W639a facts report
+
+## 1. Renderer contract
+
+`CAMERA_TREATMENTS` is the `still-camera` family; `DEPTH_TREATMENTS` is exactly camera-rig-depth-stack, parallax-zoom, parallax-unzoom, rack-focus, camera-dolly-zoom. Their shared schema has optional `source`, title/label, font/safe area, reconstruction fields, imageFile, depthMap, foregroundFile/foregroundSha256, camera FOV, frame margin and focusPlanes; schema top-level permits extra properties. `source` requires sourceId, citation, sha256; sourceId length >=2, citation >=8, sha256 64 lowercase hex. depthMap requires file, sha256, maskConfidence; file nonempty, sha256 64 lowercase hex, confidence 0.9..1. FOV 20..60, margin .08.. .25. [build/config/treatment_registry.json:3540] [build/config/treatment_registry.json:3544] [build/config/treatment_registry.json:3598] [build/config/treatment_registry.json:3622] [build/config/treatment_registry.json:3630] [build/config/treatment_registry.json:3640] [build/treatments/catalog_adopted.mjs:111] [build/treatments/catalog_adopted.mjs:112]
+
+Depth treatments require a hash-bound map, confidence >=.9, and hash-bound foreground cutout. `rack-focus` requires exactly two labeled focus planes whose sourceId equals the reviewed image source. `camera-dolly-zoom` requires `heroMoment === true` or beat.heroMoment true, a valid target, and target bbox fitting the requested margin and source-content camera cover. [build/treatments/catalog_adopted.mjs:230] [build/treatments/catalog_adopted.mjs:235] [build/treatments/catalog_adopted.mjs:236] [build/treatments/catalog_adopted.mjs:237] [build/treatments/catalog_adopted.mjs:241] [build/config/treatment_registry.json:4491] [build/config/treatment_registry.json:4661]
+
+Camera moves require bound image media and valid source; when both hashes exist they must match. `contentBounds` is an optional normalized rectangle defaulting to the whole frame; rule text: “a still-camera move must never show past the photo's real content”; content bounds “must contain the frame centre with enough content to fill the frame at no more than 2x”. [build/treatments/catalog_adopted.mjs:173] [build/treatments/catalog_adopted.mjs:174] [build/treatments/catalog_adopted.mjs:178] [build/treatments/catalog_adopted.mjs:194] [build/treatments/catalog_adopted.mjs:198] [build/treatments/catalog_adopted.mjs:222] [build/treatments/catalog_adopted.mjs:225] [build/treatments/catalog_adopted.mjs:226]
+
+Annotations named in the order require `target` and source. Quote: “target must be a source-bound normalized rectangle”; x,y,w,h finite; x,y >=0, w,h >0 and x+w,y+h <=1. `outline-draw` additionally requires >=3 normalized target.points; `hw-path-text` requires >=2 normalized pathPoints. Other listed annotation IDs use generic target validation. [build/treatments/catalog_adopted.mjs:166] [build/treatments/catalog_adopted.mjs:168] [build/treatments/catalog_adopted.mjs:170] [build/treatments/catalog_adopted.mjs:217] [build/treatments/catalog_adopted.mjs:220] [build/treatments/catalog_adopted.mjs:221]
+
+## 2. Existing cutout tooling
+
+`build/tools/cutout.mjs` is a CLI entrypoint (top-level argument loop; no exported entry function). It accepts files or directories, PNG/WebP/JPG/JPEG; writes PNG cutout, contact-sheet PNG and `cutout_report.json`. Existing-alpha inputs are copied; otherwise it invokes `npx[.cmd] hyperframes remove-background <input> -o <output> --device cpu` with shell false and 300s timeout. Uses Node `sharp`, HyperFrames CLI/background-removal runtime; alpha QA checks opaque/transparent/semi ratios, holes and chroma spill. [build/tools/cutout.mjs:12] [build/tools/cutout.mjs:18] [build/tools/cutout.mjs:27] [build/tools/cutout.mjs:48] [build/tools/cutout.mjs:94] [build/tools/cutout.mjs:133] [build/tools/cutout.mjs:162]
+
+`build/tools/chroma_key.mjs` is also top-level CLI; accepts image files/directories, keys green or magenta pixels, softens alpha edges and despills; uses `sharp`, no Python/model/binary subprocess. Writes RGBA PNG (JPEG promoted), overwrites input atomically; rejects when keyed fraction is <3% or >97%. [build/tools/chroma_key.mjs:15] [build/tools/chroma_key.mjs:22] [build/tools/chroma_key.mjs:52] [build/tools/chroma_key.mjs:131] [build/tools/chroma_key.mjs:143] [build/tools/chroma_key.mjs:151]
+
+P-stage imports: `rg -n 'cutout.mjs|chroma_key.mjs' build/tools/p*.mjs build/tools/lib/p_*.mjs` — NOT FOUND (PowerShell glob rejected this exact invocation as invalid path; recursive `rg -n ... build/tools` returns matches only in the two CLI files and no P-stage imports). Current automated image-treatment path is described in section 4. [build/tools/cutout.mjs:10] [build/tools/chroma_key.mjs:10]
+
+## 3. Existing depth tooling
+
+`build/tools/lib/depth_map.mjs` exports `createDepthMap({sourceFile,renderWidth,renderHeight,root,modelFile,outputFile,suggestionFile,...})`. It invokes Python using `spawnSync(executable,[...prefix,'-c',INFERENCE,model,source,destination,width,height], shell:false)`. Inference uses OpenCV, NumPy and ONNX Runtime CPUExecutionProvider with Depth Anything V2 Small ONNX; output is 16-bit PNG plus JSON suggestion/record with source/model/output SHA-256, dimensions, semantics and split suggestion. [build/tools/lib/depth_map.mjs:34] [build/tools/lib/depth_map.mjs:15] [build/tools/lib/depth_map.mjs:30] [build/tools/lib/depth_map.mjs:38] [build/tools/lib/depth_map.mjs:40] [build/tools/lib/depth_map.mjs:43]
+
+Repository keyword search: `rg -n -i 'depth|midas|depth-anything|zoedepth|dpt|onnx|torch|transformers' build plan/tools` finds `build/tools/lib/depth_map.mjs`, `build/tools/lib/image_treatment.mjs`, setup/fixture/legacy code, and no MIDAS, ZoeDepth, DPT, Transformers implementation. Model files: `rg --files build/runtime build/models -g '*.onnx' -g '*.pt' -g '*.pth' -g '*.safetensors' -g '*.bin'` found `build/models/face_detection_yunet_2023mar.onnx`; no depth-anything weights were present at those paths. [build/tools/lib/depth_map.mjs:1] [build/tools/lib/depth_map.mjs:34] [build/tools/lib/image_treatment.mjs:6] [build/tools/setup_media_tools.mjs:26]
+
+`python -m pip list` relevant output: numpy 2.3.5; onnxruntime 1.26.0; pillow 12.2.0; torch 2.10.0. The command output had no matching transformers/opencv/segment/sam/ultralytics package lines. [build/tools/lib/depth_map.mjs:15] [build/tools/setup_media_tools.mjs:26]
+
+## 4. image_treatment evidence
+
+Functions: `classifyStillTreatment`, `verifyCutoutQuality`, `runLocalCutout`, `prepareImageTreatmentEvidence`, `validateImageTreatmentBinding`. The local cutout adapter invokes HyperFrames remove-background; verification uses sharp metadata/alpha metrics and source/output dimensions. Evidence preparation considers bounded eligible stills, binds source file and SHA-256, records cutout and depth artifacts, and invokes `createDepthMap`; it writes `build/storyboard/image_treatment_evidence.json` with per-record and document hashes. [build/tools/lib/image_treatment.mjs:63] [build/tools/lib/image_treatment.mjs:86] [build/tools/lib/image_treatment.mjs:152] [build/tools/lib/image_treatment.mjs:180] [build/tools/lib/image_treatment.mjs:187] [build/tools/lib/image_treatment.mjs:200] [build/tools/lib/image_treatment.mjs:202] [build/tools/lib/image_treatment.mjs:257] [build/tools/lib/image_treatment.mjs:317]
+
+Caller found: `build/tools/media_census.mjs` imports and calls `prepareImageTreatmentEvidence` during media census. Search `rg -n 'prepareImageTreatmentEvidence|image_treatment' build/tools/p*.mjs build/tools/lib/p_*.mjs` found no P-stage import/call; media census is a historical/non-P entrypoint. [build/tools/media_census.mjs:14] [build/tools/media_census.mjs:274] [build/tools/media_census.mjs:275]
+
+## 5. Subject grounding
+
+Prompt outputs `box_2d` as `[ymin,xmin,ymax,xmax]` normalized 0–1000. `parseDetection` converts this into normalized x,y,w,h; `decideGrounding` returns `{status,bbox,iou}`, with bbox null unless grounded. Two model responses are compared. [build/tools/lib/p_subject_grounding.mjs:22] [build/tools/lib/p_subject_grounding.mjs:27] [build/tools/lib/p_subject_grounding.mjs:48] [build/tools/lib/p_subject_grounding.mjs:57] [build/tools/lib/p_subject_grounding.mjs:57]
+
+P06 invokes `planTrackedAnchors` and passes `tracking.anchors` into `buildPOverlayOptionSet`; these are normalized bbox records as defined by `decideGrounding`. P07/P10 use depends on supported data; `subjectBboxForShot` is called in P07 base allocation specifically for camera-dolly-zoom. [build/tools/lib/p_subject_grounding.mjs:103] [build/tools/p06_inventory_gate.mjs: (search term trackedAnchors; exact line unavailable because file contains NUL)] [build/tools/p07_base_allocation.mjs:2] [build/tools/p07_base_allocation.mjs:100] [build/tools/p07_base_allocation.mjs:226]
+
+## 6. P08 structure
+
+P08 outputs roles/schemas: `gap-resolutions`/PGapResolutionSetV1, `terminal-gaps`/TerminalGapLedgerV1, `closure`/PSelectionClosureV1, `allocation`/StoryboardAllocationV1, `overlays`/OverlayResolutionV1, `review`/PIndependentReviewV1, `assets`/AssetMaterializationManifestV1, `census`/SelectedMediaCensusV3, optional `fallback-ladder`/FallbackLadderLedgerV1. [build/tools/p08_gap_resolution.mjs:381]
+
+P08 reads P07 allocation/overlays/review/optional-gaps and P06 source-materializations; output materialization and enhancement utility is `enhancePSelectedMedia` in `build/tools/lib/p_media_enhance.mjs`. Search found the definition but no `enhancePSelectedMedia` call in `p08_gap_resolution.mjs`; the requested `enhancePSelectedMedia` call is therefore NOT FOUND in P08. [build/tools/p08_gap_resolution.mjs:318] [build/tools/p08_gap_resolution.mjs:319] [build/tools/p08_gap_resolution.mjs:345] [build/tools/lib/p_media_enhance.mjs:263]
+
+## 7. Recorded hardware/runtime facts
+
+The depth inference implementation explicitly selects ONNX Runtime `CPUExecutionProvider`, not GPU. The setup tool documents Python from `build/runtime/venv-cv` and probes python, onnxruntime, NumPy and OpenCV versions; setup record specifies Python 3.14 venv command and OpenCV contrib package. [build/tools/lib/depth_map.mjs:24] [build/tools/setup_media_tools.mjs:25] [build/tools/setup_media_tools.mjs:26] [build/tools/setup_cv_env.mjs:38] [build/tools/setup_cv_env.mjs:44]
+
+facts only, no files changed besides facts.md
