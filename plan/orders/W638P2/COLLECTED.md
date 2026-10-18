@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18 by director (Opus): merged (lane 66c8631). Lane stopped correctly twice (StoryboardAllocationV1, then p07_overlay_resolution.mjs:112 exact-key guard). Director added foldedRuleOutcomes to the P07 overlay and P08 revised-allocation key guards. 13 tests PASS; test:affected left to preship.
