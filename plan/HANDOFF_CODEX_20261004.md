@@ -5632,3 +5632,11 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   does not oversubscribe the ship); (b) when ship 20261018h exits rc=0 -> bash .tmp/ep001_canary_p05.sh (P00-P04, stop before P05).
   If the session died: check plan/orders/W641/dispatch.out and <channel>/build/runtime/autopilot_canary_p05_20261018.log; run
   whichever did not start.
+
+## UPDATE 433 (2026-10-18 ~20:20 SAST) - ship h failed wave 1 at 28 min (W640 working); fixed; ship i RUNNING
+- Ship 20261018h: PRESHIP_WAVE1 count=428, PRESHIP_WAVE1_FAILED test_w358_p00_p03_real (VisualRequirementSetV1 rejected foldedRules:
+  W638P2 updated only VisualRequirementV1). Fixed in the set schema; test passes locally (P00-P03 real rehearsal, 50 beats).
+  Fail-fast reported in 28 min instead of after the full pool.
+- RUNNING: ship 20261018i (log plan/orders/W449/ship_20261018i_runner.out); waiter starts bash .tmp/ep001_canary_p05.sh on rc=0.
+- RUNNING: W641 Luna lane (.worktrees/W641; dispatched when ship h ended). Collect: review vs plan/orders/W641/W641.opus.md,
+  Acceptance incl. the two fixture timing lines, merge, COLLECTED, retire. Ships in the next batch (not in ship i).
