@@ -123,3 +123,14 @@ console.log("canonical hashing guard passed");
   }finally{removeTempDirSafe(dir);}
 }
 console.log("P09 audio search reuse passed");
+
+// p07-required-enum-params-filled: an omitted required enum parameter is filled from the treatment schema (default, else first value).
+{
+  const {fillRequiredEnumParameters}=await import("./p07_base_allocation.mjs");
+  const registry={treatments:[{id:"object-3d",paramsSchema:{required:["variant","modelFile"],properties:{variant:{type:"string",enum:["turntable","reveal"]},modelFile:{type:"string"}}}},{id:"with-default",paramsSchema:{required:["mode"],properties:{mode:{type:"string",enum:["a","b"],default:"b"}}}}]};
+  const filled=fillRequiredEnumParameters("object-3d",[{name:"title",value:"Saturn V"}],{registry});
+  assert.deepEqual(filled.filled,[{name:"variant",value:"turntable"}],"first enum value fills an omitted required mode; non-enum params are left to the binder");
+  assert.deepEqual(fillRequiredEnumParameters("object-3d",[{name:"variant",value:"reveal"}],{registry}).filled,[],"an editor's choice is kept");
+  assert.deepEqual(fillRequiredEnumParameters("with-default",[],{registry}).filled,[{name:"mode",value:"b"}],"a declared default wins over the first enum value");
+}
+console.log("P07 required enum params passed");

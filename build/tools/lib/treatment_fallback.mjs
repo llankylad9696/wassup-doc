@@ -43,7 +43,7 @@ export async function resolveTreatmentFallbacks({allocation, opportunities, inve
       const allowed = affected.length > 0 && affected.every(op => op && (op.kind === "base" || op.requiredness === "optional")) && defaultQualified && !alreadyUsed && (inventory?.usable || []).some(row => ids.includes(row.opportunityId) && row.candidateId === beat.candidateId && (row.treatmentOptions || []).includes(defaultTreatmentId));
       if (allowed) passed = await tryOption({treatmentId: defaultTreatmentId, candidateId: beat.candidateId, source: "safety-net"});
     }
-    if (!passed) throw fail("COVERAGE_BLOCK", `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}`).join(", ")}) and no safety net applies`, {attempts});
+    if (!passed) throw fail("COVERAGE_BLOCK", `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}${row.reason ? ` [${String(row.reason).slice(0, 200)}]` : ""}`).join(", ")}) and no safety net applies`, {attempts});
     beats.push(passed.beat);
     rows.push({beatId: beat.beatId, opportunityIds: [...(beat.opportunityIds || [])], attempts, final: passed.final, safetyNetReason: passed.final.source === "safety-net" ? `every ranked treatment failed P10 validation: ${attempts.filter(row => row.outcome === "FAILED").map(row => row.code).join(", ")}` : null});
   }
