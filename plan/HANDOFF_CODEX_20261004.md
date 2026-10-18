@@ -5580,3 +5580,10 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Main node_modules / build/runtime/{tools,venv-cv} verified intact.
 - Ship #2 batch so far: W639 (dcdd1b7) + W638P2 (efe1edd). Still RUNNING: W638 Part 1 (.worktrees/W638), W640 (.worktrees/W640).
 - Ship #1f in preship since 15:53 (log plan/orders/W449/ship_20261018f_runner.out) -> adopt -> bash .tmp/ep001_canary_p05.sh.
+
+## UPDATE 427 (2026-10-18 ~17:15 SAST) - W640 lane DONE, awaiting collect (quota stop at 98%)
+- W640 lane finished (.worktrees/W640, report plan/orders/W640/report.md there): 6 named tests PASS; test:affected failed only on a
+  lane-sandbox EPERM write (environment, not a test verdict). NEXT account: review the diff vs plan/orders/W640/W640.opus.md, run the
+  Acceptance tests, merge the lane commit (detached HEAD: commit in the worktree, merge by sha; move any untracked main-tree
+  plan/orders/W640/report.md aside first), COLLECTED.md, retire_worktrees.sh W640.
+- Still RUNNING: W638 Part 1 (.worktrees/W638); ship #1f preship. Ship #2 batch = W639 + W638P2 + W640 + W638 Part 1.
