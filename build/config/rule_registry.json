@@ -6622,6 +6622,16 @@
       "status": "enforced"
     },
     {
+      "id": "preship-pool-cpu-bounded-budget",
+      "statement": "The preship test pool runs at most max(2, CPUs - 1) workers in total: resource lanes keep their caps (git-heavy 3, fs-heavy 2) and the general lane gets the remainder, never fewer than two and never more than its queue.",
+      "source": "DECISIONS row 111; W641 design (2026-10-18); ship 20261018f ran 15 workers on 12 CPUs",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/hardening_test_catalog.mjs", "symbol": "poolWorkerBudget"},
+        {"kind": "test", "file": "build/tools/test_pool_worker_budget.mjs", "symbol": "preship-pool-cpu-bounded-budget", "assertion": "assert.ok(source.includes(\"Math.min(budget.general, queue.length)\"), \"the general lane never exceeds its queue\");"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "preship-fail-fast-first-wave",
       "statement": "The preship pool runs tests changed directly, importing changed files, or failing in the previous preship as wave one, records failures, and stops before remaining pool work and suite evidence unless PRESHIP_FAIL_FAST=0.",
       "source": "DECISIONS row 111; W640 design, steps 1-4 (2026-10-18)",

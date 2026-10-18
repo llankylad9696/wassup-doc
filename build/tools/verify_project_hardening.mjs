@@ -380,6 +380,9 @@ if (args.includes("--preship-pool")) {
   const countFresh = rows => rows.filter(row => !row.reused).length;
   console.log(`AFFECTED_TESTS_SUMMARY passed=${affectedRows.filter(row => row.status === "passed").length} failed=${affectedRows.filter(row => row.status !== "passed").length}`);
   console.log(`HARDENING_SUMMARY mode=all executions=${countFresh(allRows)} reused=${allRows.length - countFresh(allRows)} total=${allRows.length} passed=${allRows.filter(row => row.status === "passed").length} failed=${allRows.filter(row => row.status !== "passed").length}`);
+  for (const row of [...results].sort((left, right) => (Number(right.durationMs) || 0) - (Number(left.durationMs) || 0) || Number(Boolean(left.reused)) - Number(Boolean(right.reused)) || left.test.localeCompare(right.test)).slice(0, 25)) {
+    console.log(`PRESHIP_SLOWEST ${(Number(row.durationMs) / 1000).toFixed(2)} ${row.test} ${row.reused ? "reused" : "fresh"}`);
+  }
   const critical = preshipCriticalPath(results, resource => resource === "general" ? ALL_CONCURRENCY : resourceLaneWorkers(resource));
   console.log(`PRESHIP_CRITICAL_PATH seconds=${critical.seconds} wallSeconds=${critical.wallSeconds || 0} utilisation=${critical.utilisation}% executions=${critical.executions} chain=${critical.chain.join(",") || "none"} poolSeconds=${poolSeconds.toFixed(2)}`);
   writePreshipLastFailures(ROOT, failures.map(row => row.test));

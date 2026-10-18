@@ -10,7 +10,7 @@ import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag} from "./lib/test_input_trace.mjs";
-import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
+import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, poolWorkerBudget, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeCurrentEngineTreeHash, computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
 import {releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
@@ -1155,6 +1155,9 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
     const resource = hardeningTestResource(tests[index]), queue = lanes.get(resource) || [];
     queue.push(index); lanes.set(resource, queue);
   }
+  const resourceQueues = Object.fromEntries([...lanes.entries()].filter(([resource]) => resource !== "general").map(([resource, queue]) => [resource, queue.length]));
+  const budget = poolWorkerBudget({cpuCount: os.cpus().length, requestedGeneral: concurrency, resourceQueues});
+  console.error(`PRESHIP_WORKER_BUDGET total=${budget.total} general=${budget.general}${Object.entries(budget.resources).map(([resource, workers]) => ` ${resource}=${workers}`).join("")}`);
   return [...lanes.entries()].map(([resource, queue]) => ({resource,
     queue: (() => {
       const remaining = [...queue];
@@ -1162,7 +1165,7 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
         const position = remaining.findIndex(index => tests[index] === test);
         return remaining.splice(position, 1)[0];
       });
-    })(), workers: Math.min(resource === "general" ? concurrency : resourceLaneWorkers(resource), queue.length)}));
+    })(), workers: resource === "general" ? Math.min(budget.general, queue.length) : budget.resources[resource]}));
 }
 
 export async function runPoolLanes(lanes, runOne) {
