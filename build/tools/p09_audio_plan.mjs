@@ -144,7 +144,10 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
       continue;
     }
     const rightsCheck = typed.get("rights");
-    const rightsReceiptHash = candidate.rightsReceiptHash || result.rightsReceiptHash || rightsCheck.rightsReceiptHash || crypto.createHash("sha256").update(JSON.stringify({rights:candidate.rights,provenance:candidate.provenance})).digest("hex");
+    // A checked pair's materialization owns the rights receipt the selected asset will carry (2026-10-18 rehearsal: sourced audio had no
+    // candidate/check receipt, so the option fell back to a rights+provenance hash that never matched the materialized asset).
+    const materializedReceipt = pair?.materialization?.asset?.rightsReceiptHash || pair?.materialization?.rightsReceiptHash || null;
+    const rightsReceiptHash = materializedReceipt || candidate.rightsReceiptHash || result.rightsReceiptHash || rightsCheck.rightsReceiptHash || crypto.createHash("sha256").update(JSON.stringify({rights:candidate.rights,provenance:candidate.provenance})).digest("hex");
     if(!HASH.test(rightsReceiptHash||"")){exclusions.push({candidateId,reason:"B_LANE_RIGHTS_RECEIPT_MISSING"});continue;}
     options.push({
       optionId: `audio-${sha({candidateId, requirementId: result.requirementId}).slice(0, 24)}`,
