@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {buildPRecoveryDecision,validatePRecoveryDecision,recoverProductionPInventory} from "./lib/p_inventory_recovery.mjs";
+import {buildPRecoveryDecision,validatePRecoveryDecision,recoverProductionPInventory,prefixedSha256} from "./lib/p_inventory_recovery.mjs";
 import {widenQueryVariant} from "./lib/query_builder.mjs";
 import {APPROVED_WIDENING_STEPS} from "./lib/query_builders/shared.mjs";
 import {P_LUNA_TASKS} from "./lib/p_luna_routes.mjs";
@@ -192,4 +192,15 @@ test("production recovery requires current PASS P05 receipt and intact artifact 
   } finally {
     removeTempDirSafe(root);
   }
+});
+
+// 2026-10-18 EP001 canary: P05 receipt outputs already carry "sha256:<hex>"; P06 wrote "sha256:sha256:..." and PRecoveryLedgerV1
+// refused it. Every manifest hash P06 records must be exactly one "sha256:" prefix over 64 hex characters.
+test("P06 manifest hashes carry exactly one sha256 prefix", () => {
+  const hex = "a".repeat(64);
+  assert.equal(prefixedSha256(hex), `sha256:${hex}`);
+  assert.equal(prefixedSha256(`sha256:${hex}`), `sha256:${hex}`);
+  const source = fs.readFileSync(new URL("./lib/p_inventory_recovery.mjs", import.meta.url), "utf8");
+  assert.ok(!source.includes("`sha256:${row.sha256}`"), "receipt output hashes are not re-prefixed");
+  assert.ok(!source.includes("inputManifestHashes:[p04ReceiptHash"), "the P04 receipt hash is always prefixed");
 });
