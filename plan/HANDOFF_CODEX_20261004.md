@@ -5689,3 +5689,10 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING lanes: W643a facts (test_engine_release_train profile), W645 (ship preflight refuses stale profile binding; collect gate
   runs changed plan/tools tests). Collect with collect_lane.sh --merge AFTER ship k ends (W645 edits ship_release.sh: never merge
   it while a ship runs).
+
+## UPDATE 439 (2026-10-18 ~22:15 SAST) - W645/W646 ready, merging after ship k; lane cache fix; W621a facts RUNNING
+- W645 (fe00dd1) and W646 (317f5d7) reviewed + committed in their worktrees; background waiters merge them via
+  collect_lane.sh --merge once ship 20261018k exits (W645 edits ship_release.sh: never during a ship). Then they ship in the next batch.
+- 10a6df0 lane.sh: lanes set TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT / TQP_TEST_LOCAL_REUSE_LEDGER_ROOT to their worktree (cache,
+  traces, ledger under <wt>/.tmp) - W646 lane hit EPERM on <main>/.git/canonical_test_traces. node_modules junction proven in W645.
+- RUNNING: ship 20261018k preship (+canary on rc=0); W621a facts lane (long video multi-scene use P05-P10) -> frozen W621 design.
