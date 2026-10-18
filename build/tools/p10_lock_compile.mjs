@@ -140,7 +140,8 @@ export async function bindAndMaterializeAllocation({context,allocation,opportuni
   const designedById=new Map();
   // Engine-owned params (media source, script-context titles, consts) are bound before validation; see lib/p10_param_binders.mjs.
   const assetByCandidate=new Map((assets||[]).map(row=>[row.candidateId,row])),candidateById=new Map((candidates||[]).map(row=>[row.candidateId,row])),opportunityById=new Map((opportunities||[]).map(row=>[row.opportunityId,row])),treatmentById=new Map((registry?.treatments||[]).map(row=>[row.id,row]));
-  const derivationPolicy=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/image_treatment_policy.json"),"utf8")),ready=stillDerivationReady(context.root).ready,groundReady=groundingReady(context.root);
+  // Engine-owned policy and tooling: read from the engine tree (ROOT), never a caller or fixture root.
+  const derivationPolicy=JSON.parse(fs.readFileSync(path.join(ROOT,"build/config/image_treatment_policy.json"),"utf8")),ready=stillDerivationReady().ready,groundReady=groundingReady();
   const unique=new Map();for(const beat of [...(allocation.beats||[])].sort((a,b)=>Number(a.wordStartMs)-Number(b.wordStartMs)||String(a.beatId).localeCompare(String(b.beatId)))){
     const ids=[beat.treatmentId,...(beat.fallbackChain||[]).map(row=>row.treatmentId)].filter(Boolean);
     const needsDepth=ids.some(id=>(treatmentById.get(id)?.paramsSchema?.required||[]).some(name=>["depthMap","foregroundFile","foregroundSha256"].includes(name)));
