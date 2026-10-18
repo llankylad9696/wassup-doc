@@ -6745,6 +6745,16 @@
         {"kind": "test", "file": "plan/tools/test_lane_worktree_links.mjs", "symbol": "lane-worktree-dependency-junction source assertions", "assertion": "assert.ok(manifest>=0 && validation>manifest && firstScan>validation,"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "ship-preflight-profile-binding-current",
+      "statement": "Before release work begins, ship preflight dry-runs the approved channel profile binding against current treatment qualifications and fails closed when the binding is stale, treatments are unqualified, or the check cannot be read.",
+      "source": "plan/orders/W645/W645.opus.md steps 1-4 (frozen 2026-10-18)",
+      "enforcement": [
+        {"kind": "validator", "file": "plan/tools/ship_release.sh", "symbol": "SHIP_PROFILE_BINDING current"},
+        {"kind": "test", "file": "plan/tools/test_ship_profile_binding_check.mjs", "symbol": "ship-preflight-profile-binding-current", "assertion": "assert.ok(checkAt>preflightAt&&checkAt<preshipAt&&checkAt<releaseAt,"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
