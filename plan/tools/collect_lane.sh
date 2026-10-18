@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Merge and gate a completed lane, or mark legacy lane orders COLLECTED and retire their worktrees.
+# Merge and gate a completed lane in an isolated integration worktree.
 set -euo pipefail
-root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
+root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"; main_root="$root"
 
 if [ "${1:-}" = "--merge" ]; then
   [ "$#" -eq 3 ] || { echo "usage: collect_lane.sh --merge <ORDER_ID> <COMMIT_SHA>" >&2; exit 64; }
   id="$2"; lane_commit="$3"
   [[ "$id" =~ ^W[0-9A-Z]+$ ]] || { echo "bad order id: $id" >&2; exit 64; }
   [ -d "plan/orders/$id" ] || { echo "no order dir: plan/orders/$id" >&2; exit 64; }
-  git diff --quiet && git diff --cached --quiet || { echo "collect refused: tracked modifications in main worktree" >&2; exit 64; }
   git cat-file -e "$lane_commit^{commit}" 2>/dev/null || { echo "collect refused: commit does not resolve: $lane_commit" >&2; exit 64; }
   pre="$(git rev-parse HEAD)"
+  integration_name="collect-$id"
+  integration="$root/.worktrees/$integration_name"
+  [ ! -e "$integration" ] || { echo "collect refused: integration worktree exists: $integration_name" >&2; exit 64; }
+  mkdir -p "$root/.worktrees"
 
   report="plan/orders/$id/report.md"
   if [ -f "$report" ] && ! git ls-files --error-unmatch "$report" >/dev/null 2>&1 &&
@@ -20,61 +23,84 @@ if [ "${1:-}" = "--merge" ]; then
     mv -- "$report" "$lane_copy"
   fi
 
-  if ! git merge --no-ff -m "Merge $id" "$lane_commit"; then
-    files="$(git diff --name-only --diff-filter=U | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
-    git merge --abort || true
+  git worktree add --detach "$integration" "$pre" >/dev/null
+  if [ -d "$root/node_modules" ] && [ ! -e "$integration/node_modules" ]; then
+    if node -e 'require("fs").symlinkSync(process.argv[1], process.argv[2], "junction")' "$(cygpath -w "$main_root/node_modules")" "$(cygpath -w "$integration")\\node_modules" >/dev/null 2>&1; then
+      printf '%s\n' node_modules >> "$integration/.lane_links"
+    else
+      echo "collect note: node_modules junction not created" >&2
+    fi
+  fi
+
+  if ! git -C "$integration" merge --no-ff -m "Merge $id" "$lane_commit"; then
+    files="$(git -C "$integration" diff --name-only --diff-filter=U | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+    git -C "$integration" merge --abort || true
+    bash plan/tools/retire_worktrees.sh "$integration_name"
     echo "COLLECT_CONFLICT $id $files"
     exit 65
   fi
 
   test_cmd="${COLLECT_TEST_CMD:-npm.cmd run test:affected -- --base $pre}"
+  windows_integration="$(cygpath -w "$integration")"
+  windows_main="$(cygpath -w "$main_root")"
+  windows_venv="$(cygpath -w "$main_root/build/runtime/venv-cv/Scripts/python.exe")"
   set +e
-  eval "$test_cmd" > "plan/orders/$id/collect_gate.log" 2>&1
+  ( cd "$integration" && \
+    TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$windows_integration" \
+    TQP_TEST_LOCAL_REUSE_LEDGER_ROOT="$windows_integration" \
+    TQP_VENV_CV_PYTHON="$windows_venv" \
+    MAIN_WORKTREE_ROOT="$windows_main" \
+    eval "$test_cmd" ) > "$root/plan/orders/$id/collect_gate.log" 2>&1
   gate_status=$?
   set -e
-  if [ "$gate_status" -ne 0 ]; then
-    git revert -m 1 --no-edit HEAD
-    echo "COLLECT_GATE_FAILED $id see plan/orders/$id/collect_gate.log"
-    exit 66
-  fi
-
-  # The generic affected-test discovery currently covers build/tools only. Also run
-  # plan/tools tests changed by this merge or that directly name a changed plan tool.
-  # COLLECT_TEST_CMD is the isolated fixture override and intentionally skips this gate.
-  if [ -z "${COLLECT_TEST_CMD+x}" ]; then
-    mapfile -t changed_plan_tools < <(git diff --name-only "$pre"..HEAD -- plan/tools/)
-    mapfile -t plan_tests < <(git ls-files 'plan/tools/test_*.mjs')
+  if [ "$gate_status" -eq 0 ] && [ -z "${COLLECT_TEST_CMD+x}" ]; then
+    # The generic affected-test discovery currently covers build/tools only. Also run
+    # plan/tools tests changed by this merge or that directly name a changed plan tool.
+    mapfile -t changed_plan_tools < <(git -C "$integration" diff --name-only "$pre"..HEAD -- plan/tools/)
+    mapfile -t plan_tests < <(git -C "$integration" ls-files 'plan/tools/test_*.mjs')
     plan_gate_status=0
     for test_file in "${plan_tests[@]}"; do
       selected=0
       for changed_file in "${changed_plan_tools[@]}"; do
         if [ "$changed_file" = "$test_file" ]; then selected=1; break; fi
         changed_base="${changed_file##*/}"
-        if grep -Fq -- "$changed_base" "$test_file"; then selected=1; break; fi
+        if grep -Fq -- "$changed_base" "$integration/$test_file"; then selected=1; break; fi
       done
       if [ "$selected" -eq 1 ]; then
-        echo "COLLECT_PLAN_TEST $test_file" >> "plan/orders/$id/collect_gate.log"
-        if node "$test_file" >> "plan/orders/$id/collect_gate.log" 2>&1; then
-          echo "COLLECT_PLAN_TEST_PASS $test_file" >> "plan/orders/$id/collect_gate.log"
+        echo "COLLECT_PLAN_TEST $test_file" >> "$root/plan/orders/$id/collect_gate.log"
+        if ( cd "$integration" && node "$test_file" ) >> "$root/plan/orders/$id/collect_gate.log" 2>&1; then
+          echo "COLLECT_PLAN_TEST_PASS $test_file" >> "$root/plan/orders/$id/collect_gate.log"
         else
           test_status=$?
-          echo "COLLECT_PLAN_TEST_FAIL $test_file status=$test_status" >> "plan/orders/$id/collect_gate.log"
+          echo "COLLECT_PLAN_TEST_FAIL $test_file status=$test_status" >> "$root/plan/orders/$id/collect_gate.log"
           plan_gate_status=1
         fi
       fi
     done
-    if [ "$plan_gate_status" -ne 0 ]; then
-      git revert -m 1 --no-edit HEAD
-      echo "COLLECT_GATE_FAILED $id see plan/orders/$id/collect_gate.log"
-      exit 66
-    fi
+    [ "$plan_gate_status" -eq 0 ] || gate_status=1
+  fi
+  if [ "$gate_status" -ne 0 ]; then
+    bash plan/tools/retire_worktrees.sh "$integration_name"
+    echo "COLLECT_GATE_FAILED $id see plan/orders/$id/collect_gate.log"
+    exit 66
   fi
 
-  merge_sha="$(git rev-parse HEAD)"
-  printf 'COLLECTED %s merge=%s lane=%s gate=pass base=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$merge_sha" "$lane_commit" "$pre" > "plan/orders/$id/COLLECTED.md"
+  merge_commit="$(git -C "$integration" rev-parse HEAD)"
+  current="$(git rev-parse HEAD)"
+  if [ "$current" = "$pre" ]; then
+    git merge --ff-only "$merge_commit"
+  elif ! git merge --no-ff -m "Merge $id (gated at ${merge_commit:0:12})" "$merge_commit"; then
+    git merge --abort || true
+    echo "COLLECT_MAIN_MOVED_CONFLICT $id integration=$merge_commit"
+    exit 67
+  fi
+
+  final_merge="$(git rev-parse HEAD)"
+  printf 'COLLECTED %s merge=%s lane=%s gate=pass base=%s integration=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$final_merge" "$lane_commit" "$pre" "$merge_commit" > "plan/orders/$id/COLLECTED.md"
   git add -f "plan/orders/$id/COLLECTED.md"
   git commit -m "$id COLLECTED"
   if [ -d ".worktrees/$id" ]; then bash plan/tools/retire_worktrees.sh "$id"; else echo "$id: no worktree"; fi
+  bash plan/tools/retire_worktrees.sh "$integration_name"
   echo "COLLECT_OK $id"
   exit 0
 fi

@@ -6,6 +6,8 @@
 # Usage: plan/tools/retire_worktrees.sh <name>...   (never pass an active lane)
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$root"
+root="$(pwd)"
 root_real="$(realpath "$root")"
 out="$root/archive/worktree-patches-$(date +%Y%m%d)"
 mkdir -p "$out"

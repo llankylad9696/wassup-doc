@@ -5707,3 +5707,42 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   the global codex.ps1 and deferred); gemini actual-media FAILED combined_mismatch (model heard 2 tones in the 3-tone clip). History:
   2 of 9 live runs gave that wrong answer (~25% false "match"). NOT retried-until-pass. Next: design a robust P12 observation (e.g.
   2-of-3 agreement on independent keys, or the stronger model for the correspondence question) before P12 is reached.
+
+## UPDATE 441 (2026-10-18 ~23:20 SAST) - W647 COLLECTED; EP001 canary P00-P04 COMPLETE, P05-P06 RUNNING; W648/W649/W650/W651a lanes RUNNING
+- W647 merged 73867bc + COLLECTED fad715a (gate pass). 316f93c: W648/W649/W650 frozen orders, W648a/b facts, lane.sh exports
+  TQP_VENV_CV_PYTHON (lanes have no venv-cv), DECISIONS row "Install and download permission" (user verbatim).
+- Canary P00-P04 COMPLETE (stopped before P05). P04 took 2036 s vs 595 s baseline (STAGE_WALLCLOCK_REVIEW SLOWER_FOR_SAME_WORK;
+  P04_DEMAND unmet=240 budgetRemainingMs=0; 91 yt-dlp ~83 s deadlines). Facts lane W651a (account C) diagnoses it -> speed fix order.
+- RUNNING: canary P05-P06 (`.tmp/ep001_canary_p07.sh`, log <channel>/build/runtime/autopilot_canary_p07_20261018.log, stops
+  before P07 so W647 ships first) + `claude_bridge.mjs watch` (BRIDGE_PENDING -> pending-groups -> bridge-haiku agent -> submit-answers).
+- RUNNING lanes (Luna): W650 (B, collect gate in isolated worktree), W648 (C, P12 accepts confirmed), W649 (B, SigLIP shadow +
+  benchmark), W651a (C, P04 wall-clock facts). Collect each with collect_lane.sh --merge (after W650 lands, the gate is isolated).
+- W646 REGATE: the main-checkout regate was invalidated (new untracked order files changed `git status` mid-pool -> would be
+  POOL_SOURCE_MUTATION; killed). Re-running isolated in .worktrees/regate-W646 (log .tmp/regate_W646.log; base d25606a). On rc=0
+  write plan/orders/W646/COLLECTED.md; retire regate-W646 with retire_worktrees.sh.
+- NEXT: ship #4 batch (W646 + W647 + W648 when collected; profile-binding check + readiness ahead-gaps first), then canary P07-P13.
+
+## UPDATE 442 (2026-10-18 ~23:45 SAST) - W650 COLLECTED (isolated collect gate live); P04 slowness diagnosed; lanes running
+- W650 merged 694ce85 + COLLECTED 47bcfe8 + fix 7dde267. Director review fixes: gate uses the MAIN venv/node_modules by absolute path;
+  retire keeps accepting every lane name (lane regex rejected W648a); collect + retire keep an absolute root (live retire of W650 failed
+  on the relative archive path). collect_lane.sh --merge now merges + gates in .worktrees/collect-<ID>; main moves only on pass.
+- W651a facts (plan/orders/W651a/facts.md): P04 2036 s = YouTube yt-dlp 97 serialized queries 2234 s (concurrency 1, ~23 s each);
+  Pexels 64 queries 262 s; DPLA/Smithsonian/USGS "capability-unavailable" (only Pexels + YouTube searched: archival-source gap);
+  wall budget 1,800,000 ms ran out -> unmet 240; the "same work" baseline was a requests=0 run (false comparison);
+  PROBE_RESPONSE_TIMEOUT is misclassified as terminal PROVIDER_SHAPE_ERROR. W651b facts lane (B) RUNNING -> then frozen W652 fix.
+- W649: two correct stops (archive gitignored -> absolute main path; encoder exports have no logit scale/bias -> raw cosine,
+  percentile thresholds). Third run RUNNING (lane3.log, B).
+- RUNNING: W648 lane (C); W646 regate isolated (.tmp/regate_W646.log); canary P05-P06 (bridge watch running; answered 1 Haiku req).
+
+## UPDATE 443 (2026-10-19 ~00:00 SAST) - W646 + W649 COLLECTED; P05 met only 2/389 (archival sourcing gap is the EP001 blocker); P06 hash fix
+- W649 COLLECTED bf9f2a3 via the new isolated collect gate (first live use: ff merge, 4 tests). Director fix: SigLIP text padding to
+  fixed 64 tokens + bicubic -> benchmark AUC 0.651 -> 0.740 (keeps 8/8 true accepts, catches 12/72 rejects at p15). Verdict: free
+  pre-filter candidate only, stays shadow (test asserts no production import). Model copied to main build/runtime/tools/models.
+- W646 COLLECTED (isolated regate: 350 pass; test_auto_repair_runner load-flake passes alone).
+- Canary P05-P06 rc=1: P05 2071 s (CPU_BOUND_HOTSPOT 1294 s CPU) with P05_DEMAND met=2 unmet=387 - inventory is thin because P04
+  admission refused EVERY DPLA (304) / Smithsonian (15) / USGS (8) query ("provider route is unavailable"; makeFailure erases the real
+  admitProtectedContext message) and Wikimedia/LoC/NARA/IA got zero query variants (W651b facts). P06 then failed PRecoveryLedgerV1:
+  "sha256:sha256:" (receipt hashes already prefixed) -> fixed 5676749 + test.
+- RUNNING: W651c diagnosis lane (C; offline reproduce of the admission refusal + why archival providers have no variants);
+  W648 lane (C). NEXT: frozen W652 fix from W651c (admission cause + keep real messages + archival planning + YouTube speed + false
+  wall-clock comparison) -> collect W648/W652 -> ship #4 (W646, W647, W648, W649, W650, P06 fix, W652) -> canary rerun from P04.

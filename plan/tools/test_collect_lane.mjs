@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
@@ -14,9 +13,10 @@ function git(repo,...args){
   return result.stdout.trim();
 }
 function fixture(){
-  const repo=fs.mkdtempSync(path.join(os.tmpdir(),"collect-lane-"));
+  const repo=fs.mkdtempSync(path.join(root,".tmp","collect-lane-"));
   fs.mkdirSync(path.join(repo,"plan","tools"),{recursive:true});
   fs.mkdirSync(path.join(repo,"plan","orders","W642"),{recursive:true});
+  fs.mkdirSync(path.join(repo,".worktrees"),{recursive:true});
   fs.copyFileSync(path.join(root,"plan","tools","collect_lane.sh"),path.join(repo,"plan","tools","collect_lane.sh"));
   fs.copyFileSync(path.join(root,"plan","tools","retire_worktrees.sh"),path.join(repo,"plan","tools","retire_worktrees.sh"));
   git(repo,"init","-b","main"); git(repo,"config","user.name","Collect Lane Test"); git(repo,"config","user.email","collect-lane@example.invalid");
@@ -50,22 +50,23 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
       const result=collect(repo,sha,'node -e "process.exit(0)"');
       assert.equal(result.status,0,result.stderr+result.stdout);
       assert.match(result.stdout,/COLLECT_OK W642/);
-      assert.match(fs.readFileSync(path.join(repo,"plan/orders/W642/COLLECTED.md"),"utf8"),/^COLLECTED .* merge=[0-9a-f]+ lane=[0-9a-f]+ gate=pass base=[0-9a-f]+\r?\n$/);
+      assert.match(fs.readFileSync(path.join(repo,"plan/orders/W642/COLLECTED.md"),"utf8"),/^COLLECTED .* merge=[0-9a-f]+ lane=[0-9a-f]+ gate=pass base=[0-9a-f]+ integration=[0-9a-f]+\r?\n$/);
       assert.equal(fs.readFileSync(path.join(repo,"plan/orders/W642/report.lane-copy.md"),"utf8"),"director report\n");
       assert.equal(fs.readFileSync(path.join(repo,"plan/orders/W642/report.md"),"utf8").replaceAll("\r\n","\n"),"lane report\n");
       assert.equal(git(repo,"log","-1","--pretty=%s"),"W642 COLLECTED");
       assert.equal(git(repo,"log","--format=%s","--grep=^Merge W642$"),"Merge W642");
+      assert.ok(!fs.existsSync(path.join(repo,".worktrees/collect-W642")),"successful collection retires the integration worktree");
     }finally{remove(repo);}
   }
   {
     const repo=fixture();
     try{
-      const sha=laneCommit(repo,{"lane.txt":"lane\n"}); const preTree=git(repo,"rev-parse","HEAD^{tree}");
+      const sha=laneCommit(repo,{"lane.txt":"lane\n"}); const preHead=git(repo,"rev-parse","HEAD");
       const result=collect(repo,sha,'node -e "process.exit(1)"');
       assert.equal(result.status,66,result.stderr+result.stdout);
       assert.match(result.stdout,/COLLECT_GATE_FAILED W642 see plan\/orders\/W642\/collect_gate\.log/);
-      assert.equal(git(repo,"rev-parse","HEAD^{tree}"),preTree,"gate failure revert must restore the pre-merge tree");
-      assert.match(git(repo,"log","-1","--pretty=%s"),/^Revert "Merge W642"/);
+      assert.equal(git(repo,"rev-parse","HEAD"),preHead,"gate failure must leave main HEAD unchanged without a revert commit");
+      assert.ok(!fs.existsSync(path.join(repo,".worktrees/collect-W642")),"gate failure retires the integration worktree");
       assert.ok(fs.existsSync(path.join(repo,"plan/orders/W642/collect_gate.log")),"gate output must be retained");
     }finally{remove(repo);}
   }
@@ -78,22 +79,35 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
       const result=collect(repo,sha,'node -e "process.exit(0)"');
       assert.equal(result.status,65,result.stderr+result.stdout);
       assert.match(result.stdout,/COLLECT_CONFLICT W642 shared\.txt/);
-      assert.notEqual(spawnSync("git",["rev-parse","--verify","MERGE_HEAD"],{cwd:repo,encoding:"utf8"}).status,0,"conflict must be aborted");
+      assert.notEqual(spawnSync("git",["rev-parse","--verify","MERGE_HEAD"],{cwd:repo,encoding:"utf8"}).status,0,"conflict must be aborted in its integration worktree");
+      assert.ok(!fs.existsSync(path.join(repo,".worktrees/collect-W642")),"conflict retires the integration worktree");
     }finally{remove(repo);}
   }
   {
     const repo=fixture();
     try{
-      const sha=laneCommit(repo,{"lane.txt":"lane\n"}); const head=git(repo,"rev-parse","HEAD");
-      fs.writeFileSync(path.join(repo,"base.txt"),"dirty\n");
-      const result=collect(repo,sha,'node -e "process.exit(0)"');
-      assert.equal(result.status,64,result.stderr+result.stdout);
-      assert.equal(git(repo,"rev-parse","HEAD"),head);
+      const sha=laneCommit(repo,{"lane.txt":"lane\n"});
+      const command='printf "director\\n" > "$MAIN_WORKTREE_ROOT/director.txt" && git -C "$MAIN_WORKTREE_ROOT" add director.txt && git -C "$MAIN_WORKTREE_ROOT" commit -m "director during gate"';
+      const result=collect(repo,sha,command);
+      assert.equal(result.status,0,result.stderr+result.stdout);
+      assert.match(result.stdout,/COLLECT_OK W642/);
+      assert.equal(fs.readFileSync(path.join(repo,"director.txt"),"utf8").replaceAll("\r\n","\n"),"director\n","director commit made during the gate remains on main");
+      assert.equal(fs.readFileSync(path.join(repo,"lane.txt"),"utf8").replaceAll("\r\n","\n"),"lane\n","gated lane merge is added after the director commit");
+      const history=git(repo,"log","--format=%s");
+      assert.ok(history.includes("director during gate")&&history.includes("Merge W642 (gated at "),"final main history contains both the director commit and the gated integration");
     }finally{remove(repo);}
   }
   const laneSource=fs.readFileSync(path.join(root,"plan/tools/lane.sh"),"utf8");
   const collectSource=fs.readFileSync(path.join(root,"plan/tools/collect_lane.sh"),"utf8");
-  assert.ok(collectSource.includes('git diff --name-only "$pre"..HEAD -- plan/tools/')&&collectSource.includes("git ls-files 'plan/tools/test_*.mjs'")&&collectSource.includes('grep -Fq -- "$changed_base" "$test_file"')&&collectSource.includes('node "$test_file"')&&collectSource.includes('COLLECT_TEST_CMD+x'),"collect_lane.sh selects changed and dependent plan/tools tests outside fixture mode");
+  assert.ok(!collectSource.includes("git revert"),"collect_lane.sh never reverts main after a failed gate");
+  assert.ok(collectSource.includes('git worktree add --detach "$integration" "$pre"')&&collectSource.includes('git -C "$integration" merge --no-ff -m "Merge $id"'),"the candidate is merged in a detached integration worktree");
+  assert.ok(!collectSource.includes("tracked modifications in main worktree"),"collect no longer refuses a changing main worktree");
+  assert.ok(collectSource.includes('cygpath -w "$main_root/build/runtime/venv-cv/Scripts/python.exe"')&&collectSource.includes('cygpath -w "$main_root/node_modules"'),"the integration gate uses the MAIN checkout venv and node_modules by absolute path (the integration worktree has neither)");
+  const retireSource=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"utf8");
+  assert.ok(!/\^\(W\[0-9A-Z\]\+\|collect-W/.test(retireSource),"retire keeps accepting every current lane name (e.g. W648a, collect-W650)");
+  // 2026-10-18 live retire of W650: a relative root broke `cd "$wt" && ... < "$out/..."` and made the cache env roots relative.
+  assert.ok(!/^\s*root=\.\s*$/m.test(retireSource)&&!/root=\.\s*$/m.test(collectSource),"collect and retire keep an absolute repository root");
+  assert.ok(collectSource.includes('git -C "$integration" diff --name-only "$pre"..HEAD -- plan/tools/')&&collectSource.includes("git -C \"$integration\" ls-files 'plan/tools/test_*.mjs'")&&collectSource.includes('grep -Fq -- "$changed_base" "$integration/$test_file"')&&collectSource.includes('node "$test_file"')&&collectSource.includes('COLLECT_TEST_CMD+x'),"collect_lane.sh selects changed and dependent plan/tools tests outside fixture mode");
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
   const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];

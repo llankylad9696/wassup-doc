@@ -62,6 +62,7 @@ export function validatePRecoveryDecision(value,currentEvidence={}){
 }
 
 function filesFor(context,stage){return path.join(context.root,"build","runtime","pipeline",context.episode,"receipts",`${stage}.json`);}
+export function prefixedSha256(value){const text=String(value||"");return text.startsWith("sha256:")?text:`sha256:${text}`;}
 function receiptHash(context,stage){const file=filesFor(context,stage);if(!fs.existsSync(file))throw fail("STALE_CHECKPOINT",`current ${stage} receipt is missing`);return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");}
 function loadP05(context) {
   try {
@@ -93,7 +94,8 @@ function loadP05(context) {
       contexts: get("check-contexts").items || [],
       candidates: get("candidates").items || [],
       calls: callSet.calls,
-      manifestHashes: receipt.outputs.map(row => `sha256:${row.sha256}`).sort(),
+      // Receipt output hashes are already "sha256:<hex>" (PRecoveryLedgerV1 refused "sha256:sha256:..." on the 2026-10-18 EP001 canary).
+      manifestHashes: receipt.outputs.map(row => prefixedSha256(row.sha256)).sort(),
     };
   } catch (error) {
     if (error?.code === "STALE_CHECKPOINT") throw error;
@@ -170,7 +172,7 @@ export async function recoverProductionPInventory(request={}){
     }
     if(deferred){results.push({disposition:"DEFERRED",variantKeys:produced.map(row=>row.variant.canonicalKey),pendingVariants:variants.map(row=>({priorVariant:row.prior,resultVariant:row.resultVariant})),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:deferred.code||"TRANSPORT_FAILURE",action:"DEFER",message:String(deferred.message||"provider recovery deferred"),retryable:true,nextEligibleAt:deferred.nextEligibleAt||null}});continue;}
     const allCandidates=produced.flatMap(row=>row.candidates),first=produced[0];
-    if(!allCandidates.length){results.push({disposition:"BLOCKED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[p04ReceiptHash,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first?{schemaVersion:"PRecoveryDecisionV1",...first.decision}:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"approved synonym frontier produced no candidates",retryable:false}});continue;}
+    if(!allCandidates.length){results.push({disposition:"BLOCKED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first?{schemaVersion:"PRecoveryDecisionV1",...first.decision}:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"approved synonym frontier produced no candidates",retryable:false}});continue;}
     results.push({disposition:"RESOLVED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first.decision,decisions:produced.map(row=>row.decision),decisionEvidence:produced.map(row=>({sourceCheckedPairs:row.sourceCheckedPairs,sourceRelevanceReceipts:row.sourceRelevanceReceipts,adapterFingerprint:row.adapterFingerprint,protectedContextQualificationHash:row.protectedContextQualificationHash,priorVariant:row.priorVariant,resultVariant:row.resultVariant})),candidates:allCandidates,motionOptions:produced.flatMap(row=>row.motionOptionLedgers||[]),dataSources:produced.flatMap(row=>row.dataSources||[]),protectedGapContexts});
   }
   return results.map((row,index)=>({...row,gapId:orderedGaps[index].opportunityId,dataSources:row.dataSources||[]}));

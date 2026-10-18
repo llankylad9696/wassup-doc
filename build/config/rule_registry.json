@@ -379,6 +379,10 @@
     {
       "file": "build/config/youtube_transformative_policy.json",
       "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/local_vision_models.json",
+      "tier": "AUTO"
     }
   ],
   "rules": [
@@ -6760,7 +6764,7 @@
     },
     {
       "id": "lane-collect-merges-through-affected-gate",
-      "statement": "Collecting a lane through merge mode requires a clean tracked main worktree, merges the named lane commit without fast-forwarding, runs the affected-test gate against the pre-merge base, reverts a failed gate with a new commit, and records successful collection before retiring the lane.",
+      "statement": "Collecting a lane through merge mode integrates the named lane commit in an isolated integration worktree, runs the affected-test gate against the pre-merge base, advances main only after the gate passes, and records successful collection before retiring both worktrees.",
       "source": "plan/orders/W642/W642.opus.md steps 1-4 (frozen 2026-10-18)",
       "enforcement": [
         {"kind": "validator", "file": "plan/tools/collect_lane.sh", "symbol": "--merge"},
@@ -6790,7 +6794,46 @@
       ],
       "status": "enforced"
     },
-    {"id":"p12-accepts-confirmed-tiebreak-fallback","statement":"P12 actual-media PASS judgments require an independent confirmation; unresolved accepts use a bounded tie-break fallback and never stop production.","source":"plan/orders/W648/W648.opus.md steps 1-4 (frozen 2026-10-18)","enforcement":[{"symbol":"function majorityAnswers","file":"build/tools/lib/gemini_actual_media_observer.mjs","kind":"validator"},{"symbol":"image-only review requests are valid for the P12 fallback","assertion":"image-only review requests are valid for the P12 fallback","file":"build/tools/test_gemini_actual_media_observer.mjs","kind":"test"}],"status":"enforced"}
+    {"id":"p12-accepts-confirmed-tiebreak-fallback","statement":"P12 actual-media PASS judgments require an independent confirmation; unresolved accepts use a bounded tie-break fallback and never stop production.","source":"plan/orders/W648/W648.opus.md steps 1-4 (frozen 2026-10-18)","enforcement":[{"symbol":"function majorityAnswers","file":"build/tools/lib/gemini_actual_media_observer.mjs","kind":"validator"},{"symbol":"image-only review requests are valid for the P12 fallback","assertion":"image-only review requests are valid for the P12 fallback","file":"build/tools/test_gemini_actual_media_observer.mjs","kind":"test"}],"status":"enforced"},
+    {
+      "id": "config-governance-local-vision-models",
+      "statement": "build/config/local_vision_models.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/local_vision_models.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "local-vision-model-shadow-only",
+      "statement": "SigLIP scores are recorded in shadow mode and decide nothing until a measured promotion.",
+      "source": "plan/orders/W649/W649.opus.md: Professional baseline; scores are shadow evidence only.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/siglip_scorer.mjs",
+          "symbol": "scoreImageText"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_siglip_scorer.mjs",
+          "symbol": "readiness false when a model file hash differs",
+          "assertion": "readiness false when a model file hash differs"
+        }
+      ],
+      "status": "enforced"
+    }
   ],
   "memoryCoverage": {
     "feedback_ship_wallclock_review.md": [
