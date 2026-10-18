@@ -87,3 +87,12 @@ for(const [file,pick] of [["build/schemas/PAudioAuditionV2.schema.json",s=>s.pro
   for(const key of ["firstPassResponse","escalation","effectiveVerdict"])assert.ok(reviewer.properties[key],`${file} admits reviewer.${key}`);
 }
 console.log("P09 escalated review schema passed");
+
+// p09-sfx-events-never-stack: overlapping SFX requirements collapse to the earliest before sourcing; music is untouched.
+{
+  const {collapseOverlappingSfx}=await import("./p09_audio_plan.mjs");
+  const beats=[{beatId:"b1",opportunityIds:["o1","o2"],wordStartMs:0,wordEndMs:6000},{beatId:"b2",opportunityIds:["o3"],wordStartMs:6000,wordEndMs:9000}];
+  const rows=[{kind:"music",requirementId:"chapter:c1",beatId:"b1",wordStartMs:0,wordEndMs:9000},{kind:"sfx",requirementId:"o1",beatId:"b1"},{kind:"sfx",requirementId:"o2",beatId:"b1"},{kind:"sfx",requirementId:"o3",beatId:"b2"},{kind:"sfx",requirementId:"late",beatId:"b1",wordStartMs:3000,wordEndMs:6000}];
+  assert.deepEqual(collapseOverlappingSfx(rows,beats).map(row=>row.requirementId),["chapter:c1","o1","o3","late"],"same-start SFX collapse to one; spaced events and music stay");
+}
+console.log("P09 SFX collapse passed");

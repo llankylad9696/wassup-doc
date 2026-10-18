@@ -236,6 +236,16 @@ function optionRows(audioOptions) {
   throw new TypeError("audioOptions or audioOptions.options must be an array");
 }
 
+// One SFX track: events never stack. SFX requirements whose event windows (word start .. +1.2 s, capped at their end) overlap an
+// earlier kept event are dropped before sourcing, earliest first (2026-10-18 rehearsal: several shots in one beat each asked for an
+// SFX at the beat's first word, so every later cue overlapped and the cue plan failed validation).
+export function collapseOverlappingSfx(requirements,beats=[]){
+  const windowOf=row=>{const beat=beats.find(item=>(item.opportunityIds||[]).includes(row.requirementId))||beats.find(item=>item.beatId===row.beatId)||{};const start=Number.isInteger(row.wordStartMs)?row.wordStartMs:beat.wordStartMs,end=Number.isInteger(row.wordEndMs)?row.wordEndMs:beat.wordEndMs;return {start,end:Math.min(end,start+Math.min(1500,Math.max(100,Number(row.eventWindowMs)||1200)))};};
+  const sfx=requirements.filter(row=>row.kind==="sfx").map(row=>({row,...windowOf(row)})).filter(item=>Number.isFinite(item.start)&&Number.isFinite(item.end)).sort((a,b)=>a.start-b.start||String(a.row.requirementId).localeCompare(String(b.row.requirementId)));
+  const kept=new Set();let priorEnd=-1;for(const item of sfx){if(item.start<priorEnd)continue;kept.add(item.row);priorEnd=item.end;}
+  return requirements.filter(row=>row.kind!=="sfx"||kept.has(row));
+}
+
 function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = [], requirements = null} = {}) {
   const beats = allocations(allocation), words = alignedWords(wordAlignment);
   const options = optionRows(audioOptions).filter(row => row?.kind === kind);
@@ -246,7 +256,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
     if(!beat)throw new TypeError(`audio requirement ${requirement.requirementId} has no allocation beat`);
     if (!Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs)
       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} has invalid word timing`);
-    const matches = options.filter(option => option.requirementId === requirement.requirementId || option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
+    const matches = options.filter(option => option.requirementId === requirement.requirementId);
     if (matches.length > 1) throw new TypeError(`allocation beat ${beat.beatId} has ambiguous ${kind} options; final planning requires one selected option per requirement`);
     const selected = matches[0] || null;
     const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === requirement.requirementId && typeof row.reason === "string" && row.reason.trim());
@@ -464,8 +474,10 @@ export async function produceP09(context){
   const beatOrder=new Map(allocation.beats.map(row=>[row.beatId,row.wordStartMs]));
   const audioDemands=deriveAudioDemands({allocation,alignment,opportunities:visualRequirements,audioPolicy:audioPolicy.document});
   for(const demand of audioDemands){const key=`${demand.kind}\0${demand.demandId}`,existing=requirementMap.get(key);requirementMap.set(key,{...(existing||{}),kind:demand.kind,requirementId:demand.demandId,beatId:demand.beatId,chapterId:demand.chapterId||existing?.chapterId||null,wordStartMs:demand.wordStartMs,wordEndMs:demand.wordEndMs,levelDb:demand.kind==="music"?audioPolicy.document.bedGainDb:audioPolicy.document.sfxGainDb});}
-  const requirements=[...requirementMap.values()].sort((a,b)=>(beatOrder.get(a.beatId)||0)-(beatOrder.get(b.beatId)||0)||a.kind.localeCompare(b.kind)||a.requirementId.localeCompare(b.requirementId));
-  const sourced=await sourcePAudioCandidates({context,demands:audioDemands,registry:audioRegistry,registryHash:audioRegistryHash,audioPolicy:audioPolicy.document,audioPolicyHash:`sha256:${audioPolicy.sha256}`,transports:context.services?.audioSourceTransports||{}});
+  const plannedRequirements=[...requirementMap.values()].sort((a,b)=>(beatOrder.get(a.beatId)||0)-(beatOrder.get(b.beatId)||0)||a.kind.localeCompare(b.kind)||a.requirementId.localeCompare(b.requirementId));
+  const requirements=collapseOverlappingSfx(plannedRequirements,allocation.beats);
+  const keptSfx=new Set(requirements.filter(row=>row.kind==="sfx").map(row=>row.requirementId));
+  const sourced=await sourcePAudioCandidates({context,demands:audioDemands.filter(row=>row.kind!=="sfx"||keptSfx.has(row.demandId)),registry:audioRegistry,registryHash:audioRegistryHash,audioPolicy:audioPolicy.document,audioPolicyHash:`sha256:${audioPolicy.sha256}`,transports:context.services?.audioSourceTransports||{}});
   const sourcedPairs=await checkPAudioCandidates({context,demands:sourced.ledger.demands,candidates:sourced.candidates});
   for(const pair of sourcedPairs){checkedPairs.push(pair);pairAsset.set(`${pair.candidate.candidateId}\0${pair.requirement.opportunityId}`,pair.materialization.asset);materialByCandidate.set(pair.candidate.candidateId,pair.materialization.asset);}
   const silencePolicies=requirements.flatMap(row=>approvedSilenceRows({audioPolicy:audioPolicy.document,kind:row.kind,requirementId:row.requirementId}));
