@@ -5746,3 +5746,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: W651c diagnosis lane (C; offline reproduce of the admission refusal + why archival providers have no variants);
   W648 lane (C). NEXT: frozen W652 fix from W651c (admission cause + keep real messages + archival planning + YouTube speed + false
   wall-clock comparison) -> collect W648/W652 -> ship #4 (W646, W647, W648, W649, W650, P06 fix, W652) -> canary rerun from P04.
+
+## UPDATE 444 (2026-10-19 ~00:10 SAST) - W648 reviewed + collecting; W652 dispatched (P04 archival refusal); yt-dlp upgraded
+- W648 director fixes (4373ddd): qualification scored the validated observation by re-binding it as a wire response (would fail
+  every live case) -> scores reviewed.observation; W466 mock knows -confirm ids (2 calls/case); observer fixture qualification file.
+  Registry conflict with W649 resolved (ad959bf). RUNNING: collect_lane.sh --merge W648 ad959bf (.tmp/collect_W648.out).
+- W651c (plan/orders/W651c/diagnosis.md): the refusal cause cannot be recovered (makeFailure erased it); a substitute DPLA variant IS
+  admitted now; LoC preflight policy-ineligible (provider-not-qualified); Wikimedia/NARA/IA zero variants, reason not recorded.
+- W652 lane RUNNING (B): makeFailure keeps the real reason; NEW plan/tools/p04_admission_preview.mjs (offline, no dispatch) whose
+  real output on the canary run is the diagnosis; youtube concurrency 1 -> 3; yt-dlp --no-update --js-runtimes node. NOTE: the
+  provider_clients.mjs youtube arg change changes YouTube's adapter fingerprint -> protected-context qualification refresh needed at ship.
+- yt-dlp upgraded 2026.07.04 -> 2026.08.19 (python -m yt_dlp; idle re-time 2.5 s search + 5.6 s 4-URL detail).
+- NEXT: collect W648 + W652; design the archival fix from the preview output; ship #4; canary from P04.
