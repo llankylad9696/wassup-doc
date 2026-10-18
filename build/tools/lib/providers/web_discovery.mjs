@@ -102,7 +102,7 @@ export function robotsAllows(robotsText, pathName) {
   return !hit || hit.allow;
 }
 
-async function politeHtml(url, {requestHtml, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms))}) {
+export async function politeHtml(url, {requestHtml, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
   if (requestHtml) return requestHtml(url);
   const origin = new URL(url).origin;
   if (!robotsCache.has(origin)) {

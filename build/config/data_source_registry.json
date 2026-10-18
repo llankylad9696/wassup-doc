@@ -13,6 +13,7 @@
     "media-candidate": {"resolver": "media-frontier", "valueType": "media-candidate"},
     "model3d": {"resolver": "router", "valueType": "model-asset-ref"},
     "numeric-series": {"resolver": "retained-evidence", "valueType": "evidence-refs"},
+    "paired-media": {"resolver": "source-page-pair-v1", "valueType": "image-pair"},
     "paired-states": {"resolver": "retained-evidence", "valueType": "evidence-refs"},
     "region-geometry": {"resolver": "router", "valueType": "region-geometry-ref"},
     "source-claim": {"resolver": "retained-evidence", "valueType": "evidence-refs"}

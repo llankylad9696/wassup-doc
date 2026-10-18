@@ -167,10 +167,15 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     let coordinateCount = 0;
     for (const ref of refs) {
       const refIds = Array.isArray(ref.refIds) ? [...new Set(ref.refIds)] : [];
+      if (ref.kind === "media-candidate") continue; // Candidate ids are satisfied by checked inventory rows, never data values.
       if (!refIds.length) return [];
       if (EVIDENCE_FED.has(ref.kind)) continue;
       if (refIds.some(refId => valueRows.get(valueIdFor({opportunityId: op.opportunityId, dataKind: ref.kind, refId}))?.status !== "RESOLVED")) return [];
       if (ref.kind === "coordinates") coordinateCount += refIds.length;
+    }
+    if (refs.some(ref => ref.kind === "paired-states")) {
+      const paired = (op.context?.sources || []).filter(source => source?.sourceRefId && source?.url).slice(0, 2);
+      if (!paired.length || !paired.some(source => valueRows.get(valueIdFor({opportunityId: op.opportunityId, dataKind: "paired-media", refId: source.sourceRefId}))?.status === "RESOLVED")) return [];
     }
     const kinds = new Set(refs.map(ref => ref.kind));
     return (op.candidateTreatmentIds || []).filter(treatmentId => {

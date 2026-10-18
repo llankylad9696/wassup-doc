@@ -16,6 +16,12 @@
       "\\b(?:must|keep|preserve)\\s+(?:the\\s+)?(?:exact|unaltered|unmodified|readable)\\b"
     ]
   },
+  "pairedMedia": {
+    "maxAspectRatioDelta": 0.01,
+    "minGrayscaleCorrelation": 0.6,
+    "comparisonWidth": 64,
+    "comparisonHeight": 64
+  },
   "decisionInputs": [
     "narrative function: hero, evidence, explanation, atmosphere, recap, or pattern interrupt",
     "source structure: flattened still, verified subject cutout, document, or 3-5 distinct related images",

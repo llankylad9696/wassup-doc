@@ -3,6 +3,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {validate} from "./schema_check.mjs";
 import {EVIDENCE_FED_DATA_KINDS, NON_ROUTED_DATA_KINDS, TRANSIENT_ATTEMPT_CODES, canonicalHash, loadDataSourceRegistry, selectDataSources, resolveDataKind, DataSourceError} from "./data_source_router.mjs";
+import {resolveSourcePagePair} from "./source_page_pairs.mjs";
 
 const schema = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/DataValueSetV1.schema.json", import.meta.url)), "utf8"));
 const fail = (code, message) => Object.assign(new Error(message), {code});
@@ -43,7 +44,12 @@ export function validateDataValueSet(value, {episodeId, runId} = {}) {
       if (row.valueId !== valueIdFor(row)) errors.push(`value ${row.valueId} identity does not recompute`);
       const {valueHash, ...rest} = row;
       if (valueHash !== canonicalHash(rest)) errors.push(`value ${row.valueId} hash does not recompute`);
-      if (row.status === "RESOLVED" && row.dataKind !== "coordinates") errors.push(`resolved value ${row.valueId} has unsupported dataKind`);
+      if (row.status === "RESOLVED" && !["coordinates", "paired-media"].includes(row.dataKind)) errors.push(`resolved value ${row.valueId} has unsupported dataKind`);
+      if (row.status === "RESOLVED" && row.dataKind === "paired-media") {
+        const value = row.value, states = value?.states;
+        if (!value || !/^[a-f0-9]{24}$/.test(value.pairId || "") || !value.placeId || !value.subjectId || !/^vp-[a-f0-9]{16}$/.test(value.viewpointId || "") || !/^https:\/\//.test(value.pageUrl || "") || String(value.citation || "").length < 8 || !/^[a-f0-9]{64}$/.test(value.pageSha256 || "") || !Array.isArray(states) || states.length !== 2 || states[0]?.role !== "before" || states[1]?.role !== "after" || states.some(state => !state.file || !/^[a-f0-9]{64}$/.test(state.sha256 || "") || !/^https:\/\//.test(state.url || "") || !/^\d{4}-\d{2}-\d{2}$/.test(state.date || "") || Number.isNaN(Date.parse(`${state.date}T00:00:00Z`)) || new Date(`${state.date}T00:00:00Z`).toISOString().slice(0, 10) !== state.date || !state.label || !Number.isInteger(state.width) || state.width <= 0 || !Number.isInteger(state.height) || state.height <= 0) || states[0]?.date === states[1]?.date) errors.push(`resolved value ${row.valueId} has an invalid image-pair payload`);
+        if (!row.rights || !row.rights.basis || !row.rights.statement || row.rights.evidenceUri !== value?.pageUrl) errors.push(`resolved value ${row.valueId} has invalid image-pair rights`);
+      }
     }
   }
   if (value && (value.registryHash === null) !== (value.values?.length === 0)) errors.push("registryHash must be null exactly when values is empty");
@@ -73,6 +79,13 @@ function routedDemands({opportunities, registry = null}) {
         if (!demands.has(row.valueId)) demands.set(row.valueId, row);
       }
     }
+    if ((opportunity.dataRefs || []).some(ref => ref?.kind === "paired-states")) {
+      const sources = [...new Map((opportunity.context?.sources || []).filter(source => source?.sourceRefId && /^https?:\/\//i.test(String(source.url || ""))).map(source => [source.sourceRefId, source])).values()].slice(0, 2);
+      for (const sourceRef of sources) {
+        const row = {valueId: valueIdFor({opportunityId: opportunity.opportunityId, dataKind: "paired-media", refId: sourceRef.sourceRefId}), opportunity, dataKind: "paired-media", refId: sourceRef.sourceRefId, sourceRef, label: sourceRef.title || null, contextTerms: [], code: null};
+        if (!demands.has(row.valueId)) demands.set(row.valueId, row);
+      }
+    }
   }
   return [...demands.values()];
 }
@@ -84,7 +97,7 @@ export function dataDemandValueIds({opportunities, registryRoot}) {
   return routedDemands({opportunities, registry}).map(row => row.valueId).sort();
 }
 
-export async function resolvePDataValues({opportunities, episodeId, runId, channelProfile = null, registryRoot, root = registryRoot, transport = null, now = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
+export async function resolvePDataValues({opportunities, episodeId, runId, channelProfile = null, registryRoot, root = registryRoot, transport = null, now = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), pairOptions = {}} = {}) {
   if (!Array.isArray(opportunities) || !/^EP\d{3}$/.test(String(episodeId)) || !/^run-v1-[a-f0-9]{64}$/.test(String(runId))) throw fail("MISSING_FIELD", "opportunities, episodeId and runId are required for P04 data values");
   const prefiltered = routedDemands({opportunities});
   if (!prefiltered.length) return sealDataValueSet({episodeId, runId, registryHash: null, values: []});
@@ -92,6 +105,14 @@ export async function resolvePDataValues({opportunities, episodeId, runId, chann
   const demands = routedDemands({opportunities, registry});
   const cache = new Map(), lastCallAt = new Map(), values = [];
   for (const demand of demands) {
+    if (demand.dataKind === "paired-media") {
+      const outcome = await resolveSourcePagePair({sourceRef: demand.sourceRef, opportunity: demand.opportunity, root, episodeId, runId, ...pairOptions});
+      const exchanges = outcome.status === "RESOLVED" ? [{url: outcome.value.pageUrl, sha256: outcome.value.pageSha256}, ...outcome.value.states.map(state => ({url: state.url, sha256: state.sha256}))] : [];
+      const attempt = outcome.status === "RESOLVED" ? [{sourceId: "source-page-pair", rank: 1, status: "resolved", code: null, message: null, cached: false, nextEligibleAt: null, exchanges}] : [];
+      const provenance = outcome.status === "RESOLVED" ? {sourceUrl: outcome.value.pageUrl, adapter: "source-page-pair-v1", contractRef: {file: "build/config/data_source_registry.json", path: "dataKinds.paired-media"}, transport: pairOptions.transportLabel === "synthetic" ? "synthetic" : "live", exchanges, disambiguation: {method: "exact-unique-label", matchedTerms: []}, retrievedAt: now().toISOString()} : null;
+      values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: "paired-media", refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, status: outcome.status, sourceId: outcome.status === "RESOLVED" ? outcome.sourceId : null, value: outcome.status === "RESOLVED" ? outcome.value : null, provenance, rights: outcome.status === "RESOLVED" ? outcome.rights : null, attempts: attempt, code: outcome.status === "RESOLVED" ? null : outcome.code}));
+      continue;
+    }
     if (demand.code) {
       values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: demand.dataKind, refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, status: "UNRESOLVED", sourceId: null, value: null, provenance: null, rights: null, attempts: [], code: demand.code}));
       continue;

@@ -4,6 +4,8 @@ import path from "node:path";
 import {assembleGeodataBundle, verifyGeodataBundleManifest} from "./geodata_bundle.mjs";
 import {canonicalHash, canonicalJson} from "./data_source_router.mjs";
 import {validateTreatmentParams} from "./treatment_registry.mjs";
+import {validateCatalogAdoptedParams} from "../../treatments/catalog_adopted.mjs";
+import {validateParams as validateComparisonParams} from "../../treatments/comparison.mjs";
 import {DESIGNED_PROVENANCE, isDesignedCandidateId} from "./designed_candidate.mjs";
 
 const MAPS = new Set(["map-locator", "map-route", "map-choropleth", "globe-corridor"]);
@@ -44,6 +46,19 @@ export async function materializeDesignedBeat({root, episodeId, runId, beat, inv
   let params = parameters(beat), manifestBytes = "", manifest = null;
   if (!isDesignedCandidateId(beat.candidateId)) throw new TypeError("designed candidate identity is malformed");
   const key = beat.candidateId.slice("designed:".length);
+  if (["before-after-wipe", "comparison"].includes(beat.treatmentId)) {
+    const opportunities = new Set(beat.opportunityIds || []);
+    const pairRow = (dataValues?.values || []).find(value => opportunities.has(value.opportunityId) && value.dataKind === "paired-media" && value.status === "RESOLVED");
+    if ((registered.requiredDataKinds || []).includes("paired-states") && !pairRow) throw new TypeError(`designed ${beat.treatmentId} has no resolved P04 paired-media value`);
+    if (pairRow) {
+      const pair = pairRow.value, rightsReceipt = canonicalHash(pairRow.rights), sourceId = `src-${sha(pair.pageUrl).slice(0, 16)}`;
+      if (beat.treatmentId === "before-after-wipe") {
+        params = {...params, source: {sourceId, citation: pair.citation, sha256: pair.pageSha256, dateSourceId: sourceId}, states: pair.states.map(state => ({...state, dateSourceId: sourceId, sourceId, citation: pair.citation, rightsReceipt, colorSpace: "srgb", pairId: pair.pairId, subjectId: pair.subjectId || pair.placeId, placeId: pair.placeId, viewpointId: pair.viewpointId})), samePlaceAndAngle: true, pairId: pair.pairId, colorSpace: "srgb", transitionDurationSec: 0.5, transitionEasing: "power1.inOut", label: pair.states.map(state => state.date.slice(0, 4)).join(" / ")};
+      } else {
+        params = {...params, variant: "before-after", items: pair.states.map(state => ({label: state.label, facts: [`CREDIT: ${pair.citation.slice(0, 63)}`], media: {file: state.file, sha256: state.sha256, rightsReceipt, colorSpace: "srgb", pairId: pair.pairId, subjectId: pair.subjectId || pair.placeId, placeId: pair.placeId, viewpointId: pair.viewpointId, era: state.date.slice(0, 4), width: state.width, height: state.height, credit: pair.citation}})), transitionDurationSec: 0.5, transitionEasing: "power3.inOut"};
+      }
+    }
+  }
   if (MAPS.has(beat.treatmentId)) {
     const points = beat.treatmentId === "map-locator" ? [params.targetCamera?.center] : beat.treatmentId === "map-route" ? params.coordinates : beat.treatmentId === "globe-corridor" ? (params.arcs || []).flatMap(arc => [arc.from, arc.to]) : (params.regions || []).map(region => region.coordinate || region.center).filter(Boolean);
     const framing = framingFor(points), {zoom, wideZoom, center} = framing, bundleId = key; // short path: Windows mkdtemp inside the bundle fails past MAX_PATH
@@ -82,6 +97,14 @@ export async function materializeDesignedBeat({root, episodeId, runId, beat, inv
   }
   const errors = validateTreatmentParams(registered, params);
   if (errors.length) throw new TypeError(`designed treatment parameters are invalid: ${errors.join("; ")}`);
+  if (beat.treatmentId === "before-after-wipe") {
+    const renderer = validateCatalogAdoptedParams("before-after-wipe", params, {beat: {durationSec: Math.max(0, (beat.wordEndMs - beat.wordStartMs) / 1000)}});
+    if (!renderer.valid) throw new TypeError(`before-after-wipe renderer parameters are invalid: ${renderer.errors.join("; ")}`);
+  }
+  if (beat.treatmentId === "comparison") {
+    const renderer = validateComparisonParams(params, {beat: {durationSec: Math.max(0, (beat.wordEndMs - beat.wordStartMs) / 1000)}});
+    if (!renderer.valid) throw new TypeError(`comparison renderer parameters are invalid: ${renderer.errors.join("; ")}`);
+  }
   const boundBeat = {...beat, parameterOptions: options(params)};
   const content = canonicalJson({params, bundleManifestBytes: manifestBytes});
   const relative = `${assetBaseDir}/${key}.json`, absolute = safeRelative(root, relative);
