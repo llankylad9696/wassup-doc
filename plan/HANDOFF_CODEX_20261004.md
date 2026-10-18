@@ -5496,3 +5496,26 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - NEXT: ship #1e adopted -> remove 10-16 hold -> canary `npm.cmd run autopilot -- --canary --stop-before P07` in the channel (P00-P06
   live; P07 must run on ship #2 = 0d342dc + 82472c1 + rehearsal fixes). Superseded-run purge (49.7 GB) fires on the first sweep after
   the live run commits P05.
+
+## UPDATE 420 (2026-10-18 ~15:35 SAST) - context re-read (user); W569 purge fix; asset-class gate; W638/W639 are PRE-EP001 (DECISIONS 103)
+- User 2026-10-18: read DECISIONS + memory + handoff beyond the latest UPDATE before acting (I missed UPDATE 410's 3D decision:
+  engine 3D floor already 0, availabilityHeroes). DECISIONS row 111 records the user's standing top-professional architecture authority.
+- Audit of today's work against DECISIONS:
+  * W569 (row 67, caches stay until the user-confirmed clear) - my 0ebea83 purge deleted cache-only superseded media. 07ef2e4: purge
+    releases ONLY files no episode record (outside the superseded runs' own artifacts) names, or exact duplicates of current-run bytes
+    (~20 GB of the 49.7 GB; the rest is cache-named and stays until the clear). Ship #1e still carries 0ebea83 -> canary must stop
+    before P05 (the purge only fires after the current run commits P05) until ship #2 lands.
+  * Row 103 (no "excluded treatments"; full agent before EP001): the P07 engine-bindable gate (82472c1) is correct as a safety rule,
+    but W639 (P10 depth/cutout derivation for 2.5D moves, annotation `target` from P06 grounding) and W638 (matched before/after pairs,
+    essential before/after rule served) are REQUIRED before EP001, not backlog. Facts for W639 from Luna lane W639a:
+    .worktrees/W639a/plan/orders/W639a/facts.md (depth_map.mjs = Depth Anything V2 Small ONNX on venv-cv; image_treatment.mjs cutout via
+    HyperFrames remove-background + QA; used only by legacy media_census; model present at <channel>/build/runtime/tools).
+  * Rehearsal copy runs the OLD channel 3D config (UPDATE 410 note). Synced media_review_policy/treatment_categories/channel_target_locks
+    into the copy (*.pre-3d-sync kept) -> P07 now STALE_CHECKPOINT "P00 retained input changed" (expected: the copy needs P00 rebind,
+    i.e. what the live adoption does). Rehearsal of P07+ resumes after the live canary state is copied, or after a copy P00 rebind.
+- e3c48b8: P07/P08 offer a treatment only for media its assetClasses accept (object-3d never on photos/clips; P12 seam repair shares
+  MEDIA_CLASSES); variety block names its rule text; synthetic editor scores each still-motion variant.
+- Found (fix in W639 design): P10 binds `source.sha256` to the ORIGINAL still, then P10 enhancement may swap in a cropped/upscaled
+  derivative (node sourceHash changes) -> catalog renderer requires media.sha256 == source.sha256. Binder must run on final bytes.
+- RUNNING: ship #1e (fd58344) preship since 15:00. NEXT: adopt -> remove 10-16 hold -> canary `--stop-before P05`; ship #2 from HEAD
+  before P05; W639/W638 frozen designs -> Luna lanes; COMPLETION_PLAN rows 3-12 still todo (plan/ONE_SHOT_BUILD/COMPLETION_PLAN_20261017.md).
