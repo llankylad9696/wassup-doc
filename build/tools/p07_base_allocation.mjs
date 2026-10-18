@@ -76,6 +76,34 @@ function opportunityRows(value) {
   throw new TypeError("opportunities must be an array or a VisualRequirementSetV1");
 }
 
+/** Records whether the engine-bindable options for folded essential rules survive P07 selection. */
+export function foldedRuleOutcomes({beats = [], requirements, options = []} = {}) {
+  const ops = opportunityRows(requirements);
+  if (!Array.isArray(beats) || !Array.isArray(options)) throw new TypeError("beats and options must be arrays");
+  const rules = new Map();
+  for (const op of ops) {
+    for (const rule of op.foldedRules || []) {
+      if (rule.requiredness !== "essential") continue;
+      if (!text(rule.ruleId) || !Number.isInteger(rule.minCount) || !Array.isArray(rule.treatmentIds)) throw new TypeError("folded essential rule is malformed");
+      const state = rules.get(rule.ruleId) || {ruleId: rule.ruleId, minCount: 0, shots: new Map()};
+      state.minCount = Math.max(state.minCount, rule.minCount);
+      const shotKey = opportunityUnitKey(op);
+      const offered = options.find(group => group.opportunityIds?.includes(op.opportunityId));
+      const selected = beats.find(beat => beat.opportunityIds?.includes(op.opportunityId));
+      const shot = state.shots.get(shotKey) || {eligible: false, used: false};
+      shot.eligible ||= Boolean(offered?.options?.some(option => rule.treatmentIds.includes(option.treatmentId)));
+      shot.used ||= Boolean(selected && rule.treatmentIds.includes(selected.treatmentId));
+      state.shots.set(shotKey, shot);
+      rules.set(rule.ruleId, state);
+    }
+  }
+  return [...rules.values()].map(rule => {
+    const shots = [...rule.shots.values()], eligible = shots.filter(shot => shot.eligible).length;
+    const needed = Math.min(rule.minCount, eligible), used = shots.filter(shot => shot.eligible && shot.used).length;
+    return {ruleId: rule.ruleId, eligible, needed, used, status: eligible === 0 ? "unavailable-no-verified-pair" : used >= needed ? "met" : "short"};
+  }).sort((a, b) => a.ruleId.localeCompare(b.ruleId));
+}
+
 function alignmentMap(wordAlignment) {
   if (!Array.isArray(wordAlignment?.words)) throw new TypeError("wordAlignment.words is required");
   const words = new Map();
@@ -122,7 +150,7 @@ function validateContext(value, context) {
   try { words = alignmentMap(context.wordAlignment); } catch (error) { errors.push(error.message); words = new Map(); }
   const rows = value?.beats;
   if (!Array.isArray(rows) || !rows.length) return {ok: false, errors: [...errors, "beats must be a non-empty array"]};
-  if (!exactKeys(value, ["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt"])) errors.push("allocation contains unexpected or missing top-level fields");
+  if (!exactKeys(value, ["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt", "foldedRuleOutcomes"]) || !["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt"].every(key => own(value, key))) errors.push("allocation contains unexpected or missing top-level fields");
   const seenBeats = new Set();
   const selectedOpportunities = new Set();
   for (let i = 0; i < rows.length; i++) {
@@ -176,9 +204,10 @@ function validateContext(value, context) {
 
 export function validateStoryboardAllocation(value, context) {
   const result = validateContext(value, context);
-  if (!result.ok) return result;
-  if (value.schemaVersion !== "StoryboardAllocationV1") return {ok: false, errors: ["schemaVersion must be StoryboardAllocationV1"]};
-  return {ok: true, errors: []};
+  const errors = [...result.errors];
+  if (value?.schemaVersion !== "StoryboardAllocationV1") errors.push("schemaVersion must be StoryboardAllocationV1");
+  for (const outcome of Array.isArray(value?.foldedRuleOutcomes) ? value.foldedRuleOutcomes : []) if (outcome?.status === "short") errors.push(`FOLDED_RULE_SHORT ${outcome.ruleId} needs ${outcome.needed} uses ${outcome.used}`);
+  return {ok: errors.length === 0, errors};
 }
 
 function reservation(budget, estimatedUsd) {
@@ -322,8 +351,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
       treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
   });
+  const outcomes = foldedRuleOutcomes({beats, requirements: ops, options: compactOptions});
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: episodeId || opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
-    allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
+    allocationId: `alloc-v1-${requestId.slice(4)}`, beats, ...(outcomes.length ? {foldedRuleOutcomes: outcomes} : {}),
     opusDecisionReceipt: {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot, treatmentRanking});

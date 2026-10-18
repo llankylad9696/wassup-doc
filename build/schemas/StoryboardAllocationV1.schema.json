@@ -10,6 +10,21 @@
     "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
     "allocationId": {"type": "string", "minLength": 1},
     "beats": {"type": "array", "minItems": 1, "items": {"$ref": "BeatAllocationV1.schema.json"}},
-    "opusDecisionReceipt": {"$ref": "BeatAllocationV1.schema.json#/$defs/receipt"}
+    "opusDecisionReceipt": {"$ref": "BeatAllocationV1.schema.json#/$defs/receipt"},
+    "foldedRuleOutcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ruleId", "eligible", "needed", "used", "status"],
+        "properties": {
+          "ruleId": {"type": "string", "minLength": 1},
+          "eligible": {"type": "integer", "minimum": 0},
+          "needed": {"type": "integer", "minimum": 0},
+          "used": {"type": "integer", "minimum": 0},
+          "status": {"enum": ["met", "short", "unavailable-no-verified-pair"]}
+        }
+      }
+    }
   }
 }

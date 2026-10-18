@@ -477,7 +477,7 @@ export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,
   }
   const revised={...allocation,allocationId:`${allocation.allocationId}+p08-${hash(JSON.stringify(added)).slice(0,12)}`,beats:[...beats,...added].sort((a,b)=>a.wordStartMs-b.wordStartMs)};
   const errors=[];if(revised.schemaVersion!=="StoryboardAllocationV1"||!/^EP\d{3}$/.test(revised.episodeId||"")||typeof revised.allocationId!=="string"||!revised.allocationId||!Array.isArray(revised.beats)||!revised.beats.length||!revised.opusDecisionReceipt)errors.push("allocation identity or required fields are invalid");
-  const allowed=new Set(["schemaVersion","episodeId","allocationId","beats","opusDecisionReceipt"]);if(Object.keys(revised).some(key=>!allowed.has(key)))errors.push("allocation contains unsupported fields");
+  const allowed=new Set(["schemaVersion","episodeId","allocationId","beats","opusDecisionReceipt","foldedRuleOutcomes"]);if(Object.keys(revised).some(key=>!allowed.has(key)))errors.push("allocation contains unsupported fields");
   for(const [index,beat] of revised.beats.entries())errors.push(...validateJsonSchema(beat,BEAT_SCHEMA,`/beats/${index}`,BEAT_SCHEMA));
   errors.push(...validateJsonSchema(revised.opusDecisionReceipt,BEAT_SCHEMA.$defs.receipt,"/opusDecisionReceipt",BEAT_SCHEMA.$defs.receipt));
   if(errors.length)throw Object.assign(new Error(`P08 revised allocation failed StoryboardAllocationV1 validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});return revised;

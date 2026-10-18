@@ -6592,6 +6592,17 @@
       "status": "enforced"
     },
     {
+      "id": "p07-folded-rule-min-count-or-recorded-miss",
+      "statement": "A folded essential rule keeps its minimum across the engine-bindable P07 options; if a verified pair is available the allocation must use enough shots or record FOLDED_RULE_SHORT, while no eligible pair is recorded as unavailable without blocking footage fallback.",
+      "source": "DECISIONS.md row 109: Before/after needs a verified pair; none means footage fallback, recorded (2026-10-18)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "foldedRuleOutcomes"},
+        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "FOLDED_RULE_SHORT"},
+        {"kind": "test", "file": "build/tools/test_p07_base_allocation.mjs", "symbol": "foldedRuleOutcomes", "assertion": "short: offered essential folded treatment records the miss"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "committed-treatment-qualifications-current",
       "statement": "The engine's committed treatment qualifications must match its current qualification inputs; non-render code never goes into a qualification input file (treatment_registry.mjs, renderers, QA review), because any byte change there unqualifies every treatment and P03 blocks.",
       "source": "2026-10-18: an allocation helper added to treatment_registry.mjs (7a8bd55) unqualified all 62 treatments; caught by test_w358 before ship",

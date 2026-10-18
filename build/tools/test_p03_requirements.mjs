@@ -109,6 +109,14 @@ assert.equal(base.ruleId, "base:workers-beat", "a beat within one measured shot 
 assert.equal(base.requiredness, "essential");
 assert.equal(essential.requiredness, "essential", "essential signature cannot become optional");
 assert.equal(optional.requiredness, "optional", "optional treatment coverage remains separate from the mandatory signature");
+{
+  const shot = structuredClone(base);
+  const ruleRow = treatments => ({...structuredClone(base), opportunityId: `opp-${"a".repeat(24)}`, ruleId: "before-after-rule", requiredness: "essential", minCount: 1, kind: "signature", candidateTreatmentIds: treatments, fallbackTreatmentIds: treatments});
+  const folded = foldReplacementRules([shot, ruleRow(["before-after-wipe"]), {...ruleRow(["comparison"]), opportunityId: `opp-${"b".repeat(24)}`, minCount: 2}]);
+  const foldedBase = folded.find(row => row.kind === "base");
+  assert.deepEqual(foldedBase.foldedRules, [{ruleId: "before-after-rule", requiredness: "essential", minCount: 2, treatmentIds: ["before-after-wipe", "comparison"]}], "folded before/after rule retains its minimum and unions repeated treatment sets");
+  assert.deepEqual(validateJsonSchema(foldedBase, readSchema("VisualRequirementV1.schema.json")), [], "folded essential rule row validates against VisualRequirementV1");
+}
 assert.deepEqual(essential.context.entities.map(row => row.name), ["Construction workers"]);
 assert.deepEqual(essential.inventoryQuery.protectedContext.entities, ["Construction workers", "Hoover workers"]);
 assert(essential.inventoryQuery.protectedContext.exclusions.includes("office workers"));
