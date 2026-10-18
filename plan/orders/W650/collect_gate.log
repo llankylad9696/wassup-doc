@@ -1,0 +1,12 @@
+
+> test:affected
+> node build/tools/affected_tests.mjs --base 316f93c
+
+PRESHIP_REUSE_VERIFY seconds=0.002 tests=2 hashedFiles=0
+RERUN_REASON build/tools/test_episode_clear_gate.mjs no-prior-pass
+RERUN_REASON build/tools/test_rule_registry.mjs no-prior-pass
+PASS build/tools/test_episode_clear_gate.mjs outputBytes=257
+PASS build/tools/test_rule_registry.mjs outputBytes=96
+AFFECTED_TESTS_SUMMARY passed=2 failed=0
+AFFECTED_TESTS_CACHE_SCOPES traced=2 input-closure=0 declared=0 candidate=0 reused=0 portableShare=100%
+rc=0
