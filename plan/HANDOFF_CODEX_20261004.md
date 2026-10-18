@@ -5721,3 +5721,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   POOL_SOURCE_MUTATION; killed). Re-running isolated in .worktrees/regate-W646 (log .tmp/regate_W646.log; base d25606a). On rc=0
   write plan/orders/W646/COLLECTED.md; retire regate-W646 with retire_worktrees.sh.
 - NEXT: ship #4 batch (W646 + W647 + W648 when collected; profile-binding check + readiness ahead-gaps first), then canary P07-P13.
+
+## UPDATE 442 (2026-10-18 ~23:45 SAST) - W650 COLLECTED (isolated collect gate live); P04 slowness diagnosed; lanes running
+- W650 merged 694ce85 + COLLECTED 47bcfe8 + fix 7dde267. Director review fixes: gate uses the MAIN venv/node_modules by absolute path;
+  retire keeps accepting every lane name (lane regex rejected W648a); collect + retire keep an absolute root (live retire of W650 failed
+  on the relative archive path). collect_lane.sh --merge now merges + gates in .worktrees/collect-<ID>; main moves only on pass.
+- W651a facts (plan/orders/W651a/facts.md): P04 2036 s = YouTube yt-dlp 97 serialized queries 2234 s (concurrency 1, ~23 s each);
+  Pexels 64 queries 262 s; DPLA/Smithsonian/USGS "capability-unavailable" (only Pexels + YouTube searched: archival-source gap);
+  wall budget 1,800,000 ms ran out -> unmet 240; the "same work" baseline was a requests=0 run (false comparison);
+  PROBE_RESPONSE_TIMEOUT is misclassified as terminal PROVIDER_SHAPE_ERROR. W651b facts lane (B) RUNNING -> then frozen W652 fix.
+- W649: two correct stops (archive gitignored -> absolute main path; encoder exports have no logit scale/bias -> raw cosine,
+  percentile thresholds). Third run RUNNING (lane3.log, B).
+- RUNNING: W648 lane (C); W646 regate isolated (.tmp/regate_W646.log); canary P05-P06 (bridge watch running; answered 1 Haiku req).
