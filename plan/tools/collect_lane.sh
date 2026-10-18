@@ -44,6 +44,9 @@ if [ "${1:-}" = "--merge" ]; then
   windows_integration="$(cygpath -w "$integration")"
   windows_main="$(cygpath -w "$main_root")"
   windows_venv="$(cygpath -w "$main_root/build/runtime/venv-cv/Scripts/python.exe")"
+  # The integration path (.worktrees/collect-<ID>) plus nested test fixture repos passes the Windows 260-character limit
+  # ("Filename too long" in test_auto_repair_runner, W652 gate 2026-10-19); env-scoped git config covers fixture repos too.
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.longpaths GIT_CONFIG_VALUE_0=true
   set +e
   ( cd "$integration" && \
     TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$windows_integration" \

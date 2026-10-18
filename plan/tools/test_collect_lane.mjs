@@ -102,6 +102,7 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   assert.ok(!collectSource.includes("git revert"),"collect_lane.sh never reverts main after a failed gate");
   assert.ok(collectSource.includes('git worktree add --detach "$integration" "$pre"')&&collectSource.includes('git -C "$integration" merge --no-ff -m "Merge $id"'),"the candidate is merged in a detached integration worktree");
   assert.ok(!collectSource.includes("tracked modifications in main worktree"),"collect no longer refuses a changing main worktree");
+  assert.ok(collectSource.includes("export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.longpaths GIT_CONFIG_VALUE_0=true"),"the integration gate enables git long paths (Windows 260-character limit)");
   assert.ok(collectSource.includes('cygpath -w "$main_root/build/runtime/venv-cv/Scripts/python.exe"')&&collectSource.includes('cygpath -w "$main_root/node_modules"'),"the integration gate uses the MAIN checkout venv and node_modules by absolute path (the integration worktree has neither)");
   const retireSource=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"utf8");
   assert.ok(!/\^\(W\[0-9A-Z\]\+\|collect-W/.test(retireSource),"retire keeps accepting every current lane name (e.g. W648a, collect-W650)");
