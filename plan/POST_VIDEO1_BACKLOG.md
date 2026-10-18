@@ -157,7 +157,7 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
   the HEAD sha) so P03 plan and P05 judgement reuse identities do not change. Plumbing: p05_pair.mjs P05_JUDGE_ROUTE (module
   constant) becomes per-channel; visualPlanRequestKind needs the vocabulary (plan/tools/rehearse_ep001_downstream.mjs:386 caller).
 
-## W638 paired-states binder (before/after, comparison, comparison-split) - director 2026-10-18 (premium; EP001 only if time allows)
+## W638 paired-states binder (before/after, comparison, comparison-split) - director 2026-10-18 - PRE-EP001 (DECISIONS row 103; COMPLETION_PLAN row 15)
 - Gap: no P10 binder exists for the paired-states treatments. Their params need two rights-bound media states (`items[]`
   label+media{file,sha256,rightsReceipt}, or `source`+states), but P07 allocates ONE candidate per shot and P10 binds data values only.
   2026-10-18: 34 EP001 literal shots were offered only these treatments and P10 failed every ranked option; 2a907a2 makes the shot keep
@@ -167,7 +167,7 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
   `items`/`states` from the two materialized assets with their hashes + rights receipts; a pair that fails any check falls back as now.
 - Tests: binder unit test, P07 two-candidate selection, P10 render-graph closure includes both assets, P12 review of the wipe.
 
-## W639 P-engine derivations for premium treatments that P07 now gates out - director 2026-10-18 (premium; high value)
+## W639 P-engine derivations for premium treatments that P07 now gates out - director 2026-10-18 - PRE-EP001 (DECISIONS row 103; COMPLETION_PLAN row 14)
 - 82472c1 makes P07 offer only treatments whose required params the engine binds (rule p07-offers-only-engine-bindable-treatments).
   Still NOT bindable (so never offered): 2.5D camera moves (parallax-zoom/unzoom, camera-rig-depth-stack, rack-focus, camera-dolly-zoom:
   depthMap + foregroundFile/Sha256 [+ focusPlanes, heroMoment]); annotations needing a subject `target` (hw-*, outline-draw, vox-annotate,
