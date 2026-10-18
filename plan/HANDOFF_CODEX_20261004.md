@@ -5556,3 +5556,9 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   ship failure goes to a Luna facts lane, not the director.
 - Unchanged from 422: ship #1f (log plan/orders/W449/ship_20261018f_runner.out) -> after adopt bash .tmp/ep001_canary_p05.sh.
   W639/W638 collect steps as in 422. Open user question: no verified before/after pair -> footage fallback recorded, or block.
+
+## UPDATE 424 (2026-10-18 ~16:15 SAST) - before/after policy confirmed by the user
+- da32263: DECISIONS row "Before/after needs a verified pair; none means footage fallback, recorded". W638 Part 2 design marked
+  CONFIRMED (rule row p07-folded-rule-min-count-or-recorded-miss). Dispatch Part 2 to Luna after W639 merges.
+- Running unchanged: ship #1f preship (since 15:53); lanes W639, W638 Part 1 (worktree has edits in progress; its report.md is the
+  stale first-stop copy), W640. Next: collect each lane on completion; ship #1f adopt -> bash .tmp/ep001_canary_p05.sh.
