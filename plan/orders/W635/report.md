@@ -1,0 +1,3 @@
+**W635 stopped before edits.** The required rendered text bounding boxes are not available to `auditPChapterComposition`: in [p_chapter_audit.mjs:30-42](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W635/build/tools/lib/p_chapter_audit.mjs:30), it reads HTML and timeline data, and its layout predicate checks dimensions, overflow CSS, and a safe-zone marker. There is no DOM/bbox source there to apply the requested two-pixel tolerance or identify caption boxes.
+
+The order says to stop and report `file:line` if a step is impossible. The worktree is unchanged.

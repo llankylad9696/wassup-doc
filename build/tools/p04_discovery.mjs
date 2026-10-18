@@ -12,6 +12,7 @@ import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_ada
 import {resolvePDataValues} from "./lib/p_data_values.mjs";
 import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
+import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
@@ -32,6 +33,13 @@ function treatmentsRequiringKind(capabilitySnapshot, kind) {
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
 const fail = (code, message) => Object.assign(new Error(message), {code});
+
+export function p04Model3dCandidateMatchesEntity(requirement,candidate){
+  if(!(requirement?.dataRefs||[]).some(ref=>ref.kind==="model3d")||candidate?.mediaType!=="model3d")return false;
+  const entityTerms=candidate?.relevance?.queryTerms;
+  if(!Array.isArray(entityTerms)||!entityTerms.some(value=>typeof value==="string"&&value.trim()))return false;
+  return assessCandidateRelevance(entityTerms.join(" "),[candidate?.title,candidate?.description]).relevanceCoverage>0;
+}
 
 export function resolveDeferredFrontier({frontier, requirements = []} = {}) {
   const classified = classifyDeferredDiscovery({requirements, queryLedger: frontier?.queryLedger || [], candidateLedger: frontier?.candidateLedger || []});
@@ -307,12 +315,15 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
   for (const {row, candidateId, query} of candidates) {
     if (query.status !== "completed") continue;
     const requirement = reqById.get(row.requirementId);
+    const candidateRecord=fullRecords.get(`${row.providerId}\0${candidateId}`);
+    if(query.mediaType==="model3d"||candidateRecord?.mediaType==="model3d"){
+      if(!p04Model3dCandidateMatchesEntity(requirement,candidateRecord))continue;
+    }
     const kinds = [...new Set((requirement.dataRefs || []).map(ref => ref.kind))];
     const matchedKinds = kinds.filter(kind => treatmentsRequiringKind(capabilitySnapshot, kind).length);
     const treatmentIds = matchedKinds.length
       ? [...new Set(matchedKinds.flatMap(kind => treatmentsFor(requirement, capabilitySnapshot, kind)))]
       : treatmentsFor(requirement, capabilitySnapshot, "media-candidate");
-    const candidateRecord=fullRecords.get(`${row.providerId}\0${candidateId}`);
     const kind = sourceKind(requirement, candidateId, row.providerId, candidateRecord?.mediaType);
     const dataSourceHash = digest({runId: row.runId, requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey, candidateId, kind,contentHash:candidateRecord?.contentHash||null,requestHash:candidateRecord?.requestHash||null,rawRecordHash:candidateRecord?.provenance?.rawRecordHash||null});
     if (matchedKinds.length) {

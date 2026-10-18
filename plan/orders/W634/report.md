@@ -1,0 +1,3 @@
+W634 is blocked at [audit_final_media.mjs:95](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W634/build/tools/audit_final_media.mjs:95>).
+
+That call invokes `validateFinalMediaDiagnostics` without flash measurements. The frozen design requires P12 to measure flashes on the assembled master and fail closed if measurement fails. Wiring that measurement requires editing `build/tools/audit_final_media.mjs`, which is not in W634’s allowed file list. I stopped at that scope conflict and reverted my partial edits. No files remain changed; acceptance checks were not run.

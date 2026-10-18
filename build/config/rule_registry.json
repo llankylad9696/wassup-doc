@@ -6383,6 +6383,18 @@
       "status": "enforced"
     },
     {
+      "id": "p04-model3d-requirements-search-3d-providers",
+      "statement": "P04 gives every requirement with a model3d data reference and a threeDimensional candidate treatment a separate model3d search view on qualified providers that declare model3d capability. It searches at most two P03 entity names per provider, keeps the normal media routes, records model3d on the query ledger, and admits a model only when its title or description has positive existing relevance coverage against the entity.",
+      "source": "plan/orders/W630/W630.opus.md steps 1-2 (frozen 2026-10-17)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"buildP04Model3dVariants"},
+        {"kind":"validator","file":"build/tools/p04_discovery.mjs","symbol":"p04Model3dCandidateMatchesEntity"},
+        {"kind":"test","file":"build/tools/test_p04_model3d_routing.mjs","symbol":"p04-model3d-requirements-search-3d-providers","assertion":"assert.equal(rows.length,2,`${id} gets one query per entity, capped at two`);"},
+        {"kind":"test","file":"build/tools/test_p04_model3d_routing.mjs","symbol":"entity-relevance","assertion":"assert.equal(p04Model3dCandidateMatchesEntity({dataRefs:[{kind:\"model3d\"}]},{mediaType:\"model3d\",title:\"Rock 09\",description:\"A photogrammetry scan of a rock asset.\",relevance:{queryTerms:[\"hoover\",\"dam\"]}}),false,\"generic props without entity overlap are rejected\");"}
+      ],
+      "status":"enforced"
+    },
+    {
       "id": "visual-mix-3d-hero-when-available",
       "statement": "There is no 3D share floor: a topic may have no real 3D asset, and a 2.5D depth-stack camera move over a still (camera-rig-depth-stack) is a camera move, not 3D. Every reviewed real 3D model (mediaType model3d) that reaches the P06 inventory must be shown in at least one hero shot in a threeDimensional treatment (base or overlay); the P07 base editor is told so whenever its part offers one, and the visual-mix gate (P07 and P12) names any unused model.",
       "source": "User 2026-10-17 (verbatim): \"no camera rig depth stack shouldn't count towards 3D minimums but the point of the 3d minimum was to ensure that if there was 3D assets that would go well with the video like with an eiffel tower 3D asset from NASA we bring it in can flash a highlight label it with annotations ... So if available they MUST be assigned to a beat for a hero moment/hero moments but if not available then its not necessary.\"",

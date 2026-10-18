@@ -14,7 +14,7 @@ import {validate as validateSchema} from "./schema_check.mjs";
 import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
 import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
-import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
+import {p03PlannerFields,resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
 import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
 import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
@@ -98,6 +98,25 @@ export function p04DiscoveryReuseIdentity() {
   return reuseValueHash({contract:"p04-page-projection-v2"});
 }
 
+export function supportsModel3dRequirement({root,requirement,provider,contract}={}){
+  const categories=read(root,"build/config/treatment_categories.json");
+  return (requirement?.dataRefs||[]).some(ref=>ref.kind==="model3d")
+    &&(requirement?.candidateTreatmentIds||[]).some(id=>categories.treatments?.[id]?.category==="threeDimensional")
+    &&(provider?.capabilities||[]).includes("model3d")
+    &&(contract?.query?.acceptedMediaKinds||[]).includes("model3d");
+}
+
+export function buildP04Model3dVariants({root,requirement,providerId,provider,contract,profile}={}){
+  if(!supportsModel3dRequirement({root,requirement,provider,contract}))return [];
+  const protectedContext=requirement.inventoryQuery?.protectedContext||requirement.protectedContext||{};
+  const entities=(p03PlannerFields(requirement).queryContext?.entities||[]).slice(0,2);
+  return entities.flatMap(entity=>{
+    const modelRequirement={...requirement,query:entity,mediaType:"model3d",requestedMediaType:"model3d",queryKind:"model3d",filters:{...(requirement.filters||{}),mediaType:"model3d"}};
+    const modelProtectedContext={mode:"structured",exactQuery:null,entities:[entity],places:[],eras:[],exclusions:protectedContext.exclusions||[]};
+    return buildQueryVariants({requirement:modelRequirement,providerId,contract,profile,protectedContext:modelProtectedContext}).map(variant=>({queryVariant:variant,modelEntity:entity}));
+  });
+}
+
 export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false, openOnly = false} = {}) {
   const run = context?.services?.providerFrontier;
   if(typeof run==="function")return run({context,requirements,queries});
@@ -114,7 +133,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
     const contract = contractDoc.providers?.[providerId]?.contract;
     const provider=registry.providers?.find(row=>row.id===providerId);
     const supported=new Set(contract?.mediaTypes||contract?.supportedMediaTypes||provider?.mediaTypes||[]);
-    const compatible=requirements.some(requirement=>{const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;return !kind||supported.size===0||supported.has(kind)||supported.has(({video:"open-video",image:"still"})[kind]||kind);});
+    const compatible=requirements.some(requirement=>{const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;return supportsModel3dRequirement({root:context.root,requirement,provider,contract})||!kind||supported.size===0||supported.has(kind)||supported.has(({video:"open-video",image:"still"})[kind]||kind);});
     const reason=!contract?"provider-contract-missing":contract.routeState!=="QUALIFIED"?"route-not-qualified":contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef?"non-free-or-unproven-route":!qualifiedRoutes.has(providerId)?(qualification.qualificationError||"qualification-evidence-stale"):!compatible?"no-compatible-request-media-kind":null;
     if(reason){skippedProviders.push({providerId,reason});continue;}
     const providerVariants=[];let protectedContextRefused=false;
@@ -123,9 +142,10 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
       const structuredContext=protectedContext.mode!=="exact-query";
       const requestOptions={requirement,providerId,contract,protectedContext,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode};
       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
-      if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
+      const model3dView=supportsModel3dRequirement({root:context.root,requirement,provider,contract});
+      if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind)&&!model3dView)continue;
       const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds,fillProviders}).selected;
-      if(!selected.some(row=>row.providerId===providerId))continue;
+      if(!selected.some(row=>row.providerId===providerId)&&!model3dView)continue;
       if(structuredContext){
         const capability=protectedContextByProvider[providerId];
         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
@@ -134,12 +154,18 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
         if(capability&&capability.adapterFingerprint!==currentFingerprint){skippedProviders.push({providerId,code:"CAPABILITY_UNAVAILABLE",reason:"protected-context-unqualified"});protectedContextRefused=true;providerVariants.length=0;break;}
       }
       try{
-        const built=buildQueryVariants(requestOptions);
+        const built=selected.some(row=>row.providerId===providerId)?buildQueryVariants(requestOptions):[];
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
         const variants=supplied.length?supplied:queries.length===0?built:[];
         for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement)))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        if(model3dView){
+          for(const {queryVariant,modelEntity} of buildP04Model3dVariants({root:context.root,requirement,providerId,provider,contract,profile:context.profile})){
+            const modelRequirement={...requirement,mediaType:"model3d",requestedMediaType:"model3d",queryKind:"model3d"};
+            const resolvedRequest=resolvePProviderRequest({root:context.root,requirement:modelRequirement,variant:queryVariant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant,resolvedRequest,mediaType:"model3d",modelEntity});
+          }
+        }
       }
-      catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
+      catch(error){if(error instanceof ReferenceError||error instanceof SyntaxError)throw error;if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
     }
     if(protectedContextRefused)continue;
     eligible.push(providerId);queryRows.push(...providerVariants);

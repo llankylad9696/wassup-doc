@@ -1,0 +1,3 @@
+**W630 is incomplete.** I added a model3d query view in [p_media_adapters.mjs](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W630/build/tools/lib/p_media_adapters.mjs), capped at two entity queries per eligible provider. It passes `node --check`, `git diff --check`, and `test_p04_discovery_routing.mjs`.
+
+The remaining acceptance work—including model3d relevance filtering, P05 turntable review, P06/P07 end-to-end coverage, the rule and new tests, the required test suite, and the EP001 rehearsal—has not been completed. No `report.md` was created.

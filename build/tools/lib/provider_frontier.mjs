@@ -753,6 +753,7 @@ function recordEntry(runId, query, queryVariantId, pageKey, cursor, {rawResponse
     runId,
     requirementId: query.requirementId,
     providerId: query.providerId,
+    ...(query.filters?.some?.(row=>row.name==="mediaType"&&row.value==="model3d")?{mediaType:"model3d"}:{}),
     queryVariantId,
     pageKey,
     cursor,

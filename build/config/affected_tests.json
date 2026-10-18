@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
+    {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs"]},
+    {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs"]},
+    {"path":"build/tools/lib/provider_frontier.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
+    {"path":"build/schemas/QueryLedgerV2.schema.json","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
+    {"path":"build/tools/lib/p_provider_requests.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {
       "path": "build/tools/lib/designed_candidate.mjs",
       "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_inventory_summary.mjs", "build/tools/test_p07_base_allocation.mjs"]
