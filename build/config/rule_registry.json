@@ -6431,6 +6431,16 @@
       "status": "enforced"
     },
     {
+      "id": "p09-generated-audio-captured-at-generation",
+      "statement": "A generated audio bed (Suno via AI33) is captured once at generation: its https clip bytes are stored in the episode media store and bound to the candidate by content hash, so P09 materialization reads the stored bytes and never refetches or regenerates through a search-provider contract.",
+      "source": "2026-10-18 EP001 rehearsal P09 finding (every Suno bed refused: no provider contract for ai33)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_audio_sourcing.mjs","symbol":"captureGeneratedAudio"},
+        {"kind":"test","file":"build/tools/test_p09_audio_route_materialization.mjs","symbol":"p09-generated-audio-captured-at-generation","assertion":"assert.deepEqual(getEpisodeMedia({root:temp,episode:\"EP901\",sha256:captured.contentHash,extension:\".mp3\"}),audio,\"materialization finds the captured bytes by hash\");"}
+      ],
+      "status":"enforced"
+    },
+    {
       "id": "p09-audio-routes-approved-by-audio-registry",
       "statement": "P09 materializes a music or sfx candidate only when the audio source-class registry approves its provider and kind under the P00-frozen audio policy bytes (paid Suno/AI33 and Freesound included); the zero-cost visual provider qualification governs visual routes only. Changed audio policy bytes fail closed.",
       "source": "2026-10-18 EP001 rehearsal P09 finding (Freesound/AI33 audio refused by the visual qualification); DECISIONS 2026-10-18 paid routes approved",

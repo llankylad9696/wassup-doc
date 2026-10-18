@@ -4,6 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {audioRouteApproval} from "./lib/p_production_media_services.mjs";
+import {captureGeneratedAudio} from "./lib/p_audio_sourcing.mjs";
+import {getEpisodeMedia} from "./lib/episode_media_cas.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 
 // p09-audio-routes-approved-by-audio-registry
 // Audio candidates are materialized under the audio source-class registry + P00-frozen audio policy, never under the zero-cost
@@ -20,4 +23,15 @@ assert.equal(audioRouteApproval({context,providerId:"pexels",kind:"music"}).ok,f
 assert.equal(audioRouteApproval({context:{...context,policy:{audioPolicyRef:{path:relative,sha256:"0".repeat(64)}}},providerId:"freesound",kind:"sfx"}).code,"AUDIO_POLICY_UNAVAILABLE","changed policy bytes fail closed");
 const source=fs.readFileSync(path.join(root,"build/tools/lib/p_production_media_services.mjs"),"utf8");
 assert.match(source,/if\(\["music","sfx"\]\.includes\(candidate\.mediaType\)\)\{\s*const verdict=audioRouteApproval/,"materialize routes audio candidates through the audio registry");
+// p09-generated-audio-captured-at-generation: a Suno bed's bytes are stored once at generation and bound by content hash.
+const temp=makeTestTempDir("p09-generated-audio-");
+try{
+  const audio=Buffer.from("ID3 synthetic generated bed bytes"),context={root:temp,episode:"EP901",runId:`run-v1-${"a".repeat(64)}`};
+  const candidate={candidateId:"ai33-suno-fixture",directUrl:"https://cdn.example/clip.mp3?sig=1",technical:{bytes:null},fieldStates:{contentHash:"UNKNOWN",bytes:"UNKNOWN"},contentHash:null};
+  const captured=await captureGeneratedAudio({context,candidate,download:async(url,dest)=>{fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,audio);}});
+  assert.equal(captured.contentHash,crypto.createHash("sha256").update(audio).digest("hex"));assert.equal(captured.fieldStates.contentHash,"VALUE");
+  assert.deepEqual(getEpisodeMedia({root:temp,episode:"EP901",sha256:captured.contentHash,extension:".mp3"}),audio,"materialization finds the captured bytes by hash");
+  await assert.rejects(captureGeneratedAudio({context,candidate:{...candidate,directUrl:"http://insecure"}}),{code:"PROVIDER_SHAPE_ERROR"});
+  await assert.rejects(captureGeneratedAudio({context,candidate,download:async()=>{throw Object.assign(new Error("reset"),{code:"ECONNRESET"});}}),{code:"ECONNRESET"});
+}finally{removeTempDirSafe(temp);}
 console.log("P09 audio route materialization passed");

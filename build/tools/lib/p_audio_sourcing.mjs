@@ -64,7 +64,24 @@ async function freesoundAdapter({demand,context,transport}){
 async function sunoAdapter({demand,cls,context,transport}){
   const client=transport||context.services?.ai33Client||createAi33Client(rootFor(context));
   const spentCredits=(context.audioSourcingLedger?.demands||[]).flatMap(row=>row.attempts||[]).reduce((sum,row)=>sum+(Number(row.creditCost)||0),0);
-  const result=await generateSunoBed({cls,demand,client,sleep:context.services?.sleep,now:context.services?.now,spentCredits});candidateText.set(result.candidate,demand.query);return {candidates:[result.candidate],creditCost:result.creditCost};
+  const result=await generateSunoBed({cls,demand,client,sleep:context.services?.sleep,now:context.services?.now,spentCredits});
+  const captured=await captureGeneratedAudio({context,candidate:result.candidate});candidateText.set(captured,demand.query);return {candidates:[captured],creditCost:result.creditCost};
+}
+
+// A generated bed cannot be refetched through a search-provider contract (regenerating spends credits and yields a different track,
+// and the clip URL expires), so its bytes are captured once, here, into the episode media store and bound by content hash; P09
+// materialization then reads them from the store (2026-10-18 rehearsal: every Suno bed was refused as "no provider contract for ai33").
+const GENERATED_AUDIO_EXTENSIONS=new Set([".mp3",".wav",".m4a",".aac",".ogg",".flac"]);
+export async function captureGeneratedAudio({context,candidate,download=null}){
+  const url=candidate?.directUrl;if(typeof url!=="string"||!/^https:\/\//.test(url))throw Object.assign(new Error("generated audio has no https clip URL to capture"),{code:"PROVIDER_SHAPE_ERROR"});
+  const root=rootFor(context),ext=(()=>{try{const value=path.extname(new URL(url).pathname).toLowerCase();return GENERATED_AUDIO_EXTENSIONS.has(value)?value:".bin";}catch{return ".bin";}})();
+  const temp=path.join(root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","generated",`${candidate.candidateId}${ext}.part`);
+  const fetchTo=download||(await import("./http.mjs")).download;
+  try{await fetchTo(url,temp,{maxBytes:200*1024*1024,timeoutMs:120000,expectedKind:"audio"});}catch(error){throw Object.assign(new Error(`generated audio capture failed: ${String(error?.message||error).slice(0,300)}`),{code:error?.code&&/TRANSPORT|RATE|TIMEOUT|ECONN/.test(error.code)?error.code:"TRANSPORT_FAILURE"});}
+  const bytes=fs.readFileSync(temp);fs.rmSync(temp,{force:true});
+  if(!bytes.length)throw Object.assign(new Error("generated audio capture returned no bytes"),{code:"PROVIDER_SHAPE_ERROR"});
+  const {putEpisodeMedia}=await import("./episode_media_cas.mjs"),stored=putEpisodeMedia({root,episode:context.episode,bytes,extension:ext});
+  return {...candidate,contentHash:stored.sha256,technical:{...candidate.technical,bytes:bytes.length},fieldStates:{...candidate.fieldStates,contentHash:"VALUE",bytes:"VALUE"}};
 }
 
 export const AUDIO_CLASS_ADAPTERS=Object.freeze({"owned-sfx-kit":ownedAdapter,"openverse-cc0-cc-by":openverseAdapter,"freesound-sfx":freesoundAdapter,"suno-ai33-ambience":sunoAdapter});
