@@ -29,6 +29,16 @@ if [ ! -f "$order" ] || ! grep -qiE '^START FROM:[[:space:]]*[^[:space:]]' "$ord
   echo "lane refused: order needs START FROM:, HISTORY:, and Acceptance evidence before dispatch" >&2
   exit 69
 fi
+kind_check="$(grep -m1 -iE '^Kind:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Kk]ind:[[:space:]]*//; s/[[:space:]]+$//' | tr 'A-Z' 'a-z')"
+if [ "$kind_check" = implementation ]; then
+  design_check="$(grep -m1 -iE '^Design:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Dd]esign:[[:space:]]*//; s/[[:space:]]+$//')"
+  design_path="$root/$design_check"
+  [ -f "$design_path" ] || design_path="$design_check"
+  if [ -f "$design_path" ] && grep -q 'build/schemas/' "$design_path" && ! grep -q '^Consumers:' "$design_path"; then
+    echo "lane refused: design changes a schema but has no Consumers: line" >&2
+    exit 70
+  fi
+fi
 # Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
 # a missing worktree is created fresh from HEAD. LANE_WORKTREE overrides the path (still never the main checkout).
