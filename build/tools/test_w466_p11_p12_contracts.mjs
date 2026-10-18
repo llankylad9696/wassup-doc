@@ -150,7 +150,7 @@ test("R3: parsed route plus qualification-writer evidence accepts empty fallback
       const body=JSON.parse(options.body);
       if(String(url).includes(":countTokens"))return new Response(JSON.stringify({totalTokens:120}),{status:200});
       assert(String(url).includes(":generateContent"));calls++;
-      const prompt=body.contents[0].parts.at(-1).text,requestId=/requestId=([^;]+)/.exec(prompt)?.[1]?.replace(/-(?:confirm|third|image-tie)$/,"");// W648: accepts are confirmed by a second observation
+      const prompt=body.contents[0].parts.at(-1).text,requestId=/requestId=([^;]+)/.exec(prompt)?.[1]?.replace(/-(?:confirm|third|image-tie)$/,"").replace(/-q[a-f0-9]{12}$/,"");// W648: accepts are confirmed by a second observation
       const definition=benchmark.cases.find(row=>row.request.requestId===requestId);assert(definition);
       const observation={observations:definition.request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:definition.expected.answers[q.questionId][0]})),verdict:definition.expected.verdict,findings:definition.expected.requiredFindingCodes.map(code=>({code,severity:"error",mediaIds:definition.request.promptQuestions[0].mediaIds,detail:"isolated benchmark fixture"}))};
       return new Response(JSON.stringify({responseId:`w466-offline-${calls}`,candidates:[{content:{parts:[{text:JSON.stringify(observation)}]},finishReason:"STOP"}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200});
@@ -158,7 +158,7 @@ test("R3: parsed route plus qualification-writer evidence accepts empty fallback
     const result=await qualifyGeminiActualMedia({root,manifestPath:benchmarkPath,outDir:"build/qualification/isolated",maxRequests:8,maxUsd:0,live:true});
     assert.equal(result.status,"QUALIFIED",JSON.stringify(result));assert.equal(calls,2*benchmark.cases.length,"W648: every case is observed twice (a PASS is confirmed; a FAIL is escalated)");
     const options={root,qualificationPath:result.qualificationPath};
-    assert.equal(validateGeminiActualMediaQualification({...options,path:options.qualificationPath}).ok,true);
+    {const v=validateGeminiActualMediaQualification({...options,path:options.qualificationPath});assert.equal(v.ok,true,JSON.stringify(v));}
     assert.equal(inspectGeminiActualMediaObserver(options).code,"QUALIFIED");
     const routingFile=path.join(root,"build/config/llm_routing.json"),routing=JSON.parse(fs.readFileSync(routingFile,"utf8"));
     for(const change of [{fallbackModels:["other"]},{fallbackModels:null},{model:"other"},{requiresAudio:false},{requiresVision:false},{provider:"other"},{maxTokens:4096},{mayAccept:true},{allowModelFallback:true},{unexpected:true}]){
