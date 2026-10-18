@@ -30,7 +30,7 @@ export function audioRouteApproval({context,providerId,kind}){
   const ref=context?.policy?.audioPolicyRef,root=path.resolve(context?.root||"."),file=ref&&typeof ref.path==="string"?path.resolve(root,ref.path):null;
   if(!file||!file.startsWith(`${root}${path.sep}`)||!fs.existsSync(file)||sha(fs.readFileSync(file))!==ref.sha256)return {ok:false,code:"AUDIO_POLICY_UNAVAILABLE"};
   const audioPolicy=JSON.parse(fs.readFileSync(file,"utf8")),{registry}=loadAudioSourceClassRegistry(),listed=(registry.classes||[]).find(row=>(row.providerIds||[]).includes(providerId));
-  return classifyAudioSource({registry,audioPolicy,providerId,kind,license:listed?.licenses?.[0]||null});
+  return {...classifyAudioSource({registry,audioPolicy,providerId,kind,license:listed?.licenses?.[0]||null}),acquisition:listed?.acquisition||null};
 }
 
 const VISUAL_VERDICTS=new Set(["MATCH","PARTIAL","MISMATCH","UNVIEWABLE"]);
@@ -111,6 +111,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(["music","sfx"].includes(candidate.mediaType)){
       const verdict=audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType});
       if(!verdict.ok)throw fail("CAPABILITY_UNAVAILABLE",`audio route ${candidate.providerId} is not approved for ${candidate.mediaType}: ${verdict.code}`);
+      // A generated bed is captured into the episode store at generation (p_audio_sourcing captureGeneratedAudio); it is never refetched.
+      if(verdict.acquisition==="generated")throw fail("STALE_CHECKPOINT",`generated audio ${candidate.candidateId} (contentHash ${candidate.contentHash||"none"}, ext ${extension}) is not in the episode media store`);
     }else{
       const {qualifyProviderRoutes}=await import("./p_media_adapters.mjs");
       if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
@@ -134,7 +136,9 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   else fs.writeFileSync(file,bytes,{flag:"wx"});
   try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
   const relativePath=path.relative(root,file).replaceAll("\\","/");
-  const providerContract=candidate.providerId==="owned-library"?{}:loadProviderContract(root,candidate.providerId);
+  // Owned files and generated audio have no search-provider contract; their technical probe uses the engine defaults.
+  const generatedAudio=["music","sfx"].includes(candidate.mediaType)&&audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType}).acquisition==="generated";
+  const providerContract=candidate.providerId==="owned-library"||generatedAudio?{}:loadProviderContract(root,candidate.providerId);
   const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
   const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
