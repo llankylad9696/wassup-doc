@@ -79,3 +79,11 @@ console.log("P09 selection binding passed");
   }finally{removeTempDirSafe(dir);}
 }
 console.log("P09 checkpoint identity passed");
+
+// p09-escalated-review-evidence-schema: an escalated reviewer carries firstPassResponse + escalation + effectiveVerdict, which both
+// audition schemas must admit (2026-10-18 rehearsal: every escalated review was rejected as "unexpected property").
+for(const [file,pick] of [["build/schemas/PAudioAuditionV2.schema.json",s=>s.properties.executionEvidence.properties.reviewer],["build/schemas/GeminiPAudioAuditionV1.schema.json",s=>s.properties.reviewer]]){
+  const reviewer=pick(JSON.parse(fs.readFileSync(path.join(root,file),"utf8")));
+  for(const key of ["firstPassResponse","escalation","effectiveVerdict"])assert.ok(reviewer.properties[key],`${file} admits reviewer.${key}`);
+}
+console.log("P09 escalated review schema passed");
