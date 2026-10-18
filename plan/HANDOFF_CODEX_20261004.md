@@ -5646,3 +5646,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   registry row preship-pool-cpu-bounded-budget, general-lane queue cap restored). Fixture create 58.7 s -> 33.4 s. 8 tests PASS.
   Empty .worktrees/W641 dir held by a handle (harmless). NOT in ship i; goes in the next batch with anything else found.
 - RUNNING: ship 20261018i (batched ship #2) + waiter -> bash .tmp/ep001_canary_p05.sh on rc=0.
+
+## UPDATE 435 (2026-10-18 ~21:00 SAST) - ship i failed wave 2 (schema regen); ship j RUNNING; process fixes ordered
+- Ship 20261018i: wave 1 (428) PASS; wave 2 FAILED test_artifact_set_schema_sync (PipelineArtifactSetV1 not regenerated after
+  foldedRules/foldedRuleOutcomes). b29640d regenerated via syncArtifactSetSchema. Ship 20261018j RUNNING from HEAD (includes W641);
+  the same background command starts bash .tmp/ep001_canary_p05.sh on rc=0.
+- Professional-standard review (user asked): three gaps. (1) lanes merged without a post-merge test:affected -> W642 (RUNNING,
+  .worktrees/W642): collect_lane.sh --merge <ID> <sha> merges, runs test:affected --base pre-merge, reverts on failure; (2) designs
+  must carry a Consumers: line when touching build/schemas (lane.sh refusal, in W642); (3) lane worktrees cannot run the full check
+  (vendor/HyperFrames/EPERM) -> W642a facts (queued: dispatches when ship j preship ends), then a fix design.
+- From W642 merge on: collect every lane ONLY via plan/tools/collect_lane.sh --merge.
