@@ -5622,3 +5622,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   (823 s), lane ordering, adopted_provider_channel git cost. W641a facts were thin (lane worktree has no untracked ship logs; copy
   of the 1f pool log kept at plan/orders/W641a/preship_20261018f.log). Known: 19 git-heavy tests share 3 workers; utilisation 18%.
   After W641b: frozen W641 speed-up design (Luna), ship with the next batch.
+
+## UPDATE 432 (2026-10-18 ~20:05 SAST) - ship #2 in preship; follow-ons automated
+- W641a/W641b facts collected (plan/orders/W641{a,b}/facts.md). Key: pool runs 15 workers on 12 CPUs / 4.3 GiB free; memo test 823 s
+  pooled vs 50 s solo; release train 998 vs 455; adopted_provider_channel fixture 107 s x 7 calls. W641 frozen
+  (plan/orders/W641/W641.opus.md): CPU-bounded worker budget (fs-heavy 4->2, total cpus-1), fixture git parallel checkout,
+  PRESHIP_SLOWEST timing lines.
+- Automated (background, this session): (a) when ship 20261018h preship ends -> dispatch W641 Luna lane (held until then so the lane
+  does not oversubscribe the ship); (b) when ship 20261018h exits rc=0 -> bash .tmp/ep001_canary_p05.sh (P00-P04, stop before P05).
+  If the session died: check plan/orders/W641/dispatch.out and <channel>/build/runtime/autopilot_canary_p05_20261018.log; run
+  whichever did not start.
