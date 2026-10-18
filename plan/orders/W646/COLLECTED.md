@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18T21:52:32Z merge=5039d0c lane=317f5d7 gate=pass base=d25606a regate=isolated .worktrees/regate-W646 at 316f93c: 350 passed; test_auto_repair_runner failed in the pool and its in-pool solo rerun (machine loaded by the P05 canary) but passed alone in the same worktree (git show under contention); 10 other FLAKY_UNDER_LOAD logged
