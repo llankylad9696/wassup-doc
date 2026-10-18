@@ -24,7 +24,7 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
-import {unboundRequiredParams} from "./lib/p10_param_binders.mjs";
+import {engineOfferBlockers} from "./lib/p10_param_binders.mjs";
 
 let registryById=null;
 export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registry=null}={}){
@@ -35,7 +35,7 @@ export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registr
 // option P10 can never render is not an editorial choice (2026-10-18 rehearsal: 110 of 279 picks degraded to the safety net).
 function engineBindable(treatmentId,row,opportunity){
   if(!registryById){const rows=loadTreatmentRegistry().treatments||[];registryById=new Map(rows.map(item=>[item.id,item]));}
-  return unboundRequiredParams({treatment:registryById.get(treatmentId),candidateKind:row.kind,opportunities:[opportunity]}).length===0;
+  return engineOfferBlockers({treatment:registryById.get(treatmentId),candidateKind:row.kind,opportunities:[opportunity]}).length===0;
 }
 
 const TASK = "p07-base-allocation";
@@ -344,6 +344,6 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives});
   let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
   if(!initialRepair&&repairs.left>0){repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:previousBeatsOf(allocation)}});evaluation=evaluate(allocation);}
-  if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
+  if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}${row.message?` (${String(row.message).slice(0,200)})`:""}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
   return allocation;
 }

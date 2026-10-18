@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {loadTreatmentRegistry, validateTreatmentParams} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
-import {bindEngineParams, contextText, unboundRequiredParams} from "./lib/p10_param_binders.mjs";
+import {bindEngineParams, contextText, engineOfferBlockers, unboundRequiredParams} from "./lib/p10_param_binders.mjs";
 
 const registry = loadTreatmentRegistry(process.cwd()), byId = new Map(registry.treatments.map(row => [row.id, row]));
 const opportunity = {opportunityId: "opp-1", context: {places: [{label: "Hoover Dam"}], entities: [{name: "concrete dam", type: "object"}, {name: "Bureau of Reclamation", type: "organization"}], claims: [{text: "NASA describes the mineralized shoreline band left by previously submerged parts of Lake Mead as a bathtub ring."}]}};
@@ -36,4 +36,13 @@ assert.deepEqual(scene.errors, []); assert.equal(scene.params.cardHeadline, oppo
 const kept = bindAndValidate("titlecard-calm", {parameterOptions: [{name: "title", value: "Black Canyon"}]});
 assert.equal(kept.params.title, "Black Canyon", "an editor-set param is never overwritten");
 assert.deepEqual(bindEngineParams({treatment: byId.get("push-in"), beat: {parameterOptions: []}, opportunities: [opportunity], asset: {...asset, sourceHash: "bad"}, candidate}).bound, [], "an asset without a verified hash binds no source");
+const blockers = (id, kind) => engineOfferBlockers({treatment: byId.get(id), candidateKind: kind, opportunities: [opportunity]});
+assert.deepEqual(blockers("object-3d", "image"), ["assetClass:image"], "object-3d is never offered on a photo");
+assert.deepEqual(blockers("object-3d", "video"), ["assetClass:video"], "object-3d is never offered on a clip");
+assert.deepEqual(blockers("object-3d", "model3d"), [], "object-3d takes a 3D model");
+assert.deepEqual(blockers("still-motion", "video"), ["assetClass:video"], "a still treatment is never given a clip");
+assert.deepEqual(blockers("video", "image"), ["assetClass:image"]);
+assert.deepEqual(blockers("push-in", "image"), []);
+assert.deepEqual(blockers("parallax-zoom", "image"), ["param:depthMap", "param:foregroundFile", "param:foregroundSha256"]);
+assert.deepEqual(blockers("object-3d", "designed"), [], "designed beats are materialized whole");
 console.log("test_p10_param_binders: PASS");

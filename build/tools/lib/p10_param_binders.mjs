@@ -69,3 +69,22 @@ export function bindEngineParams({treatment, beat, opportunities = [], asset = n
   }
   return {parameterOptions: [...present.values()], bound};
 }
+
+// The one map from a candidate's media kind to the treatment assetClasses that accept it (also P12 seam repair). A treatment is
+// offered only for media it declares: object-3d takes a 3D model, never a photo or a clip (2026-10-18 rehearsal: P07 put object-3d
+// on stills and videos because nothing upstream compared assetClasses with the candidate's kind).
+export const MEDIA_CLASSES = Object.freeze({
+  video: Object.freeze(["video", "archival-video"]),
+  image: Object.freeze(["image", "photo", "document", "archival-image", "reviewed-media"]),
+  model3d: Object.freeze(["3d", "model", "glb", "gltf"]),
+});
+const KIND_ALIASES = Object.freeze({photo: "image", document: "image", footage: "video", model: "model3d", "3d": "model3d", glb: "model3d", gltf: "model3d"});
+export function mediaClassesFor(candidateKind) { return MEDIA_CLASSES[KIND_ALIASES[candidateKind] || candidateKind] || null; }
+
+/** Why the engine cannot offer `treatment` on this candidate: [] when it can (asset class accepted and every required param bound). */
+export function engineOfferBlockers({treatment, candidateKind, opportunities = []} = {}) {
+  if (!treatment || candidateKind === "designed") return [];
+  const classes = mediaClassesFor(candidateKind);
+  if (!classes || !(treatment.assetClasses || []).some(name => classes.includes(name))) return [`assetClass:${candidateKind ?? "unknown"}`];
+  return unboundRequiredParams({treatment, candidateKind, opportunities}).map(name => `param:${name}`);
+}

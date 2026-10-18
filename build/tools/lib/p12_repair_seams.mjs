@@ -4,6 +4,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {CAUSE_OPERATIONS} from "./p12_targeted_repair.mjs";
+import {MEDIA_CLASSES} from "./p10_param_binders.mjs";
 
 // W509 seam adapters for the P12 targeted repair loop. The loop (p12_targeted_repair.mjs) is stage-agnostic;
 // this module holds the per-defect-class repair logic and the thin orchestration over the existing stage seams:
@@ -93,7 +94,6 @@ export function selectOperationRepair({defect, history, target = null} = {}) {
 //     staticHold.maxHoldSeconds as the upper bound; AND assetClasses covers the media kind. The registry declares no "minimum readable dwell" field.
 // Never eligible: unregistered, status other than "qualified", a `hold`, the treatment already on the beat, one already tried and reverted on it, or an
 // entry that names different media than the beat's.
-const MEDIA_CLASSES = Object.freeze({video: ["video", "archival-video"], image: ["image", "photo", "document", "archival-image", "reviewed-media"]});
 const SAFE_AREA_SIDES = ["left", "right", "top", "bottom"];
 const finite = value => typeof value === "number" && Number.isFinite(value);
 
