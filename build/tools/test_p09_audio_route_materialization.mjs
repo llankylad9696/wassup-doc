@@ -62,3 +62,20 @@ console.log("P09 audio route materialization passed");
   assert.deepEqual(seen.available.map(row=>[row.requirementId,row.options]),[["chapter:c1",["o-chapter"]],["b1",["o-beat"]]],"each requirement is offered only its own options");
 }
 console.log("P09 selection binding passed");
+
+// p09-checkpoint-identity-change-redoes-unit: a checkpoint for different inputs is redone; corrupted bytes under the same identity fail closed.
+{
+  const {audioSelectionCheckpoint,persistAudioSelectionCheckpoint}=await import("./p09_audio_plan.mjs");
+  const dir=makeTestTempDir("p09-checkpoint-");
+  try{
+    const context={root:dir,episode:"EP901",runId:`run-v1-${"c".repeat(64)}`,policy:{}},args={context,allocation:{allocationId:"a",beats:[]},options:[],silencePolicies:[],requirements:[],auditions:[]};
+    const first=audioSelectionCheckpoint(args);assert.equal(first.reused,false);
+    persistAudioSelectionCheckpoint(first,{options:[],selections:[]});
+    assert.equal(audioSelectionCheckpoint(args).reused,true,"unchanged inputs reuse the checkpoint");
+    const changed=audioSelectionCheckpoint({...args,allocation:{allocationId:"b",beats:[]}});
+    assert.equal(changed.reused,false);assert.equal(changed.replacedStale,true,"changed inputs redo the decision instead of blocking the stage");
+    const saved=JSON.parse(fs.readFileSync(first.file,"utf8"));saved.payload.selections.push({kind:"music"});fs.writeFileSync(first.file,JSON.stringify(saved));
+    assert.throws(()=>audioSelectionCheckpoint(args),{code:"STALE_CHECKPOINT"},"tampered bytes under the same identity fail closed");
+  }finally{removeTempDirSafe(dir);}
+}
+console.log("P09 checkpoint identity passed");

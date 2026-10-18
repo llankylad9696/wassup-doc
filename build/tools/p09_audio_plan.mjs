@@ -372,7 +372,10 @@ export function audioSelectionCheckpoint({context,allocation,options,silencePoli
   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio/selection.checkpoint.json");
   if(fs.existsSync(file)){
     let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 selection checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
-    if(saved.schemaVersion!==1||saved.inputHash!==inputHash||saved.payloadHash!==pHash(saved.payload))throw Object.assign(new Error("P09 selection checkpoint identity or bytes changed"),{code:"STALE_CHECKPOINT"});
+    // Reuse identity: a checkpoint for different inputs is simply not reused (the decision is redone and overwritten); only a checkpoint
+    // whose bytes no longer match its own identity fails closed (2026-10-18 rehearsal: an input change left P09 permanently BLOCKED).
+    if(saved.schemaVersion===1&&saved.inputHash!==inputHash)return {file,inputHash,selection:null,reused:false,replacedStale:true};
+    if(saved.schemaVersion!==1||saved.payloadHash!==pHash(saved.payload))throw Object.assign(new Error("P09 selection checkpoint identity or bytes changed"),{code:"STALE_CHECKPOINT"});
     const current=new Map(options.map(row=>[row.optionId,row]));
     if(saved.payload.options.some(row=>!current.has(row.optionId)||pHash(row)!==pHash(current.get(row.optionId)))||saved.payload.selections.some(row=>row.candidateId&&!options.some(option=>option.candidateId===row.candidateId&&option.kind===row.kind&&option.requirementId===row.requirementId)))throw Object.assign(new Error("P09 selection checkpoint names stale audio options"),{code:"STALE_CHECKPOINT"});
     return {file,inputHash,selection:saved.payload,reused:true};
@@ -397,7 +400,8 @@ export function audioAuditionCheckpoint({context,candidate,asset,requirement,aud
   let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 audio audition checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
   const errors=validatePAudioAudition(saved.audition,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId}).errors;
   const windowPath=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash,startMs:saved.audition?.window?.startMs,endMs:saved.audition?.window?.endMs}).slice(0,32)}.wav`);
-  if(saved.schemaVersion!==1||saved.inputHash!==inputHash||saved.payloadHash!==pHash(saved.audition)||errors.length||!fs.existsSync(windowPath)||fileHash(windowPath)!==saved.audition.windowHash)throw Object.assign(new Error("P09 audio audition checkpoint is stale or media bytes changed"),{code:"STALE_CHECKPOINT"});
+  if(saved.schemaVersion===1&&saved.inputHash!==inputHash)return {file,inputHash,audition:null,reused:false,replacedStale:true};
+  if(saved.schemaVersion!==1||saved.payloadHash!==pHash(saved.audition)||errors.length||!fs.existsSync(windowPath)||fileHash(windowPath)!==saved.audition.windowHash)throw Object.assign(new Error("P09 audio audition checkpoint is stale or media bytes changed"),{code:"STALE_CHECKPOINT"});
   return {file,inputHash,audition:saved.audition,reused:true};
 }
 export function persistAudioAuditionCheckpoint(checkpoint,audition){
