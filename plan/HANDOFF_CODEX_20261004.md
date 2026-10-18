@@ -5384,3 +5384,19 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   re-run from the failing stage; P11 renders for real (long).
 - Usage 09:33: 5h 11%, weekly 97% (resets 10:00 SAST). Still open from audits: W632 (P07 per-shot evidence persistence, 2nd-channel P00
   fixture SCHEMA_MISMATCH), W633 (seam continuity, short dropouts, lip-sync offset), W630 steps 4-6, W631 census after rehearsal hits P13.
+
+## UPDATE 414 (2026-10-18 ~09:50 SAST) - W634 + W635 collected; P09 rehearsal defect fixed; rehearsal23 running
+- User 2026-10-18 (DECISIONS row, verbatim there): paid routes approved wherever needed to prove EP001; quota may run to 100% this window.
+- W634 COLLECTED (351cd14): P12 photosensitive flash detection inside the existing single-decode ffmpeg diagnostics pass; director
+  raised that call's stderr buffer to 512 MB (per-frame YAVG metadata would overflow the 24 MB default on long/60 fps masters).
+- W635 COLLECTED (27f44a2): .p-safe-zone inset = adaptive safeMarginPx (10%); P11 pinned check runs --json and TEXT_OUTSIDE_TITLE_SAFE
+  fires on clipped_text/container_overflow/text_box_overflow/canvas_overflow at any severity - VERIFIED on a real chapter with the
+  pinned HyperFrames in main (test_title_safe_containment). Director reverted Luna's wrapping of designed layers in the inset zone
+  (would have shrunk full-bleed maps/charts to 80%). OPEN: text INSIDE designed templates is not yet measured against title-safe.
+  Worktrees W634/W635 retired; COLLECTED markers written (W634, W635, W637).
+- Rehearsal finding fixed (4251dd1): P09 materialize() checked audio candidates against the zero-cost VISUAL provider qualification,
+  so every Freesound/AI33 audio candidate was refused (stage BLOCKED CAPABILITY_UNAVAILABLE after 313 s; would block live P09 too).
+  Audio now uses audioRouteApproval (audio source-class registry + P00-frozen audio policy bytes); rule
+  p09-audio-routes-approved-by-audio-registry; test_p09_audio_route_materialization.
+- RUNNING: rehearsal23 (W624_LIVE_STAGES=P09 W624_START_STAGE=P09, copy 20261017T102642Z-02588b60) -> .tmp/t3d/rehearsal23.out.
+  NEXT: read it; fix each finding; continue P10-P13 (P11 = real full render).
