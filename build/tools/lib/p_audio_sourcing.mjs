@@ -64,8 +64,18 @@ async function freesoundAdapter({demand,context,transport}){
 async function sunoAdapter({demand,cls,context,transport}){
   const client=transport||context.services?.ai33Client||createAi33Client(rootFor(context));
   const spentCredits=(context.audioSourcingLedger?.demands||[]).flatMap(row=>row.attempts||[]).reduce((sum,row)=>sum+(Number(row.creditCost)||0),0);
+  // Reuse (HARD RULE): a bed already generated and captured for this episode demand is reused, never regenerated (each generation spends
+  // credits and yields a different track). The record lives in the episode work area, so P13's episode purge removes it.
+  const root=rootFor(context),reuseFile=path.join(root,"videos",context.episode,"_work","ai33_reuse","suno",`${hash({adapter:"ai33-suno-bed-v1",demandId:demand.demandId,role:demand.role||demand.query,durationSec:demand.durationSec})}.json`);
+  if(fs.existsSync(reuseFile)){
+    let record=null;try{record=JSON.parse(fs.readFileSync(reuseFile,"utf8"));}catch{}
+    const {getEpisodeMedia}=await import("./episode_media_cas.mjs");
+    if(record?.candidate?.contentHash&&getEpisodeMedia({root,episode:context.episode,sha256:record.candidate.contentHash,extension:record.extension})){candidateText.set(record.candidate,demand.query);return {candidates:[record.candidate],creditCost:0,reused:true};}
+  }
   const result=await generateSunoBed({cls,demand,client,sleep:context.services?.sleep,now:context.services?.now,spentCredits});
-  const captured=await captureGeneratedAudio({context,candidate:result.candidate});candidateText.set(captured,demand.query);return {candidates:[captured],creditCost:result.creditCost};
+  const captured=await captureGeneratedAudio({context,candidate:result.candidate});
+  fs.mkdirSync(path.dirname(reuseFile),{recursive:true});const tmp=`${reuseFile}.${process.pid}.tmp`;fs.writeFileSync(tmp,JSON.stringify({schemaVersion:1,candidate:captured,extension:captured.captureExtension,creditCost:result.creditCost})+"\n");fs.renameSync(tmp,reuseFile);
+  candidateText.set(captured,demand.query);return {candidates:[captured],creditCost:result.creditCost};
 }
 
 // A generated bed cannot be refetched through a search-provider contract (regenerating spends credits and yields a different track,
@@ -81,7 +91,8 @@ export async function captureGeneratedAudio({context,candidate,download=null}){
   const bytes=fs.readFileSync(temp);fs.rmSync(temp,{force:true});
   if(!bytes.length)throw Object.assign(new Error("generated audio capture returned no bytes"),{code:"PROVIDER_SHAPE_ERROR"});
   const {putEpisodeMedia}=await import("./episode_media_cas.mjs"),stored=putEpisodeMedia({root,episode:context.episode,bytes,extension:ext});
-  return {...candidate,contentHash:stored.sha256,technical:{...candidate.technical,bytes:bytes.length},fieldStates:{...candidate.fieldStates,contentHash:"VALUE",bytes:"VALUE"}};
+  const captured={...candidate,contentHash:stored.sha256,technical:{...candidate.technical,bytes:bytes.length},fieldStates:{...candidate.fieldStates,contentHash:"VALUE",bytes:"VALUE"}};
+  Object.defineProperty(captured,"captureExtension",{value:ext,enumerable:false});return captured;
 }
 
 export const AUDIO_CLASS_ADAPTERS=Object.freeze({"owned-sfx-kit":ownedAdapter,"openverse-cc0-cc-by":openverseAdapter,"freesound-sfx":freesoundAdapter,"suno-ai33-ambience":sunoAdapter});

@@ -36,5 +36,15 @@ try{
   assert.deepEqual(getEpisodeMedia({root:temp,episode:"EP901",sha256:captured.contentHash,extension:".mp3"}),audio,"materialization finds the captured bytes by hash");
   await assert.rejects(captureGeneratedAudio({context,candidate:{...candidate,directUrl:"http://insecure"}}),{code:"PROVIDER_SHAPE_ERROR"});
   await assert.rejects(captureGeneratedAudio({context,candidate,download:async()=>{throw Object.assign(new Error("reset"),{code:"ECONNRESET"});}}),{code:"ECONNRESET"});
+  // p09-generated-audio-reused: a bed already generated + captured for this demand is reused; the paid route is never called again.
+  const {AUDIO_CLASS_ADAPTERS}=await import("./lib/p_audio_sourcing.mjs"),{putEpisodeMedia}=await import("./lib/episode_media_cas.mjs");
+  const demand={demandId:"chapter:c1",kind:"music",role:"vast canyon wind",query:"vast canyon wind",durationSec:42};
+  const stored=putEpisodeMedia({root:temp,episode:"EP901",bytes:audio,extension:".mp3"});
+  const reuseKey=crypto.createHash("sha256").update(JSON.stringify({adapter:"ai33-suno-bed-v1",demandId:demand.demandId,role:demand.role,durationSec:demand.durationSec})).digest("hex");
+  const reuseFile=path.join(temp,"videos","EP901","_work","ai33_reuse","suno",`${reuseKey}.json`);fs.mkdirSync(path.dirname(reuseFile),{recursive:true});
+  fs.writeFileSync(reuseFile,JSON.stringify({schemaVersion:1,candidate:{...candidate,contentHash:stored.sha256},extension:".mp3",creditCost:3600}));
+  const paidRoute=new Proxy({},{get:()=>async()=>{throw new Error("the paid Suno route must not be called for a reused bed");}});
+  const reused=await AUDIO_CLASS_ADAPTERS["suno-ai33-ambience"]({demand,cls:registry.classes.find(row=>row.id==="suno-ai33-ambience"),context,transport:paidRoute});
+  assert.equal(reused.creditCost,0);assert.equal(reused.candidates[0].contentHash,stored.sha256,"the stored bed is reused without spending credits");
 }finally{removeTempDirSafe(temp);}
 console.log("P09 audio route materialization passed");
