@@ -5400,3 +5400,27 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   p09-audio-routes-approved-by-audio-registry; test_p09_audio_route_materialization.
 - RUNNING: rehearsal23 (W624_LIVE_STAGES=P09 W624_START_STAGE=P09, copy 20261017T102642Z-02588b60) -> .tmp/t3d/rehearsal23.out.
   NEXT: read it; fix each finding; continue P10-P13 (P11 = real full render).
+
+## UPDATE 415 (2026-10-18 ~10:50 SAST) - SHIP RUNNING; live EP001 canary next (stop before P09); P09 rehearsal fixes x5; storage tool
+- User 2026-10-18: run EP001 live on the ready stages while downstream stages are fixed ("why can't episode 1 run on the stages that
+  are now ready"); keep storage clean always (hard rule). Weekly quota reset 10:00 (2%).
+- SHIP RUNNING: `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` from f59073c (log plan/orders/W449/ship_20261018_runner.out;
+  in preship check since 10:12). AFTER IT ADOPTS: remove my 10-16 hold ../channels/titanic-works/build/runtime/autopilot_pause_request.json
+  (requestId 326f557a..., reason "hold EP001 after P04 until the one-shot fix batch ships"), then in the channel run the bounded canary
+  `npm.cmd run autopilot -- --canary --stop-before P09` (PRODUCTION_AGENT=agent, CODEX_CLI_PATH as start_autopilot) in background.
+  Live P03-P08 run while the rehearsal proves P09-P13; a SECOND ship (P09 fixes below + whatever P10-P13 find) must adopt before
+  the canary is released past P09.
+- P09 rehearsal fixes since UPDATE 414 (all committed after f59073c except where noted, so they need ship #2):
+  d59bef9 Suno beds captured at generation into the episode media store (generated audio can't be refetched); f59073c generated audio
+  fails closed if missing + probes without a search contract; 88e2b5b searched audio (Openverse/Freesound) downloads directly under its
+  `<provider>-audio-v1` adapter contract (every SFX failed the visual contract hash); ad2a426 Suno reuse per episode demand
+  (videos/EP/_work/ai33_reuse/suno; retries had regenerated beds and re-spent credits); 4fcf9d8 P09 Gemini audio benchmark re-approved
+  by director (7-day approval lapsed 2026-10-17 20:41) + live qualification QUALIFIED ($0, 6 calls) - live channel had NO current P09
+  audio qualification, would have blocked live P09.
+- Rehearsal copy note: the copy holds the channel's OLDER engine files for hashing; copied main's llm_client.mjs into it (qualification
+  binds it). Do NOT copy llm_routing.json (changes P00 routing projection -> STALE). Better long-term: sync the engine tree into the
+  copy the way channel_sync does. RUNNING: rehearsal29 (P09 live) -> .tmp/t3d/rehearsal29.out.
+- Storage: NEW plan/tools/safe_remove_tree.mjs (repo .tmp/ or build/.tmp-* only; unlinks junctions/symlinks first, re-scans, deletes
+  bottom-up; refuses protected trees; verified junction + hard-link targets survive). Removed old rehearsal copy
+  .tmp/w624-rehearsal/20261017T093409Z-e3a1d756 (5.4 GB logical, mostly hard links). Disk 41 GB free (92% used). A du census of .tmp,
+  .worktrees, .claude/worktrees, videos, channel videos/runtime is running (task bk2ozm4j3); next: remove what is unneeded with the tool.
