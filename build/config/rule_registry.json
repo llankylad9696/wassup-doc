@@ -4249,6 +4249,30 @@
       "status": "enforced"
     },
     {
+      "id": "p12-photosensitive-flash-check",
+      "statement": "P12 measures per-frame luma from the final master, rejects measurement failure, and fails delivery when any one-second window contains more photosensitive flashes than the frozen delivery profile permits.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Gold-standard audit of the whole agent (user 2026-10-17); implementation design plan/orders/W634/W634.opus.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/render_oracle.mjs",
+          "symbol": "parseFlashes"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/final_media_audit.mjs",
+          "symbol": "photosensitive-flash"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_flash_detection.mjs",
+          "symbol": "P12 flash detector measures steady and flashing lavfi clips and fails closed without frames",
+          "assertion": "test(\"P12 flash detector measures steady and flashing lavfi clips and fails closed without frames\",{timeout:120000},()=>{"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "narration-auto-reread",
       "statement": "When P02 finds narration/script mismatches, it re-reads only the affected script paragraphs through the AI33 route in the channel's locked user-selected voice (engine narration with a matching manifest, or supplied narration under the recorded user authority), loudness-matches each part to the narration, splices it, re-verifies the whole narration with an independent AssemblyAI transcript and the same strict beat diff for at most two attempts per run and two adopted automatic revisions per job, and publishes a verified result as the next job input revision; every other case keeps the block.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): narration/script mismatch -> automatic per-paragraph AI33 re-read (user's chosen voice id only), still verified by the independent transcript diff; row W451 follow-ups (user statement) (b)",

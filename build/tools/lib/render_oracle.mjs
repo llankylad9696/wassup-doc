@@ -8,6 +8,41 @@ export const RENDER_ORACLE_LIMITS = Object.freeze({silenceNoiseDb: -60, maxSilen
 export const STATIC_HOLD_LIMITS = Object.freeze({maxDeclaredHoldSeconds: 10});
 export const RENDER_ORACLE_CODES = Object.freeze(["RENDER_ORACLE_BLACK", "RENDER_ORACLE_FREEZE", "RENDER_ORACLE_SILENCE", "RENDER_ORACLE_LOUDNESS", "RENDER_ORACLE_TRUE_PEAK", "RENDER_ORACLE_CLIPPING"]);
 export const STATIC_HOLD_CODE = "RENDER_ORACLE_FREEZE_STATIC";
+export const FLASH_DEFAULTS = Object.freeze({flashLumaDelta: 26, maxFlashesPerSecond: 3});
+export function flashFilterChain(){return "scale=320:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG";}
+
+export function parseFlashes(stderr, config = {}){
+  const deltaLimit=Number(config.flashLumaDelta??FLASH_DEFAULTS.flashLumaDelta),maximum=Number(config.maxFlashesPerSecond??FLASH_DEFAULTS.maxFlashesPerSecond);
+  if(!Number.isFinite(deltaLimit)||deltaLimit<=0||deltaLimit>255||!Number.isInteger(maximum)||maximum<0)throw new TypeError("flash detection requires a luma delta in (0, 255] and a non-negative integer per-second limit");
+  const frames=[],blocks=String(stderr||"").split(/(?=frame:\s*\d+\b)/g).slice(1);let invalidFrames=0;
+  for(const block of blocks){
+    const pts=block.match(/\bpts_time:\s*(-?(?:\d+(?:\.\d*)?|\.\d+))/),y=block.match(/lavfi\.signalstats\.YAVG\s*=\s*(-?(?:\d+(?:\.\d*)?|\.\d+))/);
+    if(!pts||!y){invalidFrames++;continue;}
+    const ptsTime=Number(pts[1]),luma=Number(y[1]);
+    if(!Number.isFinite(ptsTime)||ptsTime<0||!Number.isFinite(luma)||luma<0||luma>255){invalidFrames++;continue;}
+    frames.push({ptsTime,luma});
+  }
+  const measurements=frames.map(row=>({ptsTime:row.ptsTime,yAvg:row.luma}));
+  if(!frames.length)return {status:"measurement-failure",reason:"no per-frame YAVG measurements were parsed",frameCount:0,frames:[],flashes:[],windows:[],defects:[]};
+  if(invalidFrames)return {status:"measurement-failure",reason:"one or more frame metadata blocks lacked valid PTS or YAVG values",frameCount:frames.length,frames:measurements,flashes:[],windows:[],defects:[]};
+  if(frames.some((row,index)=>index>0&&row.ptsTime<=frames[index-1].ptsTime))return {status:"measurement-failure",reason:"per-frame PTS values are not strictly increasing",frameCount:frames.length,frames:measurements,flashes:[],windows:[],defects:[]};
+  const transitions=[];
+  for(let i=1;i<frames.length;i++){
+    const change=frames[i].luma-frames[i-1].luma;
+    if(Math.abs(change)>=deltaLimit)transitions.push({direction:Math.sign(change),ptsTime:frames[i].ptsTime});
+  }
+  const flashes=[];
+  for(let i=1;i<transitions.length;i++)if(transitions[i-1].direction===-transitions[i].direction){
+    flashes.push({startSec:Number(transitions[i-1].ptsTime.toFixed(3)),endSec:Number(transitions[i].ptsTime.toFixed(3))});
+    i++;
+  }
+  const windows=[];
+  for(const flash of flashes){
+    const startSec=flash.startSec,count=flashes.filter(row=>row.startSec>=startSec&&row.startSec<startSec+1).length;
+    if(count>maximum&&!windows.some(row=>row.startSec===startSec))windows.push({startSec,count});
+  }
+  return {status:"measured",frameCount:frames.length,frames:measurements,flashes,windows,defects:windows.length?[{class:"photosensitive-flash",windows}]:[]};
+}
 const NON_VISUAL_NODE_KINDS = new Set(["audio", "music", "sfx"]);
 const NOT_NEEDED = Object.freeze({status: "not-needed", reason: null, registrySha256: null});
 

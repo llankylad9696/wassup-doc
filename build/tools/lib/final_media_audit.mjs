@@ -77,7 +77,7 @@ export function validateCurrentAssetClosure({root = process.cwd(), episode, medi
   return {ok: errors.length === 0, errors, chapterCount: chapters.length, manifestPath: relative, manifestSha256: sha256File(manifestFile)};
 }
 
-export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], freezeRuns = [], freezeRunSpans = null, staticFreezeSpans = [], vfrFraction = null, cadence = null, audioMetrics, finalWatchthrough = null} = {}) {
+export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], freezeRuns = [], freezeRunSpans = null, staticFreezeSpans = [], flashDetection = null, vfrFraction = null, cadence = null, audioMetrics, finalWatchthrough = null} = {}) {
   const errors = [], profileResult = inspectProfileProbe(probe, profile);
   errors.push(...profileResult.issues);
   if (vfrFraction === null || vfrFraction === undefined || !Number.isFinite(Number(vfrFraction))) errors.push("frame-cadence analyzer returned no measurable result");
@@ -101,6 +101,18 @@ export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], f
     }
   }
   for (const duration of effectiveFreezeRuns) if (Number(duration) > freezeLimit + 0.001) errors.push(`freeze run is too long (${Number(duration).toFixed(3)}s)`);
+  const photosensitiveFlash = {status: flashDetection?.status === "measured" ? "measured" : "measurement-failure", frameCount: Number(flashDetection?.frameCount || 0), windows: Array.isArray(flashDetection?.windows) ? flashDetection.windows : []};
+  const flashFrames = flashDetection?.frames, validFlashFrames = Array.isArray(flashFrames) && flashFrames.length === photosensitiveFlash.frameCount && flashFrames.every((row, index) =>
+    Number.isFinite(row?.ptsTime) && row.ptsTime >= 0 && Number.isFinite(row?.yAvg) && row.yAvg >= 0 && row.yAvg <= 255 && (index === 0 || row.ptsTime > flashFrames[index - 1].ptsTime));
+  if (photosensitiveFlash.status !== "measured" || !Number.isInteger(photosensitiveFlash.frameCount) || photosensitiveFlash.frameCount <= 0 || !validFlashFrames ||
+      photosensitiveFlash.windows.some(row => !Number.isFinite(Number(row?.startSec)) || Number(row.startSec) < 0 || !Number.isInteger(row?.count) || row.count <= Number(profile?.quality?.maxFlashesPerSecond ?? 3))) {
+    photosensitiveFlash.status = "measurement-failure";
+    errors.push(flashDetection?.status === "measured" ? "photosensitive flash detector returned malformed measurements" : "photosensitive flash measurement is missing or failed");
+  }
+  if (photosensitiveFlash.status === "measured" && photosensitiveFlash.windows.length) {
+    photosensitiveFlash.defects = [{class: "photosensitive-flash", windows: photosensitiveFlash.windows}];
+    errors.push(`photosensitive-flash defect: ${photosensitiveFlash.windows.map(row => `${Number(row.startSec).toFixed(3)}s (${row.count})`).join(", ")}`);
+  } else photosensitiveFlash.defects = [];
   if (!audioMetrics || audioMetrics.clipping !== false || !Number.isFinite(Number(audioMetrics.truePeakDbtp))) errors.push("final-file clipping analysis is missing or detected clipping");
   const watchRows = finalWatchthrough?.review?.verdicts;
   if (!Array.isArray(watchRows) || !watchRows.length || watchRows.some(row => row.verdict !== "PASS" || row.narrationVisualMatch !== true || row.textOverflow !== false)) errors.push("composited-pixel text overflow review is missing or failed");
@@ -117,6 +129,7 @@ export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], f
     blackRunsSeconds: blackRuns,
     freezeRunsSeconds: effectiveFreezeRuns,
     exemptFreezeRuns,
+    photosensitiveFlash,
     avDriftSeconds: profileResult.audio && profileResult.video ? Math.abs(Number(profileResult.audio.duration || 0) - Number(profileResult.video.duration || 0)) : null,
     audioMetrics,
     textOverflow: finalWatchthrough ? {status: watchRows?.every(row => row.textOverflow === false) ? "PASS" : "FAIL", source: "independent-review-of-sampled-composited-final-frames", sampleCount: watchRows?.length || 0, finalSha256: finalWatchthrough.pass?.finalSha256 || null, reviewSha256: finalWatchthrough.reviewSha256 || null} : null,

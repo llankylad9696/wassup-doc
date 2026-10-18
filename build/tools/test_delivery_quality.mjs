@@ -56,11 +56,13 @@ assert.equal(analyzeFramePresentationTimes(pts, {frameRate: 30, durationSeconds:
 assert.equal(analyzeFramePresentationTimes([...pts.slice(0, 5), ...pts.slice(6)], {frameRate: 30, durationSeconds: 1, frameCountTolerance: 1}).ok, false, "missing video packet fails cadence closure");
 assert.throws(() => parsePresentationTimestamps("0.000000\nnot-a-timestamp"), /presentation timestamp/, "malformed packet timestamp fails closed");
 const diagnostics = validateFinalMediaDiagnostics({profile, probe: probeFor(), blackRuns: [], freezeRuns: [], vfrFraction: 0,
+  flashDetection: {status: "measured", frameCount: 2, frames: [{ptsTime: 0, yAvg: 128}, {ptsTime: 1 / 30, yAvg: 128}], windows: []},
   cadence: analyzeFramePresentationTimes(pts, {frameRate: 30, durationSeconds: 1, frameCountTolerance: 1}),
   audioMetrics: {clipping: false, truePeakDbtp: -2}, finalWatchthrough: passingWatchthrough});
 assert.equal(diagnostics.ok, true, "final media QA accepts only complete profile, cadence, audio, and sampled composited-frame evidence");
 assert.equal(diagnostics.textOverflow.status, "PASS", "sampled composited-pixel text review is included in final-file QA");
 assert.equal(validateFinalMediaDiagnostics({profile, probe: probeFor(), blackRuns: [0.1], freezeRuns: [], vfrFraction: 0,
+  flashDetection: {status: "measured", frameCount: 2, frames: [{ptsTime: 0, yAvg: 128}, {ptsTime: 1 / 30, yAvg: 128}], windows: []},
   cadence: analyzeFramePresentationTimes(pts, {frameRate: 30, durationSeconds: 1, frameCountTolerance: 1}),
   audioMetrics: {clipping: true, truePeakDbtp: 0}, finalWatchthrough: passingWatchthrough}).ok, false, "black frames and clipping fail final-file QA");
 

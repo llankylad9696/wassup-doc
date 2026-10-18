@@ -11,7 +11,7 @@ import {analyzeFramePresentationTimes, build1440UploadMasterArgs, loadDeliveryPr
 import {FINAL_WATCHTHROUGH_PASS, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./lib/final_watchthrough.mjs";
 import {validateConcatAssetClosure, validateFinalMediaDiagnostics, validateUploadMaster} from "./lib/final_media_audit.mjs";
 import {fileURLToPath} from "node:url";
-import {parseDetectorRunSpans} from "./lib/render_oracle.mjs";
+import {flashFilterChain, parseDetectorRunSpans, parseFlashes} from "./lib/render_oracle.mjs";
 
 const require = createRequire(import.meta.url);
 // W541 DECISIONS: every tool alternate is named and versioned in gate evidence.
@@ -48,8 +48,8 @@ if (!["ffprobe","ffmpeg"].every(name => typeof watchthrough.pass?.binaryProvenan
 const manifestPath = `build/concat_manifest_${ep}.json`, manifest = readJson(safeProjectFile(root, manifestPath, "concat manifest"));
 const ffmpegBinary = resolveFinalAuditBinary({envName:"FFMPEG_PATH",packageName:"ffmpeg-static",fallback:"ffmpeg",env}), ffprobeBinary = resolveFinalAuditBinary({envName:"FFPROBE_PATH",packageName:"ffprobe-static",fallback:"ffprobe",env});
 const ffmpeg = ffmpegBinary.path, ffprobe = ffprobeBinary.path;
-const run = (binary, args, label, timeout = 3600000) => {
-  const result = spawnSync(binary, args, {encoding: "utf8", shell: false, windowsHide: true, timeout, maxBuffer: 24 * 1024 * 1024});
+const run = (binary, args, label, timeout = 3600000, maxBuffer = 24 * 1024 * 1024) => {
+  const result = spawnSync(binary, args, {encoding: "utf8", shell: false, windowsHide: true, timeout, maxBuffer});
   if (result.error || result.status !== 0) throw new Error(`${label} failed: ${String(result.stderr || result.error?.message || `exit ${result.status}`).slice(-1800)}`);
   return result;
 };
@@ -67,9 +67,9 @@ const cadence = analyzeFramePresentationTimes(parsePresentationTimestamps(packet
 });
 const diagnostics = run(ffmpeg, [
   "-hide_banner", "-i", finalFile, "-vf",
-  `blackdetect=d=${profile.quality.maximumBlackRunSeconds}:pix_th=0.10:pic_th=0.98,freezedetect=n=${profile.quality.freezeDetectionThresholdDb}dB:d=${profile.quality.freezeDetectionMinimumSeconds},vfrdet`,
+  `blackdetect=d=${profile.quality.maximumBlackRunSeconds}:pix_th=0.10:pic_th=0.98,freezedetect=n=${profile.quality.freezeDetectionThresholdDb}dB:d=${profile.quality.freezeDetectionMinimumSeconds},vfrdet,${flashFilterChain()}`,
   "-an", "-f", "null", "-",
-], "final-file black/freeze/cadence analysis");
+], "final-file black/freeze/cadence/flash analysis", 3600000, 512 * 1024 * 1024); // W634: ~150 B of per-frame YAVG metadata per frame (a 2 h 60 fps master is ~65 MB)
 const vfr = diagnostics.stderr.match(/VFR:\s*([0-9]+(?:\.[0-9]+)?)/);
 const blackRuns = parseDetectedRuns(diagnostics.stderr, "black"), freezeRuns = parseDetectedRuns(diagnostics.stderr, "freeze");
 let freezeRunSpans = null, staticFreezeSpans = [];
@@ -85,7 +85,7 @@ if (basePass.renderOracle !== undefined) {
   if (staticFreezeSpans.length) freezeRunSpans = parseDetectorRunSpans(diagnostics.stderr, "freeze", Number(finalProbe.format?.duration || 0));
 }
 const audioMetrics = validateAudioMetrics(measureRenderedAudio(finalFile, {ffmpegPath: ffmpeg}));
-const finalQa = validateFinalMediaDiagnostics({profile, probe: finalProbe, blackRuns, freezeRuns, freezeRunSpans, staticFreezeSpans, vfrFraction: vfr ? Number(vfr[1]) : null, cadence, audioMetrics, finalWatchthrough: watchthrough});
+const finalQa = validateFinalMediaDiagnostics({profile, probe: finalProbe, blackRuns, freezeRuns, freezeRunSpans, staticFreezeSpans, flashDetection: parseFlashes(diagnostics.stderr, profile.quality), vfrFraction: vfr ? Number(vfr[1]) : null, cadence, audioMetrics, finalWatchthrough: watchthrough});
 if (!finalQa.ok) throw new Error(`final-file QA failed closed: ${finalQa.errors.join("; ")}`);
 if (Math.abs(finalQa.probe.format?.duration ? Number(finalQa.probe.format.duration) - Number(basePass.durationSeconds) : 0) > 0.75) throw new Error("profile-conformant final duration differs from the S25 locked render duration");
 

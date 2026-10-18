@@ -1,0 +1,3 @@
+Implemented W634 in this worktree. P12 now measures per-frame luma during its existing FFmpeg diagnostics pass, reports over-limit windows as `photosensitive-flash`, and fails closed when measurements are missing or malformed. Added the profile thresholds and rule registration.
+
+The new FFmpeg fixture test, rule registry test, and all four existing tests importing the affected audit/oracle modules passed. `node --check` and `git diff --check` passed. I did not run `test:affected`, as the order excludes it. No commit was made.

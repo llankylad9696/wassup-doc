@@ -33,6 +33,8 @@
         "freezeDetectionThresholdDb": -50,
         "freezeDetectionMinimumSeconds": 1,
         "maximumFreezeRunSeconds": 1,
+        "flashLumaDelta": 26,
+        "maxFlashesPerSecond": 3,
         "frameCountTolerance": 1
       },
       "uploadMaster": {
