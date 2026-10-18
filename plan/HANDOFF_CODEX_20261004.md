@@ -5612,3 +5612,13 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: local acceptance sweep on main (17 tests) before ship #2; W641a facts lane (.worktrees/W641a): why preship ran 4738 s at
   18% utilisation (serial release-train chain, 184 fresh executions, 11 untraceable tests). Collect facts -> frozen speed-up design.
 - NEXT: sweep green -> ONE ship #2 from HEAD (batched: W638, W638P2, W639, W640, variety fix) -> adopt -> bash .tmp/ep001_canary_p05.sh.
+
+## UPDATE 431 (2026-10-18 ~19:45 SAST) - ship #2 relaunched (ship g failed bootstrap in 2 min on a real W639 bug)
+- Ship 20261018g: preship bootstrap undefined-identifier scan FAIL p10_lock_compile.mjs:232 (`unique` out of scope; P10 would throw).
+  Fixed (targetByCandidate). Also fixed earlier: P10 still policy/readiness from the engine ROOT (test_designed_assets ENOENT).
+  Local sweep on main green (17 tests incl. test_w358_p04_p06_real - its first failure was a HEAD race from my commit mid-clone).
+- RUNNING: ship 20261018h (batched ship #2, log plan/orders/W449/ship_20261018h_runner.out) -> adopt -> bash .tmp/ep001_canary_p05.sh.
+- RUNNING: W641b facts lane (.worktrees/W641b): per-subtest timings of test_engine_release_train (998 s) and test_p_recovery_memo
+  (823 s), lane ordering, adopted_provider_channel git cost. W641a facts were thin (lane worktree has no untracked ship logs; copy
+  of the 1f pool log kept at plan/orders/W641a/preship_20261018f.log). Known: 19 git-heavy tests share 3 workers; utilisation 18%.
+  After W641b: frozen W641 speed-up design (Luna), ship with the next batch.
