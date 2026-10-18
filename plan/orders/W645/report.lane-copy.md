@@ -1,0 +1,5 @@
+Implemented W645’s four design steps. The ship preflight now checks the profile binding and fails closed; collect merge runs changed or dependent `plan/tools` tests. Added both regression checks and the rule registry entry. **No ship was run and no commit was made.**
+
+All acceptance checks passed except `plan/tools/test_lane_build_one_shot.mjs`: its fixture was denied permission to create `/c/Users/munya/...` in this runner. The profile check, collect test, rule registry test, shell syntax checks, and other ship consumers passed.
+
+The requested report is at [plan/orders/W645/report.md](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W645/plan/orders/W645/report.md>). `git diff --stat`: 4 tracked files changed, 68 insertions; the new test and report are untracked and aren’t included in that stat.
