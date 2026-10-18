@@ -17,7 +17,7 @@ export async function resolveTreatmentFallbacks({allocation, opportunities, inve
   const capability = new Map((capabilitySnapshot?.treatments || []).map(row => [row.id, row]));
   const registered = new Map((registry?.treatments || []).map(row => [row.id, row]));
   const opportunityById = new Map((opportunities || []).map(row => [row.opportunityId, row]));
-  const beats = [], rows = [];
+  const beats = [], rows = [], failures = [];
   for (const beat of allocation?.beats || []) {
     const options = [{treatmentId: beat.treatmentId, candidateId: beat.candidateId, source: "selected"}, ...(beat.fallbackChain || []).map(row => ({treatmentId: row.treatmentId, candidateId: row.candidateId, source: "ranked-fallback"}))];
     const attempts = [];
@@ -46,9 +46,15 @@ export async function resolveTreatmentFallbacks({allocation, opportunities, inve
       const allowed = affected.length > 0 && affected.every(op => op && (op.kind === "base" || op.requiredness === "optional")) && defaultQualified && !alreadyUsed && (inventory?.usable || []).some(row => ids.includes(row.opportunityId) && row.candidateId === beat.candidateId && (row.treatmentOptions || []).includes(defaultTreatmentId));
       if (allowed) passed = await tryOption({treatmentId: defaultTreatmentId, candidateId: beat.candidateId, source: "safety-net"});
     }
-    if (!passed) throw fail("COVERAGE_BLOCK", `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}${row.reason ? ` [${String(row.reason).slice(0, 200)}]` : ""}`).join(", ")}) and no safety net applies`, {attempts});
+    // Batch rule: every failing beat is collected in this pass, so one block names the whole set instead of one beat per run.
+    if (!passed) { failures.push({beatId: beat.beatId, attempts, message: `P10 beat ${beat.beatId}: every ranked treatment failed (${attempts.map(row => `${row.treatmentId}:${row.code}${row.reason ? ` [${String(row.reason).slice(0, 200)}]` : ""}`).join(", ")}) and no safety net applies`}); continue; }
     beats.push(passed.beat);
     rows.push({beatId: beat.beatId, opportunityIds: [...(beat.opportunityIds || [])], attempts, final: passed.final, safetyNetReason: passed.final.source === "safety-net" ? `every ranked treatment failed P10 validation: ${attempts.filter(row => row.outcome === "FAILED").map(row => row.code).join(", ")}` : null});
+  }
+  if (failures.length) {
+    const byTreatment = {};
+    for (const row of failures) for (const attempt of row.attempts) byTreatment[`${attempt.treatmentId}:${attempt.code}`] = (byTreatment[`${attempt.treatmentId}:${attempt.code}`] || 0) + 1;
+    throw fail("COVERAGE_BLOCK", `${failures.length} of ${(allocation?.beats || []).length} beats failed: ${failures.slice(0, 3).map(row => row.message).join("; ")}${failures.length > 3 ? ` (+${failures.length - 3} more)` : ""}; failed attempts by treatment ${JSON.stringify(byTreatment)}`, {attempts: failures[0].attempts, beats: failures});
   }
   const nextAllocation = {...allocation, beats};
   const receipt = {schemaVersion: "TreatmentFallbackReceiptV1", episodeId, runId, allocationId: allocation.allocationId, rows};
