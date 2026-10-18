@@ -5441,3 +5441,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   kept; 41 -> 63 GB free).
 - Open notes: gemini-3.8-flash used by P09 media escalation (20 RPD/key class - check volume); llm_client warns opus/3.8-flash have no
   pricing rows (cost lower bound only).
+
+## UPDATE 417 (2026-10-18 ~13:00 SAST) - REHEARSAL P09 COMPLETE (11 real fixes); P10 fix in; ship #1c RUNNING
+- Ship #1b failed at preship validation_recorded (all 541 tests PASSED): test tracer turned ffmpeg `lut3d=file=C\:/...` into the bogus
+  probe key "C/:/..." (6071c50 tracer unescapes ffmpeg filter paths + test; w507 temp root moved out of the repo). RUNNING: ship #1c
+  from 6071c50 (log plan/orders/W449/ship_20261018c_runner.out). After adopt: remove hold, canary `--stop-before P09` (UPDATE 415).
+- P09 rehearsal fixes after UPDATE 416 (need ship #2): 4740e02 SFX events never stack (overlapping SFX requirements collapse before
+  sourcing); e20e96e audition role audition.<id> (colon failed ArtifactManifest pattern); 864f50f/2ba9e5d gate hashed canonical object raw
+  (+ class guard test); c0ceb6e audio search results reused per episode demand (re-search changed retrievedAt -> receipts) + gate accepts
+  reused auditions; 3e289fa RUNTIME: before a stage receipt exists the committing attempt's outputs supersede an earlier attempt's (an
+  older attempt's assets/auditions were silently committed) - rule p-stage-uncommitted-attempt-output-supersedes; 0221b74 gate hashes the
+  selection binding canonically. => rehearsal P09 COMPLETE (33 s with reuse).
+- P10 finding: object-3d beat had no required `variant` -> every ranked treatment PARAMS_INVALID. 3792532 P07 fills omitted required
+  enum params from the treatment schema (default, else first enum; noted in rationale). RUNNING: rehearsal49
+  (W624_REOPEN_FROM=P07 W624_LIVE_STAGES=P09 W624_START_STAGE=P07) -> .tmp/t3d/rehearsal49.out.
