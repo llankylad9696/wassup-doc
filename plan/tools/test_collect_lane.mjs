@@ -92,6 +92,8 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
     }finally{remove(repo);}
   }
   const laneSource=fs.readFileSync(path.join(root,"plan/tools/lane.sh"),"utf8");
+  const collectSource=fs.readFileSync(path.join(root,"plan/tools/collect_lane.sh"),"utf8");
+  assert.ok(collectSource.includes('git diff --name-only "$pre"..HEAD -- plan/tools/')&&collectSource.includes("git ls-files 'plan/tools/test_*.mjs'")&&collectSource.includes('grep -Fq -- "$changed_base" "$test_file"')&&collectSource.includes('node "$test_file"')&&collectSource.includes('COLLECT_TEST_CMD+x'),"collect_lane.sh selects changed and dependent plan/tools tests outside fixture mode");
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
   const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];

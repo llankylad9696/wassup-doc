@@ -38,6 +38,38 @@ if [ "${1:-}" = "--merge" ]; then
     exit 66
   fi
 
+  # The generic affected-test discovery currently covers build/tools only. Also run
+  # plan/tools tests changed by this merge or that directly name a changed plan tool.
+  # COLLECT_TEST_CMD is the isolated fixture override and intentionally skips this gate.
+  if [ -z "${COLLECT_TEST_CMD+x}" ]; then
+    mapfile -t changed_plan_tools < <(git diff --name-only "$pre"..HEAD -- plan/tools/)
+    mapfile -t plan_tests < <(git ls-files 'plan/tools/test_*.mjs')
+    plan_gate_status=0
+    for test_file in "${plan_tests[@]}"; do
+      selected=0
+      for changed_file in "${changed_plan_tools[@]}"; do
+        if [ "$changed_file" = "$test_file" ]; then selected=1; break; fi
+        changed_base="${changed_file##*/}"
+        if grep -Fq -- "$changed_base" "$test_file"; then selected=1; break; fi
+      done
+      if [ "$selected" -eq 1 ]; then
+        echo "COLLECT_PLAN_TEST $test_file" >> "plan/orders/$id/collect_gate.log"
+        if node "$test_file" >> "plan/orders/$id/collect_gate.log" 2>&1; then
+          echo "COLLECT_PLAN_TEST_PASS $test_file" >> "plan/orders/$id/collect_gate.log"
+        else
+          test_status=$?
+          echo "COLLECT_PLAN_TEST_FAIL $test_file status=$test_status" >> "plan/orders/$id/collect_gate.log"
+          plan_gate_status=1
+        fi
+      fi
+    done
+    if [ "$plan_gate_status" -ne 0 ]; then
+      git revert -m 1 --no-edit HEAD
+      echo "COLLECT_GATE_FAILED $id see plan/orders/$id/collect_gate.log"
+      exit 66
+    fi
+  fi
+
   merge_sha="$(git rev-parse HEAD)"
   printf 'COLLECTED %s merge=%s lane=%s gate=pass base=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$merge_sha" "$lane_commit" "$pre" > "plan/orders/$id/COLLECTED.md"
   git add -f "plan/orders/$id/COLLECTED.md"

@@ -156,6 +156,30 @@ say "ship preflight"
 node "$root/build/tools/lib/release_train.mjs" "$root" || { say "refused: W611 release train has uncollected lane work (see JSON above)"; exit 3; }
 node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
 
+# Refuse a release when the approved channel profile is bound to a stale qualification snapshot.
+profile_binding_status=0
+profile_binding_output="$(cd "$root" && node "$root/plan/tools/refresh_profile_binding.mjs" --profile "$slug" --statement "ship-preflight-dry-run")" || profile_binding_status=$?
+profile_binding_json="${profile_binding_output##*$'\n'}"
+if ! profile_binding_flags="$(node -e 'const row=JSON.parse(process.argv[1]); if(!Array.isArray(row.changedFields)||!Array.isArray(row.unqualifiedRuleTreatments))process.exit(2); console.log([row.changedFields.includes("registrySnapshotHash")||row.changedFields.includes("qualificationRefs")?"stale":"current",row.unqualifiedRuleTreatments.join(",")||"-"].join("\t"))' "$profile_binding_json" 2>/dev/null)"; then
+  echo "SHIP_PROFILE_BINDING_CHECK_FAILED"
+  exit 9
+fi
+profile_binding_state="${profile_binding_flags%%$'\t'*}"
+unqualified_rule_treatments="${profile_binding_flags#*$'\t'}"
+if [ "$unqualified_rule_treatments" != "-" ]; then
+  echo "SHIP_PROFILE_UNQUALIFIED $unqualified_rule_treatments"
+  exit 9
+fi
+if [ "$profile_binding_status" -ne 0 ]; then
+  echo "SHIP_PROFILE_BINDING_CHECK_FAILED"
+  exit 9
+fi
+if [ "$profile_binding_state" = "stale" ]; then
+  echo "SHIP_PROFILE_BINDING_STALE profile=$slug run: node plan/tools/refresh_profile_binding.mjs --profile $slug --statement \"Everything that needs to be approved for full channels and episodes going forward is appproved\" --write, re-pin profileHash in build/tools/test_audio_source_classes.mjs, commit"
+  exit 9
+fi
+echo "SHIP_PROFILE_BINDING current"
+
 if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
