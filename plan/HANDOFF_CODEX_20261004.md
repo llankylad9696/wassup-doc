@@ -5455,3 +5455,26 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - P10 finding: object-3d beat had no required `variant` -> every ranked treatment PARAMS_INVALID. 3792532 P07 fills omitted required
   enum params from the treatment schema (default, else first enum; noted in rationale). RUNNING: rehearsal49
   (W624_REOPEN_FROM=P07 W624_LIVE_STAGES=P09 W624_START_STAGE=P07) -> .tmp/t3d/rehearsal49.out.
+
+## UPDATE 418 (2026-10-18 ~15:00 SAST) - ship #1c FAILED (tracer), fixed; ship #1d RUNNING; P10 root cause fixed at P03; 6 GB freed + 49.7 GB purge built
+- Ship #1c failed at preship validation_recorded (all tests passed): a test stat'ed a message string inside the root
+  ("build/channel_project.json is invalid: ${...}") -> malformed @probe key. c24d0cb: tracer binds any in-root name that is not a canonical
+  repo path as an @external input (+ w538 regression case). RUNNING: ship #1d from c24d0cb (log plan/orders/W449/ship_20261018d_runner.out).
+- P10 root cause (rehearsal beat b_c0a8e6db2954): P03 F20b fold REPLACED a shot's media treatments with the before/after rule's
+  (before-after-wipe/comparison/comparison-split) and NO paired-states binder exists -> 34 essential literal shots could never render.
+  2a907a2: the fold keeps the union (rule + shot media treatments) -> P10 falls back to the same footage. Rule
+  p03-folded-signature-keeps-shot-media-treatments. Binder itself = backlog W638 (premium). The uncommitted designedRows edit to
+  treatment_fallback.mjs was DROPPED (patch kept in scratchpad designedRows.patch; it never applied - no designed row exists).
+- Rehearsal: its P04/P05 are synthetic seeds bound to the OLD P03, so the P03 fix is proven by the live canary instead; after canary P08,
+  copy live state into a fresh rehearsal for P10-P13 (or continue live).
+- test_w358_p00_p03_real FAILS locally on HEAD before and after my change ("no qualified profile treatment for a primary beat visual");
+  it PASSED in the last release evidence -> suspect local environment; ship #1d's full suite will say. If it fails there: investigate first.
+- Storage: removed 3 leaked 2 GB fixture containers .tmp/w358-adopted-* (10-17 killed run) + build/.tmp-p04-replay-*. Channel census:
+  videos/EP001/_work holds 47 GB in 3 SUPERSEDED runs (4d28/7f73/8444) never purged (P13 purges only its own run). 0ebea83: stale-state
+  sweep now runs purgeSupersededRunMedia (only after the current run committed P05; keeps files a live P05 cache identity needs and the
+  current run lacks; dry-run on the channel today = no-op because live P05 is not committed); P05 cross-run reuse now hard-links and
+  serves a purged prior-run file from the current run's copy. Rule superseded-run-media-released. Measured purgeable: 49.7 GB.
+  Disk ~59 GB free. .tmp/rehearsal/titanic-works (11 GB) is PROTECTED - left.
+- NEXT: ship #1d result -> if adopted: remove my 10-16 hold (../channels/titanic-works/build/runtime/autopilot_pause_request.json) and run
+  canary `npm.cmd run autopilot -- --canary --stop-before P03` (P00-P02 only - P03 must run on ship #2). Then ship #2 from HEAD (P03 fold,
+  storage, all P09 fixes) -> canary `--stop-before P09`.
