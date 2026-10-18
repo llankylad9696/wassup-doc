@@ -18,7 +18,7 @@ import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency, mediaProviderLimit, parseRetryAfter} from "./provider_rate_limits.mjs";
 import {reserveMediaProviderToken, drainMediaProviderBucket} from "./host_rate_limiter.mjs";
 import {faceBatchCount} from "./face_check.mjs";
-import {redactPersistedSecrets} from "./secret_redaction.mjs";
+import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function freezeSchema(value) {
@@ -237,6 +237,16 @@ function protectedAdmissionIdentity(frontier,query){
   if(!protectedTextQuery(query))return null;
   return frontierMemo(frontier, "protectedAdmission", query, "", () =>
     admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now(),qualification:frontierQualification(frontier)}));
+}
+
+// Read-only P04 diagnosis uses the exact admission call made while constructing a page identity,
+// without opening a checkpoint store or reaching a provider adapter.
+export function checkProviderQueryAdmission({root=process.cwd(),episodeId,requirement,query,providers=null,now=Date.now(),qualification=null}={}){
+  if(!query||!requirement)throw new TypeError("query and requirement are required for provider admission");
+  if(providers&&typeof providers[query.providerId]?.search!=="function")throw new TypeError("offline admission preview requires a search sentinel for every provider");
+  const frontier={root:path.resolve(root),episodeId,requirements:new Map([[query.requirementId,requirement]]),now:()=>now,contractMemo:new Map(),qualificationMemo:qualification?{at:now,value:qualification}:null};
+  try{return {admitted:true,decision:protectedAdmissionIdentity(frontier,query)};}
+  catch(error){if(!admissionFailure(error))throw error;return {admitted:false,error};}
 }
 
 function pageIdentity(frontier, query, cursor, adapter) {
@@ -699,7 +709,7 @@ export function getPageCheckpointCore(frontier, query, cursor, adapter) {
   return {...identity, checkpoint};
 }
 
-function makeFailure(error, nowMs) {
+export function makeFailure(error, nowMs) {
   const rawCode = String(error?.code || "").toUpperCase();
   const status = Number(error?.status ?? error?.statusCode ?? 0);
   const text = `${error?.name || ""} ${error?.message || ""}`;
@@ -727,7 +737,7 @@ function makeFailure(error, nowMs) {
           : code === "STALE_CHECKPOINT" ? "REOPEN_CHECKPOINT"
             : code === "CAPABILITY_UNAVAILABLE" ? "BLOCK_RUN"
               : "REPAIR_INPUT";
-  const message = code === "RATE_LIMIT" ? "provider rate limit; this frontier is deferred"
+  const genericMessage = code === "RATE_LIMIT" ? "provider rate limit; this frontier is deferred"
     : code === "TRANSPORT_FAILURE" ? "provider transport failed; this frontier is deferred"
       : code === "AUTH_UNAVAILABLE" ? "provider authorization is unavailable"
         : code === "QUOTA_EXHAUSTED" ? "provider quota is exhausted"
@@ -737,6 +747,9 @@ function makeFailure(error, nowMs) {
                 : code === "STALE_CHECKPOINT" ? "frontier checkpoint identity is stale"
                   // Keep the adapter's reason (a missing key read as a shape error on 2026-10-12); URL query strings can carry keys.
                   : `provider response did not satisfy its declared shape: ${String(error?.message || "").replace(/\?[^\s"']*/g, "?<redacted>").slice(0, 200)}`;
+  const preservesCause = ["CAPABILITY_UNAVAILABLE","SCHEMA_MISMATCH","MISSING_FIELD"].includes(code);
+  const original = preservesCause ? redactSecretText(error?.message || "", {root: process.cwd()}).replace(/\s+/g," ").trim().slice(0,240) : "";
+  const message = preservesCause && original ? `${genericMessage}: ${original}` : genericMessage;
   return {
     code,
     action,

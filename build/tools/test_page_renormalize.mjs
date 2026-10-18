@@ -98,9 +98,13 @@ try {
   const oldReplay = await oldPage(hash("normalizer-two"));
   assert.equal(oldPageCalls, 2, "a legacy page with no normalizer input is a fetch miss");
   assert.ok(oldReplay.projectionReuse.events.some(row => row.result === "miss"));
+  const LEGACY_ADAPTER_CHANGED = new Set(["youtube"]);
   for (const name of ["ep001-legacy-1.json", "ep001-legacy-2.json"]) {
     const fixture = JSON.parse(fs.readFileSync(path.join(root, "build/tools/fixtures/pages", name), "utf8"));
     assert.match(fixture.sourcePageSha256, /^[a-f0-9]{64}$/, "fixture records the source checkpoint digest");
+    // W652 changed the youtube() request arguments (--no-update --js-runtimes node): its executable adapter changed, so a pre-W561
+    // youtube checkpoint must now MISS (the derivation hashes the current adapter source). Unchanged adapters still match.
+    if (LEGACY_ADAPTER_CHANGED.has(fixture.providerId)) { assert.notEqual(preW561ProviderAdapterFingerprint(fixture.providerId), fixture.saved.providerAdapterHash, "a changed adapter no longer matches its pre-W561 checkpoint"); continue; }
     assert.equal(preW561ProviderAdapterFingerprint(fixture.providerId), fixture.saved.providerAdapterHash,
       "the pre-W561 adapter derivation matches the real EP001 checkpoint");
     const saved = new Map();

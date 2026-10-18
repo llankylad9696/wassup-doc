@@ -5567,6 +5567,25 @@
       "status": "enforced"
     },
     {
+      "id": "p04-admission-refusal-keeps-cause",
+      "statement": "A refused P04 admission records the real refusal reason beside the generic message.",
+      "source": "plan/orders/W652/W652.opus.md: P04 keeps the real admission refusal reason",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/provider_frontier.mjs",
+          "symbol": "makeFailure"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_provider_frontier_admission_message.mjs",
+          "symbol": "refused admission preserves cause",
+          "assertion": "assert.equal(refusal.message,\"provider route is unavailable: query omits a protected anchor\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-judge-cheap-band",
       "statement": "Every P05 Haiku request stays under the configured cheap-band input ceiling (below 100k tokens); an oversized batch splits and a single oversized request is refused.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
