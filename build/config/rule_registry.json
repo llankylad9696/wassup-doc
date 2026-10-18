@@ -6639,6 +6639,27 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p10-still-layers-derived-and-bound-on-final-bytes",
+      "statement": "P10 derives still foreground and depth layers with hash-bound records, rebinds them after geometric enhancement, and rejects graph parameters whose bytes or source hash differ from the final media.",
+      "source": "W639 design, P10 still derivations and final-byte parameter binding",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p_stage_gates/P10.mjs", "symbol": "validateStillDerivations"},
+        {"kind": "test", "file": "build/tools/test_p_still_derivations.mjs", "symbol": "test_p_still_derivations", "assertion": "valid record reuse invokes no tools"},
+        {"kind": "test", "file": "build/tools/test_p10_param_binders.mjs", "symbol": "rebindToFinalMedia", "assertion": "treatment params hash recomputes after final-byte rebinding"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p07-offers-derivable-premium-treatments",
+      "statement": "P07 and P08 offer still treatments requiring depth layers or subject targets only when the corresponding local derivation and grounding capabilities are ready and the beat contains a named subject.",
+      "source": "W639 design, readiness-bound engine treatment offerings",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p10_param_binders.mjs", "symbol": "engineOfferBlockers"},
+        {"kind": "test", "file": "build/tools/test_p10_param_binders.mjs", "symbol": "unboundRequiredParams", "assertion": "P10 derivation readiness enables 2.5D moves"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

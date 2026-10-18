@@ -6,6 +6,7 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
+import {stillDerivationReady, groundingReady} from "./lib/p_still_derivations.mjs";
 
 export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[]}) {
   const ids=new Set(opportunities.map(row=>row.opportunityId));
@@ -33,9 +34,9 @@ export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registr
 }
 // P07 offers only treatments whose required params the engine can bind at P10 for this candidate (lib/p10_param_binders.mjs): an
 // option P10 can never render is not an editorial choice (2026-10-18 rehearsal: 110 of 279 picks degraded to the safety net).
-function engineBindable(treatmentId,row,opportunity){
+function engineBindable(treatmentId,row,opportunity,derivations={ready:stillDerivationReady().ready,groundingReady:groundingReady()}){
   if(!registryById){const rows=loadTreatmentRegistry().treatments||[];registryById=new Map(rows.map(item=>[item.id,item]));}
-  return engineOfferBlockers({treatment:registryById.get(treatmentId),candidateKind:row.kind,opportunities:[opportunity]}).length===0;
+  return engineOfferBlockers({treatment:registryById.get(treatmentId),candidateKind:row.kind,opportunities:[opportunity],derivations}).length===0;
 }
 
 const TASK = "p07-base-allocation";

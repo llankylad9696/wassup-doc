@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import {loadTreatmentRegistry, validateTreatmentParams} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
-import {bindEngineParams, contextText, engineOfferBlockers, unboundRequiredParams} from "./lib/p10_param_binders.mjs";
+import {bindEngineParams, contextText, engineOfferBlockers, unboundRequiredParams, rebindToFinalMedia} from "./lib/p10_param_binders.mjs";
+import {renderGraphHash} from "./lib/render_graph.mjs";
 
 const registry = loadTreatmentRegistry(process.cwd()), byId = new Map(registry.treatments.map(row => [row.id, row]));
 const opportunity = {opportunityId: "opp-1", context: {places: [{label: "Hoover Dam"}], entities: [{name: "concrete dam", type: "object"}, {name: "Bureau of Reclamation", type: "organization"}], claims: [{text: "NASA describes the mineralized shoreline band left by previously submerged parts of Lake Mead as a bathtub ring."}]}};
@@ -21,7 +22,8 @@ assert.equal(contextText([{context: {entities: [{name: "concrete dam", type: "ob
 assert.equal(contextText([{context: {claims: [{text: "x".repeat(200)}]}}], 180), null, "a claim too long to show whole is never truncated into a title");
 
 for (const id of ["push-in", "pull-back-reveal", "titlecard-calm", "lt-side-rule", "swiss-grid", "designed-scene", "still-motion", "video"]) assert.deepEqual(unbound(id), [], `${id} is engine-bindable for a sourced image beat`);
-assert.deepEqual(unbound("parallax-zoom"), ["depthMap", "foregroundFile", "foregroundSha256"], "2.5D moves need depth/cutout assets no P-stage derives yet (W639)");
+assert.deepEqual(unboundRequiredParams({treatment:byId.get("parallax-zoom"),candidateKind:"image",opportunities:[opportunity],derivations:{ready:true}}), [], "P10 derivation readiness enables 2.5D moves");
+assert.deepEqual(unboundRequiredParams({treatment:byId.get("parallax-zoom"),candidateKind:"image",opportunities:[opportunity],derivations:{ready:false}}), ["depthMap", "foregroundFile", "foregroundSha256"]);
 assert(unbound("before-after-wipe").includes("states") && unbound("comparison").includes("items"), "paired-state treatments need a matched pair (W638)");
 assert.deepEqual(unbound("titlecard-calm", "image", [{context: {}}]), ["title"], "no script text -> the title card is not offered");
 assert.deepEqual(unbound("parallax-zoom", "designed"), [], "designed beats are materialized whole");
@@ -43,6 +45,17 @@ assert.deepEqual(blockers("object-3d", "model3d"), [], "object-3d takes a 3D mod
 assert.deepEqual(blockers("still-motion", "video"), ["assetClass:video"], "a still treatment is never given a clip");
 assert.deepEqual(blockers("video", "image"), ["assetClass:image"]);
 assert.deepEqual(blockers("push-in", "image"), []);
-assert.deepEqual(blockers("parallax-zoom", "image"), ["param:depthMap", "param:foregroundFile", "param:foregroundSha256"]);
+assert.deepEqual(engineOfferBlockers({treatment:byId.get("parallax-zoom"),candidateKind:"image",opportunities:[opportunity],derivations:{ready:true}}), []);
+assert.deepEqual(engineOfferBlockers({treatment:byId.get("parallax-zoom"),candidateKind:"image",opportunities:[opportunity],derivations:{ready:false}}), ["param:depthMap", "param:foregroundFile", "param:foregroundSha256"]);
+assert.deepEqual(engineOfferBlockers({treatment:byId.get("hw-box-label"),candidateKind:"image",opportunities:[opportunity],derivations:{groundingReady:true}}), []);
+assert.deepEqual(engineOfferBlockers({treatment:byId.get("hw-box-label"),candidateKind:"image",opportunities:[{context:{}}],derivations:{groundingReady:true}}), ["param:target"]);
+const derived={status:"DERIVED",foregroundFile:"fg.png",foregroundSha256:"c".repeat(64),depthMap:{file:"depth.png",sha256:"d".repeat(64),maskConfidence:.9}};
+const layered=bindEngineParams({treatment:byId.get("parallax-zoom"),beat:{parameterOptions:[]},opportunities:[opportunity],asset,candidate,derivation:derived});
+const layeredParams=Object.fromEntries(fillRequiredEnumParams(byId.get("parallax-zoom"),layered.parameterOptions).parameterOptions.map(row=>[row.name,row.value]));assert.deepEqual(layeredParams.depthMap,derived.depthMap);assert.equal(layeredParams.foregroundFile,derived.foregroundFile);assert.deepEqual(validateTreatmentParams(byId.get("parallax-zoom"),layeredParams),[],"bound parallax params satisfy the registered renderer schema");
+const targeted=bindEngineParams({treatment:byId.get("hw-box-label"),beat:{parameterOptions:[]},opportunities:[opportunity],asset,candidate,target:{x:.1,y:.2,w:.3,h:.4}});assert.deepEqual(Object.fromEntries(targeted.parameterOptions.map(row=>[row.name,row.value])).target,{x:.1,y:.2,w:.3,h:.4});
+const outline=bindEngineParams({treatment:byId.get("outline-draw"),beat:{parameterOptions:[]},opportunities:[opportunity],asset,candidate,target:{x:.1,y:.2,w:.3,h:.4}}),outlineParams=Object.fromEntries(fillRequiredEnumParams(byId.get("outline-draw"),outline.parameterOptions).parameterOptions.map(row=>[row.name,row.value]));assert.deepEqual(validateTreatmentParams(byId.get("outline-draw"),outlineParams),[]);assert.deepEqual(outlineParams.target.points,[[.1,.2],[.4,.2],[.4,.6000000000000001],[.1,.6000000000000001]]);
+const graph={nodes:[{assetId:asset.candidateId,sourceHash:"e".repeat(64),treatmentParameters:{source:{sourceId:"source",citation:"source citation",sha256:"a".repeat(64)},depthMap:derived.depthMap,foregroundFile:derived.foregroundFile,foregroundSha256:derived.foregroundSha256}}]};
+const finalGraph=rebindToFinalMedia({renderGraph:graph,assetManifest:{assets:[{assetId:asset.candidateId,sourceHash:"e".repeat(64)}]},layersByAsset:{[asset.candidateId]:{...derived,depthMap:{file:"depth-final.png",sha256:"f".repeat(64),maskConfidence:.9},foregroundFile:"fg-final.png",foregroundSha256:"1".repeat(64)}}});
+assert.equal(finalGraph.nodes[0].treatmentParameters.source.sha256,"e".repeat(64));assert.equal(finalGraph.nodes[0].treatmentParameters.depthMap.file,"depth-final.png");assert.equal(finalGraph.nodes[0].treatmentParametersHash,renderGraphHash(finalGraph.nodes[0].treatmentParameters),"treatment params hash recomputes after final-byte rebinding");
 assert.deepEqual(blockers("object-3d", "designed"), [], "designed beats are materialized whole");
 console.log("test_p10_param_binders: PASS");

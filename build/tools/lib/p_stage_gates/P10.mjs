@@ -33,6 +33,28 @@ export function validateP10Enhancement({context,provenance,enhanced,input}={}){
   return errors;
 }
 
+export function validateStillDerivations({context,graph,set}={}){
+  const errors=[];
+  if(!set){return ["P10 output StillDerivationSetV1 missing"];}
+  errors.push(...validateSchema(set,schema("StillDerivationSetV1")).map(issue=>`P10 StillDerivationSetV1: ${issue}`));
+  if(set.episodeId!==context.episode||set.runId!==context.runId)errors.push("P10 still derivations belong to another episode or run");
+  const payload={...set};delete payload.setHash;if(renderGraphHash(payload)!==set.setHash)errors.push("P10 still derivation set hash is stale");
+  const byAsset=new Map((set.rows||[]).filter(row=>row.status==="DERIVED").map(row=>[row.assetId,row]));
+  for(const row of byAsset.values()){
+    for(const [field,hashField] of [["foregroundFile","foregroundSha256"],["depthFile","depthSha256"]])try{if(digest(contained(context.root,row[field]))!==`sha256:${row[hashField]}`)errors.push(`P10 still derivation ${row.assetId} ${field} bytes differ from its record`);}catch(error){errors.push(`P10 still derivation ${row.assetId} ${field} is unreadable: ${error.message}`);}
+  }
+  for(const node of graph?.nodes||[]){const params=node.treatmentParameters||{},row=byAsset.get(node.assetId);if(params.depthMap||params.foregroundFile||params.foregroundSha256||params.target){
+    if(!row)errors.push(`P10 graph node ${node.nodeId} has still derivation params without a DERIVED row`);
+    else {
+      if(params.depthMap&&(params.depthMap.file!==row.depthFile||params.depthMap.sha256!==row.depthSha256||params.depthMap.maskConfidence!==row.maskConfidence))errors.push(`P10 graph node ${node.nodeId} depth params differ from the DERIVED row`);
+      if(params.foregroundFile&&(params.foregroundFile!==row.foregroundFile||params.foregroundSha256!==row.foregroundSha256))errors.push(`P10 graph node ${node.nodeId} foreground params differ from the DERIVED row`);
+      if(params.target){const {points,...target}=params.target;if(JSON.stringify(target)!==JSON.stringify(row.target))errors.push(`P10 graph node ${node.nodeId} target differs from the DERIVED row`);if(points){const expected=[[row.target.x,row.target.y],[row.target.x+row.target.w,row.target.y],[row.target.x+row.target.w,row.target.y+row.target.h],[row.target.x,row.target.y+row.target.h]];if(JSON.stringify(points)!==JSON.stringify(expected))errors.push(`P10 graph node ${node.nodeId} outline points differ from the grounded target rectangle`);}}
+      if(params.source?.sha256!==node.sourceHash)errors.push(`P10 graph node ${node.nodeId} source hash is not bound to final media bytes`);
+    }
+  }}
+  return errors;
+}
+
 export function validateP10({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
   const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input"),audioBinding=byRole(outputs,"retained-audio-binding");
@@ -42,6 +64,7 @@ export function validateP10({context,outputs=[],phase="post"}={}){
   const treatmentFallbacks=byRole(outputs,"treatment-fallbacks"),treatmentUsage=byRole(outputs,"treatment-usage");for(const [v,n] of [[treatmentFallbacks,"TreatmentFallbackReceiptV1"],[treatmentUsage,"TreatmentUsageRecordV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
   if(graph&&treatmentFallbacks&&treatmentUsage){try{const fallbackCheck=verifyTreatmentFallbackReceipt({receipt:treatmentFallbacks,renderGraph:graph,allocation:readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),episodeId:context.episode,runId:context.runId});if(!fallbackCheck.ok)errors.push(...fallbackCheck.errors.map(issue=>`P10 treatment fallbacks: ${issue}`));const expectedUsage=buildTreatmentUsageRecord({channelId:context.profile?.channelId,episodeId:context.episode,runId:context.runId,renderGraph:graph,catalog:treatmentFitCatalogFor(context)});if(expectedUsage.recordHash!==treatmentUsage.recordHash)errors.push("P10 treatment usage record differs from the render graph");}catch(error){errors.push(`P10 treatment fallbacks or usage could not be verified: ${error.message}`);}}
   errors.push(...validateP10Enhancement({context,provenance:byRole(outputs,"media-enhancement"),enhanced:byRole(outputs,"enhanced-assets"),input}));
+  errors.push(...validateStillDerivations({context,graph,set:byRole(outputs,"still-derivations")}));
   if(input){const children=outputs.filter(row=>String(row.role||"").startsWith("chapter-input:")).map(row=>({path:row.path,payload:row.payload}));const checked=validatePChapterInputIndex({index:input,children,alignmentBinding:audioBinding,context});if(!checked.ok)errors.push(...checked.errors);if(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash)errors.push("P10 chapter input index identity is stale");}
   try{const prior=readJson(path.join(context.root,byReceiptPath(context,"P02","alignment-binding")));if(JSON.stringify(audioBinding)!==JSON.stringify(prior))errors.push("P10 retained-audio envelope changed after P02");if(audioBinding?.audioInput?.audioPath&&digest(contained(context.root,audioBinding.audioInput.audioPath))!==`sha256:${audioBinding.audioInput.audioSha256}`)errors.push("P10 retained narration bytes differ from the P02 envelope");}catch(error){errors.push(`P10 retained-audio binding failed: ${error.message}`);}return result(errors);
 }

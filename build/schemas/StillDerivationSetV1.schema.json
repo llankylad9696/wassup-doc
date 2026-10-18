@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "rows", "setHash"],
+  "properties": {
+    "schemaVersion": {"const": "StillDerivationSetV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3,}$"},
+    "runId": {"type": "string", "minLength": 1},
+    "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}},
+    "setHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "$defs": {
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "candidateId", "sourceHash", "status", "reasons"],
+      "properties": {
+        "assetId": {"type": "string", "minLength": 1}, "candidateId": {"type": "string", "minLength": 1},
+        "sourceHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "status": {"enum": ["DERIVED", "FAILED", "INELIGIBLE"]},
+        "reasons": {"type": "array", "items": {"type": "string"}}, "foregroundFile": {"type": "string", "minLength": 1},
+        "foregroundSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "depthFile": {"type": "string", "minLength": 1},
+        "depthSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "maskConfidence": {"type": "number", "const": 0.9},
+        "target": {"type": "object", "additionalProperties": false, "required": ["x", "y", "w", "h"], "properties": {
+          "x": {"type": "number", "minimum": 0, "maximum": 1}, "y": {"type": "number", "minimum": 0, "maximum": 1},
+          "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}},
+        "derivativeOf": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "allOf": [{"if": {"properties": {"status": {"const": "DERIVED"}}, "required": ["status", "foregroundFile"]}, "then": {"required": ["foregroundFile", "foregroundSha256", "depthFile", "depthSha256", "maskConfidence"]}}]
+    }
+  }
+}
