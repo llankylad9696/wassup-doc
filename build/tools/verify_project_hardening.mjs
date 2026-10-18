@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, planPreshipPool, preshipCriticalPath, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {testChildEnvironment, collectTestTrace, finishTestLaunch, terminateTestTree, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, finishTestLaunch, terminateTestTree, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, runAffectedTests, selectPreshipTests, summarizeTestCacheScopes, tracedTestLaunch, preshipFirstWave, preshipChangedPaths, writePreshipLastFailures} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -331,6 +331,7 @@ ${batchStatus}`);
 }
 
 if (args.includes("--preship-pool")) {
+  (() => {
   if (args.includes("--stress") || args.includes("--critical") || includeLive) throw new Error("preship pool accepts only the offline all suite");
   const baseIndex = args.indexOf("--base"), base = baseIndex < 0 ? "HEAD" : args[baseIndex + 1];
   if (!base || base.startsWith("--")) throw new Error("preship pool requires a valid --base");
@@ -340,7 +341,27 @@ if (args.includes("--preship-pool")) {
   assertPresent(suites.poolTests);
   process.env.TQP_QUIET = "1";
   const poolStarted = performance.now();
-  const results = runAffectedTests(ROOT, suites.poolTests, {continueOnFailure: true, stdio: "pipe", concurrency: ALL_CONCURRENCY});
+  const options = {continueOnFailure: true, stdio: "pipe", concurrency: ALL_CONCURRENCY};
+  const wave1 = preshipFirstWave(ROOT, suites.poolTests, preshipChangedPaths(ROOT, base, "HEAD"));
+  console.log(`PRESHIP_WAVE1 count=${wave1.length}`);
+  const wave1Results = wave1.length ? runAffectedTests(ROOT, wave1, options) : [];
+  const wave1Failures = wave1Results.filter(row => row.status !== "passed");
+  if (wave1Failures.length) {
+    for (const row of wave1Failures) {
+      console.error(`FAIL ${row.test} exit=${row.exitCode ?? "null"}${row.error ? ` error=${row.error}` : ""}`);
+      if (row.output) process.stderr.write(`${row.output}\n`);
+    }
+    const failedTests = wave1Failures.map(row => row.test);
+    console.log(`PRESHIP_WAVE1_FAILED tests=${failedTests.join(",")}`);
+    writePreshipLastFailures(ROOT, failedTests);
+    process.exitCode = 1;
+  }
+  if (wave1Failures.length && process.env.PRESHIP_FAIL_FAST !== "0") return;
+  const wave1Set = new Set(wave1);
+  const wave2Tests = suites.poolTests.filter(test => !wave1Set.has(test));
+  const wave2Results = wave2Tests.length ? runAffectedTests(ROOT, wave2Tests, options) : [];
+  const resultMap = new Map([...wave1Results, ...wave2Results].map(row => [row.test, row]));
+  const results = suites.poolTests.map(test => resultMap.get(test)).filter(Boolean);
   const poolSeconds = (performance.now() - poolStarted) / 1000;
   const byTest = new Map(results.map(row => [row.test, row]));
   const evidence = (unitId, names) => {
@@ -361,7 +382,9 @@ if (args.includes("--preship-pool")) {
   console.log(`HARDENING_SUMMARY mode=all executions=${countFresh(allRows)} reused=${allRows.length - countFresh(allRows)} total=${allRows.length} passed=${allRows.filter(row => row.status === "passed").length} failed=${allRows.filter(row => row.status !== "passed").length}`);
   const critical = preshipCriticalPath(results, resource => resource === "general" ? ALL_CONCURRENCY : resourceLaneWorkers(resource));
   console.log(`PRESHIP_CRITICAL_PATH seconds=${critical.seconds} wallSeconds=${critical.wallSeconds || 0} utilisation=${critical.utilisation}% executions=${critical.executions} chain=${critical.chain.join(",") || "none"} poolSeconds=${poolSeconds.toFixed(2)}`);
+  writePreshipLastFailures(ROOT, failures.map(row => row.test));
   if (failures.length) { console.error(`FAILED_TESTS=${failures.map(row => row.test).join(",")}`); process.exitCode = 1; }
+  })();
 } else {
 let plan;
 let skippedLive = [];

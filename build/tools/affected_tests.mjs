@@ -118,6 +118,40 @@ function dependencyClosure(root, entry, cache = null) {
   return visited;
 }
 
+const PRESHIP_LAST_FAILURES = "build/runtime/preship_last_failures.json";
+export function readPreshipLastFailures(root = process.cwd()) {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(root, PRESHIP_LAST_FAILURES), "utf8"));
+    if (value?.schemaVersion !== 1 || !Array.isArray(value.tests) || value.tests.some(test => typeof test !== "string" || !test.trim())) return [];
+    return [...new Set(value.tests.map(normalize))].sort((a, b) => a.localeCompare(b));
+  } catch { return []; }
+}
+
+export function writePreshipLastFailures(root = process.cwd(), tests = []) {
+  if (!Array.isArray(tests) || tests.some(test => typeof test !== "string" || !test.trim())) throw new TypeError("preship last failures must be an array of test paths");
+  const file = path.join(root, PRESHIP_LAST_FAILURES);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const body = {schemaVersion: 1, recordedAt: new Date().toISOString(), tests: [...new Set(tests.map(normalize))].sort((a, b) => a.localeCompare(b))};
+  const temp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  try { fs.writeFileSync(temp, `${JSON.stringify(body, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temp, file); }
+  catch (error) { try { fs.rmSync(temp, {force: true}); } catch {} throw error; }
+  return body;
+}
+
+// The same changed-path set preship selects affected tests from (wave 1 of the ship pool, W640).
+export function preshipChangedPaths(root, base = "HEAD", head = "HEAD") { return changedPathsForPreship(root, base, head); }
+
+export function preshipFirstWave(root, poolTests, changedFiles = []) {
+  const changed = new Set(changedFiles.map(normalize));
+  const previousFailures = new Set(readPreshipLastFailures(root));
+  const closureCache = new Map();
+  return [...new Set(poolTests.map(normalize))].filter(test => {
+    if (changed.has(test) || previousFailures.has(test)) return true;
+    for (const file of changed) if (dependencyClosure(root, test, closureCache).has(file)) return true;
+    return false;
+  }).sort((a, b) => a.localeCompare(b));
+}
+
 const CACHE_FILE = "canonical_test_results.json";
 const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/contained_temp.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/release_marker.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
 const identityMemo = new Map();
