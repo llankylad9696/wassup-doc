@@ -17,6 +17,7 @@ import {getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSou
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {fingerprintVisualBuffer} from "./media_geometry.mjs";
+import {classifyAudioSource,loadAudioSourceClassRegistry} from "./audio_source_classes.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -24,6 +25,13 @@ const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buf
 export const relevanceEvidenceHash=value=>sha(value);
 const kindOf=value=>({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"}[value]||value);
 const fail=(code,message)=>Object.assign(new Error(message),{code});
+/** The audio route verdict P09 sourcing applied (classifyAudioSource, class license), read against the P00-frozen audio policy bytes. */
+export function audioRouteApproval({context,providerId,kind}){
+  const ref=context?.policy?.audioPolicyRef,root=path.resolve(context?.root||"."),file=ref&&typeof ref.path==="string"?path.resolve(root,ref.path):null;
+  if(!file||!file.startsWith(`${root}${path.sep}`)||!fs.existsSync(file)||sha(fs.readFileSync(file))!==ref.sha256)return {ok:false,code:"AUDIO_POLICY_UNAVAILABLE"};
+  const audioPolicy=JSON.parse(fs.readFileSync(file,"utf8")),{registry}=loadAudioSourceClassRegistry(),listed=(registry.classes||[]).find(row=>(row.providerIds||[]).includes(providerId));
+  return classifyAudioSource({registry,audioPolicy,providerId,kind,license:listed?.licenses?.[0]||null});
+}
 
 const VISUAL_VERDICTS=new Set(["MATCH","PARTIAL","MISMATCH","UNVIEWABLE"]);
 const SHOT_SCALES=new Set(["wide","medium","close","detail"]);
@@ -97,8 +105,16 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   } else if(typeof context.services?.downloadProviderCandidate==="function")bytes=await context.services.downloadProviderCandidate({candidate,recipe,expectedMediaKind});
   else {
     if(!/^https?:\/\//i.test(candidate.directUrl||""))throw fail("AUTH_UNAVAILABLE","candidate has no registered provider refetch URL");
-    const {qualifyProviderRoutes}=await import("./p_media_adapters.mjs");
-    if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
+    // Audio (music/sfx) routes are approved by the audio source-class registry under the P00-frozen audio policy (paid Suno/AI33 and
+    // Freesound included); the zero-cost visual provider qualification covers P04 visual routes only (2026-10-18 rehearsal: every
+    // Freesound/AI33 audio candidate was refused here, which would have blocked the live P09).
+    if(["music","sfx"].includes(candidate.mediaType)){
+      const verdict=audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType});
+      if(!verdict.ok)throw fail("CAPABILITY_UNAVAILABLE",`audio route ${candidate.providerId} is not approved for ${candidate.mediaType}: ${verdict.code}`);
+    }else{
+      const {qualifyProviderRoutes}=await import("./p_media_adapters.mjs");
+      if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
+    }
     const {loadProviderContract,contractHash}=await import("./provider_contracts.mjs");
     if(contractHash(loadProviderContract(root,candidate.providerId))!==candidate.provenance?.contractHash)throw fail("STALE_CHECKPOINT","candidate provider contract hash is stale");
     const {readAdoptedProviderQualification}=await import("./provider_qualification_release.mjs");

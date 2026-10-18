@@ -6431,6 +6431,16 @@
       "status": "enforced"
     },
     {
+      "id": "p09-audio-routes-approved-by-audio-registry",
+      "statement": "P09 materializes a music or sfx candidate only when the audio source-class registry approves its provider and kind under the P00-frozen audio policy bytes (paid Suno/AI33 and Freesound included); the zero-cost visual provider qualification governs visual routes only. Changed audio policy bytes fail closed.",
+      "source": "2026-10-18 EP001 rehearsal P09 finding (Freesound/AI33 audio refused by the visual qualification); DECISIONS 2026-10-18 paid routes approved",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_production_media_services.mjs","symbol":"audioRouteApproval"},
+        {"kind":"test","file":"build/tools/test_p09_audio_route_materialization.mjs","symbol":"p09-audio-routes-approved-by-audio-registry","assertion":"assert.equal(audioRouteApproval({context,providerId:\"pexels\",kind:\"music\"}).ok,false,\"a visual provider is not an audio route\");"}
+      ],
+      "status":"enforced"
+    },
+    {
       "id": "p04-model3d-requirements-search-3d-providers",
       "statement": "P04 gives every requirement with a model3d data reference and a threeDimensional candidate treatment a separate model3d search view on qualified providers that declare model3d capability. It searches at most two P03 entity names per provider, keeps the normal media routes, records model3d on the query ledger, and admits a model only when its title or description has positive existing relevance coverage against the entity.",
       "source": "plan/orders/W630/W630.opus.md steps 1-2 (frozen 2026-10-17)",
