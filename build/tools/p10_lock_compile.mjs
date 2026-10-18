@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+async function mapBounded(rows,limit,work){let cursor=0;const results=new Array(rows.length);await Promise.all(Array.from({length:Math.min(limit,rows.length)},async()=>{while(cursor<rows.length){const index=cursor++;results[index]=await work(rows[index],index);}}));return results;}
 
 function censusRows(census) {
   if (!isObject(census) || census.schemaVersion !== 3 || census.status !== "ready" || !Array.isArray(census.allocations) ||
@@ -131,15 +132,37 @@ import {buildTreatmentUsageRecord,treatmentFitCatalogFor} from "./lib/treatment_
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {materializeDesignedBeat} from "./lib/p_designed_assets.mjs";
 import {isDesignedCandidateId} from "./lib/designed_candidate.mjs";
-import {bindEngineParams} from "./lib/p10_param_binders.mjs";
+import {bindEngineParams,rebindToFinalMedia} from "./lib/p10_param_binders.mjs";
+import {deriveStillLayers,groundStillTarget,stillDerivationReady,groundingReady,transformLayersForDerivative,episodeDerivationCapFailure} from "./lib/p_still_derivations.mjs";
 // W626: P10 binds P04 data values, materializes each selected designed (source-free) beat into a hash-bound asset row, and walks the ranked
 // treatment fallbacks. Shared by produceP10 and the contained rehearsal so the two cannot drift. `geodataOptions` are test/rehearsal fixtures only.
 export async function bindAndMaterializeAllocation({context,allocation,opportunities,inventory,registry,dataValuesFor,assets=[],candidates=[],geodataOptions={}}={}){
   const designedById=new Map();
   // Engine-owned params (media source, script-context titles, consts) are bound before validation; see lib/p10_param_binders.mjs.
   const assetByCandidate=new Map((assets||[]).map(row=>[row.candidateId,row])),candidateById=new Map((candidates||[]).map(row=>[row.candidateId,row])),opportunityById=new Map((opportunities||[]).map(row=>[row.opportunityId,row])),treatmentById=new Map((registry?.treatments||[]).map(row=>[row.id,row]));
+  const derivationPolicy=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/image_treatment_policy.json"),"utf8")),ready=stillDerivationReady(context.root).ready,groundReady=groundingReady(context.root);
+  const unique=new Map();for(const beat of [...(allocation.beats||[])].sort((a,b)=>Number(a.wordStartMs)-Number(b.wordStartMs)||String(a.beatId).localeCompare(String(b.beatId)))){
+    const ids=[beat.treatmentId,...(beat.fallbackChain||[]).map(row=>row.treatmentId)].filter(Boolean);
+    const needsDepth=ids.some(id=>(treatmentById.get(id)?.paramsSchema?.required||[]).some(name=>["depthMap","foregroundFile","foregroundSha256"].includes(name)));
+    const needsTarget=ids.some(id=>(treatmentById.get(id)?.paramsSchema?.required||[]).includes("target"));
+    if((needsDepth||needsTarget)&&assetByCandidate.has(beat.candidateId)){const prior=unique.get(beat.candidateId);unique.set(beat.candidateId,prior?{...prior,needsDepth:prior.needsDepth||needsDepth,needsTarget:prior.needsTarget||needsTarget}:{beat,needsDepth,needsTarget});}
+  }
+  const maxStills=Number(derivationPolicy.eligibility?.maxStillsPerEpisode??8),maxGroundings=Number(derivationPolicy.eligibility?.maxGroundingsPerEpisode??40),derivationByCandidate=new Map(),targetByCandidate=new Map();
+  let depthCount=0,groundCount=0;
+  const derivationWork=[];
+  for(const [candidateId,row] of unique){
+    row.depthCapped=row.needsDepth&&depthCount>=maxStills;if(row.needsDepth&&!row.depthCapped)depthCount++;
+    const opportunity=(row.beat.opportunityIds||[]).map(id=>opportunityById.get(id)).find(Boolean);row.subject=opportunity?.visualPlan?.subject||opportunity?.context?.places?.[0]?.label||opportunity?.context?.entities?.find(item=>item?.type!=="object")?.name||null;
+    row.groundCapped=row.needsTarget&&Boolean(row.subject)&&groundCount>=maxGroundings;if(row.needsTarget&&row.subject&&!row.groundCapped)groundCount++;
+    derivationWork.push([candidateId,row]);
+  }
+  await mapBounded(derivationWork,4,async([candidateId,row])=>{
+    const material=assetByCandidate.get(candidateId),candidate=candidateById.get(candidateId),asset={...material,kind:material.kind||candidate?.mediaType,path:material.path,sourceHash:material.sourceHash,rights: candidate?.rights,license:candidate?.rights?.license,item:candidate};
+    if(row.needsDepth){if(row.depthCapped)derivationByCandidate.set(candidateId,episodeDerivationCapFailure());else derivationByCandidate.set(candidateId,await deriveStillLayers({root:context.root,episodeId:context.episode,runId:context.runId,asset,policy:derivationPolicy}));}
+    if(row.needsTarget&&groundReady){if(row.groundCapped)targetByCandidate.set(candidateId,null);else if(row.subject)targetByCandidate.set(candidateId,await groundStillTarget({root:context.root,episodeId:context.episode,asset,subjectName:row.subject,services:context.services?.p10||context.services||{}}));}
+  });
   const treatmentFallbacks=await resolveTreatmentFallbacks({allocation,opportunities,inventory,registry,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId,prepareBeat:async trial=>{
-    const beat=isDesignedCandidateId(trial.candidateId)?trial:{...trial,parameterOptions:bindEngineParams({treatment:treatmentById.get(trial.treatmentId),beat:trial,opportunities:(trial.opportunityIds||[]).map(id=>opportunityById.get(id)).filter(Boolean),asset:assetByCandidate.get(trial.candidateId)||null,candidate:candidateById.get(trial.candidateId)||null}).parameterOptions};
+    const beat=isDesignedCandidateId(trial.candidateId)?trial:{...trial,parameterOptions:bindEngineParams({treatment:treatmentById.get(trial.treatmentId),beat:trial,opportunities:(trial.opportunityIds||[]).map(id=>opportunityById.get(id)).filter(Boolean),asset:assetByCandidate.get(trial.candidateId)||null,candidate:candidateById.get(trial.candidateId)||null,derivation:derivationByCandidate.get(trial.candidateId)||null,target:targetByCandidate.get(trial.candidateId)||null}).parameterOptions};
     const bound=allocationNeedsDataValues({allocation:{beats:[beat]},capabilitySnapshot:context.capabilitySnapshot})?bindAllocationDataValues({allocation:{...allocation,beats:[beat]},opportunities,dataValues:dataValuesFor(),capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId}).beats[0]:beat;
     if(!isDesignedCandidateId(bound.candidateId))return bound;
     const materialized=await materializeDesignedBeat({root:context.root,episodeId:context.episode,runId:context.runId,beat:bound,inventory,dataValues:(bound.parameterOptions||[]).some(row=>row.name==="dataValueBinding")?dataValuesFor():null,registry,geodataOptions});
@@ -147,7 +170,7 @@ export async function bindAndMaterializeAllocation({context,allocation,opportuni
     return materialized.beat;
   }});
   const selected=new Set(treatmentFallbacks.allocation.beats.map(row=>row.candidateId).filter(isDesignedCandidateId));
-  return {treatmentFallbacks,designedAssets:[...designedById.values()].filter(row=>selected.has(row.candidateId))};
+  return {treatmentFallbacks,designedAssets:[...designedById.values()].filter(row=>selected.has(row.candidateId)),derivationByCandidate,targetByCandidate};
 }
 // W515: `generation` (>=1) redirects the stage outputs to compile/g<N>/ so the P12 targeted repair can republish a recompiled P10 beside the original
 // without ever rewriting a committed artifact; the default (null) is the unchanged first-pass layout.
@@ -168,7 +191,7 @@ export async function produceP10(context,{generation=null}={}){
   const p03Opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;let p04DataValues=null;const dataValuesFor=()=>p04DataValues??=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});
   const inventory=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
   const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
-  const {treatmentFallbacks,designedAssets}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor,assets:assets.assets,candidates:p06Candidates});
+  const {treatmentFallbacks,designedAssets,derivationByCandidate,targetByCandidate}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor,assets:assets.assets,candidates:p06Candidates});
   const boundAllocation=treatmentFallbacks.allocation;
   // Data values and treatment fallbacks change the allocation identity; the overlays move with it (same rows, same spans).
   const overlays=rebindOverlayResolution(p08Overlays,{fromAllocation:allocation,toAllocation:boundAllocation});
@@ -193,17 +216,28 @@ export async function produceP10(context,{generation=null}={}){
   const framingPolicy=loadFramingPolicy(context.root);
   const enhanced=await enhancePSelectedMedia({root:context.root,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,framingPolicy});
   let finalAssets=combinedAssets;
+  const layersByAsset={};
   if(enhanced.changed){
-    const rebound=await bindPVisualIntegrity({renderGraph:enhanced.renderGraph,assetManifest:enhanced.assetManifest,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy,root:context.root});
+    for(const asset of enhanced.assetManifest.assets){const baseLayers=derivationByCandidate.get(asset.candidateId);if(baseLayers?.status!=="DERIVED"||asset.sourceHash===(combinedAssets.assets.find(row=>row.assetId===asset.assetId)?.sourceHash))continue;
+      const provenance=enhanced.provenance.rows.find(row=>row.assetId===asset.assetId),geometry=asset.geometry||asset.mediaGeometry||{};
+      layersByAsset[asset.assetId]=await transformLayersForDerivative({root:context.root,layers:baseLayers,recipe:{...(provenance?.recipe||{}),derivativeFile:asset.path},after:{width:Number(geometry.width),height:Number(geometry.height)}});
+    }
+    const finalGraph=rebindToFinalMedia({renderGraph:enhanced.renderGraph,assetManifest:enhanced.assetManifest,layersByAsset});
+    const rebound=await bindPVisualIntegrity({renderGraph:finalGraph,assetManifest:enhanced.assetManifest,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy,root:context.root});
     compiled.renderGraph=rebound.renderGraph;compiled.assetClosure=rebound.assetClosure;finalAssets=enhanced.assetManifest;
   }
+  const stillRows=[...new Set([...derivationByCandidate.keys(),...targetByCandidate.keys()])].map(candidateId=>{
+    const source=assets.assets.find(row=>row.candidateId===candidateId),layer=layersByAsset[source?.assetId]||derivationByCandidate.get(candidateId)||null,target=targetByCandidate.get(candidateId)||null;
+    return {assetId:source?.assetId||candidateId,candidateId,sourceHash:source?.sourceHash||"0".repeat(64),status:layer?.status==="DERIVED"||target?"DERIVED":layer?.status||"FAILED",reasons:layer?.reasons||(unique.get(candidateId)?.needsTarget&&!target?["subject-not-grounded"]:[]),...(layer?.foregroundFile?{foregroundFile:layer.foregroundFile,foregroundSha256:layer.foregroundSha256,depthFile:layer.depthMap.file,depthSha256:layer.depthMap.sha256,maskConfidence:layer.depthMap.maskConfidence}:{}),...(target?{target}:{}),...(finalAssets.assets.find(row=>row.candidateId===candidateId)?.sourceHash!==source?.sourceHash?{derivativeOf:source?.sourceHash}:{})};
+  });
+  const stillDerivations={schemaVersion:"StillDerivationSetV1",episodeId:context.episode,runId:context.runId,rows:stillRows};stillDerivations.setHash=renderGraphHash(stillDerivations);
   const treatmentUsage=buildTreatmentUsageRecord({channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,catalog:treatmentFitCatalogFor(context)});
   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile${generation?`/g${generation}`:""}`;
   const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,excerptWindows,chapterDir:`${base}/chapters`});
-  return {outputs:[{role:"treatment-fallbacks",relativePath:`${base}/treatment_fallbacks.json`,payload:treatmentFallbacks.receipt,schema:"TreatmentFallbackReceiptV1"},{role:"treatment-usage",relativePath:`build/retention/treatment_usage/${context.profile.channelId}/${context.episode}/${context.runId}.json`,payload:treatmentUsage,schema:"TreatmentUsageRecordV1"},{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"},{role:"media-enhancement",relativePath:`${base}/media_enhancement.json`,payload:enhanced.provenance,schema:"MediaEnhancementV1"},{role:"enhanced-assets",relativePath:`${base}/enhanced_assets.json`,payload:finalAssets,schema:"AssetMaterializationManifestV1"}],workUnits:[]};
+  return {outputs:[{role:"treatment-fallbacks",relativePath:`${base}/treatment_fallbacks.json`,payload:treatmentFallbacks.receipt,schema:"TreatmentFallbackReceiptV1"},{role:"treatment-usage",relativePath:`build/retention/treatment_usage/${context.profile.channelId}/${context.episode}/${context.runId}.json`,payload:treatmentUsage,schema:"TreatmentUsageRecordV1"},{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"},{role:"media-enhancement",relativePath:`${base}/media_enhancement.json`,payload:enhanced.provenance,schema:"MediaEnhancementV1"},{role:"enhanced-assets",relativePath:`${base}/enhanced_assets.json`,payload:finalAssets,schema:"AssetMaterializationManifestV1"},{role:"still-derivations",relativePath:`${base}/still_derivations.json`,payload:stillDerivations,schema:"StillDerivationSetV1"}],workUnits:[]};
 }
 /**
  * W515 chapter-scoped entry for the P12 targeted repair. The whole graph is recompiled with exactly the production P10 code (W513 enhancement and
