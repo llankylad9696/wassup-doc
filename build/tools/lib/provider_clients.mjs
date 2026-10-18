@@ -1229,7 +1229,7 @@ async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualifi
   // over-fetch only enough to survive duration/face preference loss.
   const detailCapacity = Math.min(Math.max(limit * 2, 2), 4);
   const searchCount = 15;
-  const flat = await ytDlpJson([`ytsearch${searchCount}:${searchQuery}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
+  const flat = await ytDlpJson([`ytsearch${searchCount}:${searchQuery}`, "--dump-json", "--flat-playlist", "--no-update", "--js-runtimes", "node"], {timeoutMs:remainingMs()});
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
   // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
   // wrong proxy. The real disqualifier the user wants is ASPECT RATIO (no vertical), not duration or
@@ -1306,7 +1306,7 @@ async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualifi
     // and preventing all nine other scheduler lanes from making observable progress.
     const detailUrls = candidateRows.slice(0, detailSlots).map(row => row.url || `https://www.youtube.com/watch?v=${row.id}`);
     const detailed = detailUrls.length
-      ? await ytDlpJson(["--dump-json", "--skip-download", "--ignore-errors", ...detailUrls], {timeoutMs:remainingMs()})
+      ? await ytDlpJson(["--dump-json", "--skip-download", "--ignore-errors", ...detailUrls, "--no-update", "--js-runtimes", "node"], {timeoutMs:remainingMs()})
       : [];
     const presenterRejected = detailed.filter(video => hasThumbnailFace(video));
     const presenterSafe = detailed.filter(video => !hasThumbnailFace(video));

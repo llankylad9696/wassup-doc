@@ -52,7 +52,7 @@
       "maxGlobal": 16,
       "defaultPerProvider": 1,
       "perProvider": {
-        "youtube": 1,
+        "youtube": 3,
         "unsplash": 2,
         "nara": 2,
         "pexels": 4,
