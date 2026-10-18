@@ -434,6 +434,9 @@ export async function main(){
     const seed=process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)?await seedSyntheticP05({copyRoot:copy.copyRoot,episode:copy.episode,runId:copy.runId}):read(seedMarker);
     // A new synthetic P05 changes P06's inputs: reopen P06 onward through production reopenPStages, as an adoption would, so no stale work unit survives.
     if(process.env.W624_RESEED==="1"||!fs.existsSync(seedMarker)){write(seedMarker,seed);reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:"P06",cause:"director-reopen",details:{reason:"W624 rehearsal: synthetic P05 reseed reopens P06 onward",synthetic:true}});}
+    // W624_REOPEN_FROM=<Pxx>: an engine fix changed that stage's inputs, so reopen it onward through production reopenPStages (as the
+    // ship's adoption does), which retires its stale checkpoints instead of hand-deleting them.
+    if(/^P(0[6-9]|1[0-3])$/.test(process.env.W624_REOPEN_FROM||""))console.log(JSON.stringify({reopen:reopenPStages({root:copy.copyRoot,episode:copy.episode,job:{jobId:copy.jobId},firstStage:process.env.W624_REOPEN_FROM,cause:"director-reopen",details:{reason:`W624 rehearsal: engine fix reopens ${process.env.W624_REOPEN_FROM} onward`,synthetic:true}})}).slice(0,400));
     const responses={schemaVersion:"OfflineRehearsalResponsesV1",label:"SYNTHETIC",episode:copy.episode,responses:{P07:{pRouteClients:{opus:{},luna:{}}}}},priorReportPath=path.join(copy.runDir,"report.json");
     // W624_START_STAGE resumes the stage chain; every earlier stage must already hold a COMPLETE contained receipt.
     const chainStages=REHEARSAL_STAGE_CHAIN,startAt=process.env.W624_START_STAGE?chainStages.indexOf(process.env.W624_START_STAGE):0;
