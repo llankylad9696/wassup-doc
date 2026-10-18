@@ -314,6 +314,11 @@ function identityTableContext(root, candidateTreeHash) {
           for (const [rowKey, identity] of body.rows) if (typeof rowKey === "string" && identity?.identitySha256 && Array.isArray(identity.fileHashes)) rows.set(rowKey, identity);
         }
       } catch {}
+      // The table is shared by every worktree of one engine tree and validated against index blobs, but the release worktree
+      // rewrites tracked files the tree hash excludes (build/audit/provider_qualification_release.json): ship 2026-10-19a mixed a
+      // collect-gate row (committed bytes) with fresh working-copy hashes. Rows that read a working-tree-modified path are dropped.
+      const modified = new Set(String(git(root, ["diff", "--name-only", "-z"])).split("\0").filter(Boolean).map(normalize));
+      if (modified.size) for (const [rowKey, identity] of [...rows]) if (identity.fileHashes.some(input => modified.has(normalize(input.path)))) rows.delete(rowKey);
       context = {file, candidateTreeHash, codeDigest, runtimeDigest, blobs, rows, dirty: false, blobIdentity};
       process.once("exit", () => {
         if (!context.dirty) return;

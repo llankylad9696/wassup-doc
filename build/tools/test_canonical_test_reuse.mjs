@@ -408,4 +408,13 @@ test("dirty worktree tests reuse their exact live tree and only rerun for a read
   assert.equal(count("build/runtime/dirty-runs.log"), 2);
 });
 
+// The table is enabled only when repositoryStatus() is clean, and that status ignores release-candidate files the release
+// worktree rewrites (the provider qualification projection) - the exact case that failed ship 2026-10-19a. Guard the reader.
+test("identity table rows that read a working-tree-modified path are not reused", () => {
+  const source = fs.readFileSync(new URL("./affected_tests.mjs", import.meta.url), "utf8");
+  const reader = source.slice(source.indexOf("function identityTableContext("), source.indexOf("export function canonicalTestInputIdentity("));
+  assert.match(reader, /git\(root, \["diff", "--name-only", "-z"\]\)/, "the table reader lists working-tree-modified tracked paths");
+  assert.match(reader, /identity\.fileHashes\.some\(input => modified\.has\(normalize\(input\.path\)\)\)\) rows\.delete\(rowKey\)/, "rows reading a modified path are dropped");
+});
+
 test.after(() => removeTempDirSafe(root));
