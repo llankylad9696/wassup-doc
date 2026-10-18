@@ -1,0 +1,1 @@
+COLLECTED 2026-10-18 by director (Opus): merged (lane ad3c9b7fea2130047d6be44691426ddcbec27bb2). Review fix: verify_project_hardening passed planned.changedFiles, which planPreshipPool never returns (every ship would have crashed at wave 1); now preshipChangedPaths(ROOT, base, "HEAD") + test assertion. 6 acceptance tests PASS; probe on a real range selects the expected wave 1.
