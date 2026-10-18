@@ -16,7 +16,8 @@ import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey,requiresOverlay} from "./lib/shot_units.mjs";
-import {buildVarietyProfile,evaluateStoryboardVariety} from "./lib/storyboard_variety.mjs";
+import {buildAssetUse,buildVarietyProfile,evaluateStoryboardVariety} from "./lib/storyboard_variety.mjs";
+import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {planVisualMixRepair} from "./lib/p07_mix_repair.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
@@ -179,7 +180,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
       partInputs.set(group.chapterId,{inputOps,inputs});
       for(const unit of baseAllocationUnits({...inputs,treatmentRanking}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
     }
-    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[]}).violations.length:()=>0;
+    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],assetUse:variety.assetUse}).violations.length:()=>0;
     const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,root,pendingShotCount:pendingShots.length});
     if(!plan.swaps.length)return null;
     const swapsByPart=new Map();for(const swap of plan.swaps){const id=partOf.get(swap.unitKey);swapsByPart.set(id,[...(swapsByPart.get(id)||[]),swap]);}
@@ -290,7 +291,9 @@ export async function produceP07(context){
   const fitCatalog=treatmentFitCatalogFor(context),noveltySnapshot=loadNoveltySnapshot({root:context.root,channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,policy:fitCatalog.policy}),treatmentRanking=rankEpisodeTreatments({episodeId:context.episode,runId:context.runId,opportunities:requirements,inventory:inv,profile:context.profile,catalog:fitCatalog,noveltySnapshot});
   // W511: flag media that earlier episodes of this channel already used so Opus can prefer fresh alternatives; the flag is part of the hash-bound candidates.
   const channelMemory=readChannelMediaMemory(context.root),p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items.map(row=>{const priorUse=priorUseFlag(channelMemory,row,{episodeId:context.episode});return priorUse?{...row,priorUse}:row;});
-  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
+  const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+  const adaptiveContract=loadPersistedAdaptiveContract(context.root),assetUse=buildAssetUse({inventory,checks:p06Checks,contract:adaptiveContract});
+  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse};
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots,root:context.root});
@@ -305,7 +308,6 @@ export async function produceP07(context){
     const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
   };
   // W498: the allocator sees what each candidate shows (P05 visual assessment, carried by the P06 checks) and its media facts.
-  const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const pendingIds=new Set((inv.ladderPending||[]).map(row=>row.opportunityId));
   // The visual-mix gate counts a shot carrying a map, chart or 3D overlay as designed, but overlays are resolved after the base:
   // tell the base editor which shots will carry an essential designed overlay so it budgets designed bases for the rest.

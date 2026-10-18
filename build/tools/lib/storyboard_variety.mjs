@@ -1,10 +1,35 @@
 import crypto from "node:crypto";
 import {computeRegistryHash} from "./capability_registry.mjs";
+import {adaptiveValue} from "./adaptive_contract.mjs";
 
 export const VARIETY_LIMITS=Object.freeze({minDistinctCameraMovesPerChapter:3,minRationaleChars:12,minCreditHoldMs:2500});
-export const VARIETY_CODES=Object.freeze(["VARIETY_ADJACENT_REPEAT","VARIETY_MAX_CONSECUTIVE","VARIETY_MAX_PER_CHAPTER","VARIETY_MAX_PER_EPISODE","VARIETY_MIN_SPACING","VARIETY_CAMERA_MOVES","VARIETY_SIGNATURE_REPEAT","VARIETY_CREDIT_HOLD","VARIETY_RATIONALE"]);
+export const VARIETY_CODES=Object.freeze(["VARIETY_ADJACENT_REPEAT","VARIETY_MAX_CONSECUTIVE","VARIETY_MAX_PER_CHAPTER","VARIETY_MAX_PER_EPISODE","VARIETY_MIN_SPACING","VARIETY_CAMERA_MOVES","VARIETY_SIGNATURE_REPEAT","VARIETY_CREDIT_HOLD","VARIETY_RATIONALE","VARIETY_ASSET_OVERUSE"]);
 const STILL_MOTION_VARIANTS=Object.freeze(["push-in","pull-out","pan","parallax"]);
-export const VARIETY_PROMPT_TEXT="Storyboard variety rules (the engine checks them and rejects violations): (1) never give two consecutive units the same candidateId with the same treatmentId and the same camera move; (2) obey each treatment's variationCaps in variety.caps: at most maxConsecutive units in a row, at most maxPerSection uses per chapter, at most maxPerEpisode uses (variety.episodeUses counts earlier uses), and at least minSpacingSec seconds between non-consecutive uses; (3) a treatment may serve a signature opportunity at most once per chapter; (4) when a chapter has three or more camera-move units (still-motion or a still-camera treatment), use at least three distinct camera moves there, setting still-motion's move with parameterOptions {\"name\":\"variant\",\"value\":\"push-in|pull-out|pan|parallax\"}; (5) a candidate listed in variety.fairUseCandidateIds needs a unit of at least 2500 ms so its credit stays readable; (6) every rationale says in at least twelve characters why the option fits the narration. variety.priorUnits are already allocated and count toward these rules.";
+export const VARIETY_PROMPT_TEXT="Storyboard variety rules (the engine checks them and rejects violations): (1) never give two consecutive units the same candidateId with the same treatmentId and the same camera move; (2) obey each treatment's variationCaps in variety.caps: at most maxConsecutive units in a row, at most maxPerSection uses per chapter, at most maxPerEpisode uses (variety.episodeUses counts earlier uses), and at least minSpacingSec seconds between non-consecutive uses; (3) a treatment may serve a signature opportunity at most once per chapter; (4) when a chapter has three or more camera-move units (still-motion or a still-camera treatment), use at least three distinct camera moves there, setting still-motion's move with parameterOptions {\"name\":\"variant\",\"value\":\"push-in|pull-out|pan|parallax\"}; (5) a candidate listed in variety.fairUseCandidateIds needs a unit of at least 2500 ms so its credit stays readable; (6) every rationale says in at least twelve characters why the option fits the narration. variety.priorUnits are already allocated and count toward these rules. (7) one still or one video moment appears at most 2 times in the episode, and a repeat (callback) is at least 60 seconds after its previous use; a long video may serve several beats only through different moments.";
+
+export function buildAssetUse({inventory,checks,contract}={}){
+  if(!Array.isArray(inventory?.usable)||!Array.isArray(checks))throw new TypeError("buildAssetUse requires P06 inventory usable rows and P05 checks");
+  const assetUse=new Map(),eligible=new Map();
+  for(const row of inventory.usable){
+    if(typeof row?.candidateId!=="string"||!row.candidateId)continue;
+    const prior=assetUse.get(row.candidateId);
+    assetUse.set(row.candidateId,{kind:prior?.kind||row.kind||null,distinctMoments:1});
+  }
+  for(const check of checks){
+    if(check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW"||!assetUse.has(check.candidateId)||!Array.isArray(check.moments))continue;
+    if(!eligible.has(check.candidateId))eligible.set(check.candidateId,[]);
+    for(const moment of check.moments)if(Number.isSafeInteger(moment?.startMs)&&Number.isSafeInteger(moment?.endMs)&&moment.endMs>moment.startMs)eligible.get(check.candidateId).push({startMs:moment.startMs,endMs:moment.endMs});
+  }
+  for(const [candidateId,moments] of eligible){
+    const selected=[];
+    for(const moment of moments.sort((a,b)=>a.startMs-b.startMs||a.endMs-b.endMs))if(selected.every(prior=>moment.startMs>=prior.endMs||moment.endMs<=prior.startMs))selected.push(moment);
+    const asset=assetUse.get(candidateId);
+    if(["video","open-video"].includes(asset.kind))asset.distinctMoments=Math.max(1,selected.length);
+  }
+  assetUse.retention={exactAssetReuseMax:adaptiveValue(contract,"retention.exactAssetReuseMax",2),callbackMinSpacingSec:adaptiveValue(contract,"retention.callbackMinSpacingSec",60)};
+  Object.defineProperty(assetUse,"toJSON",{value(){return {candidates:Object.fromEntries([...this.entries()].sort(([a],[b])=>a.localeCompare(b))),retention:this.retention};}});
+  return assetUse;
+}
 
 export function unitKeyOf(row){return `${row.beatId}@${row.wordStartMs}`;}
 export function chapterIdFor(ms,chapters=[]){if(!Array.isArray(chapters)||!chapters.length)return "all";const sorted=[...chapters].sort((a,b)=>a.startMs-b.startMs);let id=sorted[0].chapterId;for(const chapter of sorted)if(chapter.startMs<=ms)id=chapter.chapterId;return id;}
@@ -27,7 +52,7 @@ export function varietyPromptContext({profile,priorRows=[],chapters=[],options=[
   const episodeUses=Object.fromEntries(Object.keys(caps).map(id=>[id,priorRows.filter(row=>row.treatmentId===id).length]));
   return {caps,fairUseCandidateIds:fairUseCandidateIds.filter(id=>optionCandidates.has(id)).sort(),priorUnits,episodeUses};
 }
-export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],profile,signatureOpportunityIds=[],fairUseCandidateIds=[],alternatives=null}={}){
+export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],profile,signatureOpportunityIds=[],fairUseCandidateIds=[],alternatives=null,assetUse=null}={}){
   if(!profile||profile.schemaVersion!=="StoryboardVarietyProfileV1")throw new TypeError("evaluateStoryboardVariety requires a StoryboardVarietyProfileV1");
   const current=new Set(rows.map(unitKeyOf)),all=[...priorRows,...rows].sort((a,b)=>a.wordStartMs-b.wordStartMs||a.beatId.localeCompare(b.beatId)),signature=new Set(signatureOpportunityIds),fairUse=new Set(fairUseCandidateIds),capsOf=id=>profile.treatments?.[id]?.variationCaps||null,moveOf=row=>cameraMoveOf(row,profile),chapterOf=row=>chapterIdFor(row.wordStartMs,chapters),violations=[];
   // A violation is the editor's to fix only when some alternative treatment of the unit would itself satisfy the same cap; otherwise no
@@ -40,7 +65,7 @@ export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],prof
     if(code==="VARIETY_SIGNATURE_REPEAT")return !rest.some(other=>other.treatmentId===t&&chapterOf(other)===chapterOf(row)&&(other.opportunityIds||[]).some(id=>signature.has(id)));
     if(code==="VARIETY_MAX_CONSECUTIVE"){const i=all.findIndex(other=>unitKeyOf(other)===unitKeyOf(row));return all[i-1]?.treatmentId!==t||all[i+1]?.treatmentId!==t;}
     return true;};
-  const fixable=(code,row)=>{if(alternatives===null)return true;const alts=alternatives.get(unitKeyOf(row))||[];if(code==="VARIETY_ADJACENT_REPEAT")return row.treatmentId==="still-motion"||alts.some(o=>o.candidateId!==row.candidateId||o.treatmentId!==row.treatmentId);if(["VARIETY_MAX_CONSECUTIVE","VARIETY_MAX_PER_CHAPTER","VARIETY_MAX_PER_EPISODE","VARIETY_MIN_SPACING","VARIETY_SIGNATURE_REPEAT"].includes(code))return alts.some(o=>o.treatmentId!==row.treatmentId&&alternativeFits(code,row,o.treatmentId));if(code==="VARIETY_CREDIT_HOLD")return alts.some(o=>!fairUse.has(o.candidateId));if(code==="VARIETY_CAMERA_MOVES")return row.treatmentId==="still-motion"||alts.some(o=>o.treatmentId!==row.treatmentId&&profile.treatments?.[o.treatmentId]?.family==="still-camera");return true;};
+  const fixable=(code,row)=>{if(alternatives===null)return true;const alts=alternatives.get(unitKeyOf(row))||[];if(code==="VARIETY_ADJACENT_REPEAT")return row.treatmentId==="still-motion"||alts.some(o=>o.candidateId!==row.candidateId||o.treatmentId!==row.treatmentId);if(["VARIETY_MAX_CONSECUTIVE","VARIETY_MAX_PER_CHAPTER","VARIETY_MAX_PER_EPISODE","VARIETY_MIN_SPACING","VARIETY_SIGNATURE_REPEAT"].includes(code))return alts.some(o=>o.treatmentId!==row.treatmentId&&alternativeFits(code,row,o.treatmentId));if(code==="VARIETY_CREDIT_HOLD")return alts.some(o=>!fairUse.has(o.candidateId));if(code==="VARIETY_ASSET_OVERUSE")return alts.some(o=>o.candidateId!==row.candidateId);if(code==="VARIETY_CAMERA_MOVES")return row.treatmentId==="still-motion"||alts.some(o=>o.treatmentId!==row.treatmentId&&profile.treatments?.[o.treatmentId]?.family==="still-camera");return true;};
   const add=(ruleId,code,units,chapterId,treatmentId,message)=>{const keys=units.filter(row=>current.has(unitKeyOf(row))&&fixable(code,row)).map(unitKeyOf);if(keys.length)violations.push({ruleId,code,chapterId,treatmentId,unitKeys:keys,message});};
   for(let i=1;i<all.length;i++){const a=all[i-1],b=all[i];if(a.candidateId===b.candidateId&&a.treatmentId===b.treatmentId&&moveOf(a)===moveOf(b))add("V1","VARIETY_ADJACENT_REPEAT",[b],chapterOf(b),b.treatmentId,`units ${unitKeyOf(a)} and ${unitKeyOf(b)} repeat candidate ${b.candidateId} with ${b.treatmentId} and the same camera move`);}
   for(let i=0;i<all.length;){const t=all[i].treatmentId,caps=capsOf(t),k=caps?.maxConsecutive;let j=i+1;while(j<all.length&&all[j].treatmentId===t)j++;if(Number.isInteger(k)&&j-i>k)add("V2","VARIETY_MAX_CONSECUTIVE",all.slice(i+k,j),chapterOf(all[i+k]),t,`${t} runs ${j-i} consecutive units; variationCaps.maxConsecutive is ${k}`);i=j;}
@@ -51,6 +76,14 @@ export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],prof
   for(const chapterId of chapterIds)for(const t of [...new Set(all.filter(row=>chapterOf(row)===chapterId).map(row=>row.treatmentId))]){const sigRows=all.filter(row=>chapterOf(row)===chapterId&&row.treatmentId===t&&(row.opportunityIds||[]).some(id=>signature.has(id)));if(sigRows.length>1)add("V7","VARIETY_SIGNATURE_REPEAT",sigRows.slice(1),chapterId,t,`${t} serves ${sigRows.length} signature opportunities in chapter ${chapterId}; at most one is allowed`);}
   for(const row of all)if(fairUse.has(row.candidateId)){const ms=row.wordEndMs-row.wordStartMs;if(ms<VARIETY_LIMITS.minCreditHoldMs)add("V8","VARIETY_CREDIT_HOLD",[row],chapterOf(row),row.treatmentId,`fair-use excerpt ${row.candidateId} is on screen for ${ms} ms; its credit needs at least ${VARIETY_LIMITS.minCreditHoldMs} ms`);}
   for(const row of all)if(String(row.rationale??"").trim().length<VARIETY_LIMITS.minRationaleChars)add("V9","VARIETY_RATIONALE",[row],chapterOf(row),row.treatmentId,`unit ${unitKeyOf(row)} rationale is shorter than ${VARIETY_LIMITS.minRationaleChars} characters`);
+  if(assetUse){
+    const reuse=assetUse.retention||{},max=Number(reuse.exactAssetReuseMax??2),spacing=Number(reuse.callbackMinSpacingSec??60);
+    for(const candidateId of new Set(all.map(row=>row.candidateId))){
+      const uses=all.filter(row=>row.candidateId===candidateId).sort((a,b)=>a.wordStartMs-b.wordStartMs||a.beatId.localeCompare(b.beatId)),distinct=Math.max(1,Number(assetUse.get(candidateId)?.distinctMoments)||1),allowed=distinct+(max-1),offenders=[];
+      for(let index=0;index<uses.length;index++)if(index>=allowed||(index>=distinct&&uses[index].wordStartMs<(uses[index-1].wordEndMs+spacing*1000)))offenders.push(uses[index]);
+      if(offenders.length)add("V10","VARIETY_ASSET_OVERUSE",offenders,chapterOf(offenders[0]),null,`candidate ${candidateId} exceeds its asset reuse limit of ${allowed} uses or the ${spacing} second callback spacing`);
+    }
+  }
   return {ok:violations.length===0,violations};
 }
 export function varietyRepairText(violations){return "Your previous allocation broke these storyboard variety rules. Return the complete corrected allocation for the same options, fixing every listed violation and keeping every other rule:\n"+violations.map(v=>`- ${v.code} [${v.unitKeys.join(", ")}]: ${v.message}`).join("\n");}
