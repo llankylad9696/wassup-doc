@@ -131,11 +131,15 @@ import {buildTreatmentUsageRecord,treatmentFitCatalogFor} from "./lib/treatment_
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {materializeDesignedBeat} from "./lib/p_designed_assets.mjs";
 import {isDesignedCandidateId} from "./lib/designed_candidate.mjs";
+import {bindEngineParams} from "./lib/p10_param_binders.mjs";
 // W626: P10 binds P04 data values, materializes each selected designed (source-free) beat into a hash-bound asset row, and walks the ranked
 // treatment fallbacks. Shared by produceP10 and the contained rehearsal so the two cannot drift. `geodataOptions` are test/rehearsal fixtures only.
-export async function bindAndMaterializeAllocation({context,allocation,opportunities,inventory,registry,dataValuesFor,geodataOptions={}}={}){
+export async function bindAndMaterializeAllocation({context,allocation,opportunities,inventory,registry,dataValuesFor,assets=[],candidates=[],geodataOptions={}}={}){
   const designedById=new Map();
-  const treatmentFallbacks=await resolveTreatmentFallbacks({allocation,opportunities,inventory,registry,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId,prepareBeat:async beat=>{
+  // Engine-owned params (media source, script-context titles, consts) are bound before validation; see lib/p10_param_binders.mjs.
+  const assetByCandidate=new Map((assets||[]).map(row=>[row.candidateId,row])),candidateById=new Map((candidates||[]).map(row=>[row.candidateId,row])),opportunityById=new Map((opportunities||[]).map(row=>[row.opportunityId,row])),treatmentById=new Map((registry?.treatments||[]).map(row=>[row.id,row]));
+  const treatmentFallbacks=await resolveTreatmentFallbacks({allocation,opportunities,inventory,registry,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId,prepareBeat:async trial=>{
+    const beat=isDesignedCandidateId(trial.candidateId)?trial:{...trial,parameterOptions:bindEngineParams({treatment:treatmentById.get(trial.treatmentId),beat:trial,opportunities:(trial.opportunityIds||[]).map(id=>opportunityById.get(id)).filter(Boolean),asset:assetByCandidate.get(trial.candidateId)||null,candidate:candidateById.get(trial.candidateId)||null}).parameterOptions};
     const bound=allocationNeedsDataValues({allocation:{beats:[beat]},capabilitySnapshot:context.capabilitySnapshot})?bindAllocationDataValues({allocation:{...allocation,beats:[beat]},opportunities,dataValues:dataValuesFor(),capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId}).beats[0]:beat;
     if(!isDesignedCandidateId(bound.candidateId))return bound;
     const materialized=await materializeDesignedBeat({root:context.root,episodeId:context.episode,runId:context.runId,beat:bound,inventory,dataValues:(bound.parameterOptions||[]).some(row=>row.name==="dataValueBinding")?dataValuesFor():null,registry,geodataOptions});
@@ -163,7 +167,8 @@ export async function produceP10(context,{generation=null}={}){
   if(!alignmentBinding?.audioInput||!Array.isArray(alignmentBinding.chapterWordSpans)||!alignmentBinding.chapterWordSpans.length)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and chapter spans"),{code:"MISSING_FIELD"});
   const p03Opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;let p04DataValues=null;const dataValuesFor=()=>p04DataValues??=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});
   const inventory=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
-  const {treatmentFallbacks,designedAssets}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor});
+  const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  const {treatmentFallbacks,designedAssets}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor,assets:assets.assets,candidates:p06Candidates});
   const boundAllocation=treatmentFallbacks.allocation;
   // Data values and treatment fallbacks change the allocation identity; the overlays move with it (same rows, same spans).
   const overlays=rebindOverlayResolution(p08Overlays,{fromAllocation:allocation,toAllocation:boundAllocation});
@@ -171,7 +176,7 @@ export async function produceP10(context,{generation=null}={}){
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
-  const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  const candidates=p06Candidates;
   const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const fingerprints=await fingerprintSelectedAssets({root:context.root,assetManifest:combinedAssets});
   const sequencePolicy=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/storyboard_intelligence.json"),"utf8")).timeline||{};

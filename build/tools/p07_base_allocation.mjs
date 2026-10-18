@@ -24,11 +24,18 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
+import {unboundRequiredParams} from "./lib/p10_param_binders.mjs";
 
 let registryById=null;
 export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registry=null}={}){
   if(!registryById||registry){const rows=(registry||loadTreatmentRegistry()).treatments||[];registryById=new Map(rows.map(row=>[row.id,row]));}
   return fillRequiredEnumParams(registryById.get(treatmentId),parameterOptions);
+}
+// P07 offers only treatments whose required params the engine can bind at P10 for this candidate (lib/p10_param_binders.mjs): an
+// option P10 can never render is not an editorial choice (2026-10-18 rehearsal: 110 of 279 picks degraded to the safety net).
+function engineBindable(treatmentId,row,opportunity){
+  if(!registryById){const rows=loadTreatmentRegistry().treatments||[];registryById=new Map(rows.map(item=>[item.id,item]));}
+  return unboundRequiredParams({treatment:registryById.get(treatmentId),candidateKind:row.kind,opportunities:[opportunity]}).length===0;
 }
 
 const TASK = "p07-base-allocation";
@@ -88,7 +95,7 @@ function treatmentQualifiedFor({treatment, opportunity, coverage, treatmentId}) 
 function availableForOpportunity(inventory, opportunity, capabilities) {
   const rows = inventory.usable.filter(row => isObject(row) && row.opportunityId === opportunity.opportunityId);
   const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === opportunity.opportunityId)?.status === "COVERED";
-  return rows.flatMap(row => row.treatmentOptions.filter(id => treatmentQualifiedFor({treatment: capabilities.get(id), opportunity, coverage, treatmentId: id}))
+  return rows.flatMap(row => row.treatmentOptions.filter(id => treatmentQualifiedFor({treatment: capabilities.get(id), opportunity, coverage, treatmentId: id}) && engineBindable(id, row, opportunity))
     .flatMap(treatmentId => {
       const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...opportunity, ...row }) : null;
       if (treatmentId === "camera-dolly-zoom" && !subjectBbox) return [];
@@ -215,7 +222,7 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
         const treatment = inventory.capabilitySnapshot?.treatments?.find(item => item.id === treatmentId);
         const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === op.opportunityId)?.status === "COVERED";
         const qualified = treatmentQualifiedFor({treatment, opportunity: op, coverage, treatmentId});
-        if (qualified) {
+        if (qualified && engineBindable(treatmentId, row, op)) {
           const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...op, ...row }) : null;
           if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, candidateSummary: candidateSummaryFor(row, op), ...(subjectBbox ? {subjectBbox} : {})});
         }

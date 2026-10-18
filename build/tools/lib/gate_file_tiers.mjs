@@ -1111,6 +1111,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p09_audio_route_materialization.mjs",
   "build/tools/test_p_stage_attempt_supersede.mjs",
   "build/tools/test_superseded_run_media_purge.mjs",
+  "build/tools/test_p10_param_binders.mjs",
   "build/tools/test_p04_budget_carry.mjs",
   "build/tools/test_p04_handoff_edges.mjs",
   "build/tools/test_p05_demand.mjs",

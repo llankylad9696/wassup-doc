@@ -6568,6 +6568,30 @@
       "status": "enforced"
     },
     {
+      "id": "p07-offers-only-engine-bindable-treatments",
+      "statement": "P07 offers a candidate/treatment option only when every required treatment param is schema-filled (enum/const/default) or bound by the engine at P10 (media source from the materialized asset + rights record, titles/headlines from the beat's own script context, coordinates from P04 data values; designed beats materialized whole); P10 binds exactly those params before validation. Treatments needing assets no stage derives (depth/cutout, matched pairs) are never offered.",
+      "source": "EP001 rehearsal 2026-10-18: 110 of 279 P07 picks (camera moves, title cards, designed scenes, paired states) could never satisfy their required params at P10 and degraded to the still-motion safety net",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p10_param_binders.mjs",
+          "symbol": "unboundRequiredParams"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_base_allocation.mjs",
+          "symbol": "engineBindable"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p10_param_binders.mjs",
+          "symbol": "bindEngineParams",
+          "assertion": "push-in validates after the engine binds its source"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "committed-treatment-qualifications-current",
       "statement": "The engine's committed treatment qualifications must match its current qualification inputs; non-render code never goes into a qualification input file (treatment_registry.mjs, renderers, QA review), because any byte change there unqualifies every treatment and P03 blocks.",
       "source": "2026-10-18: an allocation helper added to treatment_registry.mjs (7a8bd55) unqualified all 62 treatments; caught by test_w358 before ship",
