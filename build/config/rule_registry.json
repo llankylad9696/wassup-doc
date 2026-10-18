@@ -6530,6 +6530,30 @@
       "status": "enforced"
     },
     {
+      "id": "p07-retention-asset-reuse-cap",
+      "statement": "P07 caps exact asset reuse from the adaptive retention contract: stills count as one distinct moment, while eligible non-overlapping P05 moments on a video may each serve one beat before callbacks; callbacks obey the configured minimum spacing and the total use cap.",
+      "source": "plan/orders/W647/W647.opus.md steps 1-3 (frozen 2026-10-18)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/storyboard_variety.mjs",
+          "symbol": "VARIETY_ASSET_OVERUSE"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_allocate.mjs",
+          "symbol": "buildAssetUse"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_storyboard_variety.mjs",
+          "symbol": "long video distinct moments permit close uses and enforce callback spacing",
+          "assertion": "test(\"long video distinct moments permit close uses and enforce callback spacing\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "visual-mix-caps-count-pending-shots",
       "statement": "At P07 the visual-mix maximum shares (designed, generated, evidence card, single treatment) are measured against allocated plus ladder-pending shots, because the pending shots are part of the finished cut that P08 fills and P03 sized the caps on every planned shot; minimum shares stay measured on allocated shots only. P12 re-checks the finished cut with every shot allocated.",
       "source": "EP001 rehearsal 2026-10-17: 22 comparison shots = 22/279 planned shots (within 8%) but 22/264 allocated (15 ladder-pending) blocked P07",

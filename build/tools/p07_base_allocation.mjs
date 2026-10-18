@@ -372,7 +372,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   }
   if(!variety)return allocation;
   const alternatives=new Map(compactOptions.map(group=>[`${group.beatId}@${group.wordStartMs}`,group.options.map(option=>({candidateId:option.candidateId,treatmentId:option.treatmentId}))]));
-  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives});
+  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives,assetUse:variety.assetUse||null});
   let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
   if(!initialRepair&&repairs.left>0){repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:previousBeatsOf(allocation)}});evaluation=evaluate(allocation);}
   if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}${row.message?` (${String(row.message).slice(0,200)})`:""}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
