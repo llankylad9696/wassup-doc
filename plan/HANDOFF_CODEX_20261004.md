@@ -5544,3 +5544,15 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   p_data_values validator added to the design). Both report to plan/orders/<id>/report.md in their worktree. Collect each: review diff
   vs design, run Acceptance, merge, COLLECTED, retire_worktrees.sh. W638 Part 2 (folded rule minCount at P07) after W639 merges;
   policy "verified pair available -> must use; none -> recorded, never faked" to confirm with the user.
+
+## UPDATE 423 (2026-10-18 ~16:00 SAST) - W640 preship fail-fast lane RUNNING; ship #1f in preship; W639 + W638 lanes RUNNING
+- User 2026-10-18: ships/changes need checkpoints like every stage, lowest wall clock; Claude quota must go to outsourced lanes.
+- Audit: ship phases already reuse (preflight, snapshot, preship validate-once, release tag, sync/adopt) and passed tests are cached
+  per test. Gap: the ship preship pool (verify_project_hardening --preship-pool) passes no early set, so a failure surfaced only after
+  the whole pool (ships #1d 33 min, #1e 47 min). W640 (frozen plan/orders/W640/W640.opus.md, Luna, .worktrees/W640): wave 1 =
+  changed tests + tests whose closure has a changed file + last-failed tests (build/runtime/preship_last_failures.json); a confirmed
+  wave-1 failure stops before wave 2 (PRESHIP_FAIL_FAST=0 disables). Collect: review vs design, Acceptance, merge, batch in ship #2.
+- Quota: 5-hour 91% at 16:00 (resets 19:10 SAST). Director-only work now: collect/review lanes, ship decisions. Diagnosis of the next
+  ship failure goes to a Luna facts lane, not the director.
+- Unchanged from 422: ship #1f (log plan/orders/W449/ship_20261018f_runner.out) -> after adopt bash .tmp/ep001_canary_p05.sh.
+  W639/W638 collect steps as in 422. Open user question: no verified before/after pair -> footage fallback recorded, or block.
