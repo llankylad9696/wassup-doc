@@ -5596,3 +5596,9 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - NEXT account: (1) reproduce `node build/tools/test_storyboard_variety.mjs` on HEAD (likely touched by 2a907a2 fold union or the
   rehearsal still-motion variants; HEAD now also has W639/W638P2); fix; (2) collect W640 (UPDATE 427), W638 Part 1 when done;
   (3) ONE ship #2 with everything (no more hotfix ships); (4) after adopt bash .tmp/ep001_canary_p05.sh.
+
+## UPDATE 429 (2026-10-18 ~17:55 SAST) - W638 Part 1 lane DONE, awaiting collect
+- W638 Part 1 finished (.worktrees/W638, report there): 7 named Acceptance tests PASS; `npm.cmd run test:affected` 342 pass / 4 FAIL
+  (see the report's "Failed tests" line; e.g. test_audio_timeline). NEXT account: check each of the 4 on clean HEAD first (pre-existing
+  vs W638-caused), then review diff vs plan/orders/W638/W638.opus.md Part 1, merge by sha, COLLECTED, retire_worktrees.sh W638.
+- All lanes now finished. Collect queue: W640 (UPDATE 427), W638 Part 1. Then fix test_storyboard_variety (UPDATE 428), ONE ship #2.
