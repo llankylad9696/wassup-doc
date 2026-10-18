@@ -105,6 +105,8 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   assert.ok(collectSource.includes('cygpath -w "$main_root/build/runtime/venv-cv/Scripts/python.exe"')&&collectSource.includes('cygpath -w "$main_root/node_modules"'),"the integration gate uses the MAIN checkout venv and node_modules by absolute path (the integration worktree has neither)");
   const retireSource=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"utf8");
   assert.ok(!/\^\(W\[0-9A-Z\]\+\|collect-W/.test(retireSource),"retire keeps accepting every current lane name (e.g. W648a, collect-W650)");
+  // 2026-10-18 live retire of W650: a relative root broke `cd "$wt" && ... < "$out/..."` and made the cache env roots relative.
+  assert.ok(!/^\s*root=\.\s*$/m.test(retireSource)&&!/root=\.\s*$/m.test(collectSource),"collect and retire keep an absolute repository root");
   assert.ok(collectSource.includes('git -C "$integration" diff --name-only "$pre"..HEAD -- plan/tools/')&&collectSource.includes("git -C \"$integration\" ls-files 'plan/tools/test_*.mjs'")&&collectSource.includes('grep -Fq -- "$changed_base" "$integration/$test_file"')&&collectSource.includes('node "$test_file"')&&collectSource.includes('COLLECT_TEST_CMD+x'),"collect_lane.sh selects changed and dependent plan/tools tests outside fixture mode");
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.

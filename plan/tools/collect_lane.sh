@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge and gate a completed lane in an isolated integration worktree.
 set -euo pipefail
-root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"; main_root="$root"; root=.
+root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"; main_root="$root"
 
 if [ "${1:-}" = "--merge" ]; then
   [ "$#" -eq 3 ] || { echo "usage: collect_lane.sh --merge <ORDER_ID> <COMMIT_SHA>" >&2; exit 64; }

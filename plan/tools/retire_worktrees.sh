@@ -7,8 +7,8 @@
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
-root=.
-root_real="$(realpath .)"
+root="$(pwd)"
+root_real="$(realpath "$root")"
 out="$root/archive/worktree-patches-$(date +%Y%m%d)"
 mkdir -p "$out"
 for name in "$@"; do
