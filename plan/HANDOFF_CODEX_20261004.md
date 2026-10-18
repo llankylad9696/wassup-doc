@@ -5587,3 +5587,12 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   Acceptance tests, merge the lane commit (detached HEAD: commit in the worktree, merge by sha; move any untracked main-tree
   plan/orders/W640/report.md aside first), COLLECTED.md, retire_worktrees.sh W640.
 - Still RUNNING: W638 Part 1 (.worktrees/W638); ship #1f preship. Ship #2 batch = W639 + W638P2 + W640 + W638 Part 1.
+
+## UPDATE 428 (2026-10-18 ~17:50 SAST) - ship #1f FAILED preship (1 test); quota stop
+- Ship #1f rc=7 at 17:45: FAILED_TESTS=build/tools/test_storyboard_variety.mjs (detail: .tmp/preship.log, "FAIL build/tools/test_storyboard_variety").
+  Preship took 6723 s vs 553 s baseline (SHIP_PHASE_TREND SLOWER_FOR_SAME_WORK) - W640 fail-fast addresses the late report; the 12x
+  slowdown itself (SHIP_REUSE_DEFECT untraceable tests, e.g. test_still_motion python reads, test_w07_e_s27_s30 git cwd) needs a
+  Luna facts lane before ship #2.
+- NEXT account: (1) reproduce `node build/tools/test_storyboard_variety.mjs` on HEAD (likely touched by 2a907a2 fold union or the
+  rehearsal still-motion variants; HEAD now also has W639/W638P2); fix; (2) collect W640 (UPDATE 427), W638 Part 1 when done;
+  (3) ONE ship #2 with everything (no more hotfix ships); (4) after adopt bash .tmp/ep001_canary_p05.sh.
