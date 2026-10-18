@@ -6431,6 +6431,25 @@
       "status": "enforced"
     },
     {
+      "id": "p-stage-uncommitted-attempt-output-supersedes",
+      "statement": "Before a P stage receipt exists, the attempt committing now replaces an earlier attempt's output for the same role; the replaced bytes move to runs/<run>/superseded/attempt-<hash>/ and are never deleted. Once the receipt exists the output is final and is never replaced. Tampered bytes still fail closed.",
+      "source": "2026-10-18 EP001 rehearsal P09 finding (an earlier attempt's assets/auditions were committed beside current ones)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_stage_runtime.mjs",
+          "symbol": "supersedeEarlierAttemptOutput"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p_stage_attempt_supersede.mjs",
+          "symbol": "p-stage-uncommitted-attempt-output-supersedes",
+          "assertion": "assert.deepEqual(kept,[1],\"the replaced attempt's bytes are kept under superseded/, never deleted\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p09-generated-audio-captured-at-generation",
       "statement": "A generated audio bed (Suno via AI33) is captured once at generation: its https clip bytes are stored in the episode media store and bound to the candidate by content hash, so P09 materialization reads the stored bytes and never refetches or regenerates through a search-provider contract.",
       "source": "2026-10-18 EP001 rehearsal P09 finding (every Suno bed refused: no provider contract for ai33)",

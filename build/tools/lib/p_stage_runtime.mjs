@@ -473,13 +473,26 @@ function supersedeOlderRunOutput(context,relativePath){
   if(fs.existsSync(f))fs.renameSync(f,dest);
   fs.renameSync(manifestFile,`${dest}.manifest.json`);
 }
-// contentAddressed: the output binds its own payload digest into its work-unit identity, so an attempt that legitimately produces a
-// different payload (e.g. a re-audition after an input change) gets a new unit instead of the earlier attempt's bytes (2026-10-18
-// rehearsal: P09 committed an older attempt's audition next to the current assets). Its relativePath must be content-addressed too.
-export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[],contentAddressed=false}={}) {
+// An uncommitted stage's fresh output replaces an earlier attempt's (2026-10-18 rehearsal: the work unit keyed by the stage input
+// identity silently returned an earlier attempt's P09 assets/auditions beside current ones, so the gate saw a mixed set). Once the
+// stage receipt exists its outputs are final; before that the attempt that is committing now is the truth, and the replaced bytes
+// are kept under the run's superseded/attempt-<n>/ area (never deleted).
+function supersedeEarlierAttemptOutput({context,store,workUnitId,bytes}){
+  const prior=store.readWorkUnit(workUnitId);if(!prior)return false;
+  const receipt=context.paths?.receipts?path.join(context.paths.receipts,`${context.stageId}.json`):null;if(!receipt||fs.existsSync(receipt))return false;
+  if(prior.outputBytesHash!==`sha256:${sha256Hex(bytes)}`&&typeof prior.artifact?.relativePath==="string"){
+    const f=contained(context.root,prior.artifact.relativePath),manifestFile=`${f}.manifest.json`,rel=path.relative(context.root,f).split(path.sep).join("/");
+    const dest=contained(context.root,`build/runtime/pipeline/${context.episode}/runs/${context.runId}/superseded/attempt-${String(prior.outputBytesHash).replace(/^sha256:/,"").slice(0,16)}/${rel}`);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});if(fs.existsSync(f))fs.renameSync(f,dest);if(fs.existsSync(manifestFile))fs.renameSync(manifestFile,`${dest}.manifest.json`);
+  }
+  store.deleteWorkUnits([workUnitId]);return true;
+}
+export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
   if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
   supersedeOlderRunOutput(context,relativePath);
-  const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return previousReceiptIdentity(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null,...(contentAddressed?{payloadSha256:sha256Hex(`${JSON.stringify(payload,null,2)}\n`)}:{})},artifact,produce:async()=>{const errors=validateArtifactPayload(payload,schemaName);if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
+  const unitStore=context.retryStore||openStageRetryStore({root:context.root}),unitId=`${context.runId}:${context.stageId}:${role}`;
+  supersedeEarlierAttemptOutput({context,store:unitStore,workUnitId:unitId,bytes:`${JSON.stringify(payload,null,2)}\n`});
+  const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:unitStore,workUnitId:unitId,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return previousReceiptIdentity(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateArtifactPayload(payload,schemaName);if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
   const committedPayload=JSON.parse(unit.outputBytes);const payloadErrors=validateArtifactPayload(committedPayload,schemaName);if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
   const f=contained(context.root,relativePath); const bytes=unit.outputBytes; const digest=sha256Hex(bytes);
   if(fs.existsSync(f)&&hashFile(f)!==digest){const error=new Error(`STALE_CHECKPOINT: refusing to replace changed output ${relativePath} under the same run identity`);error.code="STALE_CHECKPOINT";throw error;}
