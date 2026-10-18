@@ -5678,3 +5678,14 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   W644 RUNNING (.worktrees/W644): node_modules junction + .lane_links manifest, retire unlinks manifest entries before its recursive
   scan, tqp-cache writable root. Collect via collect_lane.sh --merge W644 <sha>, then verify one live lane worktree by hand.
 - QUEUED: W643a facts (test_engine_release_train time breakdown) dispatches when ship j exits.
+
+## UPDATE 438 (2026-10-18 ~21:45 SAST) - ship #2 ADOPTED; canary deferred at P00 (profile binding); ship #3 (k) RUNNING
+- Ship 20261018j rc=0, adopted (adopt phase 613 s vs 90 s baseline - investigate). Canary: P00 deferred "approved profile
+  registrySnapshotHash is stale" (channel build/repair_briefs/EP001-P00-repair.json). 0c36e5a: refresh_profile_binding --write
+  (standing grant 2026-09-28 verbatim; all rule treatments qualified; content unchanged) + re-pin test_audio_source_classes.
+- W644 merged via collect_lane.sh --merge (gate pass), then live-probe fixes 0557ed5 (node junction; non-recursive Directory.Delete)
+  + 56427d7 registry symbol. Live verified: probe worktree clean, test_treatment_registry PASS in it, retire removed link only.
+- RUNNING: ship 20261018k (log plan/orders/W449/ship_20261018k_runner.out) -> canary on rc=0 (same background command).
+- RUNNING lanes: W643a facts (test_engine_release_train profile), W645 (ship preflight refuses stale profile binding; collect gate
+  runs changed plan/tools tests). Collect with collect_lane.sh --merge AFTER ship k ends (W645 edits ship_release.sh: never merge
+  it while a ship runs).
