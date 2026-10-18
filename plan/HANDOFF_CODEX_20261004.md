@@ -5758,3 +5758,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
   provider_clients.mjs youtube arg change changes YouTube's adapter fingerprint -> protected-context qualification refresh needed at ship.
 - yt-dlp upgraded 2026.07.04 -> 2026.08.19 (python -m yt_dlp; idle re-time 2.5 s search + 5.6 s 4-URL detail).
 - NEXT: collect W648 + W652; design the archival fix from the preview output; ship #4; canary from P04.
+
+## UPDATE 445 (2026-10-19 ~01:00 SAST) - W648 COLLECTED; P12 actual-media QUALIFIED live; W652 collecting -> ship #4 chained
+- W648 COLLECTED 14c0ec5 (isolated gate 203 pass after director route fixes 6d078ce: p12-media-tiebreak-image registered in
+  p_route_identity + production model routes; qualification identity marker).
+- 42c8495: P12 qualification request ids bound to the run (`<case>-q<12hex>`; Gemini admission keeps ids 48 h and refused reused ids
+  with the W648 prompt: "requestId was previously used with different Gemini parameters"); observer keeps the real dispatch reason
+  (it reported "unknown"). b981bc2: actual-media requalified live through observe() -> QUALIFIED (incl. combined_mismatch).
+- W652 preview (report): offline P04 plans 6000+ variants over 11 providers (wikimedia 1263, commons-agency 1155, nara 1090, ...),
+  all admitted -> the live run's refusals were run-time state; next run records the real reason (makeFailure keeps it).
+- Profile binding dry-run: not stale (only userApproval/profileHash differ in dry-run).
+- RUNNING: collect_lane.sh --merge W652 015b0a6 (.tmp/collect_W652.out) -> on COLLECT_OK ship #4 runs automatically
+  (log plan/orders/W449/ship_20261019a_runner.out). NEXT after ship: canary from P04 (.tmp/ep001_canary_p05.sh pattern,
+  --stop-before P07), watch P04 provider mix + admission messages, bridge watch for P05 Haiku confirmations.
