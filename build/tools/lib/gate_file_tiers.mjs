@@ -910,6 +910,8 @@ export const GATE_FILES_AUTO = [
   // Web discovery provider (user 2026-10-16): institutional pages -> publisher image + page-stated or agency-policy rights.
   "build/tools/lib/providers/web_discovery.mjs",
   "build/tools/test_web_discovery.mjs",
+  "build/tools/lib/source_page_pairs.mjs",
+  "build/tools/test_source_page_pairs.mjs",
   "build/tools/lib/providers/ncei_access.mjs",
   "build/tools/test_host_rate_limiter.mjs",
   "build/tools/test_ncei_access.mjs",

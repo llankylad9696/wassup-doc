@@ -7,8 +7,8 @@ import {resolveWikidataPlace, withProviderDispatch, normalizeLabel} from "./geod
 export const DATA_SOURCE_REGISTRY_FILE = "build/config/data_source_registry.json";
 export const EVIDENCE_FED_DATA_KINDS = Object.freeze(["entity", "numeric-series", "paired-states", "source-claim"]);
 export const NON_ROUTED_DATA_KINDS = Object.freeze(["chapter-boundary", "media-candidate"]);
-export const REGISTRY_DATA_KINDS = Object.freeze(["chapter-boundary", "coordinates", "entity", "media-candidate", "model3d", "numeric-series", "paired-states", "region-geometry", "source-claim"]);
-export const RESOLVERS = Object.freeze(["router", "retained-evidence", "media-frontier", "script-structure"]);
+export const REGISTRY_DATA_KINDS = Object.freeze(["chapter-boundary", "coordinates", "entity", "media-candidate", "model3d", "numeric-series", "paired-media", "paired-states", "region-geometry", "source-claim"]);
+export const RESOLVERS = Object.freeze(["router", "retained-evidence", "media-frontier", "script-structure", "source-page-pair-v1"]);
 export const TRANSIENT_ATTEMPT_CODES = Object.freeze(["TRANSPORT_FAILURE", "RATE_LIMIT", "COOLDOWN"]);
 
 export class DataSourceError extends Error {
@@ -82,6 +82,7 @@ export function validateDataSourceRegistry(registry) {
   const retained = registry.sources.filter(source => source?.adapter === "retained-evidence-v1");
   if (retained.length !== 1 || retained[0]?.id !== "retained-evidence" || !retained[0]?.enabled || retained[0]?.cost?.costClass !== "internal" || JSON.stringify([...(retained[0]?.dataKinds || [])].sort()) !== JSON.stringify([...EVIDENCE_FED_DATA_KINDS].sort())) errors.push("retained-evidence source must be the unique enabled internal source for evidence-fed kinds");
   for (const [kind, entry] of Object.entries(registry.dataKinds || {})) if (entry?.resolver === "router" && !registry.sources.some(source => source?.dataKinds?.includes(kind))) message(errors, kind, "sources", "router kind has no registered source");
+  if (registry.dataKinds?.["paired-media"]?.resolver !== "source-page-pair-v1" || registry.dataKinds?.["paired-media"]?.valueType !== "image-pair") errors.push("paired-media must use source-page-pair-v1/image-pair");
   return {ok: errors.length === 0, errors};
 }
 
