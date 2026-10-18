@@ -17,6 +17,8 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity,reviewFindingObjects} from "./lib/p_editorial_options.mjs";
 import {engineFallbackChain,rankedTreatmentIdsFor} from "./lib/treatment_ranking.mjs";
+import {unboundRequiredParams} from "./lib/p10_param_binders.mjs";
+import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {walkFallbackLadder,generatedEligibility,generatedAllowance,loadFallbackLadderPolicy,buildFallbackLadderLedger,sha256 as ladderSha,checkOneCandidate,isEngineDefect}from "./lib/fallback_ladder.mjs";
 import {buildInventorySummary}from "./lib/inventory_summary.mjs";
 import {flaggedCandidateIds,readReplacementFlags}from "./lib/p_replacement_flags.mjs";
@@ -461,13 +463,15 @@ export async function reviewWidenedPicksDroppingFailures({review=reviewP08Widene
 
 export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations,treatmentRanking=null}={}){
   const beats=[...(allocation?.beats||[])],added=[];
+  // A widened pick takes only a treatment the engine can bind at P10 (the P07 gate, lib/p10_param_binders.mjs).
+  let registryById=null;const bindable=(treatmentId,usable,requirement)=>{registryById??=new Map((loadTreatmentRegistry().treatments||[]).map(item=>[item.id,item]));return unboundRequiredParams({treatment:registryById.get(treatmentId),candidateKind:usable?.kind,opportunities:[(opportunities||[]).find(op=>op.opportunityId===(requirement.opportunityId||requirement.requirementId))||requirement]}).length===0;};
   for(const row of (resolutions||[]).filter(item=>item.terminalCode==="RESOLVED")){
     if(row.selectedFallbackId||row.selectedGeneratedResidualId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} selected an unsupported fallback or generated residual`),{code:"COVERAGE_BLOCK"});
     const candidateId=row.selectedCandidateId,material=(sourceMaterializations?.assets||[]).find(asset=>asset.candidateId===candidateId);if(!material)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks P06 checked materialization; reopen P05/P06 with the widened variant`),{code:"COVERAGE_BLOCK"});
     const requirement=row.originalRequirement,beatId=requirement.beatId,opportunityId=requirement.opportunityId||requirement.requirementId;
     const ids=requirement.sourceSpan?.wordIds||[],words=new Map((alignment?.words||[]).map(word=>[word.wordId,word])),first=words.get(ids[0]),last=words.get(ids.at(-1));if(!first||!last)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks current word alignment`),{code:"COVERAGE_BLOCK"});
     if(beats.some(beat=>beat.beatId===beatId&&beat.wordStartMs<last.endMs&&first.startMs<beat.wordEndMs))throw Object.assign(new Error(`P08 widened pick ${row.gapId} duplicates an allocated beat`),{code:"QA_BLOCK"});
-    const usable=(inventorySummary?.usable||[]).find(item=>item.opportunityId===opportunityId&&item.candidateId===candidateId),treatmentId=(treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId}):(requirement.candidateTreatmentIds||[])).find(id=>usable?.treatmentOptions?.includes(id));if(!treatmentId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} has no P06 usable treatment`),{code:"COVERAGE_BLOCK"});
+    const usable=(inventorySummary?.usable||[]).find(item=>item.opportunityId===opportunityId&&item.candidateId===candidateId),treatmentId=(treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId}):(requirement.candidateTreatmentIds||[])).find(id=>usable?.treatmentOptions?.includes(id)&&bindable(id,usable,requirement));if(!treatmentId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} has no P06 usable treatment`),{code:"COVERAGE_BLOCK"});
     added.push({beatId,wordStartMs:first.startMs,wordEndMs:last.endMs,candidateId,treatmentId,opportunityIds:[opportunityId],rationale:`P08 reviewed widened pick for ${row.gapId}`,fallbackChain:treatmentRanking?engineFallbackChain({ranking:treatmentRanking,opportunityIds:[opportunityId],options:(usable?.treatmentOptions||[]).map(id=>({candidateId,treatmentId:id})),selected:{treatmentId,candidateId}}):[],parameterOptions:[],opusDecisionReceipt:row.opusDecisionReceipt});
   }
   const revised={...allocation,allocationId:`${allocation.allocationId}+p08-${hash(JSON.stringify(added)).slice(0,12)}`,beats:[...beats,...added].sort((a,b)=>a.wordStartMs-b.wordStartMs)};
