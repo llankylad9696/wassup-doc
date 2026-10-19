@@ -40,6 +40,7 @@ import {computeEngineTreeHash,isChannelProject} from "./engine_tree.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {storeGateEvidence,verifyManifestGateEvidence} from "./gate_evidence.mjs";
 import {delegatedRepinRefused} from "./adoption_drift.mjs";
+import {withIntegrityReads} from "./test_input_trace.mjs";
 
 // The tier lists live in ./gate_file_tiers.mjs (W574). They load on first use, not at import: about
 // nine in ten tests import a gated tool without ever reading a tier, and an eager import put every
@@ -112,15 +113,18 @@ function canonicalGateBytes(bytes, relative) {
   }
 }
 
+// Integrity hashing is verification, not consumption: P-stage code identity skips these reads (W655).
 function hashFiles(list, root = process.cwd()) {
-  const files = {};
-  for (const rel of list) {
-    const p = path.join(root, rel);
-    files[rel] = fs.existsSync(p)
-      ? crypto.createHash("sha256").update(canonicalGateBytes(fs.readFileSync(p), rel)).digest("hex")
-      : null; // absent files pin as null — appearing later is drift, disappearing is drift
-  }
-  return files;
+  return withIntegrityReads(() => {
+    const files = {};
+    for (const rel of list) {
+      const p = path.join(root, rel);
+      files[rel] = fs.existsSync(p)
+        ? crypto.createHash("sha256").update(canonicalGateBytes(fs.readFileSync(p), rel)).digest("hex")
+        : null; // absent files pin as null — appearing later is drift, disappearing is drift
+    }
+    return files;
+  });
 }
 
 export function hashGateFiles(root = process.cwd()) {
