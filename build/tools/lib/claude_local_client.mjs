@@ -116,6 +116,9 @@ export function classifyClaudeCliError(errorOrText) {
  * 2026-10-15 Haiku answers (5,311 output tokens, auto-continued past the cap without api_error) came back as a 242-char tail
  * and 22 of ~29 Gemini-accept confirmations parsed as "not JSON". */
 
+/** Envelope labels of every bridge answer; editorial routes map exactly these to their own route labels (W654). */
+export const CLAUDE_LOCAL_ENVELOPE = Object.freeze({provider: "claude-desktop", transport: "bridge"});
+
 /** Every Claude call: the logged-in desktop account through the session bridge. Requests are filed concurrently so one
  * bridge-author run can answer several (W588); with no live desktop answerer the bridge raises typed claude-desktop-unavailable. */
 export async function callClaudeLocal(options = {}) {
@@ -124,7 +127,7 @@ export async function callClaudeLocal(options = {}) {
   const answer = await (options.bridgeTransport || completeViaBridge)({root, model: options.model || CLAUDE_MODEL, systemText: clean(options.systemText), userText: clean(options.userText),
     imageAttachments: options.imageAttachments || [], jsonMode: Boolean(options.jsonMode), maxOutputTokens: options.maxOutputTokens ?? null,
     waitMs: Math.max(0, Math.min(20 * 60_000, remaining - 30_000)), extractJsonPayload});
-  return {...answer, provider: "claude-desktop", transport: "bridge", fallbackReason: null};
+  return {...answer, ...CLAUDE_LOCAL_ENVELOPE, fallbackReason: null};
 }
 
 export function claudeLocalErrorEnvelope(error, {model = CLAUDE_MODEL} = {}) {
