@@ -1,0 +1,3 @@
+W671 stopped before implementation because its NARA instructions target an unused mapper. The active NARA adapter is `searchNara` in `build/tools/lib/providers/archival_sources.mjs`, which is outside the authorized file list. I did not change implementation files.
+
+I recorded the blocker and step statuses in [report.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W671/plan/orders/W671/report.md). The requested tests were not run. `git status --short` shows only that report. The order needs an updated design and allowed file list for the active adapter before implementation can proceed.
