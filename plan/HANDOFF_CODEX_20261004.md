@@ -6147,3 +6147,41 @@ RUNNING: W682 collect (chain .tmp/chain_w681_w683.sh -> W683 dispatch); W688f co
 design W688 (YouTube compliance by construction) from W686a/b + W688f; review W683; fix W684 pre-check failures
 (test_p04_sourcing_order, test_perf_invariants: P04 demand config fixtures lack seedCandidatesPerSlot; test_w517: reads P04 roles);
 collect W684; offline loop check; ship #10; canary.
+
+## UPDATE 481 - 2026-10-19 ~23:40 local
+
+W682 COLLECTED (107add1). W683 lane RUNNING (xhigh; .worktrees/W683; dispatch by chain). W687 collect RUNNING
+(plan/orders/W687/collect.out). W688 design frozen (plan/orders/W688/W688.opus.md): per-channel platform_compliance_policy.json +
+lock, pure lib, selection-time enforcement at P03/P05/P07/P10/packaging, P12 receipt. W688a foundation lane RUNNING
+(plan/orders/W688a). Then W688b (P03 shot ceiling + P07), W688c (P10 + reconstruction label), W688d (packaging/P12/P13 signatures),
+W688e (P03 sensitivity + P05 graphic verdict) in parallel after W688a collects. NOTE: the lane close sweep retired the W684 worktree;
+its commits remain: lane f099e77, merged-with-W682 0832881 - recreate a worktree from 0832881 to fix its 3 pre-check failures.
+Backup release backup-20261019 still draft (upload in progress or failed: check task output / gh release view).
+
+## UPDATE 482 - 2026-10-20 ~00:30 local
+
+W683 built + director-reviewed: lane 69b9ebc, fixes 06ec143 (a starved beat is replenished at once - regression test fails without
+it; replenish priors fail closed; judge fixture carries P05 ledger roles). W684 recreated (.worktrees/W684) from 0832881, merged
+W683, director fixes d58f897 (stock-only seed never meets a primary-subject beat; fixtures: seed fields, P05 ledger roles, offline
+P05 replenish services). Sweep class fix a14417d: lane_close keeps worktrees whose HEAD is not on HEAD (it retired W684).
+Backup DONE: private release backup-20261019 published, bundle 459,591,730 bytes uploaded.
+RUNNING: W687 collect; then W684-tip pre-check (.tmp/W684b_precheck.log, base 107add1, covers W683+W684); W688a lane.
+NEXT: if pre-check passes, collect W684 tip d58f897 (brings W683; write plan/orders/W683/COLLECTED.md pointing to it); collect
+W688a; dispatch W688b-e; offline loop check; ship #10; canary.
+
+## UPDATE 483 - 2026-10-20 ~01:15 local
+
+W688a built + director-reviewed: lane 69f6c44, fixes 2014db7 (allocation segments read wordStartMs/wordEndMs and fail closed on
+untimed rows - the lane read startMs, so every rule would have passed silently; validator test compliance root; config coverage +
+governance rows). W688b-e orders written (6e3817b), dispatch after W688a collects. RUNNING (serial, no overlap with gates):
+W687 collect -> W684-tip pre-check (.tmp/W684b_precheck.log) -> W688a pre-check (.tmp/W688a_precheck.log).
+NEXT: collect W684 tip d58f897 (brings W683; add plan/orders/W683/COLLECTED.md), collect W688a 2014db7, dispatch W688b-e in
+parallel, review/collect them, offline loop check, ship #10, canary.
+
+## UPDATE 484 - 2026-10-20 ~01:45 local
+
+W687 COLLECTED (e638d15, a240a29). W684-tip pre-check: 200 pass, 1 fail (test_rule_registry: row p04-seed-p05-superset-readers
+cited the pre-fix symbol); fixed in .worktrees/W684 8bc0ad3 (registry PASS). RUNNING (task byegxv16x, serial): W688a pre-check
+(.tmp/W688a_precheck.log) -> collect W684 8bc0ad3 (plan/orders/W684/collect.out; brings W683).
+NEXT: on rc=0 write plan/orders/W683/COLLECTED.md; collect W688a 2014db7 if its pre-check passed; dispatch W688b-e in parallel;
+review/collect; offline loop check; ship #10; canary.

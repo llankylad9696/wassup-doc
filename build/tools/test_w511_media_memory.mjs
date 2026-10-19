@@ -138,7 +138,7 @@ test("P13 close collector reads the committed P05/P08/P10 artifacts and writes b
   try {
     const artifacts = {
       "P05/candidates": {items: candidates}, "P05/checks": {items: [check("wikimedia:a", "r1", ["PASS"], H("a")), check("pexels:b", "r1", ["REJECT"], H("b"))]},
-      "P03/opportunities": {items: requirements}, "P04/query-ledger": {items: []},
+      "P03/opportunities": {items: requirements}, "P05/query-ledger": {items: []},
       "P08/assets": {assets: [{assetId: "A1", candidateId: "wikimedia:a", sourceHash: H("a"), kind: "image"}]},
       "P10/graph": {nodes: [{kind: "visual", assetId: "A1", beatId: "beat1"}]}, "P06/candidates": {items: candidates},
     };

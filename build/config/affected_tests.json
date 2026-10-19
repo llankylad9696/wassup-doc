@@ -26,6 +26,7 @@
     {"path":"build/tools/lib/provider_frontier.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/QueryLedgerV2.schema.json","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/*.schema.json","tests":["build/tools/test_artifact_set_schema_sync.mjs"]},
+    {"path":"plan/tools/lane_close.sh","tests":["plan/tools/test_lane_close.mjs"]},
     {"path":"build/tools/lib/p_provider_requests.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {
       "path": "build/tools/lib/designed_candidate.mjs",

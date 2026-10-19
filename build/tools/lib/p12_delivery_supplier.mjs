@@ -14,6 +14,21 @@ import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUs
 import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 
+export const P12_LICENSE_BASIS = Object.freeze({
+  "public-domain": "public-domain",
+  cc0: "public-domain",
+  "no-known-restrictions": "public-domain",
+  "pd-usgov": "federal-work",
+  "cc-by": "open-license",
+  "cc-by-sa": "open-license",
+  "free-to-use": "licensed",
+  "pexels-license": "licensed",
+  "pixabay-content-license": "licensed",
+  "unsplash-license": "licensed",
+  owned: "licensed",
+  "generated-user-authorized": "creator-permission",
+});
+
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
 const read = (context, stageId, role, schema) => (context.services?.p12?.readPArtifact || readPArtifact)({context, stageId, role, schema});
@@ -33,6 +48,66 @@ function hashBoundFile(root, relative) {
   const file = safeProjectFile(root, relative, "P12 source");
   if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) fail("MISSING_FIELD", `P12 required source is missing or unsafe: ${relative}`);
   return {path: relative, sha256: sha256File(file)};
+}
+
+function p12AudioCredits(...plans) {
+  const credits = [];
+  for (const plan of plans) for (const cue of plan?.cues || []) {
+    if (cue.candidateId === null) continue;
+    const provenance = cue.provenance;
+    const title = String(cue.title || cue.eventId || provenance?.providerRecordId || cue.cueId || "").trim();
+    const url = String(provenance?.sourcePageUrl || provenance?.rightsUri || "").trim();
+    const license = String(provenance?.license || "").trim();
+    if (!provenance || !title || !url || !license) fail("MISSING_FIELD", `P12 selected audio cue ${cue.cueId || "(unknown)"} lacks title, source URL, or licence credit evidence`);
+    credits.push({title, attribution: provenance.credit || "", url, license});
+  }
+  return credits;
+}
+
+function p12DataCredits({root, graph, dataValues} = {}) {
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+  const credits = [], keys = new Set(), valueIds = new Set(), bundles = new Set();
+  const add = ({title, attribution, url, license}, label) => {
+    const row = {title: String(title || "").trim(), attribution: String(attribution || "").trim(), url: String(url || "").trim(), license: String(license || "").trim()};
+    if (Object.values(row).some(value => !value)) fail("MISSING_FIELD", `P12 ${label} attribution is incomplete`);
+    const key = JSON.stringify(row);
+    if (!keys.has(key)) { keys.add(key); credits.push(row); }
+  };
+  for (const node of nodes) {
+    const params = node?.treatmentParameters || {}, boundIds = params.dataValueBinding?.valueIds;
+    if (boundIds !== undefined) {
+      if (!Array.isArray(boundIds) || boundIds.some(value => typeof value !== "string" || !value)) fail("MISSING_FIELD", `P12 graph node ${node.nodeId || "(unknown)"} has invalid data-value bindings`);
+      for (const valueId of boundIds) valueIds.add(valueId);
+    }
+    const binding = params.geodataBinding;
+    if (binding === undefined) continue;
+    if (!binding || typeof binding.bundleFile !== "string" || !/^[a-f0-9]{64}$/i.test(binding.sha256 || "")) fail("MISSING_FIELD", `P12 graph node ${node.nodeId || "(unknown)"} has invalid geodata binding`);
+    if (bundles.has(binding.bundleFile)) continue;
+    bundles.add(binding.bundleFile);
+    const bundleFile = hashBoundFile(root, binding.bundleFile);
+    if (bundleFile.sha256 !== binding.sha256) fail("STALE_CHECKPOINT", `P12 geodata bundle changed: ${binding.bundleFile}`);
+    let manifest;
+    try { manifest = JSON.parse(fs.readFileSync(safeProjectFile(root, binding.bundleFile, "P12 geodata bundle"), "utf8")); }
+    catch (error) { fail("MISSING_FIELD", `P12 geodata bundle is invalid: ${error.message}`); }
+    for (const [role, layer] of Object.entries(manifest.layers || {})) if (layer?.rights) {
+      add({title: `Natural Earth ${role}`, attribution: layer.rights.attribution, url: layer.sourceUrl, license: layer.rights.license}, `Natural Earth ${role}`);
+    }
+    const tileManifestFile = manifest.mapTiles?.manifestFile;
+    if (tileManifestFile) {
+      const tileBinding = hashBoundFile(root, tileManifestFile);
+      let tileManifest;
+      try { tileManifest = JSON.parse(fs.readFileSync(safeProjectFile(root, tileManifestFile, "P12 map tile manifest"), "utf8")); }
+      catch (error) { fail("MISSING_FIELD", `P12 map tile manifest is invalid: ${error.message}`); }
+      if (!tileManifest.rights || tileManifest.registrationSha256 !== manifest.mapTiles.registrationSha256 || tileBinding.sha256.length !== 64) fail("STALE_CHECKPOINT", `P12 map tile rights binding is stale: ${tileManifestFile}`);
+      add({title: `${tileManifest.plan?.sourceId || "Map"} basemap`, attribution: tileManifest.rights.attribution, url: tileManifest.plan?.documentation, license: tileManifest.rights.license}, "map tile");
+    }
+  }
+  if (valueIds.size) {
+    const rows = Array.isArray(dataValues?.values) ? dataValues.values.filter(row => valueIds.has(row.valueId)) : [];
+    if (rows.length !== valueIds.size) fail("MISSING_FIELD", "P12 graph data values are missing or ambiguous");
+    for (const row of rows) add({title: row.value?.label || row.query?.label || row.refId || row.valueId, attribution: row.rights?.attribution, url: row.provenance?.sourceUrl || row.rights?.evidenceRef, license: row.rights?.license}, `data value ${row.valueId}`);
+  }
+  return credits;
 }
 
 function currentPatterns(root, profile) {
@@ -88,6 +163,9 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const audioAssets = read(context, "P09", "assets", "AssetMaterializationManifestV1");
   const chapterIndex = read(context, "P10", "chapter-input", "PChapterInputIndexV1");
   const graph = read(context, "P10", "graph", "RenderGraphV2"), closure = read(context, "P10", "closure", "AssetClosureV1");
+  const dataValueIds = new Set((graph.nodes || []).flatMap(node => node?.treatmentParameters?.dataValueBinding?.valueIds || []));
+  const dataValues = dataValueIds.size ? read(context, "P04", "data-values", "DataValueSetV1") : null;
+  const audioCredits = p12AudioCredits(music, sfx), dataCredits = p12DataCredits({root, graph, dataValues});
   const chapterManifest = JSON.parse(fs.readFileSync(safeProjectFile(root, `videos/${episode}/chapters/render_manifest.json`), "utf8"));
   const finalRelative = assembly.finalPath;
   const finalFile = safeProjectFile(root, finalRelative, "assembled final");
@@ -138,7 +216,7 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const overlayOptions=read(context,"P06","overlay-options","POverlayOptionSetV1").items;
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, census, musicManifest: music,
-    sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft,
+    sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft, audioCredits, dataCredits,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
     clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), chapterAudit, chapterReview, independentReview};
 }
@@ -165,7 +243,7 @@ export function buildP12ClipUseRecords({allocation, overlays, census, selectedAs
     const censusMatches = censusRows.filter(row => row.candidateId === candidateId && (row.requirementId === requirementId || row.allocationId === requirementId || row.beatId === use.beatId));
     const unitCensus = censusMatches.length > 1 && (allocation.beats || []).includes(use.row) ? censusMatches.filter(row => row.allocationId === allocationUnitId(use.row, beatRowCountsByBeat)) : censusMatches;
     if (!source || !selectedSource || !candidate || !rights?.evidenceRef?.sha256 || unitCensus.length !== 1 || !selectedSource.rightsReceiptHash || source.sourceHash !== selectedSource.sourceHash) fail("MISSING_FIELD", `P12 cannot uniquely join current checked rights and materialization for ${candidateId}/${requirementId}`);
-    const license=String(candidate.rights?.license||"").toLowerCase(),basis={"public-domain":"public-domain",cc0:"public-domain","no-known-restrictions":"public-domain","pd-usgov":"federal-work","cc-by":"open-license","cc-by-sa":"open-license","free-to-use":"licensed","fair-use-transformative-excerpt":"fair-use-assessed"}[license];
+    const license=String(candidate.rights?.license||"").toLowerCase(),basis=Object.hasOwn(P12_LICENSE_BASIS,license)?P12_LICENSE_BASIS[license]:license==="fair-use-transformative-excerpt"?"fair-use-assessed":null;
     if(!basis)fail("RIGHTS_REJECT",`P12 has no clip-use rights basis for license ${license}`);
     const rightsEvidence=[candidate.rights?.statement,candidate.rights?.evidenceUri].filter(Boolean).join(" ");if(!rightsEvidence)fail("RIGHTS_REJECT","P12 selected source has no rights statement or evidence URI");
     const timing=use.row.wordStartMs!==undefined&&use.row.wordEndMs!==undefined?{startSec:use.row.wordStartMs/1000,endSec:use.row.wordEndMs/1000}:null;
@@ -217,7 +295,7 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
   const {binding:_binding,...patternDoc}=patterns;
   const deterministicMetadata = buildYouTubeMetadata({episode: input.context.episode, finalSha256: input.assembly?.finalHash,
     draft: {...packageInput.metadataDraft,packagingPatterns:patternDoc}, locale: packageInput.profile.locale || packageInput.profile.language, chapters: input.chapters,
-    thumbnailManifest: {thumbnails, packagingPatterns: packageInput.patterns.binding}, credits: "", sourceRecords: packageInput.clipUseRecords,
+    thumbnailManifest: {thumbnails, packagingPatterns: packageInput.patterns.binding}, credits: "", sourceRecords: packageInput.clipUseRecords, audioCredits: packageInput.audioCredits || [], dataCredits: packageInput.dataCredits || [],
     burnedInCaptions: packageInput.profile.captionPolicy?.burnedInCaptions === true, keyTermEmphasis: "technical-lower-third"});
   const creditsDocuments = writeCreditsDocuments({root: input.context.root, episode: input.context.episode, records: packageInput.clipUseRecords});
   const collect = input.context.services.p12.collectStandardsInputs;

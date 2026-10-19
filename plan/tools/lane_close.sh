@@ -12,8 +12,12 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 1
 PROTECTED='^(ENG-rel|EP001-readiness|W383|main-baseline)$'
 
-integrated() { # 0 when every changed or untracked (non-.tmp) file of the worktree equals HEAD's copy
-  local wt="$1" f
+integrated() { # 0 when the worktree's commits are on HEAD and every changed or untracked (non-.tmp) file equals HEAD's copy
+  local wt="$1" f wt_head
+  # Committed-but-uncollected lane work leaves a clean status, so the file check alone passed it and the sweep retired the
+  # W684 worktree with its unmerged commits (2026-10-19). The worktree HEAD must already be an ancestor of HEAD.
+  wt_head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)" || { echo "  worktree HEAD unreadable"; return 1; }
+  git merge-base --is-ancestor "$wt_head" HEAD 2>/dev/null || { echo "  commits not on HEAD: ${wt_head:0:12}"; return 1; }
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     case "$f" in .tmp/*|plan/orders/*) continue ;; esac

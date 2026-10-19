@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {providerFitsContentClass,providerTierRankForClass} from "./lib/sourcing_query_planner.mjs";
 import {demandSnapshot,orderDemandQueries,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 
-const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:2,maxPagesPerQuery:2,expectedAcceptsPerSlot:1.5,providerPriorWeight:10};
+const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:2,maxPagesPerQuery:2,expectedAcceptsPerSlot:1.5,providerPriorWeight:10,seedCandidatesPerSlot:3,seedBasis:"W679 beat-by-beat sourcing architecture: P04 supplies seed candidates; P05 reviews and replenishes each beat."};
 const peopleRequirement={opportunityId:"people",mediaType:"image",visualIntent:"a crowd at a parade"};
 const candidate=(providerId,id)=>({providerId,candidateId:id,providerItemId:id,mediaType:"image",directUrl:`https://example.test/${providerId}/${id}.jpg`,rights:{status:"KNOWN",license:"public-domain",evidenceUri:`https://example.test/rights/${id}`},technical:{width:100,height:100},contentHash:`hash-${providerId}-${id}`});
 const frontier=providerId=>{

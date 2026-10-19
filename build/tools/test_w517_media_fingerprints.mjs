@@ -35,7 +35,7 @@ test("P13 selected-source cache writes fingerprints and P05 first-frame match re
   const second=await fingerprintSelectedAssets({root,assetManifest:{assets:[asset]}});
   assert.deepEqual(second.get(sourceHash),first.get(sourceHash),"P10 source-hash cache is reused without media bytes");
   const old={candidateId:"old-item",providerId:"old-provider",mediaType:"image"};
-  const artifacts={"P05/candidates":{items:[old]},"P05/checks":{items:[]},"P03/opportunities":{items:[]},"P04/query-ledger":{items:[]},"P08/assets":{assets:[asset]},"P10/graph":{nodes:[{kind:"visual",assetId:"asset-a",beatId:"beat-a"}]},"P06/candidates":{items:[old]}};
+  const artifacts={"P05/candidates":{items:[old]},"P05/checks":{items:[]},"P03/opportunities":{items:[]},"P05/query-ledger":{items:[]},"P08/assets":{assets:[asset]},"P10/graph":{nodes:[{kind:"visual",assetId:"asset-a",beatId:"beat-a"}]},"P06/candidates":{items:[old]}};
   const readArtifact=({stageId,role})=>artifacts[`${stageId}/${role}`];
   assert.equal(recordChannelMemoryAtP13({context:{root,episode:"EP001",runId},readArtifact,fingerprints:second}).usage,1);
   const usage=readChannelMediaMemory(root).usage[0];
@@ -78,7 +78,7 @@ test("P05 image SHA cache avoids a second computation; failure leaves optional e
   await assert.rejects(fingerprintP05Frame({root,episode:cacheEpisode,frame:await pattern("B"),compute:()=>{throw new Error("decode failed");}}),/decode failed/);
   const absentRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w517-absent-"));
   try{
-    const readArtifact=({stageId,role})=>({"P05/candidates":{items:[{candidateId:"x",providerId:"p",mediaType:"image"}]},"P05/checks":{items:[]},"P03/opportunities":{items:[]},"P04/query-ledger":{items:[]},"P08/assets":{assets:[{assetId:"a",candidateId:"x",sourceHash:hash(frame),kind:"image"}]},"P10/graph":{nodes:[{kind:"visual",assetId:"a"}]},"P06/candidates":{items:[{candidateId:"x",providerId:"p",mediaType:"image"}]}})[`${stageId}/${role}`];
+    const readArtifact=({stageId,role})=>({"P05/candidates":{items:[{candidateId:"x",providerId:"p",mediaType:"image"}]},"P05/checks":{items:[]},"P03/opportunities":{items:[]},"P05/query-ledger":{items:[]},"P08/assets":{assets:[{assetId:"a",candidateId:"x",sourceHash:hash(frame),kind:"image"}]},"P10/graph":{nodes:[{kind:"visual",assetId:"a"}]},"P06/candidates":{items:[{candidateId:"x",providerId:"p",mediaType:"image"}]}})[`${stageId}/${role}`];
     recordChannelMemoryAtP13({context:{root:absentRoot,episode:"EP001",runId},readArtifact});
     assert.equal(readChannelMediaMemory(absentRoot).usage[0].perceptualFingerprint,null);
   }finally{removeTempDirSafe(absentRoot);}

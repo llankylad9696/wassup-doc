@@ -10,7 +10,7 @@ const time = seconds => {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${sec}`;
 };
 const sorted = records => records.map(validateClipUseDecision).filter(row => row.decision !== "reject").sort((a,b) => Number(a.used.startSec)-Number(b.used.startSec)||String(a.id).localeCompare(String(b.id)));
-const sourceName = row => oneLine(row.source.owner || "Unknown source");
+const sourceName = row => oneLine(row.credit?.text || row.source.owner || "Unknown source");
 const sourceUrl = row => oneLine(row.source.url || "");
 const xml = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -38,16 +38,37 @@ export function buildSourcesCreditsSection(records=[]){
   return `\n${lines.join("\n")}\n`;
 }
 
-export function fitSourcesCreditsToDescription({prefix="",records=[],maxChars=5000}={}){
-  const used=sorted(records),heading="## Sources & credits",lines=used.map(row=>`- ${time(row.used.startSec)} ${sourceName(row)} — ${sourceUrl(row)}`);
-  let included=[],overflow=[];const separator=prefix?"\n\n":"";
-  for(const line of lines.length?lines:["- No third-party video sources used."]){
-    const next=[heading,...included,line].join("\n");
-    if(`${prefix}${separator}${next}`.length<=maxChars)included.push(line);else overflow.push(line);
+const attributionRequired = value => /\bcc[\s/-]?by(?:[\s/-]?sa)?\b|\bodbl\b|\bosm\b|openstreetmap/i.test(String(value || ""));
+
+function externalCreditLine(kind, row) {
+  if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error(`${kind} source credit must be an object`);
+  const title = oneLine(row.title);
+  if (!title) throw new Error(`${kind} source credit needs a title`);
+  const attribution = oneLine(row.attribution || row.credit);
+  const url = oneLine(row.url);
+  const license = oneLine(row.license);
+  const details = [attribution, url, license ? `License: ${license}` : ""].filter(Boolean);
+  return {text: `- ${kind}: ${title}${details.length ? `; ${details.join("; ")}` : ""}`, requiresAttribution: attributionRequired(license)};
+}
+
+export function fitSourcesCreditsToDescription({prefix="",records=[],audioCredits=[],dataCredits=[],maxChars=5000}={}){
+  if (!Array.isArray(audioCredits) || !Array.isArray(dataCredits)) throw new Error("audioCredits and dataCredits must be arrays");
+  const used=sorted(records),heading="## Sources & credits",videoLines=used.map(row=>({text:`- ${time(row.used.startSec)} ${sourceName(row)} — ${sourceUrl(row)}`,requiresAttribution:attributionRequired([row.rightsBasis,row.rightsEvidence,row.credit?.text].filter(Boolean).join(" "))}));
+  const audioLines=audioCredits.map(row=>externalCreditLine("Audio",row)),dataLines=dataCredits.map(row=>externalCreditLine("Data",row));
+  const lines=[...videoLines,...audioLines,...dataLines];
+  if (!lines.length) lines.push({text:"- No third-party video sources used.",requiresAttribution:false,placeholder:true});
+  const included=new Set(),overflow=[],separator=prefix?"\n\n":"";
+  const fits=line=>`${prefix}${separator}${[heading,...[...included,line].map(row=>row.text)].join("\n")}`.length<=maxChars;
+  for(const line of lines.filter(row=>row.requiresAttribution)){
+    if(!fits(line))throw new Error("YouTube description cannot fit an attribution-required source credit");
+    included.add(line);
   }
-  const sourceSection=[heading,...included].join("\n"),description=`${prefix}${separator}${sourceSection}`.trim();
+  for(const line of lines.filter(row=>!row.requiresAttribution)){
+    if(fits(line))included.add(line);else overflow.push(line);
+  }
+  const includedLines=lines.filter(row=>included.has(row)),sourceSection=[heading,...includedLines.map(row=>row.text)].join("\n"),description=`${prefix}${separator}${sourceSection}`.trim();
   if(description.length>maxChars)throw new Error(`YouTube description base is over ${maxChars} characters before credits`);
-  return {description,sourceSection,pinnedComment:overflow.length?[heading,...overflow].join("\n"):"",includedCount:included.filter(line=>line!=="- No third-party video sources used.").length,overflowCount:overflow.length,maxChars};
+  return {description,sourceSection,pinnedComment:overflow.length?[heading,...overflow.map(row=>row.text)].join("\n"):"",includedCount:includedLines.filter(row=>!row.placeholder).length,overflowCount:overflow.length,maxChars};
 }
 
 export function buildDisputePacket({episode,records=[]}={}){

@@ -167,7 +167,7 @@ export function recordChannelMemoryAtP13({context, readArtifact, fingerprints = 
   if (!context?.root || !context.episode || !context.runId || typeof readArtifact !== "function") throw new TypeError("channel media memory requires current P13 context and an artifact reader");
   const read = (stageId, role, schema) => readArtifact({context, stageId, role, schema});
   const p05Candidates = read("P05", "candidates", "PipelineArtifactSetV1").items, checks = read("P05", "checks", "PipelineArtifactSetV1").items;
-  const requirements = read("P03", "opportunities", "PipelineArtifactSetV1").items, queryLedger = read("P04", "query-ledger", "PipelineArtifactSetV1").items;
+  const requirements = read("P03", "opportunities", "PipelineArtifactSetV1").items, queryLedger = read("P05", "query-ledger", "PipelineArtifactSetV1").items;
   const assets = read("P08", "assets", "AssetMaterializationManifestV1").assets, graph = read("P10", "graph", "RenderGraphV2");
   const p06Candidates = read("P06", "candidates", "PipelineArtifactSetV1").items;
   const decisions = recordP05Decisions({root: context.root, episodeId: context.episode, runId: context.runId, candidates: p05Candidates, checks, requirements, queryLedger});

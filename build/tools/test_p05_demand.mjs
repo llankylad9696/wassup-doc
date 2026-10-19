@@ -7,10 +7,19 @@ import {validate} from "./lib/schema_check.mjs";
 import {p05DispatchAllowed} from "./p05_checks.mjs";
 import {stagePauseError} from "./lib/autopilot_drain.mjs";
 import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
+import {measuredAcceptRate,orderOpenBeats,anchorOverlap} from "./lib/p05_replenish.mjs";
 
 const config=loadP05DemandConfig(process.cwd());
 assert.equal(config.modelRouteConcurrency["p05-claude-judge"],10,"ten concurrent judge batches (W602: Gemini first pass across per-project keys, Haiku confirms)");
 const row=(id,mediaType="image")=>({opportunityId:id,shotSlots:1,mediaType});
+{
+  const stats=new Map([["provider\0visual",{reviewed:4,accepted:2}]]);
+  assert.equal(measuredAcceptRate(stats,"provider","visual",{prior:0.15,weight:4}),(2+0.15*4)/(4+4));
+  const requirements=new Map([["floor",{opportunityId:"floor",requiredness:"optional"}],["required",{opportunityId:"required",requiredness:"required"}],["essential",{opportunityId:"essential",requiredness:"essential"}],["optional",{opportunityId:"optional",requiredness:"optional"}]]);
+  const states=[{requirementId:"optional",accepted:0},{requirementId:"essential",accepted:0},{requirementId:"floor",accepted:0,requiredKind:"footage",counts:{footage:0},slots:1},{requirementId:"required",accepted:0}],mix={slotKinds:new Map([["floor",["still"]]]),shortfalls:{minimumMovingFootageShare:1}};
+  assert.deepEqual(orderOpenBeats({states,requirementsById:requirements,mix,attemptedCount:new Map([["essential",2]])}),["floor","required","essential","optional"]);
+  assert.equal(anchorOverlap({context:{entities:[{name:"Ａssembly"}]}},{context:{places:[{label:"assembly"}]}}),true,"anchors normalize NFKC, case, and surrounding whitespace");
+}
 const pair=(id,requirement,mediaType="image",license="CC-BY",score=50)=>({candidate:{candidateId:id,mediaType,rights:{license},relevance:{score},sourceUrl:`https://images.pexels.com/${id}`},requirement,dispatched:false});
 const accepted=entry=>({pair:entry,unit:{status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{sourceContentSha256:entry.candidate.candidateId}}}}});
 assert.equal(requirementNeed(row("one"),{decisions:[]},config).needed,1+config.spareAccepted);

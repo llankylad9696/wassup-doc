@@ -91,9 +91,9 @@ export async function produceP06(context){
   const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
   const dataValues=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});
   const material=structuredClone(readPArtifact({context,stageId:"P05",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
-  const p04Queries=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
-  const p04Candidates=readPArtifact({context,stageId:"P04",role:"candidate-ledger",schema:"PipelineArtifactSetV1"}).items;
-  const frontierHash=sha({runId:context.runId,queryLedger:p04Queries,candidateLedger:p04Candidates,candidates:readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items});
+  const p05Queries=readPArtifact({context,stageId:"P05",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
+  const p05CandidateLedger=readPArtifact({context,stageId:"P05",role:"candidate-ledger",schema:"PipelineArtifactSetV1"}).items;
+  const frontierHash=sha({runId:context.runId,queryLedger:p05Queries,candidateLedger:p05CandidateLedger,candidates:readPArtifact({context,stageId:"P05",role:"candidates",schema:"PipelineArtifactSetV1"}).items});
   let candidates=[...candidatesArtifact.items],checks=[...checksArtifact.items],checkContexts=[...contextsArtifact.items],options=structuredClone(optionsArtifact.items);
   const mixTargets = context?.runConfig?.inputHashes?.["build/config/channel_target_locks.json"] ? loadChannelTargetLock({root: context.root, profile: context.profile}).targets : null;
   const recoveryEntries=[],lunaCalls=[],recoveredDataSources=[];const currentEvidence={...currentP05Evidence(context),qualification:currentQualification(context)};checks=applyFairUseFallbackFilter({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,summarize:input=>buildInventorySummary({...input,dataValues})}).checks;let summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts,dataValues});let matrix=buildCoverageMatrix(summary);let gate=validateInventoryGate({summary,coverageMatrix:matrix,mixTargets});

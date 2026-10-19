@@ -4003,6 +4003,40 @@
       "status": "enforced"
     },
     {
+      "id": "credits-reach-description-and-p12-accepts-supported-rights",
+      "statement": "Credit-required licences remain usable when their credit reaches the YouTube description; P12 maps every supported rights basis.",
+      "source": "DECISIONS.md: Credit-required licences are used with credit in metadata; rights policy not over-strict (2026-10-19)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/providers/archival_sources.mjs",
+          "symbol": "naraRestrictionIsUsable"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/review.mjs",
+          "symbol": "normalizeLicense"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p12_delivery_supplier.mjs",
+          "symbol": "P12_LICENSE_BASIS"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/clip_credits.mjs",
+          "symbol": "fitSourcesCreditsToDescription"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w687_rights_credits.mjs",
+          "symbol": "Photo: Jane Doe",
+          "assertion": "assert.match(sourcesSection, /Photo: Jane Doe"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "fair-use-transformative-excerpt-fallback",
       "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
       "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",
@@ -4961,6 +4995,16 @@
           "symbol": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation",
           "assertion": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation"
         }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "lane-sweep-keeps-unmerged-commits",
+      "statement": "lane_close.sh --sweep retires a lane worktree only when its HEAD commit is an ancestor of HEAD and every changed file equals HEAD; committed-but-uncollected lane work is kept.",
+      "source": "2026-10-19 director fix: the sweep retired the W684 worktree with unmerged commits (handoff UPDATE 481)",
+      "enforcement": [
+        {"kind": "guard", "file": "plan/tools/lane_close.sh", "symbol": "git merge-base --is-ancestor"},
+        {"kind": "test", "file": "plan/tools/test_lane_close.mjs", "symbol": "lane_close sweep keeps worktrees with unmerged commits", "assertion": "keep W999: unmerged lane work"}
       ],
       "status": "enforced"
     },
@@ -6027,12 +6071,23 @@
     },
     {
       "id": "p04-archive-first-expected-accepts",
-      "statement": "P04 closes a requirement only when its candidates carry enough expected accepts by provider yield (each candidate weighted by its provider's measured P05 accept rate for the class, smoothed toward the class rate), and stock-api providers rank after the archives for named-landmark beats (W617; EP001 2026-10-16: 2785 Pexels candidates with zero accepts closed requirements before any archive was queried).",
+      "statement": "P04 is a seed search: each requirement reaches its candidate threshold from slots times seedCandidatesPerSlot regardless of forecast accept rate; mix-driven stage ordering remains active and archive providers rank before stock-api routes for named-landmark beats (W679; W617).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W617/W617-ORDER.md",
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"providerAcceptRates"},
         {"kind":"test","file":"build/tools/test_p04_demand.mjs","symbol":"weighs candidates by their provider","assertion":"assert.equal(stock.met,false,\"many weak-provider candidates never close a requirement\")"},
         {"kind":"test","file":"build/tools/test_p04_demand.mjs","symbol":"archives rank before stock","assertion":"assert.ok(Math.min(...stock.map(tierOf))>Math.min(...archives.map(tierOf))"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p04-seed-p05-superset-readers",
+      "statement": "P04 seeds each beat from candidate count without forecasting accepts, and P06/P08/P13 frontier readers use P05's superset query, candidate, and candidate-ledger artifacts (W679).",
+      "source": "plan/orders/W679/W679.opus.md: P04 becomes a fast SEED; readers switch to P05 roles",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"met:seedable>=need.slots*config.seedCandidatesPerSlot"},
+        {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"P04 seed threshold ignores provider accept forecasts","assertion":"assert.equal(snapshot.met,true"},
+        {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"frontier readers use P05 superset roles","assertion":"assert.ok(source.includes(literal)"}
       ],
       "status": "enforced"
     },
@@ -6078,6 +6133,17 @@
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
         {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"W620 breadth","assertion":"assert.deepEqual(wave,[\"r1-a\",\"r2-a\",\"r3-a\",\"r0-a\"],\"one strongest option per unjudged requirement, abstract last\")"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-beat-gap-filling-loop",
+      "statement": "P05 reviews its current options, then searches untried provider query pages for open beats in channel visual-mix, requiredness, measured provider yield, and fairness order; it shares accepted assets across matching entity or place anchors and retains the P04/P05 query, candidate, and option ledgers as supersets.",
+      "source": "plan/orders/W679/W679.opus.md: P05 beat-by-beat gap-filling loop (user decision 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"produceP05","assertion":"P05_LOOP rounds="},
+        {"kind":"validator","file":"build/tools/lib/p_stage_gates/P05.mjs","symbol":"validateP05","assertion":"P05 candidate-ledger references a candidate missing from the P05 candidate superset"},
+        {"kind":"test","file":"build/tools/test_p05_sourcing_loop.mjs","symbol":"P05 sourcing loop tests passed","assertion":"assert.equal(demand.summary.met,3,\"replenishment fills each off-topic P04 seed beat\")"}
       ],
       "status": "enforced"
     },
