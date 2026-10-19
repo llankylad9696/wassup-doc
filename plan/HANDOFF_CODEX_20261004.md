@@ -6024,3 +6024,15 @@ SHIP #9 RUNNING: `bash plan/tools/ship_release.sh titanic-works EP001 --no-resta
 (expect route requalification p12-actual-media/p09-audio ~20-40 min, provider refresh, refreeze of the live run). Do NOT edit
 ship_release.sh or collect_lane.sh while it runs. NEXT after rc=0: `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups).
 Usage 13:50: 5h 47%, weekly 63%.
+
+## UPDATE 469 - 2026-10-19 ~14:35 local
+
+Ship #9 attempt 1 (ship_20261019g) FAILED at preship (release not started): test_lane_free_route.mjs timed out under load. Root
+cause: lane.sh checked free-model routes AFTER adding the worktree (+ its sweep), so the test took 30 s and a refused dispatch
+left .worktrees/WFREE3 in the real repo (retired). Also the W673 requalifier started the P12 actual-media qualifier without --out
+(null path, exit 2) and never promoted a QUALIFIED evidence-dir result onto the record. Fixed (6ec26ae, 8b43e28): fresh --out per
+run, promoteQualification() (kept only if the record validates; evidence dir committed with it), lane.sh refusal before worktree.
+P12 actual-media requalified live on free keys (QUALIFIED, 55 s) and promoted; P09 audio requalified by attempt 1 (18bbcc6).
+All three routes valid (dry-run: none planned). SHIP #9 attempt 2 RUNNING -> plan/orders/W449/ship_20261019h_runner.out.
+Wall-clock note: attempt-1 preship 1354 s vs baseline 554 s (SHIP_PHASE_TREND SLOWER_FOR_SAME_WORK) - review after this ship.
+NEXT after rc=0: `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups).
