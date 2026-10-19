@@ -723,6 +723,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/refresh_route_qualifications.mjs",
   "build/tools/test_route_requalification.mjs",
   "build/tools/test_wikimedia_media_policy.mjs",
+  "build/tools/test_w682_preview_first.mjs",
   "build/tools/fixtures/w358_real/SOURCE.json",
   "build/tools/fixtures/w358_real/build/channel_project.json",
   "build/tools/fixtures/w358_real/build/config/channel_profiles.json",

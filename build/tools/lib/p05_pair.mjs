@@ -47,8 +47,9 @@ export async function checkpointPair(context,pair,fairUse){
       // W567: every visual pair is judged by Haiku through the requirement coordinator (dispatch/release from runWave); a pair
       // checked on its own (no coordinator) is a batch of one. A test may inject p05VisualJudge explicitly.
       const policy=loadMomentPolicy(),cache=context.services?.p05JudgementCache||createP05JudgementCache({root:context.root,episode:context.episode});
-      const dispatch=context.services?.p05ClaudeVisualDispatch||(row=>createP05ClaudeBatchJudge({context,cache})([row]).then(rows=>rows[0]));
-      const visualJudge=context.services?.p05VisualJudge||createP05ClaudeVisualJudge({context,state:momentState,cache,dispatch,release:context.services?.p05ClaudeRelease||(()=>{}),policy:momentIndexed?policy:{...policy,minimumDurationMs:Number.POSITIVE_INFINITY},indexScenes:context.services?.p05IndexScenes||indexVideoScenesConcurrent,selectMoments});
+      const batchDispatch=row=>createP05ClaudeBatchJudge({context,cache})([row]).then(rows=>rows[0]);
+      const dispatch=context.services?.p05ClaudeVisualDispatch||batchDispatch;
+      const visualJudge=context.services?.p05VisualJudge||createP05ClaudeVisualJudge({context,state:momentState,cache,dispatch,previewDispatch:batchDispatch,release:context.services?.p05ClaudeRelease||(()=>{}),policy:momentIndexed?policy:{...policy,minimumDurationMs:Number.POSITIVE_INFINITY},indexScenes:context.services?.p05IndexScenes||indexVideoScenesConcurrent,selectMoments});
       const checkContext={...context,services:{...context.services,p05VisualJudge:visualJudge,p05ClaudeJudgeActive:!context.services?.p05VisualJudge}};
       const reviewed=await adaptS13S15CandidateChecks({context:checkContext,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
       if(momentState.deferred)throw momentState.deferred;
@@ -95,7 +96,7 @@ export async function checkpointPair(context,pair,fairUse){
     const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});
     // A transport failure cannot turn a prior metadata score into an eligible pair.
     const relevance=check.checks.find(row=>row.type==="relevance");relevance.status="UNKNOWN";relevance.reason=`deferred ${error.code}; no current relevance decision`;check.decision="REJECT";
-    let host=null;try{const value=error.url||error.host;if(value)host=new URL(String(value).includes("://")?String(value):`https://${value}`).host;}catch{}
+    let host=null;try{const value=error.url||error.host||pair.candidate?.directUrl||pair.candidate?.sourceUrl;if(value)host=new URL(String(value).includes("://")?String(value):`https://${value}`).host;}catch{}
     result={status:"DEFERRED",cause:{code:error.code,nextEligibleAt:error.nextEligibleAt||null,host,httpStatus:error.status??null,retryAfterMs:Number.isFinite(error.retryAfterMs)?error.retryAfterMs:null},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
     const deferredIdentity=sha({identity,cause:result.cause,at:new Date().toISOString(),nonce:crypto.randomUUID()});
     await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(P05_JUDGE_ROUTE)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
