@@ -6117,3 +6117,14 @@ rc 66 (test_w495/w512/w532): my order applied the anchor rule to stock too; dire
 aware admission, schema resync; design correction appended to W679.opus.md). RUNNING: chain .tmp/chain_w681_w683.sh (W681
 ef788f5 -> W682 sha from .tmp/W682_sha -> W683 dispatch); W682 pre-check (merged on W681) .tmp/W682_precheck.log. NEXT: if the
 pre-check fails, fix in W682 and rewrite .tmp/W682_sha before the chain reaches it; then W683 review, W684 pre-check + collect.
+
+## UPDATE 478 - 2026-10-19 ~21:00 local
+
+User decisions recorded in DECISIONS (2fde80c): Luna lanes xhigh on Fast (lane.sh 9499e47 + test + registry w546);
+connect-everything library with per-channel/episode selection; credit-required licences used with credit (CC BY/BY-SA already
+supported); LOC incl. newspapers fully allowed (still no bot-protection bypass). Order: finish EP001 first; connection/premium
+builds run in parallel lanes and join after EP001. W682 pre-check 197/197 PASS (W682 merged with W681: 5d52b00 in .tmp/W682_sha).
+RUNNING: chain .tmp/chain_w681_w683.sh (W681 collect -> W682 -> W683 dispatch); W684 pre-check (.tmp/W684_precheck.log, merged on
+5d52b00; test_p03_p06_pipeline expected to fail until W683); audit lanes W685a-e (facts only; plan/orders/W685?/dispatch.out,
+facts.md). NEXT: W683 review/collect, W684 collect, offline loop check, ship #10, canary; in parallel design build orders from the
+W685 GAP TABLES (document highlight + word location + narration sync + magnifier, LOC newspapers adapter, rights refusals).
