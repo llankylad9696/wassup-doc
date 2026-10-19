@@ -5999,6 +5999,17 @@
       "status": "enforced"
     },
     {
+      "id": "p05-beat-gap-filling-loop",
+      "statement": "P05 reviews its current options, then searches untried provider query pages for open beats in channel visual-mix, requiredness, measured provider yield, and fairness order; it shares accepted assets across matching entity or place anchors and retains the P04/P05 query, candidate, and option ledgers as supersets.",
+      "source": "plan/orders/W679/W679.opus.md: P05 beat-by-beat gap-filling loop (user decision 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"produceP05","assertion":"P05_LOOP rounds="},
+        {"kind":"validator","file":"build/tools/lib/p_stage_gates/P05.mjs","symbol":"validateP05","assertion":"P05 candidate-ledger references a candidate missing from the P05 candidate superset"},
+        {"kind":"test","file":"build/tools/test_p05_sourcing_loop.mjs","symbol":"P05 sourcing loop tests passed","assertion":"assert.equal(demand.summary.met,3,\"replenishment fills each off-topic P04 seed beat\")"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "web-discovery-rights-at-item",
       "statement": "A web-discovery image is admitted only with an explicit open-licence or public-domain statement on its page, or a federal agency site policy on that agency's own domain with no copyright mark and no third-party credit on the page or the image; stock and social domains are refused (F16).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Web discovery provider (user 2026-10-16); plan/ONE_SHOT_BUILD/FLAW_MAP_20261016.md F16",

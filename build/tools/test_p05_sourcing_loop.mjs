@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {produceP05} from "./p05_checks.mjs";
+import {validateP05} from "./lib/p_stage_gates/P05.mjs";
+import {buildCandidateCheckContext} from "./lib/candidate_checks.mjs";
+import {buildPCheckedPair} from "./lib/p_candidate_evidence.mjs";
+import {validate} from "./lib/schema_check.mjs";
+import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
+import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
+import {measuredAcceptRate,nextSearchSteps,anchorOverlap} from "./lib/p05_replenish.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+
+const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const runId=`run-v1-${"a".repeat(64)}`,episode="EP937",hex=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const digest=value=>hex(JSON.stringify(canonical(value)));
+const clone=value=>structuredClone(value);
+
+function requirement(index,{place=`Place ${index}`,mediaType="image"}={}){
+  const suffix=String(index).padStart(24,"0"),entityId=`entity-${index}`;
+  return {schemaVersion:"1.0.0",opportunityId:`opp-${suffix}`,ruleId:`rule-${index}`,beatId:`beat-${index}`,chapterId:"chapter-one",
+    sourceSpan:{claimIds:[],sourceRefIds:[],wordIds:["w-000001"],startMs:0,endMs:1000},trigger:{event:"named-entity",requiredFields:[]},purpose:`Show subject ${index}`,
+    context:{entities:[{entityId,name:`Subject ${index}`,type:"object",aliases:[],conflictsWith:[]}],eras:[],places:[{placeId:`place-${index}`,label:place}],actions:[],claims:[],sources:[],negativeContext:[]},
+    dataRefs:[],requiredness:"essential",candidateTreatmentIds:["still-motion"],fallbackTreatmentIds:["still-motion"],
+    timing:{startWordId:"w-000001",endWordId:"w-000001",startMs:0,endMs:1000,durationMs:1000},
+    inventoryQuery:{protectedContext:{mode:"structured",exactQuery:null,entities:[`Subject ${index}`],places:[place],eras:[],exclusions:[]},negativeContext:[]},
+    status:"DERIVED",kind:"base",evidenceRequired:false,actionRequired:false,namedEntityRequired:false};
+}
+
+function candidate(candidateId,providerId,mediaType,queryVariantId){
+  const hash=hex(candidateId),url=`https://assets.example.test/${encodeURIComponent(candidateId)}.${mediaType==="video"?"mp4":"jpg"}`;
+  const fields={mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"UNKNOWN",codec:"UNKNOWN",bytes:"UNKNOWN",width:"UNKNOWN",height:"UNKNOWN",durationMs:"UNKNOWN",frameRate:"UNKNOWN",colorSpace:"UNKNOWN",audioChannels:"UNKNOWN",contentHash:"VALUE"};
+  return {schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType,sourceUrl:url,directUrl:url,thumbnailUrl:null,
+    rights:{status:"KNOWN",license:"CC-BY-4.0",statement:"Creative Commons Attribution four point zero",evidenceUri:`https://rights.example.test/${encodeURIComponent(candidateId)}`},
+    technical:{mimeType:null,codec:null,bytes:null,width:null,height:null,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},
+    relevance:{queryTerms:["subject"],matchedTerms:["subject"],coverage:1,score:95,warning:false},contentHash:hash,requestHash:hex(`request:${candidateId}`),fieldStates:fields,
+    provenance:{contractHash:hex(`contract:${providerId}`),requestHash:hex(`request:${candidateId}`),rawRecordHash:hex(`raw:${candidateId}`),queryVariantId,retrievedAt:"2026-10-19T00:00:00.000Z"},
+    transferRecipe:{providerId,providerItemId:candidateId,recordUri:url,adapterHash:hex(`adapter:${providerId}`),contractHash:hex(`contract:${providerId}`),sourceKind:mediaType,renditionPolicy:"selected",providerMetadata:{}}};
+}
+
+function queryRow(reqId,providerId,variantId,candidateIds,mediaType="image",page=1){
+  const pageKey=`page-v1-${hex(`${reqId}:${providerId}:${variantId}:${page}`)}`,rawResponseHash=hex(`response:${pageKey}`);
+  const base={runId,requirementId:reqId,providerId,queryVariantId:variantId,pageKey,cursor:page===1?null:page-1,rawResponseHash,status:"completed",attempt:1,nextCursor:null,candidateIds,errors:[],mediaType};
+  return {query:{...base,queryKind:"literal"},candidate:{runId,requirementId:reqId,providerId,queryVariantId:variantId,pageKey,cursor:base.cursor,rawResponseHash,status:"completed",attempt:1,nextCursor:null,candidateIds,errors:[],edgeKey:`edge-v1-${hex(`${pageKey}:${candidateIds.join(",")}`)}`}};
+}
+
+function option(candidateId,providerId,variantId,pageKey){
+  return {optionId:`motion-v1-${hex(`${candidateId}:${variantId}`).slice(0,32)}`,providerId,queryVariantId:variantId,pageKey,candidateId,treatmentId:"still-motion",dataSourceHash:null,
+    audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"EVIDENCE_REQUIRED"},capabilitySnapshotHash:hex("snapshot")};
+}
+
+function addArtifact(root,context,stageId,role,payload,payloadSchema){
+  const relativePath=`build/runtime/pipeline/${episode}/runs/${runId}/fixtures/${stageId}-${role}.json`,manifestPath=`${relativePath}.manifest.json`;
+  const bytes=`${JSON.stringify(payload)}\n`,sha256=`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+  const manifestBytes=`${JSON.stringify({fixture:true,sha256})}\n`,manifestHash=`sha256:${crypto.createHash("sha256").update(manifestBytes).digest("hex")}`;
+  for(const [relative,value] of [[relativePath,bytes],[manifestPath,manifestBytes]]){const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);}
+  return {role,path:relativePath,sha256,bytes:Buffer.byteLength(bytes),payloadSchema,manifestPath,manifestHash};
+}
+
+function writeReceipt(root,context,stageId,outputs){
+  const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:episode,jobId:context.jobId,runId,stageId,stageRunId:`fixture-${stageId}`,producerVersion:"p-stage-v1",inputHashes:{},dependencies:[],outputs,workUnits:[],gate:{id:`${stageId.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash:`sha256:${hex(stageId)}`},completedAt:"2026-10-19T00:00:00.000Z"};
+  fs.mkdirSync(context.paths.receipts,{recursive:true});fs.writeFileSync(path.join(context.paths.receipts,`${stageId}.json`),`${JSON.stringify(receipt)}\n`);
+}
+
+function fixtureCapability(profileId){
+  const snapshot={schemaVersion:"CapabilitySnapshotV1",registryHash:hex("registry"),engineCommit:"b".repeat(40),profileId,treatments:[{id:"still-motion",status:"qualified",qualificationRefs:[hex("qualification")],requiredDataKinds:["media-candidate"],rendererDependencies:[],fallbackTreatmentIds:[]}]};
+  return {snapshot,profile:{profileId,status:"APPROVED",registrySnapshotHash:hashTreatmentRegistrySnapshot(snapshot)}};
+}
+
+function installConfigs(root,channelTargets){
+  const configDir=path.join(root,"build/config");fs.mkdirSync(configDir,{recursive:true});
+  for(const name of ["p05_demand.json","p04_demand.json","duration_budgets.json","provider_capabilities.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(path.join(repo,"build/config",name),path.join(configDir,name));
+  const p05=JSON.parse(fs.readFileSync(path.join(configDir,"p05_demand.json"),"utf8"));p05.spareAccepted=0;p05.replenish={...p05.replenish,maxStepsPerRound:1,maxRoundsPerBeat:6,shareMaxBeats:3};fs.writeFileSync(path.join(configDir,"p05_demand.json"),JSON.stringify(p05));
+  const p04=JSON.parse(fs.readFileSync(path.join(configDir,"p04_demand.json"),"utf8"));p04.maxPagesPerQuery=1;fs.writeFileSync(path.join(configDir,"p04_demand.json"),JSON.stringify(p04));
+  const duration=JSON.parse(fs.readFileSync(path.join(configDir,"duration_budgets.json"),"utf8"));duration.stages.P05.budgetMs=channelTargets.wallMs||60000;fs.writeFileSync(path.join(configDir,"duration_budgets.json"),JSON.stringify(duration));
+  const capabilities=JSON.parse(fs.readFileSync(path.join(configDir,"provider_capabilities.json"),"utf8"));
+  const base=capabilities.mediaProviders.profiles["commons-agency"],tierOrder=Object.fromEntries(["brand","model3d","scientific-space","maps-documents","historical","people-events","named-landmark","modern-generic"].map(key=>[key,1]));
+  for(const providerId of ["fixture-seed","fixture-good","fixture-bad"])capabilities.mediaProviders.profiles[providerId]={...base,tierOrder};
+  fs.writeFileSync(path.join(configDir,"provider_capabilities.json"),JSON.stringify(capabilities));
+  const policy=JSON.parse(fs.readFileSync(path.join(configDir,"media_review_policy.json"),"utf8")),locks=JSON.parse(fs.readFileSync(path.join(configDir,"channel_target_locks.json"),"utf8"));
+  const targetProfiles={"fixture-default":0,...(channelTargets.profiles||{})};
+  for(const [channelId,minimumMovingFootageShare] of Object.entries(targetProfiles)){
+    const values={minimumRealVisualShare:0,minimumMovingFootageShare,maximumDesignedShare:1,maximumGeneratedShare:1};
+    policy.visualMixTargets.byChannel[channelId]=values;
+    const targets=resolveVisualMixTargets(policy,{channel_id:channelId});locks.locks[channelId]={targetHash:`sha256:${digest(targets)}`,provenance:"W683 fixture"};
+  }
+  fs.writeFileSync(path.join(configDir,"media_review_policy.json"),JSON.stringify(policy));fs.writeFileSync(path.join(configDir,"channel_target_locks.json"),JSON.stringify(locks));
+}
+
+function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMediaType="image"}={}){
+  const candidateRows=[],queryRows=[],candidateRowsLedger=[],optionRows=[];
+  for(const req of requirements){
+    const candidateId=`seed-${req.beatId}`,variantId=`seed-query-${req.beatId}`,row=queryRow(req.opportunityId,"fixture-seed",variantId,[candidateId],seedMediaType);
+    candidateRows.push(candidate(candidateId,"fixture-seed",seedMediaType,variantId));queryRows.push(row.query);candidateRowsLedger.push(row.candidate);optionRows.push({runId,requirementId:req.opportunityId,options:[option(candidateId,"fixture-seed",variantId,row.query.pageKey)]});
+  }
+  const p03=set( "opportunities",requirements),p04=[
+    ["candidates",set("candidates",candidateRows),"PipelineArtifactSetV1"],
+    ["motion-options",set("motionOptions",optionRows),"PipelineArtifactSetV1"],
+    ["query-ledger",set("queryLedger",queryRows),"PipelineArtifactSetV1"],
+    ["candidate-ledger",set("candidateLedger",candidateRowsLedger),"PipelineArtifactSetV1"],
+    ["source-materializations",{schemaVersion:"AssetMaterializationManifestV1",episodeId:episode,runId,assets:[]},"AssetMaterializationManifestV1"],
+  ];
+  writeReceipt(root,context,"P03",[addArtifact(root,context,"P03","opportunities",p03,"PipelineArtifactSetV1")]);
+  writeReceipt(root,context,"P04",p04.map(([role,payload,schemaName])=>addArtifact(root,context,"P04",role,payload,schemaName)));
+  void seedDecision;
+}
+const set=(kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId:episode,runId,kind,items});
+
+async function runFixture({requirements,seedMediaType="image",judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null}={}){
+  const root=makeTestTempDir("p05-sourcing-loop-"),cap=fixtureCapability(profileId);
+  try{
+    installConfigs(root,{wallMs,profiles:{[channelId]:channelId==="mix-floor"?0.8:channelId==="mix-met"?0:0}});
+    cap.profile.channelId=channelId;cap.profile.channel_id=channelId;
+    const context={root,episode,runId,jobId:"job-w683-fixture",stageId:"P05",paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")},profile:cap.profile,channelProfile:cap.profile,capabilitySnapshot:cap.snapshot,
+      policy:{productionLunaTransport:{policyHash:"fixture"}},services:{...(wallClock?{p05WallClock:wallClock}:{}),p05SearchPlan:async()=>({providers:{},queryRows:searchRowsFor(requirements)}),
+        p05SearchDispatch:async({queries})=>{
+          const queryLedger=[],candidateLedger=[],candidateRecords=[];
+          for(const value of queries){const query=value.queryVariant||value,mediaType=value.resolvedRequest?.mediaType||"image",candidateId=`found-${query.requirementId.slice(-4)}-${query.variantId}`;const row=queryRow(query.requirementId,query.providerId,query.variantId,[candidateId],mediaType);
+            queryLedger.push(row.query);candidateLedger.push(row.candidate);candidateRecords.push(candidate(candidateId,query.providerId,mediaType,query.variantId));}
+          return {queryLedger,candidateLedger,candidateRecords};
+        },
+        candidateChecks:async({candidate:current,requirement})=>{
+          const checkContext=buildCandidateCheckContext({requirement,rubric:{minimumScore:0,minimumCoverage:0}}),decision=judgeDecision({candidate:current,requirement});
+          const check={schemaVersion:"CandidateCheckV1",candidateId:current.candidateId,candidateHash:digest(current),requirementId:requirement.opportunityId,requirementHash:digest(requirement),checkContextHash:checkContext.contextHash,
+            checks:[{type:"technical",status:"PASS",reason:"fixture media passes",evidenceRef:{kind:"fixture",sha256:hex(`tech:${current.candidateId}`),source:"fixture"}}],luna:{score:95,coverage:1,matchedTerms:["subject"]},geminiObservationRef:null,geminiStatus:"UNKNOWN",opusAdjudicationReceipt:null,decision};
+          const pair=buildPCheckedPair({candidate:current,requirement,check,checkContext,materialization:{sourceHash:hex(`bytes:${current.candidateId}`),probe:{status:"PASS",measured:{fileSha256:hex(`bytes:${current.candidateId}`)}}}});check.checkedPair=pair;
+          if(wallClock?.afterReview)wallClock.afterReview({candidate:current,requirement});
+          return {check,checkContext,materialization:null,checkedCandidate:current};
+        }} };
+    seedArtifacts(root,context,requirements,{seedMediaType});
+    const outputs=(await produceP05(context)).outputs,gate=validateP05({context,outputs,phase:"post"});
+    const setSchema=JSON.parse(fs.readFileSync(path.join(repo,"build/schemas/PipelineArtifactSetV1.schema.json"),"utf8"));
+    const setErrors=outputs.filter(row=>row.payload?.schemaVersion==="PipelineArtifactSetV1").map(row=>({role:row.role,kind:row.payload.kind,errors:validate(row.payload,setSchema)})).filter(row=>row.errors.length);
+    assert.equal(gate.ok,true,`validateP05: ${gate.errors.join("; ")}; invalid sets: ${JSON.stringify(setErrors)}`);
+    return {outputs,context,root};
+  }finally{removeTempDirSafe(root);}
+}
+
+function planRows(requirements,{providerId="fixture-good",mediaTypes=["image"]}={}){
+  return requirements.flatMap(req=>{
+    const seed={queryVariant:{requirementId:req.opportunityId,providerId:"fixture-seed",variantId:`seed-query-${req.beatId}`,queryKind:"literal",query:`seed ${req.beatId}`},resolvedRequest:{mediaType:"image"}};
+    return [seed,...mediaTypes.map(mediaType=>({queryVariant:{requirementId:req.opportunityId,providerId,variantId:`search-${mediaType}-${req.beatId}`,queryKind:"literal",query:`${mediaType} ${req.beatId}`},resolvedRequest:{mediaType}}))];
+  });
+}
+
+const beats=[requirement(1),requirement(2),requirement(3)];
+{
+  const result=await runFixture({requirements:beats,searchRowsFor:rows=>planRows(rows),judgeDecision:({candidate})=>candidate.candidateId.startsWith("found-")?"ELIGIBLE_FOR_EDITORIAL_REVIEW":"REJECT"});
+  const demand=result.outputs.find(row=>row.role==="demand").payload;
+  assert.equal(demand.summary.met,3,"replenishment fills each off-topic P04 seed beat");assert.equal(demand.summary.unmet,0);
+  assert.equal(result.outputs.find(row=>row.role==="query-ledger").payload.items.length,6,"the P05 query ledger retains P04 seeds and replenish pages");
+  assert.equal(result.outputs.find(row=>row.role==="candidate-ledger").payload.items.length,6,"the P05 candidate ledger retains P04 seeds and replenish pages");
+  const checked=result.outputs.find(row=>row.role==="checks").payload.items;
+  assert.equal(checked.filter(row=>row.candidateId.startsWith("found-")).length,3,"each beat stops after its accepted replenished candidate");
+}
+
+{
+  const stats=new Map([["fixture-bad\0visual",{reviewed:4,accepted:0}],["fixture-good\0visual",{reviewed:4,accepted:4}]]),config={replenish:{priorAcceptRate:0.15,priorWeight:4,maxRoundsPerBeat:6,maxStepsPerRound:2}},stages=[
+    {tier:1,page:1,queries:[{queryVariant:{requirementId:"r",providerId:"fixture-bad",variantId:"bad"}}]},
+    {tier:1,page:1,queries:[{queryVariant:{requirementId:"r",providerId:"fixture-good",variantId:"good"}}]},
+  ];
+  assert(measuredAcceptRate(stats,"fixture-good","visual",{prior:0.15,weight:4})>measuredAcceptRate(stats,"fixture-bad","visual",{prior:0.15,weight:4}));
+  const next=nextSearchSteps({order:["r"],stages,attempted:new Set(),stats,contentClassOf:()=>"visual",config});
+  assert.equal(next[0].providerId,"fixture-good","four accepted reviews raise a provider above one with four rejections");
+}
+
+{
+  const shared=[requirement(11,{place:"Hoover Dam"}),requirement(12,{place:" hoover dam "})];
+  assert.equal(anchorOverlap(shared[0],shared[1]),true);
+  const result=await runFixture({requirements:shared,searchRowsFor:rows=>planRows(rows,{mediaTypes:["image"]}),judgeDecision:({candidate,requirement:current})=>candidate.candidateId==="seed-beat-11"&&current.opportunityId===shared[0].opportunityId?"ELIGIBLE_FOR_EDITORIAL_REVIEW":candidate.candidateId==="seed-beat-12"?"REJECT":"ELIGIBLE_FOR_EDITORIAL_REVIEW"});
+  const checks=result.outputs.find(row=>row.role==="checks").payload.items;
+  assert(checks.some(row=>row.candidateId==="seed-beat-11"&&row.requirementId===shared[1].opportunityId),"the accepted anchored asset is checked on the other open beat");
+  assert.equal(result.outputs.find(row=>row.role==="demand").payload.summary.unmet,0);
+}
+
+{
+  const exhausted=[requirement(21)];
+  const result=await runFixture({requirements:exhausted,searchRowsFor:rows=>planRows(rows,{providerId:"fixture-bad",mediaTypes:["image"]}),judgeDecision:()=>"REJECT"});
+  const demand=result.outputs.find(row=>row.role==="demand").payload;
+  assert.equal(demand.summary.unmet,1);assert.equal(demand.gaps[0].code,"P05_REQUIREMENT_GAP");assert.equal(demand.summary.reason,"options-exhausted");
+}
+
+{
+  let now=0;const wallClock=()=>now;wallClock.afterReview=()=>{now=100;};
+  const result=await runFixture({requirements:[requirement(31)],searchRowsFor:rows=>planRows(rows),judgeDecision:()=>"REJECT",wallMs:10,wallClock});
+  assert.equal(result.outputs.find(row=>row.role==="demand").payload.summary.reason,"budget");
+  assert.equal(result.outputs.find(row=>row.role==="query-ledger").payload.items.length,1,"expired P05 budget stops before replenish dispatch");
+}
+
+{
+  const targetRequirements=[requirement(41),requirement(42),requirement(43)],plan=rows=>planRows(rows,{mediaTypes:["image","video"]});
+  const high=await runFixture({requirements:targetRequirements,channelId:"mix-floor",profileId:"mix-floor",seedMediaType:"image",searchRowsFor:plan,
+    judgeDecision:({candidate,requirement:current})=>current.opportunityId===targetRequirements[0].opportunityId?"REJECT":"ELIGIBLE_FOR_EDITORIAL_REVIEW"});
+  const highQuery=high.outputs.find(row=>row.role==="query-ledger").payload.items.find(row=>row.queryVariantId.startsWith("search-"));
+  assert.equal(highQuery.queryKind,"literal");
+  assert(highQuery.queryVariantId.startsWith("search-video-"),"an unmet moving-footage floor puts video query steps first");
+  const met=await runFixture({requirements:targetRequirements,channelId:"mix-met",profileId:"mix-met",seedMediaType:"image",searchRowsFor:plan,
+    judgeDecision:({candidate,requirement:current})=>current.opportunityId===targetRequirements[0].opportunityId?"REJECT":"ELIGIBLE_FOR_EDITORIAL_REVIEW"});
+  const metQuery=met.outputs.find(row=>row.role==="query-ledger").payload.items.find(row=>row.queryVariantId.startsWith("search-"));
+  assert(metQuery.queryVariantId.startsWith("search-image-"),"when floors are met, replenish follows the plain tier order");
+}
+
+console.log("P05 sourcing loop tests passed");

@@ -8,9 +8,16 @@ import fs from "node:fs";
 import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {createP05ClaudeBatchJudge,createP05JudgementCache} from "./lib/p05_claude_judge.mjs";
-import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
+import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,requirementNeed,acceptedState,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {checkpointPair,pairIdentity,candidateContentCodes,closedBeforeContent} from "./lib/p05_pair.mjs";
+import {planProviderSearch,dispatchProviderSearch} from "./lib/p_media_adapters.mjs";
+import {reprojectCandidateRights} from "./lib/candidate_normalizer.mjs";
+import {discoverMotionOptions,shortlistMotionOptions,p04Model3dCandidateMatchesEntity} from "./p04_discovery.mjs";
+import {loadP04DemandConfig,orderDemandQueries,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
+import {contentClassFor} from "./lib/sourcing_query_planner.mjs";
+import {p03PlannerFields} from "./lib/p_provider_requests.mjs";
+import {anchorOverlap,nextSearchSteps,orderOpenBeats,measuredAcceptRate} from "./lib/p05_replenish.mjs";
 export {checkpointPair,TRANSPORT_FAILURE,ROUTE_DRIFT} from "./lib/p05_pair.mjs";
 import {stagePauseRequested,stagePauseError} from "./lib/autopilot_drain.mjs";
 
@@ -19,14 +26,33 @@ const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(val
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
 export const P05_CONTENT_DEFER_MIN=10;
 function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
+const requirementId=row=>row?.opportunityId||row?.requirementId||row?.id;
+// Match P04's tierClass exactly: contentClassFor over p03PlannerFields plus the requirement.
+const contentClassForRequirement=requirement=>contentClassFor({...p03PlannerFields(requirement),...requirement,visualRole:requirement?.visualRole||requirement?.visualPlan?.visualRole});
+const sameBytes=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function mergeLedgerRows(target,incoming,keyOf,label){
+  const indexed=new Map(target.map(row=>[keyOf(row),row]));
+  for(const row of incoming||[]){const key=keyOf(row),prior=indexed.get(key);if(prior){if(!sameBytes(prior,row))throw Object.assign(new Error(`${label} ${key} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});continue;}indexed.set(key,row);target.push(row);}
+}
+function queueOrder(rows,options){const ordered=orderP05Options(rows,options);return [...ordered.filter(row=>row.shared),...ordered.filter(row=>!row.shared)];}
+function candidateFitsRequirement(candidate,requirement,queryMediaType){
+  // Match p04_discovery.mjs discoverMotionOptions: model3d candidates require an entity match.
+  if(queryMediaType==="model3d"||candidate?.mediaType==="model3d")return p04Model3dCandidateMatchesEntity(requirement,candidate);
+  return true;
+}
 export const p05DispatchAllowed=(root,budget,replay=false)=>!stagePauseRequested(root)&&(replay||!budget.expired());
 export async function produceP05(context){
   const pausePending=()=>!p05DispatchAllowed(context.root,budget,true);
   const pauseAtBoundary=()=>{const error=stagePauseError(context.root);if(error)throw error;};
   const candidateSet=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"});
   const optionSet=readPArtifact({context,stageId:"P04",role:"motion-options",schema:"PipelineArtifactSetV1"});
+  const p04QueryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"});
+  const p04CandidateLedger=readPArtifact({context,stageId:"P04",role:"candidate-ledger",schema:"PipelineArtifactSetV1"});
   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
-  const reqById=new Map(requirements.map(row=>[row.opportunityId,row]));const candidateById=new Map(candidateSet.items.map(row=>[row.candidateId,row]));
+  const reqById=new Map(requirements.map(row=>[requirementId(row),row]));
+  const candidateRecords=structuredClone(candidateSet.items),candidateById=new Map(candidateRecords.map(row=>[row.candidateId,row]));
+  const queryLedger=structuredClone(p04QueryLedger.items),candidateLedger=structuredClone(p04CandidateLedger.items),optionLedgers=structuredClone(optionSet.items);
+  const optionLedgerById=new Map(optionLedgers.map(row=>[row.requirementId,row]));
   const pairs=new Map();for(const ledger of optionSet.items)for(const option of ledger.options){const key=`${option.candidateId}\0${ledger.requirementId}`;pairs.set(key,{candidate:candidateById.get(option.candidateId),requirement:reqById.get(ledger.requirementId),dispatched:false});}
   const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[],observations=[],reviews=[];
   const sourceMaterializations=structuredClone(readPArtifact({context,stageId:"P04",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
@@ -46,10 +72,47 @@ export async function produceP05(context){
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
-  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0;
+  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
+  const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
+  let searchPlan=null,searchStages=null;
+  const addRateEvidence=(pair,unit)=>{if(unit.status==="DEFERRED")return;const contentClass=contentClassForRequirement(pair.requirement),key=`${pair.candidate.providerId}\0${contentClass}`,row=stats.get(key)||{reviewed:0,accepted:0};row.reviewed++;if(unit.reviewed?.check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")row.accepted++;stats.set(key,row);};
+  const frontierForAccepted=()=>{
+    const acceptedCandidatesLedger=new Map(),acceptedQueries=new Map(),acceptedRecords=new Map();
+    for(const [id,entries] of finished)for(const entry of entries){
+      if(entry.unit.status!=="COMPLETE"||entry.unit.reviewed?.check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")continue;
+      const candidate=entry.pair.candidate,sourceRow=candidateLedger.find(row=>row.status==="completed"&&row.providerId===candidate.providerId&&(row.candidateIds||[]).includes(candidate.candidateId));
+      if(!sourceRow)continue;
+      const sourceQuery=queryLedger.find(row=>row.status==="completed"&&row.requirementId===sourceRow.requirementId&&row.providerId===sourceRow.providerId&&row.queryVariantId===sourceRow.queryVariantId&&row.pageKey===sourceRow.pageKey);
+      if(!sourceQuery)continue;
+      const candidateRow={...sourceRow,requirementId:id};acceptedCandidatesLedger.set(`${id}\0${candidateRow.providerId}\0${candidateRow.queryVariantId}\0${candidateRow.pageKey}\0${candidateRow.cursor}\0${candidateRow.candidateIds.join("|")}`,candidateRow);const query={...sourceQuery,requirementId:id};acceptedQueries.set(`${id}\0${query.providerId}\0${query.queryVariantId}\0${query.pageKey}`,query);acceptedRecords.set(`${candidate.providerId}\0${candidate.candidateId}`,candidate);
+    }
+    return {runId:context.runId,queryLedger:[...acceptedQueries.values()],candidateLedger:[...acceptedCandidatesLedger.values()],candidateRecords:[...acceptedRecords.values()]};
+  };
+  const shareAccepted=async(pair,check)=>{
+    if(check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW"||!config.replenish?.shareMaxBeats)return;
+    const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
+    const stateById=new Map(states.map(row=>[row.requirementId,row]));let offered=0;
+    for(const target of requirements){
+      const targetId=requirementId(target),key=`${pair.candidate.candidateId}\0${targetId}`;
+      if(targetId===requirementId(pair.requirement)||stateById.get(targetId)?.met||pairs.has(key)||!anchorOverlap(pair.requirement,target))continue;
+      const sourceCandidateRow=candidateLedger.find(row=>row.requirementId===requirementId(pair.requirement)&&row.providerId===pair.candidate.providerId&&(row.candidateIds||[]).includes(pair.candidate.candidateId)&&row.status==="completed");
+      if(!sourceCandidateRow)continue;
+      const sourceQueryRow=queryLedger.find(row=>row.requirementId===sourceCandidateRow.requirementId&&row.providerId===sourceCandidateRow.providerId&&row.queryVariantId===sourceCandidateRow.queryVariantId&&row.pageKey===sourceCandidateRow.pageKey&&row.status==="completed");
+      if(!sourceQueryRow||!candidateFitsRequirement(pair.candidate,target,sourceQueryRow.mediaType))continue;
+      const frontier={runId:context.runId,queryLedger:[{...sourceQueryRow,requirementId:targetId}],candidateLedger:[{...sourceCandidateRow,requirementId:targetId}],candidateRecords:[pair.candidate]};
+      const discovered=discoverMotionOptions({requirements:[target],providerFrontier:frontier,channelProfile:profile,capabilitySnapshot:context.capabilitySnapshot});
+      const option=discovered.motionOptionLedgers[0]?.options.find(row=>row.candidateId===pair.candidate.candidateId);if(!option)continue;
+      let ledger=optionLedgerById.get(targetId);if(!ledger){ledger={runId:context.runId,requirementId:targetId,options:[]};optionLedgers.push(ledger);optionLedgerById.set(targetId,ledger);}
+      if(ledger.options.some(row=>row.candidateId===option.candidateId))continue;
+      ledger.options.push(option);const sharedPair={candidate:pair.candidate,requirement:target,dispatched:false,shared:true};pairs.set(key,sharedPair);
+      const queue=queues.get(targetId)||[];queue.unshift(sharedPair);queues.set(targetId,queueOrder(queue,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
+      shared++;if(++offered>=config.replenish.shareMaxBeats)break;
+    }
+  };
   const record=async(pair,unit)=>{
     if(unit.status==="DEFERRED"&&!candidateContentCodes.has(unit.cause?.code)&&(pair.deferAttempts||0)<2){pair.deferAttempts=(pair.deferAttempts||0)+1;pair.dispatched=false;pair.notBefore=Math.max(Date.now()+5000,Date.parse(unit.cause?.nextEligibleAt||"")||Date.now()+30000);transportRequeued++;return;}
     if(unit.status==="DEFERRED")transportDeferred++;
+    addRateEvidence(pair,unit);
     checked++;if(unit.reused)reused++;if(unit.status==="DEFERRED"&&candidateContentCodes.has(unit.cause?.code))contentDeferred++;
     const list=finished.get(pair.requirement.opportunityId)||[];list.push({pair,unit});finished.set(pair.requirement.opportunityId,list);
     const reviewed=unit.reviewed;
@@ -60,6 +123,7 @@ export async function produceP05(context){
     const observation={observationId:`p05-observation-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,measuredTechnical:reviewed.check.checks.find(row=>row.type==="technical")||null,relevance:reviewed.check.checkedPair.score||null,scoredBy:judgeReceipt?.envelope?.selectedModel||"local-candidate-checks",relevanceReceiptHash:judgeReceipt?sha(judgeReceipt):null};
     const reviewerReceipt={reviewId:`p05-review-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,checkHash:sha(reviewed.check),reviewerId:"p05-rubric-checks-v1",decision:reviewed.check.decision,recordedAt:new Date().toISOString()};
     observations.push(observation);reviews.push(reviewerReceipt);
+    await shareAccepted(pair,reviewed.check);
   };
   const runWave=async(wave,{replay=false}={})=>{
     pauseAtBoundary();
@@ -84,6 +148,66 @@ export async function produceP05(context){
     budget.save();
     pauseAtBoundary();
   };
+  const replenish=async()=>{
+    pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
+    if(!searchPlan){
+      const planSearch=context.services?.p05SearchPlan??planProviderSearch;
+      searchPlan=await planSearch({context,requirements});
+      const capabilities=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/provider_capabilities.json"),"utf8"));
+      searchStages=orderDemandQueries(requirements,searchPlan.queryRows,capabilities,loadP04DemandConfig(context.root));
+      const pagesByQuery=new Map();
+      for(const stage of searchStages)for(const value of stage.queries||[]){const query=value?.queryVariant||value,key=`${query.requirementId}\0${query.providerId}\0${query.variantId}`,pages=pagesByQuery.get(key)||new Set();pages.add(stage.page);pagesByQuery.set(key,pages);}
+      const ledgerByQuery=new Map();
+      for(const row of p04QueryLedger.items){const key=`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}`;if(!pagesByQuery.has(key))continue;const rows=ledgerByQuery.get(key)||[];rows.push(row);ledgerByQuery.set(key,rows);}
+      for(const [key,rows] of ledgerByQuery){
+        const pages=[...pagesByQuery.get(key)].sort((a,b)=>a-b),remaining=[...rows];let cursor=null,pageIndex=0;
+        while(remaining.length&&pageIndex<pages.length){let rowIndex=remaining.findIndex(row=>row.cursor===cursor);if(rowIndex<0)rowIndex=0;const [row]=remaining.splice(rowIndex,1),page=pages[pageIndex++];
+          const requirementId=row.requirementId,attemptKey=`${requirementId}\0${row.providerId}\0${row.queryVariantId}\0${page}`;
+          if(!attempted.has(attemptKey)){attempted.add(attemptKey);attempted.seedCounts.set(requirementId,(attempted.seedCounts.get(requirementId)||0)+1);}
+          cursor=row.nextCursor;
+        }
+      }
+    }
+    const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
+    const acceptedFrontier=frontierForAccepted(),mix=projectP04VisualMix(requirements,acceptedFrontier,targets);
+    const openStates=states.filter(state=>!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0);
+    if(!openStates.length)return false;
+    const attemptedCount=new Map();for(const key of attempted){const id=key.split("\0",1)[0];attemptedCount.set(id,(attemptedCount.get(id)||0)+1);}
+    const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount});
+    const orderedStages=orderMixDrivenStages(searchStages,requirements,states,mix);
+    const steps=nextSearchSteps({order,stages:orderedStages,attempted,stats,contentClassOf:id=>contentClassForRequirement(reqById.get(id)),config});
+    if(!steps.length)return false;
+    pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
+    for(const step of steps)attempted.add(`${step.requirementId}\0${step.providerId}\0${step.queryVariantId}\0${step.page}`);
+    for(const id of new Set(steps.map(step=>step.requirementId)))attempted.roundCounts.set(id,(attempted.roundCounts.get(id)||0)+1);
+    searchSteps+=steps.length;rounds++;
+    const allow=new Set(steps.map(step=>`${step.requirementId}\0${step.providerId}\0${step.queryVariantId}`));
+    const dispatchSearch=context.services?.p05SearchDispatch??dispatchProviderSearch;
+    let result;
+    try{
+      result=await dispatchSearch({context,plan:searchPlan,queries:steps.map(step=>step.query),pagesPerQuery:Math.max(...steps.map(step=>step.page)),allowQuery:value=>{const query=value?.queryVariant||value;return allow.has(`${query.requirementId}\0${query.providerId}\0${query.variantId}`)&&p05DispatchAllowed(context.root,budget);}});
+    }catch(error){budget.save();throw error;}
+    budget.save();pauseAtBoundary();
+    const incomingQueries=result?.queryLedger||[],incomingCandidatesLedger=result?.candidateLedger||[],incomingRecords=(result?.candidateRecords||[]).map(reprojectCandidateRights);
+    mergeLedgerRows(queryLedger,incomingQueries,row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,"P05 query-ledger row");
+    mergeLedgerRows(candidateLedger,incomingCandidatesLedger,row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${row.cursor}\0${(row.candidateIds||[]).join("|")}`,"P05 candidate-ledger row");
+    const recordIndex=new Map(candidateRecords.map((row,index)=>[row.candidateId,index]));
+    for(const candidate of incomingRecords){const index=recordIndex.get(candidate.candidateId);if(index!==undefined){if(!sameBytes(candidateRecords[index],candidate))throw Object.assign(new Error(`P05 candidate ${candidate.candidateId} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});}else{recordIndex.set(candidate.candidateId,candidateRecords.length);candidateRecords.push(candidate);candidateById.set(candidate.candidateId,candidate);newCandidates++;}}
+    const touchedIds=[...new Set(steps.map(step=>step.requirementId))],touched=touchedIds.map(id=>reqById.get(id)).filter(Boolean);
+    const usableQueries=incomingQueries.filter(row=>row.status==="completed"),completedPages=new Set(usableQueries.map(row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`));
+    const usableCandidateRows=incomingCandidatesLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`));
+    if(touched.length&&usableQueries.length&&usableCandidateRows.length&&incomingRecords.length){
+      const frontier={runId:context.runId,queryLedger:usableQueries,candidateLedger:usableCandidateRows,candidateRecords:[...new Map(incomingRecords.map(row=>[`${row.providerId}\0${row.candidateId}`,row])).values()]};
+      const discovered=discoverMotionOptions({requirements:touched,providerFrontier:frontier,channelProfile:profile,capabilitySnapshot:context.capabilitySnapshot});
+      const memoryContext={memory:config.memory,episodeId:context.episode,subjectByRequirement:new Map(touched.map(row=>[requirementId(row),row.visualPlan?.subject||row.visualPlan?.idealShot||null]))};
+      const shortlisted=shortlistMotionOptions(discovered.motionOptionLedgers,frontier.candidateRecords,memoryContext);
+      for(const ledger of shortlisted){
+        let target=optionLedgerById.get(ledger.requirementId);if(!target){target={runId:context.runId,requirementId:ledger.requirementId,options:[]};optionLedgers.push(target);optionLedgerById.set(ledger.requirementId,target);}
+        for(const option of ledger.options){if(target.options.some(row=>row.candidateId===option.candidateId))continue;target.options.push(option);const candidate=candidateById.get(option.candidateId),requirement=reqById.get(ledger.requirementId);if(!candidate||!requirement)throw Object.assign(new Error("replenished option references a missing candidate or requirement"),{code:"STALE_CHECKPOINT"});const key=`${option.candidateId}\0${ledger.requirementId}`;if(pairs.has(key))continue;const pair={candidate,requirement,dispatched:false};pairs.set(key,pair);const queue=queues.get(ledger.requirementId)||[];queue.push(pair);queues.set(ledger.requirementId,queueOrder(queue,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));}
+      }
+    }
+    return true;
+  };
   try{
   // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
   // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
@@ -97,7 +221,7 @@ export async function produceP05(context){
     if(!p05DispatchAllowed(context.root,budget))break;
     if(budget.expired())break;
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
-    if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){fallback=true;continue;}break;}
+    if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);
   }
   budget.save();
@@ -105,19 +229,23 @@ export async function produceP05(context){
   const reason=budget.expired()?"budget":"options-exhausted";
   const demand=p05Handoff(requirements,queues,finished,config,reason);
   const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
-  const markedOptions={...optionSet,items:optionSet.items.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})}))};
+  const markedOptions=set(context.episode,context.runId,"motionOptions",optionLedgers.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})})));
   const notNeededOptions=markedOptions.items.flatMap(ledger=>ledger.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,status:option.status,reason:option.reason})));
   // W582: per-pair content deferral is for a few unusable candidates; when most pairs fail that way the cause is the engine
   // (for example a broken sheet filter), so the stage fails typed instead of completing with silently empty demand.
   if(contentDeferred>=P05_CONTENT_DEFER_MIN&&contentDeferred*2>checked)throw Object.assign(new Error(`P05 closed ${contentDeferred} of ${checked} pairs as unusable media; this is an engine defect, not candidate content`),{code:"TECHNICAL_REJECT"});
+  const providerRates=[...stats].map(([key])=>{const [providerId,contentClass]=key.split("\0");return `${providerId}/${contentClass}=${measuredAcceptRate(stats,providerId,contentClass,{prior:config.replenish?.priorAcceptRate,weight:config.replenish?.priorWeight}).toFixed(3)}`;}).sort().join(",");
+  console.log(`P05_LOOP rounds=${rounds} searchSteps=${searchSteps} newCandidates=${newCandidates} shared=${shared} providerAcceptRates=${providerRates||"none"}`);
   console.log(`P05_DEMAND contentDeferred=${contentDeferred} met=${demand.met} unmet=${demand.unmet} notNeeded=${notNeededOptions.length} checked=${checked} reused=${reused} transportRequeued=${transportRequeued} transportDeferred=${transportDeferred}`);
-  const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
+  const candidateHash=sha(candidateRecords),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
   const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});
   const observationSet=set(context.episode,context.runId,"pairObservations",observations),reviewSet=set(context.episode,context.runId,"pairReviews",reviews);
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks`;
   return {outputs:[
-    {role:"candidates",relativePath:`${base}/candidates.json`,payload:{...candidateSet,items:candidateSet.items.map(row=>measuredCandidates.get(row.candidateId)||row)},schema:"PipelineArtifactSetV1"},
+    {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:set(context.episode,context.runId,"queryLedger",queryLedger),schema:"PipelineArtifactSetV1"},
+    {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:set(context.episode,context.runId,"candidateLedger",candidateLedger),schema:"PipelineArtifactSetV1"},
+    {role:"candidates",relativePath:`${base}/candidates.json`,payload:set(context.episode,context.runId,"candidates",candidateRecords.map(row=>measuredCandidates.get(row.candidateId)||row)),schema:"PipelineArtifactSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:markedOptions,schema:"PipelineArtifactSetV1"},
     {role:"demand",relativePath:`${base}/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:context.episode,runId:context.runId,summary:{met:demand.met,unmet:demand.unmet,notNeeded:notNeededOptions.length,checked,reused,reason},requirements:demand.states,gaps:demand.gaps,notNeeded:notNeededOptions},schema:"P05DemandSetV1"},
     {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",checks),schema:"PipelineArtifactSetV1"},
