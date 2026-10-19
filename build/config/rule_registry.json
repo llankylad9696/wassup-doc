@@ -412,6 +412,36 @@
       "status": "enforced"
     },
     {
+      "id": "platform-compliance-channel-required",
+      "statement": "Channel profile approval requires an explicit platform compliance policy entry for that channel.",
+      "source": "build/config/platform_compliance_policy.json: \"byChannel\": {",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/channel_profile_validator.mjs","symbol":"PLATFORM_COMPLIANCE_MISSING"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"PLATFORM_COMPLIANCE_MISSING","assertion":"assert.throws(() => approveChannelProfile({proposal: unlistedProposal, userApproval: approval, registrySnapshot: {}}), error => error.code === \"PLATFORM_COMPLIANCE_MISSING\")"}
+      ],
+      "status":"enforced"
+    },
+    {
+      "id": "platform-compliance-locked-per-run",
+      "statement": "P00 freezes the per-channel platform compliance policy and lock, and refuses an absent or mismatched policy lock.",
+      "source": "build/config/platform_compliance_locks.json: \"locks\": {",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/p00_context.mjs","symbol":"loadPlatformCompliance"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"PLATFORM_COMPLIANCE_LOCK_MISMATCH","assertion":"assert.throws(() => loadPlatformCompliance({root: temp, profile}), error => error.code === \"PLATFORM_COMPLIANCE_LOCK_MISMATCH\")"}
+      ],
+      "status":"enforced"
+    },
+    {
+      "id": "platform-compliance-pure-checks",
+      "statement": "Platform compliance source, originality, episode templating, synthetic disclosure, and packaging checks are deterministic pure functions.",
+      "source": "build/tools/lib/platform_compliance.mjs: export function assessOriginality",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/platform_compliance.mjs","symbol":"assessOriginality"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"assessOriginality","assertion":"assert.equal(assessOriginality({segments: compliantSegments, narration: fullNarration, runtimeMs: 100000, policy: resolved.policy}).violations.length, 0)"}
+      ],
+      "status":"enforced"
+    },
+    {
       "id": "config-governance-channel-target-locks",
       "statement": "build/config/channel_target_locks.json remains in the HARDCODED integrity tier and its pinned targets require explicit review to change.",
       "source": "build/config/channel_target_locks.json: \"schemaVersion\": 1,",

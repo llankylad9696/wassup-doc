@@ -13,6 +13,7 @@ import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
 import {stageGateContentHash} from "./stage_retry_store.mjs";
 import {sha256File} from "./files.mjs";
 import {resolveVisualMixTargets} from "./media_role_policy.mjs";
+import {loadPlatformCompliance} from "./platform_compliance.mjs";
 import {pRouteInputHashes,ROUTE_PREFIX} from "./p_route_identity.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -157,8 +158,9 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
   if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
   loadChannelTargetLock({root,profile:selected.profile});
-  for (const relative of ["build/config/media_review_policy.json","build/config/channel_target_locks.json","build/config/treatment_categories.json"])
-    if (inputHashes[relative] !== retainedFileHash(path.join(root,relative))) fail("CHANNEL_TARGETS_LOCK_MISMATCH",`P00 channel target input is not frozen: ${relative}`);
+  for (const relative of ["build/config/media_review_policy.json","build/config/channel_target_locks.json","build/config/treatment_categories.json","build/config/platform_compliance_policy.json","build/config/platform_compliance_locks.json"])
+    if (inputHashes[relative] !== retainedFileHash(path.join(root,relative))) fail(relative.includes("platform_compliance") ? "PLATFORM_COMPLIANCE_LOCK_MISMATCH" : "CHANNEL_TARGETS_LOCK_MISMATCH",`P00 ${relative.includes("platform_compliance") ? "platform compliance" : "channel target"} input is not frozen: ${relative}`);
+  loadPlatformCompliance({root,profile:selected.profile});
   if((policy.audioPolicyRef===undefined)!==(policy.audioPolicyHash===undefined))fail("SCHEMA_MISMATCH","P00 audio policy reference and hash are not paired");
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");

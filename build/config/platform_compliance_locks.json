@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "locks": {
+    "titanic-works": {
+      "policyHash": "sha256:da96b5389e2672bd8586df6c962f950f9a7e4d19a0e8095229db8176fd8267d8",
+      "provenance": "W688 director design 2026-10-19 (user rule: YouTube compliance hard-wired)"
+    }
+  }
+}

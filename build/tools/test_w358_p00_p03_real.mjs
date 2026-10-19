@@ -79,7 +79,7 @@ try {
     "build/config/provider_contracts.json", "build/config/provider_registry.json",
     "build/config/provider_rate_limits.json", "build/config/llm_routing.json",
     "build/config/worker_orchestration.json", "build/config/treatment_qa_profiles.json",
-    "build/config/media_review_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json",
+    "build/config/media_review_policy.json", "build/config/channel_target_locks.json", "build/config/platform_compliance_policy.json", "build/config/platform_compliance_locks.json", "build/config/treatment_categories.json",
     "build/gate_manifest.json", "build/tools/render_treatment_fixture.mjs",
     "build/tools/render_catalog_adopted_fixture.mjs", "build/tools/lib/treatment_qa_review.mjs",
     "build/tools/lib/treatment_registry.mjs", "hyperframes.lock.json", "package-lock.json",
@@ -150,7 +150,7 @@ try {
 
   const runInputHashes = {};
   const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
-  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/media_review_policy.json", "build/config/titanic_works_audio_policy.json", "build/config/channel_target_locks.json", "build/config/treatment_categories.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/media_review_policy.json", "build/config/titanic_works_audio_policy.json", "build/config/channel_target_locks.json", "build/config/platform_compliance_policy.json", "build/config/platform_compliance_locks.json", "build/config/treatment_categories.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
   // W540: the freeze binds the gate manifest as P00's pinned gate content (release re-pins do not change run identity).
   fs.cpSync(path.join(here,"build/tools/lib/p_stage_gates"),path.join(temp,"build/tools/lib/p_stage_gates"),{recursive:true});
   for(let number=0;number<=13;number++){const stage=`P${String(number).padStart(2,"0")}`;runInputHashes[`build/tools/lib/p_stage_gates/${stage}.mjs`]=stageGateContentHash(temp,stage);}

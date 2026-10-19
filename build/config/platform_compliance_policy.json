@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "PlatformCompliancePolicyV1",
+  "sources": [
+    {"url": "https://support.google.com/youtube/answer/1311392?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/14328491?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://developers.google.com/youtube/data/reference/rest/v3/videos", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/thread/424874071/updates-to-ai-content-disclosure-and-labels", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2802008?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2801964?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/10834785?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2801973?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2801947?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/9054257?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/6162278?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2797370?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/9783148?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2797454?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/2797468?hl=en", "retrievedAt": "2026-10-19"},
+    {"url": "https://support.google.com/youtube/answer/9527654?hl=en", "retrievedAt": "2026-10-19"}
+  ],
+  "defaults": {
+    "originality": {
+      "maxThirdPartyShotMs": 10000,
+      "maxThirdPartyRunMs": 40000,
+      "minOriginalElementShare": 0.2,
+      "maxUnnarratedThirdPartyMs": 4000,
+      "minNarrationCoverage": 0.85,
+      "maxSourceItemShare": 0.08,
+      "maxSourceUploaderShare": 0.2,
+      "maxQuotedNarrationShare": 0.15
+    },
+    "templating": {
+      "maxTreatmentSequenceJaccard": 0.35,
+      "treatmentNgram": 4,
+      "maxTitleTokenJaccard": 0.5,
+      "maxScriptNgramOverlap": 0.03,
+      "scriptNgram": 8,
+      "compareLastEpisodes": 20,
+      "distinctThumbnailText": true
+    },
+    "synthetic": {
+      "discloseWhen": ["ai-reconstruction", "generated-photoreal", "altered-real-footage", "ai-music-main-focus"],
+      "onScreenReconstructionLabel": "Recreated with AI",
+      "descriptionLines": {
+        "narration": "Narration is an AI-generated voice reading our original script.",
+        "reconstruction": "Some scenes are AI-generated reconstructions and are labelled on screen."
+      }
+    },
+    "audience": {"madeForKids": false, "ageRestricted": false},
+    "sensitive": {
+      "forbidGraphicImagery": true,
+      "allowMildContextual": true,
+      "titleThumbnailForbiddenTerms": ["gore", "gory", "graphic", "massacre", "slaughter", "murder", "murdered", "corpse", "corpses", "dead body", "dead bodies", "bloody", "blood", "decapitated", "mutilated", "suicide", "torture", "horrific"],
+      "profanity": "none"
+    },
+    "packaging": {"thumbnailSourceMustAppearInCut": true, "titleClaimsMustBeSupported": true},
+    "copyright": {"commercialMusic": "forbidden", "thirdPartyAudio": "stripped"}
+  },
+  "byChannel": {
+    "titanic-works": {
+      "originality": {
+        "maxThirdPartyShotMs": 10000,
+        "maxThirdPartyRunMs": 40000,
+        "minOriginalElementShare": 0.2,
+        "maxUnnarratedThirdPartyMs": 4000,
+        "minNarrationCoverage": 0.85,
+        "maxSourceItemShare": 0.08,
+        "maxSourceUploaderShare": 0.2,
+        "maxQuotedNarrationShare": 0.15
+      },
+      "templating": {
+        "maxTreatmentSequenceJaccard": 0.35,
+        "treatmentNgram": 4,
+        "maxTitleTokenJaccard": 0.5,
+        "maxScriptNgramOverlap": 0.03,
+        "scriptNgram": 8,
+        "compareLastEpisodes": 20,
+        "distinctThumbnailText": true
+      },
+      "synthetic": {
+        "discloseWhen": ["ai-reconstruction", "generated-photoreal", "altered-real-footage", "ai-music-main-focus"],
+        "onScreenReconstructionLabel": "Recreated with AI",
+        "descriptionLines": {
+          "narration": "Narration is an AI-generated voice reading our original script.",
+          "reconstruction": "Some scenes are AI-generated reconstructions and are labelled on screen."
+        }
+      },
+      "audience": {"madeForKids": false, "ageRestricted": false},
+      "sensitive": {
+        "forbidGraphicImagery": true,
+        "allowMildContextual": true,
+        "titleThumbnailForbiddenTerms": ["gore", "gory", "graphic", "massacre", "slaughter", "murder", "murdered", "corpse", "corpses", "dead body", "dead bodies", "bloody", "blood", "decapitated", "mutilated", "suicide", "torture", "horrific"],
+        "profanity": "none"
+      },
+      "packaging": {"thumbnailSourceMustAppearInCut": true, "titleClaimsMustBeSupported": true},
+      "copyright": {"commercialMusic": "forbidden", "thirdPartyAudio": "stripped"}
+    }
+  }
+}
