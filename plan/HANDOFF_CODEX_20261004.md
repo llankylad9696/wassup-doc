@@ -6045,3 +6045,11 @@ pre-rebind. CANARY RUNNING: .tmp/ep001_canary_p13.sh (autopilot --canary --stop-
 channels/titanic-works/build/runtime/autopilot_canary_p13_20261019.log. Answer Haiku bridge groups while it runs
 (node plan/tools/claude_bridge.mjs pending-groups -> bridge-haiku agents -> submit-answers). Batch every downstream defect -> ship #10.
 Wall-clock review due: engine:release 491 s vs 93 s baseline; preship 1283 s vs 958 s.
+
+## UPDATE 471 - 2026-10-19 ~15:30 local
+
+Canary (refrozen run run-v1-bd08b904...) passed P00-P03 (cache replay) and P04: 743 candidates incl. 489 internet-archive VIDEO
+(W670 fixed: previously zero video), dpla 105, europeana 35, commons-agency 111, nara 3; P04_DEMAND met=389 unmet=0 after 465
+requests (demand-driven stop; wikimedia/smithsonian planned but not needed yet - P05 gaps widen). P05 RUNNING (~15:15 start);
+~10 Flash-Lite 429s absorbed by key rotation in the first 10 min (watch: proactive pacing rule). W677a facts: engine:release reused
+all preship results (report hit-rates are lifetime totals); 491 s cause -> backlog. Watcher: .tmp/watch_canary_bridge.sh.
