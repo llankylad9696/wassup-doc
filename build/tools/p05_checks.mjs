@@ -148,7 +148,10 @@ export async function produceP05(context){
     budget.save();
     pauseAtBoundary();
   };
-  const replenish=async()=>{
+  // W679 design: a beat whose queue holds no unreviewed option gets its next search step immediately (not after every other beat's
+  // queue is exhausted); the final empty-wave call replenishes every open beat.
+  const starved=id=>!(queues.get(id)||[]).some(pair=>!pair.dispatched&&!isFallbackRightsBasis(pair.candidate.rights?.license));
+  const replenish=async({starvedOnly=false}={})=>{
     pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     if(!searchPlan){
       const planSearch=context.services?.p05SearchPlan??planProviderSearch;
@@ -170,7 +173,7 @@ export async function produceP05(context){
     }
     const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
     const acceptedFrontier=frontierForAccepted(),mix=projectP04VisualMix(requirements,acceptedFrontier,targets);
-    const openStates=states.filter(state=>!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0);
+    const openStates=states.filter(state=>(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
     if(!openStates.length)return false;
     const attemptedCount=new Map();for(const key of attempted){const id=key.split("\0",1)[0];attemptedCount.set(id,(attemptedCount.get(id)||0)+1);}
     const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount});
@@ -220,6 +223,8 @@ export async function produceP05(context){
     pauseAtBoundary();
     if(!p05DispatchAllowed(context.root,budget))break;
     if(budget.expired())break;
+    if(!fallback)await replenish({starvedOnly:true});
+    if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);

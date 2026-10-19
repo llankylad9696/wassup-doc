@@ -90,11 +90,11 @@ function installConfigs(root,channelTargets){
   fs.writeFileSync(path.join(configDir,"media_review_policy.json"),JSON.stringify(policy));fs.writeFileSync(path.join(configDir,"channel_target_locks.json"),JSON.stringify(locks));
 }
 
-function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMediaType="image"}={}){
+function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMediaType="image",extraSeeds={}}={}){
   const candidateRows=[],queryRows=[],candidateRowsLedger=[],optionRows=[];
   for(const req of requirements){
-    const candidateId=`seed-${req.beatId}`,variantId=`seed-query-${req.beatId}`,row=queryRow(req.opportunityId,"fixture-seed",variantId,[candidateId],seedMediaType);
-    candidateRows.push(candidate(candidateId,"fixture-seed",seedMediaType,variantId));queryRows.push(row.query);candidateRowsLedger.push(row.candidate);optionRows.push({runId,requirementId:req.opportunityId,options:[option(candidateId,"fixture-seed",variantId,row.query.pageKey)]});
+    const candidateId=`seed-${req.beatId}`,variantId=`seed-query-${req.beatId}`,extraIds=Array.from({length:extraSeeds[req.beatId]||0},(_,index)=>`seed-${req.beatId}-x${index}`),row=queryRow(req.opportunityId,"fixture-seed",variantId,[candidateId,...extraIds],seedMediaType);
+    candidateRows.push(...[candidateId,...extraIds].map(id=>candidate(id,"fixture-seed",seedMediaType,variantId)));queryRows.push(row.query);candidateRowsLedger.push(row.candidate);optionRows.push({runId,requirementId:req.opportunityId,options:[candidateId,...extraIds].map(id=>option(id,"fixture-seed",variantId,row.query.pageKey))});
   }
   const p03=set( "opportunities",requirements),p04=[
     ["candidates",set("candidates",candidateRows),"PipelineArtifactSetV1"],
@@ -109,7 +109,7 @@ function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMedi
 }
 const set=(kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId:episode,runId,kind,items});
 
-async function runFixture({requirements,seedMediaType="image",judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null}={}){
+async function runFixture({requirements,seedMediaType="image",extraSeeds={},judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null}={}){
   const root=makeTestTempDir("p05-sourcing-loop-"),cap=fixtureCapability(profileId);
   try{
     installConfigs(root,{wallMs,profiles:{[channelId]:channelId==="mix-floor"?0.8:channelId==="mix-met"?0:0}});
@@ -130,7 +130,7 @@ async function runFixture({requirements,seedMediaType="image",judgeDecision=()=>
           if(wallClock?.afterReview)wallClock.afterReview({candidate:current,requirement});
           return {check,checkContext,materialization:null,checkedCandidate:current};
         }} };
-    seedArtifacts(root,context,requirements,{seedMediaType});
+    seedArtifacts(root,context,requirements,{seedMediaType,extraSeeds});
     const outputs=(await produceP05(context)).outputs,gate=validateP05({context,outputs,phase:"post"});
     const setSchema=JSON.parse(fs.readFileSync(path.join(repo,"build/schemas/PipelineArtifactSetV1.schema.json"),"utf8"));
     const setErrors=outputs.filter(row=>row.payload?.schemaVersion==="PipelineArtifactSetV1").map(row=>({role:row.role,kind:row.payload.kind,errors:validate(row.payload,setSchema)})).filter(row=>row.errors.length);
@@ -201,6 +201,14 @@ const beats=[requirement(1),requirement(2),requirement(3)];
     judgeDecision:({candidate,requirement:current})=>current.opportunityId===targetRequirements[0].opportunityId?"REJECT":"ELIGIBLE_FOR_EDITORIAL_REVIEW"});
   const metQuery=met.outputs.find(row=>row.role==="query-ledger").payload.items.find(row=>row.queryVariantId.startsWith("search-"));
   assert(metQuery.queryVariantId.startsWith("search-image-"),"when floors are met, replenish follows the plain tier order");
+}
+
+{
+  // A beat whose queue runs dry is replenished at once, not after every other beat's queue is exhausted (W679 design).
+  const starvedFirst=[requirement(51),requirement(52)],reviewed=[];
+  await runFixture({requirements:starvedFirst,extraSeeds:{"beat-52":4},searchRowsFor:rows=>planRows(rows),judgeDecision:({candidate,requirement:current})=>{reviewed.push(`${current.beatId}:${candidate.candidateId}`);return candidate.candidateId.startsWith("found-")&&current.beatId==="beat-51"?"ELIGIBLE_FOR_EDITORIAL_REVIEW":"REJECT";}});
+  const firstFound=reviewed.findIndex(row=>row.startsWith("beat-51:found-")),lastSeed52=reviewed.findLastIndex(row=>row.startsWith("beat-52:seed-"));
+  assert(firstFound>=0&&firstFound<lastSeed52,`the starved beat is replenished before the other beat's seed queue is exhausted: ${reviewed.join(", ")}`);
 }
 
 console.log("P05 sourcing loop tests passed");

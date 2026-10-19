@@ -29,6 +29,8 @@ export function nextSearchSteps({order = [], stages = [], attempted = new Set(),
   const maxRounds = config.replenish?.maxRoundsPerBeat;
   const maxSteps = config.replenish?.maxStepsPerRound;
   if (!Number.isSafeInteger(maxRounds) || maxRounds < 0 || !Number.isSafeInteger(maxSteps) || maxSteps < 0) throw new TypeError("P05 replenish limits are malformed");
+  const prior = config.replenish?.priorAcceptRate, weight = config.replenish?.priorWeight;
+  if (!(Number.isFinite(prior) && prior >= 0 && prior <= 1) || !(Number.isFinite(weight) && weight >= 0)) throw new TypeError("P05 replenish priorAcceptRate/priorWeight are malformed");
   const attemptedKeys = attempted instanceof Set ? attempted : new Set(attempted || []);
   const attemptedCounts = new Map();
   for (const key of attemptedKeys) {
@@ -51,7 +53,7 @@ export function nextSearchSteps({order = [], stages = [], attempted = new Set(),
       untried.push({requirementId, providerId:query.providerId, queryVariantId:query.variantId, page:stage.page, tier:stage.tier, stageIndex, queryIndex, query:value});
     }
     untried.sort((a, b) => a.tier - b.tier ||
-      measuredAcceptRate(stats, b.providerId, contentClassOf(requirementId), {prior:config.replenish?.priorAcceptRate??config.replenish?.prior??0,weight:config.replenish?.priorWeight??config.replenish?.weight??0}) - measuredAcceptRate(stats, a.providerId, contentClassOf(requirementId), {prior:config.replenish?.priorAcceptRate??config.replenish?.prior??0,weight:config.replenish?.priorWeight??config.replenish?.weight??0}) ||
+      measuredAcceptRate(stats, b.providerId, contentClassOf(requirementId), {prior, weight}) - measuredAcceptRate(stats, a.providerId, contentClassOf(requirementId), {prior, weight}) ||
       a.page - b.page || a.stageIndex - b.stageIndex || a.queryIndex - b.queryIndex || a.providerId.localeCompare(b.providerId));
     rows.push(...untried.slice(0, maxSteps));
   }
