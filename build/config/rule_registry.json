@@ -4882,6 +4882,16 @@
       "status": "enforced"
     },
     {
+      "id": "lane-sweep-keeps-unmerged-commits",
+      "statement": "lane_close.sh --sweep retires a lane worktree only when its HEAD commit is an ancestor of HEAD and every changed file equals HEAD; committed-but-uncollected lane work is kept.",
+      "source": "2026-10-19 director fix: the sweep retired the W684 worktree with unmerged commits (handoff UPDATE 481)",
+      "enforcement": [
+        {"kind": "guard", "file": "plan/tools/lane_close.sh", "symbol": "git merge-base --is-ancestor"},
+        {"kind": "test", "file": "plan/tools/test_lane_close.mjs", "symbol": "lane_close sweep keeps worktrees with unmerged commits", "assertion": "keep W999: unmerged lane work"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w546-luna-no-decisions",
       "statement": "Luna may take facts or mechanical work and implementation only with an Astra design spec; lane.sh rejects other decision kinds.",
       "source": "plan/orders/W543/W543.report.md: feedback_luna_no_decisions.md",
