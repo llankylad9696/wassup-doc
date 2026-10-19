@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {planRouteRequalification,ROUTES} from "./refresh_route_qualifications.mjs";
+
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const EXPECTED={
+  "p12-actual-media":{
+    record:"build/qualification/gemini_actual_media_v1.json",
+    command:"node build/tools/qualify_gemini_actual_media.mjs --root <root> --manifest build/qualification/benchmarks/gemini_actual_media_v1/manifest.json --max-usd 0 --live",
+  },
+  "p09-audio":{
+    record:"build/qualification/gemini_p_audio_v1.json",
+    command:"node build/tools/qualify_gemini_p_audio.mjs --root <root> --manifest build/qualification/benchmarks/gemini_p_audio_v1/manifest.json --max-requests 8 --max-usd 0 --live",
+  },
+  "p12-watchthrough-image":{
+    record:"build/qualification/luna_image_watchthrough_v1.json",
+    command:"node build/tools/qualify_luna_image_watchthrough.mjs",
+  },
+};
+
+assert.deepEqual(planRouteRequalification([
+  {route:"p12-actual-media",ok:true},
+  {route:"p09-audio",ok:false},
+  {route:"p12-watchthrough-image",ok:"PASS"},
+]),["p09-audio","p12-watchthrough-image"]);
+assert.deepEqual(Object.fromEntries(ROUTES.map(route=>[route.id,{record:route.record,command:route.command}])),EXPECTED);
+for(const route of ROUTES.filter(item=>item.id!=="p12-watchthrough-image"))assert.match(route.command,/--max-usd 0/);
+
+runEngineOnly(ROOT,"test_route_requalification.mjs ship hook assertions",()=>{
+  const ship=fs.readFileSync(path.join(ROOT,"plan/tools/ship_release.sh"),"utf8");
+  const hookStart=ship.indexOf('if [ "$genesis" != 1 ]; then\n  say "requalify stale P09/P12 route qualifications"');
+  const hookEnd=ship.indexOf('head="$(git -C "$root" rev-parse HEAD)"');
+  assert.ok(hookStart>ship.indexOf('echo "SHIP_PROFILE_BINDING current"')&&hookEnd>hookStart,"requalification hook follows profile binding and precedes HEAD capture");
+  const hook=ship.slice(hookStart,hookEnd);
+  assert.match(hook,/refresh_route_qualifications\.mjs/);
+  assert.match(hook,/git -C "\$root" add -- \$changed_records/);
+  assert.match(hook,/git -C "\$root" commit[^\n]*-- \$changed_records/);
+  assert.doesNotMatch(hook,/git -C "\$root" add -- \.(?: |$)/);
+});
+
+const dryRun=spawnSync(process.execPath,["build/tools/refresh_route_qualifications.mjs","--root",ROOT,"--dry-run"],{cwd:ROOT,encoding:"utf8",timeout:30000,shell:false,windowsHide:true});
+assert.equal(dryRun.status,0,dryRun.stderr||"dry-run must exit successfully");
+const plans=dryRun.stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
+assert.equal(plans.length,3,dryRun.stdout);
+for(const id of Object.keys(EXPECTED))assert.ok(plans.some(line=>line.route===id&&typeof line.planned==="boolean"),`missing dry-run plan for ${id}`);
+process.stdout.write("PASS route requalification plan, frozen routes, guarded ship hook, and offline dry-run\n");

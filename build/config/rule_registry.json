@@ -6935,6 +6935,17 @@
         {"kind":"test","file":"build/tools/test_p04_variant_admission.mjs","symbol":"p04-variant-fail-narrow-and-footage-queries assertions","assertion":"assert.match(adapterSource,/skippedVariants"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "route-qualification-auto-refresh",
+      "statement": "Every non-genesis ship re-qualifies stale P09/P12 route qualifications on the free keys and commits the fresh records before it captures HEAD.",
+      "source": "plan/orders/W673/W673.opus.md steps 1-4 (frozen 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/refresh_route_qualifications.mjs","symbol":"planRouteRequalification"},
+        {"kind":"validator","file":"plan/tools/ship_release.sh","symbol":"ROUTE_REQUALIFY"},
+        {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
