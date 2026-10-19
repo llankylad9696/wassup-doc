@@ -40,7 +40,7 @@ export function protectedSuiteOutputEvidence(output) {
 }
 
 export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = () => {}} = {}) {
-  const miss = reason => { onMiss(reason); return null; };
+  const miss = (reason, detail = null) => { onMiss(reason, detail); return null; };
   const plan = evidence?.testPlan;
   const expected = evidence?.suites?.find(row => row?.mode === "critical");
   if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return miss("release-plan-unavailable");
@@ -51,19 +51,19 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
   {
   for (const test of plan.suites.critical) {
     const row = byTest.get(test);
-    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return miss("critical-result-unavailable");
+    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return miss("critical-result-unavailable", {test});
     // A result the release itself reused from an earlier tree is release evidence for this tree too: the validator binds
     // it (reusedResult.resultSha256 === resultSha256) and its inputs are re-hashed below. Requiring every critical row to
     // have executed on this exact tree made each adoption replay the whole critical suite (~15 min, ship 58).
     const reusedForTree = row.execution === "reused" && row.reusedResult?.resultSha256 === row.resultSha256 && SHA256.test(String(row.resultSha256 || ""));
-    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return miss("prior-result-unbound");
+    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return miss("prior-result-unbound", {test});
     // The release evidence already binds the exact candidate tree and every input
     // closure. Adoption may run under a different launcher environment, so do not
     // turn harmless process identity noise into a second protected execution. Verify
     // the content closure directly; the stored identity remains authenticated by the
     // release evidence validator above.
     const inputPaths = row.inputIdentity.inputPaths;
-    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete");
+    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete", {test, input: Array.isArray(inputPaths) ? inputPaths.find(input => !inputByPath.has(input)) ?? null : null});
     try {
       for (const input of inputPaths) {
         // Same digest function the release recorded with: it encodes an absent file (build/channel_project.json in the
@@ -72,9 +72,9 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
         const memoizable = !input.startsWith("@") || input.startsWith("@probe/");
         if (!memoizable || !observedInputs.has(input)) observedInputs.set(input, testInputDigest(root, input, process.env));
         const digest = observedInputs.get(input);
-        if (digest !== inputByPath.get(input)) return miss("critical-input-changed");
+        if (digest !== inputByPath.get(input)) return miss("critical-input-changed", {test, input, recorded: inputByPath.get(input) ?? null, current: digest ?? null});
       }
-    } catch { return miss("critical-input-unreadable"); }
+    } catch (error) { return miss("critical-input-unreadable", {test, error: String(error?.message || error).slice(0, 200)}); }
     rows.push({status: "PASS", test: path.posix.basename(test)});
   }
   const actual = protectedSuiteOutputEvidence(rows.map(row => `PASS ${row.test}`).join("\n"));
@@ -194,15 +194,15 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   // packaged, digest-bound bytes in the checkout so reuse and replay see exactly what the release saw (the source
   // commit's older projection made every adoption miss and replay, ship 79: 491 s).
   if (isolate) { try { installPackagedQualificationProjection(checkout.dir, evidence); materializeRecordedReplayDirectories(checkout.dir, evidence); } catch (error) { checkout.cleanup(); throw error; } }
-  let reused = null, missReason = "reuse-unavailable";
-  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: reason => { missReason = reason; }}) : null; }
+  let reused = null, missReason = "reuse-unavailable", missDetail = null;
+  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: (reason, detail) => { missReason = reason; missDetail = detail; }}) : null; }
   catch { missReason = "reuse-check-failed"; }
   if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
     console.error("adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)");
     checkout.cleanup();
     return reused;
   }
-  console.error(`adopt: protected critical suite replay (reason=${missReason})`);
+  console.error(`adopt: protected critical suite replay (reason=${missReason}${missDetail ? " detail=" + JSON.stringify(missDetail) : ""})`);
   let result;
   try {
   const replayEnv = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})

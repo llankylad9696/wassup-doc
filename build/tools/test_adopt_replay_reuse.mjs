@@ -120,9 +120,12 @@ test("cross-tree critical PASS reuses only while every input byte matches", asyn
           execution: "reused", resultSha256: resultHash, reusedResult: {resultSha256: resultHash}, inputIdentity: {inputPaths: [relative]}}]}};
     assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence)?.status, "passed");
     fs.writeFileSync(file, "changed\n");
-    let miss = null;
-    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }}), null);
+    let miss = null, detail = null;
+    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: (reason, value) => { miss = reason; detail = value; }}), null);
     assert.equal(miss, "critical-input-changed");
+    assert.equal(typeof detail.input, "string");
+    assert(detail.input.length > 0);
+    assert.notEqual(detail.recorded, detail.current);
   } finally {removeTempDirSafe(root);}
 });
 
@@ -138,11 +141,14 @@ test("critical reuse digests inputs exactly as the release recorded them: an abs
     const evidence = {engineTreeHash: tree, suites: [{mode: "critical", ...protectedSuiteOutputEvidence("PASS test_fixture.mjs\n")}],
       testPlan: {candidateEngineTreeHash: tree, suites: {critical: [relative]}, inputs, externalInputs: [],
         results: [{test: relative, status: "passed", sourceIsolation: true, sourceEngineTreeHash: tree, execution: "executed", inputIdentity: {inputPaths: [relative, absent]}}]}};
-    let miss = null;
-    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }})?.status, "passed", `ship 78 adopt replayed on ${miss}`);
+    let miss = null, detail = null;
+    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: (reason, value) => { miss = reason; detail = value; }})?.status, "passed", `ship 78 adopt replayed on ${miss}`);
     fs.writeFileSync(path.join(root, absent), "{}\n");
-    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }}), null);
+    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: (reason, value) => { miss = reason; detail = value; }}), null);
     assert.equal(miss, "critical-input-changed");
+    assert.equal(typeof detail.input, "string");
+    assert(detail.input.length > 0);
+    assert.notEqual(detail.recorded, detail.current);
   } finally {removeTempDirSafe(root);}
 });
 
