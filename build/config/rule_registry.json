@@ -5958,7 +5958,7 @@
       "statement": "P04 seeds each beat from candidate count without forecasting accepts, and P06/P08/P13 frontier readers use P05's superset query, candidate, and candidate-ledger artifacts (W679).",
       "source": "plan/orders/W679/W679.opus.md: P04 becomes a fast SEED; readers switch to P05 roles",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"met:have>=need.slots*config.seedCandidatesPerSlot"},
+        {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"met:seedable>=need.slots*config.seedCandidatesPerSlot"},
         {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"P04 seed threshold ignores provider accept forecasts","assertion":"assert.equal(snapshot.met,true"},
         {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"frontier readers use P05 superset roles","assertion":"assert.ok(source.includes(literal)"}
       ],
