@@ -6076,3 +6076,16 @@ search/review/materialize interfaces, state, budgets, pause/resume), W679c (requ
 query features). Outputs: .worktrees/W679{a,b,c}/plan/orders/W679?/facts.md. NEXT: director freezes W679 architecture design from
 the three fact sets, splits it into disjoint Luna build lanes (B/C equally), offline loop harness, then ship #10 + live run.
 Main also carries 0840d94 (P05 pre-content rejection fix), not yet shipped.
+
+## UPDATE 474 - 2026-10-19 ~17:40 local
+
+W679 ARCHITECTURE FROZEN (0fe722e, plan/orders/W679/W679.opus.md): P05 = beat-by-beat gap-filling loop (review -> replenish
+search for open beats via planProviderSearch/dispatchProviderSearch -> share accepted assets across anchor-sharing beats ->
+typed gaps to the existing P06-P08 fallback ladder); P04 = seed search; preview-first review; channel adherence section (per-beat
+need from P03 slots/footage, channel visualMixTargets floors drive replenish order, channel provider routes only). New
+p05_demand.json keys transfer/reviewRendition/preview/replenish (0fe722e). Facts W679a/b/c committed.
+BUILD LANES RUNNING (Luna, orders 8195cb9): W680 IA renditions+preview frames+field scope; W681 query anchors+ledger query text;
+W682 preview-first review+size cap+cause host+planProviderSearch split; W683 P05 loop core (+P05 gate, new roles query-ledger/
+candidate-ledger); W684 P04 seed+frontier readers->P05 roles+budgets (P04 10 min, P05 60 min). Worktrees .worktrees/W680..W684;
+dispatch.out per order. COLLECT ORDER: W680, W681, W682, W683, W684 (each collect_lane.sh --merge <ID> <sha> after director
+review + commit in its worktree). Then offline loop harness check, ship #10 (+0840d94), canary to P12.
