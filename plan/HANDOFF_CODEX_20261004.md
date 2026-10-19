@@ -6147,3 +6147,13 @@ RUNNING: W682 collect (chain .tmp/chain_w681_w683.sh -> W683 dispatch); W688f co
 design W688 (YouTube compliance by construction) from W686a/b + W688f; review W683; fix W684 pre-check failures
 (test_p04_sourcing_order, test_perf_invariants: P04 demand config fixtures lack seedCandidatesPerSlot; test_w517: reads P04 roles);
 collect W684; offline loop check; ship #10; canary.
+
+## UPDATE 481 - 2026-10-19 ~23:40 local
+
+W682 COLLECTED (107add1). W683 lane RUNNING (xhigh; .worktrees/W683; dispatch by chain). W687 collect RUNNING
+(plan/orders/W687/collect.out). W688 design frozen (plan/orders/W688/W688.opus.md): per-channel platform_compliance_policy.json +
+lock, pure lib, selection-time enforcement at P03/P05/P07/P10/packaging, P12 receipt. W688a foundation lane RUNNING
+(plan/orders/W688a). Then W688b (P03 shot ceiling + P07), W688c (P10 + reconstruction label), W688d (packaging/P12/P13 signatures),
+W688e (P03 sensitivity + P05 graphic verdict) in parallel after W688a collects. NOTE: the lane close sweep retired the W684 worktree;
+its commits remain: lane f099e77, merged-with-W682 0832881 - recreate a worktree from 0832881 to fix its 3 pre-check failures.
+Backup release backup-20261019 still draft (upload in progress or failed: check task output / gh release view).
