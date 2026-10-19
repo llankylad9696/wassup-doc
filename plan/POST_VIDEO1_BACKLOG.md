@@ -205,3 +205,10 @@ Also applies to DPLA (preview fallback while resolution is pending is what P05 f
 W670 collect gate failed once: "cached-page replay needs at least 5x CPU speedup, got 4.16x" while 8 tests ran at once; alone it
 measures 7.83x (main) and passes 2/2 in the W670 tree. Make the benchmark load-robust (best of 3 runs, or run it in the serial tier)
 so a contention dip cannot fail a collect or a ship.
+
+## W674 rehearsal harness from any source run (W674a facts, 2026-10-19)
+rehearse_ep001_downstream.mjs is pinned to run prefix run-v1-ff3d1146 and its reopen_archive/1 P05 receipt; seedSyntheticP05 clones a
+checked image AND a checked video candidate/materialization template from P05 (it cannot build from P04 alone; synthetic clips are bytes
+only). A refreeze makes a new run with no archive. Generalise: W624_SOURCE_RUN (default: current pointer), templates from current
+receipts, synthetic candidate/materialization rows when no video template exists. Not needed for EP001: the live canary runs P06-P12
+on ship #9 directly (UPDATE 463).
