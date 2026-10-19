@@ -54,8 +54,9 @@ for (const provider of capableStock) assert(providerQueryJobs(provider, modernIt
   "W545 every capable provider receives a native query job");
 assert(!relevantProviders(modernItem, registry).some(provider => provider.id === "nara"), "W545 irrelevant archive route stays excluded");
 assert.equal(providerTierRankFor("pexels",{mediaType:"video",visualIntent:"water in a present day reservoir",queryContext:{era:"present day"}}),1);
-assert.equal(providerTierRankFor("wikimedia",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),2);
-assert.equal(providerTierRankFor("openverse",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),2);
+// W663 sourcing order (DECISIONS 2026-10-19): archives tier 1, openverse/stock tier 4 for named landmarks.
+assert.equal(providerTierRankFor("wikimedia",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),1);
+assert.equal(providerTierRankFor("openverse",{mediaType:"image",entityName:"Eiffel Tower",visualIntent:"present day landmark",queryContext:{era:"present day"}}),4);
 
 const example = providerQueryJobs(registry.providers.find(provider => provider.id === "pixabay"), {visualRole:"narrative-broll",mediaType:"video",visualIntent:"water in reservoir today",queryContext:{category:"nature"}}, [{pass:1,role:"literal-subject",queries:["water reservoir"]}]);
 assert.equal(example[0].nativeQuery.endpoint, "/api/videos/");

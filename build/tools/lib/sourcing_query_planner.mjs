@@ -42,7 +42,7 @@ export function providerFitsContentClass(providerId, item = {}, {declaredProfile
   const itemClass = contentClassFor(item);
   if (itemClass === "historical") return profile.strengths.includes("historical") && !STOCK_PROVIDERS.has(providerId) && providerId !== "openverse";
   if (itemClass === "modern-generic") return profile.strengths.includes("modern-generic") && ["stock-api", "open-media-api"].includes(profile.tier);
-  if (itemClass === "named-landmark") return profile.strengths.includes("named-landmark") && (STOCK_PROVIDERS.has(providerId) || ["wikimedia", "commons-agency", "openverse"].includes(providerId));
+  if (itemClass === "named-landmark") return profile.strengths.includes("named-landmark");
   return profile.strengths.includes(itemClass);
 }
 
@@ -64,6 +64,11 @@ function loadMediaProviderProfiles(root = process.cwd()) {
 export function providerTierRankFor(providerId, item = {}, {declaredProfile = null} = {}) {
   const profile = loadMediaProviderProfiles()[providerId] || declaredProfile;
   const rank = Number(profile?.tierOrder?.[contentClassFor(item)]);
+  return Number.isFinite(rank) && rank > 0 ? rank : 99;
+}
+
+export function providerTierRankForClass(providerId, tierClass) {
+  const rank = Number(loadMediaProviderProfiles()[providerId]?.tierOrder?.[tierClass]);
   return Number.isFinite(rank) && rank > 0 ? rank : 99;
 }
 
