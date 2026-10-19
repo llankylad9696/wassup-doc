@@ -5865,3 +5865,13 @@ Ship #6 (W654-W657, release 577ebe0) DONE rc 0 (44 min). W656 diagnosis: adopt c
 Canary stop-before P07 on 577ebe0 RUNNING (log autopilot_canary_p07_20261019.log, 2nd run from line ~197): rebind reopened P01 once
 (old identities, expected); W654 verified (P03 failedBeats 8 -> 0); P04 reused pages (99 requests, met 389/389). Now P05: answer Haiku
 bridge groups (pending-groups --max-requests 4 -> bridge-haiku -> submit-answers -> restart watch).
+
+## UPDATE 455 - 2026-10-19 ~06:50 local
+
+Canary on 577ebe0 STOPPED before P07 (rc 0): P01-P03 seconds, P04 388 s, P05 2284 s (Gemini flash-lite 429 on all 19 keys; ~15 Haiku
+bridge answers), P06 40 s. CONCERN: "P05_DEMAND met=1 unmet=388" in both runs yet P06 passed; P_READINESS_AHEAD_GAP for
+route.actual-media / route.watchthrough p12-independent-review -> W661a facts lane RUNNING (semantics, accept distribution, 429 path,
+P06 pass rule, P12 readiness). Do NOT proceed to P07 until W661a answers.
+W660 COLLECTED. RUNNING: ship #7 (W660 tracer git -C fix) -> plan/orders/W449/ship_20261019e_runner.out; expect adopt to REUSE the
+critical suite (no "replay" line) - if it still replays, the W656 detail names the next input.
+Usage 5h 10% (new window, resets ~10:20 local), weekly 46%.
