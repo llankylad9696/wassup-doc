@@ -128,7 +128,7 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
   const receipt = frozenContext.adjudicationReceipt || null;
   const receiptValid = receipt && typeof receipt === "object" && typeof receipt.receiptId === "string" && receipt.receiptId.length > 0 && HASH.test(String(receipt.sha256 || ""));
   const adjudicationStatus = ambiguous ? (receiptValid ? "PASS" : "UNKNOWN") : "NOT_APPLICABLE";
-  checks.push(check("adjudication", adjudicationStatus, ambiguous ? receiptValid ? "ambiguity has a hash-bound Opus adjudication receipt" : "ambiguous candidate requires a hash-bound Opus adjudication receipt" : "no ambiguity requires editorial adjudication", receipt || {required: ambiguous}));
+  checks.push(check("adjudication", adjudicationStatus, ambiguous ? receiptValid ? "ambiguity has a hash-bound adjudication receipt" : "ambiguous candidate has an unresolved check and needs the P05 review ladder" : "no ambiguity requires editorial adjudication", receipt || {required: ambiguous}));
 
   const failures = checks.some(row => ["REJECT", "UNKNOWN", "INVALID"].includes(row.status));
   return {

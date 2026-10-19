@@ -262,7 +262,7 @@ assert.equal(partialOfflineSearch.diagnostics.unavailablePackages[0].status, "un
 assert.ok(partialOfflineSearch.candidates.length > 0, "complete cached package records remain locally searchable with an explicit incomplete-index diagnostic");
 removeTempDirSafe(partialLocLabsRoot);
 const dpla = await searchDpla("Hoover Dam construction", {limit: 2, env, requestJson: mockRequest});
-assert.equal(dpla.candidates.length, 2, "DPLA rights-usable items include preview-only records");
+assert.equal(dpla.candidates.length, 2, "DPLA returns only full-resolution-resolved items (W671: previews never become render sources)");
 assert.equal(dpla.candidates[0].license, "public-domain");
 const dplaCall = calls.find(url => url.includes("api.dp.la/v2/items"));
 assert.ok(dplaCall, "DPLA request captured");
@@ -277,9 +277,7 @@ assert.equal(dpla.candidates[0].fullResolutionRequired, true);
 assert.equal(dpla.candidates[0].mediaResolutionSource, "dpla-mediaMaster");
 assert.equal(dpla.candidates[0].finalMediaEligible, true);
 assert.equal(dpla.candidates[0].rawRights, "http://rightsstatements.org/vocab/NoC-US/1.0/");
-assert.equal(dpla.candidates[1].previewOnly, true);
-assert.equal(dpla.candidates[1].mediaResolutionSource, "pending");
-assert.equal(dpla.candidates[1].finalMediaEligible, false);
+assert.ok(dpla.candidates.every(item => item.previewOnly === false && item.finalMediaEligible === true), "DPLA preview-only records are not candidates (W671)");
 assert.equal(dpla.diagnostics.returnedDocs, 4);
 assert.equal(dpla.diagnostics.fullResolutionResolved, 2);
 const dplaRightsBoundary = await searchDpla("rights boundary", {limit: 1, env, requestJson: async () => ({
@@ -305,8 +303,9 @@ const dplaPartnerChallenge = await searchDpla("partner challenge", {limit: 2, en
 }});
 assert.ok(dplaPartnerChallenge.candidates.some(candidate => candidate.providerId === "dpla-direct"), "a partner challenge does not fail the DPLA page");
 const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 3, env, requestJson: mockRequest});
-assert.equal(dplaIiif.diagnostics.returnedDocs, 4);
-assert.equal(dplaIiif.diagnostics.fullResolutionResolved, 2);
+// W671: unresolved previews are skipped, so a short page keeps paging (bounded by maxProviderRequests) for resolvable items.
+assert.ok(dplaIiif.diagnostics.returnedDocs > 4 && dplaIiif.diagnostics.returnedDocs <= 12 * 4, "DPLA pages past unresolved previews within its request cap");
+assert.ok(dplaIiif.candidates.length <= 3 && dplaIiif.candidates.every(candidate => candidate.finalMediaEligible === true));
 assert.equal(dplaIiif.candidates.find(candidate => candidate.providerId === "dpla-4").mediaResolutionSource, "iiif-manifest");
 const partnerDocs = [
   {id: "partner-contentdm", object: "https://example.test/contentdm-thumb.jpg", isShownAt: "https://library.contentdm.example/digital/collection/photos/id/42", width: 2400, height: 1600, rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},

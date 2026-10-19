@@ -5936,6 +5936,19 @@
       "status": "enforced"
     },
     {
+      "id": "p05-ladder-only-deferred-retry",
+      "statement": "P05 unresolved relevance remains within the Gemini to Haiku review ladder; transient pairs retain defer detail and are retried within bounded eligibility, Wikimedia downloads are paced, NARA files are not mislabeled as previews, and pending DPLA previews are not admitted as render sources.",
+      "source": "plan/orders/W671/W671.opus.md",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
+        {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"record"},
+        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"adaptS13S15CandidateChecks"},
+        {"kind":"validator","file":"build/tools/lib/providers/archival_sources.mjs","symbol":"searchDpla"},
+        {"kind":"test","file":"build/tools/test_p05_ladder_retry.mjs","symbol":"P05 ladder retry tests","assertion":"assert.equal(adapter.includes"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p06-abstract-catalog-coverage",
       "statement": "An abstract shot (W619 claim level) is covered at P06 by a qualified data-fed chart or map treatment without footage; literal, representative and unstated shots still need real inventory, and generated-media rules are unchanged (W620).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W620/W620-ORDER.md",

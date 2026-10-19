@@ -6,7 +6,7 @@
   "maxWaveOptionsPerRequirement": 6,
   "maxCandidatesPerJudgeCall": 6,
   "judgeBatchWaitMs": 250,
-  "downloadHostConcurrency": {"default": 4, "www.youtube.com": 2, "youtube.com": 2, "images.pexels.com": 4},
+  "downloadHostConcurrency": {"default": 4, "www.youtube.com": 2, "youtube.com": 2, "images.pexels.com": 4, "upload.wikimedia.org": 2},
   "modelRouteConcurrency": {"p05-relevance": 4, "media-triage-visual": 4, "p05-claude-judge": 10, "p05-requirement-groups": 16},
   "metadataBands": {"strongCoverage": 0.67},
   "metadataTiebreak": {"cap": 60},

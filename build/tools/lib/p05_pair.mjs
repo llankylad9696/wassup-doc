@@ -91,7 +91,8 @@ export async function checkpointPair(context,pair,fairUse){
     const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});
     // A transport failure cannot turn a prior metadata score into an eligible pair.
     const relevance=check.checks.find(row=>row.type==="relevance");relevance.status="UNKNOWN";relevance.reason=`deferred ${error.code}; no current relevance decision`;check.decision="REJECT";
-    result={status:"DEFERRED",cause:{code:error.code,nextEligibleAt:error.nextEligibleAt||null},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
+    let host=null;try{const value=error.url||error.host;if(value)host=new URL(String(value).includes("://")?String(value):`https://${value}`).host;}catch{}
+    result={status:"DEFERRED",cause:{code:error.code,nextEligibleAt:error.nextEligibleAt||null,host,httpStatus:error.status??null,retryAfterMs:Number.isFinite(error.retryAfterMs)?error.retryAfterMs:null},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
     const deferredIdentity=sha({identity,cause:result.cause,at:new Date().toISOString(),nonce:crypto.randomUUID()});
     await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(P05_JUDGE_ROUTE)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
   }
