@@ -5943,3 +5943,15 @@ checkpoint store) -> commit 32c644e in .worktrees/W670; collect after W669 (`col
 W671a facts (P05 0/389 causes) lane RUNNING after one Luna capacity retry -> plan/orders/W671a/facts.md.
 Next: W671 design from W671a (judge on standard Wikimedia thumbnail, originals only for selected; NARA direct-media field;
 adjudication path; acceptRate), batch W669+W670+W671 into ship #9, re-run canary from P04.
+
+## UPDATE 461 - 2026-10-19 ~10:25 local
+
+Canary PAUSED cleanly via stopAutopilot({pause:true}) (it had reopened P03 on ship #8 and was repeating P04). W669 COLLECTED
+(6747a08). W670 collect gate RUNNING (plan/orders/W670/collect.out). DECISIONS row ef55e5c (user 2026-10-19): P05 is the Gemini ->
+Haiku ladder only; no Opus adjudication; deferred pairs retried. W671a facts collected (0 Opus adjudication calls this run; 478
+Wikimedia/Commons pairs deferred and never retried; NARA medialz = the file, flagged proxy-only because preview == download).
+Live check: upload.wikimedia.org original 2.96 MB vs 960px thumb 0.20 MB, both 200 after the burst.
+W671 lane RUNNING (retire p05-adjudicate route/service/call; record() requeues DEFERRED pairs with notBefore, max 2 attempts;
+cause host/httpStatus/retryAfterMs; upload.wikimedia.org host concurrency 2; NARA previewUrl only when distinct).
+Next: collect W670 then W671; then (W672 facts) Wikimedia thumbnail-review for P05; ship #9 (W669+W670+W671); resume canary
+(it is paused, resume from P03 reopen) after ship.
