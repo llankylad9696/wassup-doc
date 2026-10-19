@@ -55,6 +55,21 @@
         }
       }
     },
+    "planningSkips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["providerId", "requirementId", "code", "reason", "query"],
+        "properties": {
+          "providerId": {"type": "string"},
+          "requirementId": {"type": ["string", "null"]},
+          "code": {"type": "string"},
+          "reason": {"type": "string"},
+          "query": {"type": ["string", "null"]}
+        }
+      }
+    },
     "checkedAt": {
       "type": "string",
       "format": "date-time"
