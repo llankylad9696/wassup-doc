@@ -200,3 +200,8 @@ P11, hash-bound via sourceHash; no re-fetch), and the Wikimedia contract says "i
 (provider_contracts.json:130; directMediaMustBeResolvedBeforeReview true, :103-108). So a design must: judge on the review rendition,
 then materialize + probe the original for accepted pairs only and bind that sourceHash; never let a thumbnail reach P08/P10/P11.
 Also applies to DPLA (preview fallback while resolution is pending is what P05 fetches today, W672a section 4).
+
+## test_p04_frontier_scale CPU-speedup flake under the parallel gate (2026-10-19)
+W670 collect gate failed once: "cached-page replay needs at least 5x CPU speedup, got 4.16x" while 8 tests ran at once; alone it
+measures 7.83x (main) and passes 2/2 in the W670 tree. Make the benchmark load-robust (best of 3 runs, or run it in the serial tier)
+so a contention dip cannot fail a collect or a ship.
