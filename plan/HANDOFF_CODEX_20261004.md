@@ -5916,3 +5916,16 @@ untracked lane report copies aside (ff01a5c). RUNNING: ship #8 -> plan/orders/W4
 re-qualified brandfetch/nasa-3d/polyhaven live in 3 s (receipts committed). Next after rc 0: canary from P04
 (`bash .tmp/ep001_canary_p07.sh`, stop-before P07; answer Haiku bridge groups) - expect archives first, P06_MIX_SHORTFALL if real
 media still short, RATE_LIMIT_DEFECT review lines if any 429. Usage 5h ~50%, weekly ~52%.
+
+## UPDATE 459 - 2026-10-19 ~09:30 local
+
+Ship #8 DONE (release 8e124d1). Canary RUNNING from P04 (task in this session; log
+channels/titanic-works/build/runtime/autopilot_canary_p07_20261019.log, stop-before P07); now in P05 (t=20m, bridgePending ~10);
+answer Haiku bridge groups (pending-groups -> 2 bridge-haiku agents -> submit-answers).
+P04 result: archives-only (nara/wikimedia/commons-agency/smithsonian), 0 Pexels, but NO video and zero queries for
+internet-archive/europeana/dpla; P04_MIX_GAP minimumMovingFootageShare shortfall 84 (wall-budget 1800 s spent). Facts: W670a.
+P05: capacity 429 bursts (80 at 07:08/07:11Z) because the W662 breaker was gated by GEMINI_INFER_SHARED_QUOTA opt-in (W669a).
+ORDERS: W669 (breaker without opt-in; P05 judge + tie-break wait once) built + director-reviewed, commit 606fffe in .worktrees/W669,
+collect gate RUNNING (plan/orders/W669/collect.out). W670b (facts trace: where IA/europeana/dpla variants vanish in P04) lane RUNNING
+-> plan/orders/W670b/facts.md. Next: design W670 fix from W670b; batch W669+W670 into ship #9 (W611 release train); re-run canary
+from P04. Usage 5h 69%, weekly 54%.
