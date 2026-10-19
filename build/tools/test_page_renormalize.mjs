@@ -98,22 +98,29 @@ try {
   const oldReplay = await oldPage(hash("normalizer-two"));
   assert.equal(oldPageCalls, 2, "a legacy page with no normalizer input is a fetch miss");
   assert.ok(oldReplay.projectionReuse.events.some(row => row.result === "miss"));
-  const LEGACY_ADAPTER_CHANGED = new Set(["youtube"]);
   for (const name of ["ep001-legacy-1.json", "ep001-legacy-2.json"]) {
     const fixture = JSON.parse(fs.readFileSync(path.join(root, "build/tools/fixtures/pages", name), "utf8"));
     assert.match(fixture.sourcePageSha256, /^[a-f0-9]{64}$/, "fixture records the source checkpoint digest");
-    // W652 changed the youtube() request arguments (--no-update --js-runtimes node): its executable adapter changed, so a pre-W561
-    // youtube checkpoint must now MISS (the derivation hashes the current adapter source). Unchanged adapters still match.
-    if (LEGACY_ADAPTER_CHANGED.has(fixture.providerId)) { assert.notEqual(preW561ProviderAdapterFingerprint(fixture.providerId), fixture.saved.providerAdapterHash, "a changed adapter no longer matches its pre-W561 checkpoint"); continue; }
-    assert.equal(preW561ProviderAdapterFingerprint(fixture.providerId), fixture.saved.providerAdapterHash,
-      "the pre-W561 adapter derivation matches the real EP001 checkpoint");
+    // The pre-W561 derivation binds the current adapter source AND the current candidate normalizer. W652 changed the youtube()
+    // adapter and W680 changed the normalizer (IA previewFrames), so every recorded EP001 pre-W561 checkpoint must now MISS:
+    // a legacy page has no saved normalizer input to reproject from. The identity round trip below runs on a copy of each fixture's
+    // request rebased to the current normalizer, so the legacy-identity reuse path stays covered.
+    assert.notEqual(preW561ProviderAdapterFingerprint(fixture.providerId), fixture.saved.providerAdapterHash,
+      "a changed adapter or normalizer no longer matches its pre-W561 checkpoint");
     const saved = new Map();
     const store = {readCheckpoint: id => saved.get(id) || null};
     const configured = {credentialFingerprint: hash("fixture-credential"), corpusFingerprint: hash("fixture-corpus")};
     const adapter = {configured, adapterFingerprint: providerAdapterFingerprint(fixture.providerId), corpusFingerprint: configured.corpusFingerprint};
-    const options = {root: testRoot, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
+    const recorded = openProviderFrontier({root: testRoot, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
       reuseIdentity: hash("stable-page-semantics"), requirements: [fixture.requirement],
       queries: [{queryVariant: fixture.queryVariant, resolvedRequest: fixture.resolvedRequest}],
+      providers: {[fixture.providerId]: configured}, checkpointStore: store});
+    assert.equal(preW561PageIdentity(recorded, recorded.queries[0], null, adapter), null,
+      "a recorded legacy request from an older normalizer cannot claim a legacy hit");
+    const rebased = {...fixture.resolvedRequest, normalizerHash: hash(normalizeCandidateV2.toString())};
+    const options = {root: testRoot, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
+      reuseIdentity: hash("stable-page-semantics"), requirements: [fixture.requirement],
+      queries: [{queryVariant: fixture.queryVariant, resolvedRequest: rebased}],
       providers: {[fixture.providerId]: configured}, checkpointStore: store};
     const frontier = openProviderFrontier(options);
     const query = frontier.queries[0];
