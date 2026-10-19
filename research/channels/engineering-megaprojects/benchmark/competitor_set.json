@@ -1,0 +1,240 @@
+{
+ "schemaVersion": "CompetitorSetV1",
+ "createdAt": "2026-10-19T23:29:49.979Z",
+ "selection": "W691 vidIQ outliers + NexLev faceless/viral outliers; English title; duration>=600 s; niche terms; views>=100k; top 24 by views",
+ "sources": [
+  "plan/orders/W691/raw/verbatim_part1",
+  "plan/orders/W691/raw/part5/verbatim"
+ ],
+ "videos": [
+  {
+   "id": "GbB3vFfiaVU",
+   "title": "Why the World’s Largest Megaproject Collapsed | WSJ",
+   "views": 12229189,
+   "dur": 654,
+   "ch": "The Wall Street Journal",
+   "subs": 6720000,
+   "src": [
+    "vidiq",
+    "vidiq"
+   ]
+  },
+  {
+   "id": "sYFbyZBvnlU",
+   "title": "Inside Europe's $1BN Abandoned Mega Build",
+   "views": 9291447,
+   "dur": 1019,
+   "ch": "The B1M",
+   "subs": 4080000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "NQ7u62G6xVM",
+   "title": "Inside the World’s Longest “UnderSea” Tunnel: How the $15B Impossible Channel Tunnel Was Built!",
+   "views": 6244417,
+   "dur": 648,
+   "ch": "Best Modern Factory",
+   "subs": 17300,
+   "src": [
+    "nexlev",
+    "nexlev"
+   ]
+  },
+  {
+   "id": "YWdqxRaJzgk",
+   "title": "Inside Virginia’s $4 Billion Tunneling Megaproject!",
+   "views": 2992930,
+   "dur": 1930,
+   "ch": "BuildWitt",
+   "subs": 661000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "00BHXAzYRTA",
+   "title": "How the World’s Most Remote Megaproject Went Wrong",
+   "views": 2678568,
+   "dur": 903,
+   "ch": "The B1M",
+   "subs": 4080000,
+   "src": [
+    "vidiq",
+    "vidiq"
+   ]
+  },
+  {
+   "id": "wHBULELTH4s",
+   "title": "Hoover Dam in DANGER As 140-Foot Water Level Drop STUNS Engineers - Lake Mead VANISHES!?",
+   "views": 1426863,
+   "dur": 1213,
+   "ch": "GeoVara",
+   "subs": 8840,
+   "src": [
+    "nexlev"
+   ]
+  },
+  {
+   "id": "KWCWY5CAK8o",
+   "title": "Rising Above NYC: The Ingenious Engineering of 53 West 53rd | Blueprint",
+   "views": 1422968,
+   "dur": 2694,
+   "ch": "Blueprint",
+   "subs": 325000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "bQAH1gKJCYQ",
+   "title": "Inside the World’s Longest “UnderMoutain” Tunnel: How China Builds 20 km Mountain Tunnels That Shock",
+   "views": 875971,
+   "dur": 1193,
+   "ch": "Capitol Insider",
+   "subs": 35900,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "LD8MKrdAFKs",
+   "title": "MEGA CONSTRUCTION PROJECTS. How Billion-dollar Sea-crossing Bridges Are Built. Machinery & Equipment",
+   "views": 785268,
+   "dur": 3304,
+   "ch": "YouCanDo TV",
+   "subs": 260000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "LzCYXmFg-kI",
+   "title": "Nepal's Hidden Dam: 2.5 Million Cubic Meters, No Spillway",
+   "views": 756490,
+   "dur": 636,
+   "ch": "Behind the Story",
+   "subs": 779,
+   "src": [
+    "nexlev"
+   ]
+  },
+  {
+   "id": "1plnwIvKuFM",
+   "title": "4 Megaprojects Under Construction to Bypass the Strait of Hormuz",
+   "views": 683436,
+   "dur": 1850,
+   "ch": "SIGNUM",
+   "subs": 25200,
+   "src": [
+    "nexlev"
+   ]
+  },
+  {
+   "id": "2gEmYKeziek",
+   "title": "5 Megaprojects Under Construction to Bypass the Panama Canal",
+   "views": 682871,
+   "dur": 2260,
+   "ch": "SIGNUM",
+   "subs": 25900,
+   "src": [
+    "vidiq",
+    "nexlev",
+    "nexlev",
+    "nexlev"
+   ]
+  },
+  {
+   "id": "VMQJkdsJ5xY",
+   "title": "Why the US Border Wall Can't Be Built the Same Way Twice | Massive Construction & Engineering",
+   "views": 673025,
+   "dur": 1067,
+   "ch": "TodayMachine",
+   "subs": 209000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "26_LnYuSJlQ",
+   "title": "The Machines That Built the Empire State Building in 410 Days (1930-1931)",
+   "views": 624325,
+   "dur": 2230,
+   "ch": "Construction Legends",
+   "subs": 68000,
+   "src": [
+    "vidiq",
+    "nexlev"
+   ]
+  },
+  {
+   "id": "OGKViT_d1jo",
+   "title": "Hoover Dam Was One of the Most Deadly Projects in History",
+   "views": 610904,
+   "dur": 790,
+   "ch": "Saffron",
+   "subs": 10600,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "HDbPOseAZ9E",
+   "title": "Inside the Impossible $300B Canal – Bypassing the Strait of Hormuz (Full Process)",
+   "views": 591211,
+   "dur": 662,
+   "ch": "Military Factory",
+   "subs": 60200,
+   "src": [
+    "nexlev",
+    "nexlev"
+   ]
+  },
+  {
+   "id": "dncdps-Ft7A",
+   "title": "AI Reconstruction Of The Johnstown Flood",
+   "views": 564827,
+   "dur": 1451,
+   "ch": "Accidental Scholar",
+   "subs": 11300,
+   "src": [
+    "nexlev"
+   ]
+  },
+  {
+   "id": "KKN31GSuJUc",
+   "title": "4 Megaprojects Under Construction to Bypass the Strait of Malacca",
+   "views": 559326,
+   "dur": 1465,
+   "ch": "SIGNUM",
+   "subs": 25200,
+   "src": [
+    "nexlev"
+   ]
+  },
+  {
+   "id": "BOmvPxoat4M",
+   "title": "How Engineers Rebuilt a Failing Dam – Heavy Machinery & Civil Engineering Breakthroughs",
+   "views": 548420,
+   "dur": 3372,
+   "ch": "YouCanDo TV",
+   "subs": 260000,
+   "src": [
+    "vidiq"
+   ]
+  },
+  {
+   "id": "Urbp-yzn_nE",
+   "title": "Inside the $270B Plans to Replace the Panama Canal",
+   "views": 534683,
+   "dur": 714,
+   "ch": "Unthinkable Build",
+   "subs": 56600,
+   "src": [
+    "vidiq"
+   ]
+  }
+ ],
+ "excluded": "director 2026-10-20: off-niche (game, cabin build, container mansion, farm machinery) removed"
+}
