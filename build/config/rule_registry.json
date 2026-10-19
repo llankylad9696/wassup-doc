@@ -6852,6 +6852,25 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "sourcing-order-archives-first",
+      "statement": "Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sourcing_query_planner.mjs",
+          "symbol": "providerTierRankForClass"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_sourcing_order.mjs",
+          "symbol": "P04 sourcing tiers put archives before web discovery, YouTube and stock",
+          "assertion": "test(\"P04 sourcing tiers put archives before web discovery, YouTube and stock\""
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

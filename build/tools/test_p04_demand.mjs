@@ -99,7 +99,9 @@ test("P04 projects channel-specific mix and widens footage-capable work first",(
   const state=demandSnapshot(rows,frontier,{decisions:[]},{...config,defaultAcceptRate:1})[0];
   assert(mixPriority(rows[0],state,mix)>mixPriority(rows[1],state,mix));
   const stages=[{tier:1,providerId:"still",page:1,variantIndex:0,queries:[{requirementId:"two",mediaType:"image"}]},{tier:2,providerId:"footage",page:1,variantIndex:0,queries:[{requirementId:"one",mediaType:"video"}]}];
-  assert.equal(orderMixDrivenStages(stages,rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"footage");
+  // W663: tier sorts first (archives before everything else); inside one tier the mix still widens footage first.
+  assert.equal(orderMixDrivenStages(stages,rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"still");
+  assert.equal(orderMixDrivenStages(stages.map(stage=>({...stage,tier:1})),rows,[state,{...state,requirementId:"two"}],mix)[0].providerId,"footage");
   const handoff=demandHandoff({requirements:rows,snapshot:[state,{...state,requirementId:"two"}],frontier,queries:[],reason:"wall-budget",mix});
   assert.deepEqual(handoff.gaps.filter(row=>row.code==="P04_MIX_GAP").map(row=>[row.target,row.shortfall]),[["minimumMovingFootageShare",1]]);
   const artifact=p04DemandArtifact({episodeId:"episode",runId:`run-v1-${"a".repeat(64)}`,demand:{...handoff,snapshot:[state,{...state,requirementId:"two"}],requests:0,elapsedMs:1,...budget}});
@@ -115,7 +117,7 @@ test("P04 projects channel-specific mix and widens footage-capable work first",(
 test("P04 widens query variant, then page, then provider tier",()=>{
   const queries=[{requirementId:"one",providerId:"best",variantId:"a"},{requirementId:"one",providerId:"best",variantId:"b"},{requirementId:"one",providerId:"next",variantId:"c"}];
   const capabilities={mediaProviders:{profiles:{best:{tierOrder:{"modern-generic":1}},next:{tierOrder:{"modern-generic":2}}}}};
-  assert.deepEqual(orderDemandQueries([requirement("one")],queries,capabilities,config).map(row=>[row.tier,row.page,row.variantIndex]),[[1,1,0],[1,1,1],[1,2,0],[1,2,1],[2,1,0],[2,2,0]]);
+  assert.deepEqual(orderDemandQueries([requirement("one")],queries,capabilities,config).map(row=>[row.tier,row.page,row.variantIndex,row.providerId]),[[1,1,0,"best"],[1,1,1,"best"],[1,2,0,"best"],[1,2,1,"best"],[2,1,0,"next"],[2,2,0,"next"]]);
 });
 
 test("P04 handoff records typed gaps and marks queued work not-needed",()=>{

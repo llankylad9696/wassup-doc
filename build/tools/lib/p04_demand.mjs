@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {readChannelMediaMemory} from "./channel_media_memory.mjs";
 import {p03PlannerFields} from "./p_provider_requests.mjs";
-import {contentClassFor} from "./sourcing_query_planner.mjs";
+import {contentClassFor,providerTierRankForClass} from "./sourcing_query_planner.mjs";
 import {assessVisualMix} from "./media_role_policy.mjs";
 import {classifyVisualFill} from "./visual_fill_priority.mjs";
 
@@ -10,6 +10,8 @@ const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const idOf = row => row?.opportunityId || row?.requirementId || row?.id;
 const mediaClass = row => row?.mediaType || row?.requestedMediaType || row?.inventoryQuery?.mediaKind || row?.context?.mediaType || "visual";
 const tierClass = row => contentClassFor({...p03PlannerFields(row),...row,visualRole:row?.visualRole||row?.visualPlan?.visualRole});
+const SUBJECT_TIER_CLASSES = new Set(["historical", "named-landmark", "people-events", "maps-documents"]);
+const LAST_RESORT_TIER = 4;
 const KINDS = Object.freeze(["footage","still","designed","generated","evidenceCard"]);
 const visualKind = candidate => {
   const selectedMediaType=({"open-video":"video","open-photo":"image",still:"image",map:"image",document:"image",diagram:"image"})[candidate.mediaType]||candidate.mediaType;
@@ -110,7 +112,7 @@ export function demandSnapshot(requirements, frontier, memory, config) {
     if (!rates.has(need.contentClass)) rates.set(need.contentClass, providerAcceptRates(memory, need.contentClass, config));
     const counts=emptyCounts();for(const candidate of candidates)counts[visualKind(candidate)]++;
     const kind=requiredKind(row),have=candidates.length,rate=rates.get(need.contentClass);
-    const expectedAccepts=Math.round(candidates.reduce((sum,candidate)=>sum+rate.rate(candidate.providerId),0)*1e6)/1e6;
+    const expectedAccepts=Math.round(candidates.reduce((sum,candidate)=>sum+(SUBJECT_TIER_CLASSES.has(need.tierClass)&&providerTierRankForClass(candidate.providerId,need.tierClass)>=LAST_RESORT_TIER?0:rate.rate(candidate.providerId)),0)*1e6)/1e6;
     // Met = enough candidates, enough expected accepts by provider yield (W617), and the required media kind.
     return {...need,have,expectedAccepts,counts,requiredKind:kind,met:have>=need.need&&expectedAccepts>=need.slots*config.expectedAcceptsPerSlot&&(!kind||counts[kind]>=need.slots)};
   });
@@ -194,7 +196,7 @@ export function orderMixDrivenStages(stages,requirements,snapshot,mix){
     const requested=value.resolvedRequest?.mediaType||query.filters?.find?.(filter=>filter.name==="mediaType")?.value||query.mediaType;
     return need>0&&["video","open-video"].includes(requested)?need+1:need;
   }));
-  return [...stages].sort((a,b)=>priority(b)-priority(a)||a.tier-b.tier||a.providerId.localeCompare(b.providerId)||a.page-b.page||a.variantIndex-b.variantIndex);
+  return [...stages].sort((a,b)=>a.tier-b.tier||priority(b)-priority(a)||a.page-b.page||a.variantIndex-b.variantIndex||a.providerId.localeCompare(b.providerId));
 }
 
 export function orderDemandQueries(requirements, queries, capabilities, config) {
@@ -221,7 +223,7 @@ export function orderDemandQueries(requirements, queries, capabilities, config) 
       stages.get(key).queries.push(row.value);
     }
   }
-  return [...stages.values()].sort((a, b) => a.tier - b.tier || a.providerId.localeCompare(b.providerId) || a.page - b.page || a.variantIndex - b.variantIndex);
+  return [...stages.values()].sort((a, b) => a.tier - b.tier || a.page - b.page || a.variantIndex - b.variantIndex || a.providerId.localeCompare(b.providerId));
 }
 
 export function demandHandoff({requirements, snapshot, frontier, queries, reason, mix = null}) {
