@@ -988,6 +988,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_clip_credits.mjs",
   "build/tools/lib/youtube_packaging.mjs",
   "build/tools/test_youtube_packaging.mjs",
+  "build/tools/test_w687_rights_credits.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",

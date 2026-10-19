@@ -101,6 +101,8 @@ const metadata = buildYouTubeMetadata({
   draft: { titleVariants, packagingPatterns, description: "A supported, factual description about the river and its engineered gate.", tags: ["river", "engineering"], hashtags: ["#river", "#engineering"], locale: "en-GB" },
   chapters,
   thumbnailManifest: { packagingPatterns: { path: "research/channels/engineering-megaprojects/packaging_patterns.json", sha256: "b".repeat(64), nicheId: packagingPatterns.nicheId }, thumbnails: thumbnailVariants },
+  audioCredits: [{title:"River ambience",attribution:"Sound by Jane Doe",url:"https://example.org/river-audio",license:"CC BY 4.0"}],
+  dataCredits: [{title:"River gauge data",attribution:"USGS",url:"https://example.org/river-data",license:"Public domain"}],
 });
 assert.equal(metadata.locale, "en-GB");
 assert.deepEqual(metadata.hashtags, ["#river", "#engineering"]);
@@ -108,6 +110,9 @@ assert.equal(metadata.captionDelivery.burnedInCaptions, false);
 assert.equal(metadata.captionDelivery.keyTermEmphasis, "technical-lower-third");
 assert.equal(metadata.titleVariants[0].patternId, "pattern-1");
 assert.equal(metadata.packagingPatterns.nicheId, "engineering-megaprojects");
+assert.match(metadata.description,/Audio: River ambience; Sound by Jane Doe; https:\/\/example\.org\/river-audio; License: CC BY 4\.0/);
+assert.match(metadata.description,/Data: River gauge data; USGS; https:\/\/example\.org\/river-data; License: Public domain/);
+assert.ok(metadata.description.indexOf("Audio: River ambience")<metadata.description.indexOf("Data: River gauge data"));
 
 const rights = buildDeliveryRightsPacket({ episode, finalSha256: "a".repeat(64), musicManifest: { cues: [{ id: "music", provider: "mock", model: "gpt-audio", requestId: "request-1" }] } });
 assert.equal(rights.status, "evidence-recorded");

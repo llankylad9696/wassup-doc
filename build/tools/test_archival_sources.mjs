@@ -108,7 +108,10 @@ const mockRequest = async (url) => {
 
 const nara = await searchNara("Hoover Dam construction", {limit: 1, env, requestJson: mockRequest});
 assert.equal(nara.candidates.length, 1, "NARA limit bounds normalized candidates");
-assert.equal(nara.candidates[0].license, "public-domain");
+assert.equal(nara.candidates[0].license, "no-known-restrictions");
+assert.equal(nara.candidates[0].rights.status, "KNOWN");
+assert.equal(nara.candidates[0].rights.evidenceUri, nara.candidates[0].recordUrl);
+assert.match(nara.candidates[0].attribution, /National Archives/);
 assert.equal(nara.candidates[0].mime, null, "MIME is not inferred from a filename extension");
 assert.equal(nara.candidates[0].sourcePageUrl, nara.candidates[0].recordUrl);
 assert.equal(nara.candidates[0].rightsStatement, nara.candidates[0].rawRights);
@@ -370,6 +373,9 @@ assert.notEqual(noaaRestricted.candidates[0]?.license,"public-domain","an item r
 const usgs = await searchUsgs("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest});
 assert.equal(usgs.candidates[0].license, "public-domain");
 assert.match(usgs.candidates[0].attribution, /USGS|Geological Survey/);
+const usgsMissingRights=await searchUsgs("river",{limit:1,requestJson:async()=>({items:[{id:"missing-rights",title:"River photo",webLink:"https://www.sciencebase.gov/catalog/item/missing-rights",files:[{url:"https://example.test/river.jpg"}]}]})});
+assert.equal(usgsMissingRights.candidates[0].rightsStatus,"review-required");
+assert.equal(usgsMissingRights.candidates[0].rights.statement,"USGS item has no rights field");
 const usgsObjectLink=await searchUsgs("river",{limit:1,requestJson:async()=>({items:[{id:"58f7fadae4b0b7ea5451fc5c",title:"River photo",link:{url:"https://www.sciencebase.gov/catalog/item/58f7fadae4b0b7ea5451fc5c"},files:[{name:"river.jpg",downloadUri:"https://www.sciencebase.gov/catalog/file/get/river.jpg",contentType:"image/jpeg"}],rights:"public domain"}]})});
 assert.equal(usgsObjectLink.candidates[0]?.recordUrl,"https://www.sciencebase.gov/catalog/item/58f7fadae4b0b7ea5451fc5c","ScienceBase link objects retain the source page");
 const usgsEvents = await fetchUsgsEarthquakeData({requestJson: async url => {

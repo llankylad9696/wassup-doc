@@ -203,6 +203,7 @@ export function normalizeLicense(text = "") {
   if (PROPRIETARY_RE.test(value)) return "review-required";
   if (/public[ -]?domain|publicdomain|\bpd\b|pdm|no known copyright/.test(value)) return "public-domain";
   if (/cc0|creativecommons\.org\/publicdomain\/zero|creative commons zero/.test(value)) return "cc0";
+  if (/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "review-required";
   // Openverse rawRights is the bare API license slug plus version, e.g. "by 2.0" / "by-sa 4.0" --
   // no "cc"/"creativecommons" prefix at all (2026-07-31: confirmed live, item02_shot013_open-media's
   // candidate had rawRights="by 2.0" and fell through both branches below to "review-required", even
@@ -225,8 +226,7 @@ export function normalizeLicense(text = "") {
   const bareSlugSa = /^by-sa(\s+\d|$)/;
   const bareSlugBy = /^by(\s+\d|$)/;
   if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike/.test(value) || bareSlugSa.test(value)) return "cc-by-sa";
-  if ((/cc[- /]?by\b|licenses\/by\/|creative commons attribution/.test(value) || bareSlugBy.test(value))
-      && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
+  if (/cc[- /]?by\b|licenses\/by\/|creative commons attribution/.test(value) || bareSlugBy.test(value)) return "cc-by";
   return "review-required";
 }
 

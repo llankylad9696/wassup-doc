@@ -3920,6 +3920,40 @@
       "status": "enforced"
     },
     {
+      "id": "credits-reach-description-and-p12-accepts-supported-rights",
+      "statement": "Credit-required licences remain usable when their credit reaches the YouTube description; P12 maps every supported rights basis.",
+      "source": "DECISIONS.md: Credit-required licences are used with credit in metadata; rights policy not over-strict (2026-10-19)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/providers/archival_sources.mjs",
+          "symbol": "naraRestrictionIsUsable"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/review.mjs",
+          "symbol": "normalizeLicense"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p12_delivery_supplier.mjs",
+          "symbol": "P12_LICENSE_BASIS"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/clip_credits.mjs",
+          "symbol": "fitSourcesCreditsToDescription"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w687_rights_credits.mjs",
+          "symbol": "Photo: Jane Doe",
+          "assertion": "assert.match(sourcesSection, /Photo: Jane Doe"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "fair-use-transformative-excerpt-fallback",
       "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
       "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",
