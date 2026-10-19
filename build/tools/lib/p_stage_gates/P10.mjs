@@ -8,6 +8,36 @@ import {validateRenderGraph,buildAssetClosure,renderGraphHash} from "../render_g
 import {renderGraphNeedsDataValues,verifyDataValueBindings} from "../p_data_values.mjs";
 import {validatePChapterInputIndex} from "../p_chapter_inputs.mjs";
 import {schema,digest,contained,readJson,byRole,result,byReceiptPath} from "../p_stage_gate_common.mjs";
+import {loadPlatformCompliance,segmentsFromGraph,narrationSpans,assessOriginality} from "../platform_compliance.mjs";
+import {syntheticLabelsForGraph} from "../synthetic_labels.mjs";
+import {loadTreatmentRegistry} from "../treatment_registry.mjs";
+
+const narrationWordCount=value=>(String(value||"").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length;
+function quotedWordShareFromNarration({scriptPackage,alignment}={}){
+  const texts=[(scriptPackage?.beats||[]).map(row=>row?.narration).filter(value=>typeof value==="string").join(" "),(alignment?.words||[]).map(row=>row?.text).filter(value=>typeof value==="string").join(" ")].filter(Boolean);
+  for(const text of texts){const total=narrationWordCount(text),spans=[...text.matchAll(/"([^"]+)"|“([^”]+)”|‘([^’]+)’/gu)];if(total&&spans.length){const quoted=spans.reduce((sum,row)=>sum+narrationWordCount(row[1]||row[2]||row[3]),0);return quoted/total;}}
+  return 0;
+}
+
+export function validateP10PlatformCompliance({context,graph,assetManifest,alignment,scriptPackage,children=[]}={}){
+  const errors=[],policyPath="build/config/platform_compliance_policy.json";
+  if(!Object.hasOwn(context?.inputHashes||{},policyPath))return [`PLATFORM_COMPLIANCE_MISSING P00 did not freeze ${policyPath}`];
+  let policy;
+  try{policy=loadPlatformCompliance({root:context.root,profile:context.profile}).policy;}
+  catch(error){return [`${error.code||"PLATFORM_COMPLIANCE_MISSING"} ${error.message}`];}
+  try{
+    const registry=loadTreatmentRegistry(context.root),segments=segmentsFromGraph({graph,manifest:assetManifest,registry}),quotedWordShare=quotedWordShareFromNarration({scriptPackage,alignment});
+    const assessment=assessOriginality({segments,narration:narrationSpans(alignment),runtimeMs:alignment?.audio?.durationMs,quotedWordShare,policy});
+    if(assessment.violations.length)errors.push(`PLATFORM_COMPLIANCE_VIOLATION ${JSON.stringify(assessment.violations)}`);
+    const expected=syntheticLabelsForGraph({renderGraph:graph,assetManifest,policy});
+    for(const node of graph?.nodes||[]){if(!expected.has(node.assetId))continue;
+      const boundChildren=children.filter(child=>(child?.overlays||[]).some(row=>row.nodeId===node.nodeId));
+      const missing=boundChildren.length===0||boundChildren.some(child=>{const asset=(child.assets||[]).find(row=>row.assetId===node.assetId),label=expected.get(node.assetId);return asset?.syntheticLabel?.text!==label.text||asset?.syntheticLabel?.position!==label.position;});
+      if(missing)errors.push(`SYNTHETIC_LABEL_MISSING ${node.nodeId}`);
+    }
+  }catch(error){errors.push(`PLATFORM_COMPLIANCE_VIOLATION ${error.message}`);}
+  return errors;
+}
 
 /**
  * W518: the W513 media-enhancement outputs are part of P10's contract. P11 renders `enhanced-assets`, so it must be schema-valid, bound to
@@ -66,5 +96,7 @@ export function validateP10({context,outputs=[],phase="post"}={}){
   errors.push(...validateP10Enhancement({context,provenance:byRole(outputs,"media-enhancement"),enhanced:byRole(outputs,"enhanced-assets"),input}));
   errors.push(...validateStillDerivations({context,graph,set:byRole(outputs,"still-derivations")}));
   if(input){const children=outputs.filter(row=>String(row.role||"").startsWith("chapter-input:")).map(row=>({path:row.path,payload:row.payload}));const checked=validatePChapterInputIndex({index:input,children,alignmentBinding:audioBinding,context});if(!checked.ok)errors.push(...checked.errors);if(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash)errors.push("P10 chapter input index identity is stale");}
+  try{const alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment"))),scriptPackage=readJson(path.join(context.root,byReceiptPath(context,"P01","script-package"))),children=outputs.filter(row=>String(row.role||"").startsWith("chapter-input:")).map(row=>row.payload);errors.push(...validateP10PlatformCompliance({context,graph,assetManifest:byRole(outputs,"enhanced-assets"),alignment,scriptPackage,children}));}
+  catch(error){errors.push(`PLATFORM_COMPLIANCE_VIOLATION ${error.message}`);}
   try{const prior=readJson(path.join(context.root,byReceiptPath(context,"P02","alignment-binding")));if(JSON.stringify(audioBinding)!==JSON.stringify(prior))errors.push("P10 retained-audio envelope changed after P02");if(audioBinding?.audioInput?.audioPath&&digest(contained(context.root,audioBinding.audioInput.audioPath))!==`sha256:${audioBinding.audioInput.audioSha256}`)errors.push("P10 retained narration bytes differ from the P02 envelope");}catch(error){errors.push(`P10 retained-audio binding failed: ${error.message}`);}return result(errors);
 }
