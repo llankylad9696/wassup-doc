@@ -6168,3 +6168,12 @@ Backup DONE: private release backup-20261019 published, bundle 459,591,730 bytes
 RUNNING: W687 collect; then W684-tip pre-check (.tmp/W684b_precheck.log, base 107add1, covers W683+W684); W688a lane.
 NEXT: if pre-check passes, collect W684 tip d58f897 (brings W683; write plan/orders/W683/COLLECTED.md pointing to it); collect
 W688a; dispatch W688b-e; offline loop check; ship #10; canary.
+
+## UPDATE 483 - 2026-10-20 ~01:15 local
+
+W688a built + director-reviewed: lane 69f6c44, fixes 2014db7 (allocation segments read wordStartMs/wordEndMs and fail closed on
+untimed rows - the lane read startMs, so every rule would have passed silently; validator test compliance root; config coverage +
+governance rows). W688b-e orders written (6e3817b), dispatch after W688a collects. RUNNING (serial, no overlap with gates):
+W687 collect -> W684-tip pre-check (.tmp/W684b_precheck.log) -> W688a pre-check (.tmp/W688a_precheck.log).
+NEXT: collect W684 tip d58f897 (brings W683; add plan/orders/W683/COLLECTED.md), collect W688a 2014db7, dispatch W688b-e in
+parallel, review/collect them, offline loop check, ship #10, canary.
