@@ -6016,3 +6016,11 @@ fixture; media services read p05_demand.json on first transfer - the first gate 
 Re-collect RUNNING: plan/orders/W676/collect.out (lane commit a381638). Director tooling 8abb788: collect_lane.sh retires a leftover
 integration worktree (and does so itself after rc 67) and restores a modified tracked report.md (copy kept); test_collect_lane.mjs.
 NEXT: W676 COLLECT_OK -> ship #9 `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> .tmp/ep001_canary_p13.sh.
+
+## UPDATE 468 - 2026-10-19 ~13:55 local
+
+COLLECTED W676 (2033edc; gate 372/0). Batch for ship #9 complete on main: W669, W670, W671, W673, W675, W676 + director tooling.
+SHIP #9 RUNNING: `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261019g_runner.out
+(expect route requalification p12-actual-media/p09-audio ~20-40 min, provider refresh, refreeze of the live run). Do NOT edit
+ship_release.sh or collect_lane.sh while it runs. NEXT after rc=0: `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups).
+Usage 13:50: 5h 47%, weekly 63%.
