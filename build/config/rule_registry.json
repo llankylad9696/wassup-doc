@@ -4037,6 +4037,35 @@
       "status": "enforced"
     },
     {
+      "id": "platform-compliance-packaging-and-p12-receipt",
+      "statement": "Every P12 package applies the channel-locked synthetic disclosure, audience, packaging, and templating rules, binds a passing compliance receipt, and records the delivered episode signature at P13.",
+      "source": "DECISIONS.md: YouTube policy compliance is hard-wired per channel and episode from creation (2026-10-19)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/youtube_packaging.mjs",
+          "symbol": "buildYouTubeMetadata"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_stage_gates/P12.mjs",
+          "symbol": "validatePlatformComplianceReceipt"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_delivery_adapters.mjs",
+          "symbol": "produceP13"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w688d_packaging_compliance.mjs",
+          "symbol": "metadata carries locked synthetic disclosure and audience settings",
+          "assertion": "assert.equal(metadata.status.containsSyntheticMedia, true)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "fair-use-transformative-excerpt-fallback",
       "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
       "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",

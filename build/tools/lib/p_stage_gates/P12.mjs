@@ -9,6 +9,38 @@ import {schema,digest,digestRaw,contained,readJson,result,byReceiptPath} from ".
 import {assessRenderGraphVisualMix} from "../media_role_policy.mjs";
 import {loadChannelTargetLock} from "../p00_context.mjs";
 import {loadTreatmentRegistry} from "../treatment_registry.mjs";
+import {loadPlatformCompliance} from "../platform_compliance.mjs";
+
+const stableReceiptValue=value=>Array.isArray(value)?value.map(stableReceiptValue):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableReceiptValue(value[key])])):value;
+function validatePlatformComplianceReceipt(context,errors){
+  const policyPath="build/config/platform_compliance_policy.json",inputHashes=context.runConfig?.inputHashes||{};
+  if(!Object.hasOwn(inputHashes,policyPath))return;
+  const frozenHash=inputHashes[policyPath];
+  const relative=`videos/${context.episode}/delivery/platform_compliance_receipt.json`;
+  let file;
+  try{file=contained(context.root,relative);}catch{errors.push("PLATFORM_COMPLIANCE_RECEIPT_MISSING");return;}
+  if(!fs.existsSync(file)||!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()){errors.push("PLATFORM_COMPLIANCE_RECEIPT_MISSING");return;}
+  let receipt;
+  try{receipt=readJson(file);}catch{errors.push("PLATFORM_COMPLIANCE_VIOLATION schema");return;}
+  const schemaErrors=validateSchema(receipt,schema("PlatformComplianceReceiptV1"));
+  if(schemaErrors.length)errors.push("PLATFORM_COMPLIANCE_VIOLATION schema");
+  if(receipt?.episodeId!==context.episode)errors.push("PLATFORM_COMPLIANCE_VIOLATION episodeId");
+  if(receipt?.runId!==context.runId)errors.push("PLATFORM_COMPLIANCE_VIOLATION runId");
+  let currentPolicyHash=null;
+  try{
+    const policyFile=contained(context.root,policyPath);
+    if(typeof frozenHash!=="string"||!/^sha256:[a-f0-9]{64}$/.test(frozenHash)||digestRaw(policyFile)!==frozenHash.slice(7))errors.push("PLATFORM_COMPLIANCE_VIOLATION frozenPolicy");
+    currentPolicyHash=loadPlatformCompliance({root:context.root,profile:context.profile}).policyHash;
+  }catch{errors.push("PLATFORM_COMPLIANCE_VIOLATION policy");}
+  if(currentPolicyHash&&receipt?.policyHash!==currentPolicyHash)errors.push("PLATFORM_COMPLIANCE_VIOLATION policyHash");
+  const {receiptHash,...body}=receipt||{};
+  const expectedHash=`sha256:${crypto.createHash("sha256").update(JSON.stringify(stableReceiptValue(body))).digest("hex")}`;
+  if(receiptHash!==expectedHash)errors.push("PLATFORM_COMPLIANCE_VIOLATION receiptHash");
+  if(receipt?.status!=="PASS"){
+    const failedRules=(receipt?.checks||[]).filter(row=>row?.status==="FAIL").map(row=>String(row.rule||"unknown"));
+    for(const rule of new Set(failedRules.length?failedRules:["status"]))errors.push(`PLATFORM_COMPLIANCE_VIOLATION ${rule}`);
+  }else if((receipt?.checks||[]).some(row=>row?.status==="FAIL"))errors.push("PLATFORM_COMPLIANCE_VIOLATION status");
+}
 
 export function validateP12({context,outputs=[],phase="post"}={}){
   const errors=[];
@@ -29,6 +61,7 @@ export function validateP12({context,outputs=[],phase="post"}={}){
   }
   const expected=[["chapter-audit","PChapterAuditV1"],["reviews","PIndependentReviewSetV1"],["assembly","PAssemblyIdentityV1"],["verification","DeliveryVerificationV3"]];
   for(const [role,name] of expected){const value=payloads.get(role);if(!value){errors.push(`P12 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+  validatePlatformComplianceReceipt(context,errors);
   const audit=payloads.get("chapter-audit"),reviews=payloads.get("reviews"),assembly=payloads.get("assembly"),verification=payloads.get("verification");
   if(audit&&reviews&&assembly&&verification){
     if([audit,reviewSetIdentity(reviews),assembly].some(value=>value.episodeId!==context.episode||value.runId!==context.runId)||verification.episode!==context.episode)errors.push("P12 payload episode/run identity mismatch");

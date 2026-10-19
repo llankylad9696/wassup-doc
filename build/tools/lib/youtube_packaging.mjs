@@ -307,11 +307,15 @@ export function validatePatternBoundThumbnailConcepts(concepts, patternsDoc) {
   });
 }
 
-export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chapters, thumbnailManifest, credits = "", sourceRecords = [], audioCredits = [], dataCredits = [], burnedInCaptions = false, keyTermEmphasis = "technical-lower-third" } = {}) {
+export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chapters, thumbnailManifest, credits = "", sourceRecords = [], audioCredits = [], dataCredits = [], burnedInCaptions = false, keyTermEmphasis = "technical-lower-third", compliance } = {}) {
+  if (!compliance?.policy || typeof compliance.policy.audience?.madeForKids !== "boolean" || !compliance.synthetic ||
+      typeof compliance.synthetic.containsSyntheticMedia !== "boolean" || !Array.isArray(compliance.synthetic.descriptionLines)) {
+    throw Object.assign(new Error("YouTube metadata requires the locked platform compliance policy and synthetic disclosure"), {code: "PLATFORM_COMPLIANCE_MISSING"});
+  }
   if (!draft || typeof draft !== "object") throw new Error("YouTube metadata draft is required");
   const patternsDoc = draft.packagingPatterns;
   const { keywordSet } = validatePackagingPatterns(patternsDoc, { nicheId: patternsDoc?.nicheId });
-  const description = clean(draft.description);
+  const description = clean(draft.description).split(/##\s*Sources\s*&\s*credits\b/iu, 1)[0].trim();
   const language = clean(draft.locale || locale);
   const tags = uniqueText(draft.tags);
   const rawHashtags = Array.isArray(draft.hashtags) && draft.hashtags.length ? draft.hashtags : tags.slice(0, 3).map(hashtag);
@@ -334,7 +338,9 @@ export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chap
   }
   const chapterLines = chapters.chapters.map(row => `${row.timestamp} ${row.title}`);
   const creditBlock = String(credits ?? "").trim();
-  const descriptionBase = `${description}\n\nChapters\n${chapterLines.join("\n")}${creditBlock ? `\n\n${creditBlock}` : ""}`;
+  const disclosureLines = compliance.synthetic.descriptionLines.map(value => String(value).trim()).filter(Boolean);
+  const disclosureParagraph = disclosureLines.length ? `Disclosure\n${disclosureLines.join("\n")}` : "";
+  const descriptionBase = `${description}\n\nChapters\n${chapterLines.join("\n")}${disclosureParagraph ? `\n\n${disclosureParagraph}` : ""}${creditBlock ? `\n\n${creditBlock}` : ""}`;
   const fittedCredits = fitSourcesCreditsToDescription({prefix:descriptionBase,records:sourceRecords,audioCredits,dataCredits,maxChars:5000});
   const descriptionWithChapters = fittedCredits.description;
   return {
@@ -345,6 +351,7 @@ export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chap
     locale: language,
     titleVariants,
     description: descriptionWithChapters,
+    status: {containsSyntheticMedia: compliance.synthetic.containsSyntheticMedia, selfDeclaredMadeForKids: compliance.policy.audience.madeForKids},
     sourceCredits: {includedCount:fittedCredits.includedCount,overflowCount:fittedCredits.overflowCount,maxChars:fittedCredits.maxChars,pinnedCommentDraft:fittedCredits.pinnedComment},
     tags,
     hashtags,

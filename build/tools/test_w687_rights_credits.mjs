@@ -70,6 +70,7 @@ const metadataInputs = description => ({
   draft: {titleVariants, packagingPatterns, description, tags: ["river", "engineering"], hashtags: ["#river", "#engineering"], locale: "en-GB"},
   chapters: {chapters: [{timestamp: "0:00", title: "Opening"}]},
   thumbnailManifest: {packagingPatterns: {path: "research/channels/fixture-niche/packaging_patterns.json", sha256: "c".repeat(64), nicheId: packagingPatterns.nicheId}, thumbnails},
+  compliance: {policy:{audience:{madeForKids:false}},synthetic:{containsSyntheticMedia:false,descriptionLines:["Narration is an AI-generated voice reading our original script."]}},
 });
 
 const ccByClip = createClipUseDecision({

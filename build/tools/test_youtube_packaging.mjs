@@ -103,6 +103,7 @@ const metadata = buildYouTubeMetadata({
   thumbnailManifest: { packagingPatterns: { path: "research/channels/engineering-megaprojects/packaging_patterns.json", sha256: "b".repeat(64), nicheId: packagingPatterns.nicheId }, thumbnails: thumbnailVariants },
   audioCredits: [{title:"River ambience",attribution:"Sound by Jane Doe",url:"https://example.org/river-audio",license:"CC BY 4.0"}],
   dataCredits: [{title:"River gauge data",attribution:"USGS",url:"https://example.org/river-data",license:"Public domain"}],
+  compliance: {policy:{audience:{madeForKids:false}},synthetic:{containsSyntheticMedia:false,descriptionLines:["Narration is an AI-generated voice reading our original script."]}},
 });
 assert.equal(metadata.locale, "en-GB");
 assert.deepEqual(metadata.hashtags, ["#river", "#engineering"]);

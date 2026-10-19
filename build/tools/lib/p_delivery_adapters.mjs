@@ -25,6 +25,7 @@ import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReview
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
+import {appendEpisodeSignature} from "./episode_signatures.mjs";
 import {fingerprintSelectedAssets} from "./p_visual_integrity.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
@@ -401,6 +402,12 @@ export async function produceP13(context, services = context?.services?.p13) {
   // W511: channel learning memory (usage ledger + P05 accepted/rejected ledger). Append-only and idempotent, so a resumed
   // P13 re-runs it safely; a memory failure blocks close rather than silently dropping the episode's usage.
   await (services?.recordChannelMemory || (() => recordChannelMemoryAtP13({context, readArtifact: readPArtifact, fingerprints})))(context);
+  const signatureRelative = `videos/${context.episode}/delivery/episode_signature.json`, signatureFile = safeFile(context.root, signatureRelative);
+  if (!fs.existsSync(signatureFile) || !fs.lstatSync(signatureFile).isFile() || fs.lstatSync(signatureFile).isSymbolicLink()) throw Object.assign(new Error("P13 requires the P12 episode signature beside its compliance receipt"), {code: "MISSING_FIELD"});
+  const signatureDoc = readJson(context.root, signatureRelative);
+  if (signatureDoc.schemaVersion !== "EpisodeSignatureV1" || signatureDoc.episodeId !== context.episode || signatureDoc.runId !== context.runId || !signatureDoc.signature || typeof signatureDoc.signature !== "object") throw Object.assign(new Error("P13 P12 episode signature is stale or malformed"), {code: "STALE_CHECKPOINT"});
+  const channelId = context.profile?.channel_id || context.profile?.channelId;
+  appendEpisodeSignature({root: context.root, channelId, episodeId: context.episode, runId: context.runId, signature: signatureDoc.signature});
   return {outputs: [
     output("completion", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/completion.json`, result.completion, "DeliveryCompleteV3"),
     output("purge-receipt", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/purge.json`, result.purge, "P13MediaPurgeReceiptV1"),
@@ -766,9 +773,9 @@ export function createP12ProductionServices({context} = {}) {
       if (!fs.existsSync(metadataFile)) throw Object.assign(new Error("current P12 metadata, chapters, thumbnail, standards, QA and rights/credits producers are unavailable"), {code: "MISSING_FIELD"});
       const metadata = readJson(root, metadataRelative), finalSha256 = projectSha(root, `videos/${episode}/${episode}_FINAL.mp4`);
       if (metadata.status !== "PASS" || metadata.episode !== episode || metadata.pipelineRunId !== active.runId || metadata.finalSha256 !== finalSha256) throw Object.assign(new Error("P12 metadata package is stale, S-era, or not bound to the current final and run"), {code: "STALE_CHECKPOINT"});
-      const requiredRoles = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
+      const requiredRoles = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "platformComplianceReceipt", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
       const artifacts = {...packageDoc.artifacts};
-      if (Object.keys(artifacts).length !== requiredRoles.length || requiredRoles.some(role => !artifacts[role])) throw Object.assign(new Error("P12 delivery package lacks one or more of its seventeen deliverable roles"), {code: "MISSING_FIELD"});
+      if (Object.keys(artifacts).length !== requiredRoles.length || requiredRoles.some(role => !artifacts[role])) throw Object.assign(new Error("P12 delivery package lacks one or more of its eighteen deliverable roles"), {code: "MISSING_FIELD"});
       for (const [role, bindingValue] of Object.entries(artifacts)) {
         if (!bindingValue?.path) throw Object.assign(new Error(`P12 delivery package is missing ${role}`), {code: "MISSING_FIELD"});
         const file = safeFile(root, bindingValue.path);
@@ -790,7 +797,7 @@ export function createP12ProductionServices({context} = {}) {
       writeJson(root, semanticRelative, semantic); writeJson(root, visualRelative, visual);
       writeJson(root, actualReviewsRelative, {schemaVersion: "P12ActualMediaReviewSetV1", episodeId: episode, runId: active.runId, reviews: [chapterReview, independentReview]});
       artifacts.semanticQa = binding(root, semanticRelative); artifacts.visualQa = binding(root, visualRelative); artifacts.actualMediaReviews = binding(root, actualReviewsRelative);
-      if (Object.keys(artifacts).length !== 20) throw Object.assign(new Error("P12 package must bind seventeen delivery roles and three current QA roles"), {code: "MISSING_FIELD"});
+      if (Object.keys(artifacts).length !== 21) throw Object.assign(new Error("P12 package must bind eighteen delivery roles and three current QA roles"), {code: "MISSING_FIELD"});
       const thumbnail = readJson(root, artifacts.thumbnails.path), chapterPackage = readJson(root, artifacts.chapters.path), watchthrough = readJson(root, artifacts.finalWatchthrough.path), media = readJson(root, DELIVERY_FILES.media);
       if (thumbnail.runId !== active.runId || thumbnail.producerRunId !== active.stageRunId || chapterPackage.episodeId !== episode || chapterPackage.runId !== active.runId ||
           watchthrough.episode !== episode || watchthrough.status !== "PASS" || watchthrough.producerRunId === watchthrough.reviewerRunId ||

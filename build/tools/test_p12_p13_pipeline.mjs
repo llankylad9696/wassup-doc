@@ -11,6 +11,7 @@ import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
 import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./lib/p_luna_routes.mjs";
+import {readEpisodeSignatures} from "./lib/episode_signatures.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "02", "create P12/P13 pipeline fixture");
 const root = makeTestTempDir("p12-p13-pipeline-");
@@ -190,7 +191,7 @@ try {
   await assert.rejects(()=>produceP12(malformed.context,malformed.services),/PChapterAuditV1 rejected.*findings/);
   assert.equal(malformedConcatCalls,0);
 
-  const p13Context = {...p12Context, stageId: "P13", stageRunId: "stage-p13-fixture", policy: {retainFinalVideo: true},
+  const p13Context = {...p12Context, profile: {channel_id: "fixture-channel"}, stageId: "P13", stageRunId: "stage-p13-fixture", policy: {retainFinalVideo: true},
     serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P13", episodeId: episode, runId, stageRunId: "stage-p13-fixture"}};
   const p12ReceiptPath = `build/runtime/pipeline/${episode}/receipts/P12.json`;
   fs.rmSync(path.join(root, p12ReceiptPath), {force: true});
@@ -204,6 +205,8 @@ try {
   write(assemblyPath, p12Result.outputs.find(row => row.role === "assembly").payload);
   write(p12ReceiptPath, {episodeId: episode, jobId: p12Context.jobId, runId, stageId: "P12", stageRunId,
     gate: {status: "PASS"}, outputs: [{role: "verification", path: verificationPath, sha256: fileSha(verificationPath), payloadSchema: "DeliveryVerificationV3"}]});
+  write(`videos/${episode}/delivery/episode_signature.json`, {schemaVersion: "EpisodeSignatureV1", episodeId: episode, runId,
+    signature: {treatmentNgrams: [], titleTokens: ["fixture"], scriptNgrams: [], thumbnailTexts: ["Fixture thumbnail"]}});
 
   const firstPurgePath = chapterManifest.chapters[0].path;
   assert.equal(fs.readFileSync(path.join(root, firstPurgePath), "utf8"), chapterBytes,
@@ -214,6 +217,8 @@ try {
   write(candidateMediaPath, "run-owned candidate media");
   const retainedServices = p13Services(p13Context, {interruptFirstPurge: true});
   const resumed = await produceP13(p13Context, retainedServices);
+  assert.equal(readEpisodeSignatures({root, channelId: "fixture-channel", limit: 20}).filter(row => row.episodeId === episode && row.runId === runId).length, 1,
+    "P13 appends the exact P12 episode signature once for this delivered episode/run");
   assert.deepEqual(resumed.outputs.map(row => row.role), ["completion", "purge-receipt", "retention-receipt", "close"]);
   assert.equal(retainedServices.finalizeCalls, 1, "P13 persists delivery completion");
   assert.equal(retainedServices.memoryCalls, 1, "P13 records channel memory");
