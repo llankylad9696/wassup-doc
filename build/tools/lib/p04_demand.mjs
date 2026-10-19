@@ -24,7 +24,7 @@ const slotsFor = row => row.shotSlots ?? row.slotCount ?? row.shotCount ?? (Arra
 
 export function loadP04DemandConfig(root) {
   const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/p04_demand.json"), "utf8"));
-  if (config.schemaVersion !== "P04DemandV1" || !(config.defaultAcceptRate > 0 && config.defaultAcceptRate <= 1) || !(config.minimumHistoricalAcceptRate > 0 && config.minimumHistoricalAcceptRate <= 1) || !Number.isSafeInteger(config.spareCandidates) || config.spareCandidates < 0 || !Number.isSafeInteger(config.maxPagesPerQuery) || config.maxPagesPerQuery < 1 || !(Number.isFinite(config.expectedAcceptsPerSlot) && config.expectedAcceptsPerSlot >= 1) || !(Number.isFinite(config.providerPriorWeight) && config.providerPriorWeight > 0)) throw new TypeError("P04 demand config is malformed");
+  if (config.schemaVersion !== "P04DemandV1" || !(config.defaultAcceptRate > 0 && config.defaultAcceptRate <= 1) || !(config.minimumHistoricalAcceptRate > 0 && config.minimumHistoricalAcceptRate <= 1) || !Number.isSafeInteger(config.spareCandidates) || config.spareCandidates < 0 || !Number.isSafeInteger(config.seedCandidatesPerSlot) || config.seedCandidatesPerSlot < 1 || !nonempty(config.seedBasis) || !Number.isSafeInteger(config.maxPagesPerQuery) || config.maxPagesPerQuery < 1 || !(Number.isFinite(config.expectedAcceptsPerSlot) && config.expectedAcceptsPerSlot >= 1) || !(Number.isFinite(config.providerPriorWeight) && config.providerPriorWeight > 0)) throw new TypeError("P04 demand config is malformed");
   return config;
 }
 
@@ -67,7 +67,7 @@ export function needForRequirement(requirement, memory, config) {
   const slots = slotsFor(requirement);
   if (!Number.isSafeInteger(slots) || slots < 1) throw new TypeError(`P04 requirement ${requirementId} has invalid shot slots`);
   const contentClass = mediaClass(requirement), history = acceptRateForClass(memory, contentClass, config);
-  return {requirementId, contentClass, tierClass: tierClass(requirement), slots, need: Math.ceil(slots / history.rate) + config.spareCandidates, acceptRate: history.rate, acceptRateSource: history.source, accepted: history.accepted, rejected: history.rejected};
+  return {requirementId, contentClass, tierClass: tierClass(requirement), slots, need: slots * config.seedCandidatesPerSlot, acceptRate: history.rate, acceptRateSource: history.source, accepted: history.accepted, rejected: history.rejected};
 }
 
 export function canonicalAssetIdentity(candidate) {
@@ -113,8 +113,8 @@ export function demandSnapshot(requirements, frontier, memory, config) {
     const counts=emptyCounts();for(const candidate of candidates)counts[visualKind(candidate)]++;
     const kind=requiredKind(row),have=candidates.length,rate=rates.get(need.contentClass);
     const expectedAccepts=Math.round(candidates.reduce((sum,candidate)=>sum+(SUBJECT_TIER_CLASSES.has(need.tierClass)&&providerTierRankForClass(candidate.providerId,need.tierClass)>=LAST_RESORT_TIER?0:rate.rate(candidate.providerId)),0)*1e6)/1e6;
-    // Met = enough candidates, enough expected accepts by provider yield (W617), and the required media kind.
-    return {...need,have,expectedAccepts,counts,requiredKind:kind,met:have>=need.need&&expectedAccepts>=need.slots*config.expectedAcceptsPerSlot&&(!kind||counts[kind]>=need.slots)};
+    // P04 is a seed search: observed P05 acceptance is decided downstream, not forecast here.
+    return {...need,have,expectedAccepts,counts,requiredKind:kind,met:have>=need.slots*config.seedCandidatesPerSlot&&(!kind||counts[kind]>=need.slots)};
   });
 }
 

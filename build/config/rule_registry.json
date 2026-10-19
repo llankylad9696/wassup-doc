@@ -5914,12 +5914,23 @@
     },
     {
       "id": "p04-archive-first-expected-accepts",
-      "statement": "P04 closes a requirement only when its candidates carry enough expected accepts by provider yield (each candidate weighted by its provider's measured P05 accept rate for the class, smoothed toward the class rate), and stock-api providers rank after the archives for named-landmark beats (W617; EP001 2026-10-16: 2785 Pexels candidates with zero accepts closed requirements before any archive was queried).",
+      "statement": "P04 is a seed search: each requirement reaches its candidate threshold from slots times seedCandidatesPerSlot regardless of forecast accept rate; mix-driven stage ordering remains active and archive providers rank before stock-api routes for named-landmark beats (W679; W617).",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Archive-first sourcing (user 2026-10-16); plan/orders/W617/W617-ORDER.md",
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"providerAcceptRates"},
         {"kind":"test","file":"build/tools/test_p04_demand.mjs","symbol":"weighs candidates by their provider","assertion":"assert.equal(stock.met,false,\"many weak-provider candidates never close a requirement\")"},
         {"kind":"test","file":"build/tools/test_p04_demand.mjs","symbol":"archives rank before stock","assertion":"assert.ok(Math.min(...stock.map(tierOf))>Math.min(...archives.map(tierOf))"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p04-seed-p05-superset-readers",
+      "statement": "P04 seeds each beat from candidate count without forecasting accepts, and P06/P08/P13 frontier readers use P05's superset query, candidate, and candidate-ledger artifacts (W679).",
+      "source": "plan/orders/W679/W679.opus.md: P04 becomes a fast SEED; readers switch to P05 roles",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p04_demand.mjs","symbol":"met:have>=need.slots*config.seedCandidatesPerSlot"},
+        {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"P04 seed threshold ignores provider accept forecasts","assertion":"assert.equal(snapshot.met,true"},
+        {"kind":"test","file":"build/tools/test_w684_seed_and_readers.mjs","symbol":"frontier readers use P05 superset roles","assertion":"assert.ok(source.includes(literal)"}
       ],
       "status": "enforced"
     },

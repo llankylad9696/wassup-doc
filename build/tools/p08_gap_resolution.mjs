@@ -323,7 +323,7 @@ export async function produceP08(context){
   let resolutions=[];let p08Review=null;let ladderLedger=null,ladderSource=null;
   if(optional.items.length){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
-    const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
+    const queryLedger=readPArtifact({context,stageId:"P05",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
     // Only the gap requirements are opened for the ladder search; covered shots are never searched again.
     const gapIds=new Set(optional.items.map(item=>item.opportunityId));
     const {route,frontier,ladderPolicy,checkPair,policy}=await buildP08FrontierKit({context,requirements:opportunitySet.items.filter(row=>gapIds.has(row.opportunityId))});

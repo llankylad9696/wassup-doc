@@ -3,6 +3,8 @@
   "defaultAcceptRate": 0.5,
   "minimumHistoricalAcceptRate": 0.1,
   "spareCandidates": 2,
+  "seedCandidatesPerSlot": 3,
+  "seedBasis": "W679 beat-by-beat sourcing architecture: P04 supplies seed candidates; P05 reviews and replenishes each beat.",
   "maxPagesPerQuery": 3,
   "expectedAcceptsPerSlot": 1.5,
   "providerPriorWeight": 10,

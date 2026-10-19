@@ -22,7 +22,7 @@ test("P04 carries wall budget across attempts and resets only for changed demand
     const duration=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/duration_budgets.json"),"utf8"));
     duration.stages.P04.budgetMs=5;
     fs.writeFileSync(path.join(temporary,"build/config/duration_budgets.json"),JSON.stringify(duration));
-    const demand={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10};
+    const demand={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10,seedCandidatesPerSlot:3,seedBasis:"W679 seed search fixture"};
     const demandPath=path.join(temporary,"build/config/p04_demand.json");
     fs.writeFileSync(demandPath,JSON.stringify(demand));
     const contract=loadProviderContract(root,"fixture-local");

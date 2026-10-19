@@ -124,10 +124,11 @@ function eligibleSources({context,requirement,p05,protectedContextHash}){
 export async function recoverProductionPInventory(request={}){
   const {context,gaps=[],round,semanticRounds,frontierHash,protectedGapContexts=[],resumeRecovery=[]}=request;
   if(!context||!Array.isArray(gaps)||!Number.isInteger(round)||round<1||round>2||semanticRounds!==round-1||!hashPattern.test(String(frontierHash||"")))throw fail("SCHEMA_MISMATCH","P06 production recovery request is malformed");
-  const p05=loadP05(context),p04ReceiptHash=receiptHash(context,"P04"),qualification=qualifyProviderRoutes({context}),p04Receipt=JSON.parse(fs.readFileSync(filesFor(context,"P04"),"utf8"));
+  const p05=loadP05(context),p04ReceiptHash=receiptHash(context,"P04"),qualification=qualifyProviderRoutes({context}),p04Receipt=JSON.parse(fs.readFileSync(filesFor(context,"P04"),"utf8")),p05Receipt=JSON.parse(fs.readFileSync(filesFor(context,"P05"),"utf8"));
   const p04get=role=>{const row=p04Receipt.outputs?.find(item=>item.role===role);if(!row)throw fail("STALE_CHECKPOINT",`P04 ${role} artifact is missing`);return JSON.parse(fs.readFileSync(path.resolve(context.root,row.path),"utf8"));};
-  const queryLedger=p04get("query-ledger").items,candidateLedger=p04get("candidate-ledger").items,p04Candidates=p04get("candidates").items,p04Options=p04get("motion-options").items;
-  const recomputedFrontierHash=crypto.createHash("sha256").update(JSON.stringify({runId:context.runId,queryLedger,candidateLedger,candidates:p04Candidates})).digest("hex");if(recomputedFrontierHash!==frontierHash)throw fail("STALE_CHECKPOINT","P06 recovery frontier hash does not bind current P04 artifacts");
+  const p05get=role=>{const row=p05Receipt.outputs?.find(item=>item.role===role);if(!row)throw fail("STALE_CHECKPOINT",`P05 ${role} artifact is missing`);return JSON.parse(fs.readFileSync(path.resolve(context.root,row.path),"utf8"));};
+  const queryLedger=p05get("query-ledger").items,candidateLedger=p05get("candidate-ledger").items,p05Candidates=p05get("candidates").items,p04Options=p04get("motion-options").items;
+  const recomputedFrontierHash=crypto.createHash("sha256").update(JSON.stringify({runId:context.runId,queryLedger,candidateLedger,candidates:p05Candidates})).digest("hex");if(recomputedFrontierHash!==frontierHash)throw fail("STALE_CHECKPOINT","P06 recovery frontier hash does not bind current P05 artifacts");
   if(!qualification.eligibleProviderIds.length||!qualification.qualificationBinding)return gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"CAPABILITY_UNAVAILABLE",action:"STOP",message:"current W401 provider qualification is unavailable",retryable:false}}));
   const adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episode});
   const results=[];
