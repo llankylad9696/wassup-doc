@@ -78,3 +78,10 @@ test("lane order evidence guard rejects missing START FROM, HISTORY and Acceptan
   for(const phrase of ["START FROM:","HISTORY:","Acceptance","exit 69"])assert(source.includes(phrase));
   assert.match(source,/grep -qiE '\^START FROM:/);assert.match(source,/grep -qiE '\^HISTORY:/);
 });
+test("lane effort: Luna runs xhigh on the Fast tier; LANE_EFFORT allows up to xhigh and refuses max (user 2026-10-19)",()=>{
+  const source=fs.readFileSync(new URL("./lane.sh",import.meta.url),"utf8");
+  assert.match(source,/case "\$model" in \*luna\*\) effort=xhigh ;; esac/);
+  assert.match(source,/case "\$LANE_EFFORT" in low\|medium\|high\|xhigh\) effort="\$LANE_EFFORT" ;;/);
+  assert.match(source,/\*luna\*\) default_tier=priority ;;/);
+  assert.match(source,/LANE_EFFORT '\$LANE_EFFORT' is not allowed[^\n]*exit 67/);
+});

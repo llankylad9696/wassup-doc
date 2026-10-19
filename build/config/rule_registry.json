@@ -4864,8 +4864,8 @@
     },
     {
       "id": "w546-effort-medium-high",
-      "statement": "Proxy: lane.sh rejects xhigh/max effort with exit 67; low remains allowed by existing lane policy.",
-      "source": "plan/orders/W543/W543.report.md: feedback_effort_medium_high.md",
+      "statement": "lane.sh runs Luna lanes at xhigh effort on the Fast (priority) tier; LANE_EFFORT accepts low|medium|high|xhigh and refuses anything else (max) with exit 67.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row 'Luna lanes run xhigh effort on the Fast tier (2026-10-19)' (supersedes W543 medium/high)",
       "enforcement": [
         {
           "kind": "guard",
@@ -4875,8 +4875,8 @@
         {
           "kind": "test",
           "file": "plan/tools/test_director_guard.mjs",
-          "symbol": "lane order evidence guard",
-          "assertion": "lane order evidence guard"
+          "symbol": "lane effort: Luna runs xhigh on the Fast tier",
+          "assertion": "lane effort: Luna runs xhigh on the Fast tier"
         }
       ],
       "status": "enforced"
