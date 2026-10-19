@@ -1,0 +1,1361 @@
+# W685c facts only
+
+Audit base: git HEAD 910fa5d50c49f88959578e8c676878f09ec5da0a (git rev-parse HEAD). Scope is the current production map at production/EXECUTION_MAP.json and repository code/config at that HEAD. No providers or network were used.
+
+## 1. build/tools modules outside the P00-P13 graph
+
+Reachability method: start nodes are the fourteen EXECUTION_MAP stages[].executable values, the stage_runner.mjs/autopilot.mjs package entry scripts, and package.json scripts invoking P00-P13 through stage_runner. Edges are static ESM imports/re-exports, literal .mjs paths inside spawn/spawnSync/execFile/execFileSync calls, and the stage gate modules selected by p_stage_gates.mjs. Scope is 1,230 top-level build/tools/*.mjs plus build/tools/lib/**/*.mjs modules. Static graph output: total=1230; reachable=370; unreachable=860.
+
+For each row, the last-touched field is the per-path result equivalent to git log -1 --format="%h %s" -- <file>, derived by scanning git log --name-only from newest to oldest.
+
+- build/tools/audit_sequence.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/audit_semantic_frames_core.mjs | last touched: 57293ef W334: Luna implementation of the W307 schematic (director-verified)
+- build/tools/audit_semantic_frames.mjs | last touched: 4add241 W324: Luna implementation of the W307 schematic (director-verified)
+- build/tools/audit_render_signature.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/audit_readability.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/audit_prose.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/audit_layout.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/audit_gate_security.mjs | last touched: 406385e W657: excerpt-cap pins follow the 10 s user decision; excerpt asserts moved out of the dead legacy branch
+- build/tools/audit_final_watchthrough.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/audit_css_risk.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/author_placement_advisory.mjs | last touched: 2c1f411 W106 pool placement-advisory artifact (validated, hash-bound; weak suggestions become gaps; pool-first only)
+- build/tools/audit_crossref.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/author_music_plan.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/audit_content_dupe.mjs | last touched: 9ce989e fix(tools): sweep triage chunk1-3 verified fixes
+- build/tools/author_media_shortlist.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/author_media_plan_generic_impl.mjs | last touched: 8ea6aa7 supervisor: workflow reuse bound to engine tree + route revision (W195); creative lock binds creative identity only, S09+ sourcing/treatment policy no longer invalidates S01-S08 (W196)
+- build/tools/author_media_plan_generic.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/audit_all.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/author_library_review.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/audit_visual.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/audit_text.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/analyze_reference_videos.mjs | last touched: ad92565 fix(tools): AUTO-tier sweep findings — 21 fixed, 11 false positive, 5 skipped
+- build/tools/author_storyboard_draft.mjs | last touched: 64978d2 W335: Luna implementation of the W307 schematic (director-verified)
+- build/tools/accept_s15_s30_workstation.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/author_stock_shortlist.mjs | last touched: 5bf0d67 S15: shared miss-shortlist contract (top 5 plus declared hash-bound topic-pool additions); strict-floor evidence gaps stay explicitly blocked (W179)
+- build/tools/author_sfx_autoplace.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/author_render_input.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/autopilot_status.mjs | last touched: 191726a W309E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/episode_metrics.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/measure_media_geometry.mjs | last touched: 5f3f9a0 W282: Luna implementation of the W307 schematic (director-verified)
+- build/tools/make_fixture_episode.mjs | last touched: 4dc4aef feat(render): complete phase-3 portability and explicit beat lineage
+- build/tools/episode_diagnosis_bridge.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/episode_clear.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/llm_triage_candidates.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/engine_release.mjs | last touched: 67c26a2 W562: lane work (see plan/orders/W562/W562.report.md)
+- build/tools/llm_review_media.mjs | last touched: 10f9c0b checks derive expectations from the blueprint resolver: media policy, domain bands, S08 args; lock hashes narrowed; S08-S30 producer-to-validator contract tests; supervisor false-blocker-suspect triage; HARD RULE + static test (W199)
+- build/tools/emit_s15_verifier_repair_work_order.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/llm_review_generated_media.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/ec2_render.mjs | last touched: d5705fc S19-S30: treatment lineage for still-motion, designed registry, generated residuals and topic-pool clips through S21-S23, render markup and S27 QA; chapter renders pass --gpu; Lambda route fails closed (W183)
+- build/tools/llm_review_frames.mjs | last touched: da503ce W319: qualification complete and honest (choropleth fill/seam, route labels placed not hidden, camera QA profiles, final-frame completeness for reveals, scheduled reviews with bounded retry, catalog semantic reviews, per-treatment qualification in the fixture test)
+- build/tools/disk_evict.mjs | last touched: c0094a7 providers, storage, maintenance: user routing decisions, zero-retention media, daily updates
+- build/tools/llm_review_final_watchthrough.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/delivery_verify.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/llm_review_audio.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/delivery_finalize.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/llm_draft_text.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/declare_treatment_capabilities.mjs | last touched: 2ae61b8 W625: catalog treatments - cut-the-curve seam, scroll-camera-story camera, real Natural Earth US maps (own QA profile), single disclosure, marker on text, same-plate grade split, text-match-cut, count precision, before/after hold-wipe-hold; fixture --only
+- build/tools/llm_draft_storyboard.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/cutout.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/live_model_route_contract_check.mjs | last touched: c18f7e1 Preship fixes: artifact-set schema sync (W637 mediaType); treatment_fallback fixture sets its own unqualified state; w495 regexes follow bf2288d/openOnly; w606 dry-run validates the audio benchmark inside its approval window (no clock-driven failure)
+- build/tools/credentials_status.mjs | last touched: e0ccdaa engine: channel projects pass preflight via the engine env/skills (W61); Opus authors creative decisions, Luna implements (W62)
+- build/tools/creative_qa_verdict.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/creative_author_bridge.mjs | last touched: 4bf0392 S09 creative drafts reused by identity; creative ceiling scoped to route revision; engine-defect discards release reservations; W103 fixture uses resolver evidence and joins preship (W200)
+- build/tools/control_plane_writer.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/compile_storyboard.mjs | last touched: d5705fc S19-S30: treatment lineage for still-motion, designed registry, generated residuals and topic-pool clips through S21-S23, render markup and S27 QA; chapter renders pass --gpu; Lambda route fails closed (W183)
+- build/tools/comments_learn.mjs | last touched: e30ba7f engine: per-channel standards (W53), channel-neutral hardening (W56), third-party clip decisions + credits + dispute packet + SOT into render (W58)
+- build/tools/cloud_render_scheduler.mjs | last touched: 3345a06 cloud render: Modal render backend (scheduler, workspace profiles, run-scoped volumes, spend ledger with ceilings, provenance-verified chapter shards, local fallback); disabled until a live probe passes (W207)
+- build/tools/chroma_key.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/check_undefined_identifiers.mjs | last touched: 96ad3d4 W144 undefined-identifier guard (acorn scope analysis over build/tools + engine; critical + preship) and fixes for 11 real findings (fetch_history_media, capability_lease, llm_review_media, measure_media_geometry, ...)
+- build/tools/channel_sync.mjs | last touched: afc5b77 W596: watcher and channel sync run a quick sweep plus a pruned deep sweep (owned stores skipped); 100k-file sweep 124 s -> 8.7 s
+- build/tools/channel_status.mjs | last touched: dd13d0f channels: one-command channel project bootstrap, status and engine sync
+- build/tools/channel_standards.mjs | last touched: c1be3c2 W91 (integrated): shared flagValue, BOM-tolerant readJson and renameWithRetry across S17 image/cutout, S19 music, S20 ambience/SFX, TTS, channel standards, diagnosis and delivery integrity
+- build/tools/channel_profile.mjs | last touched: 8afab9d W358A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/channel_init.mjs | last touched: 8afab9d W358A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/calibrate_treatment_reviewer.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/build_delegation.mjs | last touched: f807910 integrate W126 (S10 empty inventory, 470-row -> 235-allocation adapter, shadow_run), W124 (metadata-only media library, small-asset allow-list, S30/sweeper purge), W128 (S18 still-image treatment), W125 (95-rule registry with enforcement)
+- build/tools/briefing.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/gemini_key_status.mjs | last touched: c6e5095 warn about legacy Gemini key formats
+- build/tools/freeze_w260_baseline.mjs | last touched: bd076bb W272: Luna implementation of the W307 schematic (director-verified)
+- build/tools/bind_media_plan_intent.mjs | last touched: b49460d W188: lane result (see plan/orders/W188 report)
+- build/tools/export_provider_qualification.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/fetch_history_media.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/pool_slice_review.mjs | last touched: 36c41be pool-first: streaming S12->S15 (sealed slices feed resumable S13/S14/S15 while S12 continues; switch + batch fallback; deterministic final assignment) (W193)
+- build/tools/episode_worker_bridge.mjs | last touched: a3df1f8 W312: Luna implementation of the W307 schematic (director-verified)
+- build/tools/fetch_entity_inventory.mjs | last touched: 5120885 W104-C S12 entity-first topic-pool harvest (pool-first path only; metadata-only; typed defers; atomic complete-batch publication; legacy identities pinned)
+- build/tools/pool_shadow_compare.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/final_acceptance.mjs | last touched: 9ce989e fix(tools): sweep triage chunk1-3 verified fixes
+- build/tools/plan_structure.mjs | last touched: eebd5e2 engine: finish adaptive contract — speaking-rate source, format precedence, spatial/review budgets, purpose-aware face/action gates, generalized grocery query/scene grammar, unified transitions; regressions fixed (W37-B)
+- build/tools/generate_music_ai33.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/generate_image_pollinations.mjs | last touched: c1be3c2 W91 (integrated): shared flagValue, BOM-tolerant readJson and renameWithRetry across S17 image/cutout, S19 music, S20 ambience/SFX, TTS, channel standards, diagnosis and delivery integrity
+- build/tools/publish_job_revision.mjs | last touched: 954e528 engine: W82 capability/provider leases + exact episode arbitration; W86 in-flight job revision (publish, supervisor adoption, fingerprint invalidation, script/audio alignment >= 98%)
+- build/tools/provider_probe.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/repair_candidate_batch_integrity.mjs | last touched: 75423d1 W147 S14 batch integrity: S13/S14/S15 annotate clones only, allowlisted strip annotations, hash-checked atomic writes; non-provider materialization errors fail as tool-crash; versioned batch-integrity recovery tool (refuses without a valid S12 preimage)
+- build/tools/generate_image_ai33.mjs | last touched: 768f89b W456D: model calls, media CAS/search/fetch, TTS and AI33 reuse (Luna from Astra schematic)
+- build/tools/provider_contract_watch.mjs | last touched: 7fb47a5 providers: self-updating contract watch, OmniRoute on-demand lifecycle, DPLA full-res (W30-PROV)
+- build/tools/render_treatment_fixture.mjs | last touched: d6d6ece Tracked-annotation ghost metric counts separate subject-coloured blobs only: the extracted frame can run one frame ahead of the DOM box, and since b957385 lights the subject's leading edge the offset strip of the subject itself was counted as a ghost (qualification #9 spotlight)
+- build/tools/generate_image_agentspace.mjs | last touched: c1be3c2 W91 (integrated): shared flagValue, BOM-tolerant readJson and renameWithRetry across S17 image/cutout, S19 music, S20 ambience/SFX, TTS, channel standards, diagnosis and delivery integrity
+- build/tools/render_chapter.mjs | last touched: 0ee2773 W365C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/render_catalog_adopted_fixture.mjs | last touched: dc63f5e Camera coverage: every still-camera move keeps its visible window inside the source content (contentBounds, default the frame); the dolly pan is clamped to the overscan and refused when subject margin and coverage cannot both hold. Both fixtures use a shared synthetic dolly scene (subject ~40% of frame) instead of padding a photo, which made a valid dolly impossible. Fixtures claim their working root before wiping it (a build-only check wiped a running qualification's render directory).
+- build/tools/project_close.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/register_generated_media.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/production_mode.mjs | last touched: 67c26a2 W562: lane work (see plan/orders/W562/W562.report.md)
+- build/tools/media_library_census.mjs | last touched: ea86252 pool-first S10 builds its hash-bound rights snapshot from the library index; dry-run/shadow flag consumed files no declared stage produces (W201 partial)
+- build/tools/register_generated_image.mjs | last touched: f807910 integrate W126 (S10 empty inventory, 470-row -> 235-allocation adapter, shadow_run), W124 (metadata-only media library, small-asset allow-list, S30/sweeper purge), W128 (S18 still-image treatment), W125 (95-rule registry with enforcement)
+- build/tools/probe_gemini_keys.mjs | last touched: 7c16a5a feat(quota): probe and quarantine Gemini credentials safely
+- build/tools/media_library.mjs | last touched: 060182b media library: hash the same bytes the snapshot parsed (lost-update root cause)
+- build/tools/media_enhance.mjs | last touched: 094a759 media: AI upscaling, archival film restoration, depth maps for 2.5D parallax, per-look colour grade
+- build/tools/media_census.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/register_credited_excerpt.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/refresh_route_qualifications.mjs | last touched: 8b43e28 P12 actual-media requalified live (free keys) and promoted; requalifier promotes evidence-dir results; lane.sh refuses free models before adding a worktree
+- build/tools/refresh_provider_qualifications.mjs | last touched: 2dfcf5f W665: expired provider qualifications re-probe at ship before the W287 export; preflight names the real qualification reason
+- build/tools/prepare_gpt_image_prompt.mjs | last touched: c1be3c2 W91 (integrated): shared flagValue, BOM-tolerant readJson and renameWithRetry across S17 image/cutout, S19 music, S20 ambience/SFX, TTS, channel standards, diagnosis and delivery integrity
+- build/tools/refresh_provider_limits.mjs | last touched: 91cf2b4 W87 follow-up: refresh_provider_limits imports writeJson (provider-limit refresh would crash); S24 contract accepts renameWithRetry; W87 tests build fixture episode ids instead of hardcoding them
+- build/tools/refresh_provider_docs.mjs | last touched: 7fb47a5 providers: self-updating contract watch, OmniRoute on-demand lifecycle, DPLA full-res (W30-PROV)
+- build/tools/refresh_opencode_go_models.mjs | last touched: 4fb496e fix(phase35): restore OpenCode Go API workers
+- build/tools/refresh_omniroute_models.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/refresh_omniroute_free_inventory.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/refresh_episode_cursor.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/refresh_capabilities.mjs | last touched: 0b24928 W568: every Claude call goes through the logged-in desktop session bridge (CLI path removed), image attachments, cheap-band estimate refusal; W570: adoption replay restores recorded .tmp dirs (ship 122 reuse miss), keeps failed output, reruns a load-flaky test alone; ship filter shows adopt: lines; CLAUDE.md weekly stop 98%; test:affected 324/0
+- build/tools/reconcile_s15_verifier_exclusions.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/qualify_s15_s30_release_candidate.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/qualify_review_gateways.mjs | last touched: d900126 persist redacted qualification route provenance
+- build/tools/qualify_provider_protected_context.mjs | last touched: 8ab83d7 W618: NARA receipt identity rewritten after protected-context merge (class fix) + fresh keyed PASS; USGS link.url; NOAA new HTML library; LOC/USGS/NOAA deferred (upstream 403 bot challenge)
+- build/tools/qualify_opencode_workers.mjs | last touched: a554fd4 feat: make Ox the canonical engineering writer
+- build/tools/qualify_omniroute_free_lanes_fixture.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/qualify_luna_image_watchthrough.mjs | last touched: 56b6202 W525: P12 watch-through split observer (Luna JPEG + Gemini WAV), per-sample receipt cache; Luna image route qualified live ($0)
+- build/tools/qualify_gemini_p_audio.mjs | last touched: 267b591 feat: unit-level reuse P04/P06/P07/P11/P12 (W473) + P09 audio closed vocabularies and approved real-audio benchmark (W476/W475)
+- build/tools/qualify_gemini_keys.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/qualify_gemini_flash_temporal.mjs | last touched: 5c7f457 fix: qualify Flash temporal fallback before S15
+- build/tools/qualify_gemini_actual_media.mjs | last touched: e4c220d W379: Luna implementation of the W307 schematic (director-verified)
+- build/tools/p_readiness.mjs | last touched: 5809aa2 W378: Luna implementation of the W307 schematic (director-verified)
+- build/tools/p_editorial_session.mjs | last touched: 869b294 W363: Luna implementation of the W307 schematic (director-verified)
+- build/tools/publish_treatment_qualification.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/publish_media_flow_gate.mjs | last touched: 2712684 W103 publisher: persist episode ordinals, refuse EP### literals in engine config (failed release 4bf0392)
+- build/tools/prepare_episode.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/prepare_concat.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/preflight_media_sources.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/preflight_documentary.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/preflight.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/measure_script_shape.mjs | last touched: da33830 feat(structure): measure script shape from the typed claims block
+- build/tools/migrate_p_pipeline.mjs | last touched: 17295c0 migrate --apply accepts the dry-run planSha256 (sha256:<hex>); rehearsal copies node_modules
+- build/tools/migrate_gate_evidence.mjs | last touched: 945735b W221 follow-up: migrate_gate_evidence --delegation converts build_delegation.json approvals (502 MB, missed by the first migration; adopt refused 'build delegation approval 0 embeds ... evidence reference'); reading delegation state checks evidence integrity only instead of re-validating historical approvals against today's evidence schema (rejected every schema-1 approval)
+- build/tools/merge_research_evidence.mjs | last touched: 1c1c18e research merge commits the ledger paths it changed (an uncommitted merge left the channel dirty and blocked the next engine sync)
+- build/tools/mix_final_audio.mjs | last touched: ea968d9 W358E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/normalize_backdrops.mjs | last touched: 8e8fc11 perf(media): normalize backdrop library to 1080p H.264 — 2.25GB to 123MB
+- build/tools/guard_snap.mjs | last touched: 42da4ea feat(render): make timestamp bridge canonical and immutable
+- build/tools/generate_sfx_ai33.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lambda_render.mjs | last touched: d5705fc S19-S30: treatment lineage for still-motion, designed registry, generated residuals and topic-pool clips through S21-S23, render markup and S27 QA; chapter renders pass --gpu; Lambda route fails closed (W183)
+- build/tools/stage_timing.mjs | last touched: 00df9d4 W142 stage timing ledger (heartbeats no longer evict history; per-episode S-stage timings; stage:timing report) + duration budgets with overrun alerts for stages and release steps
+- build/tools/stage_status.mjs | last touched: 9ce989e fix(tools): sweep triage chunk1-3 verified fixes
+- build/tools/snap_timestamps.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/snapshot_regression.mjs | last touched: a84a996 HARDCODED sweep batch 2 (61 files) + designed-scene subsystem
+- build/tools/smoke_archival_sources.mjs | last touched: 5860df6 sources: archival + agency adapters verified against official docs (NARA, DPLA, Internet Archive, Commons agency, USGS FDSN)
+- build/tools/slice_source.mjs | last touched: ad92565 fix(tools): AUTO-tier sweep findings — 21 fixed, 11 false positive, 5 skipped
+- build/tools/slice_episode.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/ship_preflight.mjs | last touched: e7d42a8 W586: ship preflight skips a channel file that vanishes mid-walk (the autopilot rewrites run state concurrently); ship 129 failed on an alignment_binding.json archived by an engine rebind
+- build/tools/shadow_w472_unit_reuse.mjs | last touched: 4be0523 fix: EP001 P01 reuse/admission (W472 D1-D3) + P02 engine-commit identity
+- build/tools/shadow_w472_stage_contracts.mjs | last touched: 4be0523 fix: EP001 P01 reuse/admission (W472 D1-D3) + P02 engine-commit identity
+- build/tools/shadow_source_fill.mjs | last touched: 26702c4 W558 design + read-only shadow (Sol); handoff UPDATE 313: ship 119 adopted bc60409
+- build/tools/shadow_s15.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/sfx_library_fill.mjs | last touched: cc5e29d feat: licensing easing for USGS/NOAA/DPLA and Freesound CC0 SFX library (W461, user-approved)
+- build/tools/setup_media_tools.mjs | last touched: 094a759 media: AI upscaling, archival film restoration, depth maps for 2.5D parallax, per-look colour grade
+- build/tools/setup_cv_env.mjs | last touched: 6f6dd45 cv: isolated OpenCV contrib 5.0 env (CSRT, saliency) + lane launcher resilience
+- build/tools/serialize_data_module.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/selection_golden.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/script_retention_check.mjs | last touched: 96767c1 SOT phase A + growth: original-audio contract, per-channel YouTube lane, yt-dlp updater, restoration; retention loop, thumbnail A/B sets, stingers/risers (W34-SOT, W35-GROWTH)
+- build/tools/script_loop.mjs | last touched: 9e0fd89 W305: production routes run only on Opus 5.5 and Luna; Astra/Sol removed; script-critique on Opus with a policy-pinned call ceiling; Opus outage classification tests; production route guard test (gate-tiered)
+- build/tools/run_summary_router.mjs | last touched: a95d9c2 generation/QA/routing producers: provenance, frameIndex, repair identity, run id
+- build/tools/run_render_bridge.mjs | last touched: 9e69560 feat(recovery): add deterministic autonomous resume controller
+- build/tools/run_generated_residuals.mjs | last touched: 34d1f6b S15: role-based review floors (evidence/narrative-broll/designed), sealed resumable per-beat treatment ladder, consistent terminal proof identities, engine-fingerprint reopen of parked S15 (W166)
+- build/tools/run_episode.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/retention_learn.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/resume_episode.mjs | last touched: 954e528 engine: W82 capability/provider leases + exact episode arbitration; W86 in-flight job revision (publish, supervisor adoption, fingerprint invalidation, script/audio alignment >= 98%)
+- build/tools/resolve_review_gaps.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/reset_episode.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/research_evidence_generic.mjs | last touched: aaa4fd8 W92 (integrated): S06 live evidence research: bounded retrieval, exact-quote verification, transactional merge of verified claims into the episode ledger; unresolved queries fail closed with a typed result
+- build/tools/repair_terminal_review_state.mjs | last touched: 57de497 fix(s15): recover partial terminal review atomically
+- build/tools/test_asr_timing.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_artifact_set_schema_sync.mjs | last touched: 28e5e39 fix: real-data rehearsal reaches P06 (P04/P05 contract drift)
+- build/tools/test_artifact_manifest.mjs | last touched: 1599c4e W273: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_artifact_journal.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_artifact_dag.mjs | last touched: cab1968 fix: full-suite blockers for the genesis release
+- build/tools/test_archival_sources.mjs | last touched: a08abc5 W680: internet-archive best rendition under the transfer cap, preview frames, field-scoped search
+- build/tools/test_architecture_regressions.mjs | last touched: 406385e W657: excerpt-cap pins follow the 10 s user decision; excerpt asserts moved out of the dead legacy branch
+- build/tools/test_analysis_envelope.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_ambience_generation.mjs | last touched: 768f89b W456D: model calls, media CAS/search/fetch, TTS and AI33 reuse (Luna from Astra schematic)
+- build/tools/test_alignment_gate.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_ai33_suno_bed.mjs | last touched: 016253d W441: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_ai33_reuse_ledger.mjs | last touched: 768f89b W456D: model calls, media CAS/search/fetch, TTS and AI33 reuse (Luna from Astra schematic)
+- build/tools/test_agent_space_route.mjs | last touched: 869b294 W363: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_affected_tests_pool_shared.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_affected_tests_pool_runner.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_affected_tests_pool_identity.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_affected_tests_pool.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_affected_tests_memo.mjs | last touched: 3f8453c W523: ship wall clock - test identity 575 s -> 17 s (shared-input memo), persisted identity table shared across worktrees, stress reuse by identity, adopt reuses release critical PASS
+- build/tools/test_adopt_replay_reuse.mjs | last touched: 0c1707c W656: adopt critical replay logs the differing input and digests
+- build/tools/test_adoption_drift.mjs | last touched: 7a4cf44 fix: delegated re-pin accepts the AUTO-only drift that adoption requires (ship 113 adopt refused)
+- build/tools/test_adaptive_contract.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_acceptance_matrix.mjs | last touched: e13c86d fix: run 29 preship failures from W456C/W456E
+- build/tools/test_channel_standards.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_search_cache.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_projects.mjs | last touched: e6a0688 W596 wiring: daily maintenance runs the full unpruned stale-state sweep; watcher keeps the timed pruned deep sweep
+- build/tools/test_channel_profile_validator.mjs | last touched: e35d5b7 W439: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_profile_review.mjs | last touched: a526bdc W327: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_profile_proposal.mjs | last touched: 3031d81 W325: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_profile_cli.mjs | last touched: c627bff W367: suite aligned after W363-W366 (Luna) + director sync of the embedded CandidateV2 in PipelineArtifactSetV1
+- build/tools/test_channel_portability.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_channel_neutral_engine_invariants.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_channel_init_portability.mjs | last touched: c627bff W367: suite aligned after W363-W366 (Luna) + director sync of the embedded CandidateV2 in PipelineArtifactSetV1
+- build/tools/test_catalog_adopted_treatments.mjs | last touched: dc63f5e Camera coverage: every still-camera move keeps its visible window inside the source content (contentBounds, default the frame); the dolly pan is clamped to the overscan and refused when subject margin and coverage cannot both hold. Both fixtures use a shared synthetic dolly scene (subject ~40% of frame) instead of padding a photo, which made a valid dolly impossible. Fixtures claim their working root before wiping it (a build-only check wiped a running qualification's render directory).
+- build/tools/test_capability_registry.mjs | last touched: 9e92b5e W354: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_capability_profile_validation.mjs | last touched: b9b2f91 W352: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_capability_lease_fingerprint.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_canonical_test_reuse.mjs | last touched: cdb753c Canonical identity table drops rows that read a working-tree-modified path (ship 2026-10-19a: release worktree rewrote the qualification projection; a clean collect-gate row with committed bytes met fresh hashes)
+- build/tools/test_candidate_normalizer.mjs | last touched: b174b61 W502: fair-use fallback for any provider's unclear-rights media, stills included
+- build/tools/test_candidate_checks.mjs | last touched: c627bff W367: suite aligned after W363-W366 (Luna) + director sync of the embedded CandidateV2 in PipelineArtifactSetV1
+- build/tools/test_candidate_capability_kinds.mjs | last touched: 8bdf878 fix: candidate capability check had its data-kind subset inverted
+- build/tools/test_camera_parameters.mjs | last touched: 2f4fbee W340: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_calibrate_treatment_reviewer.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/test_build_delegation.mjs | last touched: e34d6fb fix: protected suite ledger counts only the runner's own rows
+- build/tools/test_board.mjs | last touched: 2dfa153 W447: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_auto_repair_runner.mjs | last touched: 07d8a30 fix: preship 51 failures + solo rerun of any pool/parallel failure
+- build/tools/test_autopilot_workflow_resume_integration.mjs | last touched: 191726a W309E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_autopilot_supervisor_p_stage.mjs | last touched: f8584a7 W615: held P-stage failure releases once per adopted engine tree; readiness treats an elapsed typed retry time as eligible (EP001 P03 held after its QUOTA_EXHAUSTED pause elapsed)
+- build/tools/test_autopilot_omniroute_start.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_autopilot_drain.mjs | last touched: ac7c849 W592: checkpointed stage pause (autopilot --pause) + P05 pair production in lib/p05_pair.mjs; pair identity excludes engineCommit; PJudgeReceiptSetV1 so a Haiku-judged P05 commits
+- build/tools/test_audio_timeline.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_audio_source_classes.mjs | last touched: 0c36e5a profile: rebind titanic-works approval to the current treatment snapshot (canary P00 deferred: registrySnapshotHash stale after ship #2); content unchanged, all rule treatments qualified; re-pin profileHash
+- build/tools/test_audio_sound_design.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_audio_plan.mjs | last touched: dfdfbab W440: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_atmosphere_look_layer.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/storyboard_cycle.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/storyboard_advisor.mjs | last touched: 8ea6aa7 supervisor: workflow reuse bound to engine tree + route revision (W195); creative lock binds creative identity only, S09+ sourcing/treatment policy no longer invalidates S01-S08 (W196)
+- build/tools/storyboard.mjs | last touched: 8ea6aa7 supervisor: workflow reuse bound to engine tree + route revision (W195); creative lock binds creative identity only, S09+ sourcing/treatment policy no longer invalidates S01-S08 (W196)
+- build/tools/storage_preflight.mjs | last touched: b8edf7e W550+W547: ship phase reuse receipts, fast preship reuse verification, runner-owned test temp, guarded temp sweeps, repo disk floor, reused ship preflight walk
+- build/tools/stock_sfx_kit.mjs | last touched: c1be3c2 W91 (integrated): shared flagValue, BOM-tolerant readJson and renameWithRetry across S17 image/cutout, S19 music, S20 ambience/SFX, TTS, channel standards, diagnosis and delivery integrity
+- build/tools/supervisor_probe.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/study_competitor.mjs | last touched: fdca7ea engine: adaptive production contract — per-section pacing/transitions/variety/audio/VO/text resolved per channel+niche+audience with provenance (W37-ADAPT, partial)
+- build/tools/test_designed_assets.mjs | last touched: a793583 W626: designed (no-media) beats materialize P06->P11 (F19): designed inventory rows for data-fed ops, P07 allocation, P10 designed assets + full MapLibre params/PMTiles bundles, choropleth binding; live Hoover bundle + GPU chapter render verified
+- build/tools/sync_library_miss_binding.mjs | last touched: ad92565 fix(tools): AUTO-tier sweep findings — 21 fixed, 11 false positive, 5 skipped
+- build/tools/test_delivery_quality.mjs | last touched: 351cd14 W634 collected: P12 photosensitive flash detection in the single-decode diagnostics pass; 512 MB stderr buffer for per-frame metadata; DECISIONS: paid routes approved for EP001 proof
+- build/tools/test_delivery_integrity_audio_qa.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/sync_suite.mjs | last touched: 5bd5ffc fix: make delegated gate repins explicit and commit-bound
+- build/tools/test_data_treatment_schema.mjs | last touched: c1140b2 W279: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_data_source_router.mjs | last touched: c7a286c W434: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_creative_director.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_corpus_identity.mjs | last touched: be76e88 fix(fixtures): stop the corpus builder freezing one asset under two ids
+- build/tools/test_coordinate_crs_validation.mjs | last touched: 38c9651 W280: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_contact_sheet_observation.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_competitor_evidence_collector.mjs | last touched: 9af5506 W284: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_comparison_treatment.mjs | last touched: 9e92b5e W354: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_comparative_media_review.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_comments_learn.mjs | last touched: 6f85dbc W316: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_color_title_parameters.mjs | last touched: 5f3f9a0 W282: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_codex_text_client.mjs | last touched: b6bf71d W521: production Codex account registry (A/B/C), login-verified selection, pre-dispatch fallback
+- build/tools/test_codex_subscription_evidence.mjs | last touched: d3576bb feat: structural zero-charge proof for production Luna calls
+- build/tools/test_codex_native_request.mjs | last touched: 0b67195 W370: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_codex_image_route.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_codex_cli_qualification.mjs | last touched: db63c5b W376: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_codex_bounded_response.mjs | last touched: 8ca0737 fix: production Luna route could not run a real P01 chapter (EP001 P01 blocker)
+- build/tools/test_free_first_routing.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_flash_detection.mjs | last touched: 351cd14 W634 collected: P12 photosensitive flash detection in the single-decode diagnostics pass; 512 MB stderr buffer for per-frame metadata; DECISIONS: paid routes approved for EP001 proof
+- build/tools/test_final_delivery_verification.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_codex_admission_catalogue.mjs | last touched: dfa3461 fix: Codex model catalogue expired 2026-10-12 (would block every Luna route)
+- build/tools/test_fetch_history_media_identity.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/test_codex_accounts.mjs | last touched: b6bf71d W521: production Codex account registry (A/B/C), login-verified selection, pre-dispatch fallback
+- build/tools/test_fair_use_fallback.mjs | last touched: 330d9c5 Fair-use YouTube searched with archives (tier 2 historical/landmark), caps 10 s / 30 s per source / 10% runtime; P10-P12 frame/snapshot/generated reviews flash-lite first; DECISIONS rows incl. one-shot fix mandate (user 2026-10-16)
+- build/tools/test_cloud_render_scheduler.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_failure_policy.mjs | last touched: d19e58a W355: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_clip_use_decision.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/test_explicit_episode_reservation.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_clip_credit_binding.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_execution_blueprint.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_clip_credits.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_evidence_card.mjs | last touched: 6338d5b F17: evidence-card renders in production and qualifies
+- build/tools/test_claude_session_bridge.mjs | last touched: e64e819 W607/W608: no Claude CLI anywhere; P05 Gemini 3.5 Flash-Lite thinking high decides alone at the max budget; judge fixes
+- build/tools/test_episode_worker_boundary.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_claude_local_direct.mjs | last touched: e64e819 W607/W608: no Claude CLI anywhere; P05 Gemini 3.5 Flash-Lite thinking high decides alone at the max budget; judge fixes
+- build/tools/test_episode_media_cas.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_claude_desktop_only.mjs | last touched: e64e819 W607/W608: no Claude CLI anywhere; P05 Gemini 3.5 Flash-Lite thinking high decides alone at the max budget; judge fixes
+- build/tools/test_episode_intake.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_checkpoint_store.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_episode_flow.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_chapter_audio_master.mjs | last touched: 36f1134 W446: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_episode_cursor_gate_projection.mjs | last touched: 8ce25f5 W221 content-addressed gate evidence: delegated approvals reference hash-verified sidecars instead of embedding validationEvidence (live manifest reached 536.9 MB and adopt failed with 'Invalid string length'); idempotent migrate_gate_evidence with dry run
+- build/tools/test_channel_visual_targets.mjs | last touched: b718efc Visual-mix maximum shares count ladder-pending shots at P07 (finished-cut denominator; minima stay on allocated shots; P12 re-checks)
+- build/tools/test_episode_clear_gate.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_entity_manifest_drift.mjs | last touched: 6f85dbc W316: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_engine_release_generated_orders.mjs | last touched: 8cff335 W392 integrate approved W383 engine qualification changes
+- build/tools/test_engine_release_train_units_protected_failures.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_engine_release_comparison_reuse.mjs | last touched: 07d8a30 fix: preship 51 failures + solo rerun of any pool/parallel failure
+- build/tools/test_engine_release_train_units_new_failure.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_engine_gate.mjs | last touched: d19e58a W355: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_engine_release_train_units_failures.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_editorial_scenes.mjs | last touched: ddbef90 feat(render): add deterministic render-input data bridge
+- build/tools/test_engine_release_train_units_discovery.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_domain_portability.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_engine_release_train_units.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_disk_budget_lifetime.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_engine_release_train.mjs | last touched: c075719 W479: split test_engine_release_train into main + units shards (parallel in the git-heavy lane); SECTION timings
+- build/tools/test_disk_budget.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_engine_release_identity_table.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_director_tooling_scope.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_designed_scene_qualification.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/test_lease_pid_reuse.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_lane_free_route.mjs | last touched: 8b43e28 P12 actual-media requalified live (free keys) and promoted; requalifier promotes evidence-dir results; lane.sh refuses free models before adding a worktree
+- build/tools/test_job_revision.mjs | last touched: 5809aa2 W378: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_item_structure.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_invocation_log_segments.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_inventory_summary.mjs | last touched: a793583 W626: designed (no-media) beats materialize P06->P11 (F19): designed inventory rows for data-fed ops, P07 allocation, P10 designed assets + full MapLibre params/PMTiles bundles, choropleth binding; live Hoover bundle + GPU chapter render verified
+- build/tools/test_image_treatment.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_idempotency_keys.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_hyperframes_registry_watch.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_hyperframes_catalog.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_host_rate_limiter.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_hoover_retained_hashes.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_hardening_harness.mjs | last touched: 850150d test: ship 98 preship failures - W539 single-pool contract in harness/drain tests; w538 tool-trace fixture runs in its own traced child
+- build/tools/test_git_batch.mjs | last touched: 33eb50f W478: batch git object reads (channel_sync, engine_release comparison, adoption replay)
+- build/tools/test_geodata.mjs | last touched: b5856b4 W627: map-choropleth renderer (visible ramp, matched legend, clean style, wide->target camera) + Natural Earth admin-1 US-state joins; S27 reruns in the full qualification
+- build/tools/test_gemini_workload.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/test_gemini_routing.mjs | last touched: c7cad05 W671: P05 is the Gemini->Haiku ladder only (Opus adjudicate retired); deferred pairs retried after nextEligibleAt; cause host/status/retry-after; upload.wikimedia.org concurrency 2; NARA previewUrl null; unresolved DPLA records not emitted
+- build/tools/test_gemini_rate_limit_cooldown.mjs | last touched: 1dcb8d3 W614: 180 s total deadline on 3.8 Flash escalation and strict P12/P09 media calls (first verdict stands, typed unconfirmed); P01 Luna route check verifies its W605 route projection
+- build/tools/test_gemini_qualification.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/test_gemini_p_audio_qualification.mjs | last touched: 241564e fix: P09 audio response answers as a per-question object with its own enum (W476B)
+- build/tools/test_gemini_p_audio_audition.mjs | last touched: 37d0e49 W606: P12/P09 media review, watch-through and audio on Gemini 3.5 Flash-Lite (thinking high, 48k), 3.8 Flash escalation; live route contract check
+- build/tools/test_gemini_proactive_pacing.mjs | last touched: 606fffe W669: capacity 429s trip shared Gemini breaker without opt-in; P05 judge and tie-break wait once before fallback
+- build/tools/test_gemini_live_temporal.mjs | last touched: d24742c Add deterministic free-first multimodal routing
+- build/tools/test_gemini_key_probe.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_gemini_key_loader.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/test_gemini_flash_temporal.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_gemini_embedding.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_gemini_admission.mjs | last touched: eaa0e21 Gemini throughput: admission counts input tokens only against TPM (reserving the 48k output budget let ~3 in-flight calls per key; Google accepted every call while the client refused locally), and each call considers every available key, capping network attempts instead of keys considered (concurrent calls collided on the same 2 keys). 18 concurrent review votes: 6/18 ok before, 18/18 after (67 s). Vote concurrency back to 18. Affects every production Gemini stage.
+- build/tools/test_gemini_actual_media_qualification.mjs | last touched: 4373ddd W648: P12 accepts are confirmed by a second observation; 3.8 Flash tie-break falls back to Haiku (image) or 2-of-3 Flash-Lite (audio); qualification runs through observe()
+- build/tools/test_gemini_actual_media_observer.mjs | last touched: 4373ddd W648: P12 accepts are confirmed by a second observation; 3.8 Flash tie-break falls back to Haiku (image) or 2-of-3 Flash-Lite (audio); qualification runs through observe()
+- build/tools/test_gate_tiers_lazy.mjs | last touched: 1bb0c08 W574: gate tier lists move to lib/gate_file_tiers.mjs and load on first use, so registering a file no longer reruns every test that merely imports gate_integrity.mjs (ship 124 reran 222/258 for this one reason; 789 of 837 traces only import it)
+- build/tools/test_gate_evidence.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_operator_ui_server.mjs | last touched: 56d913e feat: read-only operator dashboard snapshot reader and localhost server (W460A/B)
+- build/tools/test_operator_ui_integration.mjs | last touched: 51dee93 test: operator UI integration test uses the real reader with a longer read deadline
+- build/tools/test_openrouter_shadow.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_omniroute_free_lane_fixture_qualification.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_omniroute_free_inventory.mjs | last touched: f424a48 docs: record router provider free-tier boundaries
+- build/tools/test_omniroute_client.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_object_3d.mjs | last touched: 89b51a0 W351: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_numeric_fidelity.mjs | last touched: c1140b2 W279: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_no_silent_alternate_paths.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_no_local_media_retention.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_niche_presets.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_ncei_access.mjs | last touched: 6727e4e archives: LoC within its published limits, LoC Labs offline index, NCEI data (W33-ARCH)
+- build/tools/test_narration_reread.mjs | last touched: 9a3326a W451C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_narration_alignment_fingerprint.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_narration_alignment.mjs | last touched: 8afab9d W358A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_music_plan.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_music_candidate_manifest.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_model_call_reuse.mjs | last touched: bf34322 W454B3A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_model3d_adapters.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_miss_shortlist_contract.mjs | last touched: 5bf0d67 S15: shared miss-shortlist contract (top 5 plus declared hash-bound topic-pool additions); strict-floor evidence gaps stay explicitly blocked (W179)
+- build/tools/test_media_toolchain.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_media_role_policy.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_media_reuse_ledger.mjs | last touched: 768f89b W456D: model calls, media CAS/search/fetch, TTS and AI33 reuse (Luna from Astra schematic)
+- build/tools/test_media_enhance_archival.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_map_treatment_schema.mjs | last touched: 38c9651 W280: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_maps_globe_treatments.mjs | last touched: c627bff W367: suite aligned after W363-W366 (Luna) + director sync of the embedded CandidateV2 in PipelineArtifactSetV1
+- build/tools/test_maintenance.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_local_vision_model_acquisition.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_local_vision.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_local_candidate_analysis.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_llm_output_budget.mjs | last touched: fe75271 W368: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_lexical_relevance.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_p05_demand.mjs | last touched: 0531a25 W676: Wikimedia media downloads follow the Robot Policy (2 connections across upload+thumb, 24 Mbps per 10 s)
+- build/tools/test_p05_claude_judge.mjs | last touched: 606fffe W669: capacity 429s trip shared Gemini breaker without opt-in; P05 judge and tie-break wait once before fallback
+- build/tools/test_p05_budget_carry.mjs | last touched: bed0b23 W564: P05 batches up to 3 candidates per relevance call per requirement, one call per Luna account concurrently, off-thread scene index, wall budget carried across restarts; batch assessment uses the shared protected-context schema and a malformed verdict leaves only that pair UNKNOWN (test:affected 309/0)
+- build/tools/test_p05_batch_relevance.mjs | last touched: d937e32 W600: P05 judge direct on the logged-in account (desktop-bundled CLI, stream-json, effort low, model verified), requests packed across requirements, 6 parallel; bridge only as typed fallback
+- build/tools/test_p04_variant_admission.mjs | last touched: 32c644e W670: fail-narrow variant admission, shared short-shape rule, archive footage queries, planningSkips in P04 preflight
+- build/tools/test_p04_transient_classification.mjs | last touched: 284257a fix(P04): reopen youtube pages left terminal by per-item yt-dlp unavailability (handled by W534 now)
+- build/tools/test_p04_sourcing_order.mjs | last touched: e29be75 W663: P04 sourcing order archives -> web discovery -> fair-use YouTube -> stock; tier before mix; stock adds no expected accepts for subject needs
+- build/tools/test_p04_provider_degrade.mjs | last touched: 0157924 W450B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p04_protected_kinds.mjs | last touched: dc5778b W653: DPLA/Trove archival family; non-text variants keep exact-query context instead of failing P04
+- build/tools/test_p04_p06_contract.mjs | last touched: 55d042b F21 part B: tracked annotation end to end (two-model subject grounding -> P06 tracked options -> P07 tracking -> P10 source offset)
+- build/tools/test_p04_model3d_routing.mjs | last touched: b1df638 W637 collected: P04 model3d search view + entity relevance; restore planQueryValues import Luna dropped; provider-loop catch rethrows programming errors (was a silent protected-context skip); W634-W636 blocked reports
+- build/tools/test_p04_handoff_edges.mjs | last touched: 93a659d W559: P04 keeps every candidate edge through the owned-library merge (was keyed by page: 24,647 EP001 edges collapsed to 755, 418 beats left with one option); fail closed if the hand-off falls below demand
+- build/tools/test_p04_frontier_scale.mjs | last touched: cf4c728 W551: P04 hot path - in-memory checkpoints with batched atomic writes, memoized contract/credential identity, cheap path-only tracing, compiled schema cache (11.8x replay)
+- build/tools/test_p04_frontier.mjs | last touched: 04251b9 W561/W561B: provider pages keep gzip normalizer inputs; a normalizer change re-normalizes saved pages (0 provider calls); pre-W561 pages stay hits via exact legacy identity (20/20 live EP001 pages)
+- build/tools/test_p04_discovery_routing.mjs | last touched: dfdfbab W440: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p04_demand.mjs | last touched: e29be75 W663: P04 sourcing order archives -> web discovery -> fair-use YouTube -> stock; tier before mix; stock adds no expected accepts for subject needs
+- build/tools/test_p04_circuit_lockout.mjs | last touched: ea4d5ed fix(p04): only a provider's own response moves its circuit; closed deferral-source table
+- build/tools/test_p04_candidate_conflict.mjs | last touched: b7e0496 fix(P04): a source seen again with conflicting rights/content is quarantined alone (recorded on the page checkpoint); it failed all of EP001 P04 nonretryable after 1 h 34 min
+- build/tools/test_p04_budget_carry.mjs | last touched: 8774c6a W617: P04 archive-first demand - requirements close only on expected accepts by provider yield (smoothed per-provider P05 rate), stock ranks after archives for named-landmark beats
+- build/tools/test_p03_visual_plan_identity.mjs | last touched: b1f02ff W573: fix P05 deadlock - the Haiku visual judge ran inside the materialization gate (download slot) while waiting for its requirement batch; judge now runs outside the gate (regression test reproduces the deadlock). W572: P03 visual-plan identity uses only deterministic inputs (previousBeat), all beats planned in parallel, cached v1 plans adopted once without a model call (EP001 live cache: 50/50 beats, 463/463 plans identical)
+- build/tools/test_p03_visual_plan_capacity.mjs | last touched: 4ba8af8 fix(P03): editorial capacity loss pauses P03 (DEFER until capacity returns) instead of completing without visual plans
+- build/tools/test_p03_requirements.mjs | last touched: 66c8631 W638P2: P03 records foldedRules; P07 foldedRuleOutcomes (met/short/unavailable-no-verified-pair), FOLDED_RULE_SHORT validation via the existing repair re-ask; StoryboardAllocationV1 optional field; director: P07 overlay + P08 revised-allocation key guards accept it
+- build/tools/test_p03_p06_pipeline.mjs | last touched: 3306319 W624 (Sol, collected): required gaps flow P06 LADDER_PENDING -> P07 word-timed slots -> P08 P05-checked ladder; P06 data-coverage contradiction + exhausted-checkpoint identity fixed; P07 blocks impossible same-shot treatment sets before editorial dispatch; contained EP001 rehearsal reaches P07
+- build/tools/test_p02_p03_roundtrip.mjs | last touched: 368d654 W442: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p02_narration_qa.mjs | last touched: 36f1134 W446: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p02_engine_commit_identity.mjs | last touched: 4be0523 fix: EP001 P01 reuse/admission (W472 D1-D3) + P02 engine-commit identity
+- build/tools/test_p01_chapter_projection.mjs | last touched: 4be0523 fix: EP001 P01 reuse/admission (W472 D1-D3) + P02 engine-commit identity
+- build/tools/test_p00_readiness.mjs | last touched: aded6c1 fix: P00 readiness compares the gate manifest by P00 gate content, as W540 freezes it
+- build/tools/test_p00_capability_snapshot.mjs | last touched: 6b6780c W487: P00 refuses a stale profile binding up front (typed, non-retryable, names refresh_profile_binding); supervisor pauses on a repeated identical stale COMPLETE
+- build/tools/test_ox_engineering_writer.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_overlay_density_readability.mjs | last touched: a2f493d W281: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_operator_ui_snapshot.mjs | last touched: db2609b fix: operator snapshot honours an explicit longer read deadline
+- build/tools/test_preship_single_pool.mjs | last touched: bc87a93 W538+W539+W541: reusable tool-calling tests, one-pass preship pool, reuse audit with REUSE_DEFECT verdicts
+- build/tools/test_preship_fail_fast.mjs | last touched: ad3c9b7 W640: preship fail-fast first wave (changed, input-changed and last-failed tests run first; a confirmed wave-1 failure stops before wave 2; PRESHIP_FAIL_FAST=0 disables); director fix: wave 1 reads the real preship changed paths (planPreshipPool has no changedFiles)
+- build/tools/test_pool_worker_budget.mjs | last touched: 5327bcc W641: preship pool CPU-bounded worker budget (total max(2, cpus-1); fs-heavy 4->2), adopted-provider fixture parallel checkout (create 58.7 s -> 33.4 s), PRESHIP_SLOWEST timing lines; director: general lane keeps its queue cap, test + registry row + tier
+- build/tools/test_pool_source_mutation.mjs | last touched: f2141dd fix: pool source mutation fails fast with the changed paths (no silent serial re-run); w248b test temp leaves the source tree
+- build/tools/test_pool_slice_stream.mjs | last touched: 888416d W663 gate fix: provider-profile and S12 pool fixtures follow the archive-first tier table
+- build/tools/test_pool_priority.mjs | last touched: 317f5d7 W646: preship pool runs the critical-path tests (largest recorded, >= half the max and >= 120 s, at most 2) at normal priority and every other test below normal (TQP_POOL_PRIORITY=0 disables); test_pool_priority + rule row
+- build/tools/test_perf_invariants.mjs | last touched: 8774c6a W617: P04 archive-first demand - requirements close only on expected accepts by provider yield (smoothed per-provider P05 rate), stock ranks after archives for named-landmark beats
+- build/tools/test_performance_metrics.mjs | last touched: 8567e11 test(metrics): prove partial totals never masquerade as complete
+- build/tools/test_pending_adoption.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_page_resume.mjs | last touched: f277497 W365A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_page_renormalize.mjs | last touched: effd0f6 W680: legacy pre-W561 page fixtures miss after the normalizer change; round trip runs on a rebased request
+- build/tools/test_p13_purge_census.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_p12_targeted_repair.mjs | last touched: ee752b2 W509: P12 critic -> targeted repair loop (seams unwired, fails closed)
+- build/tools/test_p12_supplier_contract.mjs | last touched: 8546686 fix: EP001 forward-audit batch W466 (P11/P12 R2-R5) + W467 (P09 qualification, readiness, AI33 music authority, packaging research)
+- build/tools/test_p12_p13_pipeline.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/test_p12_gemini_integration.mjs | last touched: 1dcb8d3 W614: 180 s total deadline on 3.8 Flash escalation and strict P12/P09 media calls (first verdict stands, typed unconfirmed); P01 Luna route check verifies its W605 route projection
+- build/tools/test_p12_frozen_profile.mjs | last touched: 30fd206 W426 part 1: Luna P00 readiness + P12 supplier/writer (director-integrated)
+- build/tools/test_p12_content_reuse.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_p11_render_route.mjs | last touched: 8fbc751 W504: P05/P11/P12 cross-run reuse
+- build/tools/test_p10_param_binders.mjs | last touched: f920988 W639: P10 derives hash-bound still layers (depth + cutout) and grounded subject targets; params rebound on final enhanced bytes; StillDerivationSetV1; director fix: readiness resolves from the engine root, never the caller cwd
+- build/tools/test_p09_production_audio_binding.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_p09_audio_route_materialization.mjs | last touched: 3792532 P07 fills omitted required enum treatment params from the treatment schema (object-3d variant missing blocked P10); P10 fallback error carries attempt reasons
+- build/tools/test_p08_gap_resolution.mjs | last touched: e3c48b8 P07/P08 offer a treatment only for media its assetClasses accept (object-3d never on a photo/clip; one shared MEDIA_CLASSES map with P12 seam repair); P07 variety block names its rule text; rehearsal synthetic editor scores each still-motion variant
+- build/tools/test_p07_p11_pipeline.mjs | last touched: e5117e0 W320: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p07_p10_contract.mjs | last touched: 9b61377 fix(P06-P12): readers use the fields real producers write (W494 audit F1-F9)
+- build/tools/test_p07_overlay.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_p07_mix_repair.mjs | last touched: 0b305bf P07 visual-mix repair planner: fewest single-shot swaps among offered options that pass the gate's own assessment without adding variety violations (not yet wired; rehearsal 0.483 -> 0.463 designed, 3D floor met)
+- build/tools/test_p07_base_allocation.mjs | last touched: 66c8631 W638P2: P03 records foldedRules; P07 foldedRuleOutcomes (met/short/unavailable-no-verified-pair), FOLDED_RULE_SHORT validation via the existing repair re-ask; StoryboardAllocationV1 optional field; director: P07 overlay + P08 revised-allocation key guards accept it
+- build/tools/test_p06_production_recovery.mjs | last touched: 5676749 P06 fix: manifest hashes carry exactly one sha256 prefix (EP001 canary: PRecoveryLedgerV1 refused sha256:sha256:...; a bare P04 hash on the coverage-block path)
+- build/tools/test_p06_mix_gate.mjs | last touched: 6705d47 W668: P06 blocks a projected designed-dominated inventory (P06_MIX_SHORTFALL) and recovers designed-only opportunities first
+- build/tools/test_p05_pair_checkpoint.mjs | last touched: 0ebea83 Storage: stale-state sweep releases superseded-run media once the current run committed P05 (keeps only files a live P05 cache entry needs and the current run lacks); P05 cross-run reuse hard-links instead of copying and serves a purged prior-run file from the current copy (EP001: 49.7 GB in 3 superseded runs)
+- build/tools/test_p05_ladder_retry.mjs | last touched: 0840d94 P05: a pair rejected before any media was read closes as a rejection, not a stage-fatal schema error
+- build/tools/test_p_editorial_provenance.mjs | last touched: 0b24928 W568: every Claude call goes through the logged-in desktop session bridge (CLI path removed), image attachments, cheap-band estimate refusal; W570: adoption replay restores recorded .tmp dirs (ship 122 reuse miss), keeps failed output, reruns a load-flaky test alone; ship filter shows adopt: lines; CLAUDE.md weekly stop 98%; test:affected 324/0
+- build/tools/test_p_editorial_options.mjs | last touched: 82e1ef2 W654: Opus editorial route accepts the bridge envelope; foreign transports stay PROVIDER_SHAPE_ERROR
+- build/tools/test_p_early_cutoff_reuse.mjs | last touched: 13493fa W456C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_early_cutoff.mjs | last touched: 4f0470f W454B2: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_data_values.mjs | last touched: a793583 W626: designed (no-media) beats materialize P06->P11 (F19): designed inventory rows for data-fed ops, P07 allocation, P10 designed assets + full MapLibre params/PMTiles bundles, choropleth binding; live Hoover bundle + GPU chapter render verified
+- build/tools/test_p_codex_admission_services.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_p_audio_sourcing.mjs | last touched: 9f90dd1 test: P audio sourcing and media observation tests follow W467 semantics (ship 42 preship)
+- build/tools/test_provider_use_qualification.mjs | last touched: c96fd78 W451D: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_provider_revalidation.mjs | last touched: 66ad1bd fix: run 24 preship regressions from the B3/B7 merges
+- build/tools/test_provider_reuse_ledger.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_provider_rate_limits.mjs | last touched: 015b0a6 W652: P04 admission refusals keep the real reason; offline P04 admission preview; YouTube concurrency 3 + yt-dlp --no-update --js-runtimes node
+- build/tools/test_provider_qualification_release.mjs | last touched: 5dc665d W530A/W530B (director-reviewed): longest-first single preship pool with early lines, re-run reasons, per-phase preship timing, cache keeps newest PASS per test, ship wall-clock review module; shared fixtures in two slow qualification tests
+- build/tools/test_provider_qualification_migration_root.mjs | last touched: 3ec684d W425: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_provider_qualification_lineage.mjs | last touched: 8cff335 W392 integrate approved W383 engine qualification changes
+- build/tools/test_provider_qualification_genesis.mjs | last touched: 5dc665d W530A/W530B (director-reviewed): longest-first single preship pool with early lines, re-run reasons, per-phase preship timing, cache keeps newest PASS per test, ship wall-clock review module; shared fixtures in two slow qualification tests
+- build/tools/test_provider_protected_context.mjs | last touched: 3d8b328 W393-W413: EP001 readiness candidate work (offline-accepted: W401 34/34, W402 39/39, W412/W413)
+- build/tools/test_provider_profiles.mjs | last touched: 888416d W663 gate fix: provider-profile and S12 pool fixtures follow the archive-first tier table
+- build/tools/test_provider_probe_receipt.mjs | last touched: 8ab83d7 W618: NARA receipt identity rewritten after protected-context merge (class fix) + fresh keyed PASS; USGS link.url; NOAA new HTML library; LOC/USGS/NOAA deferred (upstream 403 bot challenge)
+- build/tools/test_provider_page_reuse.mjs | last touched: b97cd30 W454B5: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_provider_normalizer_contract.mjs | last touched: b174b61 W502: fair-use fallback for any provider's unclear-rights media, stills included
+- build/tools/test_provider_module_initialization.mjs | last touched: 3d8b328 W393-W413: EP001 readiness candidate work (offline-accepted: W401 34/34, W402 39/39, W412/W413)
+- build/tools/test_provider_frontier_admission_message.mjs | last touched: 015b0a6 W652: P04 admission refusals keep the real reason; offline P04 admission preview; YouTube concurrency 3 + yt-dlp --no-update --js-runtimes node
+- build/tools/test_provider_contract_watch.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_provider_contract_schema.mjs | last touched: ca09e25 W362: suite aligned with the W360 provider rule; schema validator enforces allOf and if/then/else
+- build/tools/test_provider_contracts.mjs | last touched: 60154db feat(sourcing): W535 per-provider query profiles from live probes; NARA filters as URL params; DPLA and Pexels qualified
+- build/tools/test_provider_cache_maintenance.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_protected_context_assessment_contract.mjs | last touched: 23efbb9 P05: relevance response schema and protected-context validator share one field contract (schemaVersion was missing, so no structured-context pair could validate since 3d8b328); contract test; DECISIONS W565-W567 + orders W564-W566
+- build/tools/test_production_routing.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_production_readiness_registry.mjs | last touched: 191726a W309E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_production_mode_migration_root.mjs | last touched: 3ec684d W425: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_production_model_routes.mjs | last touched: c7cad05 W671: P05 is the Gemini->Haiku ladder only (Opus adjudicate retired); deferred pairs retried after nextEligibleAt; cause host/status/retry-after; upload.wikimedia.org concurrency 2; NARA previewUrl null; unresolved DPLA records not emitted
+- build/tools/test_preship_test_requirement.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_quota_epoch.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_query_builder_limits.mjs | last touched: 65fee19 fix(P04/P05): archive queries that return results, one shared anchor rule, bounded pages, shortlist before P05, P05 pool, real error reasons
+- build/tools/test_qualification_refresh.mjs | last touched: 7b589b1 W665 gate fix: ship_release.sh read stays inside runEngineOnly
+- build/tools/test_qualification_identity.mjs | last touched: 655556f Restore qualified treatment_registry.mjs bytes: fillRequiredEnumParams moves to lib/treatment_params.mjs (the helper in a qualification input unqualified all 62 treatments -> P03 CAPABILITY_UNAVAILABLE); guard: committed qualifications must match current inputs
+- build/tools/test_qa_reuse_ledger.mjs | last touched: 7ac3243 ship 61 preship fixes: tests await the async per-stage gate facade (W493), rule registry + shot-splitting point at P07/P03 gate modules, QA reuse identity test matches W491 session-free keys
+- build/tools/test_p_supervisor.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_p_subject_grounding.mjs | last touched: 55d042b F21 part B: tracked annotation end to end (two-model subject grounding -> P06 tracked options -> P07 tracking -> P10 source offset)
+- build/tools/test_p_still_derivations.mjs | last touched: f920988 W639: P10 derives hash-bound still layers (depth + cutout) and grounded subject targets; params rebound on final enhanced bytes; StillDerivationSetV1; director fix: readiness resolves from the engine root, never the caller cwd
+- build/tools/test_p_stage_trace_paths_only.mjs | last touched: 2633c68 W655: P-stage code identity skips gate-integrity hash reads (integrity-read scope, paths-only mode only)
+- build/tools/test_p_stage_runtime.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_p_stage_reuse_ledger.mjs | last touched: 2e52c01 W605: stage identity binds only the routes and config a stage consumes (a new P05 route no longer refreezes P00)
+- build/tools/test_p_stage_result_listing.mjs | last touched: 0a27825 fix: one malformed run folder no longer hides every P stage result (EP001 parked at P00)
+- build/tools/test_p_stage_identity_receipt_content.mjs | last touched: 73e3f05 fix: EP001 frontier flapping re-ran completed stages until P01/P02 hit STALE_CHECKPOINT
+- build/tools/test_p_stage_entry_no_tla.mjs | last touched: 652d1b7 fix: P-stage entries start main() without top-level await (P03 deadlocked with exit 13)
+- build/tools/test_p_stage_attempt_supersede.mjs | last touched: 3e289fa P-stage runtime: before a stage receipt exists the committing attempt's outputs supersede an earlier attempt's (kept under superseded/); replaces the contentAddressed opt-in; rule + test
+- build/tools/test_p_retained_boundary.mjs | last touched: 43dacb6 W419: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_recovery_memo_inputs.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_p_recovery_memo_currency.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_p_recovery_memo_closed.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_p_recovery_memo.mjs | last touched: dd15cdb W533 (director-measured, partial): split test_engine_release_train_units, test_p_recovery_memo and test_affected_tests_pool into parallel files (max 101 s under 8-way load, were 200-246 s; assertion counts unchanged)
+- build/tools/test_p_recovery_ledger_regression.mjs | last touched: 13493fa W456C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_readiness_ahead_gaps.mjs | last touched: 3265b7f W524: explicit fail-closed P12 watch-through binding + readiness row; W525 order (Luna frames + Gemini audio)
+- build/tools/test_p_readiness.mjs | last touched: f8584a7 W615: held P-stage failure releases once per adopted engine tree; readiness treats an elapsed typed retry time as eligible (EP001 P03 held after its QUOTA_EXHAUSTED pause elapsed)
+- build/tools/test_p_policy_admission_class.mjs | last touched: 76c1ceb W374: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_pipeline_migration.mjs | last touched: 66f5e97 W424: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_model_json.mjs | last touched: fe75271 W368: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_media_observation_packets.mjs | last touched: 37d0e49 W606: P12/P09 media review, watch-through and audio on Gemini 3.5 Flash-Lite (thinking high, 48k), 3.8 Flash escalation; live route contract check
+- build/tools/test_p_luna_routes.mjs | last touched: b6bf71d W521: production Codex account registry (A/B/C), login-verified selection, pre-dispatch fallback
+- build/tools/test_p_input_revision.mjs | last touched: 9a3326a W451C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_gate_roundtrip.mjs | last touched: 7c6cb48 W418: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_p_engine_rebind.mjs | last touched: 2e52c01 W605: stage identity binds only the routes and config a stage consumes (a new P05 route no longer refreezes P00)
+- build/tools/test_p_editorial_session.mjs | last touched: b6bf71d W521: production Codex account registry (A/B/C), login-verified selection, pre-dispatch fallback
+- build/tools/test_rule_registry.mjs | last touched: 02c4367 fix: ship 99 preship failures - restore declared journal receipt + heartbeat skip, lazy sourcing vocabulary, declared fixture provider profiles, registry plan/tools scope; carry-forward registry row; director_guard repo: pointers; SessionStart guard
+- build/tools/test_route_requalification.mjs | last touched: 8b43e28 P12 actual-media requalified live (free keys) and promoted; requalifier promotes evidence-dir results; lane.sh refuses free models before adding a worktree
+- build/tools/test_route_implementation_identity.mjs | last touched: 6d078ce W648: register the p12-media-tiebreak-image route (P12 route identity; Haiku non-accepting tie-break per DECISIONS 2026-10-18); qualification identity marker moved with the prompt
+- build/tools/test_route_health_codex_accounts.mjs | last touched: e65878a fix: an adopted engine release is part of the stage retry route identity
+- build/tools/test_rights_reprojection.mjs | last touched: 80f014b fix: approved stock licences are supported again and known rights cite their record page (EP001 P05: every pair refused as 'rights unknown')
+- build/tools/test_review_scoring.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_review_provider_pool.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_review_gateway_qualification.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_review_gateway_contracts.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_review_funnel.mjs | last touched: 3cfdf08 perf: add review funnel and performance metrics primitives
+- build/tools/test_review_frontier_scope.mjs | last touched: 4ac92ac fix: freeze exact S15 frontier widening
+- build/tools/test_review_frontier.mjs | last touched: 0bb738b fix(s15): preserve untouched sparse review gaps
+- build/tools/test_review_contract_identity.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_reuse_ledger.mjs | last touched: f3ce5ed fix: reuse ledger refused test paths containing the word secret (run 28 preship crash)
+- build/tools/test_reuse_identity.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_reuse_guard_hardening.mjs | last touched: c54046e W456A: common reuse ledger + test/preship enforcement (Luna from Astra schematic)
+- build/tools/test_reuse_audit.mjs | last touched: bc87a93 W538+W539+W541: reusable tool-calling tests, one-pass preship pool, reuse audit with REUSE_DEFECT verdicts
+- build/tools/test_retention_thumbnail.mjs | last touched: db63c5b W376: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_retention_feedback.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_resume_anytime.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_research_evidence.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_render_reuse_ledger.mjs | last touched: 8fbc751 W504: P05/P11/P12 cross-run reuse
+- build/tools/test_render_output_contract.mjs | last touched: 010300d test(render): lock canonical output and provenance convention
+- build/tools/test_render_oracle_static.mjs | last touched: 6d86fa0 W504 follow-up: oracle wiring assertions match pooled P11 audits
+- build/tools/test_render_oracle.mjs | last touched: 6d86fa0 W504 follow-up: oracle wiring assertions match pooled P11 audits
+- build/tools/test_render_input.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_render_graph_compile.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_render_bridge.mjs | last touched: ce76b16 treatments: registry + carry-through + look profiles; disk budget; 3D sources
+- build/tools/test_release_train.mjs | last touched: 4c0b345 W611: ship_release refuses while dispatched lane work is uncollected (one batched release train)
+- build/tools/test_release_reuse_ledger.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_release_marker.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_recovery_resume.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_ship_wallclock_review.mjs | last touched: dd03646 W594: stage/ship wall-clock reviews compare against a per-work baseline so history growth shows as a regression
+- build/tools/test_ship_preflight_reuse.mjs | last touched: b8edf7e W550+W547: ship phase reuse receipts, fast preship reuse verification, runner-owned test temp, guarded temp sweeps, repo disk floor, reused ship preflight walk
+- build/tools/test_ship_preflight.mjs | last touched: 9eaa06d W604 (Sol, director-integrated): every preship test traced (zero candidate scope; @git inputs, ffmpeg/lavfi parsing, journal child recovery, fixture temp dirs); allowlist 3; slow tests cut (release train 1087->264 s, recovery memo 254-398->19-47 s); two identical preship selections reuse all 358 tests (78.6 s / 73.3 s)
+- build/tools/test_sfx_mixed_plan.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_sfx_library.mjs | last touched: f807910 integrate W126 (S10 empty inventory, 470-row -> 235-allocation adapter, shadow_run), W124 (metadata-only media library, small-asset allow-list, S30/sweeper purge), W128 (S18 still-image treatment), W125 (95-rule registry with enforcement)
+- build/tools/test_sfx_kit.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_sfx_generation_manifest.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_sfx_autoplace.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_semantic_frame_cache.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_secret_redaction_slugs.mjs | last touched: bfe6967 test: pool batch sealing assertion accepts W193's equivalent persisted-form hashing
+- build/tools/test_script_package.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_script_beat_lineage.mjs | last touched: 4dc4aef feat(render): complete phase-3 portability and explicit beat lineage
+- build/tools/test_schema_check.mjs | last touched: e73fa1b schema_check resolves Sibling.schema.json#/pointer refs (StoryboardAllocationV1 receipt never validated); P07 overlay step resolves requirementId via option id
+- build/tools/test_scene_router.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_s24_slice_resume_contract.mjs | last touched: 91cf2b4 W87 follow-up: refresh_provider_limits imports writeJson (provider-limit refresh would crash); S24 contract accepts renameWithRetry; W87 tests build fixture episode ids instead of hardcoding them
+- build/tools/test_s15_verifier_exclusions.mjs | last touched: 4e37211 Integrate Sol-approved S15 source successor safety delta
+- build/tools/test_s15_successor_route_policy.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_s15_s30_no_network_guard.mjs | last touched: 9f2d790 release: add S15-S30 qualification handover
+- build/tools/test_s15_route_provenance.mjs | last touched: 6f85dbc W316: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_s15_parent_assignment_snapshot.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_s15_exact_review_scope.mjs | last touched: 77db9e0 preship runs the protected CRITICAL suite and every test naming a deleted/renamed file; S15 scope test reads the archived repair script
+- build/tools/test_s15_exact_assignment_merge.mjs | last touched: f51d037 fix(s15): honor active exclusion status in restoration
+- build/tools/test_s15_evidence_repair.mjs | last touched: 44cdcb9 test: S15 evidence-repair fixture carries W187 context-fit evidence for narrative B-roll
+- build/tools/test_s12_provider_timing.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/test_s11_bridge_recovery.mjs | last touched: 1ff8ee5 fix(autopilot): recover deterministic library review
+- build/tools/test_s09_terminal_recovery.mjs | last touched: 0249945 fix: resume known S09 media-plan terminal failure
+- build/tools/test_s09_media_plan.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_s05_transcription_retry.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_run_config.mjs | last touched: cab1968 fix: full-suite blockers for the genesis release
+- build/tools/test_runtime_sync_liveness.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_runtime_record_migrations.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_runtime_quiesce_scope.mjs | last touched: fe415ef W552B: P04 'enough' is per-channel mix-aware (footage-required slots, projected primary mix vs hard-locked channel targets, typed P04_MIX_GAP); fix ship 110 adoption ENOBUFS
+- build/tools/test_terminal_review_recovery.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_terminal_assignment.mjs | last touched: 8f63a5a S15: infeasible review graph seals picks and gaps and exits 0 so gap recovery and the treatment ladder run; widening carries forward matching verdicts and picks; S15 step failures reopen once per new engine tree (W172)
+- build/tools/test_temporal_frame_verdict.mjs | last touched: b057bb1 fix: add qualified Flash temporal fallback lane
+- build/tools/test_temporal_frame_packet.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_supervisor_state_reference.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_superseded_run_media_purge.mjs | last touched: 07ef2e4 Superseded-run purge honours W569: a file any episode record names (every P05 cache entry, model calls, receipts, the current run) stays until the user-confirmed clear unless the current run holds identical bytes; only unreferenced files and exact duplicates are released
+- build/tools/test_subagent_model_guard.mjs | last touched: 653591f subagents-haiku-only: default subagent model haiku, sonnet denied, strict Files/Budget/Stop brief enforced by hook
+- build/tools/test_streaming_json.mjs | last touched: 41a8f58 fix(json): streaming reader emptied a string whose opening quote ended a 64 KiB chunk; W365 test expects adapter credentials
+- build/tools/test_streaming_batch_hash.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/test_storyboard_variety.mjs | last touched: ea3b2c9 W647: P07 enforces the retention reuse cap episode-wide (VARIETY_ASSET_OVERUSE: a still or one video moment at most exactAssetReuseMax uses, callbacks >= callbackMinSpacingSec; a long video's distinct P05 moments count as distinct shots; unfixable when no other candidate); prompt rule added
+- build/tools/test_storage_preflight.mjs | last touched: b8edf7e W550+W547: ship phase reuse receipts, fast preship reuse verification, runner-owned test temp, guarded temp sweeps, repo disk floor, reused ship preflight walk
+- build/tools/test_still_motion.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_startup_zero_touch_contract.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_stage_wallclock_review.mjs | last touched: dd03646 W594: stage/ship wall-clock reviews compare against a per-work baseline so history growth shows as a regression
+- build/tools/test_stage_wallclock_overhead.mjs | last touched: af2a63b W528: stage wall-clock review after every P stage (user HARD RULE): sampled CPU profile, phase timings, CPU vs wait, history/budget verdict, deduplicated speed-up items, STAGE_WALLCLOCK_REVIEW line
+- build/tools/test_stage_timing.mjs | last touched: d31654c W455: P00-P13 wall-clock budgets and P-stage timing (watchdog HARD RULE)
+- build/tools/test_stage_retry_store.mjs | last touched: f8584a7 W615: held P-stage failure releases once per adopted engine tree; readiness treats an elapsed typed retry time as eligible (EP001 P03 held after its QUOTA_EXHAUSTED pause elapsed)
+- build/tools/test_stage_input_fingerprint.mjs | last touched: 5809aa2 W378: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_stage_checkin.mjs | last touched: ef3d8e3 W575 follow-up: first stage check-in counts CPU from zero when the first sample lands after start (live P04/P05 check-ins showed cpu=+?)
+- build/tools/test_spoken_text.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_spend_ledger_lock.mjs | last touched: bd55998 Qualification run #5 fixes: spend-ledger lock retries Windows EPERM/EACCES contention with backoff (concurrent fixtures crashed the catalog run; test_spend_ledger_lock reproduces), per-process vote concurrency 4->18 (it serialised the 6-way treatment reviews), both fixtures record gate/review wall clock, WALLCLOCK refuses stale summaries
+- build/tools/test_spatial_visuals.mjs | last touched: eebd5e2 engine: finish adaptive contract — speaking-rate source, format precedence, spatial/review budgets, purpose-aware face/action gates, generalized grocery query/scene grammar, unified transitions; regressions fixed (W37-B)
+- build/tools/test_sourcing_query_planner.mjs | last touched: 60154db feat(sourcing): W535 per-provider query profiles from live probes; NARA filters as URL params; DPLA and Pexels qualified
+- build/tools/test_sourcing_policy.mjs | last touched: 15b1c1f Provider capability profiles drive S12 routing and provider-native query formats (docs checked 2026-10-01); routing falls back to media-compatible providers rather than none (W213)
+- build/tools/test_source_query_propagation_offline.mjs | last touched: ca09e25 W362: suite aligned with the W360 provider rule; schema validator enforces allOf and if/then/else
+- build/tools/test_source_query_contract.mjs | last touched: c437c12 engine: W65-W71 — input-change retry, release train + content-addressed evidence, channel doctor, failure taxonomy + auto-repair, 46 adopted HyperFrames treatments, full catalog index + per-channel catalogPolicy, provider capability gaps
+- build/tools/test_source_page_pairs.mjs | last touched: 391c510 W638 Part 1: before/after from the claim's cited source pair (source_page_pairs.mjs; P04 paired-media data kind; DataValueSetV1 image-pair; P06 inventory; P10 before-after-wipe/comparison materialization); director fixes: unresolved code NOT_RESOLVED (row enum has no NOT_FOUND), fetch/robots/download failure is a TRANSIENT_FAILURE/RIGHTS_UNKNOWN outcome, never a P04 crash
+- build/tools/test_sot_update.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_sot_phase_b.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_sot_phase_a.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_siglip_scorer.mjs | last touched: dfc5455 W649: shadow-only test matches real imports; fileURLToPath for paths with spaces
+- build/tools/test_shot_splitting.mjs | last touched: 7ac3243 ship 61 preship fixes: tests await the async per-stage gate facade (W493), rule registry + shot-splitting point at P07/P03 gate modules, QA reuse identity test matches W491 session-free keys
+- build/tools/test_validate_once_lineage.mjs | last touched: 3d08a65 W450A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_validate_architecture_image_route.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_undefined_identifiers.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_tracked_annotation.mjs | last touched: d6d6ece Tracked-annotation ghost metric counts separate subject-coloured blobs only: the extracted frame can run one frame ahead of the DOM box, and since b957385 lights the subject's leading edge the offset strip of the subject itself was counted as a ghost (qualification #9 spotlight)
+- build/tools/test_treatment_stat_callout.mjs | last touched: c1140b2 W279: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_status_validation.mjs | last touched: b9b2f91 W352: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_registry.mjs | last touched: 0abc665 F17: loadTreatmentRenderer falls through to the module export when an adapter declines a specifier
+- build/tools/test_treatment_ranking.mjs | last touched: 214efac F22: P07 shortlists always offer the plain real-media baselines (still-motion, video); rehearsal seed offers each requirement's fitting treatments, target-aware synthetic editors
+- build/tools/test_treatment_qa_review.mjs | last touched: 012a571 Semantic-review tie-break = Claude Haiku 5.5 on the desktop bridge (independent family; 3.8-flash had ~20 RPD/key); bridge scans the engine root; bridge-haiku agent; live-proven
+- build/tools/test_treatment_qa_profiles.mjs | last touched: 3c24d9b W629: deterministic HyperFrames check gate + pinned calibrated S27 reviewer (F22); director labels 46-sheet calibration set (9 FAIL/37 PASS); live gate + vote evidence
+- build/tools/test_treatment_precompute.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_planner.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_ladder_identity.mjs | last touched: 10f9c0b checks derive expectations from the blueprint resolver: media policy, domain bands, S08 args; lock hashes narrowed; S08-S30 producer-to-validator contract tests; supervisor false-blocker-suspect triage; HARD RULE + static test (W199)
+- build/tools/test_treatment_hyperframes_binaries.mjs | last touched: c802c05 render: one HyperFrames producer session per --all run (W205, 28% faster on fixture); supervisor: adopted engine tree resets stage retry counters
+- build/tools/test_treatment_fixture_qa.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_treatment_fallback.mjs | last touched: 0d342dc P10 treatment fallback collects every failing beat in the pass into one COVERAGE_BLOCK (batch rule) with failed attempts by treatment
+- build/tools/test_treatment_dispatch.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_treatment_diagram.mjs | last touched: 2f4fbee W340: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_comparison.mjs | last touched: 5f3f9a0 W282: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_check_gate.mjs | last touched: ed40393 Treatment gate: a project is shared unless its one treatment spans the whole composition. Gating one case of the multi-case fixture (incremental path) put keepsMoving over the whole timeline (camera-dolly-zoom at 90 s: 'nothing moves between 0s and 90.24s'), sampled 9 evenly spaced times across 121 s instead of the case window, and attributed other scenes' findings to the case
+- build/tools/test_treatment_chart.mjs | last touched: c1140b2 W279: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_carrythrough.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_treatment_capabilities.mjs | last touched: 7da78cb Capability metadata: canonical data kinds, table-only derivation; lifecycle fields out of registry identity
+- build/tools/test_treatment_callout.mjs | last touched: 78024ae qualification: video checks measure the approved credit at full res and probe below the fixture label; long credits wrap (production chip + module); W482 callout arrow/labels + object-3d 28px labels; W483 choropleth edge layer; fixture --only for director iteration
+- build/tools/test_treatment_3d_schema.mjs | last touched: 9e92b5e W354: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_transparent_image_artifacts.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_transcript_path.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_transcript_cue.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_tracking_result.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_title_safe_containment.mjs | last touched: 27f44a2 W635 collected: title-safe 10% from adaptive safeMarginPx; measured containment via pinned hyperframes check --json layout codes (verified on a real chapter); designed full-bleed layers stay uninset
+- build/tools/test_timestamp_authority.mjs | last touched: 42da4ea feat(render): make timestamp bridge canonical and immutable
+- build/tools/test_test_temp.mjs | last touched: 5c0e755 fix: ship 108 preship failures
+- build/tools/test_w467_p09_readiness.mjs | last touched: 241564e fix: P09 audio response answers as a per-question object with its own enum (W476B)
+- build/tools/test_w466_p11_p12_contracts.mjs | last touched: 42c8495 P12 qualification: request ids bound to the run (Gemini admission refused reused ids with the W648 prompt); observer keeps the real dispatch failure reason
+- build/tools/test_w461_licensing_easing.mjs | last touched: cc5e29d feat: licensing easing for USGS/NOAA/DPLA and Freesound CC0 SFX library (W461, user-approved)
+- build/tools/test_w458_provider_repairs.mjs | last touched: 9eaa06d W604 (Sol, director-integrated): every preship test traced (zero candidate scope; @git inputs, ffmpeg/lavfi parsing, journal child recovery, fixture temp dirs); allowlist 3; slow tests cut (release train 1087->264 s, recovery memo 254-398->19-47 s); two identical preship selections reuse all 358 tests (78.6 s / 73.3 s)
+- build/tools/test_w366_timeline_motion.mjs | last touched: 37a7739 W366: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w366_scale_geometry.mjs | last touched: 37a7739 W366: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w366_route_geometry.mjs | last touched: 37a7739 W366: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w366_choropleth_binding.mjs | last touched: b5856b4 W627: map-choropleth renderer (visible ramp, matched legend, clean style, wide->target camera) + Natural Earth admin-1 US-state joins; S27 reruns in the full qualification
+- build/tools/test_w366_callout_binding.mjs | last touched: 78024ae qualification: video checks measure the approved credit at full res and probe below the fixture label; long credits wrap (production chip + module); W482 callout arrow/labels + object-3d 28px labels; W483 choropleth edge layer; fixture --only for director iteration
+- build/tools/test_w365_provider_transfers.mjs | last touched: e3e7f85 P05: an aborted media download closes its pair, never the stage; ship pre-stop sweep quick; EP001 wrap-up plan decision; W605 order
+- build/tools/test_w365_provider_requests.mjs | last touched: b174b61 W502: fair-use fallback for any provider's unclear-rights media, stills included
+- build/tools/test_w365_producer_boundaries.mjs | last touched: 3d8b328 W393-W413: EP001 readiness candidate work (offline-accepted: W401 34/34, W402 39/39, W412/W413)
+- build/tools/test_w365_delivery_runtime.mjs | last touched: db63c5b W376: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w365_chapter_contract.mjs | last touched: 0ee2773 W365C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w365_candidate_recovery.mjs | last touched: fe75271 W368: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w365_candidate_evidence.mjs | last touched: a1ce022 fix: checked-pair schema drift, stale W365 fixtures, configured image model
+- build/tools/test_w365_audio_render.mjs | last touched: e13c86d fix: run 29 preship failures from W456C/W456E
+- build/tools/test_w360_provider_qualification.mjs | last touched: 858964b W360A: provider qualification (Luna, director-completed: Pixabay over-limit test follows the fail-closed rule)
+- build/tools/test_w360_provider_probe_adapters.mjs | last touched: 858964b W360A: provider qualification (Luna, director-completed: Pixabay over-limit test follows the fail-closed rule)
+- build/tools/test_w360_committed_provider_eligibility.mjs | last touched: d21851e F16: web-discovery docs audit healthy after live PASS; committed-eligible pin includes it
+- build/tools/test_w358_p04_p06_real.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_w358_p00_p03_real.mjs | last touched: 55d042b F21 part B: tracked annotation end to end (two-model subject grounding -> P06 tracked options -> P07 tracking -> P10 source offset)
+- build/tools/test_w358_lifecycle_real.mjs | last touched: cab1968 fix: full-suite blockers for the genesis release
+- build/tools/test_w27_sound_design.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w27_section_sound.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w248b_scale_risks.mjs | last touched: f2141dd fix: pool source mutation fails fast with the changed paths (no silent serial re-run); w248b test temp leaves the source tree
+- build/tools/test_w23_i_integration.mjs | last touched: db63c5b W376: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_w22c_providers.mjs | last touched: 4c8b170 Integration fixes: lineage verify works without HEAD (typed CORRUPT kept); W593 scale test 1/10/30 with a real cost assertion + git-heavy; judge test reads per-candidate protected context (W600 layout); w22c forces the bridge path (no live CLI call)
+- build/tools/test_vo_master.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_visual_fill_priority.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_video_treatment.mjs | last touched: 6a85eb4 test: video registry status follows the published receipt
+- build/tools/test_verified_release_cache.mjs | last touched: af396aa fix(ship70 preship): verified-release cache lives in the git common dir, never the working tree
+- build/tools/test_w532_p04_admission.mjs | last touched: 84ab2ba W532 (director-reviewed): a query refused at admission is recorded as its own terminal unit and P04 continues; reruns reuse the refusal; stage fails typed only when >20% or a whole requirement is refused; refusal ledger in P04 outputs. Director: refusal lookup only on a query's first page (scale reads unchanged)
+- build/tools/test_w529_p04_speed.mjs | last touched: 123974a W529: P04 wire-identical search dedupe + fan-out, batched page writes (3N+3 -> N+3), provider concurrency within documented ceiling, cross-channel metadata search cache in the git common dir
+- build/tools/test_w525_watchthrough_split.mjs | last touched: 37d0e49 W606: P12/P09 media review, watch-through and audio on Gemini 3.5 Flash-Lite (thinking high, 48k), 3.8 Flash escalation; live route contract check
+- build/tools/test_w524_watchthrough_readiness.mjs | last touched: 3265b7f W524: explicit fail-closed P12 watch-through binding + readiness row; W525 order (Luna frames + Gemini audio)
+- build/tools/test_w519_p12_operation_repairs.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_w518_p10_enhancement_gate.mjs | last touched: 26844b5 W518: P10 gate validates the media-enhancement outputs P11 renders
+- build/tools/test_w517_media_fingerprints.mjs | last touched: 2459b8f W517: perceptual fingerprints captured at P05 and P13 so channel memory catches cross-episode near-duplicates
+- build/tools/test_w516_crossref_gate.mjs | last touched: 7c71dc6 W516: P11 cross-reference gate - every on-screen number traces to the chapter narration or a bound data value
+- build/tools/test_w515_p12_repair_wiring.mjs | last touched: 338f86d P07 overlays on ladder-pending shots move with their shot; four latent stage-chain bugs fixed (EP001 rehearsal)
+- build/tools/test_w515_critic_and_must_avoid.mjs | last touched: 6e78aa3 W515: production wiring of the P12 repair loop, repair memory, must-avoid and coverage auto-reopen
+- build/tools/test_w515_coverage_reopen.mjs | last touched: 3bdb3a0 W601: O(1) stage retry store (hashed file per unit, locked one-time migration); P05 and rebind read through the store API
+- build/tools/test_w513_media_enhance.mjs | last touched: 9f79e27 W513: S-era media enhancement carried into P10
+- build/tools/test_w512_fallback_ladder.mjs | last touched: 32c329f F18: claim-aware fallback ladder - map/data rung right after the archives for map/data/location shots and abstract claims; literal shots keep it late
+- build/tools/test_w511_media_memory.mjs | last touched: 929dd42 W511: channel learning memory (usage, accepted/rejected, source trust)
+- build/tools/test_w510_p05_moment_index.mjs | last touched: 55d042b F21 part B: tracked annotation end to end (two-model subject grounding -> P06 tracked options -> P07 tracking -> P10 source offset)
+- build/tools/test_w507_visual_integrity.mjs | last touched: 6071c50 Test tracer unescapes ffmpeg filter paths (lut3d=file=C\:/... became the bogus probe C/:/... and failed preship validation_recorded); w507 temp root outside the repo; malformed-input error names the key
+- build/tools/test_w506_premium_gates.mjs | last touched: 6c485df W506: S-era premium gates ported to P11 chapter audit
+- build/tools/test_w505_stage_short_circuit.mjs | last touched: 0048562 W505: P stage short-circuit before producer
+- build/tools/test_w503_text_repair.mjs | last touched: 9fe636f W503: repair Windows-1252 mojibake at P01 ingestion
+- build/tools/test_w497_p05_visual_judge.mjs | last touched: 0f054c1 W578: the W567 Haiku judge never ran in production - the runtime spread the legacy Gemma p05VisualJudge into stage services, so P05 judged with Gemma + Luna; runtime strips it and a production verdict from any other model fails as ROUTE_DRIFT
+- build/tools/test_w495_p04_sourcing.mjs | last touched: dc5778b W653: DPLA/Trove archival family; non-text variants keep exact-query context instead of failing P04
+- build/tools/test_w494_field_contracts.mjs | last touched: 9b61377 fix(P06-P12): readers use the fields real producers write (W494 audit F1-F9)
+- build/tools/test_w490_cross_run_media.mjs | last touched: 7c91c67 W489-W493: DPLA NARA media endpoints + receipt, cross-run CAS reuse, per-unit P05/P08 checkpoints + P12 QA reuse, supervisor pass memo/timers, per-stage gates + selective rebind; never park a launcher that did not spawn
+- build/tools/test_w481_treatment_geometry.mjs | last touched: 78024ae qualification: video checks measure the approved credit at full res and probe below the fixture label; long credits wrap (production chip + module); W482 callout arrow/labels + object-3d 28px labels; W483 choropleth edge layer; fixture --only for director iteration
+- build/tools/test_w477_harness_identity.mjs | last touched: 27bcb99 perf: adoption reuses the release critical-suite record when its input bytes verify (skips ~15 min replay)
+- build/tools/test_w475_p_audio_benchmark.mjs | last touched: 241564e fix: P09 audio response answers as a per-question object with its own enum (W476B)
+- build/tools/test_w474_validate_once.mjs | last touched: 53a9465 perf: validate once across preship/release/adopt + contained test temp (W471/W474/W474B/C/D)
+- build/tools/test_w474b_temp_containment.mjs | last touched: b8edf7e W550+W547: ship phase reuse receipts, fast preship reuse verification, runner-owned test temp, guarded temp sweeps, repo disk floor, reused ship preflight walk
+- build/tools/test_w473_unit_reuse.mjs | last touched: c2b602a Treatment fixtures run the deterministic check gate then the semantic review on full frames (shared runTreatmentFixtureQa); S27 renamed to treatment semantic review across the live treatment-QA stack + P12 adapter (guard rule treatment-qa-no-legacy-stage-names)
+- build/tools/test_w471_pool_tail.mjs | last touched: 6efbe85 perf: git-heavy test lane runs 3 wide, longest first (one serial lane set ~30 min of every preship)
+- build/tools/test_w470_plan_inputs.mjs | last touched: 3b31a2a fix: canonical test plan keeps non-file inputs in validated externalInputs (W470, ship 43 release blocker)
+- build/tools/test_w469_p01_admission.mjs | last touched: 4f9a69d fix: EP001 P01 Luna admission accepted only sha256:-prefixed context hashes (W469 root cause)
+- build/tools/test_w602_gemini_request_format.mjs | last touched: e64e819 W607/W608: no Claude CLI anywhere; P05 Gemini 3.5 Flash-Lite thinking high decides alone at the max budget; judge fixes
+- build/tools/test_w593_lineage_incremental.mjs | last touched: f16153a W593 test: 1/5/12 releases (30 replayed the old full read in 221 s under pool load and timed out ship 132 preship); W604 order: no candidate-scope tests on ship
+- build/tools/test_w586_preflight_vanish.mjs | last touched: e7d42a8 W586: ship preflight skips a channel file that vanishes mid-walk (the autopilot rewrites run state concurrently); ship 129 failed on an alignment_binding.json archived by an engine rebind
+- build/tools/test_w583_stage_unit_errors.mjs | last touched: c6e0106 test_w583: P05 per-pair content-error closing now lives in lib/p05_pair.mjs (W592 split)
+- build/tools/test_w583_p10_p13_unit_errors.mjs | last touched: 146d162 W583: one bad unit no longer blocks P10, P11 or P13
+- build/tools/test_w583_p09_unit_errors.mjs | last touched: 37d0e49 W606: P12/P09 media review, watch-through and audio on Gemini 3.5 Flash-Lite (thinking high, 48k), 3.8 Flash escalation; live route contract check
+- build/tools/test_w583_p07_p08_unit_errors.mjs | last touched: ef06300 W583: one bad P07/P08 unit closes only that unit instead of BLOCKING the stage as SCHEMA_MISMATCH
+- build/tools/test_w582_p05_sheet_content_error.mjs | last touched: 164381b W582: a candidate whose P05 judge sheet cannot be rendered closes only its pair; EP001 P05 was BLOCKED non-retryable at 02:49 by one unreadable sheet and sat idle six hours
+- build/tools/test_w581_p05_pair_content_error.mjs | last touched: 0c5a15f W581: an unusable candidate (over size cap, empty, undecodable) closes only its P05 pair; EP001 P05 was BLOCKED non-retryable by one 100 MB+ Wikimedia panorama
+- build/tools/test_w580_download_retry_cap.mjs | last touched: f661573 W580: download() never sleeps a Retry-After over 30 s - it rethrows with nextEligibleAt (EP001 P05 slept 600 s on four download slots twice; site found by the W577 LONG_TIMER audit at http.mjs:354)
+- build/tools/test_w579_trace_journal.mjs | last touched: ed9007e W591: trace journal recovers bodies of killed/early-exit test children; release-train traceable
+- build/tools/test_w578_p05_judge_route.mjs | last touched: 8e4e740 W602: P05 Gemini 3.5 Flash-Lite judges first in Google's request format (systemInstruction, labelled per-part HIGH-res images, instruction after media, JSON schema, thinkingLevel low), keys paced per project via the llm_client ledger; Haiku confirms only accepts; pair identity binds judge semantics, not transport
+- build/tools/test_w576_frontier_identity_memo.mjs | last touched: ca346d3 W589: P04 frontier shares one adopted-qualification read per 60 s window across all protected queries (was one per query, ~22% of replay CPU)
+- build/tools/test_w545_engine_rules.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_w545_cleanup.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_w544_alternate_paths.mjs | last touched: 02c4367 fix: ship 99 preship failures - restore declared journal receipt + heartbeat skip, lazy sourcing vocabulary, declared fixture provider profiles, registry plan/tools scope; carry-forward registry row; director_guard repo: pointers; SessionStart guard
+- build/tools/test_w538_trace_tools.mjs | last touched: ae624e8 W660: tracer resolves git path arguments against git's -C directory
+- build/tools/test_w538_trace_inputs.mjs | last touched: 67c26a2 W562: lane work (see plan/orders/W562/W562.report.md)
+- build/tools/test_w537_media_pacing.mjs | last touched: c2ebb98 W675: archival provider limits from measured key quotas (Europeana 45k/h, Smithsonian 900/h, Wikimedia 180/min shared account bucket, DPLA 3/s)
+- build/tools/test_w536_provider_native.mjs | last touched: f338b5b feat(sourcing): W536 provider-native shapes, page traversal and short-keyword queries; profiles re-selected from live probes
+- build/tools/test_w535_provider_query_profiles.mjs | last touched: f338b5b feat(sourcing): W536 provider-native shapes, page traversal and short-keyword queries; profiles re-selected from live probes
+- build/tools/test_w534_provider_yield.mjs | last touched: 9c83ba8 W534 (director-reviewed): youtube keeps good videos when yt-dlp reports per-item unavailable/private/removed/gated (was whole-page terminal); internet-archive selects audio files for audio requests
+- build/tools/test_workstation_acceptance_s15_s30.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/test_workspace_hygiene.mjs | last touched: d92305d engine: preship exempts the release candidate projection; hygiene fixtures register their engine root (W424 drift)
+- build/tools/test_workflow_resume_preflight.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_workflow_resume_cursor.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_worker_scheduler_failure.mjs | last touched: 6201c6a fix scheduler zero-capacity spin
+- build/tools/test_worker_orchestration.mjs | last touched: 7eae4d0 W331: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_wikimedia_media_policy.mjs | last touched: 0531a25 W676: Wikimedia media downloads follow the Robot Policy (2 connections across upload+thumb, 24 Mbps per 10 s)
+- build/tools/test_web_discovery.mjs | last touched: f770d29 F16: web-discovery QUALIFIED (user approved 2026-10-16) with live PASS receipt; keyless qualification canary (no Parallel/Tavily inside the declared probe endpoints); provider census includes web-discovery
+- build/tools/test_w87_runtime_write_inventory.mjs | last touched: 91cf2b4 W87 follow-up: refresh_provider_limits imports writeJson (provider-limit refresh would crash); S24 contract accepts renameWithRetry; W87 tests build fixture episode ids instead of hardcoding them
+- build/tools/test_w680_ia_renditions.mjs | last touched: a08abc5 W680: internet-archive best rendition under the transfer cap, preview frames, field-scoped search
+- build/tools/test_w619_claim_levels.mjs | last touched: c451569 W619: P03 beat claim levels (literal/representative/abstract) derived from the planner visual role, no re-plan; P05 rejects GENERIC on literal shots (generic-literal)
+- build/tools/test_w606_model_route_contract_check.mjs | last touched: c18f7e1 Preship fixes: artifact-set schema sync (W637 mediaType); treatment_fallback fixture sets its own unqualified state; w495 regexes follow bf2288d/openOnly; w606 dry-run validates the audio benchmark inside its approval window (no clock-driven failure)
+- build/tools/test_w605_run_config_schema.mjs | last touched: c9ba09b W605 route-projection keys are first-class everywhere: shared key pattern (checkpoint store) and current-hash resolver (P00 readiness)
+- build/tools/validate_architecture.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/test_zero_touch_delivery.mjs | last touched: 7da2f4e W571: nothing episode-scoped is deleted until the user confirms "safe to clear" (durable per-episode record with verbatim statement + sha256 bound to the final video); P13/S30/stale sweeps/disk budget retain media without it; npm run episode:clear previews then removes, keeping final video, metadata and thumbnails; disk budget reports NOT_AUTHORIZED_EPISODE_MEDIA only when a confirmed clear would cover the shortfall; test:affected 329/0 + clear-gate rerun
+- build/tools/test_youtube_qualification_probe.mjs | last touched: 9b847ec W437: Luna implementation of the W307 schematic (director-verified)
+- build/tools/test_youtube_packaging.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/test_work_unit_key.mjs | last touched: 1599c4e W273: Luna implementation of the W307 schematic (director-verified)
+- build/tools/validate_music_plan.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/validate_media_plan.mjs | last touched: bde81a0 preship: lane logs under plan/orders no longer force the serial first-failure fallback; media-plan domain-strategy binding applies when the config exists
+- build/tools/validate_credited_excerpts.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/verify_generated_media.mjs | last touched: 0775a69 S15-S18: S16 binds to exact raw or sourcing-semantic plan identity; per-allocation treatment history (no consecutive cards); exhausted review frontiers go to the bounded ladder (W181, rebased on W182/W184 as W181R)
+- build/tools/verify_final_media.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/validate_sfx_plan.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/verify_handoff_authorization.mjs | last touched: a84a996 HARDCODED sweep batch 2 (61 files) + designed-scene subsystem
+- build/tools/verify_library_review.mjs | last touched: b58ce9e W89 (integrated via W94): S07-S30 readiness fixes (BOM-tolerant stage_runner reads, rename retries in S15/S17/S27 reviewer routes, delivery integrity, media plan/census/library review fixes) onto the current engine
+- build/tools/verify_media_review.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/youtube_meta.mjs | last touched: ea968d9 W358E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/wm_login.mjs | last touched: e0ccdaa engine: channel projects pass preflight via the engine env/skills (W61); Opus authors creative decisions, Luna implements (W62)
+- build/tools/wassupdoc_autonomous.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/verify_transcript_sync.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/verify_sfx_review.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/verify_project_hardening.mjs | last touched: 5327bcc W641: preship pool CPU-bounded worker budget (total max(2, cpus-1); fs-heavy 4->2), adopted-provider fixture parallel checkout (create 58.7 s -> 33.4 s), PRESHIP_SLOWEST timing lines; director: general lane keeps its queue cap, test + registry row + tier
+- build/tools/verify_placement_advisory.mjs | last touched: 2c1f411 W106 pool placement-advisory artifact (validated, hash-bound; weak suggestions become gaps; pool-first only)
+- build/tools/verify_narration_review.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/verify_music_review.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/lib/w260_baseline.mjs | last touched: bd076bb W272: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/w194_real_command_preload.mjs | last touched: ea86252 pool-first S10 builds its hash-bound rights snapshot from the library index; dry-run/shadow flag consumed files no declared stage produces (W201 partial)
+- build/tools/lib/voice_isolation.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lib/undefined_identifiers.mjs | last touched: 4eaa7e0 Treatment fixture: timed media at the top level as gen.mjs places it (video hosts, hoisted tracked media above the section background) - HyperFrames lint video_nested_in_timed_element / media_missing_data_start; undefined-identifier scan knows the gate's in-page probe globals
+- build/tools/lib/treatment_qa_review.mjs | last touched: eaa0e21 Gemini throughput: admission counts input tokens only against TPM (reserving the 48k output budget let ~3 in-flight calls per key; Google accepted every call while the client refused locally), and each call considers every available key, capping network attempts instead of keys considered (concurrent calls collided on the same 2 keys). 18 concurrent review votes: 6/18 ok before, 18/18 after (67 s). Vote concurrency back to 18. Affects every production Gemini stage.
+- build/tools/lib/treatment_planner.mjs | last touched: 10f9c0b checks derive expectations from the blueprint resolver: media policy, domain bands, S08 args; lock hashes narrowed; S08-S30 producer-to-validator contract tests; supervisor false-blocker-suspect triage; HARD RULE + static test (W199)
+- build/tools/lib/treatment_ladder_identity.mjs | last touched: 10f9c0b checks derive expectations from the blueprint resolver: media policy, domain bands, S08 args; lock hashes narrowed; S08-S30 producer-to-validator contract tests; supervisor false-blocker-suspect triage; HARD RULE + static test (W199)
+- build/tools/lib/treatment_fixture_qa.mjs | last touched: dc63f5e Camera coverage: every still-camera move keeps its visible window inside the source content (contentBounds, default the frame); the dolly pan is clamped to the overscan and refused when subject margin and coverage cannot both hold. Both fixtures use a shared synthetic dolly scene (subject ~40% of frame) instead of padding a photo, which made a valid dolly impossible. Fixtures claim their working root before wiping it (a build-only check wiped a running qualification's render directory).
+- build/tools/lib/treatment_check_gate.mjs | last touched: ed40393 Treatment gate: a project is shared unless its one treatment spans the whole composition. Gating one case of the multi-case fixture (incremental path) put keepsMoving over the whole timeline (camera-dolly-zoom at 90 s: 'nothing moves between 0s and 90.24s'), sampled 9 evenly spaced times across 121 s instead of the case window, and attributed other scenes' findings to the case
+- build/tools/lib/transcript_path.mjs | last touched: befd707 fix(transcript): one canonical resolver; unblocks gen.mjs
+- build/tools/lib/transcript_cue.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/timestamp_resolver.mjs | last touched: 4dc4aef feat(render): complete phase-3 portability and explicit beat lineage
+- build/tools/lib/test_packaging_fixture.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/lib/terminal_assignment.mjs | last touched: 8f63a5a S15: infeasible review graph seals picks and gaps and exits 0 so gap recovery and the treatment ladder run; widening carries forward matching verdicts and picks; S15 step failures reopen once per new engine tree (W172)
+- build/tools/lib/temporal_frame_verdict.mjs | last touched: b057bb1 fix: add qualified Flash temporal fallback lane
+- build/tools/lib/structure_envelope.mjs | last touched: 5fea588 feat(structure): plan_structure.mjs — derive structural positions from the script
+- build/tools/lib/step_output_capture.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/stage_gates.mjs | last touched: 191726a W309E: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/spatial_visuals.mjs | last touched: eebd5e2 engine: finish adaptive contract — speaking-rate source, format precedence, spatial/review budgets, purpose-aware face/action gates, generalized grocery query/scene grammar, unified transitions; regressions fixed (W37-B)
+- build/tools/lib/source_credit_layout.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/lib/sot_safety.mjs | last touched: 96767c1 SOT phase A + growth: original-audio contract, per-channel YouTube lane, yt-dlp updater, restoration; retention loop, thumbnail A/B sets, stingers/risers (W34-SOT, W35-GROWTH)
+- build/tools/lib/sot_captions.mjs | last touched: 96767c1 SOT phase A + growth: original-audio contract, per-channel YouTube lane, yt-dlp updater, restoration; retention loop, thumbnail A/B sets, stingers/risers (W34-SOT, W35-GROWTH)
+- build/tools/lib/siglip_scorer.mjs | last touched: 9b0081a W649: free local SigLIP image-text scorer in shadow mode + W566C benchmark (AUC 0.740 after director padding fix)
+- build/tools/lib/ship_quiet.mjs | last touched: 1dcb8d3 W614: 180 s total deadline on 3.8 Flash escalation and strict P12/P09 media calls (first verdict stands, typed unconfirmed); P01 Luna route check verifies its W605 route projection
+- build/tools/lib/ship_phase_reuse.mjs | last touched: b8edf7e W550+W547: ship phase reuse receipts, fast preship reuse verification, runner-owned test temp, guarded temp sweeps, repo disk floor, reused ship preflight walk
+- build/tools/lib/sfx_generation_manifest.mjs | last touched: 2e3e6d0 sfx: bind reviews to every resumed producer run
+- build/tools/lib/sfx_autoplace.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/lib/semantic_frame_cache.mjs | last touched: 0cad2eb fix(s27): reject incomplete frame cache timing identity
+- build/tools/lib/selection_identity.mjs | last touched: eebd5e2 engine: finish adaptive contract — speaking-rate source, format precedence, spatial/review budgets, purpose-aware face/action gates, generalized grocery query/scene grammar, unified transitions; regressions fixed (W37-B)
+- build/tools/lib/script_shape.mjs | last touched: da33830 feat(structure): measure script shape from the typed claims block
+- build/tools/lib/scene_router.mjs | last touched: efa858e S15-S18: calibrated beat roles, soft narrative place/era, public-domain archival widening, still-based cards (W168); hard-wired fill priority, variety caps, card cap, held beats continue, legacy+pool-first parity, S18 enforcement (W169)
+- build/tools/lib/scene_bindings.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/lib/s15_parent_assignment_snapshot.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lib/s15_exact_assignment_merge.mjs | last touched: f51d037 fix(s15): honor active exclusion status in restoration
+- build/tools/lib/s15_evidence_repair.mjs | last touched: 1f4eb87 fix(s15): bind temporal provenance at provider boundary
+- build/tools/lib/s15_current_batch_continuation.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/s12_provider_timing.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/s12_pool_routing.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/lib/review_schema.mjs | last touched: dc1e381 fix(review): escalate on full schema violations
+- build/tools/lib/review_provider_pool.mjs | last touched: 9fe2442 W540+W544+W545+W546: closed rebind table, no silent alternate paths, every rule names its test assertion, director rules in code
+- build/tools/lib/review_gateway_qualification.mjs | last touched: 6a735ab fail closed on OmniRoute provenance gaps
+- build/tools/lib/review_gateway_probe.mjs | last touched: d900126 persist redacted qualification route provenance
+- build/tools/lib/review_funnel.mjs | last touched: 3cfdf08 perf: add review funnel and performance metrics primitives
+- build/tools/lib/reviewed_still_asset.mjs | last touched: efa858e S15-S18: calibrated beat roles, soft narrative place/era, public-domain archival widening, still-based cards (W168); hard-wired fill priority, variety caps, card cap, held beats continue, legacy+pool-first parity, S18 enforcement (W169)
+- build/tools/lib/retention_feedback.mjs | last touched: ea545bf W294: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/research_evidence.mjs | last touched: 85c78fb research merge: numeric worker confidence (0.98) is normalized to the ledger's label convention
+- build/tools/lib/candidate_eligibility.mjs | last touched: cc5e29d feat: licensing easing for USGS/NOAA/DPLA and Freesound CC0 SFX library (W461, user-approved)
+- build/tools/lib/asset_manifest.mjs | last touched: 07dbe68 W358C: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/artifact_set_schema.mjs | last touched: 28e5e39 fix: real-data rehearsal reaches P06 (P04/P05 contract drift)
+- build/tools/lib/analysis_envelope.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/ai33_pronunciation_dictionary.mjs | last touched: 768f89b W456D: model calls, media CAS/search/fetch, TTS and AI33 reuse (Luna from Astra schematic)
+- build/tools/lib/acquisition_proof.mjs | last touched: 6341290 fix(s15): bind scoped acquisition proof before transport
+- build/tools/lib/comparative_media_review.mjs | last touched: 5feb865 perf: add bounded comparative media review envelope
+- build/tools/lib/comments_learn.mjs | last touched: b619029 research+tool: competitor comment mining (1,345 comments / 24 videos → topics, complaints, praise, rules) + comments:learn feeding the retention profile (W50-COMMENTS)
+- build/tools/lib/codex_cli_qualification.mjs | last touched: 0b67195 W370: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/coalesced_checkpoint_writer.mjs | last touched: 214616d S12 published batch caps each slot at its best 80 candidates by relevance (entity pools fanned out to every slot overflowed JSON.stringify at publish); slice consumers default to 1 (concurrent consumers collided on one stage-journal name)
+- build/tools/lib/clip_credit_binding.mjs | last touched: f5b2edb W187: lane result (see plan/orders/W187 report)
+- build/tools/lib/channel_runtime_state.mjs | last touched: fe415ef W552B: P04 'enough' is per-channel mix-aware (footage-required slots, projected primary mix vs hard-locked channel targets, typed P04_MIX_GAP); fix ship 110 adoption ENOBUFS
+- build/tools/lib/channel_framing.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/lib/entity_manifest.mjs | last touched: e624349 W102 S09 deterministic coverage projection (pool-first only; legacy identities and bytes proven unchanged)
+- build/tools/lib/editorial_scenes.mjs | last touched: 16ba976 feat(phase3): ITEMS[].hold is CREATIVE_AUTHORED per-item pacing (user decision)
+- build/tools/lib/dolly_fixture_scene.mjs | last touched: dc63f5e Camera coverage: every still-camera move keeps its visible window inside the source content (contentBounds, default the frame); the dolly pan is clamped to the overscan and refused when subject margin and coverage cannot both hold. Both fixtures use a shared synthetic dolly scene (subject ~40% of frame) instead of padding a photo, which made a valid dolly impossible. Fixtures claim their working root before wiping it (a build-only check wiped a running qualification's render directory).
+- build/tools/lib/director_tooling.mjs | last touched: 70ca79f W149 director tooling scope: plan/ reads and plan/ gate targets are engine-repo only (explicit SKIP in channels) + guard
+- build/tools/lib/contact_sheet_observation.mjs | last touched: dd7dfd2 perf: add deterministic contact-sheet observation packets
+- build/tools/lib/geodata_acquisition.mjs | last touched: b5856b4 W627: map-choropleth renderer (visible ramp, matched legend, clean style, wide->target camera) + Natural Earth admin-1 US-state joins; S27 reruns in the full qualification
+- build/tools/lib/generic_catalog_emission.mjs | last touched: d5705fc S19-S30: treatment lineage for still-motion, designed registry, generated residuals and topic-pool clips through S21-S23, render markup and S27 QA; chapter renders pass --gpu; Lambda route fails closed (W183)
+- build/tools/lib/gemini_review_scheduler.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/lib/gemini_qualification.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/lib/gemini_flash_temporal.mjs | last touched: 4e37211 Integrate Sol-approved S15 source successor safety delta
+- build/tools/lib/gemini_embedding.mjs | last touched: 96b3e31 W299: Gemini review scheduler (published per-key limits, exact admission control RPM 100/TPM 95/RPD 98, key rotation, task tiering, Live lane); architecture checks updated to the new limit policy (user 2026-10-02)
+- build/tools/lib/gate_file_tiers.mjs | last touched: a08abc5 W680: internet-archive best rendition under the transfer cap, preview frames, field-scoped search
+- build/tools/lib/freshness.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lib/final_watchthrough_extraction.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/lib/film_restore.mjs | last touched: 094a759 media: AI upscaling, archival film restoration, depth maps for 2.5D parallax, per-look colour grade
+- build/tools/lib/luna_image_watchthrough_qualification.mjs | last touched: 636fb18 W526: route-scoped qualification bindings (only the code each route executes); P09 audio, P12 Gemini media and Luna image re-QUALIFIED live once for the new format ($0)
+- build/tools/lib/look_layer.mjs | last touched: 7779608 treatment: atmosphere overlays + per-beat look layer
+- build/tools/lib/long_timer_audit.mjs | last touched: 80360b7 W577: every P stage child records each timer of a minute or more (LONG_TIMER line + stack + firesAt); the 5-minute check-in treats an idle stage waiting on a recorded timer as WAITING_TIMER, not STALLED (EP001 P05 slept 10 minutes at start with no log)
+- build/tools/lib/local_vision.mjs | last touched: 0c1d47d feat: integrate optional local vision capability
+- build/tools/lib/local_candidate_analysis.mjs | last touched: 2f298e2 feat(media): add protected local and embedding analysis lanes
+- build/tools/lib/render_providers/provider.mjs | last touched: 3345a06 cloud render: Modal render backend (scheduler, workspace profiles, run-scoped volumes, spend ledger with ceilings, provenance-verified chapter shards, local fallback); disabled until a live probe passes (W207)
+- build/tools/lib/render_providers/provenance.mjs | last touched: 3345a06 cloud render: Modal render backend (scheduler, workspace profiles, run-scoped volumes, spend ledger with ceilings, provenance-verified chapter shards, local fallback); disabled until a live probe passes (W207)
+- build/tools/lib/render_providers/modal.mjs | last touched: 3345a06 cloud render: Modal render backend (scheduler, workspace profiles, run-scoped volumes, spend ledger with ceilings, provenance-verified chapter shards, local fallback); disabled until a live probe passes (W207)
+- build/tools/lib/render_input_producer.mjs | last touched: e0de06c W358D: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/render_input.mjs | last touched: e0de06c W358D: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/render_frontier.mjs | last touched: 320742d W275: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/relevance_derivation.mjs | last touched: c065f94 fix: rank reused media against current beat intent
+- build/tools/lib/release_train_fixture.mjs | last touched: 9eaa06d W604 (Sol, director-integrated): every preship test traced (zero candidate scope; @git inputs, ffmpeg/lavfi parsing, journal child recovery, fixture temp dirs); allowlist 3; slow tests cut (release train 1087->264 s, recovery memo 254-398->19-47 s); two identical preship selections reuse all 358 tests (78.6 s / 73.3 s)
+- build/tools/lib/release_train.mjs | last touched: 4c0b345 W611: ship_release refuses while dispatched lane work is uncollected (one batched release train)
+- build/tools/lib/legacy_data_serializer.mjs | last touched: ddbef90 feat(render): add deterministic render-input data bridge
+- build/tools/lib/item_structure.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/lib/image_work_orders.mjs | last touched: 6860aa7 add durable transparent alpha artifacts
+- build/tools/lib/history_sourcing_requeue.mjs | last touched: 0b751ef W154 invalidated S12-S15 run as fresh stages: receipt-bound invalidated journal events, resolver NOT_STARTED; stale-reconciliation budget gate unchanged for genuinely stale stages
+- build/tools/lib/history_sourcing_invalidation.mjs | last touched: f056fdb W150 supported S12-S15 sourcing invalidation (history:invalidate): typed receipt, safe archive of invalid artifacts, stages re-run via the normal supervisor; provider-budget gate unchanged
+- build/tools/lib/near_duplicate_audit.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/music_candidate_manifest.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/lib/model_worker_pool.mjs | last touched: a3df1f8 W312: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/model3d_turntable.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lib/model3d_asset_class.mjs | last touched: 6666af7 treatment: object-3d showcase + turntable contact-sheet review
+- build/tools/lib/miss_shortlist_contract.mjs | last touched: 5bf0d67 S15: shared miss-shortlist contract (top 5 plus declared hash-bound topic-pool additions); strict-floor evidence gaps stay explicitly blocked (W179)
+- build/tools/lib/media_toolchain.mjs | last touched: 2eda0c5 W87 blocker-class sweep (integrated): every episode output S07-S30 is runtime state for channel sync; shared job-folder resolution, flag parsing, rename retry and bounded HTTP retries across stage tools; provider watch and daily maintenance are diagnostic only (approved config never rewritten at runtime)
+- build/tools/lib/media_role.mjs | last touched: 83cf051 engine: retire Grocery Verdict + EP002 (W55-RETIRE) and enforce numbers-as-words narration (W48-SPOKEN)
+- build/tools/lib/media_review_ledger.mjs | last touched: d28f36d fix(s15): recover exact ledger evidence across prompt drift
+- build/tools/lib/media_pool_adapter.mjs | last touched: 02c4367 fix: ship 99 preship failures - restore declared journal receipt + heartbeat skip, lazy sourcing vocabulary, declared fixture provider profiles, registry plan/tools scope; carry-forward registry row; director_guard repo: pointers; SessionStart guard
+- build/tools/lib/media_plan_evidence.mjs | last touched: 5f8c124 W138 integration: W131 delivery/final QA, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 general shadow_run + drain-before-stop ship + runtime-record migrations
+- build/tools/lib/media_library_contract.mjs | last touched: 839b79f W103 metadata-only media library: immutable records, channel-bound atomic index, rebuild, re-fetch recipes, current-rights validation; S16 no longer persists candidate bytes (no-local-media HARD RULE)
+- build/tools/lib/maintenance.mjs | last touched: 123974a W529: P04 wire-identical search dedupe + fan-out, batched page writes (3N+3 -> N+3), provider concurrency within documented ceiling, cross-channel metadata search cache in the git common dir
+- build/tools/lib/preship_test_requirement.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/lib/pool_index.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/pool_catalog_adapter.mjs | last touched: 73daa7a W104-D isolated maps/diagrams/3D catalog adapters (offline-testable, typed unavailable/defer, metadata-only)
+- build/tools/lib/placement_advisory_contract.mjs | last touched: 2c1f411 W106 pool placement-advisory artifact (validated, hash-bound; weak suggestions become gaps; pool-first only)
+- build/tools/lib/performance_metrics.mjs | last touched: 0bc0bd7 fix(metrics): keep partial token and spend totals explicitly unknown
+- build/tools/lib/ox_engineering_writer.mjs | last touched: 1a34e51 stale-state sweeper: one registry of runtime locks/leases/markers/pending records with proven-stale rules and journaled safe actions; runs at watcher start, claim passes, channel sync and ship; report-only leftover inventory; probe reads the candidate engine config
+- build/tools/lib/operator_ui_snapshot.mjs | last touched: 3bdb3a0 W601: O(1) stage retry store (hashed file per unit, locked one-time migration); P05 and rebind read through the store API
+- build/tools/lib/openrouter_shadow.mjs | last touched: 0483fd3 chore-build1-OBI-output-integrity-correction
+- build/tools/lib/opencode_worker_executor.mjs | last touched: 6f87438 integrate W120 (itemless documentary + S24/S27/S28, stage-matched preship), W112 (S17 adapter slug, S21 final promotion, S22 fixes), W111 (S09 input binding, S15 reviewer inputs), W119 (S01-S30 two-channel fixture suite, preship test rule, defect ledger), W115 (retired identifiers + guard), W116 (current doc set, archive)
+- build/tools/lib/openai_review_gateway.mjs | last touched: 7fb47a5 providers: self-updating contract watch, OmniRoute on-demand lifecycle, DPLA full-res (W30-PROV)
+- build/tools/lib/provider_qualification_migration_root.mjs | last touched: 3d08a65 W450A: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/provider_preflight_scope.mjs | last touched: e10be20 W456B: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/provider_essentiality.mjs | last touched: ab0e8eb W260: integrate 16 held patches (W220-W251) onto main baseline
+- build/tools/lib/p_pipeline_migration.mjs | last touched: 66f5e97 W424: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/p_editorial_adapters.mjs | last touched: fe75271 W368: Luna implementation of the W307 schematic (director-verified)
+- build/tools/lib/producer_provenance.mjs | last touched: a95d9c2 generation/QA/routing producers: provenance, frameIndex, repair identity, run id
+- build/tools/lib/production_ready.mjs | last touched: 9ce989e fix(tools): sweep triage chunk1-3 verified fixes
+- build/tools/lib/providers/ncei_access.mjs | last touched: 6727e4e archives: LoC within its published limits, LoC Labs offline index, NCEI data (W33-ARCH)
+
+## 2. Exported functions with no direct production caller
+
+Static call scan: direct function-call syntax and named/namespace ESM imports in non-test source modules under the same module scope; the declaring module and test/fixture files are excluded as callers. Exported declarations with no caller were grouped below by path and declaration line. This is a lexical inventory; dynamically computed export names are not inferred.
+
+Count: 1281 exported functions had no direct production call found.
+- build/tools/author_placement_advisory.mjs: 122 authorPlacementAdvisory
+- build/tools/author_music_plan.mjs: 20 readSectionSoundPolicy; 75 scoreSectionRoles; 86 deriveSectionEmotionPlan; 163 authorMusicPlan
+- build/tools/affected_tests.mjs: 35 affectedTestArguments; 122 readPreshipLastFailures; 201 tracedTestEnvironment; 387 mappedInputPaths; 463 writeTraceSet; 646 assertNoUndeclaredCandidateScopes; 654 canonicalSuiteIdentity; 688 reuseLedgerPath; 732 retainCanonicalTestRecords; 749 retryableTraceInputRace; 868 planCanonicalTestReuse; 914 recordCanonicalTestResult; 999 loadAffectedTestMap; 1129 recordedTestDurations; 1142 poolPriorityTests; 1170 poolLanePlan; 1189 runPoolLanes
+- build/tools/author_sfx_autoplace.mjs: 24 installedDependencySfxLibrary; 47 verifiedApprovedLibrary; 116 authorSfxAutoplace
+- build/tools/autopilot.mjs: 32 startupFingerprint; 101 codexUsageLimited; 115 agentSpaceTransient; 118 workerErrorLine; 195 runWithWorkflowPreflight; 218 runAutopilotWithPreflight; 221 runBoundedCanary; 283 dailyMaintenanceDue; 294 watchDelayFor; 311 recordWatcherResumeAudit; 323 createAdoptionWakeup; 336 runWatcherPass; 347 ensureOmniRouteForVideoRun; 357 nextStageUsesOmniRoute; 384 runOmniRouteReadyWatcherPass; 405 recordWatcherStartupTiming
+- build/tools/autopilot_status.mjs: 65 collectAutopilotStatus; 129 formatAutopilotStatus
+- build/tools/auto_repair_runner.mjs: 174 runAutomaticRepairPass
+- build/tools/autopilot_side_stage.mjs: 50 runSideStage
+- build/tools/maintenance_daily.mjs: 196 applyRoutingChanges; 203 runDaily
+- build/tools/engine_release.mjs: 22 buildCanonicalTestPlan; 80 findPreviousRelease; 409 findComparisonPasses; 488 classifyTestFailures; 565 assessHotfixAdmission; 635 preshipIdentityDigests; 651 recordedSuiteResult; 688 runReleaseSuite; 760 releaseSuiteReuseIdentity; 781 qualificationCandidateStatus
+- build/tools/llm_review_media.mjs: 1433 rematerializeRecipeArtifact; 1513 hasArtifact
+- build/tools/declare_treatment_capabilities.mjs: 86 deriveRequiredDataKinds; 120 computeRendererDependencies; 134 buildTreatmentCapabilityDeclarations; 144 rewriteTreatmentCapabilityRegistry
+- build/tools/live_model_route_contract_check.mjs: 25 dryRun; 41 liveRun
+- build/tools/creative_qa_verdict.mjs: 10 verifyCreativeQaVerdict
+- build/tools/creative_author_bridge.mjs: 76 formatStoryboardCatalog; 105 bindAuthoredCatalogSelections; 300 bindStoryboardIntent; 474 executeCreativeTask
+- build/tools/control_plane_writer.mjs: 120 normalizeAllowedPath; 131 normalizeExtensionPath; 165 resolveRepositoryBinding; 172 validateAuthorityRecord; 194 createAuthorityRecord; 262 validateExtensionChanges; 374 writeControlPlaneExtensionEvidenceUpdate; 495 readControlPlaneState; 513 writeControlPlaneTransaction; 633 writeControlPlaneExtensionTransaction
+- build/tools/cloud_render_scheduler.mjs: 13 estimatedCost; 17 chapterRenderShards; 38 assertLedgerBudget; 43 recordLedgerCharge; 51 weightedLeastUsed; 58 classifyRenderError; 93 renderShards; 185 verifyAssembly
+- build/tools/channel_profile.mjs: 159 proposeChannelProfile; 173 approveChannelProfileFile; 204 runChannelProfileCommand
+- build/tools/channel_init.mjs: 117 writeChannelOwnedFiles; 158 clearCopiedState
+- build/tools/channel_doctor.mjs: 126 channelDoctorIdentity; 597 buildChannelDoctorReport; 689 writeChannelDoctorReport; 710 runChannelDoctor
+- build/tools/calibrate_treatment_reviewer.mjs: 35 cropContactSheetPanels; 59 calibrateTreatmentReviewer
+- build/tools/generate_ambience_ai33.mjs: 84 assertAmbiencePromptSafe; 146 validateAmbienceReview; 157 reviewAmbienceCandidate; 174 generateAmbienceBeds
+- build/tools/bind_media_plan_intent.mjs: 41 bindMediaPlanIntent; 80 bindPoolFirstCoverageProjection
+- build/tools/export_provider_qualification.mjs: 18 assertQualificationLineageAbsent; 23 validateGenesisProjection; 38 exportProviderQualification
+- build/tools/fetch_history_media.mjs: 140 materializeYoutubeSource; 159 buildYoutubeReviewExcerptArgs; 172 materializeYoutubeReviewExcerpt; 241 youtubePresenterFaceRejection; 344 sourcingKeyOf; 371 priorRecordMatchesEpisode; 377 verifyMaterializedKind
+- build/tools/execution_map.mjs: 55 assertStagePrerequisites
+- build/tools/pool_shadow_compare.mjs: 404 buildPoolShadowReport; 483 validatePoolShadowReport
+- build/tools/package_thumbnails.mjs: 26 buildThumbnailGenerationPrompt; 94 generateThumbnailBackground; 160 collectEpisodeHeroFrames; 179 packageThumbnails; 240 buildThumbnailContactSheet
+- build/tools/p13_finalize.mjs: 51 finalizeP13Retention
+- build/tools/p12_delivery.mjs: 16 verifyFinalMedia; 59 produceP12
+- build/tools/p11_render_chapters.mjs: 31 p11RenderErrorCode; 34 verifyReusableChapterOutput; 93 renderPChapter; 116 renderPChapterSet; 166 runPinnedCompositionCheck; 255 writeP11RenderArtifacts; 267 writeP11IncrementalArtifacts
+- build/tools/p10_lock_compile.mjs: 49 lockAndCompileStoryboard; 139 bindAndMaterializeAllocation; 178 produceP10
+- build/tools/p09_audio_plan.mjs: 38 validatePAudioAudition; 52 auditionPAudioCandidate; 242 collapseOverlappingSfx; 291 selectPAudioOptions; 350 buildMusicPlan; 351 buildSfxPlan; 383 audioSelectionCheckpoint; 398 persistAudioSelectionCheckpoint; 403 audioAuditionCheckpoint; 420 persistAudioAuditionCheckpoint; 424 auditionPAudioCandidates; 433 produceP09
+- build/tools/p08_gap_resolution.mjs: 88 closeOptionalPick; 116 validateGapResolution; 133 buildTerminalGapLedger; 277 checkpointGap; 293 buildP08FrontierKit; 311 buildP08Gap; 318 produceP08; 384 assertRequiredGapResolutions; 398 ladderPickEvidence; 424 closeDroppedPicks; 429 reviewP08WidenedPicks; 454 reviewWidenedPicksDroppingFailures; 465 applyReviewedWidenedPicks
+- build/tools/p07_base_allocation.mjs: 31 fillRequiredEnumParameters; 58 isTransportClass; 80 foldedRuleOutcomes
+- build/tools/p07_allocate.mjs: 69 batchAllocationGroups; 81 allocateWithSeparateCheckpoints; 284 produceP07; 336 buildP07GapSlots
+- build/tools/p02_narration_alignment.mjs: 125 writeNarrationQaReport; 140 produceP02
+- build/tools/p06_inventory_gate.mjs: 27 validatePOverlayOptionSet; 28 indexPRecoveryResultsByGap; 68 buildPOverlayOptionSet; 86 produceP06
+- build/tools/p05_checks.mjs: 22 p05DispatchAllowed; 23 produceP05
+- build/tools/p04_discovery.mjs: 37 p04Model3dCandidateMatchesEntity; 44 resolveDeferredFrontier; 52 deferredForUncovered; 145 mergeOwnedCandidates; 373 validateMotionOptionLedger; 398 memoryAdjustment; 418 produceP04
+- build/tools/p03_requirements.mjs: 307 scheduleRuleRequirements; 473 foldReplacementRules; 511 capRulesToTreatmentCapacity; 536 projectCapabilityFloors; 549 deriveVisualRequirementSet; 875 capabilityFloorInputs; 885 produceP03
+- build/tools/p01_script_evidence.mjs: 13 produceP01
+- build/tools/p00_bind_qualify.mjs: 27 produceP00
+- build/tools/generate_image_codex.mjs: 18 controllerOrder; 19 parseCodexEvents; 20 exactThreadStarted; 21 rolloutEvidence; 22 generatedImages; 23 validateCodexRaster; 24 deferCodexGeneration; 26 invokeCodex; 27 materializeFromExactThread; 28 generateCodexImage
+- build/tools/provider_probe.mjs: 145 runFixtureProbe; 281 runLiveProbe; 393 writeProviderQualificationReceipt
+- build/tools/render_treatment_fixture.mjs: 204 buildQualificationReceipt; 272 calloutFixtureSpec; 276 calloutFixtureSvg; 281 choroplethFixtureCameras; 619 legacyVideoFragment; 629 buildTreatmentFixtureComposition; 741 probeFixtureMapInitialization; 1129 trackedGhostMetric; 1438 buildAndRenderTreatmentFixture
+- build/tools/generate_image_agentspace.mjs: 18 validateAgentSpaceImageBytes; 26 generateAgentSpaceImageFile
+- build/tools/protected_validation_evidence.mjs: 42 reuseRecordedProtectedCriticalSuite; 108 isolatedReplayCheckout; 146 installPackagedQualificationProjection; 159 materializeRecordedReplayDirectories
+- build/tools/render_catalog_adopted_fixture.mjs: 150 buildCatalogAdoptedFixtureComposition; 297 catalogGateDescriptor; 305 buildAndRenderCatalogAdoptedFixture
+- build/tools/probe_gemini_keys.mjs: 19 keyNames
+- build/tools/media_library.mjs: 383 rebuildMetadataIndex; 645 recordReuse; 658 removeEntry; 719 revalidateLibraryRights
+- build/tools/refresh_route_qualifications.mjs: 18 planRouteRequalification; 32 routeArgs; 53 promoteQualification
+- build/tools/refresh_provider_qualifications.mjs: 14 planQualificationRefresh
+- build/tools/refresh_provider_limits.mjs: 8 loadProviderLimitPolicy; 15 refreshProviderLimits
+- build/tools/refresh_omniroute_free_inventory.mjs: 73 buildInventory
+- build/tools/qualify_provider_protected_context.mjs: 53 qualifyProviderProtectedContext
+- build/tools/qualify_omniroute_free_lanes_fixture.mjs: 252 runFixtureQualification
+- build/tools/qualify_gemini_flash_temporal.mjs: 63 qualifyGeminiFlashTemporal
+- build/tools/publish_treatment_qualification.mjs: 255 buildTreatmentQualificationPublication; 351 publishTreatmentQualifications
+- build/tools/publish_media_flow_gate.mjs: 156 publishMediaFlowGate
+- build/tools/merge_research_evidence.mjs: 36 mergeResearchEpisode
+- build/tools/ship_preflight.mjs: 32 verifyChannelJsonWalk; 61 runShipPreflight
+- build/tools/shadow_w472_stage_contracts.mjs: 92 runContracts
+- build/tools/sfx_library_fill.mjs: 39 fillSfxLibrary
+- build/tools/script_loop.mjs: 45 runScriptLoop
+- build/tools/run_generated_residuals.mjs: 29 selectAutomaticGenerationRoute; 58 materializeResidualPackets; 134 buildResidualCommands; 146 runResiduals
+- build/tools/resume_audit.mjs: 23 buildResumeAudit
+- build/tools/storage_preflight.mjs: 34 sweepRepoTemp; 70 preflightDiskBudget
+- build/tools/stock_sfx_kit.mjs: 83 stockSfxKit; 65 normalizeAudio
+- build/tools/supervisor_probe.mjs: 16 probeLineageState; 29 classifyProbeRow
+- build/tools/validate_architecture.mjs: 9 imageGeneratorToolPath
+- build/tools/transcribe_aai.mjs: 35 retainS05NarrationAlignment
+- build/tools/tracking_worker.mjs: 44 validateTransformMapping
+- build/tools/validate_script_package.mjs: 92 bindDirectorStructure; 251 writeScriptAuthoringManifest
+- build/tools/validate_music_plan.mjs: 126 readAndValidateMusicPlan
+- build/tools/validate_media_plan.mjs: 66 validateMediaPlan
+- build/tools/wassupdoc_autonomous.mjs: 66 runProtectedValidationSuite; 78 revalidateAndRepinProtectedBaseline; 100 parseEpisode; 101 validateControllerRequest; 102 loadPolicy; 114 classifyRepair; 115 nextEligible; 117 createAutonomousSupervisor; 129 commitAcceptedRepair; 150 repairSourceIsolated; 193 engineeringFailure; 197 diagnoseWithCodexSubscription; 210 editWithIsolatedRepairModel; 216 validateIsolatedRepair; 220 revalidateEngineeringRepair; 224 runEngineeringCaller; 234 runEngineeringRepair; 250 runAutonomous
+- build/tools/lib/youtube_source_variety.mjs: 7 normalizeYoutubeVarietyPolicy
+- build/tools/lib/work_orders.mjs: 70 migrateWorkOrderStoreFields; 670 workOrderPath; 672 workOrderId; 984 reconcileWorkOrders; 1009 planWorkOrderRoute; 1016 planReadyWorkOrderRoutes; 1064 requeuePreEgressSourceWorkOrder; 1128 requeueExactMaterializationWorkOrder; 1385 s15WorkOrderPlan; 1482 workflowWorkOrderPlan; 1531 runReadyWorkOrders
+- build/tools/lib/workflow_resume_preflight.mjs: 62 invalidateHistoricalWorkflowCompletions; 106 prepareWorkflowResumeCursor; 121 sealCurrentWorkflowResumeCursor
+- build/tools/lib/workflow_resume_cursor.mjs: 217 workflowStepContractSha256; 462 reconcileWorkflowResumeCursor
+- build/tools/lib/worker_scheduler.mjs: 18 machineConcurrencyLimit; 40 resourceLimit; 49 effectiveConcurrency
+- build/tools/lib/w260_baseline.mjs: 75 hashRetainedArtifact; 113 refreshBaselineReport
+- build/tools/lib/vo_master.mjs: 93 measureVoMasterAudio; 121 measureVoMasterPair; 129 normalizePauseTimings
+- build/tools/lib/voice_isolation.mjs: 19 buildVoiceIsolationArgs; 25 createSotMixDirective; 45 ensureSotVoiceModel; 65 isolateSotVoice
+- build/tools/lib/visual_fill_priority.mjs: 27 isAtmosphereLayer
+- build/tools/lib/verified_release_cache.mjs: 28 verifiedCacheDirectory
+- build/tools/lib/undefined_identifiers.mjs: 111 analyzeJavaScript
+- build/tools/lib/treatment_registry.mjs: 287 resolveEnabledTreatments; 302 pickTreatmentCandidates; 348 resolveTreatmentRenderer; 353 parseTreatmentModuleSpecifier; 462 treatmentMarkupAttributes
+- build/tools/lib/treatment_ranking.mjs: 28 validateTreatmentFitPolicy; 79 intentTokens; 81 fitCatalogFromRows; 128 bannedTreatmentIds; 157 probeOpportunityForRule; 168 validateTreatmentUsageRecord; 185 buildNoveltySnapshot
+- build/tools/lib/treatment_qa_review.mjs: 63 validateSemanticReviewRoutes; 117 checkIdFor; 120 buildTreatmentQaReviewPrompt; 133 buildTreatmentQaInstruction; 138 buildTreatmentQaResponseSchema; 158 promptTemplateSha256; 197 loadReviewFrames; 216 buildTreatmentQaRequest; 262 buildTreatmentReviewIdentity; 284 readStoredVerdict; 322 parseTreatmentQaAnswer; 344 decideTreatmentReview; 420 reviewTreatmentFrames; 526 reviewTreatmentContactSheet; 575 calibrationSetHash; 599 calibrationMetricsPass; 617 validateCalibrationReceipt
+- build/tools/lib/treatment_fixture_qa.mjs: 127 gateResultKey
+- build/tools/lib/treatment_fallback.mjs: 11 carryParameters
+- build/tools/lib/treatment_check_gate.mjs: 56 normalizeTreatmentDescriptor; 88 sampleTimesFor; 91 defaultMaxStaticSec; 102 windowCoversComposition; 108 buildMotionSidecar; 131 readHyperframesVersion; 172 spawnHyperframesCheck; 181 parseCheckEnvelope; 245 collectProbeFacts; 343 evaluateTreatmentProbes; 449 runBrowserProbes; 487 deterministicSummary; 512 isExpectedSeamOverlap
+- build/tools/lib/transcript_path.mjs: 43 transcriptDir
+- build/tools/lib/transcript_match.mjs: 7 buildAssemblyAiNavigationOptions; 16 buildAssemblyAiNavigationCliArgs; 26 transcribeSourceInterviewNavigation; 41 normalizeTranscriptTokens; 51 buildCaptionFetchArgs; 75 parseJson3Captions; 124 parseVttCaptions; 150 matchTranscriptQuote; 188 matchQuoteFromCaptions; 193 transcribeArchiveWindow; 209 fetchYoutubeCaptions; 235 locateSotQuoteAndExtract
+- build/tools/lib/transcript_cue.mjs: 114 resolveCue; 144 buildWarp
+- build/tools/lib/thumbnail_compose.mjs: 69 validateThumbnailGeometry; 91 normalizeThumbnailCopy; 182 thumbnailSvg; 375 chooseReviewedHero; 392 buildTitleVariants
+- build/tools/lib/targeted_source_replenishment_recovery.mjs: 171 targetedSourceReplenishmentRecoveryPath; 181 validateTargetedSourceReplenishmentRecovery
+- build/tools/lib/supervisor_side_lane_lease.mjs: 12 supervisorSideLaneLeaseFile
+- build/tools/lib/supervisor_side_lane.mjs: 122 finishSideLaneLease
+- build/tools/lib/subject_tracking.mjs: 173 interpolateKeyframes
+- build/tools/lib/structure_envelope.mjs: 63 reconcileSection
+- build/tools/lib/storyboard_variety.mjs: 35 chapterIdFor; 36 paramsOf; 37 cameraMoveOf
+- build/tools/lib/stale_state.mjs: 537 inspectStaleRuntimeState
+- build/tools/lib/stage_wallclock_review.mjs: 24 stageWorkComparable; 29 stageTrend; 91 summarizeCpuProfile; 107 readProfileSummary; 122 retainProfiles; 161 reviewVerdict; 206 summarizeStageTrends
+- build/tools/lib/stage_timing.mjs: 12 loadDurationBudgets; 125 stageBudget
+- build/tools/lib/stage_journal.mjs: 288 mutateStageJournal
+- build/tools/lib/stage_input_fingerprint.mjs: 53 canonicalizeBaselineReport; 288 lastCommittedChangeAt; 403 computeRunId
+- build/tools/lib/stage_gates.mjs: 24 requireWordAlignment; 45 timingStageGate
+- build/tools/lib/stage_checkin.mjs: 22 stageCheckinVerdict; 31 stageCheckinFile; 37 pendingLongTimerUntil
+- build/tools/lib/spoken_text.mjs: 423 formatSpokenTextFinding
+- build/tools/lib/spatial_visuals.mjs: 16 loadSpatialPolicy; 24 normalizeSpatialIntent; 32 routeSpatialIntent; 59 candidateSpatialScore; 76 rankSpatialCandidates; 90 shouldUseSpatialCandidate; 116 validateSpatialAssetProvenance; 128 validateSpatialContract; 158 providerPreferenceForMode
+- build/tools/lib/sourcing_query_planner.mjs: 87 hasMediaProviderProfile; 153 normalizeSpokenNumbers; 325 buildSubjectLiteralQueryPlan
+- build/tools/lib/sourcing_policy.mjs: 68 assertSourcingVocabulary; 103 intersects; 255 requiredSearchRoles
+- build/tools/lib/source_query_contract.mjs: 61 failSourceQueryContractIdentity; 100 getSourceQueryContract; 107 normalizeSourceQueryValue; 120 inferSourceQueryKind
+- build/tools/lib/source_page_pairs.mjs: 42 extractDatedImages; 63 selectMatchedPair
+- build/tools/lib/sot_safety.mjs: 6 sourceTierFor; 18 orderSotSourceTiers; 28 evaluateSotSafety; 105 buildSotEvidenceManifest
+- build/tools/lib/sot_plan.mjs: 57 validateSotBeat; 89 planSotBeat
+- build/tools/lib/sot_phase_b.mjs: 112 buildSotRenderWindows
+- build/tools/lib/sot_extract.mjs: 26 buildSotDownloadArgs; 74 extractSotSection; 151 withSotSection; 158 classifySotDownloadFailure
+- build/tools/lib/sot_captions.mjs: 1 buildSotCaptionTrack
+- build/tools/lib/siglip_scorer.mjs: 26 siglipReady; 41 scoreImageText
+- build/tools/lib/shot_pacing.mjs: 14 shotPacingHash; 34 buildShotPacing
+- build/tools/lib/ship_wallclock_review.mjs: 79 shipPhaseTrends; 102 writeShipWallclockReview
+- build/tools/lib/ship_quiet.mjs: 10 mainRootOf; 19 activeShip; 28 assertShipQuiet
+- build/tools/lib/ship_phase_reuse.mjs: 31 assertShipSnapshotInputs; 34 assertShipBootstrapInputs; 58 bootstrapIdentity; 60 checkBootstrap; 66 recordBootstrap; 89 snapshotIdentity; 119 snapshotReceiptState; 144 recordSnapshot
+- build/tools/lib/shared_provider_cache.mjs: 24 sharedProviderCacheKey
+- build/tools/lib/sfx_cues.mjs: 120 normalizeCue
+- build/tools/lib/sfx_autoplace.mjs: 83 shiftFromNarration; 471 deterministicSfxPlanHash
+- build/tools/lib/semantic_frame_cache.mjs: 63 semanticFrameSourceProjectionMatches
+- build/tools/lib/script_shape.mjs: 60 countClaims
+- build/tools/lib/scene_router.mjs: 37 loadSceneKinds; 132 dataCompleteness; 178 selectSceneKind; 252 fitDuration
+- build/tools/lib/scene_bindings.mjs: 34 itemForBeat; 42 scriptBeatForStoryboardBeat; 68 loadBindingContext; 110 bindingsForBeat
+- build/tools/lib/s15_verifier_exclusions.mjs: 31 s15VerifierEdgeKey; 113 createS15VerifierExclusionState; 216 activeS15VerifierExclusionKeys
+- build/tools/lib/s15_temporal_provenance.mjs: 133 temporalStoredEvidenceAdmissible
+- build/tools/lib/s15_exact_review_scope.mjs: 43 s15ReviewUnitKey; 239 dispatchUnitIsSealedMissing
+- build/tools/lib/s15_exact_assignment_merge.mjs: 13 s15ExactParentAssignmentProjection; 115 mergeS15ExactAssignment
+- build/tools/lib/s15_evidence_repair.mjs: 173 recoverS15WinnerProviderFree
+- build/tools/lib/s15_current_batch_continuation.mjs: 198 prepareS15CurrentBatchContinuation
+- build/tools/lib/route_implementation_identity.mjs: 12 extractRouteSymbols; 53 extractWatchthroughImagePhase
+- build/tools/lib/rights_licenses.mjs: 19 isOpenLicense
+- build/tools/lib/review_schema.mjs: 26 describeSchemaFailure; 37 matchesRequiredJsonShape; 54 matchesRequiredJsonSchema
+- build/tools/lib/review_provider_pool.mjs: 132 loadReviewGatewayHealth; 160 laneHealthy; 173 gatewayQualificationStatus; 199 isImageReviewMedia; 209 eligibleOmniRouteFreeImageLanes; 347 isCandidateLevelReviewMiss; 384 recordReviewGatewayTransport; 749 gatewayPoolHealthSummary
+- build/tools/lib/review_gateway_qualification.mjs: 81 reviewGatewayPolicySha256; 98 loadQualificationManifest; 180 buildQualificationPrompt; 189 validateQualificationResponse; 229 scoreQualificationResults
+- build/tools/lib/review_gateway_probe.mjs: 36 redactedRouteProvenance
+- build/tools/lib/review_funnel.mjs: 49 buildReviewFunnel; 15 candidateTechnical
+- build/tools/lib/review_frontier.mjs: 123 activatedVerdicts; 180 contentIdentityContested; 205 planExpansion
+- build/tools/lib/review_contract_identity.mjs: 27 canonicalReviewIdentity; 35 sha256ReviewIdentity; 221 reviewUnitIdentityValid; 230 verifyLegacyReviewContractProof; 261 resolveReviewContractIdentity
+- build/tools/lib/review.mjs: 9 resolveReviewVocabulary
+- build/tools/lib/reuse_ledger.mjs: 18 validateReuseLedgerRow; 111 enforceReuseRegression
+- build/tools/lib/reuse_identity.mjs: 219 currentStageReuseIdentity; 270 reuseIdentityStatus; 285 isReuseIdentityCurrent
+- build/tools/lib/reuse_audit.mjs: 50 stageReuseAuditPath; 89 auditStageLedger
+- build/tools/lib/research_evidence.mjs: 82 htmlToResearchText
+- build/tools/lib/repair_brief.mjs: 12 sanitizeRepairData
+- build/tools/lib/candidate_batch_integrity.mjs: 33 classifyMaterializationError
+- build/tools/lib/build_delegation.mjs: 37 validateBuild1ControlPlaneAuthority; 111 migrateBuildDelegationRecord; 171 buildDelegationPath; 173 isBuildDelegationActive; 175 hasBuildDelegationCapability; 274 standingMediaReviewAuthority
+- build/tools/lib/batch_hash.mjs: 325 computeItemHash
+- build/tools/lib/auto_repair_dispatch.mjs: 165 dispatchAutomaticRepair
+- build/tools/lib/autopilot_supervisor.mjs: 73 nextPStageStaleCompletion; 85 normalizeS15ExactPackageResult; 154 isGenericTypedManifestRecoveryReason; 434 s15GeminiRouteBucketPolicy; 472 s15EnrichQualifiedRoute; 504 materializationRecoveryEligibility; 541 interruptedReviewReconciliationEligibility; 605 assessReviewRecoveryYield; 635 normalizeReviewGapReason; 658 summarizeReviewGapTaxonomy; 694 buildTypedReviewGapQueues; 749 buildTypedReviewRecoveryRequests; 860 assignmentRecoveryMaterializationPlan; 910 classifyReviewGap; 963 terminalReviewGapEligibility; 1002 normalizeFailedStageProjection; 1030 qualityGapRecoveryEligibility; 1271 completeQualityGapRecovery; 1291 resolveWorkflowInputs; 1338 inputEvidenceEnvelope; 1367 nextProviderEligibleAt; 1408 mediaReviewDeferEvidence; 1427 restoreMediaReviewTransportFrontier; 1469 staleUnknownProviderDefer; 1490 removeVerifiedWorkerInfrastructure; 1593 rebuildSupervisorStateProjection; 1621 reconcileTargetedSourceReviewFrontier; 1687 durableS15FrontierRecoveryEligibility; 1830 candidateOutcomeRebindPlan; 1903 reconcileCandidateOutcomeBinding; 2068 isProtectedPath; 2127 changedFiles; 2157 controlPlaneObservation; 2178 verifiedCurrentStageHeartbeat; 2194 snapshotReasoningFiles; 2203 removeVerifiedCurrentStageHeartbeat; 2213 reasoningSidecarPaths; 2217 validateReasoningSidecars; 2234 taskFor; 2299 resolveReasoningModel; 2328 resolveCreativeAuthorModel; 2354 validateArtifactProposal; 2382 gateFailureDiagnostic; 2399 classifyPackageFailure; 2520 startupFailureDisposition; 2568 statusForFailure; 2626 resolveTerminalRepairAuthority; 2713 readTerminalRepairAuthority; 2753 postFrontierMaterializationEligibility; 2841 actionSourceRepairEligibility; 2928 creativeCeilingLifted; 2952 inputChangeRetriesUsed; 2957 workflowRetryCauseForStage; 3144 targetedSourceReplenishmentRecoveryMigrationScope; 3160 targetedSourceReviewContinuationEligibility; 3207 workflowOrderClaimFailureEligibility; 3287 targetedSourceRefreshEligibility; 3364 targetedSourceReplenishmentEligibility; 3455 targetedSourceReplenishmentContinuationEligibility; 3522 reconstructTargetedSourceReplenishmentFailure; 3573 targetedSourceRefreshLedgerMissEligibility; 3632 currentTargetedSourceRefreshLedgerMissScope; 3683 sourceRefreshLedgerHydrationReconciliationEligibility; 3746 sourceRefreshGapProjectionRepairEligibility; 3793 reconcileSourceRefreshGapProjection; 3834 mergeTargetedSourceRefreshShortlist; 3852 targetedSourceRefreshFollowupFailure; 3876 targetedSourceRefreshFollowupEligibility; 3916 legacyS15FailureProvenanceEligibility; 4002 terminalRepairEligibility
+- build/tools/lib/autopilot_drain.mjs: 84 clearStagePauseRequest
+- build/tools/lib/automatic_repair.mjs: 61 stageReproductionCommand; 71 failureLogExcerpt; 86 computeRepairFingerprint
+- build/tools/lib/audio_timeline.mjs: 59 buildMusicMixPlan
+- build/tools/lib/audio_source_classes.mjs: 65 normalizeAudioLicense
+- build/tools/lib/audio_qa.mjs: 39 measureSpeechBandLufs; 52 measureSpeechBandPeakDb; 119 assertAudioQa
+- build/tools/lib/asset_manifest.mjs: 9 canonicalAssetManifest
+- build/tools/lib/assembly_handoff.mjs: 9 issueAssemblyHandoff
+- build/tools/lib/artifact_set_schema.mjs: 15 buildArtifactSetSchema; 25 syncArtifactSetSchema
+- build/tools/lib/artifact_manifest.mjs: 8 artifactIdFor
+- build/tools/lib/artifact_journal.mjs: 119 indexArtifactJournal; 142 validateArtifactJournalEntry
+- build/tools/lib/analysis_envelope.mjs: 26 stableAnalysisJson; 41 analysisInputIdentity; 88 analysisCacheFile; 97 readAnalysisCache; 108 writeAnalysisCache
+- build/tools/lib/ambience_planner.mjs: 121 scoreAmbienceRoles; 162 ambienceQuery; 214 planAmbienceBed; 255 planAmbienceBeds
+- build/tools/lib/ai33_suno_bed.mjs: 9 assertAi33Authority; 15 withAi33Backoff
+- build/tools/lib/ai33_pronunciation_dictionary.mjs: 4 ai33PronunciationDictionaryHash; 10 createAi33PronunciationDictionary
+- build/tools/lib/ai33_music_client.mjs: 18 musicTaskModel; 22 musicTaskGeneratedAt; 39 musicTaskStems
+- build/tools/lib/ai33_client.mjs: 29 ai33ReuseIdentity; 48 readAi33AudioReuse; 61 writeAi33AudioReuse
+- build/tools/lib/agent_space_client.mjs: 57 normalizeAgentSpaceResponse; 73 agentSpaceTextTimeoutMs; 163 agentSpaceErrorEnvelope
+- build/tools/lib/adaptive_contract.mjs: 137 buildPresetForStyle; 141 buildPresetForNiche
+- build/tools/lib/acquisition_proof.mjs: 392 validateAcquisitionProofForRequest
+- build/tools/lib/comments_learn.mjs: 44 normalizeCommentRows; 196 buildYtDlpCommentArgs; 220 fetchVideoCommentsYtDlp; 225 fetchVideoCommentPayloadYtDlp; 260 fetchChannelVideoIdsDataApi; 284 fetchVideoCommentsDataApi
+- build/tools/lib/codex_subscription_evidence.mjs: 18 readCodexLoginMode
+- build/tools/lib/codex_cli_qualification.mjs: 78 inspectInstalledCodexCli; 125 validateCodexQualificationObservation; 157 writeCodexQualificationObservation
+- build/tools/lib/codex_admission_catalogue.mjs: 37 validateCodexCatalogue; 57 validateCodexCliCatalogueRows
+- build/tools/lib/clip_credit_binding.mjs: 11 assertThirdPartyCreditCoverage
+- build/tools/lib/clip_credits.mjs: 32 formatClipCreditLine; 53 buildDisputePacket; 79 buildCreditsDocument
+- build/tools/lib/claude_session_bridge.mjs: 14 bridgeDirectory; 24 registerBridge; 34 estimateClaudeInputTokens; 52 bridgeRequestId; 70 completeViaBridge; 119 submitBridgeResponse
+- build/tools/lib/claude_local_client.mjs: 56 resetWithMonthDay; 97 parseClaudeUsageLimit; 102 classifyClaudeCliError; 124 callClaudeLocal; 133 claudeLocalErrorEnvelope
+- build/tools/lib/claims_schema.mjs: 69 validateClaims; 122 validateAnchors; 139 validateAudioMoments
+- build/tools/lib/channel_standards.mjs: 529 validateCompetitorSnapshot
+- build/tools/lib/channel_search_cache.mjs: 100 channelSearchCacheFile; 143 cacheableSearchResult
+- build/tools/lib/channel_runtime_state.mjs: 14 ownerProcessAlive; 20 supervisorLeaseLive; 27 runtimeIgnorePatterns; 138 exemptCallingSupervisor; 147 supervisorLeaseBlocksSync
+- build/tools/lib/channel_projects.mjs: 64 gitValue; 76 gitClean; 90 branchDivergence; 141 episodeStatus
+- build/tools/lib/channel_profile_validator.mjs: 22 migrateAdaptiveTreatmentProfile; 126 validateChannelProfile
+- build/tools/lib/channel_profile_builder.mjs: 20 approvedTreatmentProjection; 153 validateChannelProfileProposal
+- build/tools/lib/channel_media_memory.mjs: 113 recordRepairDecision; 119 recordP05Decisions; 142 recordP13Usage
+- build/tools/lib/channel_framing.mjs: 72 resolveMediaSemantics
+- build/tools/lib/capability_registry.mjs: 396 assertTreatmentAvailable
+- build/tools/lib/capability_lease.mjs: 33 computeLiveEngineHash; 195 capabilityLeasePath; 261 credentialNameFingerprint; 265 getOrProbeCapability
+- build/tools/lib/canonical_test_cache_inputs.mjs: 17 encodeTraceInput; 20 isTraceablePythonProbe; 28 pythonProbeDigest; 36 isCanonicalRepoInputPath; 45 canonicalTraceInputKind; 114 isTraceableGitQuery; 133 resolveTraceTool; 144 gitTraceDigest; 161 installedDependencyDigest
+- build/tools/lib/candidate_normalizer.mjs: 408 reprojectCandidateRights
+- build/tools/lib/fair_use_fallback.mjs: 89 chooseExcerptWindow; 96 fairUseExcerptWindowHash
+- build/tools/lib/failure_policy.mjs: 19 validateFailurePolicy; 90 auditFailurePolicySources
+- build/tools/lib/face_check.mjs: 63 anyHasFace; 127 anyPresenterStyleFace
+- build/tools/lib/external_action_guard.mjs: 5 externalPublicationViolation
+- build/tools/lib/evidence_card.mjs: 14 resolveEvidenceClassVocabulary; 33 normalizeEvidenceSources; 76 evidenceCardSpecHash; 197 renderEvidenceCardHtml
+- build/tools/lib/episode_media_retention.mjs: 238 episodeMediaPurgeReceiptPath
+- build/tools/lib/episode_media_cas.mjs: 37 episodeMediaObjectPath
+- build/tools/lib/episode_intake.mjs: 22 isPathDescendant
+- build/tools/lib/episode_clear_gate.mjs: 7 clearRecordPath
+- build/tools/lib/engine_tree.mjs: 77 isChannelOwnedPath
+- build/tools/lib/editorial_scenes.mjs: 64 resolveConstraintRange
+- build/tools/lib/dolly_fixture_scene.mjs: 20 dollySceneSvg; 29 dollyForegroundSvg; 33 dollyDepthSvg
+- build/tools/lib/disk_budget.mjs: 36 estimateReviewPreviewBytes; 41 estimateRenderBytes; 51 estimateAssemblyBytes; 60 estimateProjectedNeed; 68 stageProjectedNeed; 154 isEpisodeClosed; 309 classifyPath; 348 measureDiskBudget; 400 planEviction; 438 evictPlanned; 459 evictLifetime
+- build/tools/lib/director_tooling.mjs: 3 runEngineOnly
+- build/tools/lib/depth_map.mjs: 34 createDepthMap
+- build/tools/lib/delivery_profiles.mjs: 22 validateProfile
+- build/tools/lib/delivery_integrity.mjs: 20 fullPath; 28 assertBinding; 38 assertNoDuplicateJsonKeys; 46 classifyRunSummary; 80 validateRoute
+- build/tools/lib/data_source_router.mjs: 38 validateDataSourceRegistry; 144 classifyAdapterError; 158 contextTieBreak; 164 createRecordedTransport
+- build/tools/lib/creative_director.mjs: 152 creativeIdentityProjection; 188 creativeIdentitySha256
+- build/tools/lib/coverage_feedback.mjs: 20 validateCoverageFeedback; 32 coverageFeedbackPath; 49 buildCoverageFeedback
+- build/tools/lib/contact_sheet_observation.mjs: 85 buildContactSheetObservation
+- build/tools/lib/git_batch.mjs: 64 readGitObjectSizes
+- build/tools/lib/geodata_adapters.mjs: 56 parseWikidataCoordinate; 101 disambiguateWikidataCandidates
+- build/tools/lib/geodata_acquisition.mjs: 22 mapKindFor; 32 authoredPlaceRows; 41 authoredRegions; 47 tileParamsFor
+- build/tools/lib/generic_catalog_emission.mjs: 50 catalogIsolationCsp; 81 materializeGenericCatalogEmission; 136 verifyMaterializedGenericCatalogEmission
+- build/tools/lib/generated_image_route_policy.mjs: 46 validateGeneratedImageProfile; 97 codexSubscriptionAvailable; 106 defaultImageRouteAvailability; 128 imageRouteAvailability; 156 classifyImageRouteFailure
+- build/tools/lib/gemini_review_scheduler.mjs: 59 selectGeminiObserverModels; 76 createGeminiReviewScheduler
+- build/tools/lib/gemini_qualification.mjs: 67 qualificationMatrixHash
+- build/tools/lib/gemini_p_audio_qualification.mjs: 30 geminiPAudioImplementationHashes; 56 scoreGeminiPAudioCase; 57 validateGeminiPAudioCheckpoint
+- build/tools/lib/gemini_media_escalation.mjs: 14 parseGeminiMediaEscalationAnswer; 65 settleGeminiMediaEscalationReservation
+- build/tools/lib/gemini_live_temporal.mjs: 58 extractTemporalToolObservation
+- build/tools/lib/gemini_live_client.mjs: 36 geminiLiveModelConfig; 59 loadGeminiLiveQualification; 208 classifyGeminiLiveError
+- build/tools/lib/gemini_flash_temporal.mjs: 35 buildGeminiFlashTemporalRouteProvenance; 125 loadGeminiFlashTemporalQualification
+- build/tools/lib/gemini_embedding.mjs: 26 cosineSimilarity; 38 deterministicEmbeddingRank; 73 embedTextViaRest; 206 embeddingMayAuthorEvidence
+- build/tools/lib/gemini_admission.mjs: 34 losAngelesDate; 671 isGeminiModel; 672 getGeminiAdmission
+- build/tools/lib/gemini_actual_media_qualification.mjs: 35 scoreGeminiActualMediaCase; 64 geminiActualMediaImplementationHashes; 95 qualifyGeminiActualMedia
+- build/tools/lib/gemini_actual_media_observer.mjs: 36 bindGeminiActualMediaResponse
+- build/tools/lib/gate_evidence.mjs: 35 verifyGateEvidenceBytes; 44 verifyGateEvidence
+- build/tools/lib/free_first_router.mjs: 6 loadFreeFirstPolicy; 103 freeFirstCacheIdentity
+- build/tools/lib/fixture_episode.mjs: 98 assertNotSyntheticInRealEpisode
+- build/tools/lib/final_watchthrough.mjs: 12 jsonSha256; 64 buildFinalWatchthroughSampleTimes
+- build/tools/lib/film_restore.mjs: 18 probeFilm; 34 measureFilmMetrics; 39 compareFilmMetrics; 46 restoreFilm
+- build/tools/lib/fallback_ladder.mjs: 56 ladderPolicyHash; 70 ladderRungsFor; 104 buildLadderVariant
+- build/tools/lib/luna_image_watchthrough_qualification.mjs: 15 lunaImageWatchthroughImplementationHashes
+- build/tools/lib/look_layer.mjs: 26 gradeToCssFilter; 53 resolveLookLayer; 81 resolveLookLayerForBeat
+- build/tools/lib/look_grade.mjs: 20 validateGradeColorSpacePolicy; 37 generateLut
+- build/tools/lib/local_vision.mjs: 151 createLocalVision
+- build/tools/lib/local_candidate_analysis.mjs: 4 localCandidatePath
+- build/tools/lib/llm_rate_tracker.mjs: 50 quotaBaselinePath; 125 writeQuotaBaseline; 246 effectiveLimits; 336 checkAvailability; 445 mostRecentCallAt; 450 mostRecentKeyUseAt; 460 earliestAvailableAt
+- build/tools/lib/llm_client.mjs: 178 resolveDispatchRoute; 254 resolvedProviderMismatch; 307 mediaFingerprintOf; 343 freeFirstRouteForTask; 347 readCache; 401 exactRouteCacheUsable; 744 geminiQuotaHeadroomExists; 791 filterGeminiKeyBucketPairs; 816 geminiSharedQuotaInferenceEnabled; 823 geminiCapabilityBlockedBuckets; 853 recordSharedGeminiCooldown; 922 capGeminiAttemptOrder; 934 geminiReviewRetryPolicy; 957 orderGeminiAttemptCombos; 975 geminiGenerationConfig; 1042 mediaReviewModelOrder; 1056 geminiCountTokensRequestBody; 1099 waitForDispatchSlot; 1114 buildGeminiRequestBody; 1139 geminiRateLimitCooldownMs; 1615 resolveModelRate; 1641 estimateCost; 1658 mediaTransmissionDecision; 2252 isMayAcceptTask
+- build/tools/lib/lexical_normalization.mjs: 25 languageOf; 27 supportsLanguage; 47 normalizeTokens
+- build/tools/lib/render_oracle.mjs: 49 parseDetectorRuns; 65 staticHoldDeclarations; 102 classifyStaticFreezeRun; 152 runChapterRenderOracle
+- build/tools/lib/render_input_producer.mjs: 173 bindTreatmentPrecompute
+- build/tools/lib/render_input.mjs: 166 ownershipPolicyVersion; 207 materialPayload
+- build/tools/lib/render_frontier.mjs: 4 renderNodeKey; 16 openRenderFrontier
+- build/tools/lib/relevance_derivation.mjs: 27 relevanceDerivationVersion
+- build/tools/lib/release_train_fixture.mjs: 26 createReleaseTrainFixture
+- build/tools/lib/release_train.mjs: 10 laneCheckoutChanges; 14 uncollectedLanes; 26 releaseTrainDecision
+- build/tools/lib/release_marker.mjs: 32 stopOrphanedRelease
+- build/tools/lib/registered_youtube_excerpt.mjs: 9 computeRegisteredYoutubeExcerptSha256
+- build/tools/lib/recovery_resolver.mjs: 27 phasePosition; 637 validateOutcomeRebindCheckpoint; 661 decideResumeAction; 1116 invocationFor
+- build/tools/lib/legacy_data_serializer.mjs: 41 projectLegacyData
+- build/tools/lib/job_store.mjs: 12 jobStoreDirectory; 26 jobPipelineMigrationDirectory
+- build/tools/lib/job_revision.mjs: 71 validateStructureBindsToScript
+- build/tools/lib/item_structure.mjs: 114 readItemStructure
+- build/tools/lib/invocation_log.mjs: 210 rotateInvocationLedger; 238 findInvocation
+- build/tools/lib/image_work_orders.mjs: 16 makeTransparentImageWorkOrder; 32 transparentImageWorkOrderPlan; 36 syncTransparentImageWorkOrders; 40 completeTransparentImageWorkOrder
+- build/tools/lib/image_treatment.mjs: 31 derivativeRights; 152 runLocalCutout
+- build/tools/lib/image_artifacts.mjs: 64 routeSupportsTransparentAlpha; 79 inspectDecodedAlpha; 176 transparentArtifactCss
+- build/tools/lib/hyperframes_registry_watch.mjs: 65 checkHyperFramesRegistry
+- build/tools/lib/hyperframes_catalog.mjs: 102 catalogPolicyFor; 118 catalogItemAllowed; 156 validateCatalogSlots; 261 genericFixtureCacheKey; 268 installHyperFramesCatalogItem; 288 renderGenericCatalogFixture; 346 verifyGenericCatalogFixture; 370 bindGenericCatalogItem; 397 createIntegratedFallback; 412 createCatalogFixtureProject; 443 bindStoryboardCatalogSelections
+- build/tools/lib/hyperframes_binaries.mjs: 44 withHyperframesBinaryEnv
+- build/tools/lib/host_rate_limiter.mjs: 120 isHtmlChallengeResponse; 177 readHostRateState
+- build/tools/lib/host_capabilities.mjs: 17 sharedCapabilityPaths
+- build/tools/lib/handoff_guard.mjs: 63 consumeAssemblyHandoff
+- build/tools/lib/omniroute_client.mjs: 49 classifyOmniRouteError; 149 discoverOmniRouteModels; 181 probeExactSolRoute; 234 qualifyExactSolRoute; 242 resolveEngineeringRoute; 264 authoritativeReviewRouteAllowed; 271 omniRouteMayAuthorMediaReview
+- build/tools/lib/narration_reread.mjs: 24 loadNarrationRereadAuthority; 35 resolveRereadEligibility; 64 assignBeatsToParagraphs; 79 buildRereadGroups; 106 spliceRereadAudio; 128 matchRereadLoudness; 146 defaultRereadServices; 176 rereadMismatchedParagraphs
+- build/tools/lib/model_worker_pool.mjs: 17 isLocalOnlyModel; 23 isDeprecatedCatalogModel; 27 normalizeModelId; 28 parseDiscoveredModels; 29 parseDiscoveredModelMetadata; 30 inferOpenCodeGoApiStyle; 34 discoverOpenCodeGo; 37 combinedUsdPerMillion; 38 modelClass; 39 taskFingerprint; 68 selectWorkers
+- build/tools/lib/model3d_asset_class.mjs: 23 model3dRightsEligible
+- build/tools/lib/model3d_adapters.mjs: 70 buildNASA3DIndex; 104 searchNASA3DIndex; 201 buildPolyHavenIndex; 233 searchPolyHavenIndex; 239 rankPolyHavenIndex; 340 smithsonianModel3dMedia
+- build/tools/lib/media_toolchain.mjs: 11 ytDlpSpec; 30 inspectYtDlp; 91 parseYtDlpSha256Sums; 100 resolveLatestYtDlpRelease; 130 runYtDlpSmoke; 151 updateYtDlp
+- build/tools/lib/media_role.mjs: 101 loadRootDeclarations; 106 rootPaths
+- build/tools/lib/media_review_ledger.mjs: 51 intentSignature; 86 ledgerPath; 500 flushLedgerReuse; 506 closeLedger; 518 ledgerStats
+- build/tools/lib/media_pool_adapter.mjs: 106 validatePoolPlan; 168 normalizePoolProviderQuery; 189 poolOutputMediaType; 194 buildPoolSearchJobs
+- build/tools/lib/media_geometry.mjs: 37 _resetPolicyCache; 78 cropLoss; 167 motionFitsFraming; 181 fingerprintRgbPixels
+- build/tools/lib/media_flow_identity.mjs: 401 assertSameFlow
+- build/tools/lib/media_enhance.mjs: 113 applyConfiguredMediaEnhancements; 144 evictMediaEnhancementDerivatives; 269 enhanceArchivalVideo
+- build/tools/lib/map_tiles.mjs: 91 validateMapBounds; 121 buildMapTileRequestPlan; 233 createPmtilesArchive
+- build/tools/lib/maintenance_routes.mjs: 43 routeChain; 52 qualifyFreeReplacement; 61 inspectRoutes
+- build/tools/lib/maintenance_dependencies.mjs: 28 collectDependencies
+- build/tools/lib/maintenance_catalogs.mjs: 12 credentialNames; 84 refreshGemini; 101 refreshAgentSpace; 109 refreshAi33; 122 refreshAssemblyAi; 130 refreshOmniRoute; 137 refreshClaudeLocal; 142 refreshCatalogs
+- build/tools/lib/maintenance.mjs: 24 loadMaintenancePolicy; 109 sweepExpiredMediaReviewCache; 187 inspectSkills; 206 skillsRefreshFailureWithinGrace; 211 refreshSkills; 229 inspectMaintenance; 82 activeBatchHashes
+- build/tools/lib/preship_test_requirement.mjs: 5 isTestFilePath; 13 evaluatePreshipTestRequirement; 36 checkPreshipCommitRange
+- build/tools/lib/pool_slice_stream.mjs: 115 validateSealedPoolSlice; 131 buildPoolSliceCandidateBatch
+- build/tools/lib/pool_index.mjs: 518 buildPoolReviewArtifactPlan; 599 validatePoolOverflow
+- build/tools/lib/pool_catalog_adapter.mjs: 55 normalizePoolCatalogCandidate; 113 classifyPoolCatalogFailure; 137 createPoolCatalogSearchAdapter
+- build/tools/lib/performance_metrics.mjs: 281 summarizePerformanceMetrics
+- build/tools/lib/pending_adoption.mjs: 36 readPendingAdoption; 38 queuePendingAdoption; 52 clearPendingAdoption
+- build/tools/lib/p12_targeted_repair.mjs: 33 repairLedgerPath; 50 defectMapFromWatchthrough; 78 readCurrentCritic; 92 scoreCritic; 104 repairHistory
+- build/tools/lib/p12_repair_seams.mjs: 22 excludedCandidateIds; 72 selectOperationRepair; 101 declaresSafeArea; 108 declaredDwellBounds; 169 restoreBeat
+- build/tools/lib/p12_repair_production.mjs: 66 writeGenerationArtifact
+- build/tools/lib/p12_delivery_writer.mjs: 26 selectP12ThumbnailPatterns; 85 buildP12ThumbnailPackage
+- build/tools/lib/p12_delivery_supplier.mjs: 20 outputManifestHash; 148 buildP12ClipUseRecords
+- build/tools/lib/p10_param_binders.mjs: 17 contextText; 28 unboundRequiredParams; 113 mediaClassesFor
+- build/tools/lib/p08_beat_replacement.mjs: 56 requirementForRow; 76 buildBeatShortlist; 114 createBeatReplacementKit
+- build/tools/lib/p07_mix_repair.mjs: 14 mixViolationScore
+- build/tools/lib/p05_pair.mjs: 30 p05PairImplementationHash; 34 pairCapabilityProjection
+- build/tools/lib/p05_moment_index.mjs: 59 indexVideoScenes; 87 indexVideoScenesConcurrent; 108 judgeVideoMoments; 144 createLongVideoVisualJudge
+- build/tools/lib/p05_demand.mjs: 28 requirementNeed; 35 acceptedState; 48 p05MetadataBand; 84 p05Host; 85 p05HostKey
+- build/tools/lib/p05_claude_judge.mjs: 88 buildP05JudgeSheet; 123 p05JudgeShot; 132 p05JudgementKey; 135 buildP05JudgeRequest; 146 buildP05GeminiJudgeRequest; 165 bindP05GeminiAnswer; 173 parseP05JudgeAnswer; 191 p05VisualAssessmentFromVerdict; 221 p05CorroborationRule; 250 buildP05TiebreakRequest; 256 corroborateP05Assessment; 304 assertP05CheapBand
+- build/tools/lib/p04_demand.mjs: 54 providerAcceptRates; 64 needForRequirement; 80 reviewableCandidate
+- build/tools/lib/p03_visual_plan.mjs: 41 finalizeVisualPlan; 53 validateVisualPlan; 105 legacyVisualPlanIdentity; 110 visualPlanCacheEntry; 115 visualPlanRequestKind
+- build/tools/lib/ox_engineering_writer.mjs: 108 parseOxWriterProposal; 138 validateOxSource; 151 runOxCanonicalRepair
+- build/tools/lib/operator_ui_snapshot.mjs: 79 readOperatorSnapshot
+- build/tools/lib/openrouter_shadow.mjs: 158 runOpenRouterShadowAnalysis; 265 runOpenRouterShadowCanary; 282 openRouterShadowMayAuthorEvidence; 283 openRouterShadowCanPruneFrontier; 284 openRouterShadowReviewerQuorumEligible; 71 classifyError
+- build/tools/lib/opencode_worker_executor.mjs: 76 parseOpenCodeEventStream
+- build/tools/lib/openai_review_gateway.mjs: 94 parseGatewayCatalog; 114 parseGatewayModels; 151 buildGatewayMessages
+- build/tools/lib/omniroute_lifecycle.mjs: 18 isLocalOmniRouteBase; 34 cliCommand; 45 ensureOmniRoute
+- build/tools/lib/p_delivery_adapters.mjs: 41 acceptsP12ConcatCache; 73 buildQaReuseIdentity; 117 adaptIndependentDeliveryQa; 169 adaptS26RunRoute; 195 adaptS25GuardedConcat; 202 adaptS28DeliveryVerification; 286 adaptS29S30FinalizeClose; 377 produceP13; 412 deliveryVerificationBinding
+- build/tools/lib/p_data_values.mjs: 25 sealDataValueRow; 31 sealDataValueSet
+- build/tools/lib/p_crossref_gate.mjs: 36 spokenNumbers
+- build/tools/lib/p_coverage_reopen.mjs: 29 decideCoverageReopen; 58 attemptCoverageReopen
+- build/tools/lib/p_chapter_audio.mjs: 20 parseLoudnormJson; 28 chapterMasterFilter; 41 buildPChapterAudioPlan; 85 mixPChapterAudio
+- build/tools/lib/p_candidate_evidence.mjs: 39 resolvePCheckedCandidate; 45 buildPPreview
+- build/tools/lib/p_audio_sourcing.mjs: 85 captureGeneratedAudio; 103 reusedSearch; 131 rankAudioClasses; 157 isPAudioCandidateUnitError
+- build/tools/lib/p_actual_media_review.mjs: 121 inspectPActualMediaReviewCapability
+- build/tools/lib/provider_use_qualification.mjs: 23 providerUseIdentity; 33 readProviderUseQualification
+- build/tools/lib/provider_rate_limits.mjs: 75 scopeMatches; 226 parseDurationMs; 248 parseOpenAI; 257 parseAssemblyAI; 269 nextPacificMidnight; 293 parseGemini; 334 parseOpenCodeGoUsage; 335 parseGenericResponse
+- build/tools/lib/provider_query_profiles.mjs: 17 providerQueryProfiles
+- build/tools/lib/provider_qualification_release.mjs: 312 qualificationRowMaxAgeMs; 313 qualifiedRowUsable; 424 compareQualificationSuccessor; 539 ineligibleReasonsForRows
+- build/tools/lib/provider_qualification_migration_root.mjs: 44 planQualificationMigrationRoot; 67 validateMigrationRootAuthorization; 103 commitQualificationMigrationRoot; 132 verifyQualificationMigrationRoot
+- build/tools/lib/provider_preflight_scope.mjs: 153 scopedAcquisitionWindowIdentity
+- build/tools/lib/provider_frontier.mjs: 52 queryPageKey; 59 candidateCheckKey; 66 allocationKey; 189 protectedTextQuery; 195 wireRequestKey; 216 frontierMemo; 229 frontierQualification; 244 checkProviderQueryAdmission; 289 preW561PageIdentity; 511 providerPageReuseKey; 650 misclassifiedTransientTerminal; 655 getPageCheckpointCore; 712 makeFailure; 891 nextPageWork; 1234 deferFrontier; 1345 resumeFrontier
+- build/tools/lib/provider_essentiality.mjs: 40 isMediaSearchProvider; 58 poolMediaClassRequirements
+- build/tools/lib/provider_contract_watch.mjs: 101 structuralDiff; 119 classifySpecDiff; 136 isBlockedResponse; 149 validateCanaryShape; 236 specOperations; 270 applyConfigFixableChanges
+- build/tools/lib/provider_clients.mjs: 223 sweepExpiredProviderSearchCache; 763 pixabayRequestQuery; 847 freesound; 1179 parseYoutubeDetailOutput
+- build/tools/lib/p_pre_run_result.mjs: 14 preRunAttemptPath
+- build/tools/lib/p_premium_gates.mjs: 18 pVisibleClips; 39 checkPContentDupe; 48 checkPCssRisk; 65 checkPProse; 75 checkPReadability; 85 checkPLayout; 98 checkPRenderSignature; 112 checkPText
+- build/tools/lib/p_planning_adapters.mjs: 27 adaptS18InventoryGate
+- build/tools/lib/p_pipeline_supervisor.mjs: 53 planPJob; 85 invokePipelineStage; 100 currentPipelineResult
+- build/tools/lib/p_pipeline_migration.mjs: 135 validateMigrationReceipt
+- build/tools/lib/p_model_json.mjs: 34 projectPModelDiagnostic
+- build/tools/lib/p_media_enhance.mjs: 73 spawnAsync; 128 detectOverlaysInView; 189 planGeometry; 419 evictPMediaDerivatives
+- build/tools/lib/p_media_adapters.mjs: 67 pProviderPreflightFromQualification; 87 variantContextMatchesRequirement; 97 p04DiscoveryReuseIdentity; 103 supportsModel3dRequirement; 111 buildP04Model3dVariants; 348 providerContractDigest; 377 adaptS17ResidualEligibility; 382 adaptS19S20AudioOptions; 388 materializePAudioOption
+- build/tools/lib/p_inventory_recovery.mjs: 65 prefixedSha256
+- build/tools/lib/p_gap_recovery.mjs: 9 projectPRecoveryInputs
+- build/tools/lib/p_engine_rebind_ledger.mjs: 5 rebindRowSha256
+- build/tools/lib/p_engine_rebind.mjs: 341 planPEngineRebind
+- build/tools/lib/p_editorial_session.mjs: 46 submitEditorialSessionResultFile
+- build/tools/lib/p_editorial_options.mjs: 37 resolveEditorialOptions
+- build/tools/lib/p_editorial_adapters.mjs: 11 adaptS21AllocationReview
+- build/tools/lib/p_recovery_resolver.mjs: 281 verifyReceiptModelCallReuse; 293 pRecoveryMemoEligibility
+- build/tools/lib/p_readiness.mjs: 74 inspectP09AudioQualification; 85 inspectP12PackagingSources; 100 splitPReadinessBlockingRows
+- build/tools/lib/p_provider_requests.mjs: 102 isEssentialRequirement
+- build/tools/lib/p_production_media_services.mjs: 29 audioRouteApproval; 43 fingerprintP05Frame
+- build/tools/lib/p_retained_adapters.mjs: 40 adaptS01S04Intake; 110 projectRetainedAnchors; 125 findCarriedP01Checkpoint; 217 adaptS05WordAlignment
+- build/tools/lib/p_replacement_flags.mjs: 16 replacementFlagsPath; 33 reopenLedgerPath
+- build/tools/lib/p_render_adapters.mjs: 16 pTitleSafeZoneCss; 27 resolvePVisualSource; 42 pVisualFramingStyle; 45 emitGraphChapters; 123 emitPChapter; 224 adaptS23ChapterComposition; 227 adaptS24ChapterAudit; 231 adaptS25GuardedChapterRender
+- build/tools/lib/p_stage_runtime.mjs: 59 buildP00FreezeIdentity; 99 resolvePStageContext; 176 installPStageCodexServices; 315 pStageReuseIdentity; 337 recordPStageReuseBoundary; 357 readPStageReuseBoundary; 367 tryReusePStageReceipt; 421 completePStage; 566 recordPStageFailure; 574 classifyPFailure
+- build/tools/lib/p_subject_grounding.mjs: 22 groundingPrompt; 27 parseDetection; 41 boxIou; 48 decideGrounding; 61 extractGroundingFrame
+- build/tools/lib/p_still_derivations.mjs: 30 episodeDerivationCapExceeded
+- build/tools/lib/query_builder.mjs: 19 canonicalQueryKey
+- build/tools/lib/p_stage_gates_eager.mjs: 18 validatePStage
+- build/tools/lib/p_stage_gates.mjs: 12 validatePStage; 20 validateP00; 21 validateP01; 22 validateP02; 23 validateP03; 24 validateP04; 25 validateP05; 26 validateP06; 27 validateP07; 28 validateP08; 29 validateP09; 30 validateP10; 31 validateP11; 32 validateP12; 33 validateP13
+- build/tools/lib/preship_untracked_guard.mjs: 32 listPreshipUntracked; 40 checkPreshipUntracked
+- build/tools/lib/query_builders/shared.mjs: 11 protectedContextFromRequirement; 63 compactProtectedContext; 193 makeVariant
+- build/tools/lib/p_stage_gates/P13.mjs: 7 validateP13
+- build/tools/lib/p_stage_gates/P12.mjs: 13 validateP12
+- build/tools/lib/p_stage_gates/P11.mjs: 11 validateP11
+- build/tools/lib/p_stage_gates/P10.mjs: 17 validateP10Enhancement; 36 validateStillDerivations; 58 validateP10
+- build/tools/lib/p_stage_gates/P09.mjs: 15 validateP09
+- build/tools/lib/p_stage_gates/P08.mjs: 8 validateP08
+- build/tools/lib/p_stage_gates/P07.mjs: 17 validateP07
+- build/tools/lib/p_stage_gates/P06.mjs: 18 validateP06
+- build/tools/lib/p_stage_gates/P05.mjs: 7 validateP05
+- build/tools/lib/p_stage_gates/P04.mjs: 19 validateP04
+- build/tools/lib/p_stage_gates/P03.mjs: 7 validateP03
+- build/tools/lib/p_stage_gates/P02.mjs: 7 validateP02
+- build/tools/lib/p_stage_gates/P01.mjs: 10 validateP01
+- build/tools/lib/p_stage_gates/P00.mjs: 9 validateP00
+- build/tools/lib/providers/web_discovery.mjs: 21 originalHostOf; 23 tavilyKeys; 25 parallelKeys; 38 agencyCreditOnOwnDomain; 94 robotsAllows; 105 politeHtml; 156 searchWebDiscovery
+- build/tools/lib/providers/ncei_access.mjs: 45 buildNceiAccessUrl; 71 fetchNceiData
+- build/tools/lib/providers/archival_sources.mjs: 63 collectUrls; 116 findMediaUrl; 463 buildNaraCatalogQuery; 495 searchNara; 591 refreshLocLabsIndex; 686 locFullResolutionUrl; 727 locIiifInfoUrl; 747 locIiifCropUrl; 768 fetchLocIiifInfo; 774 searchLocDocumentText; 784 fetchLocMedia; 833 locLabsRequiredTerms; 834 searchLocLabs; 933 searchLoc; 997 searchDpla; 1097 searchInternetArchive; 1212 searchCommonsAgency; 1292 searchNoaaPhoto; 1318 searchUsgs
+
+## 3. Unread config keys and absent config references
+
+Key scan: direct JSON files in build/config (provider_specs subdirectory excluded, matching build/config/*.json); each unique property name was searched literally across repository source files (.mjs, .js, .ts, .py, .ps1, .sh), including tests. Repeated occurrences of the same property in one config file are listed once. No source hit was found for the following file/property pairs.
+
+Unmatched file/property pairs: 464 of 4234 unique pairs.
+- build/config/audio_event_policy.json :: environment-foley, foleyPeakDbfsMax, keyboard-foley, minimumIntentionalSilenceSecPerMinute, paper-foley, sensitiveBeatGainDbMax, sfxPeakDbfsMax, voiceAlwaysPriority
+- build/config/codex_image_routing.json :: deferOnUnmaterializedEvent, forbiddenAutomaticControllers, requiresPersistentThread
+- build/config/creative_contract_defaults.json :: availablePrimitives, creditedExcerptPolicy, defaultDensityPerMinute, evidenceSourceLabelsRequired, maxInterruptiveCtas, maxPrimaryWords, sensitiveContentRule
+- build/config/credited_excerpt_policy.json :: creditOverlayRequired, downloadTool, editorialRules, legalReviewIdRequired, maximumFontPxAt1080p, officialPolicy, requiredForEveryThirdPartyVideo, requiredRecordFields, rightsBasisAllowedToRetainAudio, youtubeDataApiMetadataOnly
+- build/config/designed_scene_kinds.json :: _capDoc, bindingSources, captureGate, fallbackRecordsDeficit, label-callout, logo-grid, manim, provenanceFields, requiresExtract, stat-reveal
+- build/config/disk_budget.json :: classPolicies, recipeRequiredForLiveJournal, retainFinalUntilUpload
+- build/config/documentary_sourcing_policy.json :: connectiveFallbackOrder, evidencePreference, generatedReconstructionDisclosure, historicalProviderPriority, minimumQueriesPerRole, requiredSelectionEvidence
+- build/config/domain_strategies.json :: dialogueTargetLufs, generic-documentary, openingTargetSec, openingWindowSec, preferredTiers, profileField, recommendedMixBandsSource, requiresEvidenceBoundHeightAndChapterWaterLevel, sharedAcrossChapters, stockProviders, subjectLiteralFirstFor, subjectLiteralProviders, zeroResultFallback
+- build/config/engine_tree_policy.json :: _notes
+- build/config/free_first_routing.json :: costStatus, embeddingMayAcceptEvidence, hardConstraints, laneLocalCooldown, modelMayNotReturn, modelMayReturn, naturalLanguageOutput, noInfiniteSearch, paidProvidersOptional, repositoryOwns, requireExactCapability, routeBy, softConstraints, transmissionRequired
+- build/config/free_lane_models.json :: directKeyRule, referenceCalibration
+- build/config/generated_image_profile.json :: apiKeyEnv, modelDiscoveryEndpoint, modelIdEnv, requiredFactualAccuracy
+- build/config/hyperframes_catalog_adopted.json :: installedAs, minReadingSeconds, requiresSourceBinding, sceneRoles, sourceExample
+- build/config/image_treatment_policy.json :: avoidFor, decisionInputs, globalRules
+- build/config/legacy_data_contract.json :: ownershipDecision
+- build/config/llm_routing.json :: _geminiModelLimitsNote, accountWideRotationDoesNotMultiplyQuota, gemini-2.5-flash-preview-tts, gemini-2.5-pro-preview-tts, gemini-3.1-flash-tts-preview, gemini-3.5-transcribe, gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts, gemini-embedding-001, gemini-embedding-1, gemmaTokenMath, idsMustBeObserved, independentProjectQuota, inputTokenLimit, limitsStatus, mapsGrounding, maxFramesPerRequest, mediaPayloadCaps, objectLocalization, observedImageModelIds, observedModelIds, requiresContract, requiresIndependentCapacityEvidence, requiresWordTimestamps, searchGrounding, tokensPerImageOrFrame, transcriptionAlignment, worstCase
+- build/config/maintenance_policy.json :: watchReport
+- build/config/media_enhance_policy.json :: minterpolateMotion, skipKinds
+- build/config/media_framing_policy.json :: globalRules, insetMaxCanvasShare, resolutionRules
+- build/config/media_review_policy.json :: evidence-led-long-form-engineering-documentary-explainers
+- build/config/music_scoring_policy.json :: instrumentalOnly, intentionalSilenceMustBePlanned, promptRules, sunoIsFallbackOnly, truePeakDbtpMax, unplannedTimelineGapsAllowed, vocalsRequireUserPolicyChange
+- build/config/narrative_intelligence.json :: allowMultiStep, avoidArtificialSuspense, disableEngagementBait, maxConcurrentDefault, maxConcurrentSensitive, minimumEvidenceRelation, mustHave, restartPurpose
+- build/config/niche_media_semantics.json :: _why
+- build/config/omniroute_free_lane_sources.json :: aliasOf, asd, concurrentBrowsers, crawl, docsDiscrepancy, firecrawl, fiveHourUsd, inputTpm, jina-reader, longTermFree, monthlyCredits, monthlyUsd, productionUse, sambanova, signupCredits, spendCaps, thirdPartyApiUse, weeklyUsd
+- build/config/p05_demand.json :: maxRoundsPerBeat, maxStepsPerRound, minCandidateBytes, priorAcceptRate, priorWeight, shareMaxBeats
+- build/config/presenter_modes.json :: captionCollisionForbidden, evidenceOcclusionForbidden, hybrid_avatar, minimumFaceInsetPx1080p, sourceLabelCollisionForbidden, trackedAnnotationCollisionForbidden
+- build/config/provider_capabilities.json :: agentSpaceModelsEndpoint, contentClasses, docsReadAt, gemini-3.5-transcribe, geminiModelsEndpoint
+- build/config/provider_contracts.json :: cooldownSeconds, cursorParameter, derivativeService, directMediaMustBeResolvedBeforeReview, documentTextService, documentedBehavior, emptyAdapterIsNotSuccess, enabledSearchProviderRequiresAdapter, errorShape, fillCommand, officialRequestsPerMinute, paginationMetadataMustBeRecorded, preservesCompletedCursor, productionAcquisition, providerContractVersion, relatedEndpoints, rightsUnknownFailsClosed, safeRequestsPerMinute, sourceShape, unknownFilterBehavior
+- build/config/provider_docs_audit.json :: affects, sharedFixes
+- build/config/provider_qualification_policy.json :: negativeReasons
+- build/config/provider_query_profiles.json :: dpla.spatial+date, dpla.subject+date, entity+date, entity+place+date, entity+year+date, entity.1word+date, entity.2words+date, europeana.what+date, europeana.where+date, europeana.who+date, ia.collection+date, ia.subject+date, literal.2words+date, location.2words+date, place+date, place.1word+date, plan.action+date, plan.era+date, plan.generic+date, plan.literal+date, plan.location+date
+- build/config/provider_rate_limits.draft.json :: concurrentLimit, monthlyQuota, requestsPerSecond
+- build/config/provider_rate_limits.json :: approvedProductionRequestsPerHour, automaticDailyRefresh, blockOnExcessMs, candidateCountBasis, catalogKind, ceilingPolicy, demoRequestsPerHour, failureKeywordLines, finalFlashRpdPerKey, gemini-2.5-flash-native-audio-dialog, gemini-2.5-flash-preview-tts, gemini-2.5-pro-preview-tts, gemini-3.1-flash-tts-preview, gemini-3.5-transcribe, gemini-3.5-transcribe-live, gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts, gemini-3.8-live-extended-thinking, gemini-embedding-001, gemini-embedding-1, geminiPerKeyModels, jsonRequestsPerMinute, keyTier, mapsGrounding, modelPattern, modelsEndpoint, observedBatchEvidence, pageSizeMax, providerAttempts, providerMentions, rateLimitMentions, requestsPer60Seconds, requestsPerHour, requestsPerKey, requestsPerMonth, requiredQualificationStatus, rpdPerKey, rpmFactor, searchGrounding, stderrGrep, toolQuotas
+- build/config/provider_registry.json :: allowedLicenses, documentaryEvidenceFirst, documentaryRequiredSearchRoles, documentarySourcingProfile, fillCredential, firstResultSelectionForbidden, generationRequiresAttestedExhaustion, minimumComparativeRejections, minimumDistinctQueryFamilies, minimumQueriesPerSearchPass, placeholderQueriesForbidden, requiredSearchPassRoles, searchIntentRequiredFields, selectionMode, unknownRightsFailClosed, zeroCandidatesIsSearchFailure
+- build/config/render_backends.json :: minContainers
+- build/config/review_gateway_policy.json :: catalogRefreshTtlSeconds, duplicateJudgmentOnlyFor, maxFramesPerRequest, mediaPayloadCaps, perKeyProjectQuota, reserveForEscalation, safetyFactor
+- build/config/rule_registry.json :: feedback_effort_medium_high.md, feedback_final_script_standards.md, feedback_fix_providers_not_remove.md, feedback_gemini_review_routing.md, feedback_luna_no_decisions.md, feedback_luna_workers_opus_director.md, feedback_never_recycle_links.md, feedback_no_false_blockers.md, feedback_no_rehearsal_when_clear.md, feedback_opus_main_scripter.md, feedback_opus_unlimited_architect.md, feedback_packaging_proven_winners.md, feedback_parallel_and_clean.md, feedback_per_provider_query_profiles.md, feedback_reuse_everywhere.md, feedback_review_gated_sourcing.md, feedback_rules_must_be_enforced.md, feedback_ship_release_workflow.md, feedback_ship_wallclock_review.md, feedback_sourcing_first_architecture.md, feedback_stage_wallclock_review.md, feedback_thumbnails_auto_codex.md, feedback_visual_fill_priority.md, feedback_wall_clock_watchdog.md, project_provider_routing_storage.md, project_standing_approval_20260928.md, project_video1_pool_first.md
+- build/config/section_sound_policy.json :: airy-filtered-synthetic, dark-low-mystery, highArousalThreshold, sectionProfilesOwnDensity, wonder-awe
+- build/config/skill_routing.json :: _duplicateReason, agentNeutral, all-other-stages, caveman, duplicateNamespace, firecrawl-scrape, firecrawl-search, grill-me, lottie, missingSkillBlocksStage, render-review, semantic-qa, stageArtifactMustRecordInvocation, superpowers:dispatching-parallel-agents, superpowers:systematic-debugging, superpowers:verification-before-completion, userInvokedOnly, vidiq, vidiq-research, workflowRouters, wrongFramework
+- build/config/sot_policy.json :: allowedLanguages, publicDomainTierOrder, rejectGraphicBeyondPlatformPolicy, rejectPrivateVictimFamilyAudioUnlessPubliclyReleased, youtubeTier
+- build/config/spatial_sources.json :: OBJECT_3D, ORBITAL, TERRAIN_3D, capabilitiesUrl, cc0MustBeExplicitOnSelectedItem, creditRequestedWhenApplicable, datasetCreditsMustBePreserved, disputedBoundaryPolicyMustBeRespected, doNotImplyEndorsement, doNotUseAgencyIdentifierAsDecoration, doNotUseProtectedIdentifiersAsDecoration, homepage, itemLevelVerificationRequired, mediaKinds, nonCc0ItemsRequireTheirOwnUsageBasis, preferredModes, registryDefaultBasis, thirdPartyContentRequiresSeparateCheck, usageGuidance
+- build/config/spatial_visual_policy.json :: allowFallbackToConventionalVisual, contentAddressedCache, crossEpisodeReuseByHash, derivedAssetMustBindParentHash, derivedAssetMustRecordTransform, deterministicCameraContractRequired, deterministicTimelineRequired, factualClaimsRequireIndependentEvidence, geometryAloneCannotSubstantiateNarration, itemLevelRightsVerificationRequired, maximumSpatialBeatsPerFiveMinutes, minimumSecondsBetweenSameMode, modelReconstructionMustBeLabeledWhenNotDirectScan, networkRequiredOnlyOnCacheMiss, neverForceBecauseAvailable, noUnboundedRuntimeNetworkFetch, preMaterializeRemoteAssetsBeforeS23, preferSimplestSufficientMode, preserveOriginalBytesWhenPractical, reducedMotionFallbackRequired, sourceAndAttributionMustSurviveIntoRenderProvenance, syntheticGeographyCannotBePresentedAsObservedFact, uncertainOrDisputedGeographyMustBeLabeled, unknownModeFailsClosed
+- build/config/storyboard_intelligence.json :: callbackMinimumSeparationSec, captionContract, creditedExcerptRuntimeShareMaximum, fallbackRequiresRecordedSearchMisses, finalReviewMustBeClean, maximumLines, maximumWordsPerCard, mediaCensusBeforeDraft, minimumOnscreenSec, minimumShotSec, requiredSceneFields, sameAssetReuseMax, sameVisualTypeRuntimeShareMax, srtRequired, wordByWordKaraokeForbidden
+- build/config/style_profile_registry.json :: hybridPolicy, recommendedComposition
+- build/config/transition_policy.json :: audio-j-cut, audio-l-cut, dip-to-black, light-leak-accent, limitsAuthority, radial-zoom-blur, semanticUses, speed-ramp
+- build/config/transparent_image_artifact.json :: requestMode
+- build/config/vo_master_policy.json :: applyOnlyWhenTimingsRecomputed, defaultVoice, maxTruePeakDbtp, pauseNormalization, targetSampleRate
+- build/config/worker_orchestration.json :: allowAsEngineeringSpecialists, allowIncludedSubscriptionModels, allowZeroCost, catalogAuthorityRequired, catalogOnly, defaultAttemptLimit, deferredTaskFile, failureCooldownSeconds, filePattern, local-vision-gpu, local-vision-light, local-vision-perception, maxEscalations, qa-packet, reconcileOnSupervisorBoundary, refreshMaxAgeSeconds, requiresFocusedQualification, selectionRule, specialistsMustUseIsolatedWorktree, stagePrerequisites
+- build/config/youtube_transformative_policy.json :: alternatePosition, channelPreference, checkClipWindow, checkThumbnail, contentIdAndClaimRisk, displayMode, downloadTool, editorialRules, hardFilter, maximumEpisodeRuntimeShareNote2026_09_30, maximumFontPxAt1080p, maximumLines, maximumSourceDurationSecNote2026_09_30, metadataTool, mitigations, note2026_09_30, officialPolicy, oneEntryPerExcerpt, preferOlderUpload, preferSmallerChannel, researchMetadataOnly, strategyPolicyRule, strategyPolicySource, youtubeDataApiMetadataOnly
+
+Static missing-file scan: literal build/config/*.json paths in non-test source were checked against the worktree. Missing referenced files:
+- build/config/render_signature_profile.json | references: build/tools/audit_render_signature.mjs:21, build/tools/audit_render_signature.mjs:42, build/tools/audit_render_signature.mjs:43, build/tools/audit_render_signature.mjs:47, build/tools/audit_render_signature.mjs:56, build/tools/lib/p_chapter_audit.mjs:71
+The only missing file reference found is optional in the cited consumers: p_chapter_audit.mjs checks existence and supplies an empty-object fallback; audit_render_signature.mjs uses built-in defaults when the override is absent. No missing mandatory P00-P13 config dependency was established by this literal-path scan.
+
+No missing property key was established for an existing config file by the static literal scan: code that binds a config object indirectly or computes a property name is not assigned to a file/key unless the source names it literally. Existing config keys with no source-name hit are listed above.
+
+## 4. Constant, placeholder, TODO or stub implementations in EXECUTION_MAP
+
+The EXECUTION_MAP stage executables are production/EXECUTION_MAP.json :: stages[].executable; all use build/tools/lib/p_stage_gates.mjs :: stages[].gate.validator for their validators.
+
+- No TODO/FIXME/not-implemented/stub/placeholder marker matched the fourteen P-stage executables, p_stage_gates.mjs, or build/tools/lib/p_stage_gates/*.mjs. Evidence command: rg -n -i "TODO|FIXME|not implemented|stub|placeholder" <the fourteen P-stage files> build/tools/lib/p_stage_gates.mjs build/tools/lib/p_stage_gates -g "*.mjs". Output: zero matches.
+- No P00-P13 stage result or validator returns a constant PASS result. The gate return contract aggregates errors through build/tools/lib/p_stage_gate_common.mjs; P12 invalid/missing review branches return false at build/tools/lib/p_stage_gates/P12.mjs:57,60,64,66 and are fail-closed validation branches.
+- One constant-valued helper branch exists in a stage implementation: build/tools/p04_discovery.mjs:28-31, treatmentsRequiringKind returns [] for kind="media-candidate"; other kinds filter the qualified treatment capability snapshot. This is a branch result, not a stub stage or gate.
+- Conditional control returns also occur at build/tools/p02_narration_alignment.mjs:77,88 and build/tools/p04_discovery.mjs:30,38-40; the conditions depend on inputs and do not return a fixed stage verdict.
+
+## 5. Feature inventory
+
+- ASR word timing: Used in the current pipeline for retained narration alignment. P02 imports retained S05 adaptation/validation at build/tools/p02_narration_alignment.mjs:6; build/tools/transcribe_aai.mjs:34,240-253 writes word-timing alignment. Fresh ASR is conditionally called by narration re-read at build/tools/lib/narration_reread.mjs:149-156, not required for every P02 run.
+- OCR: Library of Congress Text Services returns OCR text and word boxes at build/tools/lib/providers/archival_sources.mjs:774-781; searchLoc invokes it when a text segment is supplied at :933-985, and the LOC provider adapter is registered at :1428. P04 reaches provider search through build/tools/lib/p_media_adapters.mjs:189-213. This is conditional LOC OCR; no general downloaded-image OCR stage was found. build/config/free_first_routing.json :: capabilities advertises ocr.
+- Chronicling America / LOC word coordinates: LOC word-coordinate service exists at build/tools/lib/providers/archival_sources.mjs:774-781 and can be called through the LOC adapter at :933-985, conditional on a textSegment. No Chronicling America endpoint/adapter was found by the exact source search; the only Chronicling string match in the adapter is provider-name classification at build/tools/lib/providers/archival_sources.mjs:1187. Thus LOC coordinates are conditionally wired; Chronicling America is not.
+- Document page rendering: No dedicated PDF/document-to-page renderer was found by the build/tools source search for pdfjs, pdftoppm, poppler, PDF page rendering or page rasterization. P04 materialization maps document media to image at build/tools/lib/p_media_adapters.mjs:218 and P04 service accepts .pdf at build/tools/lib/p_production_media_services.mjs:89, but a page-rendering producer/consumer was not identified in P00-P13.
+- Face/person detection: Face screening is active in the candidate provider path: build/tools/lib/provider_clients.mjs:12 imports face_check; :1259-1280 checks thumbnails and assesses presenter risk; build/tools/lib/face_check.mjs:41-67 calls the detector and fails closed on missing results. No separate person detector was identified.
+- Perceptual dedupe: Cross-episode near-duplicate checks are used by P04 through build/tools/p04_discovery.mjs:16,397-401,434 and build/tools/lib/channel_media_memory.mjs:96-108, using stored perceptual fingerprints. The in-batch helper findVisualNearDuplicates exists at build/tools/lib/media_geometry.mjs:254 but the source search found only its definition; that helper itself has no production caller.
+- Motion distill (Lottie/GSAP rules): No motion-distill implementation was found in build/tools or build/config by exact search for distill/Lottie. GSAP designed-scene runtime code is active in build/tools/lib/p_render_adapters.mjs:190-197 and build/config/designed_scene_kinds.json :: sceneKinds[].runtime. Lottie is only mentioned as a conditional skill-routing requirement in build/config/skill_routing.json:181; no current P-stage Lottie runtime path was identified.
+- Voice (AI33): AI33 TTS is wired for bounded narration re-read, not as the required initial narration producer for every episode: build/tools/lib/narration_reread.mjs:149-156 spawns tts_ai33 and AssemblyAI for mismatch repair; :176-224 bounds and verifies the repair. build/tools/tts_ai33.mjs:27,94 uses the locked profile voice ID. The ordinary P00 boundary binds supplied narration/audio.
+- Music/SFX generation (Suno): P09 uses the Suno bed generator through build/tools/lib/p_audio_sourcing.mjs:13,75 and the P09 stage imports that source at build/tools/p09_audio_plan.mjs:20. The standalone generate_music_ai33.mjs and generate_sfx_ai33.mjs modules are outside the P-stage graph (section 1); the P09 Suno connection is for generated music beds, not AI33 SFX generation.
+- Thumbnails (Codex image route): P12 produces and verifies three thumbnails through build/tools/lib/p12_delivery_supplier.mjs:131-133 and build/tools/lib/p12_delivery_writer.mjs:17,61-82; generation uses generateCodexImage and requires configured image model plus thread/hash evidence. Production uses the Codex subscription route.
+- YouTube Data API research: Data API comment/channel research exists in build/tools/lib/comments_learn.mjs:241-286 and reads an API key at :39, but that module is outside the P00-P13 graph (section 1). P04 YouTube discovery is wired to yt-dlp/ytsearch: build/tools/lib/provider_clients.mjs:1113,1194-1201; provider registry says yt-dlp metadata-only at build/config/provider_registry.json :: providers[id=youtube], while build/config/provider_capabilities.json :: capabilities.youtube.query describes YouTube Data API search.list. P-stage research therefore does not use the Data API adapter described by capabilities.
+- Captions/subtitles: P12 delivery produces SRT/VTT and binds both in its current package: build/tools/lib/youtube_packaging.mjs:137-162; build/tools/lib/p12_delivery_supplier.mjs:242; build/tools/lib/p12_delivery_writer.mjs:117. Production uses the P12 package path.
+- Chapter markers: P02 derives chapter spans from retained script chapters at build/tools/p02_narration_alignment.mjs:131-137; YouTube chapter metadata is generated and validated at build/tools/lib/youtube_packaging.mjs:187-200 and included by P12 at build/tools/lib/p12_delivery_writer.mjs:95,117. Production uses chapter markers and renders each chapter at P11.
+- End screens: P12 generates an end-screen plan via build/tools/lib/youtube_packaging.mjs:203-206 and writes the package at build/tools/lib/p12_delivery_writer.mjs:95,105,119. The plan reserves the final twenty-second window and can leave destination IDs unbound pending editor choice; this is metadata packaging, not a platform upload.
+
+## GAP TABLE
+
+| id | tag | what exists | what is missing to make it usable | evidence |
+|---|---|---|---|---|
+| G01 | UNREACHABLE | 860 tool modules outside current P00-P13/supervisor static-import or spawn graph | a production stage/consumer route for any module intended as a channel/episode capability; tests and diagnostics are included because the order defines all existing modules as gaps | section 1 module list; production/EXECUTION_MAP.json :: stages[].executable |
+| G02 | ORPHAN | 1281 exported functions without a direct non-test production caller | a production call site for any function intended to participate in an episode; test-only and utility exports remain callerless in the measured source scope | section 2 file:line inventory |
+| G03 | ORPHAN | 464 config file/property pairs have no literal source hit | a runtime consumer for any setting intended to affect production | section 3 file :: key inventory and whole-source literal-name scan |
+| G04 | MISSING-DEPENDENCY | build/config/render_signature_profile.json is referenced but absent | provide the optional override file if channel-specific render signature ceilings are intended; current callers fall back to defaults | build/tools/audit_render_signature.mjs:21, build/tools/audit_render_signature.mjs:42, build/tools/audit_render_signature.mjs:43, build/tools/audit_render_signature.mjs:47, build/tools/audit_render_signature.mjs:56, build/tools/lib/p_chapter_audit.mjs:71; p_chapter_audit.mjs:71; audit_render_signature.mjs:37-43 |
+| G05 | HALF-WIRED | Chronicling America is only named by LOC source classification; LOC word-coordinate/OCR service exists | a Chronicling America discovery/record adapter and P04 provider registration | archival_sources.mjs:774-781,933-985,1187; exact Chronicling source search returned no adapter |
+| G06 | HALF-WIRED | YouTube Data API search is declared in provider_capabilities while the registered P04 adapter is yt-dlp metadata-only | align the capability declaration and actual qualified provider route, or connect the Data API research module to a P-stage | provider_capabilities.json :: capabilities.youtube.query; provider_registry.json :: providers[id=youtube]; provider_clients.mjs:1113,1194-1201; comments_learn.mjs:241-286 |
+| G07 | ORPHAN | findVisualNearDuplicates implements perceptual near-duplicate pairing | a production call site if in-batch near-duplicate rejection is intended; cross-episode P04 memory checks are already wired | media_geometry.mjs:254; p04_discovery.mjs:397-401,434; channel_media_memory.mjs:96-108 |
+| G08 | DISABLED | AI33 image-generation route is present in generated_image_profile.json and disabled | no enablement path exists; current profile records enabled=false and generated-image routing excludes this route | build/config/generated_image_profile.json :: routes.ai33-api.enabled; section 1 lists generate_image_ai33.mjs as unreachable |
+| G09 | HALF-WIRED | Lottie is listed in skill_routing; GSAP designed-scene runtime is connected | a Lottie runtime/selection/qualification path or removal of the selector metadata if Lottie is not a production capability | skill_routing.json:181; p_render_adapters.mjs:190-197; exact distill/Lottie search |
+| G10 | UNREACHABLE | Standalone AI33 music/SFX producers and legacy YouTube metadata utility exist alongside current P09/P12 implementations | a current P-stage consumer for those standalone tools if they remain intended capabilities | section 1; generate_music_ai33.mjs, generate_sfx_ai33.mjs, youtube_meta.mjs; p_audio_sourcing.mjs:13,75; p12_delivery_writer.mjs:92-119 |
