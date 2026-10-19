@@ -34,6 +34,17 @@ runEngineOnly(root, "lane_close sweep keeps worktrees with unmerged commits", ()
     const result = spawnSync("bash", ["plan/tools/lane_close.sh", "--sweep"], {cwd: temp, encoding: "utf8", shell: false});
     assert.match(result.stdout, /keep W999: unmerged lane work/, `sweep output: ${result.stdout}${result.stderr}`);
     assert.ok(fs.existsSync(path.join(wt, "lane.txt")), "the worktree with an unmerged commit is kept");
+    // A merged worktree whose only changes are machine-local live qualification evidence is retired (2026-10-20).
+    git(temp, "merge", "-q", "--ff-only", git(wt, "rev-parse", "HEAD"));
+    fs.mkdirSync(path.join(wt, "build/qualification/gemini_actual_media_v1_live_20261020"), {recursive: true});
+    fs.writeFileSync(path.join(wt, "build/qualification/gemini_actual_media_v1_live_20261020/progress.json"), "{}\n");
+    fs.writeFileSync(path.join(wt, "build/qualification/gemini_p_audio_v1.progress.json"), "{}\n");
+    for (const name of fs.readdirSync(wt)) if (name !== ".git") fs.utimesSync(path.join(wt, name), old, old);
+    for (const rel of ["build", "build/qualification", "build/qualification/gemini_actual_media_v1_live_20261020"]) fs.utimesSync(path.join(wt, rel), old, old);
+    for (const rel of ["build/qualification/gemini_actual_media_v1_live_20261020/progress.json", "build/qualification/gemini_p_audio_v1.progress.json"]) fs.utimesSync(path.join(wt, rel), old, old);
+    fs.utimesSync(wt, old, old);
+    const merged = spawnSync("bash", ["plan/tools/lane_close.sh", "--sweep"], {cwd: temp, encoding: "utf8", shell: false});
+    assert.match(merged.stdout, /closed W999/, `sweep output: ${merged.stdout}${merged.stderr}`);
   } finally {
     spawnSync("git", ["worktree", "remove", "--force", path.join(temp, ".worktrees", "W999")], {cwd: temp, shell: false});
     fs.rmSync(temp, {recursive: true, force: true});

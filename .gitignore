@@ -150,3 +150,6 @@ build/*.json.*.tmp
 /build/qualification/gemini_evidence_v1.json
 /node_modules
 /.lane_links
+# Machine-local live Gemini qualification runs and stale progress copies (runtime evidence, not source).
+/build/qualification/gemini_actual_media_v1_live_*/
+/build/qualification/*.progress.json.stale-*
