@@ -5894,3 +5894,16 @@ RUNNING: ship #7 (W660) -> plan/orders/W449/ship_20261019e_runner.out. After it:
 (`node build/tools/provider_probe.mjs --live --provider <id>`), investigate loc source-incomplete, then ship #8 = W662+W663+W665
 (+re-probed receipts), then canary from P04.
 Usage 5h 24%, weekly 48%.
+
+## UPDATE 457 - 2026-10-19 ~07:15 local
+
+Built + director-reviewed: W662 (pacing), W663 (sourcing order; gate fixes for test_provider_profiles + S12 pool fixture),
+W665 (qualification refresh at ship + real reasons), W668 (P06 projected visual-mix gate, P06_MIX_SHORTFALL). All four integrated
+on one branch in .worktrees/W668 at 6409ff9 (one batched collect). QUEUED background: waits for ship #7 "ship rc=", then
+`collect_lane.sh --merge W668 6409ff9` (task bw35z2056). After COLLECT_OK write COLLECTED.md for W662/W663/W665 pointing at the
+W668 merge, retire .worktrees/W662 W663 W665.
+Live re-probe 2026-10-19: youtube, internet-archive, europeana, pixabay, smithsonian PASS (commit 5bd0e1f). LOC/USGS/NOAA: bot
+challenges (W667a) - this was ALREADY ruled 2026-10-16 (UPDATE 356: no bypass, no emails; NARA+Commons+DPLA); now a DECISIONS row
+(0c2c656). W666 superseded. Speed finding: collect gate cache roots point at the fresh integration worktree, so every collect reruns
+~all affected tests (no-prior-pass) -> next order: share the main canonical cache (identity-bound).
+Next: ship #8 (batched four + receipts), then canary from P04.
