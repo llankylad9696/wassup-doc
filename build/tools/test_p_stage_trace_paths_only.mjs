@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {pStageTraceLaunch} from "./lib/p_engine_rebind.mjs";
 import {TRACE_PATHS_ONLY_ENV} from "./lib/test_input_trace.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -27,6 +28,22 @@ try {
   assert.deepEqual(pathsOnly.observed, {}, "no per-read digests in paths-only mode");
   const full = run({...launch.env, [TRACE_PATHS_ONLY_ENV]: "0", TQP_TEST_TRACE_DIR: fs.mkdtempSync(path.join(root, "trace-full-"))});
   assert.ok(Object.keys(full.observed).includes("build/tools/data.json"), "test tracing still digests inputs");
+
+  fs.writeFileSync(path.join(root, "build/tools/pinned.json"), "{\"pinned\":true}\n");
+  fs.writeFileSync(path.join(root, "build/tools/used.json"), "{\"used\":true}\n");
+  const integrityTraceScript = `import fs from "node:fs"; import {withIntegrityReads} from ${JSON.stringify(pathToFileURL(path.resolve("build/tools/lib/test_input_trace.mjs")).href)}; withIntegrityReads(() => { fs.existsSync("build/tools/pinned.json"); fs.readFileSync("build/tools/pinned.json"); }); fs.readFileSync("build/tools/used.json");`;
+  const integrityRun = env => {
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", integrityTraceScript], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
+    assert.equal(result.status, 0, result.stderr);
+    const files = fs.readdirSync(env.TQP_TEST_TRACE_DIR).filter(name => name.endsWith(".json"));
+    return files.map(name => JSON.parse(fs.readFileSync(path.join(env.TQP_TEST_TRACE_DIR, name), "utf8"))).find(body => body.reads.includes("build/tools/used.json"));
+  };
+  const integrityPathsOnly = integrityRun({...launch.env, TQP_TEST_TRACE_DIR: fs.mkdtempSync(path.join(root, "trace-integrity-paths-"))});
+  assert.ok(integrityPathsOnly, "ordinary reads remain in paths-only mode");
+  assert.ok(integrityPathsOnly.reads.includes("build/tools/used.json"), "paths-only mode records consumed inputs");
+  assert.ok(!integrityPathsOnly.reads.includes("build/tools/pinned.json") && !integrityPathsOnly.probes.includes("build/tools/pinned.json"), "integrity reads and probes are excluded from paths-only identity");
+  const integrityFull = integrityRun({...launch.env, [TRACE_PATHS_ONLY_ENV]: "0", TQP_TEST_TRACE_DIR: fs.mkdtempSync(path.join(root, "trace-integrity-full-"))});
+  assert.ok(integrityFull?.reads.includes("build/tools/pinned.json"), "full tracing conservatively records integrity reads");
   fs.rmSync(launch.traceDir, {recursive: true, force: true});
   console.log("test_p_stage_trace_paths_only: PASS");
 } finally { removeTempDirSafe(root); }
