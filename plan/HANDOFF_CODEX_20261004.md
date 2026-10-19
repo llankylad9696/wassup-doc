@@ -5856,3 +5856,12 @@ plan/orders/W449/ship_20261019d_runner.out (final "ship rc=N"). Preship reruns a
 Check adopt line "adopt: protected critical suite replay (reason=... detail={...})" (W656) to find the 540-575 s replay cause.
 Next after rc 0: canary `bash .tmp/ep001_canary_p07.sh` (stop-before P07; log channels/titanic-works/build/runtime/autopilot_canary_p07_20261019.log),
 answer P05 Haiku bridge groups; expect rebind from P01 once more (receipts carry pre-W655 identities), then narrow identities from then on.
+
+## UPDATE 454 - 2026-10-19 ~05:45 local
+
+Ship #6 (W654-W657, release 577ebe0) DONE rc 0 (44 min). W656 diagnosis: adopt critical replay caused by test_workspace_hygiene input
+`@tree/.codex` (real checkout) -> W660a facts: tracer resolved git pathspecs against parent cwd, ignoring `-C` -> W660 fix built
+(test_input_trace.mjs:479 uses gitCwd), collect RUNNING (harness change: full pool). Ship #7 will carry W660.
+Canary stop-before P07 on 577ebe0 RUNNING (log autopilot_canary_p07_20261019.log, 2nd run from line ~197): rebind reopened P01 once
+(old identities, expected); W654 verified (P03 failedBeats 8 -> 0); P04 reused pages (99 requests, met 389/389). Now P05: answer Haiku
+bridge groups (pending-groups --max-requests 4 -> bridge-haiku -> submit-answers -> restart watch).
