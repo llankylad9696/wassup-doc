@@ -41,6 +41,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/archive_pull_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/provider_qualification_policy.json",
       "tier": "HARDCODED"
     },
@@ -434,6 +438,45 @@
           "file": "build/tools/test_w688a_platform_compliance.mjs",
           "symbol": "PLATFORM_COMPLIANCE_LOCK_MISMATCH",
           "assertion": "PLATFORM_COMPLIANCE_LOCK_MISMATCH"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "archive-pull-deep-field-scoped",
+      "statement": "Archive pulls use ordered provider templates with quoted field-scoped terms, bounded pagination, metadata-only normalized results, duplicate merging, and hash-bound raw page persistence.",
+      "source": "build/tools/lib/archive_pull.mjs; plan/orders/W690e; W690c/facts.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/archive_pull.mjs",
+          "symbol": "buildPullQueries"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690e_archive_pull.mjs",
+          "symbol": "W690e ARCHIVE PULL PASS",
+          "assertion": "assert.equal(duplicate.items.length, 1);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-archive-pull-policy",
+      "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
+      "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690e_archive_pull.mjs",
+          "symbol": "ArchivePullPolicyV1",
+          "assertion": "assert.equal(policy.schemaVersion, \"ArchivePullPolicyV1\");"
         }
       ],
       "status": "enforced",
