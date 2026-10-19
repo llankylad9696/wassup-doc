@@ -150,3 +150,6 @@ build/*.json.*.tmp
 /build/qualification/gemini_evidence_v1.json
 /node_modules
 /.lane_links
+
+# Competitor captions/info json used to measure the benchmark (third-party text; measured bands are committed instead).
+/research/channels/*/benchmark/raw/

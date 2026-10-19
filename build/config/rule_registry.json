@@ -448,6 +448,30 @@
       "status": "enforced"
     },
     {
+      "id": "competitor-benchmark-transcript-bands",
+      "statement": "The A00 competitor benchmark measures hook and transcript pacing from English subtitle words, summarizes transcript metrics with interpolated bands, and labels inherited visual cut cadence as W49-VISCOMP.",
+      "source": "plan/orders/W690/W690.opus.md A00 channel-benchmark; W690g acceptance contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/transcript_metrics.mjs",
+          "symbol": "export function transcriptMetrics"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/competitor_benchmark.mjs",
+          "symbol": "function makeCutCadence"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690g_benchmark.mjs",
+          "symbol": "bands interpolation",
+          "assertion": "bands interpolation on four values is linear"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-governance-platform-compliance-locks",
       "statement": "build/config/platform_compliance_locks.json pins each channel's resolved platform-compliance policy hash; it is HARDCODED and P00 refuses a run whose resolved policy differs.",
       "source": "build/config/platform_compliance_locks.json; plan/orders/W688/W688.opus.md (lock pattern copied from channel_target_locks.json)",
