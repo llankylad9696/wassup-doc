@@ -6128,3 +6128,13 @@ RUNNING: chain .tmp/chain_w681_w683.sh (W681 collect -> W682 -> W683 dispatch); 
 5d52b00; test_p03_p06_pipeline expected to fail until W683); audit lanes W685a-e (facts only; plan/orders/W685?/dispatch.out,
 facts.md). NEXT: W683 review/collect, W684 collect, offline loop check, ship #10, canary; in parallel design build orders from the
 W685 GAP TABLES (document highlight + word location + narration sync + magnifier, LOC newspapers adapter, rights refusals).
+
+## UPDATE 479 - 2026-10-19 ~22:30 local
+
+Standing plan adopted: plan/ONE_SHOT_BUILD/PROFESSIONAL_PLAN.md (+ DECISIONS rows: professional plan; YouTube compliance hard-wired).
+Lane effort: Luna Fast, high for facts/mechanical, xhigh for implementation (39de592). Audit facts committed: W685a-e, W686a/b.
+RUNNING: W681 collect attempt 3 then W682 then W683 dispatch (.tmp/chain_w681_w683.sh, started after the W684 pre-check);
+W687 rights/credits lane (plan/orders/W687); backup bundle upload to private release backup-20261019 (gh). W684 pre-check: 4 FAIL
+(test_p03_p06_pipeline expected until W683; test_p04_sourcing_order, test_perf_invariants, test_w517_media_fingerprints to fix in
+W684 before collect). NEXT: fix W684 failures; design W688 (YouTube compliance by construction) from W686a/b; review W683, W687;
+collect order W681, W682, W683, W684, W687, W688; offline loop check; ship #10; canary. After EP001: workstreams F-N.
