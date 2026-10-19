@@ -6099,3 +6099,12 @@ budgets; director fixture fixes). W683 first stop: needs W682 exports -> re-disp
 RUNNING: W680 collect (plan/orders/W680/collect.out); chain .tmp/chain_w680_w683.sh: W681 collect -> W682 collect -> W683
 dispatch. NEXT: review/commit/collect W683, then collect W684 (its P06 pipeline test needs W683's P05 ledger roles), offline loop
 check, ship #10, canary.
+
+## UPDATE 476 - 2026-10-19 ~19:40 local
+
+W680 collect attempt 1 rc 66 (plan/orders/W680/collect_gate.attempt1.log): (1) test_page_renormalize: the pre-W561 legacy
+derivation binds the candidate normalizer, which W680 changed, so the EP001 legacy fixtures now correctly MISS; test fixed in
+W680 effd0f6 (asserts the miss, round trip runs on a request rebased to the current normalizer). (2) test_p_supervisor ETIMEDOUT
+at 180 s in the gate; passes alone in 26 s (load). Watch it on attempt 2; if it fails again, profile it before anything else.
+RUNNING: chain .tmp/chain_w680_w683.sh (W680 effd0f6 collect -> W681 -> W682 -> W683 dispatch); outputs in
+plan/orders/W68x/collect.out and W683/dispatch.out. NEXT unchanged from UPDATE 475.
