@@ -123,6 +123,7 @@
             "assetId": {"type": "string", "minLength": 1},
             "providerFileId": {"type": "string", "minLength": 1},
             "dependencyRefs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "previewFrames": {"type": "array", "maxItems": 6, "items": {"type": "string", "pattern": "^https://[^\\s]+$"}},
             "rightsMetadata": {
               "type": "object", "additionalProperties": false,
               "required": ["status", "license", "statement", "evidenceUri"],
