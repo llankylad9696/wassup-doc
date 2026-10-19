@@ -6,7 +6,7 @@ import {canonicalizeForHash, sha256Hex} from "./stage_input_fingerprint.mjs";
 // so their changes remain a conservative P00 freeze until one is declared.
 export const P_ROUTE_TASK_STAGES = Object.freeze({
   "p01-context-extract":"P01", "p01-context-adjudicate":"P01", "p03-visual-plan":"P03",
-  "p05-relevance":"P05", "p05-adjudicate":"P05", "p05-gemini-judge":"P05", "p05-gemini-tiebreak":"P05", "p06-relevance":"P06",
+  "p05-relevance":"P05", "p05-gemini-judge":"P05", "p05-gemini-tiebreak":"P05", "p06-relevance":"P06",
   "p07-overlay-resolution":"P07", "p07-independent-review":"P07", "p07-base-allocation":"P07",
   "p08-independent-review":"P08", "p08-gap-resolution":"P08",
   "p09-audio-selection":"P09", "p09-independent-review":"P09",

@@ -246,15 +246,6 @@ export function createProductionMediaServices({context}={}){
         return {status:"VALUE",value:{queryTerms:value.queryTerms,score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning,...(assessment?{protectedContextAssessment:assessment}:{})},authoredBy:{...response.authoredBy,provider:receipt.provider,model:receipt.selectedModel,accountId:receipt.accountId},requestId:receipt.requestId,routeVersion:`${receipt.provider}/${receipt.selectedModel}`,relevanceReceipt:{candidateHash:bound.candidateHash,requirementHash:input.requirementHash,envelope:receipt}};
       });
     },
-    async p05Adjudicate({candidate,requirement,evidence}={}){
-      const invoke=raw.p05AdjudicateTransport||raw.p05Adjudicate;
-      const input={candidateHash:sha(candidate),requirementHash:sha(requirement),evidence};
-       let response;try{if(typeof invoke==="function")response=await invoke({task:"p05-adjudicate",userText:JSON.stringify(canonical(input)),...input,context:routeContext});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-adjudicate",{episode:context.episode,requestId:`p05-adjudicate-${input.candidateHash.slice(0,16)}`,systemText:"Resolve only the supplied ambiguous relevance evidence. Return strict JSON with candidateHash, requirementHash, and verdict (RELEVANT, IRRELEVANT, or UNRESOLVED). Do not select media.",userText:JSON.stringify(canonical(input)),jsonMode:true,maxOutputTokens:2500,reasoningEffort:"high"});}}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication route unavailable: ${error.code||"provider-error"}`,cause:error.code||"TRANSPORT_FAILURE"};}
-      const author=response?.authoredBy||{};
-      let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("P05 Opus response has no structured model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName:"p05-adjudicate"}).value;}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
-      if(author.provider!=="claude-local"||author.model!=="claude-opus-5-5"||!author.requestId||response?.routeProvenance?.routeId!=="claude-local/claude-opus-5-5"||value?.candidateHash!==input.candidateHash||value?.requirementHash!==input.requirementHash||!new Set(["RELEVANT","IRRELEVANT","UNRESOLVED"]).has(value?.verdict))return {status:"UNKNOWN",reason:"Opus adjudication envelope is unauthenticated or stale"};
-      return {status:"VALUE",value:value.verdict,authoredBy:author,requestId:author.requestId};
-    },
     async p06GapRecovery(request={}){
       const {context:requestContext,gaps,frontierHash,semanticRounds}=request;
       const invoke=raw.p06GapRecoveryTransport||raw.p06GapRecovery;

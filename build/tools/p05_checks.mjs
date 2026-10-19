@@ -46,8 +46,10 @@ export async function produceP05(context){
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
-  let reused=0,checked=0,contentDeferred=0;
+  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0;
   const record=async(pair,unit)=>{
+    if(unit.status==="DEFERRED"&&!candidateContentCodes.has(unit.cause?.code)&&(pair.deferAttempts||0)<2){pair.deferAttempts=(pair.deferAttempts||0)+1;pair.dispatched=false;pair.notBefore=Math.max(Date.now()+5000,Date.parse(unit.cause?.nextEligibleAt||"")||Date.now()+30000);transportRequeued++;return;}
+    if(unit.status==="DEFERRED")transportDeferred++;
     checked++;if(unit.reused)reused++;if(unit.status==="DEFERRED"&&candidateContentCodes.has(unit.cause?.code))contentDeferred++;
     const list=finished.get(pair.requirement.opportunityId)||[];list.push({pair,unit});finished.set(pair.requirement.opportunityId,list);
     const reviewed=unit.reviewed;
@@ -95,7 +97,7 @@ export async function produceP05(context){
     if(!p05DispatchAllowed(context.root,budget))break;
     if(budget.expired())break;
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
-    if(!wave.length){if(!fallback){fallback=true;continue;}break;}
+    if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){fallback=true;continue;}break;}
     await runWave(wave);
   }
   budget.save();
@@ -108,7 +110,7 @@ export async function produceP05(context){
   // W582: per-pair content deferral is for a few unusable candidates; when most pairs fail that way the cause is the engine
   // (for example a broken sheet filter), so the stage fails typed instead of completing with silently empty demand.
   if(contentDeferred>=P05_CONTENT_DEFER_MIN&&contentDeferred*2>checked)throw Object.assign(new Error(`P05 closed ${contentDeferred} of ${checked} pairs as unusable media; this is an engine defect, not candidate content`),{code:"TECHNICAL_REJECT"});
-  console.log(`P05_DEMAND contentDeferred=${contentDeferred} met=${demand.met} unmet=${demand.unmet} notNeeded=${notNeededOptions.length} checked=${checked} reused=${reused}`);
+  console.log(`P05_DEMAND contentDeferred=${contentDeferred} met=${demand.met} unmet=${demand.unmet} notNeeded=${notNeededOptions.length} checked=${checked} reused=${reused} transportRequeued=${transportRequeued} transportDeferred=${transportDeferred}`);
   const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
   const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});

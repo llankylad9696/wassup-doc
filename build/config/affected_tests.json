@@ -13,7 +13,7 @@
     {"path":"build/tools/lib/p_chapter_audit.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
-    {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_qualification_refresh.mjs","build/tools/test_p04_variant_admission.mjs"]},
+    {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_qualification_refresh.mjs","build/tools/test_p04_variant_admission.mjs","build/tools/test_p05_ladder_retry.mjs"]},
     {"path":"build/tools/lib/query_builders/shared.mjs","tests":["build/tools/test_p04_variant_admission.mjs"]},
     {"path":"build/schemas/ProviderPreflightV1.schema.json","tests":["build/tools/test_p04_variant_admission.mjs"]},
     {"path":"build/tools/test_p04_variant_admission.mjs","tests":["build/tools/test_p04_variant_admission.mjs"]},
@@ -749,7 +749,8 @@
     {
       "path": "build/tools/lib/http.mjs",
       "tests": [
-        "build/tools/test_archival_sources.mjs"
+        "build/tools/test_archival_sources.mjs",
+        "build/tools/test_p05_ladder_retry.mjs"
       ]
     },
     {
@@ -3433,6 +3434,54 @@
     {
       "path": "build/config/web_discovery_domains.json",
       "tests": ["build/tools/test_web_discovery.mjs"]
+    },
+    {
+      "path": "build/tools/p05_checks.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_demand.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_pair.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/candidate_checks.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p_production_media_services.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p_route_clients.mjs",
+      "tests": ["build/tools/test_production_model_routes.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p_route_identity.mjs",
+      "tests": ["build/tools/test_production_model_routes.mjs"]
+    },
+    {
+      "path": "build/config/llm_routing.json",
+      "tests": ["build/tools/test_gemini_routing.mjs", "build/tools/test_production_model_routes.mjs", "build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/config/p05_demand.json",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/test_gemini_routing.mjs",
+      "tests": ["build/tools/test_gemini_routing.mjs"]
+    },
+    {
+      "path": "build/tools/test_production_model_routes.mjs",
+      "tests": ["build/tools/test_production_model_routes.mjs"]
+    },
+    {
+      "path": "build/tools/test_p05_ladder_retry.mjs",
+      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
     }
   ],
   "excludedTests": []

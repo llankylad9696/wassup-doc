@@ -66,7 +66,7 @@ export function selectP05Wave({requirements,queues,finished,config,allowFallback
     const count=judged.length?Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate))):1;
     // W610: a wave judges one metadata band per requirement (queues are band-ordered and waves finish before the next is chosen),
     // so medium/weak options are only judged once every stronger option was judged and the beat is still unmet.
-    const open=(queues.get(id)||[]).filter(pair=>!pair.dispatched&&(allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license)));
+    const open=(queues.get(id)||[]).filter(pair=>!pair.dispatched&&!(Number(pair.notBefore)>Date.now())&&(allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license)));
     const band=open[0]?.metadataBand;let picked=0;for(const pair of open){if(pair.metadataBand!==band)break;pair.dispatched=true;selected.push(pair);if(++picked>=count)break;}
   }
   return selected;

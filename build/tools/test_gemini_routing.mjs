@@ -41,5 +41,6 @@ const optionValidation=validateEditorialModelOptions(routing); assert.equal(opti
 assert.deepEqual(routing.editorialModelOptions.models,["claude-opus-5-5"]); // user 2026-10-12: creative decisions are Opus 5.5 only assert.deepEqual([...routing.editorialModelOptions.tasks].sort(),Object.keys(P_EDITORIAL_TASKS).sort());
 for(const [taskName,spec] of Object.entries(routing.tasks)){if(Object.hasOwn(P_EDITORIAL_TASKS,taskName)){assert.equal(spec.editorialOptionsRef,routing.editorialModelOptions.id);assert.equal(spec.mayAccept,false);for(const field of ["provider","model","reasoningEffort","fallbackModels"])assert.equal(Object.hasOwn(spec,field),false);}else assert.equal(Object.hasOwn(spec,"editorialOptionsRef"),false);}
 const ordinaryRouting=structuredClone(routing);delete ordinaryRouting.editorialModelOptions;assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(ordinaryRouting)));
-for(const mutate of [copy=>{copy.tasks["semantic-frame-review"].model="gpt-6-astra";},copy=>{copy.tasks["p05-adjudicate"].fallbackModels=["gpt-6-sol"];}]){const copy=structuredClone(routing);mutate(copy);assert.equal(validateEditorialModelOptions(copy).ok,false);}
+assert.equal(Object.hasOwn(routing.tasks,"p05-adjudicate"),false,"P05 has no Opus adjudication task");
+for(const mutate of [copy=>{copy.tasks["semantic-frame-review"].model="gpt-6-astra";},copy=>{copy.tasks["p01-context-adjudicate"].fallbackModels=["gpt-6-sol"];}]){const copy=structuredClone(routing);mutate(copy);assert.equal(validateEditorialModelOptions(copy).ok,false);}
 console.log("test_gemini_routing: PASS");

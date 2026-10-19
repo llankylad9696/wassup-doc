@@ -528,7 +528,7 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       const directBytes = Number(directObject?.objectFileSize ?? directObject?.fileSize) || null;
       addCandidate(output, "nara", query, {
         providerId: id, title: record.title, description: record.scopeAndContentNote || record.description, mediaType,
-        previewUrl: direct, downloadUrl: direct, recordUrl, mimeType: directMime, sizeBytes: directBytes, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
+        previewUrl: null, downloadUrl: direct, recordUrl, mimeType: directMime, sizeBytes: directBytes, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
         date: record.productionDates?.[0]?.logicalDate || record.productionDates?.[0]?.year || record.productionDateArray?.proposableQualifiableDate,
         rawRights, attribution: "This product uses the National Archives Catalog API; it is not endorsed or certified by NARA.",
         providerMetadata: {
@@ -1055,6 +1055,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     else { diagnostics.fullResolutionPending++; incrementReason(diagnostics.resolutionReasons, resolved.reason || "pending"); }
     partnerStats[resolved.status === "resolved" ? "resolved" : "pending"] += 1;
     diagnostics.resolutionByPartner[partnerName] = partnerStats;
+    if (resolved.status !== "resolved") continue;
     addCandidate(output, "dpla", query, {
       providerId: id, title: firstText(source.title, item.title), description: firstText(source.description, item.description), mediaType,
       // DPLA partners (e.g. NARA catalog.archives.gov) publish http:// record links; CandidateV2 accepts https only and
