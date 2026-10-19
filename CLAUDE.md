@@ -6,6 +6,11 @@ Current stage contracts are PRODUCTION_EXECUTION_BLUEPRINT.md and production/EXE
 
 ## Active mandate (survives compaction and account switches)
 
+FINAL STRETCH (user 2026-10-20): plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md is the ordered step plan. After any compaction or
+account switch read it (section 0 order) and work its first open step; apply its professional gate (section 2) to every decision;
+update its status table and a handoff UPDATE at every checkpoint. Storage-aware always (its section 3.3).
+
+
 Until EP001 is delivered, plan/ONE_SHOT_BUILD/MANDATE.md and DECISIONS.md (current decisions; anything conflicting is superseded) govern all work: complete inspection, complete gap map,
 frozen exact Luna orders (up to six parallel, disjoint write sets), full layered validation including live checks,
 then EP001. Resume from the last numbered UPDATE in plan/HANDOFF_CODEX_20261004.md. Disk hygiene and safe-deletion

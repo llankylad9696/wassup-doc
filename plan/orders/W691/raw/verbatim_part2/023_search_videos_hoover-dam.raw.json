@@ -1,0 +1,724 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__search_videos",
+ "input": {
+  "query": "Hoover Dam",
+  "limit": 10,
+  "minOutlierScore": "2",
+  "sortBy": "outlierScore",
+  "sortOrder": "desc"
+ },
+ "at": "2026-10-19T22:38:26.269Z",
+ "transcript": "771618bc-cf55-4036-8e11-0d89fb03cd9a.jsonl",
+ "result": {
+  "videos": [
+   {
+    "videoId": "Bef3G4xFLKk",
+    "categories": [],
+    "channelHandle": "applevalleynewsnow",
+    "channelId": "UCrZpjXq7UNk-6j6Dcno7JSA",
+    "channelSubCount": 8820,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/ygLiPCQNhbAzeX4i14HcDafYLPReavy0T0gXzeMJbT8riQVJF5odn-MLw6cEYizJnQnRGFmjpw=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 135,
+        "2": 247,
+        "3": 225,
+        "4": 240,
+        "5": 25,
+        "6": 104,
+        "7": 104,
+        "8": 101,
+        "9": 78,
+        "10": 47,
+        "11": 245
+       }
+      }
+     }
+    ],
+    "channelTitle": "Apple Valley News Now - Official",
+    "createdAt": "2026-08-21T07:01:53.768Z",
+    "keywords": [],
+    "lengthSeconds": 1510,
+    "lengthText": "25:10",
+    "outlierScore": 4373.1778425655975,
+    "publishDate": "2026-08-18",
+    "publishedAt": "2026-08-18T07:01:53.311Z",
+    "publishedTimeText": "3 days ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/Bef3G4xFLKk/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBIrUXK271LPOLYZGVMpiMHm-iMwg",
+      "width": 720,
+      "height": 404,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 135,
+        "2": 247,
+        "3": 225,
+        "4": 240,
+        "5": 25,
+        "6": 104,
+        "7": 104,
+        "8": 101,
+        "9": 78,
+        "10": 47,
+        "11": 246
+       }
+      }
+     }
+    ],
+    "title": "BODY CAM FILES: Military pilot bails before jet crash in Yakima County",
+    "type": "video",
+    "updatedAt": "2026-08-21T07:01:53.768Z",
+    "viewCount": 1500000,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   },
+   {
+    "videoId": "TYisa_2zFmc",
+    "categories": [],
+    "channelHandle": "Boozer32",
+    "channelId": "UCoh4ThR_rWx91Bpyr9dAr5w",
+    "channelSubCount": 1870,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/Gvy4z8Lc7Cm34ADmyGfKcz3mCK6d792_tMoQwLQ5Ff8N9V29E7_Y9xTCcRQQLmLLYauYAx3p=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 168,
+        "2": 235,
+        "3": 63,
+        "4": 205,
+        "5": 15,
+        "6": 190,
+        "7": 36,
+        "8": 99,
+        "9": 87,
+        "10": 246,
+        "11": 45
+       }
+      }
+     }
+    ],
+    "channelTitle": "William boozer",
+    "createdAt": "2026-09-15T06:52:47.536Z",
+    "keywords": [],
+    "lengthSeconds": 183,
+    "lengthText": "3:03",
+    "outlierScore": 881.6568047337278,
+    "publishDate": "2025-09-15",
+    "publishedAt": "2025-09-15T06:52:47.531Z",
+    "publishedTimeText": "1 year ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/TYisa_2zFmc/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYPiBeKGUwDw==&rs=AOn4CLBG7K8BtgFBMR81P_bBUBoE8SHf9g",
+      "width": 720,
+      "height": 404,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 168,
+        "2": 235,
+        "3": 63,
+        "4": 205,
+        "5": 15,
+        "6": 190,
+        "7": 36,
+        "8": 99,
+        "9": 87,
+        "10": 246,
+        "11": 46
+       }
+      }
+     }
+    ],
+    "title": "Bruce Lee Vs. Iron Mike Tyson",
+    "type": "video",
+    "updatedAt": "2026-09-15T06:52:47.536Z",
+    "viewCount": 447000,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   },
+   {
+    "lengthText": "15:50",
+    "thumbnail": [
+     {
+      "width": 336,
+      "_id": {
+       "buffer": {
+        "0": 104,
+        "1": 144,
+        "2": 235,
+        "3": 162,
+        "4": 223,
+        "5": 111,
+        "6": 62,
+        "7": 90,
+        "8": 87,
+        "9": 97,
+        "10": 233,
+        "11": 84
+       }
+      },
+      "url": "https://i.ytimg.com/vi/obh8KT7xwWM/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLDGA24m2o621gAQVJBRS1OyVKYUQw",
+      "height": 188
+     }
+    ],
+    "isEnglishOnly": false,
+    "channelThumbnail": [
+     {
+      "width": 200,
+      "_id": {
+       "buffer": {
+        "0": 104,
+        "1": 144,
+        "2": 235,
+        "3": 162,
+        "4": 223,
+        "5": 111,
+        "6": 62,
+        "7": 90,
+        "8": 87,
+        "9": 97,
+        "10": 233,
+        "11": 83
+       }
+      },
+      "url": "https://yt3.googleusercontent.com/CKaT13mwmorrwwNIEAggxwc6C2imfayDzNd-_iqPKDBdnTCr4LaK8Kzo4qM_kjXY47-OMf1Q=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20304",
+      "height": 200
+     }
+    ],
+    "keywords": [],
+    "publishedAt": "2024-08-04T17:19:08.534Z",
+    "publishDate": "2024-08-04",
+    "lengthSeconds": 950,
+    "videoId": "obh8KT7xwWM",
+    "title": "Delhi MCD School में Minister Atishi की Surprise Visit, Teachers के उड़े होश, लगाई जोरदार फटकार🔥",
+    "type": "video",
+    "createdAt": "2025-08-04T17:19:30.680Z",
+    "publishedTimeText": "1 year ago",
+    "outlierScore": 859.6607109723428,
+    "channelSubCount": 948000,
+    "categories": [],
+    "viewCount": 16382354,
+    "id": "[object Object]",
+    "channelId": "UCXmnAdcFh9efct0tIPsDagg",
+    "channelTitle": "Aam Aadmi Party Delhi",
+    "updatedAt": "2025-08-04T17:19:30.680Z",
+    "score": null
+   },
+   {
+    "videoId": "d8RChRkvO34",
+    "categories": [],
+    "channelHandle": "real_Boss09",
+    "channelId": "UCSCOaVu6agCyrYC3kctxLqA",
+    "channelSubCount": 520,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/WoKe8bUPFq4lsV1hK0x9pWf8PNu-5TS9_2dflgmtaOnBROqprlzxhXZv6RUB_bgzDVSUKtiBpnI=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 169,
+        "2": 25,
+        "3": 123,
+        "4": 148,
+        "5": 226,
+        "6": 244,
+        "7": 213,
+        "8": 119,
+        "9": 213,
+        "10": 197,
+        "11": 220
+       }
+      }
+     }
+    ],
+    "channelTitle": "Prince Jxt",
+    "createdAt": "2026-09-15T10:10:03.697Z",
+    "keywords": [],
+    "lengthSeconds": 5749,
+    "lengthText": "1:35:49",
+    "outlierScore": 810.2766798418972,
+    "publishDate": "2026-05-15",
+    "publishedAt": "2026-05-15T10:10:03.594Z",
+    "publishedTimeText": "4 months ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/d8RChRkvO34/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCkcz864tJcHlGhM1-zgmDsvGJI4w",
+      "width": 720,
+      "height": 404,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 169,
+        "2": 25,
+        "3": 123,
+        "4": 148,
+        "5": 226,
+        "6": 244,
+        "7": 213,
+        "8": 119,
+        "9": 213,
+        "10": 197,
+        "11": 221
+       }
+      }
+     }
+    ],
+    "title": "II TALWAR KE DAM PAR SARTAJ [HINDI DUBBED ] NEW KOREAN ACTION DRAMA II",
+    "type": "video",
+    "updatedAt": "2026-09-15T10:10:03.697Z",
+    "viewCount": 205000,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   },
+   {
+    "lengthText": "15:01",
+    "thumbnail": [
+     {
+      "width": 336,
+      "_id": {
+       "buffer": {
+        "0": 105,
+        "1": 160,
+        "2": 109,
+        "3": 93,
+        "4": 147,
+        "5": 17,
+        "6": 233,
+        "7": 214,
+        "8": 116,
+        "9": 219,
+        "10": 30,
+        "11": 9
+       }
+      },
+      "url": "https://i.ytimg.com/vi/Vdi-joDpclE/hqdefault.jpg?sqp=-oaymwE9CNACELwBSFryq4qpAy8IARUAAAAAGAElAADIQj0AgKJDeAHwAQH4Af4JgAKeBYoCDAgAEAEYZSBlKGUwDw==&rs=AOn4CLAQ0HoJlQ5zAdap8NV75CWm41J-ww",
+      "height": 188
+     }
+    ],
+    "isEnglishOnly": true,
+    "channelThumbnail": [
+     {
+      "width": 200,
+      "_id": {
+       "buffer": {
+        "0": 105,
+        "1": 160,
+        "2": 109,
+        "3": 93,
+        "4": 147,
+        "5": 17,
+        "6": 233,
+        "7": 214,
+        "8": 116,
+        "9": 219,
+        "10": 30,
+        "11": 8
+       }
+      },
+      "url": "https://yt3.googleusercontent.com/mu5Gdx7RK2RqDvS5CGMFb0MQkgiWJKs5bMsZUF9D5VjiIitXCnLGbHclWRb_W6b22jp1_mEiwg=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20510",
+      "height": 200
+     }
+    ],
+    "keywords": [],
+    "publishedAt": "2025-02-26T15:56:43.671Z",
+    "publishDate": "2025-02-26",
+    "lengthSeconds": 901,
+    "videoId": "Vdi-joDpclE",
+    "title": "Roblox Survive 3AM in Brookhaven! Part 2!",
+    "type": "video",
+    "createdAt": "2026-02-26T15:57:17.074Z",
+    "publishedTimeText": "1 year ago",
+    "outlierScore": 561.6309797613527,
+    "channelSubCount": 5550,
+    "categories": [],
+    "viewCount": 927626,
+    "id": "[object Object]",
+    "channelId": "UCP-h7vMZOxrW0vxnLh2XN3g",
+    "channelTitle": "Mite's playground",
+    "updatedAt": "2026-02-26T15:57:17.074Z",
+    "score": null
+   },
+   {
+    "lengthText": "31:17",
+    "thumbnail": [
+     {
+      "width": 336,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 7,
+        "2": 43,
+        "3": 158,
+        "4": 149,
+        "5": 143,
+        "6": 191,
+        "7": 207,
+        "8": 166,
+        "9": 215,
+        "10": 202,
+        "11": 155
+       }
+      },
+      "url": "https://i.ytimg.com/vi/rE8mtNCsihE/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLASNqlInmCbqgW8Mm1oyxkJTEh2xQ",
+      "height": 188
+     }
+    ],
+    "isEnglishOnly": true,
+    "channelThumbnail": [
+     {
+      "width": 200,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 7,
+        "2": 43,
+        "3": 158,
+        "4": 149,
+        "5": 143,
+        "6": 191,
+        "7": 207,
+        "8": 166,
+        "9": 215,
+        "10": 202,
+        "11": 154
+       }
+      },
+      "url": "https://yt3.googleusercontent.com/ytc/AIdro_nhoKEGf9zQQVb9LX5cdPvAWgES9ENnOKHLYBfLOTmNwVE=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20588",
+      "height": 200
+     }
+    ],
+    "keywords": [],
+    "publishedAt": "2026-04-15T14:20:09.469Z",
+    "publishDate": "2026-04-15",
+    "description": "Joseph Foreman, known professionally as Afroman, took the stand Tuesday in his trial in Adams County. In a lawsuit, Adams County sheriff's deputies claim Foreman used their likenesses without...",
+    "lengthSeconds": 1877,
+    "videoId": "rE8mtNCsihE",
+    "title": "Rapper Afroman testifies in Ohio trial in Adams County",
+    "type": "video",
+    "createdAt": "2026-04-25T13:36:48.052Z",
+    "publishedTimeText": "1 month ago",
+    "outlierScore": 540.3634330568434,
+    "channelSubCount": 358000,
+    "channelHandle": "@Wcpo9",
+    "categories": [],
+    "viewCount": 2343543,
+    "id": "[object Object]",
+    "channelId": "UCQaDjAIpg-pd44ats-HXCyA",
+    "channelTitle": "WCPO 9",
+    "updatedAt": "2026-05-15T14:20:14.065Z",
+    "score": null
+   },
+   {
+    "videoId": "sel1mCYFJ8U",
+    "categories": [],
+    "channelHandle": "iamciza",
+    "channelId": "UC73PP9j19LxoWc-tml8NE3A",
+    "channelSubCount": 293000,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/4PzzKujjOEDtA4gMX3s_n6HDOPEDqFobpxVFvnwNW4z2fWaeJ9eMcX-07zCvLENYToakt077Lg=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 212,
+        "2": 152,
+        "3": 129,
+        "4": 251,
+        "5": 10,
+        "6": 186,
+        "7": 209,
+        "8": 114,
+        "9": 22,
+        "10": 129,
+        "11": 161
+       }
+      }
+     }
+    ],
+    "channelTitle": "CIZA",
+    "createdAt": "2026-10-18T09:59:29.659Z",
+    "keywords": [],
+    "lengthSeconds": 242,
+    "lengthText": "4:02",
+    "outlierScore": 493.9779596015843,
+    "publishDate": "2025-10-18",
+    "publishedAt": "2025-10-18T09:59:29.529Z",
+    "publishedTimeText": "1 year ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/sel1mCYFJ8U/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLD68Uf1boCqpL0pAyOqtvUBW5eSOg",
+      "width": 720,
+      "height": 404,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 212,
+        "2": 152,
+        "3": 129,
+        "4": 251,
+        "5": 10,
+        "6": 186,
+        "7": 209,
+        "8": 114,
+        "9": 22,
+        "10": 129,
+        "11": 162
+       }
+      }
+     }
+    ],
+    "title": "CIZA - ISAKA (6AM) ft. Jazzworx & Thukuthela (Official Music Video)",
+    "type": "video",
+    "updatedAt": "2026-10-18T09:59:29.659Z",
+    "viewCount": 55000000,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   },
+   {
+    "videoId": "EFNHAk_pkVA",
+    "categories": [],
+    "channelHandle": "Wemakedancemusicstudios",
+    "channelId": "UCdmlujHI6Qx5BhXGan6Y_NA",
+    "channelSubCount": 9740,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/ytc/AIdro_nXBCMi6uEZoeXYILsmBuCYNIQ8q--dSmMZuN0zDxOPCPU=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 211,
+        "2": 65,
+        "3": 35,
+        "4": 148,
+        "5": 226,
+        "6": 244,
+        "7": 213,
+        "8": 119,
+        "9": 101,
+        "10": 215,
+        "11": 200
+       }
+      }
+     }
+    ],
+    "channelTitle": "We Make Dance Music",
+    "createdAt": "2026-10-17T09:34:27.158Z",
+    "keywords": [],
+    "lengthSeconds": 91,
+    "lengthText": "1:31",
+    "outlierScore": 484.029484029484,
+    "publishDate": "2026-04-17",
+    "publishedAt": "2026-04-17T09:34:26.053Z",
+    "publishedTimeText": "6 months ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/EFNHAk_pkVA/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYfyAxKBUwDw==&rs=AOn4CLAzy-vYWvFdz7DhSCvWPx6v137Qwg",
+      "width": 720,
+      "height": 404,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 211,
+        "2": 65,
+        "3": 35,
+        "4": 148,
+        "5": 226,
+        "6": 244,
+        "7": 213,
+        "8": 119,
+        "9": 101,
+        "10": 215,
+        "11": 201
+       }
+      }
+     }
+    ],
+    "title": "Adam Port Stryv Move Remake Afro House Ableton Template Adam Port Style",
+    "type": "video",
+    "updatedAt": "2026-10-17T09:34:27.158Z",
+    "viewCount": 394000,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   },
+   {
+    "videoId": "2dLfCtNk27I",
+    "categories": [],
+    "channelHandle": "arnoldthedeserttv3116",
+    "channelId": "UCOlGaW70M88vWfjO36H8RUw",
+    "channelSubCount": 44000,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/YpO9aanshfRkQZd5BPvyjEKl70Lg8BZsmQS42gSj6AThVS7hwSAyGb3019ozdOE2c89GS4--aQ=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 212,
+        "2": 249,
+        "3": 0,
+        "4": 205,
+        "5": 15,
+        "6": 190,
+        "7": 36,
+        "8": 99,
+        "9": 25,
+        "10": 15,
+        "11": 135
+       }
+      }
+     }
+    ],
+    "channelTitle": "Arnold the desert tv",
+    "createdAt": "2026-10-18T16:51:12.764Z",
+    "keywords": [],
+    "lengthSeconds": 1190,
+    "lengthText": "19:50",
+    "outlierScore": 482.4488437863916,
+    "publishDate": "2026-02-18",
+    "publishedAt": "2026-02-18T16:51:12.621Z",
+    "publishedTimeText": "8 months ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/2dLfCtNk27I/hqdefault.jpg?sqp=-oaymwEjCOADEI4CSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLA6VW6LWc8CiE-kziWcy83wl12FkQ",
+      "width": 480,
+      "height": 270,
+      "_id": {
+       "buffer": {
+        "0": 106,
+        "1": 212,
+        "2": 249,
+        "3": 0,
+        "4": 205,
+        "5": 15,
+        "6": 190,
+        "7": 36,
+        "8": 99,
+        "9": 25,
+        "10": 15,
+        "11": 136
+       }
+      }
+     }
+    ],
+    "title": "Super Deep Bass🔥🔥Bam Bam Disco Remix🔥🔥2026-2027(most viral music) #viral ",
+    "type": "video",
+    "updatedAt": "2026-10-18T16:51:12.764Z",
+    "viewCount": 2900000,
+    "id": "[object Object]",
+    "isEnglishOnly": false,
+    "score": null
+   },
+   {
+    "videoId": "6tzRem8dZwk",
+    "categories": [],
+    "channelId": "UCNQoqL-HNFlV0K89I44_Miw",
+    "channelSubCount": 40400,
+    "channelThumbnail": [
+     {
+      "url": "https://yt3.googleusercontent.com/seGauuKkaTwagzfv4V2lYrMoAC9OBA2F4uDXbOiVuitQoGEMgUiDUhXiQWqafvE9TnFvmrnl=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20509",
+      "width": 200,
+      "height": 200,
+      "_id": {
+       "buffer": {
+        "0": 105,
+        "1": 159,
+        "2": 73,
+        "3": 247,
+        "4": 215,
+        "5": 13,
+        "6": 115,
+        "7": 153,
+        "8": 43,
+        "9": 53,
+        "10": 38,
+        "11": 165
+       }
+      }
+     }
+    ],
+    "channelTitle": "Traffic Cam Watch",
+    "createdAt": "2026-02-25T19:13:59.784Z",
+    "keywords": [],
+    "lengthSeconds": 301,
+    "lengthText": "5:01",
+    "outlierScore": 464.7112540192926,
+    "publishDate": "2026-01-25",
+    "publishedAt": "2026-01-25T19:13:53.185Z",
+    "publishedTimeText": "1 month ago",
+    "thumbnail": [
+     {
+      "url": "https://i.ytimg.com/vi/6tzRem8dZwk/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLCQSzrU4TY_vusPk9mKvegQTbxu-A",
+      "width": 336,
+      "height": 188,
+      "_id": {
+       "buffer": {
+        "0": 105,
+        "1": 159,
+        "2": 73,
+        "3": 247,
+        "4": 215,
+        "5": 13,
+        "6": 115,
+        "7": 153,
+        "8": 43,
+        "9": 53,
+        "10": 38,
+        "11": 166
+       }
+      }
+     }
+    ],
+    "title": "[HORROR] Arkansas: Driver Stops On Interstate & Gets Clobbered By Distracted Driver ",
+    "type": "video",
+    "updatedAt": "2026-02-25T19:13:59.784Z",
+    "viewCount": 2167878,
+    "id": "[object Object]",
+    "isEnglishOnly": true,
+    "score": null
+   }
+  ],
+  "total": 78350,
+  "searchAfter": [
+   464.71124
+  ],
+  "query": "Hoover Dam",
+  "message": "Found 78,350 videos matching \"Hoover Dam\". For results beyond 10,000, use the searchAfter parameter with the value provided in the response",
+  "pagination": {
+   "currentPage": 1,
+   "totalPages": 7835,
+   "limit": 10,
+   "totalDocCount": 78350,
+   "maxPageSize": 1000,
+   "useSearchAfter": true,
+   "paginationType": "offset"
+  },
+  "filters": {
+   "sortBy": "outlierScore",
+   "sortOrder": "desc"
+  }
+ }
+}

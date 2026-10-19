@@ -1,0 +1,222 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_stats",
+ "input": {
+  "channelId": "UCqTkFz1f2q2-nwpTekI0_UQ"
+ },
+ "at": "2026-10-19T22:50:29.081Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UCqTkFz1f2q2-nwpTekI0_UQ",
+  "title": "هل تعلم؟ علوم وتكنولوجيا",
+  "thumbnail": "https://yt3.ggpht.com/ytc/AIdro_kNLVu63Qr8oBGUgzhVr_P6I3d6oqYSFIkRva2L8aDqe9g=s240-c-k-c0x00ffffff-no-rj",
+  "country": "MA",
+  "defaultLanguage": null,
+  "publishedAt": "2014-03-05T12:59:55Z",
+  "topics": [
+   "Vehicle",
+   "Knowledge",
+   "Film",
+   "Lifestyle (sociology)",
+   "Entertainment"
+  ],
+  "currentStats": {
+   "subscribers": 3760000,
+   "views": 606846210,
+   "videos": 3107
+  },
+  "growth": {
+   "subscribersGained": 0,
+   "viewsGained": 539725,
+   "videosPublished": 15
+  },
+  "dailyStats": [
+   {
+    "date": "2026-09-19",
+    "subscribers": 3760000,
+    "views": 606306485,
+    "videos": 3093
+   },
+   {
+    "date": "2026-09-20",
+    "subscribers": 3760000,
+    "views": 606326898,
+    "videos": 3093
+   },
+   {
+    "date": "2026-09-21",
+    "subscribers": 3760000,
+    "views": 606326898,
+    "videos": 3093
+   },
+   {
+    "date": "2026-09-22",
+    "subscribers": 3760000,
+    "views": 606356020,
+    "videos": 3093
+   },
+   {
+    "date": "2026-09-23",
+    "subscribers": 3760000,
+    "views": 606372507,
+    "videos": 3093
+   },
+   {
+    "date": "2026-09-24",
+    "subscribers": 3760000,
+    "views": 606392527,
+    "videos": 3095
+   },
+   {
+    "date": "2026-09-25",
+    "subscribers": 3760000,
+    "views": 606427698,
+    "videos": 3097
+   },
+   {
+    "date": "2026-09-26",
+    "subscribers": 3760000,
+    "views": 606449971,
+    "videos": 3098
+   },
+   {
+    "date": "2026-09-27",
+    "subscribers": 3760000,
+    "views": 606461366,
+    "videos": 3098
+   },
+   {
+    "date": "2026-09-28",
+    "subscribers": 3760000,
+    "views": 606471510,
+    "videos": 3099
+   },
+   {
+    "date": "2026-09-29",
+    "subscribers": 3760000,
+    "views": 606500519,
+    "videos": 3099
+   },
+   {
+    "date": "2026-09-30",
+    "subscribers": 3760000,
+    "views": 606500519,
+    "videos": 3099
+   },
+   {
+    "date": "2026-10-01",
+    "subscribers": 3760000,
+    "views": 606536872,
+    "videos": 3100
+   },
+   {
+    "date": "2026-10-02",
+    "subscribers": 3760000,
+    "views": 606546534,
+    "videos": 3100
+   },
+   {
+    "date": "2026-10-03",
+    "subscribers": 3760000,
+    "views": 606588721,
+    "videos": 3101
+   },
+   {
+    "date": "2026-10-04",
+    "subscribers": 3760000,
+    "views": 606596419,
+    "videos": 3101
+   },
+   {
+    "date": "2026-10-05",
+    "subscribers": 3760000,
+    "views": 606617679,
+    "videos": 3102
+   },
+   {
+    "date": "2026-10-06",
+    "subscribers": 3760000,
+    "views": 606637687,
+    "videos": 3102
+   },
+   {
+    "date": "2026-10-07",
+    "subscribers": 3760000,
+    "views": 606659546,
+    "videos": 3103
+   },
+   {
+    "date": "2026-10-08",
+    "subscribers": 3760000,
+    "views": 606674657,
+    "videos": 3103
+   },
+   {
+    "date": "2026-10-09",
+    "subscribers": 3760000,
+    "views": 606695951,
+    "videos": 3104
+   },
+   {
+    "date": "2026-10-10",
+    "subscribers": 3760000,
+    "views": 606705458,
+    "videos": 3104
+   },
+   {
+    "date": "2026-10-11",
+    "subscribers": 3760000,
+    "views": 606718248,
+    "videos": 3105
+   },
+   {
+    "date": "2026-10-12",
+    "subscribers": 3760000,
+    "views": 606734647,
+    "videos": 3105
+   },
+   {
+    "date": "2026-10-13",
+    "subscribers": 3760000,
+    "views": 606748455,
+    "videos": 3105
+   },
+   {
+    "date": "2026-10-14",
+    "subscribers": 3760000,
+    "views": 606775322,
+    "videos": 3106
+   },
+   {
+    "date": "2026-10-15",
+    "subscribers": 3760000,
+    "views": 606792844,
+    "videos": 3106
+   },
+   {
+    "date": "2026-10-16",
+    "subscribers": 3760000,
+    "views": 606796068,
+    "videos": 3107
+   },
+   {
+    "date": "2026-10-17",
+    "subscribers": 3760000,
+    "views": 606817751,
+    "videos": 3107
+   },
+   {
+    "date": "2026-10-18",
+    "subscribers": 3760000,
+    "views": 606840657,
+    "videos": 3107
+   },
+   {
+    "date": "2026-10-19",
+    "subscribers": 3760000,
+    "views": 606846210,
+    "videos": 3107
+   }
+  ]
+ }
+}

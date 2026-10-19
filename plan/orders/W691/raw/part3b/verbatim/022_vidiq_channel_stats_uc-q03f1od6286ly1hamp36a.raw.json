@@ -1,0 +1,221 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_stats",
+ "input": {
+  "channelId": "UC-Q03F1Od6286ly1Hamp36A"
+ },
+ "at": "2026-10-19T22:50:33.042Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UC-Q03F1Od6286ly1Hamp36A",
+  "title": "Mister Twist",
+  "thumbnail": "https://yt3.ggpht.com/sSpJsCnxaVkv_CE-SwzUPFeRGLN-mntES2Jt0xFbZ0CDw7-kSKNzR8MBu6fLTicsr_xsenLk2w=s240-c-k-c0x00ffffff-no-rj",
+  "country": null,
+  "defaultLanguage": "en",
+  "publishedAt": "2023-08-13T17:39:43.882Z",
+  "topics": [
+   "Humour",
+   "Lifestyle (sociology)",
+   "Hobby",
+   "Entertainment"
+  ],
+  "currentStats": {
+   "subscribers": 1920000,
+   "views": 1555223588,
+   "videos": 342
+  },
+  "growth": {
+   "subscribersGained": 20000,
+   "viewsGained": 35035194,
+   "videosPublished": 10
+  },
+  "dailyStats": [
+   {
+    "date": "2026-09-19",
+    "subscribers": 1900000,
+    "views": 1521525887,
+    "videos": 333
+   },
+   {
+    "date": "2026-09-20",
+    "subscribers": 1890000,
+    "views": 1522512805,
+    "videos": 333
+   },
+   {
+    "date": "2026-09-21",
+    "subscribers": 1900000,
+    "views": 1523515919,
+    "videos": 333
+   },
+   {
+    "date": "2026-09-22",
+    "subscribers": 1900000,
+    "views": 1524540662,
+    "videos": 334
+   },
+   {
+    "date": "2026-09-23",
+    "subscribers": 1900000,
+    "views": 1525561016,
+    "videos": 334
+   },
+   {
+    "date": "2026-09-24",
+    "subscribers": 1900000,
+    "views": 1526267086,
+    "videos": 335
+   },
+   {
+    "date": "2026-09-25",
+    "subscribers": 1900000,
+    "views": 1527487374,
+    "videos": 335
+   },
+   {
+    "date": "2026-09-26",
+    "subscribers": 1900000,
+    "views": 1528403087,
+    "videos": 335
+   },
+   {
+    "date": "2026-09-27",
+    "subscribers": 1900000,
+    "views": 1529287813,
+    "videos": 336
+   },
+   {
+    "date": "2026-09-28",
+    "subscribers": 1900000,
+    "views": 1529287813,
+    "videos": 336
+   },
+   {
+    "date": "2026-09-29",
+    "subscribers": 1910000,
+    "views": 1530465604,
+    "videos": 337
+   },
+   {
+    "date": "2026-09-30",
+    "subscribers": 1910000,
+    "views": 1531542605,
+    "videos": 337
+   },
+   {
+    "date": "2026-10-01",
+    "subscribers": 1910000,
+    "views": 1532267508,
+    "videos": 337
+   },
+   {
+    "date": "2026-10-02",
+    "subscribers": 1910000,
+    "views": 1533303947,
+    "videos": 337
+   },
+   {
+    "date": "2026-10-03",
+    "subscribers": 1910000,
+    "views": 1534131916,
+    "videos": 338
+   },
+   {
+    "date": "2026-10-04",
+    "subscribers": 1910000,
+    "views": 1535314851,
+    "videos": 338
+   },
+   {
+    "date": "2026-10-05",
+    "subscribers": 1910000,
+    "views": 1536349444,
+    "videos": 338
+   },
+   {
+    "date": "2026-10-06",
+    "subscribers": 1910000,
+    "views": 1537159534,
+    "videos": 338
+   },
+   {
+    "date": "2026-10-07",
+    "subscribers": 1910000,
+    "views": 1538486271,
+    "videos": 338
+   },
+   {
+    "date": "2026-10-08",
+    "subscribers": 1910000,
+    "views": 1539762920,
+    "videos": 339
+   },
+   {
+    "date": "2026-10-09",
+    "subscribers": 1910000,
+    "views": 1540550279,
+    "videos": 339
+   },
+   {
+    "date": "2026-10-10",
+    "subscribers": 1910000,
+    "views": 1542281934,
+    "videos": 339
+   },
+   {
+    "date": "2026-10-11",
+    "subscribers": 1910000,
+    "views": 1543614492,
+    "videos": 339
+   },
+   {
+    "date": "2026-10-12",
+    "subscribers": 1920000,
+    "views": 1544793786,
+    "videos": 339
+   },
+   {
+    "date": "2026-10-13",
+    "subscribers": 1920000,
+    "views": 1546643958,
+    "videos": 340
+   },
+   {
+    "date": "2026-10-14",
+    "subscribers": 1920000,
+    "views": 1547053987,
+    "videos": 340
+   },
+   {
+    "date": "2026-10-15",
+    "subscribers": 1920000,
+    "views": 1548984867,
+    "videos": 341
+   },
+   {
+    "date": "2026-10-16",
+    "subscribers": 1920000,
+    "views": 1551109034,
+    "videos": 341
+   },
+   {
+    "date": "2026-10-17",
+    "subscribers": 1920000,
+    "views": 1552563808,
+    "videos": 342
+   },
+   {
+    "date": "2026-10-18",
+    "subscribers": 1920000,
+    "views": 1553880432,
+    "videos": 342
+   },
+   {
+    "date": "2026-10-19",
+    "subscribers": 1920000,
+    "views": 1555223588,
+    "videos": 342
+   }
+  ]
+ }
+}

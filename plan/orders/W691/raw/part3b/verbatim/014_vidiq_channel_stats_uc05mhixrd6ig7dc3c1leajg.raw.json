@@ -1,0 +1,221 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_stats",
+ "input": {
+  "channelId": "UC05mHIxrD6IG7dc3c1lEaJg"
+ },
+ "at": "2026-10-19T22:50:30.429Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UC05mHIxrD6IG7dc3c1lEaJg",
+  "title": "Discovery Channel Россия",
+  "thumbnail": "https://yt3.ggpht.com/-BFFj8EeoXRAIRtROiT-e0XnMw-5KpduBQ4RoTbn-DvELrvbxK0M72NWXqbDiNdfW9SEXuHa2Q=s240-c-k-c0x00ffffff-no-rj",
+  "country": "RU",
+  "defaultLanguage": null,
+  "publishedAt": "2012-09-17T14:47:59Z",
+  "topics": [
+   "Entertainment",
+   "Television program",
+   "Film",
+   "Lifestyle (sociology)"
+  ],
+  "currentStats": {
+   "subscribers": 3260000,
+   "views": 762521140,
+   "videos": 2103
+  },
+  "growth": {
+   "subscribersGained": 10000,
+   "viewsGained": 4770640,
+   "videosPublished": 0
+  },
+  "dailyStats": [
+   {
+    "date": "2026-09-19",
+    "subscribers": 3250000,
+    "views": 757786425,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-20",
+    "subscribers": 3250000,
+    "views": 757929886,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-21",
+    "subscribers": 3250000,
+    "views": 758112191,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-22",
+    "subscribers": 3250000,
+    "views": 758279925,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-23",
+    "subscribers": 3250000,
+    "views": 758344319,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-24",
+    "subscribers": 3250000,
+    "views": 758510613,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-25",
+    "subscribers": 3250000,
+    "views": 758693121,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-26",
+    "subscribers": 3250000,
+    "views": 758945347,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-27",
+    "subscribers": 3250000,
+    "views": 759047072,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-28",
+    "subscribers": 3250000,
+    "views": 759128741,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-29",
+    "subscribers": 3250000,
+    "views": 759411025,
+    "videos": 2103
+   },
+   {
+    "date": "2026-09-30",
+    "subscribers": 3250000,
+    "views": 759603690,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-01",
+    "subscribers": 3260000,
+    "views": 759744615,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-02",
+    "subscribers": 3260000,
+    "views": 760024585,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-03",
+    "subscribers": 3260000,
+    "views": 760184102,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-04",
+    "subscribers": 3260000,
+    "views": 760348655,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-05",
+    "subscribers": 3260000,
+    "views": 760526696,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-06",
+    "subscribers": 3260000,
+    "views": 760677341,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-07",
+    "subscribers": 3260000,
+    "views": 760720844,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-08",
+    "subscribers": 3260000,
+    "views": 760999348,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-09",
+    "subscribers": 3260000,
+    "views": 761007439,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-10",
+    "subscribers": 3260000,
+    "views": 761191323,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-11",
+    "subscribers": 3260000,
+    "views": 761303773,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-12",
+    "subscribers": 3260000,
+    "views": 761570525,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-13",
+    "subscribers": 3260000,
+    "views": 761727905,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-14",
+    "subscribers": 3260000,
+    "views": 761774106,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-15",
+    "subscribers": 3260000,
+    "views": 761989152,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-16",
+    "subscribers": 3260000,
+    "views": 761989152,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-17",
+    "subscribers": 3260000,
+    "views": 762197039,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-18",
+    "subscribers": 3260000,
+    "views": 762285252,
+    "videos": 2103
+   },
+   {
+    "date": "2026-10-19",
+    "subscribers": 3260000,
+    "views": 762521140,
+    "videos": 2103
+   }
+  ]
+ }
+}

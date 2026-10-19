@@ -1,0 +1,25 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+ "input": {
+  "videoId": "SaLDYFxnIZo"
+ },
+ "at": "2026-10-19T22:52:37.953Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": {
+  "description": "Monetization status check for video SaLDYFxnIZo",
+  "videoId": "SaLDYFxnIZo",
+  "monetization": {
+   "isMonetized": true,
+   "status": "Monetized (ads enabled)"
+  },
+  "dataSource": {
+   "source": "cms_cache",
+   "sourceDescription": "cms_cache"
+  },
+  "metadata": {
+   "timestamp": "2026-10-19T22:52:40.223Z",
+   "note": "Video monetization checks always fetch fresh data from the API"
+  }
+ }
+}

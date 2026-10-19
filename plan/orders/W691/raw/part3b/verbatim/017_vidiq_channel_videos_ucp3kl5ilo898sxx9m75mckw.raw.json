@@ -1,0 +1,19 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_videos",
+ "input": {
+  "channelId": "UCP3KL5ILO898SxX9m75mCkw",
+  "videoFormat": "long",
+  "popular": true
+ },
+ "at": "2026-10-19T22:50:31.490Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UCP3KL5ILO898SxX9m75mCkw",
+  "channelTitle": null,
+  "channelThumbnail": "https://yt3.ggpht.com/hDfnz3FP-Fx4prwc0aBYquU-VFVP1vVI4U7TPLECdtavP_c9WSSPvXAsEZBoWX3wow52clC7xBM=s800-c-k-c0x00ffffff-no-rj",
+  "videoFormat": "long",
+  "popular": true,
+  "videos": []
+ }
+}
