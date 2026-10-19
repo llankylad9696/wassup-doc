@@ -6946,7 +6946,8 @@
         {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
       ],
       "status": "enforced"
-    }
+    },
+    {"id":"archival-provider-measured-limits","statement":"Archival provider pacing is set from each key's measured quota, and providers sharing one account share one bucket.","source":"W675 design steps 1-4; DECISIONS: Proactive key-aware rate pacing (2026-10-19)","enforcement":[{"kind":"validator","file":"build/tools/lib/provider_rate_limits.mjs","symbol":"sharedBucket"},{"kind":"test","file":"build/tools/test_w537_media_pacing.mjs","symbol":"archival-provider-measured-limits","assertion":"archival-provider-measured-limits: commons-agency observes the Wikimedia reservation in the shared bucket"}],"status":"enforced"}
   ],
   "memoryCoverage": {
     "feedback_ship_wallclock_review.md": [

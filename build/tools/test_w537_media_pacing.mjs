@@ -5,6 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildQueryVariant, loadProviderContract} from "./lib/provider_contracts.mjs";
 import {runDiscoveryFrontier} from "./lib/provider_frontier.mjs";
+import {mediaProviderLimit} from "./lib/provider_rate_limits.mjs";
 import {reserveMediaProviderToken} from "./lib/host_rate_limiter.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -28,6 +29,40 @@ function setup(name) {
   fs.writeFileSync(path.join(root, "build/config/provider_rate_limits.json"), JSON.stringify(policy));
   return root;
 }
+
+for (const [providerId, expectedWindows] of Object.entries({
+  europeana: [{name: "pace", limit: 10, windowMs: 1000}, {name: "hour", limit: 45000, windowMs: 3600000}],
+  smithsonian: [{name: "pace", limit: 1, windowMs: 1000}, {name: "hour", limit: 900, windowMs: 3600000}],
+  wikimedia: [{name: "pace", limit: 3, windowMs: 1000}, {name: "minute", limit: 180, windowMs: 60000}],
+  "commons-agency": [{name: "pace", limit: 3, windowMs: 1000}, {name: "minute", limit: 180, windowMs: 60000}],
+  dpla: [{name: "pace", limit: 3, windowMs: 1000}],
+})) {
+  assert.deepEqual(mediaProviderLimit(ROOT, providerId)?.windows, expectedWindows, `${providerId} uses its measured effective limits`);
+}
+assert.equal(mediaProviderLimit(ROOT, "wikimedia").sharedBucket, "wikimedia-account");
+assert.equal(mediaProviderLimit(ROOT, "commons-agency").sharedBucket, "wikimedia-account");
+
+const sharedRoot = setup("shared-account");
+try {
+  const stateDir = path.join(sharedRoot, "build/runtime/media-provider-limiter");
+  const wikimediaLimit = mediaProviderLimit(ROOT, "wikimedia");
+  const commonsLimit = mediaProviderLimit(ROOT, "commons-agency");
+  const windows = [{name: "pace", limit: 1, windowMs: 1000}];
+  const first = await reserveMediaProviderToken({providerId: wikimediaLimit.sharedBucket || "wikimedia", windows, stateDir, now: base});
+  const second = await reserveMediaProviderToken({providerId: commonsLimit.sharedBucket || "commons-agency", windows, stateDir, now: base});
+  assert.equal(first.allowed, true);
+  assert.equal(second.allowed, false, "archival-provider-measured-limits: commons-agency observes the Wikimedia reservation in the shared bucket");
+} finally { fs.rmSync(sharedRoot, {recursive: true, force: true}); }
+
+const malformedRoot = setup("malformed-shared-bucket");
+try {
+  const file = path.join(malformedRoot, "build/config/provider_rate_limits.json");
+  const policy = JSON.parse(fs.readFileSync(file, "utf8"));
+  policy.mediaProviderLimits.wikimedia.sharedBucket = "Wikimedia account";
+  fs.writeFileSync(file, JSON.stringify(policy));
+  assert.throws(() => mediaProviderLimit(malformedRoot, "wikimedia"), /media provider limit is malformed for wikimedia/);
+} finally { fs.rmSync(malformedRoot, {recursive: true, force: true}); }
+
 function query(contract, requirementId) { return buildQueryVariant({contract, query: `fixture media ${requirementId}`, requirementId}); }
 function args(root, name, clock, providers) {
   const ids = ["one", "two", "three", "other"];
