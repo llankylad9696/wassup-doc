@@ -4,8 +4,8 @@
   "probeType": "live",
   "endpointLabel": "pixabay.com",
   "contractHash": "ff2a95ecfb67544cc15230ef039a3d5f1385bb6eb24ae618760e78009c270938",
-  "requestHash": "f6aed16312132ae2bd25b387479b17a08692e17db4e337fe8b0a18d9d6795e81",
-  "responseHash": "822bb86b0f1acf6c40d11534832db5e6a88bba85e41a49f49bc986c10f97b334",
+  "requestHash": "8c0f1a1e449829bca786e8e3c143a92df5a9394af918ced36672099af3d9d6d8",
+  "responseHash": "1a3a04a2ce9479a49df508e1fc1037d6c83ad7824d75ac482fbb9cf904dafd0a",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -92,6 +92,11 @@
     "candidates.0.candidateV2.transferRecipe.providerItemId",
     "candidates.0.candidateV2.transferRecipe.providerMetadata",
     "candidates.0.candidateV2.transferRecipe.providerMetadata.pixabayItemId",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.evidenceUri",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.license",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.statement",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.status",
     "candidates.0.candidateV2.transferRecipe.recordUri",
     "candidates.0.candidateV2.transferRecipe.renditionPolicy",
     "candidates.0.candidateV2.transferRecipe.sourceKind",
@@ -129,12 +134,7 @@
     "candidates.0.sourceUrl",
     "candidates.0.technicalEvidence",
     "candidates.0.technicalEvidence.audioChannels",
-    "candidates.0.technicalEvidence.bytes",
-    "candidates.0.technicalEvidence.codec",
-    "candidates.0.technicalEvidence.colorSpace",
-    "candidates.0.technicalEvidence.durationMs",
-    "candidates.0.technicalEvidence.frameRate",
-    "candidates.0.technicalEvidence.mimeType"
+    "candidates.0.technicalEvidence.bytes"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": 100,
@@ -167,5 +167,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-11T20:38:42.631Z"
+  "recordedAt": "2026-10-19T04:52:59.294Z"
 }

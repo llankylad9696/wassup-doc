@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "europeana",
-  "receiptSha256": "4a37ea17243d1f607fd051cd87f4d2c9121b935f3177e5ec5ec48bd1062ce791",
+  "receiptSha256": "82d9fac7dfa65c08ac858058701637653d11825d73cc391d04e5e65595eb88f8",
   "credentialFingerprint": "6f6c97843650975a4ebbe871061ff7bc31f0b0632105d9c390cf483474921e6b",
-  "recordedAt": "2026-10-11T20:38:37.636Z"
+  "recordedAt": "2026-10-19T04:52:58.581Z"
 }

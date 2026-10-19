@@ -4,8 +4,8 @@
   "probeType": "live",
   "endpointLabel": "archive.org",
   "contractHash": "c2dfb753d49f49593683dd0682c4cbb8eb085c1768d4910cd322b2e7e0a0f336",
-  "requestHash": "9b2c9fa3bdd38cdd83b61e0308cfdbabf628cab21477d49ca5fdc796378e7b35",
-  "responseHash": "53990355333efac024e9a007a159f6bae786c816bc836ee4468ed1a4bfe71cf7",
+  "requestHash": "47ba1aa0a8e385d145dde567f7fa41585c5b62286d69412cd3aefebe35bdfc00",
+  "responseHash": "6539be6b20a8dd0ece140e6b200911b2be32d3fb82aea7d7576847ec66391e0e",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -156,5 +156,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-11T20:38:39.075Z"
+  "recordedAt": "2026-10-19T04:52:59.515Z"
 }

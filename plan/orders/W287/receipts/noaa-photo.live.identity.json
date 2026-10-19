@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "noaa-photo",
-  "receiptSha256": "96cd4ceb1f3316e2bf4259709da4d3709230580c151e7063097b1cf7d0e61165",
+  "receiptSha256": "1409e401eea2758632cb8ac9b6ef48bad0e98dde1dfd6372a26a5f5093de11b6",
   "credentialFingerprint": "1368eb36d1a11a9a985bfcf74e0c796e857323618a0f7333e07f359258d2481b",
-  "recordedAt": "2026-10-16T09:51:21.416Z"
+  "recordedAt": "2026-10-19T04:52:58.883Z"
 }

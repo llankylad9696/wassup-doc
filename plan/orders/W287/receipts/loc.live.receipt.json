@@ -4,8 +4,8 @@
   "probeType": "live",
   "endpointLabel": "www.loc.gov",
   "contractHash": "5b1e51396b256bafe9efd8321a41fdbc2d98b4a38b901cee3512feebb7fdeb24",
-  "requestHash": "c248cae9fe30bba74fc5a36a6830281feebac2359f977f95095944249944effa",
-  "responseHash": "e7afaf4d7e4a645f1ab7903ad9cd954257f14791cfe1f41b1b414b026f5cb315",
+  "requestHash": "855ceefd2eb89a26cbf77aade9a9c72f232a86f836c8b8f8e0cd958c26ab1b4e",
+  "responseHash": null,
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -16,10 +16,10 @@
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "DEFERRED",
+  "verdict": "FAIL",
   "error": {
-    "code": "TRANSPORT_FAILURE",
-    "message": "provider request could not be completed"
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
   },
-  "recordedAt": "2026-10-16T09:15:18.468Z"
+  "recordedAt": "2026-10-19T04:52:57.032Z"
 }

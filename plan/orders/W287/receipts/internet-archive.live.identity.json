@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "internet-archive",
-  "receiptSha256": "4dec2599097fbe780bc7d158d4e9e2e321074b828bba2a570161c2bcbd42731b",
+  "receiptSha256": "aae095167944e177bd033db6529eb47138fc8bc79399dd4b29b49db1bf543b8d",
   "credentialFingerprint": "ee21151f086511ed513aa6e48e90bf4e5784c7745c4a7837c3fdc832967516d7",
-  "recordedAt": "2026-10-11T20:38:39.075Z"
+  "recordedAt": "2026-10-19T04:52:59.515Z"
 }

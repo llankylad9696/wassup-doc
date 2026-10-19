@@ -5,7 +5,7 @@
   "endpointLabel": "local-command",
   "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
   "requestHash": "09820b257e1a43f035c624366a7e7e2b1869baa14be72bebacf071f4f78571a2",
-  "responseHash": "2d6ad5b71f1af1f8941c22d4e03e978f5f047af71aded08bfb84975512d81c6a",
+  "responseHash": "f20141e8ec9def9f614ac96c4305e18a40c0ff0b25900a613e9f5b44c3ab1939",
   "observedPaths": [
     "candidates.0.duration",
     "candidates.0.height",
@@ -160,5 +160,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-11T20:38:50.601Z"
+  "recordedAt": "2026-10-19T04:53:11.268Z"
 }

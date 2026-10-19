@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "pixabay",
-  "receiptSha256": "7bf90f66b42a6996cf3b62369c50959f31b84b9480928e2b543a69e4fb60d107",
+  "receiptSha256": "071e1ae007d06349eca5ada4816c65437b0da787544168f2488db916577d37c4",
   "credentialFingerprint": "ccbeb66205a50b3fbdc26de12e11ce1ae0ff7efc5c2e25966dd2eeb2b4a196a5",
-  "recordedAt": "2026-10-11T20:38:42.631Z"
+  "recordedAt": "2026-10-19T04:52:59.294Z"
 }

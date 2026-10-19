@@ -4,8 +4,8 @@
   "probeType": "live",
   "endpointLabel": "api.si.edu",
   "contractHash": "148360430b0f95d14b64e285ef45b6301bb1213b2da9f7d1178d49876b12afd0",
-  "requestHash": "17d9fdb0178124ce34c250905e6bc6a827974561bb9b5c9e6c33303b0d523554",
-  "responseHash": "30dbfeb124bf638811aa48450aff9ad34e75eab95d511338b02a572cf458cb4b",
+  "requestHash": "b8ff8ede9243ba7a6004d09ee389e0a860bd27e776ca3cd9698f40eb043464e8",
+  "responseHash": "b6de76a1a31afc18cc17785c33bd735415c21b3da5f0740c073dbac47fa9b179",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -161,5 +161,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-11T20:38:45.642Z"
+  "recordedAt": "2026-10-19T04:53:01.452Z"
 }
