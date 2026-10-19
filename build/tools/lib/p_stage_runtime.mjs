@@ -81,6 +81,8 @@ export function buildP00FreezeIdentity({root,episode,job}={}) {
     addHash("build/config/provider_query_profiles.json",contained(root,"build/config/provider_query_profiles.json"));
     addHash("build/config/media_review_policy.json",contained(root,"build/config/media_review_policy.json"));
     addHash("build/config/channel_target_locks.json",contained(root,"build/config/channel_target_locks.json"));
+    addHash("build/config/platform_compliance_policy.json",contained(root,"build/config/platform_compliance_policy.json"));
+    addHash("build/config/platform_compliance_locks.json",contained(root,"build/config/platform_compliance_locks.json"));
     addHash("build/config/treatment_categories.json",contained(root,"build/config/treatment_categories.json"));
     addHash("build/config/p05_demand.json",contained(root,"build/config/p05_demand.json"));
     const editorialRouting=json(contained(root,"build/config/llm_routing.json"));

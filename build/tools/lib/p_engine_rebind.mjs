@@ -157,6 +157,8 @@ const INPUT_ROWS = Object.freeze({
   // F21: locked channel visual targets and treatment categories are first consumed by P03 (floor-aware rule priority + floor projection).
   "build/config/media_review_policy.json": componentRow("P03"),
   "build/config/channel_target_locks.json": componentRow("P03"),
+  "build/config/platform_compliance_policy.json": componentRow("P03"),
+  "build/config/platform_compliance_locks.json": componentRow("P03"),
   "build/config/treatment_categories.json": componentRow("P03"),
   "build/gate_manifest.json": componentRow("P00", "refreeze"),
   "assets/TH_Converted.mp3": componentRow("P00", "refreeze"),

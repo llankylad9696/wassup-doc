@@ -33,6 +33,14 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/platform_compliance_locks.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/platform_compliance_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/provider_qualification_policy.json",
       "tier": "HARDCODED"
     },
@@ -387,6 +395,51 @@
   ],
   "rules": [
     {
+      "id": "config-policy-platform-compliance-policy",
+      "statement": "build/config/platform_compliance_policy.json is an executable policy input (per-channel YouTube compliance, W688); it is HARDCODED, frozen at P00 and its registration is regression-tested.",
+      "source": "build/config/platform_compliance_policy.json (schemaVersion PlatformCompliancePolicyV1); plan/orders/W688/W688.opus.md; DECISIONS 'YouTube policy compliance is hard-wired per channel and episode from creation (2026-10-19)'",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/platform_compliance.mjs",
+          "symbol": "loadPlatformCompliance"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-platform-compliance-locks",
+      "statement": "build/config/platform_compliance_locks.json pins each channel's resolved platform-compliance policy hash; it is HARDCODED and P00 refuses a run whose resolved policy differs.",
+      "source": "build/config/platform_compliance_locks.json; plan/orders/W688/W688.opus.md (lock pattern copied from channel_target_locks.json)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w688a_platform_compliance.mjs",
+          "symbol": "PLATFORM_COMPLIANCE_LOCK_MISMATCH",
+          "assertion": "PLATFORM_COMPLIANCE_LOCK_MISMATCH"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
       "id": "designed-beats-materialize",
       "statement": "A data-fed or sourced evidence graphic has a current designed candidate, bound treatment parameters, and a hash-bound selected asset before graph compilation, and P11 stages its assets, vendors and timeline into the chapter.",
       "source": "plan/orders/W626: Designed (no-media) beats end to end",
@@ -410,6 +463,36 @@
         {"kind":"test","file":"build/tools/test_channel_visual_targets.mjs","symbol":"CHANNEL_TARGETS_LOCK_MISMATCH","assertion":"assert.throws(()=>loadChannelTargetLock({root:temp,profile:{channelId:\"titanic-works\"}}),error=>error.code===\"CHANNEL_TARGETS_LOCK_MISMATCH\""}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "platform-compliance-channel-required",
+      "statement": "Channel profile approval requires an explicit platform compliance policy entry for that channel.",
+      "source": "build/config/platform_compliance_policy.json: \"byChannel\": {",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/channel_profile_validator.mjs","symbol":"PLATFORM_COMPLIANCE_MISSING"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"PLATFORM_COMPLIANCE_MISSING","assertion":"assert.throws(() => approveChannelProfile({proposal: unlistedProposal, userApproval: approval, registrySnapshot: {}}), error => error.code === \"PLATFORM_COMPLIANCE_MISSING\")"}
+      ],
+      "status":"enforced"
+    },
+    {
+      "id": "platform-compliance-locked-per-run",
+      "statement": "P00 freezes the per-channel platform compliance policy and lock, and refuses an absent or mismatched policy lock.",
+      "source": "build/config/platform_compliance_locks.json: \"locks\": {",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/p00_context.mjs","symbol":"loadPlatformCompliance"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"PLATFORM_COMPLIANCE_LOCK_MISMATCH","assertion":"assert.throws(() => loadPlatformCompliance({root: temp, profile}), error => error.code === \"PLATFORM_COMPLIANCE_LOCK_MISMATCH\")"}
+      ],
+      "status":"enforced"
+    },
+    {
+      "id": "platform-compliance-pure-checks",
+      "statement": "Platform compliance source, originality, episode templating, synthetic disclosure, and packaging checks are deterministic pure functions.",
+      "source": "build/tools/lib/platform_compliance.mjs: export function assessOriginality",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/platform_compliance.mjs","symbol":"assessOriginality"},
+        {"kind":"test","file":"build/tools/test_w688a_platform_compliance.mjs","symbol":"assessOriginality","assertion":"assert.equal(assessOriginality({segments: compliantSegments, narration: fullNarration, runtimeMs: 100000, policy: resolved.policy}).violations.length, 0)"}
+      ],
+      "status":"enforced"
     },
     {
       "id": "config-governance-channel-target-locks",

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PlatformComplianceReceiptV1.schema.json",
+  "title": "PlatformComplianceReceiptV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "policyHash", "checks", "containsSyntheticMedia", "madeForKids", "descriptionLines", "status", "receiptHash"],
+  "properties": {
+    "schemaVersion": {"const": "PlatformComplianceReceiptV1"},
+    "episodeId": {"type": "string", "minLength": 1},
+    "runId": {"type": "string", "minLength": 1},
+    "policyHash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "status", "actual", "limit"],
+        "properties": {
+          "rule": {"type": "string", "minLength": 1},
+          "status": {"enum": ["PASS", "FAIL"]},
+          "actual": {},
+          "limit": {}
+        }
+      }
+    },
+    "containsSyntheticMedia": {"type": "boolean"},
+    "madeForKids": {"type": "boolean"},
+    "descriptionLines": {"type": "array", "items": {"type": "string"}},
+    "status": {"enum": ["PASS", "FAIL"]},
+    "receiptHash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}
+  }
+}

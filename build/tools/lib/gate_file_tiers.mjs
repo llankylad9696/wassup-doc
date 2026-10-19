@@ -244,6 +244,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/treatment_categories.json",
   "build/config/perf_invariants.json",
   "build/config/channel_target_locks.json",
+  "build/config/platform_compliance_policy.json",
+  "build/config/platform_compliance_locks.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
   "build/config/provider_capabilities.json",
@@ -990,6 +992,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_clip_credits.mjs",
   "build/tools/lib/youtube_packaging.mjs",
   "build/tools/test_youtube_packaging.mjs",
+  "build/tools/lib/platform_compliance.mjs",
+  "build/schemas/PlatformComplianceReceiptV1.schema.json",
+  "build/tools/test_w688a_platform_compliance.mjs",
   "build/tools/test_w687_rights_credits.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",

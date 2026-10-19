@@ -140,10 +140,15 @@ function approvalRecord(userApproval) {
   return {statement: userApproval.statement, approvedAt: userApproval.approvedAt, contentHash: observed};
 }
 
-export function approveChannelProfile({proposal, userApproval, registrySnapshot} = {}) {
+export function approveChannelProfile({proposal, userApproval, registrySnapshot, root = process.cwd()} = {}) {
   const approval = approvalRecord(userApproval);
   if (!approval) throw Object.assign(new Error("A verifiable verbatim user approval statement is required"), {code: "MISSING_OR_INVALID_APPROVAL"});
   if (!proposal || proposal.status !== "PROPOSED" || !proposal.visualSignature || !proposal.fallbackPolicy) throw Object.assign(new Error("A valid proposed channel profile is required"), {code: "INVALID_PROPOSAL"});
+  let compliancePolicy;
+  try { compliancePolicy = JSON.parse(fs.readFileSync(path.join(root,"build/config/platform_compliance_policy.json"),"utf8")); }
+  catch (error) { throw Object.assign(new Error(`Platform compliance policy is unavailable: ${error.message}`), {code:"PLATFORM_COMPLIANCE_MISSING"}); }
+  if (!compliancePolicy?.byChannel || !Object.hasOwn(compliancePolicy.byChannel, proposal.channelId))
+    throw Object.assign(new Error(`Channel ${proposal.channelId || "(missing)"} has no explicit platform compliance policy`), {code:"PLATFORM_COMPLIANCE_MISSING"});
   if (!registrySnapshot || proposal.registrySnapshotHash !== hashTreatmentRegistrySnapshot(registrySnapshot)) throw Object.assign(new Error("Proposal registry snapshot is stale"), {code: "REGISTRY_SNAPSHOT_MISMATCH"});
   const rows = registryRows(registrySnapshot);
   if (!rows) throw Object.assign(new Error("Capability snapshot is malformed"), {code: "INVALID_REGISTRY"});
