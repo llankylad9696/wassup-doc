@@ -4864,8 +4864,8 @@
     },
     {
       "id": "w546-effort-medium-high",
-      "statement": "lane.sh runs Luna lanes at xhigh effort on the Fast (priority) tier; LANE_EFFORT accepts low|medium|high|xhigh and refuses anything else (max) with exit 67.",
-      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row 'Luna lanes run xhigh effort on the Fast tier (2026-10-19)' (supersedes W543 medium/high)",
+      "statement": "lane.sh runs Luna lanes on the Fast (priority) tier at high effort for facts/mechanical orders and xhigh for implementation/integration/complex orders; LANE_EFFORT accepts low|medium|high|xhigh and refuses anything else (max) with exit 67.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row 'Luna lane effort: director-chosen per order kind, Fast tier (2026-10-19)' (supersedes W543 medium/high)",
       "enforcement": [
         {
           "kind": "guard",
@@ -4875,8 +4875,8 @@
         {
           "kind": "test",
           "file": "plan/tools/test_director_guard.mjs",
-          "symbol": "lane effort: Luna runs xhigh on the Fast tier",
-          "assertion": "lane effort: Luna runs xhigh on the Fast tier"
+          "symbol": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation",
+          "assertion": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation"
         }
       ],
       "status": "enforced"

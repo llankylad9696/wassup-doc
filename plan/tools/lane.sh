@@ -187,10 +187,12 @@ export TQP_VENV_CV_PYTHON="$(cygpath -w "$root/build/runtime/venv-cv/Scripts/pyt
 codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
 [ -x "$codex_bin" ] || codex_bin=codex
 # Effort. Kind sets the default for non-Luna models: design/architecture/diagnosis/review/complex run high, everything
-# else medium. Luna runs xhigh on the Fast tier (user 2026-10-19, DECISIONS: "They should be on xhigh fast"; supersedes the
-# 2026-10-02 medium/high limit). LANE_EFFORT may pick low|medium|high|xhigh; anything else (max) is refused.
+# else medium. Luna always runs on the Fast tier; the user delegated its effort to the director (2026-10-19, DECISIONS:
+# "you can determine the luna effort level ... in what you think is best"): facts/mechanical orders run high (W679a-c facts
+# were complete at high), implementation/integration/complex orders run xhigh (a wrong multi-file build costs a director fix
+# plus a 30-min collect gate, more than xhigh's extra reasoning). LANE_EFFORT may pick low|medium|high|xhigh; max is refused.
 case "${kind:-}" in design|architecture|diagnosis|review|complex) effort=high ;; *) effort=medium ;; esac
-case "$model" in *luna*) effort=xhigh ;; esac
+case "$model" in *luna*) case "${kind:-}" in facts|mechanical) effort=high ;; *) effort=xhigh ;; esac ;; esac
 if [ -n "${LANE_EFFORT:-}" ]; then
   case "$LANE_EFFORT" in low|medium|high|xhigh) effort="$LANE_EFFORT" ;;
     *) echo "lane refused: LANE_EFFORT '$LANE_EFFORT' is not allowed (low|medium|high|xhigh)" >&2; exit 67 ;; esac
