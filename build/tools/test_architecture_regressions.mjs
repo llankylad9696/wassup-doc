@@ -209,6 +209,10 @@ if(retired.error?.code==="EPERM"){
 }
 
 const activeExecutionMap=JSON.parse(read("production/EXECUTION_MAP.json"));
+const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
+assert.equal(excerptPolicy.maximumClipSeconds,10,"credited-excerpt cap follows the user decision of 2026-10-16 (DECISIONS: caps raised)");
+assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
+assert.equal(excerptPolicy.maximumClipSeconds,10,"the credited-excerpt lane cap stays the decided 10 s, independent of the youtube-transformative lane");
 if(activeExecutionMap.pipelineId==="p00-p13-v1"){
   const ids=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`),scripts=JSON.parse(read("package.json")).scripts||{};
   assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.id),ids,"active production map must contain exactly P00-P13");
@@ -377,8 +381,7 @@ assert.notEqual(arbitrary.status,0,"arbitrary stage/child execution unexpectedly
 const directPin=spawnSync(process.execPath,["--input-type=module","--eval",`import(${JSON.stringify(pathToFileURL(path.join(ROOT,"build","tools","lib","gate_integrity.mjs")).href)}).then(m=>m.pinGateManifest({reason:"unauthorized direct probe",reapprove:true}))`],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""}});
 assert.notEqual(directPin.status,0,"direct pinGateManifest import unexpectedly succeeded");
 
-const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json")),excerptRegister=read("build/tools/register_credited_excerpt.mjs"),excerptGate=read("build/tools/validate_credited_excerpts.mjs"),libraryReview=read("build/tools/verify_library_review.mjs");
-assert.equal(excerptPolicy.maximumClipSeconds,6);assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
+const excerptRegister=read("build/tools/register_credited_excerpt.mjs"),excerptGate=read("build/tools/validate_credited_excerpts.mjs"),libraryReview=read("build/tools/verify_library_review.mjs");
 assert(excerptPolicy.allowedRightsBasis.includes("legal-reviewed-editorial-excerpt")&&excerptPolicy.rightsBasisRequiringLegalReviewId.includes("legal-reviewed-editorial-excerpt"),"editorial excerpt can bypass an external legal-review record");
 for(const source of [excerptRegister,excerptGate,libraryReview])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
 
@@ -387,7 +390,6 @@ assert.equal(youtubePolicy.maximumClipSeconds,9);
 assert.equal(youtubePolicy.faceCheck.mandatory,true);
 assert.equal(youtubePolicy.discovery.automatedYouTubeAudiovisualDownload,true,"youtube-transformative lane is the intentional, audited exception -- scoped to this file only");
 assert(typeof youtubePolicy.perSourceBudgetFormula==="string"&&/max\(1,\s*distinctYoutubeSourcesPlannedThisEpisode\)/.test(youtubePolicy.perSourceBudgetFormula),"per-source youtube budget must stay a dynamic formula, never a flat constant");
-assert.equal(excerptPolicy.maximumClipSeconds,6,"the original 6s credited-excerpt lane must stay unchanged by the new youtube-transformative lane");
 // P2f fix (2026-07-27): the orphaned production/SCENES.json scenes[]-schema subsystem (validate_storyboard.mjs,
 // SCENES.schema.json, CHAPTERS.schema.json) was deleted -- nothing in S08-S20 ever produced that file and
 // build/gen.mjs never read it (confirmed dead in PIPELINE_STATE.md's 2026-07-19 investigation). Owned-library
