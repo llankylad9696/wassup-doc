@@ -1524,7 +1524,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
         const admitted = await withGlobalSlot(async () => {
           const limit = mediaLimits.get(providerId);
           if (limit?.windows?.length) {
-            const grant = await reserveMediaProviderToken({providerId, windows: limit.windows, stateDir: rateStateDir, now: frontier.now()});
+            const bucketId = limit.sharedBucket || providerId;
+            const grant = await reserveMediaProviderToken({providerId: bucketId, windows: limit.windows, stateDir: rateStateDir, now: frontier.now()});
             if (!grant.allowed) return {nextEligibleAt: grant.nextEligibleAt};
           }
           work.dispatchedAt = new Date(frontier.now()).toISOString(); work.dispatchedAtMs = Number(frontier.now());
@@ -1538,7 +1539,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       const failure = makeFailure(error, Number(frontier.now()));
       if (failure.code === "RATE_LIMIT" && mediaLimits.get(providerId)?.windows?.length) {
         const until = Date.parse(failure.nextEligibleAt || "");
-        if (Number.isFinite(until)) await drainMediaProviderBucket({providerId, stateDir: rateStateDir, now: frontier.now(), until});
+        if (Number.isFinite(until)) await drainMediaProviderBucket({providerId: mediaLimits.get(providerId).sharedBucket || providerId, stateDir: rateStateDir, now: frontier.now(), until});
       }
       // One request failed once: only the first deferred page records it against the provider.
       let counted = false;

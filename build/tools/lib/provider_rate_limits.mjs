@@ -59,6 +59,8 @@ export function mediaProviderLimit(root, providerId) {
     if (required.has(providerId)) throw new Error(`media provider limit is missing for ${providerId}`);
     return null; // Local fixture providers have no external quota.
   }
+  if (row.sharedBucket !== undefined && (typeof row.sharedBucket !== "string" || !/^[a-z0-9-]+$/.test(row.sharedBucket)))
+    throw new Error(`media provider limit is malformed for ${providerId}`);
   if (row.delegatedLimiter === "loc-json" && providerId === "loc") return {...row, windows: []};
   if (!Array.isArray(row.effective) || !row.effective.length || !row.effective.every(window =>
     typeof window.name === "string" && Number.isSafeInteger(window.limit) && window.limit > 0 && Number.isSafeInteger(window.windowMs) && window.windowMs > 0))
