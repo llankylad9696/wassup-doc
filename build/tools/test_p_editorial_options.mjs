@@ -38,6 +38,35 @@ test("desktop unavailability is capacity-deferred and allows the declared Sol fa
  } finally {if(previousHost===undefined)delete process.env.P_EDITORIAL_HOST;else process.env.P_EDITORIAL_HOST=previousHost;f.close();}
 });
 
+test("bridge envelope is accepted for the Opus editorial route", async () => {
+ const f=fixture(),previousHost=process.env.P_EDITORIAL_HOST;process.env.P_EDITORIAL_HOST="claude";
+ try {
+  f.routing.editorialModelOptions.models=["claude-opus-5-5","gpt-6-sol"];
+  fs.writeFileSync(path.join(f.root,"build/config/llm_routing.json"),JSON.stringify(f.routing));
+  const ctx=context(f,"run-v1-"+"e".repeat(64));
+  const transports={claude:async()=>({text:"{\"ok\":true}",sessionId:"sol-session",requestId:"sol-request",responseId:"sol-response",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false},provider:"claude-desktop",transport:"bridge",model:"claude-opus-5-5"}),accounts:[{id:"codex-a",home:"fixture-a"}],codex:async()=>({text:"{\"ok\":true}",sessionId:"sol-session",requestId:"sol-request",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false}})};
+  const result=await runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input:{...input,userText:"desktop-fallback-fixture"},transports});
+  assert.equal(result.routeEvidence.selectedModel,"claude-opus-5-5");
+  assert.equal(result.routeEvidence.attempts[0].provider,"claude-local");
+  assert.equal(result.routeEvidence.attempts[0].transport,"claude-desktop-session");
+  assert.notEqual(result.routeEvidence.attempts[0].status,"failed");
+ } finally {if(previousHost===undefined)delete process.env.P_EDITORIAL_HOST;else process.env.P_EDITORIAL_HOST=previousHost;f.close();}
+});
+
+test("a foreign transport answering the Opus route stays a shape error", async () => {
+ const f=fixture(),previousHost=process.env.P_EDITORIAL_HOST;process.env.P_EDITORIAL_HOST="claude";
+ try {
+  f.routing.editorialModelOptions.models=["claude-opus-5-5","gpt-6-sol"];
+  fs.writeFileSync(path.join(f.root,"build/config/llm_routing.json"),JSON.stringify(f.routing));
+  const ctx=context(f,"run-v1-"+"e".repeat(64));
+  const transports={claude:async()=>({text:"{\"ok\":true}",sessionId:"sol-session",requestId:"sol-request",responseId:"sol-response",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false},provider:"codex-subscription",transport:"codex-exec",model:"claude-opus-5-5"}),accounts:[{id:"codex-a",home:"fixture-a"}],codex:async()=>({text:"{\"ok\":true}",sessionId:"sol-session",requestId:"sol-request",accountId:"codex-a",modelUsed:"gpt-6-sol",usage:{available:false}})};
+  await assert.rejects(runEditorialCompletion({context:ctx,taskName:"p07-base-allocation",input:{...input,userText:"desktop-fallback-fixture"},transports}),error=>error.code==="PROVIDER_SHAPE_ERROR");
+  const journal=JSON.parse(fs.readFileSync(path.join(f.root,"build/runtime/pipeline",episode,"runs",ctx.runId,"editorial-options.json"),"utf8"));
+  const attempt=Object.values(journal.units).flatMap(unit=>unit.attempts||[]).find(row=>row.model==="claude-opus-5-5");
+  assert.equal(attempt.code,"PROVIDER_SHAPE_ERROR");
+ } finally {if(previousHost===undefined)delete process.env.P_EDITORIAL_HOST;else process.env.P_EDITORIAL_HOST=previousHost;f.close();}
+});
+
 test("editorial options dispatcher progresses only on typed capacity exhaustion, persists identity and reuses completion",async()=>{
  const f=fixture(),previousHost=process.env.P_EDITORIAL_HOST;process.env.P_EDITORIAL_HOST="claude";
  try{f.routing.editorialModelOptions.models=["gpt-6-astra","gpt-6-sol"];fs.writeFileSync(path.join(f.root,"build/config/llm_routing.json"),JSON.stringify(f.routing));const ctx=context(f,"run-v1-"+"b".repeat(64));let calls=0;
