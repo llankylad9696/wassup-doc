@@ -999,6 +999,7 @@ export const GATE_FILES_AUTO = [
   "build/schemas/PlatformComplianceReceiptV1.schema.json",
   "build/tools/test_w688a_platform_compliance.mjs",
   "build/tools/test_w687_rights_credits.mjs",
+  "build/tools/test_w690f_claim_sources.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",
