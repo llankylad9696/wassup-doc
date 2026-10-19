@@ -27,7 +27,9 @@ if [[ ! -f "$hook" ]] || ! grep -q 'W690I_BLOB_GUARD' "$hook"; then
 set -euo pipefail
 # W690I_BLOB_GUARD
 hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(git rev-parse --show-toplevel)"
+# Run the guard from the MAIN checkout (git common dir): a lane worktree cut before the guard existed has no copy (2026-10-20).
+repo_root="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+[ -f "$repo_root/plan/tools/blob_guard.sh" ] || repo_root="$(git rev-parse --show-toplevel)"
 original="$hook_dir/pre-commit.w690i-original"
 if [[ -f "$original" ]]; then
   if [[ -x "$original" ]]; then
