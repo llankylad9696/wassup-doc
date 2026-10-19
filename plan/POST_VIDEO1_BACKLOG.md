@@ -212,3 +212,9 @@ checked image AND a checked video candidate/materialization template from P05 (i
 only). A refreeze makes a new run with no archive. Generalise: W624_SOURCE_RUN (default: current pointer), templates from current
 receipts, synthetic candidate/materialization rows when no video template exists. Not needed for EP001: the live canary runs P06-P12
 on ship #9 directly (UPDATE 463).
+
+## Learn archival provider limits from response headers at run time (2026-10-19)
+Europeana returns `ratelimit-policy: "personal";q=50000;w=3600` + `ratelimit: ...;r=<remaining>;t=<reset s>`; api.data.gov
+(Smithsonian, NASA) returns `x-ratelimit-limit` / `x-ratelimit-remaining`. Record them per key (like W662 learned Gemini limits) and
+pace to min(configured, learned x 0.9), so a quota change (key tier upgrade or reduction) is picked up without a config edit. W675
+set the configured values from the 2026-10-19 probes. User action pending: ask Catalog_API@nara.gov for the 150,000/month NARA tier.
