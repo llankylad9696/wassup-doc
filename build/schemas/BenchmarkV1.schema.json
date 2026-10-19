@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BenchmarkV1.schema.json",
+  "title": "BenchmarkV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "createdAt", "competitorSet", "videos", "bands", "cutCadence"],
+  "properties": {
+    "schemaVersion": {"const": "BenchmarkV1"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "competitorSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "videos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["videoId", "title", "views", "status", "metrics"],
+        "properties": {
+          "videoId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "title": {"type": "string"},
+          "views": {"type": ["number", "null"], "minimum": 0},
+          "status": {"enum": ["ok", "no-subtitles", "error"]},
+          "metrics": {"anyOf": [{"$ref": "#/$defs/metrics"}, {"type": "null"}]}
+        }
+      }
+    },
+    "bands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wpm.overall", "wpm.hook_0_30s", "wpm.build_30_120s", "wpm.body", "wpm.final_60s",
+        "hook.wordsFirst30s", "hook.firstQuestionMs", "hook.promiseCount60s", "hook.specificsFirst60s", "hook.firstNamedEntityMs",
+        "openLoopsPerMin", "patternInterruptsPerMin", "sentenceWords.p25", "sentenceWords.p50", "sentenceWords.p75",
+        "chapters.count", "chapters.meanMs", "durationMs"
+      ],
+      "properties": {
+        "wpm.overall": {"$ref": "#/$defs/band"},
+        "wpm.hook_0_30s": {"$ref": "#/$defs/band"},
+        "wpm.build_30_120s": {"$ref": "#/$defs/band"},
+        "wpm.body": {"$ref": "#/$defs/band"},
+        "wpm.final_60s": {"$ref": "#/$defs/band"},
+        "hook.wordsFirst30s": {"$ref": "#/$defs/band"},
+        "hook.firstQuestionMs": {"$ref": "#/$defs/band"},
+        "hook.promiseCount60s": {"$ref": "#/$defs/band"},
+        "hook.specificsFirst60s": {"$ref": "#/$defs/band"},
+        "hook.firstNamedEntityMs": {"$ref": "#/$defs/band"},
+        "openLoopsPerMin": {"$ref": "#/$defs/band"},
+        "patternInterruptsPerMin": {"$ref": "#/$defs/band"},
+        "sentenceWords.p25": {"$ref": "#/$defs/band"},
+        "sentenceWords.p50": {"$ref": "#/$defs/band"},
+        "sentenceWords.p75": {"$ref": "#/$defs/band"},
+        "chapters.count": {"$ref": "#/$defs/band"},
+        "chapters.meanMs": {"$ref": "#/$defs/band"},
+        "durationMs": {"$ref": "#/$defs/band"}
+      }
+    },
+    "cutCadence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hook_0_30s", "build_30_120s", "body", "final_60s"],
+      "properties": {
+        "hook_0_30s": {"$ref": "#/$defs/cutBand"},
+        "build_30_120s": {"$ref": "#/$defs/cutBand"},
+        "body": {"$ref": "#/$defs/cutBand"},
+        "final_60s": {"$ref": "#/$defs/cutBand"}
+      }
+    }
+  },
+  "$defs": {
+    "nullableNumber": {"type": ["number", "null"]},
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "p25", "p50", "p75"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 0},
+        "p25": {"$ref": "#/$defs/nullableNumber"},
+        "p50": {"$ref": "#/$defs/nullableNumber"},
+        "p75": {"$ref": "#/$defs/nullableNumber"}
+      }
+    },
+    "cutBand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p25", "median", "p75", "n", "source"],
+      "properties": {
+        "p25": {"type": "number"},
+        "median": {"type": "number"},
+        "p75": {"type": "number"},
+        "n": {"type": "integer", "minimum": 0},
+        "source": {"const": "W49-VISCOMP"}
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wpm", "hook", "openLoopsPerMin", "patternInterruptsPerMin", "sentenceWords", "chapters", "durationMs"],
+      "properties": {
+        "wpm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["overall", "hook_0_30s", "build_30_120s", "body", "final_60s"],
+          "properties": {
+            "overall": {"$ref": "#/$defs/nullableNumber"},
+            "hook_0_30s": {"$ref": "#/$defs/nullableNumber"},
+            "build_30_120s": {"$ref": "#/$defs/nullableNumber"},
+            "body": {"$ref": "#/$defs/nullableNumber"},
+            "final_60s": {"$ref": "#/$defs/nullableNumber"}
+          }
+        },
+        "hook": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wordsFirst30s", "firstQuestionMs", "promiseCount60s", "specificsFirst60s", "firstNamedEntityMs"],
+          "properties": {
+            "wordsFirst30s": {"type": "integer", "minimum": 0},
+            "firstQuestionMs": {"$ref": "#/$defs/nullableNumber"},
+            "promiseCount60s": {"type": "integer", "minimum": 0},
+            "specificsFirst60s": {"type": "integer", "minimum": 0},
+            "firstNamedEntityMs": {"$ref": "#/$defs/nullableNumber"}
+          }
+        },
+        "openLoopsPerMin": {"$ref": "#/$defs/nullableNumber"},
+        "patternInterruptsPerMin": {"$ref": "#/$defs/nullableNumber"},
+        "sentenceWords": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p25", "p50", "p75"],
+          "properties": {
+            "p25": {"$ref": "#/$defs/nullableNumber"},
+            "p50": {"$ref": "#/$defs/nullableNumber"},
+            "p75": {"$ref": "#/$defs/nullableNumber"}
+          }
+        },
+        "chapters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "meanMs"],
+          "properties": {
+            "count": {"type": "integer", "minimum": 0},
+            "meanMs": {"$ref": "#/$defs/nullableNumber"}
+          }
+        },
+        "durationMs": {"type": "number", "exclusiveMinimum": 0}
+      }
+    }
+  }
+}

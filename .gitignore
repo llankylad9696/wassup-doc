@@ -150,6 +150,10 @@ build/*.json.*.tmp
 /build/qualification/gemini_evidence_v1.json
 /node_modules
 /.lane_links
+
+# Competitor captions/info json used to measure the benchmark (third-party text; measured bands are committed instead).
+/research/channels/*/benchmark/raw/
+/.lane_links
 # Machine-local live Gemini qualification runs and stale progress copies (runtime evidence, not source).
 /build/qualification/gemini_actual_media_v1_live_*/
 /build/qualification/*.progress.json.stale-*
