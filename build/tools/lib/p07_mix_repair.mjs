@@ -23,20 +23,31 @@ export function mixViolationScore(violations = []) {
  * overlays, candidates, registry, targets, categories: exactly the gate's inputs; varietyViolations(beats) -> count (the storyboard
  * variety evaluation; a swap may never raise it). Returns {ok, swaps:[{unitKey, from, to}], before, after}.
  */
-export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, maxSwaps = 80, varietyChecks = 600, root, pendingShotCount = 0} = {}) {
-  if (!Array.isArray(allocation?.beats) || !(unitOptions instanceof Map) || !targets) throw new TypeError("mix repair needs the allocation, the offered options per unit and the locked targets");
-  const assess = beats => assessAllocationVisualMix({allocation: {...allocation, beats}, candidates, overlays, registry, targets, categories, root, pendingShotCount});
+export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, originalityViolations = null, originalityViolationKeys = null, maxSwaps = 80, varietyChecks = 600, root, pendingShotCount = 0} = {}) {
+  if (!Array.isArray(allocation?.beats) || !(unitOptions instanceof Map) || (!targets && typeof originalityViolations !== "function")) throw new TypeError("mix repair needs the allocation, offered options and locked mix or originality targets");
+  const assess = beats => targets ? assessAllocationVisualMix({allocation: {...allocation, beats}, candidates, overlays, registry, targets, categories, root, pendingShotCount}) : {violations: [], rows: []};
+  const originalityCount = beats => {
+    if (typeof originalityViolations !== "function") return 0;
+    const count = originalityViolations({...allocation, beats});
+    if (!Number.isSafeInteger(count) || count < 0) throw new TypeError("originalityViolations must return a non-negative integer");
+    return count;
+  };
+  const originalityKeys = beats => {
+    if (typeof originalityViolationKeys !== "function") return [];
+    return (originalityViolationKeys({...allocation, beats}) || []).map(row => typeof row === "string" ? {key: row} : ({key: row?.key || row?.rule, actual: row?.actual, target: row?.target ?? row?.limit, atMs: row?.atMs})).filter(row => row.key);
+  };
+  const combined = (assessment, beats) => [...assessment.violations, ...originalityKeys(beats)];
   // Sorted exactly as the gate sorts, so assessment.rows[i] describes beats[i].
   let beats = allocation.beats.map(row => ({...row})).sort((a, b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId)));
   const before = assess(beats), swaps = [], touched = new Set();
-  let current = before, score = mixViolationScore(current.violations), variety = varietyViolations(beats);
+  let current = before, currentOriginality = originalityCount(beats), score = mixViolationScore(current.violations), variety = varietyViolations(beats);
   // still-motion is one treatment with several camera moves (the variety rules count moves): each move is its own option.
   const expand = option => option.treatmentId === "still-motion" && !(option.parameterOptions || []).length ? STILL_MOTION_MOVES.map(value => ({...option, parameterOptions: [{name: "variant", value}]})) : [option];
-  while (current.violations.length && swaps.length < maxSwaps) {
+  while ((current.violations.length || currentOriginality > 0) && swaps.length < maxSwaps) {
     // Shots worth trying: for a ceiling, cap or adjacent-repeat miss only the shots that cause it; for a floor, every shot.
     const keys = current.violations.map(row => row.key), floorMiss = keys.some(key => /^(capabilityFloors.|minimum|availabilityHeroes.)/.test(key));
     const named = new Set(current.violations.flatMap(row => row.key.startsWith("variety.maximumSingleTreatmentShare.") ? [row.key.split(".").at(-1)] : row.key === "noConsecutiveSameTreatment" ? [String(row.actual)] : []));
-    const relevant = index => floorMiss || (keys.includes("maximumDesignedShare") && current.rows[index]?.designedTreatment) || (current.rows[index]?.treatmentIds || []).some(id => named.has(id));
+    const relevant = index => currentOriginality > 0 || floorMiss || (keys.includes("maximumDesignedShare") && current.rows[index]?.designedTreatment) || (current.rows[index]?.treatmentIds || []).some(id => named.has(id));
     const trials = [];
     beats.forEach((row, index) => {
       const key = unitKeyOf(row);
@@ -48,19 +59,19 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
         let assessment;
         try { assessment = assess(trial); } catch { continue; }
         const trialScore = mixViolationScore(assessment.violations);
-        if (trialScore < score) trials.push({index, key, option, trial, assessment, score: trialScore});
+        const trialOriginality = originalityCount(trial);
+        if (trialScore <= score && trialOriginality <= currentOriginality && (trialScore < score || trialOriginality < currentOriginality)) trials.push({index, key, option, trial, assessment, score: trialScore, originality: trialOriginality});
       }
     });
-    // The best mix improvement that adds no storyboard variety violation, in score order (the variety evaluation is the slow part, so
-    // at most varietyChecks of them are evaluated per swap).
+    // Originality reductions rank first; a candidate may otherwise improve either constraint, but may worsen neither.
     let best = null;
-    for (const row of trials.sort((x, y) => x.score - y.score || x.index - y.index).slice(0, varietyChecks)) { const value = varietyViolations(row.trial); if (value <= variety) { best = {...row, variety: value}; break; } }
+    for (const row of trials.sort((x, y) => x.originality - y.originality || x.score - y.score || x.index - y.index).slice(0, varietyChecks)) { const value = varietyViolations(row.trial); if (value <= variety) { best = {...row, variety: value}; break; } }
     if (!best) break;
     swaps.push({unitKey: best.key, beatId: beats[best.index].beatId, wordStartMs: beats[best.index].wordStartMs,
       from: {candidateId: beats[best.index].candidateId, treatmentId: beats[best.index].treatmentId, parameterOptions: beats[best.index].parameterOptions || []},
       to: {candidateId: best.option.candidateId, treatmentId: best.option.treatmentId, parameterOptions: best.option.parameterOptions || []}});
     touched.add(best.key);
-    beats = best.trial; current = best.assessment; score = best.score; variety = best.variety;
+    beats = best.trial; current = best.assessment; currentOriginality = best.originality; score = best.score; variety = best.variety;
   }
-  return {ok: current.violations.length === 0, swaps, before: before.violations, after: current.violations, beats};
+  return {ok: current.violations.length === 0 && currentOriginality === 0, swaps, before: combined(before, allocation.beats), after: combined(current, beats), beats};
 }

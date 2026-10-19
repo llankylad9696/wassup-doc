@@ -851,6 +851,7 @@ export const GATE_FILES_AUTO = [
   "build/schemas/StillDerivationSetV1.schema.json",
   "build/tools/lib/p07_mix_repair.mjs",
   "build/tools/test_p07_mix_repair.mjs",
+  "build/tools/test_w688b_selection_limits.mjs",
   "build/tools/test_w510_p05_moment_index.mjs",
   // Test temp fixtures use symlink-safe cleanup and an exit hook to avoid OS-temp leaks.
   "build/tools/lib/test_temp.mjs",
