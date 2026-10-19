@@ -11,6 +11,8 @@ import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requ
 import {loadFramingPolicy} from "./lib/media_geometry.mjs";
 import {allocationNeedsDataValues,bindAllocationDataValues} from "./lib/p_data_values.mjs";
 import {enforceFairUseCaps,excerptCreditsForGraph,excerptWindowsForGraph} from "./lib/fair_use_fallback.mjs";
+import {loadPlatformCompliance,segmentsFromGraph,narrationSpans,assessOriginality} from "./lib/platform_compliance.mjs";
+import {syntheticLabelsForGraph} from "./lib/synthetic_labels.mjs";
 import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
 import {momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
 
@@ -18,6 +20,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const narrationWordCount=value=>(String(value||"").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length;
+function quotedWordShareFromNarration({scriptPackage,alignment}={}){
+  const texts=[(scriptPackage?.beats||[]).map(row=>row?.narration).filter(value=>typeof value==="string").join(" "),(alignment?.words||[]).map(row=>row?.text).filter(value=>typeof value==="string").join(" ")].filter(Boolean);
+  for(const text of texts){const total=narrationWordCount(text),spans=[...text.matchAll(/"([^"]+)"|“([^”]+)”|‘([^’]+)’/gu)];if(total&&spans.length){const quoted=spans.reduce((sum,row)=>sum+narrationWordCount(row[1]||row[2]||row[3]),0);return {value:quoted/total,available:true};}}
+  return {value:0,available:false};
+}
+export function assertP10Originality({renderGraph,assetManifest,alignment,registry,policy,quotedWordShare=0,runtimeMs=alignment?.audio?.durationMs}={}){
+  const assessment=assessOriginality({segments:segmentsFromGraph({graph:renderGraph,manifest:assetManifest,registry}),narration:narrationSpans(alignment),runtimeMs,quotedWordShare,policy});
+  if(assessment.violations.length)throw Object.assign(new Error(`PLATFORM_COMPLIANCE_VIOLATION ${JSON.stringify(assessment.violations)}`),{code:"PLATFORM_COMPLIANCE_VIOLATION",violations:assessment.violations});
+  return assessment;
+}
 async function mapBounded(rows,limit,work){let cursor=0;const results=new Array(rows.length);await Promise.all(Array.from({length:Math.min(limit,rows.length)},async()=>{while(cursor<rows.length){const index=cursor++;results[index]=await work(rows[index],index);}}));return results;}
 
 function censusRows(census) {
@@ -208,7 +221,15 @@ export async function produceP10(context,{generation=null}={}){
   const visual=await bindPVisualIntegrity({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy:loadFramingPolicy(context.root),root:context.root});
   compiled.renderGraph=visual.renderGraph;compiled.assetClosure=visual.assetClosure;
   if(!/^[a-z0-9][a-z0-9-]*$/.test(context.profile?.channelId||""))throw Object.assign(new Error("P10 requires the approved profile channelId"),{code:"MISSING_FIELD"});
-  enforceFairUseCaps({root:context.root,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,alignment});
+  const fairUseLedger=enforceFairUseCaps({root:context.root,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,alignment});
+  const platformPolicyPath="build/config/platform_compliance_policy.json";
+  if(!Object.hasOwn(context.runConfig?.inputHashes||{},platformPolicyPath))throw Object.assign(new Error("P10 requires the P00-frozen platform compliance policy"),{code:"PLATFORM_COMPLIANCE_MISSING"});
+  const platformCompliance=loadPlatformCompliance({root:context.root,profile:context.profile}),scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"}),quoteShare=quotedWordShareFromNarration({scriptPackage,alignment});
+  const registry=loadTreatmentRegistry(context.root);
+  assertP10Originality({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,alignment,registry,policy:platformCompliance.policy,quotedWordShare:quoteShare.value,runtimeMs:fairUseLedger.runtimeMs});
+  // Quote spans are not a required P01/P02 field; the absence is retained in stage output for receipt diagnostics.
+  if(!quoteShare.available)console.info("P10 platform compliance: quotedWordShare unavailable (assessed as zero)");
+  const syntheticLabels=syntheticLabelsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,policy:platformCompliance.policy});
   const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
   // W510: long source videos start at their best-judged moment; fair-use excerpt windows (bound to the original bytes) win.
   const excerptWindows=momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})});
@@ -237,7 +258,7 @@ export async function produceP10(context,{generation=null}={}){
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile${generation?`/g${generation}`:""}`;
-  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,excerptWindows,chapterDir:`${base}/chapters`});
+  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,syntheticLabels,excerptWindows,chapterDir:`${base}/chapters`});
   return {outputs:[{role:"treatment-fallbacks",relativePath:`${base}/treatment_fallbacks.json`,payload:treatmentFallbacks.receipt,schema:"TreatmentFallbackReceiptV1"},{role:"treatment-usage",relativePath:`build/retention/treatment_usage/${context.profile.channelId}/${context.episode}/${context.runId}.json`,payload:treatmentUsage,schema:"TreatmentUsageRecordV1"},{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"},{role:"media-enhancement",relativePath:`${base}/media_enhancement.json`,payload:enhanced.provenance,schema:"MediaEnhancementV1"},{role:"enhanced-assets",relativePath:`${base}/enhanced_assets.json`,payload:finalAssets,schema:"AssetMaterializationManifestV1"},{role:"still-derivations",relativePath:`${base}/still_derivations.json`,payload:stillDerivations,schema:"StillDerivationSetV1"}],workUnits:[]};
 }
 /**

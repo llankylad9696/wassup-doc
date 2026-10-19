@@ -10,12 +10,13 @@ import {validateRenderGraph} from "./render_graph.mjs";
 import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {loadFairUsePolicy,sourceCreditCss,sourceCreditHtml} from "./fair_use_fallback.mjs";
+import {syntheticLabelCss,syntheticLabelHtml} from "./synthetic_labels.mjs";
 import {applyLookGrade} from "./look_grade.mjs";
 import {titleSafeInsets} from "./adaptive_contract.mjs";
 
 export function pTitleSafeZoneCss(width,height){
   const safe=titleSafeInsets({width,height});
-  return `.p-safe-zone{position:absolute;inset:${safe.top} ${safe.right} ${safe.bottom} ${safe.left};overflow:hidden}.p-safe-credit{pointer-events:none}.p-safe-credit .p-source-credit{left:0;bottom:0}`;
+  return `.p-safe-zone{position:absolute;inset:${safe.top} ${safe.right} ${safe.bottom} ${safe.left};overflow:hidden}.p-safe-credit{pointer-events:none}.p-safe-credit .p-source-credit{left:0;bottom:0}.p-safe-label{pointer-events:none}.p-safe-label .p-synthetic-label{left:0;top:0}`;
 }
 
 const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -133,6 +134,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw new TypeError("bound delivery profile canvas is invalid");
   const timeline=[],supportingAssets=[], styles=[], clips=[];
   if((chapterInput.assets||[]).some(row=>row.credit))styles.push(sourceCreditCss({width,height,policy:loadFairUsePolicy(root).policy}));
+  if((chapterInput.assets||[]).some(row=>row.syntheticLabel))styles.push(syntheticLabelCss({width,height,policy:loadFairUsePolicy(root).policy}));
   if(!chapterAudio||!HASH.test(chapterAudio.sha256||"")||!chapterAudio.receipt||chapterAudio.receipt.outputHash!==chapterAudio.sha256)throw new TypeError("current measured chapter mix and receipt are required");
   const mixFile=projectFile(root,chapterAudio.path);if(hashFile(mixFile)!==chapterAudio.sha256)throw new TypeError("chapter mix bytes differ from its receipt");
   const narration=chapterInput.narration, narrationBound=projectFile(root,narration.path);
@@ -174,8 +176,9 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
       const nodeStart=Math.max(node.wordStartMs,chapterInput.presentationStartMs),nodeEnd=Math.min(node.wordEndMs,chapterInput.presentationEndMs),mediaStartMs=hasWindow?windowRow.sourceOffsetMs+(nodeStart-node.wordStartMs):Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0);
       const framingStyle=pVisualFramingStyle(node);
       const source=kind==="video"?(hasWindow?`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" style="${framingStyle}" src="${escape(rel)}" alt=""/>`;
-      const credit=["video","image"].includes(kind)&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
-      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit ? `<div class="p-safe-zone p-safe-credit" data-safe-zone="true">${credit}</div>` : ""}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
+       const credit=["video","image"].includes(kind)&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
+       const syntheticLabel=["video","image"].includes(kind)&&declaredAsset?.syntheticLabel?syntheticLabelHtml({assetId:node.assetId,text:declaredAsset.syntheticLabel.text}):"";
+       html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit ? `<div class="p-safe-zone p-safe-credit" data-safe-zone="true">${credit}</div>` : ""}${syntheticLabel ? `<div class="p-safe-zone p-safe-label" data-safe-zone="true">${syntheticLabel}</div>` : ""}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
       if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
     const overlayInput=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId);

@@ -4087,6 +4087,17 @@
       "status": "enforced"
     },
     {
+      "id": "platform-compliance-p10-hard-check-and-ai-label",
+      "statement": "P10 hard-blocks graph originality violations against the P00-frozen platform policy and binds a top-left on-screen reconstruction label to every generated visual asset in its chapter inputs.",
+      "source": "plan/orders/W688/W688.opus.md: P10 compile and on-screen reconstruction label requirements",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p10_lock_compile.mjs","symbol":"assertP10Originality"},
+        {"kind":"gate","file":"build/tools/lib/p_stage_gates/P10.mjs","symbol":"validateP10PlatformCompliance"},
+        {"kind":"test","file":"build/tools/test_w688c_p10_compliance.mjs","symbol":"assertP10Originality","assertion":"assert.throws(() => assertP10Originality({renderGraph:thirdPartyGraph,assetManifest:thirdPartyManifest,alignment,registry,policy}), error => error.code === \"PLATFORM_COMPLIANCE_VIOLATION\");"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "checks-use-resolved-blueprint-expectations",
       "statement": "HARD RULE: checks derive expectations from the blueprint's resolver; no duplicated expectations. Validators and tests read resolved values with provenance, and hashes bind only the fields they govern.",
       "source": "W199 work order (user, 2026-10-01): \"Rule registry HARD RULE (checks derive expectations from the blueprint's resolver; no duplicated expectations)\".",
