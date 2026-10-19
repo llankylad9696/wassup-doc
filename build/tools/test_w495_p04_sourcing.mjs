@@ -108,7 +108,7 @@ test("frontier adapter calls receive credentials and the strict variant; page id
   assert.match(frontier, /queryVariant: queryVariantOf\(query\),/);
   assert.match(frontier, /variant:queryVariantOf\(query\),now:frontier\.now\(\)/);
   const contracts = fs.readFileSync(new URL("./lib/provider_contracts.mjs", import.meta.url), "utf8");
-  assert.match(contracts, /context\.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS\.has\(queryKind\)/);
+  assert.match(contracts, /context = \{mode: "exact-query"/);
   const clients = fs.readFileSync(new URL("./lib/provider_clients.mjs", import.meta.url), "utf8");
   assert.match(clients, /: contract\.pagination\?\.pageSize \?\? undefined,/, "absent limit defaults to the contract page size (rows=NaN)");
 });

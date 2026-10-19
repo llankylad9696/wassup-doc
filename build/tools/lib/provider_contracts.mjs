@@ -208,8 +208,9 @@ export function buildQueryVariant({contract, query, queryKind = "text", requirem
   const unsupported = Object.keys(filters).filter(name => !contract.filters.supported.includes(name));
   if (unsupported.length) throw new ContractError("CAPABILITY_UNAVAILABLE", "provider does not support one or more requested filters", {providerId: contract.providerId, filters: unsupported});
   if (!Array.isArray(negativeContext) || negativeContext.some(value => typeof value !== "string" || !value.trim())) throw new ContractError("SCHEMA_MISMATCH", "negativeContext must be an array of nonempty strings");
-  const context = normalizeProtectedContext(protectedContext, query);
-  if (context.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS.has(queryKind)) throw new ContractError("CAPABILITY_UNAVAILABLE", "protected context capability is qualified only for text queries", {providerId: contract.providerId});
+  let context = normalizeProtectedContext(protectedContext, query);
+  // Structured context guards text searches only; a spatial/data/domain/model variant carries no text to protect (provider_frontier.mjs protectedTextQuery), so it keeps the exact-query form instead of failing P04 (W653).
+  if (context.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS.has(queryKind)) context = {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
   const max = contract.effectiveMaxQueryChars;
   if (max !== null && query.length > max) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the effective character limit", {providerId: contract.providerId, length: query.length, effectiveMaxQueryChars: max});
   const hash = contractHash(contract);
