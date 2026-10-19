@@ -220,7 +220,9 @@ export function contractFamily(contract) {
   const kind = String(contract?.engineSafetyClass || "").toLowerCase();
   const providerId = String(contract?.providerId || "");
   if (/map|geo|earth|usgs-3dep|natural-earth|protomaps/i.test(providerId)) return "map";
-  if (/wikidata|ncei|noaa|trove|dpla|logo-dev|brandfetch/i.test(providerId)) return "data";
+  // DPLA and Trove are keyword searches of library/archive items: archival text queries keep protected context (W653).
+  if (/dpla|trove/i.test(providerId)) return "archival";
+  if (/wikidata|ncei|noaa|logo-dev|brandfetch/i.test(providerId)) return "data";
   if (kind === "map") return "map";
   if (kind === "data" || kind === "logoDomain") return "data";
   if (kind === "stock") return "stock";
