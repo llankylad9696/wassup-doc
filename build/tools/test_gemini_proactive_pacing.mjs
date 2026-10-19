@@ -11,6 +11,8 @@ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const root = makeTestTempDir("gemini-proactive-pacing-");
 const now = Date.now();
 try {
+  const clientSource=fs.readFileSync(path.resolve("build/tools/lib/llm_client.mjs"),"utf8");
+  assert.match(clientSource,/capacity429 \|\| \(allowSharedQuotaInference && !alternativeHeadroom\)/,"provider-declared capacity trips the shared breaker without the quota-inference opt-in");
   const capacity = parseGemini({error:{message:"capacity"}}, {nowMs:now});
   assert.equal(capacity.classification, "provider-capacity");
   const noQuotaValue = {error:{details:[{"@type":"type.googleapis.com/google.rpc.QuotaFailure",violations:[{quotaMetric:"generate_requests_per_minute",quotaId:"rpm"}]}]}};
