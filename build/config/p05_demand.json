@@ -12,5 +12,9 @@
   "modelRouteConcurrency": {"p05-relevance": 4, "media-triage-visual": 4, "p05-claude-judge": 10, "p05-requirement-groups": 16},
   "metadataBands": {"strongCoverage": 0.67},
   "metadataTiebreak": {"cap": 60},
+  "transfer": {"maxBytes": 104857600, "basis": "production transfer fallback cap (p_production_media_services.mjs); internet-archive contracts declare none"},
+  "reviewRendition": {"minHeights": [720, 480], "basis": "W679: smallest rendition at the first height met, under transfer.maxBytes"},
+  "preview": {"maxBytes": 5242880, "maxFrames": 6, "minCandidateBytes": 5242880, "basis": "W679 preview-first review: judge thumbnails/frames before any media transfer"},
+  "replenish": {"priorAcceptRate": 0.15, "priorWeight": 4, "maxStepsPerRound": 2, "maxRoundsPerBeat": 6, "shareMaxBeats": 3, "basis": "W679 beat loop; ship #9 measured 1 eligible of 389, so the prior is low and measured rates take over after a few reviews"},
   "rule": "W610: options are ordered rights -> P04 metadata band (strong: no warning and coverage >= strongCoverage; medium: no warning; weak: warning) -> media type -> score; a wave judges one band per requirement. W557: accept enough distinct usable pairs per requirement, then stop; preserve unneeded options and typed gaps at the wall budget. W588: a wave offers up to maxCandidatesPerJudgeCall options so one Haiku call judges a requirement wave (cap 3 sent 2-3 candidates per call with a ~23% accept rate: ~2x the calls and sequential waves)."
 }
