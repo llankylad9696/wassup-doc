@@ -5798,3 +5798,10 @@ buildQueryVariant drops structured context to exact-query for non-text kinds ins
 Next: finish P05/P06 to stop-before P07; collect W653; batch ship #5 (W653 + any P05/P06 fixes); continue canary P07-P13.
 Open wall-clock items: adopt 601 s, engine:release 501 s, P03 reran after release (receipt-missing, reuse defect), P05 CPU ~2071 s.
 Usage at this UPDATE: 5h 32%, weekly 40%.
+
+## UPDATE 448 - 2026-10-19 ~02:50 local
+
+W653 COLLECTED (258a8d3; isolated gate 340 tests, no FAIL): DPLA/Trove -> archival family; buildQueryVariant turns structured
+context into exact-query for non-text kinds instead of throwing. Queued for batched ship #5 - do NOT ship while the canary runs
+(sync would change the channel tree mid-stage). Canary still in P05 (t=25m+, progressing); ~80 Haiku bridge answers submitted.
+Next: keep answering P05 bridge groups; when canary stops before P07, ship #5 (W653), re-run P04 delta for DPLA/USGS, continue P07-P13.
