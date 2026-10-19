@@ -5955,3 +5955,17 @@ W671 lane RUNNING (retire p05-adjudicate route/service/call; record() requeues D
 cause host/httpStatus/retryAfterMs; upload.wikimedia.org host concurrency 2; NARA previewUrl only when distinct).
 Next: collect W670 then W671; then (W672 facts) Wikimedia thumbnail-review for P05; ship #9 (W669+W670+W671); resume canary
 (it is paused, resume from P03 reopen) after ship.
+
+## UPDATE 462 - 2026-10-19 ~11:25 local
+
+User approved the director's professional changes (DECISIONS 21a1f8b): parallel downstream proof, ship-time route requalification,
+data-driven P05 budget. Readiness on the channel: P12 actual-media + watchthrough WAV QUALIFICATION_STALE (llm_client hash), P09 audio
+STALE (authority/pool); Luna JPEG PASS; P11-P13 never completed on this engine.
+RUNNING: W670 collect retry (first gate failed only on test_p04_frontier_scale CPU-speedup flake 4.16x under load; alone 7.83x) ->
+.tmp/w671_after_w670.sh then dispatches W671 (steps 1-7 incl. DPLA preview guard). W673 lane (refresh_route_qualifications.mjs + ship
+block that commits fresh records before HEAD capture). W674a facts lane (generalise rehearsal to any source run, refreeze-aware).
+Found: W671 edits llm_routing.json (a P00 refreeze input) -> ship #9 starts a fresh live run; acceptable (P00-P03 cached; P04/P05 rerun
+anyway). Rehearsal copy 20261017T... needs refreeze for HEAD (deliveryProfileHash) so the old harness cannot follow; tools committed
+(f2b9d3d: reused copy reads own pointer/ledger; plan/tools/rehearsal_sync_head.mjs). lane.sh guard for empty non-worktree dirs (4e25fd4).
+Next: collect W670 -> W671 lane; collect W673; W674 design from W674a; ship #9 (W669+W670+W671+W673) then canary to P13; P05 budget
+from measured accept rate. Usage 5h ~15%, weekly ~58%.
