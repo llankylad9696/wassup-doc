@@ -116,7 +116,14 @@ function parseCueBlocks(vttText) {
     const startMs = timestampMs(times[0]);
     const endMs = timestampMs(times[1]);
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) continue;
-    const bodyLines = lines.slice(timeIndex + 1).filter(line => line.trim());
+    let bodyLines = lines.slice(timeIndex + 1).filter(line => line.trim());
+    // YouTube auto captions: each cue repeats the previous line as plain text and carries its NEW words on the line with inline
+    // <hh:mm:ss.mmm><c> timestamps; 10 ms "transition" cues only repeat text. Keep only the timed line (2026-10-20: counting the
+    // repeated lines tripled word counts - 471 wpm vs 159 wpm from the manual captions of the same video).
+    if (bodyLines.some(line => /<d{2}:d{2}:d{2}.d{3}>|<c>/u.test(line))) {
+      if (endMs - startMs < 50) continue;
+      bodyLines = bodyLines.filter(line => /<d{2}:d{2}:d{2}.d{3}>|<c>/u.test(line));
+    } else if (endMs - startMs < 50) continue;
     const rollingLines = bodyLines.map(line => cueLineTokens(line, startMs, endMs));
     const words = mergeRollingLines(rollingLines);
     if (words.length) cues.push({ startMs, endMs, words });

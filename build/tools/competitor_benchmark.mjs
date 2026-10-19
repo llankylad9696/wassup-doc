@@ -63,7 +63,13 @@ function findVttFiles(rawDir) {
 }
 
 function chooseEnglishVtt(files) {
-  return files.find(file => /(?:\.en(?:[-_.][^.]*)?)\.vtt$/iu.test(path.basename(file))) || files[0] || null;
+  // Prefer human captions (punctuated, no rolling repeats): an English file without inline word timestamps, then auto captions,
+  // never the "-orig" duplicate when another English file exists (2026-10-20).
+  const english = files.filter(file => /(?:\.en(?:[-_.][^.]*)?)\.vtt$/iu.test(path.basename(file)));
+  const isAuto = file => /<\d{2}:\d{2}:\d{2}\.\d{3}>|<c>/u.test(fs.readFileSync(file, "utf8").slice(0, 20000));
+  const manual = english.filter(file => !isAuto(file));
+  const auto = english.filter(file => isAuto(file) && !/-orig\.vtt$/iu.test(file));
+  return manual[0] || auto[0] || english[0] || files[0] || null;
 }
 
 function chaptersFromInfo(info) {

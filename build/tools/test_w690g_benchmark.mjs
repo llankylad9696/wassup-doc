@@ -91,4 +91,13 @@ try {
   removeTempDirSafe(tempDir);
 }
 
+// YouTube auto-caption rolling format: each cue repeats the prior line and carries new words with inline timestamps (2026-10-20:
+// counting repeats tripled word counts).
+{
+  const auto = ["WEBVTT", "Kind: captions", "", "00:00:00.000 --> 00:00:02.000", "the dam<00:00:00.500><c> rose</c><00:00:01.000><c> fast</c>", "",
+    "00:00:02.000 --> 00:00:02.010", "the dam rose fast", "", "00:00:02.010 --> 00:00:04.000", "the dam rose fast",
+    "and<00:00:02.500><c> workers</c><00:00:03.000><c> died</c>", ""].join("\n");
+  assert.deepEqual(parseVttWords(auto).map(word => word.text.toLowerCase()), ["the", "dam", "rose", "fast", "and", "workers", "died"],
+    "auto captions keep only each cue's newly timed words");
+}
 console.log("W690g transcript benchmark tests passed");
