@@ -9,6 +9,8 @@
     "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
     "requirementId": {"type": "string", "minLength": 1},
     "providerId": {"type": "string", "minLength": 1},
+    "query": {"type": "string", "maxLength": 512},
+    "queryKind": {"type": "string", "minLength": 1},
     "mediaType": {"type": "string", "minLength": 1},
     "queryVariantId": {"type": "string", "minLength": 1},
     "pageKey": {"type": "string", "pattern": "^page-v1-[a-f0-9]{64}$"},

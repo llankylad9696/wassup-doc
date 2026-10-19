@@ -6950,6 +6950,17 @@
       "status": "enforced"
     },
     {
+      "id": "archival-query-named-anchor",
+      "statement": "When an archival query requirement has a place or entity anchor, every dispatched query names a ranked anchor; short profile shapes derive only from entity or place anchors, and the query ledger records the native query and query kind.",
+      "source": "plan/orders/W681/W681.opus.md steps 1-4 (frozen 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/query_builders/shared.mjs","symbol":"anchorPlanQuery"},
+        {"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"recordEntry"},
+        {"kind":"test","file":"build/tools/test_w681_query_anchors.mjs","symbol":"archival-query-named-anchor assertions","assertion":"plan query receives its best ranked place/entity anchor"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "route-qualification-auto-refresh",
       "statement": "Every non-genesis ship re-qualifies stale P09/P12 route qualifications on the free keys and commits the fresh records before it captures HEAD.",
       "source": "plan/orders/W673/W673.opus.md steps 1-4 (frozen 2026-10-19)",
