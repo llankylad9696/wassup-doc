@@ -38,6 +38,14 @@ const HASH=/^[a-f0-9]{64}$/;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
 const fail=(code,message,extra={})=>Object.assign(new Error(message),{code,...extra});
+const p05Sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function p05RetryDelayMs(error){
+  const source=error?.retryAfterMs??error?.cause?.retryAfterMs;
+  const eligibleAt=error?.nextEligibleAt??error?.cause?.nextEligibleAt;
+  const retryAfterMs=Number.isFinite(source)?source:eligibleAt?Date.parse(eligibleAt)-Date.now():0;
+  return Math.min(Math.max(Number.isFinite(retryAfterMs)?retryAfterMs:0,5000),60000)+Math.floor(Math.random()*2000);
+}
+function p05Retryable(error){return Number.isFinite(error?.retryAfterMs??error?.cause?.retryAfterMs)||error?.retryable===true||error?.cause?.retryable===true||Boolean(error?.nextEligibleAt??error?.cause?.nextEligibleAt);}
 
 export const P05_JUDGE_SYSTEM=`You are the visual editor for a factual documentary channel. Judge whether each candidate's real media can fill one storyboard beat, using only what is visible in its attached image.
 Evidence: a still is one image; a short video is three frames side by side (20/50/80 percent); a long video is a grid of scene keyframes numbered in reading order (left to right, top to bottom, starting at 1); a YouTube thumbnail is weaker evidence.
@@ -266,10 +274,11 @@ export async function corroborateP05Assessment({assessment,candidate,requirement
   const items=[{candidateId:candidate.candidateId,candidateHash:sha(candidate),sheet,requirement}];
   let row=null,outcome="tiebreak-unavailable",requestId=null;
   for(let attempt=0;attempt<2&&!row;attempt++){
-    let response;
+    let response,retryError=null;
     try{response=await send({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}
-    catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;outcome="tiebreak-unavailable";continue;}
-    if(response?.ok===false||typeof response?.text!=="string"||!response.text){outcome="tiebreak-unavailable";continue;}
+    catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;retryError=error;outcome="tiebreak-unavailable";}
+    if(!retryError&&(response?.ok===false||typeof response?.text!=="string"||!response.text)){retryError=response;outcome="tiebreak-unavailable";}
+    if(retryError){if(attempt===0&&p05Retryable(retryError))await (context.services?.p05Sleep||p05Sleep)(p05RetryDelayMs(retryError));continue;}
     requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null;
     let verdict;try{verdict=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items})[0];}catch{verdict=null;}
     if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId,outcome:null};else outcome="tiebreak-unparsed";
@@ -341,7 +350,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet,requirement:row.requirement}));
       const request=buildP05GeminiJudgeRequest({items});
       const response=await gemini({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});
-      if(typeof response?.text!=="string")throw fail(response?.errorClass||"PROVIDER_SHAPE_ERROR","P05 Gemini judge returned no text",{geminiUnavailable:true});
+      if(typeof response?.text!=="string")throw fail(response?.errorClass||"PROVIDER_SHAPE_ERROR","P05 Gemini judge returned no text",{geminiUnavailable:true,retryAfterMs:response?.retryAfterMs,nextEligibleAt:response?.nextEligibleAt,retryable:response?.retryable,cause:response});
       const requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_GEMINI_JUDGE_MODEL,requestId,receipt:{provider:"gemini",selectedModel:P05_GEMINI_JUDGE_MODEL,requestId,usage:response.usage||{available:false},responseHash:sha(response.text),judgedAt:new Date().toISOString()}}));
     };
@@ -351,7 +360,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       return p05VisualAssessmentFromVerdict({verdict:judged.verdict,sheet:row.sheet,requestId:judged.requestId,judgementKey:row.judgementKey,model:judged.model});
     };
     let first=null,geminiFallback=null;
-    if(gemini){try{first=await geminiJudge(rows);}catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");}}
+    if(gemini){try{first=await geminiJudge(rows);}catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;if(p05Retryable(error)){await (context.services?.p05Sleep||p05Sleep)(p05RetryDelayMs(error));try{first=await geminiJudge(rows);}catch(retryError){if(retryError?.code==="route-config-invalid"||retryError?.errorClass==="route-config-invalid")throw retryError;geminiFallback=String(retryError?.errorClass||retryError?.code||"GEMINI_ERROR");}}else geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");}}
     if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback}},gemini?"haiku-after-gemini-failure":"haiku-only"));
     const confirm=first.map((judged,index)=>judged.verdict.status!=="VALUE"||P05_CONFIRM_GRADES.has(judged.verdict.grade)?index:-1).filter(index=>index>=0);
     const second=new Map();let claudeUnavailable=null;

@@ -1446,7 +1446,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           !modelCooldownActive(combo.model, buckets[combo.keyIndex]) &&
           !persistedModelCooldown(root, combo.model, buckets[combo.keyIndex]) &&
           geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
-        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference && (capacity429 || !alternativeHeadroom), capacity429 ? 2 : 3);
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, capacity429 || (allowSharedQuotaInference && !alternativeHeadroom), capacity429 ? 2 : 3);
         // Once three independent buckets reject the same model inside one short window, stop
         // rotating this request through every remaining credential. Continuing would turn one
         // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.
