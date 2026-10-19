@@ -5981,3 +5981,15 @@ NEXT: after W671 COLLECT_OK -> ship #9 `bash plan/tools/ship_release.sh titanic-
 p12-actual-media + p09-audio live ~20-40 min, commit of records; W665 provider refresh; refreeze of the live run because W671 edits
 llm_routing.json) -> `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups) -> batch every downstream defect into one ship #10.
 Then set the P05 budget/spare from the measured accept rate (DECISIONS 21a1f8b (3)).
+
+## UPDATE 464 - 2026-10-19 ~12:35 local
+
+Orders committed since 463: W675 built (c2ebb98 in .worktrees/W675; measured key quotas + shared wikimedia-account bucket),
+W676 order (f42b9aa; Wikimedia Robot Policy: 2 connections across upload+thumb, 24 Mbps/10 s), DECISIONS c0c8a17.
+Director fix e1ee6eb: director_guard handoff check had matched only '(date SAST)' headers and silently judged UPDATE 386 since 387;
+it now judges the newest UPDATE in either style (undated newest fails); memory check accepts keys nested under metadata:.
+RUNNING: W671 collect (plan/orders/W671/collect.out, via .tmp/w671_collect_after_w673.sh); chain .tmp/chain_w671_w675_w676.sh waits
+for it, then collects W675 (c2ebb98) and dispatches W676. If the session ends: check both collect.out files for rc=, then
+`bash plan/tools/lane.sh` dispatch of W676 per plan/orders/W676/W676.opus.md if the chain did not reach it.
+NEXT unchanged from 463: review + collect W676 -> ship #9 -> .tmp/ep001_canary_p13.sh -> one ship #10 for downstream defects ->
+P05 budget from measured accept rate. Usage 12:30: 5h 39%, weekly 62%.
