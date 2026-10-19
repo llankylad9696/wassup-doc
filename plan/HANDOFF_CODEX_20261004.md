@@ -6185,3 +6185,14 @@ cited the pre-fix symbol); fixed in .worktrees/W684 8bc0ad3 (registry PASS). RUN
 (.tmp/W688a_precheck.log) -> collect W684 8bc0ad3 (plan/orders/W684/collect.out; brings W683).
 NEXT: on rc=0 write plan/orders/W683/COLLECTED.md; collect W688a 2014db7 if its pre-check passed; dispatch W688b-e in parallel;
 review/collect; offline loop check; ship #10; canary.
+
+## UPDATE 485 - 2026-10-20 ~02:30 local
+
+COLLECTED: W684 (c88369e, brings W683; plan/orders/W683/COLLECTED.md 70c3171), W688a (7dca160 after a union-resolve of
+gate_file_tiers.mjs with W687, 409399f). Class fix 5226853: collect_lane.sh accepted only ^W[0-9A-Z]+$ and refused W688a
+(lane.sh dispatches lettered ids); test_collect_lane pins both validators.
+RUNNING: Luna lanes W688b (P03/P07), W688c (P10), W688d (packaging/P12/P13), W688e (P03 sensitivity + P05 judge), each in
+.worktrees/<ID>; dispatch.out + lane.log + <ID>.report.md under plan/orders/<ID>/.
+NEXT: review each lane diff vs its order; pre-check (npm.cmd run test:affected -- --base <base>) serially; collect each
+(collect_lane.sh --merge <ID> <sha>); offline loop check; ship #10 (ship_release.sh titanic-works EP001 --no-restart); canary
+(.tmp/ep001_canary_p13.sh). W688 configs rebind EP001 from P03.
