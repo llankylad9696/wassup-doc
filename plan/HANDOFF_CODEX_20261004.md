@@ -5835,3 +5835,15 @@ READY TO COLLECT after ship #5 ends (one at a time, `bash plan/tools/collect_lan
 W654 82e1ef2c250cce5f84db3069043ee7b76d555001 (editorial bridge envelope), W655 2633c68c11e3abb2b454a5b604ac3f2e7d22fd2c (identity
 excludes gate-integrity reads), W656 0c1707cd2b8320466bcf4c838956ccd21586c003 (adopt replay names differing input; W656a facts).
 Then ship #6, then canary. W655 changes test_input_trace.mjs (harness) so ship #6 preship reruns all tests once.
+
+## UPDATE 452 - 2026-10-19 ~04:15 local
+
+Ship #5 (W653, release 55bf278) DONE rc 0 (49 min; adopt critical replay again 543 s "critical-input-changed").
+Canary stop-before P05 on 55bf278: P01-P03 fast (reuse), P04 met 389/389, 0 admission refusals (W653 verified), 568 s.
+BUT P04 queried only pexels 149 / commons-agency 287 / nara 46 (no dpla, wikimedia, usgs-3dep); candidates pexels 4274 of 4606 ->
+W658a facts lane (ordering + stop rule vs archive-first/adaptive sourcing) RUNNING.
+W654 COLLECTED (3c83e60). W655 gate FAILED only on pre-existing audit_gate_security EXCERPT-LANE-ESCAPE (pin 6 s vs user-decided 10 s,
+fails on main too) -> W657 lane RUNNING (pins to 10, finds why test_architecture_regressions' 6 s asserts are dead). After W657 collected,
+re-collect W655: `bash plan/tools/collect_lane.sh --merge W655 2633c68c11e3abb2b454a5b604ac3f2e7d22fd2c`.
+W656 collect RUNNING (sha 0c1707c). Then ship #6 (W654-W657 + W658 fix if ready), canary to stop-before P07.
+Usage 5h 62% (resets 05:10 local), weekly 44%.
