@@ -5815,3 +5815,15 @@ RUNNING: ship #5 `bash plan/tools/ship_release.sh titanic-works EP001 --no-resta
 re-plans failed and kept original plans; P03/P06 receipt-missing reuse) -> plan/orders/W654a/facts.md in .worktrees/W654a.
 Next: after ship rc=0, rerun canary `bash .tmp/ep001_canary_p07.sh` (P04 delta for DPLA/USGS) - consider stop-before P08 next;
 write W654 fix from W654a facts; batch into ship #6.
+
+## UPDATE 450 - 2026-10-19 03:12 local
+
+ROOT CAUSE of every release reopening EP001 from P01 (W654b/c/d facts + director import-closure check): gate_integrity hashFiles reads every
+gated engine file at stage start, the P-stage tracer records those as stage reads (P01 identity 404 reads), so any engine change hits P01.
+W655 (order+design committed) dispatched: integrity-read scope skipped only in paths-only P-stage identity mode.
+W654 (Opus editorial accepts bridge envelope; P03 re-plans failed 8/8) built + committed in .worktrees/W654 at 82e1ef2 - collect AFTER ship #5:
+`bash plan/tools/collect_lane.sh --merge W654 82e1ef2c250cce5f84db3069043ee7b76d555001`.
+RUNNING: ship #5 (W653) preship since 02:53 -> plan/orders/W449/ship_20261019c_runner.out. RUNNING: W655 lane.
+Next: ship #5 done -> collect W654 + W655 -> ship #6 (W654+W655) BEFORE the canary rerun, so the rerun shows the rebind narrowing
+(expect firstReopened P04 for W653-only engine changes on the next rebind after W655 identities are recorded; current receipts still carry
+old wide identities, so the first post-W655 rebind may still reopen early - accept once).
