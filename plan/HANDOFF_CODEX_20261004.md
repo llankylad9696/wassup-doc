@@ -5771,3 +5771,16 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: collect_lane.sh --merge W652 015b0a6 (.tmp/collect_W652.out) -> on COLLECT_OK ship #4 runs automatically
   (log plan/orders/W449/ship_20261019a_runner.out). NEXT after ship: canary from P04 (.tmp/ep001_canary_p05.sh pattern,
   --stop-before P07), watch P04 provider mix + admission messages, bridge watch for P05 Haiku confirmations.
+
+## UPDATE 446 (2026-10-19 ~02:05 SAST) - SHIP #4 ADOPTED (cc2f332); canary P04-P06 RUNNING
+- W652 COLLECTED (gate 341 pass) after director fixes: collect gate enables git long paths (6cb99ac; "Filename too long" under
+  .worktrees/collect-<ID> was the real cause of repeated test_auto_repair_runner failures) and the legacy youtube checkpoint test.
+- Ship 20261019a failed at validation recording: "canonical test input changed while building evidence:
+  build/audit/provider_qualification_release.json" - the shared canonical identity table (git common dir) held a clean collect-gate
+  row with committed bytes while the release worktree had rewritten the projection (repositoryStatus ignores it). Fix: table reader
+  drops rows that read a working-tree-modified path (+ source guard test). Ship 20261019b rc=0: release cc2f332 adopted.
+- Ship wall clock regressed vs baselines (preship 1330 s vs 958; engine:release 501 vs 93; sync 84 vs 34; adopt 601 vs 77) -> speed
+  item (adopt-phase slowness still open).
+- RUNNING: canary `.tmp/ep001_canary_p07.sh` (stop before P07; log <channel>/build/runtime/autopilot_canary_p07_20261019.log);
+  bridge watch (BRIDGE_PENDING -> pending-groups -> bridge-haiku -> submit-answers). Check P04 reran with the new provider mix
+  and that admission refusals now carry the real reason; P05 met count; P06 hash fix.
