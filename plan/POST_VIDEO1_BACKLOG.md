@@ -218,3 +218,9 @@ Europeana returns `ratelimit-policy: "personal";q=50000;w=3600` + `ratelimit: ..
 (Smithsonian, NASA) returns `x-ratelimit-limit` / `x-ratelimit-remaining`. Record them per key (like W662 learned Gemini limits) and
 pace to min(configured, learned x 0.9), so a quota change (key tier upgrade or reduction) is picked up without a config edit. W675
 set the configured values from the 2026-10-19 probes. User action pending: ask Catalog_API@nara.gov for the 150,000/month NARA tier.
+
+## engine:release wall clock with full reuse (ship #9, 2026-10-19)
+Ship #9 engine:release took 491 s vs a 93 s baseline although W677a (plan/orders/W677a/facts.md) shows it reused every preship
+result (374 REUSED_TEST, critical/all RELEASE_SUITE_REUSED source=preship). The release report's reuseHitRates are lifetime
+ledger totals, not per-release figures (misleading: report per-release counts too). Profile where the 491 s goes (reuse
+verification of 374 input closures? qualification export 137/140 identities ran?) and cut it.
