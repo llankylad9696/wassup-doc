@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import {planQueryValues} from "./query_builders/shared.mjs";
+import {planShortShapeSources} from "./query_builders/shared.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -21,6 +22,7 @@ import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 import {isDesignedCandidateId} from "./designed_candidate.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
 import {p05RelevanceFromVisual} from "./p05_claude_judge.mjs";
+import {loadChannelTargetLock} from "./p00_context.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -73,20 +75,20 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
 }
 
 // W495 compact queries carry a subset of the requirement's anchors; mode, exact query and exclusions must be unchanged.
-function shortAnchorPrefix(query, context) {
+function shortAnchorPrefix(query, context, extraSources = []) {
   const words = String(query || "").normalize("NFKC").trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   if (!words.length || words.length > 2) return false;
-  return [...(context?.entities || []), ...(context?.places || [])].some(anchor => {
+  return [...(context?.entities || []), ...(context?.places || []), ...extraSources].some(anchor => {
     const anchorWords = String(anchor).normalize("NFKC").trim().toLocaleLowerCase().split(/\s+/u);
     return anchorWords.length > words.length && words.every((word, index) => anchorWords[index] === word);
   });
 }
 
-export function variantContextMatchesRequirement(variantContext, requirementContext, planQueries = []) {
+export function variantContextMatchesRequirement(variantContext, requirementContext, planQueries = [], shortSources = []) {
   if (JSON.stringify(variantContext) === JSON.stringify(requirementContext)) return true;
   // W496: a shot-plan phrase naming no anchor is sent as that exact query; only the shot plan's own queries qualify.
   // W536: a provider's short-keyword shape (the first one or two words of the requirement's own entity or place) is also admitted.
-  if (variantContext?.mode === "exact-query" && requirementContext?.mode === "structured") return planQueries.includes(variantContext.exactQuery) || shortAnchorPrefix(variantContext.exactQuery, requirementContext);
+  if (variantContext?.mode === "exact-query" && requirementContext?.mode === "structured") return planQueries.includes(variantContext.exactQuery) || shortAnchorPrefix(variantContext.exactQuery, requirementContext, shortSources);
   if (!variantContext || !requirementContext || variantContext.mode !== requirementContext.mode || (variantContext.exactQuery ?? null) !== (requirementContext.exactQuery ?? null)) return false;
   if (JSON.stringify(variantContext.exclusions ?? []) !== JSON.stringify(requirementContext.exclusions ?? [])) return false;
   return ["entities", "places", "eras"].every(key => Array.isArray(variantContext[key]) && variantContext[key].every(term => (requirementContext[key] || []).includes(term)));
@@ -129,6 +131,9 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const qualifiedRoutes=new Set(qualifiedIds);
   const eligible = [];
   const skippedProviders=[];
+  const skippedVariants=[];
+  let targetMovingFootage = false;
+  try { targetMovingFootage = loadChannelTargetLock({root:context.root,profile:context.profile}).targets.minimumMovingFootageShare > 0; } catch {}
   for (const providerId of allProviderIds) {
     const contract = contractDoc.providers?.[providerId]?.contract;
     const provider=registry.providers?.find(row=>row.id===providerId);
@@ -157,7 +162,19 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
         const built=selected.some(row=>row.providerId===providerId)?buildQueryVariants(requestOptions):[];
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
         const variants=supplied.length?supplied:queries.length===0?built:[];
-        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement)))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement),planShortShapeSources(requirement))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:variant.query??null});continue;}const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        const acceptedMediaKinds=contract.query?.acceptedMediaKinds||[];
+        if(queries.length===0&&!kind&&acceptedMediaKinds.includes("video")&&acceptedMediaKinds.some(value=>value!=="video")&&contract.filters?.supported?.includes("mediaType")&&targetMovingFootage){
+          const videoRequirement={...requirement,mediaType:"video",requestedMediaType:"video",filters:{...(requirement.filters||{}),mediaType:"video"}};
+          for(const queryVariant of buildQueryVariants({...requestOptions,requirement:videoRequirement})){
+            const valid=validateQueryVariant(queryVariant);
+            if(!valid.ok||queryVariant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(queryVariant.protectedContext,protectedContext,planQueryValues(videoRequirement),planShortShapeSources(videoRequirement))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:queryVariant.query??null});continue;}
+            const resolvedRequest=resolvePProviderRequest({root:context.root,requirement:videoRequirement,variant:queryVariant,contract,profile:context.profile,env:process.env});
+            if(resolvedRequest.mediaType!=="video"){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"FOOTAGE_FILTER_UNRESOLVED",query:queryVariant.query??null});continue;}
+            providerVariants.push({queryVariant,resolvedRequest,mediaType:"video"});
+            break;
+          }
+        }
         if(model3dView){
           for(const {queryVariant,modelEntity} of buildP04Model3dVariants({root:context.root,requirement,providerId,provider,contract,profile:context.profile})){
             const modelRequirement={...requirement,mediaType:"model3d",requestedMediaType:"model3d",queryKind:"model3d"};
@@ -173,9 +190,13 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   }
   const providerIds = allProviderIds;
   const providerPreflight = typeof context?.services?.providerPreflight === "function" ? await context.services.providerPreflight({context, providerIds}) : pProviderPreflightFromQualification({qualification, providerIds, registry, contractDoc});
+  const planningSkips=[...skippedProviders.map(row=>({providerId:row.providerId,requirementId:null,code:row.code||"PROVIDER_SKIPPED",reason:row.reason,query:null})),...skippedVariants.map(row=>({providerId:row.providerId,requirementId:row.requirementId,code:row.code,reason:"variant-context-mismatch",query:row.query??null}))];
+  if(planningSkips.length)providerPreflight.planningSkips=planningSkips;
   if(typeof run==="function"){
-    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders});
-    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
+    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders,skippedVariants});
+    const resultPreflight=supplied?.providerPreflight||providerPreflight;
+    if(planningSkips.length)resultPreflight.planningSkips=planningSkips;
+    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:resultPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
   }
   // pageIdentity binds the individual requirement, request, adapter, contract,
   // credentials and corpus. Never include the episode's requirement/provider census.
@@ -185,12 +206,12 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   if (openOnly) {
     const {openProviderFrontier} = await import("./provider_frontier.mjs");
     const frontier = openProviderFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1});
-    return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
+    return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
   }
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   // P04 keeps 8 candidates per requirement and one page returns 10-50 per provider; deeper cursors only cost requests.
   const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1,channelProfile:context.profile||{}});
-  return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
+  return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
 }
 
 export function probePSourceTechnical({file,kind,contract={},qualification=null,sourceRefs=[]}={}) {

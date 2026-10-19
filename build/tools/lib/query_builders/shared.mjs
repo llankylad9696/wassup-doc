@@ -123,6 +123,11 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
 // (admission proves they reach the wire); a planner phrase with none is sent as that exact query, and P05's visual judge
 // checks every result against the plan's mustAvoid/era/place.
 export const planQueryValues = requirement => Object.values(requirement?.visualPlan?.queries || {}).filter(value => typeof value === "string" && value.trim());
+export function planShortShapeSources(requirement) {
+  if (requirement?.visualPlan?.schemaVersion !== "VisualPlanV1") return [];
+  const plan = requirement.visualPlan.queries || {};
+  return [plan.literal || plan.location].filter(value => typeof value === "string" && value.trim());
+}
 function planVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family}) {
   const plan = requirement.visualPlan;
   if (!plan?.queries || plan.schemaVersion !== "VisualPlanV1") return null;
@@ -148,6 +153,7 @@ function profileVariants({requirement, requirementId, providerId, contract, full
   const text = beatText(requirement), max = contract.effectiveMaxQueryChars;
   const entity = rankAnchors(fullContext.entities, text)[0] || "", place = rankAnchors(fullContext.places, text)[0] || "";
   const plan = requirement.visualPlan?.schemaVersion === "VisualPlanV1" ? requirement.visualPlan.queries || {} : {};
+  const shortSources = planShortShapeSources(requirement);
   const variants = profileQueries(profile, {plan, entity, place, era: fullContext.eras[0] || ""}).flatMap(({shape, query}) => {
     if (max !== null && query.length > max) return [];
     const carried = {...fullContext, entities: fullContext.entities.filter(term => query.includes(term)), places: fullContext.places.filter(term => query.includes(term)), eras: fullContext.eras.filter(term => query.includes(term))};
@@ -156,7 +162,7 @@ function profileVariants({requirement, requirementId, providerId, contract, full
     // A documented short-query shape carries only its literal words, not the rest of a longer entity/place.
     // Exact-query mode preserves that wire query without claiming an anchor that it does not contain.
     const shortShape = /\.(?:1word|2words)$/.test(shape);
-    const source = shape.startsWith("entity.") ? entity : shape.startsWith("place.") ? place : plan.literal || plan.location || "";
+    const source = shape.startsWith("entity.") ? entity : shape.startsWith("place.") ? place : shortSources[0] || "";
     if (!anchored && !planQueryValues(requirement).includes(query) && !(shortShape && source.toLocaleLowerCase().startsWith(query.toLocaleLowerCase()))) return [];
     const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
     return [makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor})];

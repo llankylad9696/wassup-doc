@@ -6920,6 +6920,18 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p04-variant-fail-narrow-and-footage-queries",
+      "statement": "A variant that fails admission is skipped and recorded, never drops its provider; builder and validator share one short-shape rule; footage-capable archives get a footage query when the channel targets moving footage.",
+      "source": "plan/orders/W670/W670.opus.md steps 1-6 (frozen 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/query_builders/shared.mjs","symbol":"planShortShapeSources"},
+        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"skippedVariants"},
+        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"planningSkips"},
+        {"kind":"test","file":"build/tools/test_p04_variant_admission.mjs","symbol":"p04-variant-fail-narrow-and-footage-queries assertions","assertion":"assert.match(adapterSource,/skippedVariants"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
