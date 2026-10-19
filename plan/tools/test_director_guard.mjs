@@ -22,6 +22,13 @@ test("handoff requires the last numbered update after code commit while running"
   assert.match(checkHandoff(root,{running:true,gitRead}).lines.join(" "),/UPDATE 1 is older/);
   write(root,"plan/HANDOFF_CODEX_20261004.md","## UPDATE 2 (2099-01-01 00:00 SAST)\n");assert.equal(checkHandoff(root,{running:true,gitRead}).ok,true);
   assert.equal(checkHandoff(root,{running:false}).ok,true);
+  // The newest UPDATE is judged in either header style; an old SAST-style header never masks it.
+  write(root,"plan/HANDOFF_CODEX_20261004.md","## UPDATE 2 (2099-01-01 00:00 SAST)\n## UPDATE 3 - 2020-01-01 ~09:52 local\n");
+  assert.match(checkHandoff(root,{running:true,gitRead}).lines.join(" "),/UPDATE 3 is older/);
+  write(root,"plan/HANDOFF_CODEX_20261004.md","## UPDATE 2 (2020-01-01 00:00 SAST)\n## UPDATE 3 - 2099-01-01 ~09:52 local\n");
+  assert.equal(checkHandoff(root,{running:true,gitRead}).ok,true);
+  write(root,"plan/HANDOFF_CODEX_20261004.md","## UPDATE 2 (2099-01-01 00:00 SAST)\n## UPDATE 3 - no date\n");
+  assert.match(checkHandoff(root,{running:true,gitRead}).lines.join(" "),/UPDATE 3 header has no parseable date/);
 }));
 
 test("memory requires valid registry pointers or superseded markers",()=>fixture(root=>{
@@ -30,12 +37,15 @@ test("memory requires valid registry pointers or superseded markers",()=>fixture
   write(root,"memory/project_old.md","---\nsuperseded: true\n---\n");
   write(root,"memory/feedback_missing.md","---\nname: missing\n---\n");
   write(root,"memory/project_unknown.md","---\nregistry: unknown\n---\n");
+  write(root,"memory/feedback_nested.md","---\nname: nested\nmetadata:\n  registry: known-rule\n  type: feedback\n---\n");
+  write(root,"memory/project_nested_old.md","---\nmetadata:\n  superseded: true\n---\n");
   const lines=checkMemory(mem,reg).lines;assert.equal(lines.length,2);assert(lines.some(x=>x.includes("feedback_missing")));assert(lines.some(x=>x.includes("project_unknown")));
 }));
 
 test("project memory may point at an existing repo document; feedback memory may not",()=>fixture(root=>{
   const reg=write(root,"registry.json",JSON.stringify({rules:[]}));const mem=path.join(root,"memory");
   write(root,"memory/project_plan.md","---\nrepo: plan/tools/director_guard.mjs\n---\n");
+  write(root,"memory/project_nested_plan.md","---\nmetadata:\n  repo: plan/tools/director_guard.mjs\n---\n");
   write(root,"memory/project_gone.md","---\nrepo: plan/no_such_plan.md\n---\n");
   write(root,"memory/project_escape.md","---\nrepo: ../outside.md\n---\n");
   write(root,"memory/feedback_rule.md","---\nrepo: plan/tools/director_guard.mjs\n---\n");

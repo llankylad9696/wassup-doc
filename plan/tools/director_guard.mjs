@@ -26,9 +26,12 @@ export function checkHandoff(root=process.cwd(),{running=true,gitRead=git}={}){
   if(!running)return fail([]);
   const file=path.join(root,"plan/HANDOFF_CODEX_20261004.md"),lines=[];
   if(!fs.existsSync(file))return fail(["missing numbered handoff file"]);
-  const matches=[...fs.readFileSync(file,"utf8").matchAll(/^## UPDATE\s+(\d+)\s+\((\d{4}-\d\d-\d\d)\s+(\d\d:\d\d)\s+SAST\)/gm)];
-  if(!matches.length)return fail(["missing dated numbered UPDATE in handoff"]);
-  const last=matches.at(-1),updated=Date.parse(`${last[2]}T${last[3]}:00+02:00`)/1000;
+  // Judge the highest-numbered UPDATE, whatever its header style; an undated newest header fails instead of falling back to an old one.
+  const headers=[...fs.readFileSync(file,"utf8").matchAll(/^## UPDATE\s+(\d+)\b(.*)$/gm)];
+  if(!headers.length)return fail(["missing dated numbered UPDATE in handoff"]);
+  const newestHeader=headers.reduce((a,b)=>Number(b[1])>=Number(a[1])?b:a),stamp=newestHeader[2].match(/(\d{4}-\d\d-\d\d)\s+~?(\d\d:\d\d)/);
+  if(!stamp)return fail([`UPDATE ${newestHeader[1]} header has no parseable date (YYYY-MM-DD HH:MM)`]);
+  const last=[null,newestHeader[1],stamp[1],stamp[2]],updated=Date.parse(`${last[2]}T${last[3]}:00+02:00`)/1000;
   const newest=Number(gitRead(root,["log","-1","--format=%ct","--","build","plan/tools"]).toString().trim()||0);
   if(!Number.isFinite(updated)||updated<=newest)lines.push(`UPDATE ${last[1]} is older than newest build/ or plan/tools commit (${new Date(newest*1000).toISOString()}); append a numbered UPDATE with current state and next action`);
   return fail(lines);
@@ -38,10 +41,11 @@ export function checkMemory(memoryDir,registryFile=path.join(repoRoot,"build/con
   if(!fs.existsSync(memoryDir)||!fs.statSync(memoryDir).isDirectory())return fail([`memory directory missing: ${memoryDir}`]);
   for(const file of files(memoryDir).filter(x=>/^(feedback|project)_[^/\\]+\.md$/i.test(path.basename(x)))){
     const body=fs.readFileSync(file,"utf8"),front=body.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]||"";
-    if(/^superseded:\s*true\s*$/im.test(front))continue;
-    const id=front.match(/^registry:\s*([a-z0-9][a-z0-9-]*)\s*$/im)?.[1];
+    // Keys may sit nested (indented) under metadata: in the current memory frontmatter format.
+    if(/^\s*superseded:\s*true\s*$/im.test(front))continue;
+    const id=front.match(/^\s*registry:\s*([a-z0-9][a-z0-9-]*)\s*$/im)?.[1];
     // A project memory (plan, not rule) may point at the repo document that holds it; a feedback memory is a rule and needs a registry row.
-    const doc=!id&&/^project_/i.test(path.basename(file))?front.match(/^repo:\s*(\S+)\s*$/im)?.[1]:null;
+    const doc=!id&&/^project_/i.test(path.basename(file))?front.match(/^\s*repo:\s*(\S+)\s*$/im)?.[1]:null;
     if(doc){
       const target=path.resolve(repoRoot,doc),rel=path.relative(repoRoot,target);
       if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.existsSync(target))bad.push(`${path.basename(file)}: repo: ${doc} is not an existing file in the repo`);
