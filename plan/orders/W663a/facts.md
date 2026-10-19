@@ -1,0 +1,53 @@
+# W663a  -  EP001 P04 sourcing facts
+
+Run examined: `C:/Users/munya/Desktop/TQP hyper/channels/titanic-works/build/runtime/pipeline/EP001/runs/run-v1-c24dca111a8d1e06f13065b07316e26e947feaac33a29ae542bd189858730ef7/`.
+
+## 1. Why YouTube and the named archive providers were policy-ineligible
+
+`pProviderPreflightFromQualification` sets `status` to `eligible` only when the provider is in `qualification.eligibleProviderIds`; otherwise it sets `policy-ineligible` and uses the stored ineligible reason, qualification error, or fallback `provider-not-qualified` (`build/tools/lib/p_media_adapters.mjs:65-72`). The route state is copied separately from the provider contract, so a contract's `routeState: QUALIFIED` alone does not grant P04 eligibility (`build/tools/lib/p_media_adapters.mjs:68-70`).
+
+The adopted run-time qualification snapshot identifies the precise missing/current qualification for each provider: `build/audit/provider_qualification_release.json` in the Titanic Works channel, key `rows[]` filtered by `providerId`: `youtube`, `internet-archive`, `europeana`, and `smithsonian` are `status=stale`, `reason=expired`; `loc` is `status=invalid`, `reason=source-incomplete`. The run's `discovery/provider_preflight.json`, key `providers[]`, shows all five as `policy-ineligible` / `provider-not-qualified`; `loc` also has `routeState=INELIGIBLE`, matching its contract (`build/config/provider_contracts.json:1195-1197`). The other four have `routeState=QUALIFIED` in that run's preflight, but their adopted receipt rows were expired.
+
+The qualification flow uses live provider probes and an exported, adopted W287 snapshot. `node build/tools/provider_probe.mjs --live --provider <id>` runs the provider's contract-bound `qualificationProbe` and writes a live receipt (`build/tools/provider_probe.mjs:291-334,397-431,458-462`; probe definition in `build/config/provider_contracts.json`, each provider's `qualificationProbe` object). The exporter reads the source registry, contracts, provider-doc audit, policy, credential fingerprints, and each provider's `<id>.live.receipt.json`; it validates contract/docs/receipt evidence and records each provider's qualified/negative status (`build/tools/export_provider_qualification.mjs:107-161`; policy inputs and four-hour age bound: `build/config/provider_qualification_policy.json`, keys `maximumAgeSeconds`, `identityBinding`, `negativeReasons`). The P04 route reader then requires the adopted snapshot row to be current, qualified, contract-hash-matched, and eligible (`build/tools/lib/p_media_adapters.mjs:49-62`).
+
+The YouTube decision is present in policy/config: DECISIONS says search with archives under fair-use caps and records YouTube tier rank 2 for historical and named-landmark (`plan/ONE_SHOT_BUILD/DECISIONS.md:92`); the capability table also has those ranks (`build/config/provider_capabilities.json:77`). That configuration does not bypass current qualification: YouTube's expired adopted qualification excluded it from the run's eligible provider list, so the fair-use decision did not cause YouTube discovery requests in this P04 run (`build/tools/lib/p_media_adapters.mjs:49-60`; run `discovery/provider_preflight.json`, `providers[]`).
+
+## 2. Web discovery: variants existed, but no pages were queried
+
+The premise  - zero query variants -  is not what these artifacts show. `discovery/demand.json`, key `notNeeded[]`, contains **643** `web-discovery` variants, all for `historical` requirements and all `status=not-needed`, `reason=requirement-met` after joining `requirementId` to `requirements[].tierClass`. The run's `discovery/query_ledger.json`, key `items[]`, contains **zero** web-discovery page requests. The same demand artifact reports 389 met, zero unmet, 138,267 ms spent, and 1,661,733 ms remaining (`summary.*`); the frontier was not stopped by its wall budget.
+
+The normal query-builder path supports web discovery: its contract has `engineSafetyClass=archival` (`build/config/provider_contracts.json:838-840`); `contractFamily` maps archival/institutional/video classes to the archival family and throws only for an unrecognized family (`build/tools/lib/query_builders/shared.mjs:219-232`); the archival builder creates literal/location/era variants (`build/tools/lib/query_builders/shared.mjs:94-117,126-142`). The sourcing capability profile supports historical and named-landmark and assigns rank 2 to each (`build/config/provider_capabilities.json:76`). `providerFitsContentClass` accepts a historical provider with historical strength, but for named-landmark applies a narrower allow-list of stock, Wikimedia, Commons Agency, and Openverse (`build/tools/lib/sourcing_query_planner.mjs:27-46`); consequently the 643 recorded web variants are historical, with no named-landmark variants.
+
+For historical requirements, web discovery's tier rank 2 followed rank-1 providers such as Commons Agency and NARA (`build/config/provider_capabilities.json:48,50,76`). P04 orders by tier before provider ID (`build/tools/lib/p04_demand.mjs:200-224`); it marks remaining variants `not-needed/requirement-met` once a requirement is met and has no remaining mix priority (`build/tools/lib/p04_demand.mjs:227-237`). This explains the observed unqueried web variants: demand was satisfied before the lower-ranked web-discovery variants were dispatched. The run has substantial remaining budget, and the archival builder family exists; neither budget exhaustion nor a missing builder family explains the zero web page requests (`discovery/demand.json`, keys `summary.budgetRemainingMs`, `notNeeded[]`; `query_ledger.json`, key `items[]`).
+
+## 3. Pexels classes, ranks, and scheduling
+
+Joining `discovery/query_ledger.json` `items[].requirementId` to `discovery/demand.json` `requirements[].tierClass` gives Pexels **64 people-events** and **85 named-landmark** query-page records (149 total). Pexels has tier rank **1** for people-events and **3** for named-landmark, and no configured rank for historical or maps-documents (`build/config/provider_capabilities.json:71`). Its profile has no historical strength; the route-fit code also explicitly excludes stock providers for historical requirements (`build/tools/lib/sourcing_query_planner.mjs:27-46`).
+
+The code orders mix-priority ahead of tier: `orderMixDrivenStages` sorts by descending visual-fill priority, then tier, provider ID, page, and variant (`build/tools/lib/p04_demand.mjs:188-224`); a requested video receives an extra mix-priority point (`:191-197`). P04 repeatedly dispatches the first mix-ordered pending stage (`build/tools/p04_discovery.mjs:106-127`). In the run's `query_ledger.json`, Pexels' 149 records were planned from 2026-10-19T05:25:16Z to 05:25:57Z, before Commons Agency's 278 records (05:26:02Z - 05:27:11Z) and NARA's 24 (05:27:12Z - 05:27:20Z), using `items[].plannedAt`. This is consistent with video/visual-fill priority taking precedence over tier. The persisted demand artifact does not retain the per-dispatch mix-priority score, so it cannot establish the exact score that moved each Pexels request ahead of the archival stages.
+
+## 4. Yield priors and two Pexels-only met requirements
+
+P04 uses a class prior and smooths each provider's observed P05 rate toward that prior with `providerPriorWeight` pseudo-verdicts: `rate=(providerAccepted + classPrior * weight)/(providerChecks + weight)`; when there is no provider history the provider rate equals the prior (`build/tools/lib/p04_demand.mjs:41-59`). The run's requirement rows record `acceptRate=0.5`, `acceptRateSource=declared-default`; configuration sets `defaultAcceptRate=0.5`, `providerPriorWeight=10`, `expectedAcceptsPerSlot=1.5`, `spareCandidates=2` (`discovery/demand.json`, `requirements[].acceptRate/acceptRateSource`; `build/config/p04_demand.json`, keys of those names). The channel P05-decision memory ledger was absent at this first run (`research/channel/media_memory/decisions.jsonl`; missing ledgers are read as empty: `build/tools/lib/channel_media_memory.mjs:19-25,53-64`). Thus the P04 provider prior used for both Pexels and Commons Agency was **0.5 expected accepts per candidate**; no historical provider-specific P05 yield was present to move either rate away from that prior (`build/tools/lib/p04_demand.mjs:52-59`).
+
+For a one-slot requirement, the configured candidate-count need is four (`ceil(1 / 0.5) + 2`), and expected accepts must be at least 1.5 (`build/tools/lib/p04_demand.mjs:62-69,107-115`; `build/config/p04_demand.json`, keys `spareCandidates`, `expectedAcceptsPerSlot`). Two run examples, joining `candidate_ledger.json` completed `items[].candidateIds` to their requirements in `demand.json`:
+
+- `opp-c3c28bd516e98e40037c2490` (`people-events`): **80 Pexels candidates, zero non-Pexels candidates**; `have=80`, `expectedAccepts=40`, `need=4`, `met=true` (`discovery/candidate_ledger.json`, `items[]`; `discovery/demand.json`, matching `requirements[]`).
+- `opp-ad2eb19df3ad1462d827d3b9` (`people-events`): **80 Pexels candidates, zero non-Pexels candidates**; `have=80`, `expectedAccepts=40`, `need=4`, `met=true` (same artifact keys).
+
+At 0.5 per candidate, the Pexels pool alone supplied an expected-accept total far over the one-slot 1.5 threshold, and each requirement was marked met before additional lower-ranked variants ran (`build/tools/lib/p04_demand.mjs:113-115,227-237`).
+
+## 5. P05 provider checks and eligible rates
+
+The requested P05 `inventory/checks.json` has 574 `items[]`. Grouping each `items[].candidateId` by its provider prefix and reading `items[].decision` gives:
+
+| Provider group | Checks | Eligible for editorial review | Rejected | Eligible rate |
+| --- | ---: | ---: | ---: | ---: |
+| Pexels | 363 | 4 | 359 | 1.10% |
+| Commons Agency | 210 | 7 | 203 | 3.33% |
+| NARA | 1 | 0 | 1 | 0% |
+| Archival total (Commons Agency + NARA) | 211 | 7 | 204 | 3.32% |
+
+Source for each row: `inventory/checks.json`, `items[].candidateId` and `items[].decision`; eligible is `ELIGIBLE_FOR_EDITORIAL_REVIEW`, rejected is `REJECT`. The separately persisted P05 demand summary agrees on the total: `checks/demand.json`, `summary.checked=574`, `summary.met=1`, `summary.unmet=388`, `summary.reason=budget`.
+
+The discovery candidate pool currently reads **4,487 Pexels of 4,820 total** (`discovery/candidates.json`, `items[].providerId`). That differs from the 4,274 of 4,606 figure supplied in the order; the numbers above use the named run artifacts as present at inspection.
