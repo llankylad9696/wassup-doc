@@ -5784,3 +5784,17 @@ waves, check each stage's wall clock, GPU render goes through the project wrappe
 - RUNNING: canary `.tmp/ep001_canary_p07.sh` (stop before P07; log <channel>/build/runtime/autopilot_canary_p07_20261019.log);
   bridge watch (BRIDGE_PENDING -> pending-groups -> bridge-haiku -> submit-answers). Check P04 reran with the new provider mix
   and that admission refusals now carry the real reason; P05 met count; P06 hash fix.
+
+## UPDATE 447 - 2026-10-19 ~02:20 local
+
+State: EP001 canary on release cc2f332 (`.tmp/ep001_canary_p07.sh`, background shell, log `channels/titanic-works/build/runtime/autopilot_canary_p07_20261019.log`)
+is in P05 (stop-before P07). P04 met 389/389 demand in 280 s. P06 hash fix (prefixedSha256) is in the release.
+P05 asks Haiku accept-confirmations over the Claude bridge: loop = `node plan/tools/claude_bridge.mjs pending-groups --max-requests 4`
+-> bridge-haiku agent per group (brief needs same-line Files:/Budget:/Stop:) -> `submit-answers` -> restart `watch --interval 20 --max-minutes 240`.
+About 22 answered so far; one group of 4 (3d9dc466..., 6dcc1ebf..., 9317aa67..., 9e73a03c...) was in flight at this UPDATE - re-run pending-groups.
+W653a facts collected (plan/orders/W653a/facts.md). W653 order committed (41152dc) and dispatched: DPLA/Trove -> archival family;
+buildQueryVariant drops structured context to exact-query for non-text kinds instead of throwing. Collect with
+`bash plan/tools/collect_lane.sh --merge W653 <lane sha>` when plan/orders/W653/dispatch.out shows exit 0.
+Next: finish P05/P06 to stop-before P07; collect W653; batch ship #5 (W653 + any P05/P06 fixes); continue canary P07-P13.
+Open wall-clock items: adopt 601 s, engine:release 501 s, P03 reran after release (receipt-missing, reuse defect), P05 CPU ~2071 s.
+Usage at this UPDATE: 5h 32%, weekly 40%.
