@@ -6000,3 +6000,11 @@ W671 collect FAILED (rc 66): test_archival_sources.mjs still asserted pre-W671 D
 one page). Director fix 104e3ce on the W671 branch updates the assertions to the W671 design item 7. Re-collect RUNNING via
 .tmp/chain2_w671_w675_w676.sh (W671 104e3ce -> W675 c2ebb98 -> W676 dispatch). Outputs: plan/orders/W671|W675/collect.out,
 plan/orders/W676/dispatch.out. NEXT as in 464.
+
+## UPDATE 466 - 2026-10-19 ~13:05 local
+
+W671 re-collect: gate PASSED (358/0) but the final merge aborted (rc 67): the main checkout held the lane's last chat message in
+plan/orders/W671/report.md (dispatch wrote its report argument there), overwriting the tracked branch report. Restored it from HEAD;
+the untracked plan/orders/W675/report.md (same cause) renamed to report.lastmsg.md. Chain rerunning (.tmp/chain2_w671_w675_w676.sh;
+W676 dispatch now writes its last message to .tmp/W676_lastmsg.md). CLASS FIX DUE after the chain (collect_lane.sh must not be
+edited while it runs): collect_lane.sh moves an untracked or modified main-checkout plan/orders/<ID>/report.md aside before merging.
