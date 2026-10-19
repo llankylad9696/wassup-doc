@@ -323,7 +323,8 @@ export function normalizeArchivalCandidate(provider, query, data) {
     const agency = provider === "usgs" ? "USGS" : provider === "noaa-photo" ? "NOAA" : "";
     if (holder && (!agency || !new RegExp(`^(?:${agency}|${agency === "USGS" ? "U.S. Geological Survey|United States Geological Survey" : "National Oceanic and Atmospheric Administration"})$`, "i").test(text(holder))))
       throw new ProviderAdapterError(provider, "rights-not-usable", "third-party rights holder");
-    if (!rights.usable || !["public-domain", "cc0", "cc-by"].includes(rights.license)) throw new ProviderAdapterError(provider, "rights-not-usable", "item rights are unknown or restricted");
+    const missingUsgsRights = provider === "usgs" && rights.rightsStatus === "review-required" && rights.statement === "USGS item has no rights field";
+    if (!missingUsgsRights && (!rights.usable || !["public-domain", "cc0", "cc-by"].includes(rights.license))) throw new ProviderAdapterError(provider, "rights-not-usable", "item rights are unknown or restricted");
     data = {...data, creator: text(data.creator) || (rights.license === "cc-by" ? "" : agency)};
     if (rights.license === "cc-by" && (!text(data.creator) || !recordUrl))
       throw new ProviderAdapterError(provider, "rights-not-usable", "CC-BY requires creator and source credit");
@@ -523,6 +524,8 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       if (!direct) continue;
       const rawRights = [record.useRestriction, record.useRestrictions, record.accessRestrictions, record.rights, record.rightsStatement, record.rightsNote].map(rightsText).filter(Boolean).join(" | ");
       const recordUrl = `https://catalog.archives.gov/id/${encodeURIComponent(id)}`;
+      const creator = record.creatingOrganizationName || record.dataControlGroup?.groupName || "";
+      const rightsStatement = `NARA use restriction: Unrestricted (${rawRights})`;
       // NARA reports the selected object's type and size; carry them as technical evidence.
       const directObject = asArray(record.digitalObjects || record.objects).find(object => (object.objectUrl || object.url) === direct) || null;
       const directType = String(directObject?.objectType || directObject?.type || "");
@@ -530,9 +533,11 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       const directBytes = Number(directObject?.objectFileSize ?? directObject?.fileSize) || null;
       addCandidate(output, "nara", query, {
         providerId: id, title: record.title, description: record.scopeAndContentNote || record.description, mediaType,
-        previewUrl: null, downloadUrl: direct, recordUrl, mimeType: directMime, sizeBytes: directBytes, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
+        previewUrl: null, downloadUrl: direct, recordUrl, mimeType: directMime, sizeBytes: directBytes, creator,
         date: record.productionDates?.[0]?.logicalDate || record.productionDates?.[0]?.year || record.productionDateArray?.proposableQualifiableDate,
-        rawRights, attribution: "This product uses the National Archives Catalog API; it is not endorsed or certified by NARA.",
+        rawRights: rightsStatement,
+        rights: {rawRights: rightsStatement, normalizedClass: "no-known-restrictions", license: "no-known-restrictions", rightsStatus: "KNOWN", status: "KNOWN", statement: rightsStatement, evidenceUri: recordUrl, usable: true, reason: "explicit-rights-evidence", provider: "nara"},
+        attribution: [creator, "This product uses the National Archives Catalog API; it is not endorsed or certified by NARA."].filter(Boolean).join("; "),
         providerMetadata: {
           arcId: String(id), series: record.seriesTitle || record.series || null, typeOfMaterials: record.typeOfMaterials || null,
           digitalObjects: asArray(record.digitalObjects || record.objects).slice(0, 30).map(object => ({url: object.objectUrl || object.url || null, type: object.objectType || object.type || null, filename: object.objectFilename || object.filename || null, format: object.objectFormat || object.format || null, sizeBytes: object.objectFileSize || object.fileSize || null})),
@@ -1328,12 +1333,16 @@ export async function searchUsgs(query, {limit = 10, mediaType = "image", native
     const id = item.id || item.identifier || item.name;
     const recordUrl = absoluteUrl(item.webLink || item.link?.url || item.link?.href || item.url || item.selfLink) || (/^[a-f0-9]{24}$/i.test(String(id)) ? `https://www.sciencebase.gov/catalog/item/${id}` : "");
     if (!direct || !id || !recordUrl) continue;
-    const rawRights = [item.rights, item.license, item.usage, item.copyright === true ? "copyrighted" : item.copyright, item.credits, !item.rights && !item.license && !item.usage && !item.copyright ? "public-domain" : null].map(rightsText).filter(Boolean).join(" | ");
+    if (PROPRIETARY_RIGHTS.test(text(item.credits))) continue;
+    const rightsFields = [item.rights, item.license, item.usage, item.copyright === true ? "copyrighted" : item.copyright].map(rightsText).filter(Boolean);
+    const rightsMissing = rightsFields.length === 0;
+    const rawRights = rightsMissing ? "USGS item has no rights field" : rightsFields.join(" | ");
+    const rights = rightsMissing ? {rawRights, normalizedClass: "review-required", license: "review-required", rightsStatus: "review-required", status: "UNKNOWN", statement: rawRights, evidenceUri: recordUrl, usable: false, reason: "rights-missing", provider: "usgs"} : undefined;
     addCandidate(output, "usgs", query, {
       providerId: id, title: firstText(item.title, item.name), description: firstText(item.description, item.summary), mediaType,
       previewUrl: absoluteUrl(item.thumbnail || item.preview) || direct, downloadUrl: direct, recordUrl,
       creator: firstText(item.creator, item.contributor, item.organization), date: firstText(item.date, item.releaseDate),
-      rawRights, rightsHolder: collectNamedValues(item, new Set(["rightsHolder", "rights_holder", "copyrightHolder", "copyright_holder"])).map(rightsText).filter(Boolean).join(" | "), attribution: firstText(item.credits, agencyAttribution("usgs")),
+      rawRights, rights, rightsHolder: collectNamedValues(item, new Set(["rightsHolder", "rights_holder", "copyrightHolder", "copyright_holder"])).map(rightsText).filter(Boolean).join(" | "), attribution: firstText(item.credits, agencyAttribution("usgs")),
     });
   }
   return providerResult(output, {totalAvailable: data.total || data.totalResults || items.length, next: items.length >= count ? count : null, responseShape: "ScienceBase catalog items[] with multimedia links"});
