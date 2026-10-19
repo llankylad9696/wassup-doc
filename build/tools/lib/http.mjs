@@ -282,7 +282,21 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
 }
 
 export const DOWNLOAD_RETRY_SLEEP_CAP_MS = 30_000;
-export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = "", fetchImpl = globalThis.fetch} = {}) {
+const bandwidthWindows=new Map();
+async function paceBandwidth(bandwidth,byteLength){
+  if(!bandwidth)return;
+  const {key,maxMbps,windowMs}=bandwidth;
+  if(typeof key!=="string"||!key||!Number.isFinite(maxMbps)||maxMbps<=0||!Number.isFinite(windowMs)||windowMs<1000)throw new TypeError("download bandwidth policy is malformed");
+  const maxBytes=maxMbps*125000*windowMs/1000;
+  while(true){
+    const now=Date.now();let window=bandwidthWindows.get(key);
+    if(!window||now-window.startedAt>=windowMs){window={startedAt:now,bytes:0};bandwidthWindows.set(key,window);}
+    // A chunk larger than one window's budget still goes out alone in a fresh window, so pacing never waits forever.
+    if(window.bytes===0||window.bytes+byteLength<=maxBytes){window.bytes+=byteLength;return;}
+    await new Promise(resolve=>setTimeout(resolve,Math.max(1,window.startedAt+windowMs-Date.now())));
+  }
+}
+export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = "", fetchImpl = globalThis.fetch, bandwidth = null} = {}) {
   fs.mkdirSync(path.dirname(dest), {recursive: true});
   let total = 0;
   let lastError;
@@ -325,6 +339,7 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
           if (part.done) break;
           total += part.value.byteLength;
           if (total > maxBytes) throw new ProviderMaterializationError(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`, "PROVIDER_CONTENT_TOO_LARGE");
+          if(bandwidth)await paceBandwidth(bandwidth,part.value.byteLength);
           if (!stream.write(Buffer.from(part.value))) await new Promise(resolve => stream.once("drain", resolve));
           if (streamError) throw streamError;
         }

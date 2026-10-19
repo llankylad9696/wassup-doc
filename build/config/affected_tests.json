@@ -3443,7 +3443,7 @@
     },
     {
       "path": "build/tools/lib/p05_demand.mjs",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs"]
     },
     {
       "path": "build/tools/lib/p05_pair.mjs",
@@ -3455,7 +3455,7 @@
     },
     {
       "path": "build/tools/lib/p_production_media_services.mjs",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs"]
     },
     {
       "path": "build/tools/lib/p_route_clients.mjs",
@@ -3471,7 +3471,7 @@
     },
     {
       "path": "build/config/p05_demand.json",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs"]
     },
     {
       "path": "build/tools/test_gemini_routing.mjs",
@@ -3484,6 +3484,14 @@
     {
       "path": "build/tools/test_p05_ladder_retry.mjs",
       "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+    },
+    {
+      "path": "build/tools/lib/http.mjs",
+      "tests": ["build/tools/test_wikimedia_media_policy.mjs"]
+    },
+    {
+      "path": "build/tools/test_wikimedia_media_policy.mjs",
+      "tests": ["build/tools/test_wikimedia_media_policy.mjs"]
     }
   ],
   "excludedTests": []
