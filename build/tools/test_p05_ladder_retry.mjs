@@ -3,6 +3,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import {selectP05Wave,loadP05DemandConfig} from "./lib/p05_demand.mjs";
 import {runCandidateChecks} from "./lib/candidate_checks.mjs";
+import {closedBeforeContent} from "./lib/p05_pair.mjs";
 
 const root=process.cwd(),read=relative=>fs.readFileSync(`${root}/${relative}`,"utf8"),hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const adapter=read("build/tools/lib/p_media_adapters.mjs"),routing=JSON.parse(read("build/config/llm_routing.json")),candidateChecks=read("build/tools/lib/candidate_checks.mjs");
@@ -32,4 +33,9 @@ const checked=runCandidateChecks({candidate,requirement:requirementFixture,media
 const technical=checked.checks.find(row=>row.type==="technical");
 assert.notEqual(technical.status,"REJECT","a direct NARA file may be usable without a separate thumbnail");
 assert.doesNotMatch(technical.reason,/thumbnail\/proxy-only/);
+// Ship #9 canary: a rights-rejected pair has no content identity; it closes as a rejection, while an unidentified eligible pair stays an error.
+assert.equal(closedBeforeContent({status:"COMPLETE",reviewed:{check:{decision:"REJECT",checks:[]}}}),true);
+assert.equal(closedBeforeContent({status:"COMPLETE",reviewed:{check:{decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checks:[]}}}),false,"an eligible pair without identities is never closed silently");
+assert.equal(closedBeforeContent({status:"COMPLETE",reviewed:{check:{decision:"REJECT",checkedPair:{sourceContentSha256:"a",pairViewSha256:"b"}}}}),false,"an identified rejection keeps its observation and review");
+assert.ok(checksSource.includes('unit.status==="DEFERRED"||closedBeforeContent(unit)'),"P05 record closes pre-content rejections");
 console.log("P05 ladder retry tests passed");

@@ -15,6 +15,10 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 
 export const candidateContentCodes=new Set(["PROVIDER_CONTENT_TOO_LARGE","PROVIDER_CONTENT_EMPTY","PROVIDER_CONTENT_ERROR"]);
+// A pair the checks rejected before any media was read (e.g. rights INVALID blocks the transfer) has no source-content or
+// pair-view identity: it is a closed rejection, never a schema error (ship #9 canary: 3 such pairs failed P05 after 30 min).
+// Anything that is not a rejection still needs both identities (fail closed).
+export function closedBeforeContent(unit){const check=unit?.reviewed?.check;return unit?.status==="COMPLETE"&&check?.decision==="REJECT"&&!check.checkedPair?.sourceContentSha256&&!check.checkedPair?.pairViewSha256;}
 export const TRANSPORT_FAILURE="TRANSPORT_FAILURE",ROUTE_DRIFT="ROUTE_DRIFT";
 const deferredCodes=new Set([TRANSPORT_FAILURE,"RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE","claude-desktop-unavailable","claude-usage-limit","claude-timeout"]);
 // W567: the P05 acceptance route is the Haiku visual judge (Luna text relevance is no longer an input to P05 pairs).
