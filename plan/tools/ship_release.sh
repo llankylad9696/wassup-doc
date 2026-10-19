@@ -180,6 +180,17 @@ if [ "$profile_binding_state" = "stale" ]; then
 fi
 echo "SHIP_PROFILE_BINDING current"
 
+if [ "$genesis" != 1 ]; then
+  say "requalify stale P09/P12 route qualifications"
+  requalify_out="$(node "$root/build/tools/refresh_route_qualifications.mjs" --root "$root" 2>&1)" || say "route requalification could not run (readiness decides validity)"
+  printf '%s\n' "$requalify_out"
+  changed_records="$(printf '%s\n' "$requalify_out" | sed -n 's/^ROUTE_REQUALIFY changed=//p' | tail -1 | tr ',' ' ')"
+  if [ -n "$changed_records" ]; then
+    git -C "$root" add -- $changed_records && git -C "$root" commit -q -m "ship: requalified route qualifications ($changed_records)" -- $changed_records \
+      && say "committed requalified records: $changed_records" || { say "could not commit requalified records"; exit 9; }
+  fi
+fi
+
 if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
