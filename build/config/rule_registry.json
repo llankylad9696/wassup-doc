@@ -4864,8 +4864,8 @@
     },
     {
       "id": "w546-effort-medium-high",
-      "statement": "Proxy: lane.sh rejects xhigh/max effort with exit 67; low remains allowed by existing lane policy.",
-      "source": "plan/orders/W543/W543.report.md: feedback_effort_medium_high.md",
+      "statement": "lane.sh runs Luna lanes on the Fast (priority) tier at high effort for facts/mechanical orders and xhigh for implementation/integration/complex orders; LANE_EFFORT accepts low|medium|high|xhigh and refuses anything else (max) with exit 67.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row 'Luna lane effort: director-chosen per order kind, Fast tier (2026-10-19)' (supersedes W543 medium/high)",
       "enforcement": [
         {
           "kind": "guard",
@@ -4875,8 +4875,8 @@
         {
           "kind": "test",
           "file": "plan/tools/test_director_guard.mjs",
-          "symbol": "lane order evidence guard",
-          "assertion": "lane order evidence guard"
+          "symbol": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation",
+          "assertion": "lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for implementation"
         }
       ],
       "status": "enforced"
@@ -6006,6 +6006,17 @@
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
         {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"W620 breadth","assertion":"assert.deepEqual(wave,[\"r1-a\",\"r2-a\",\"r3-a\",\"r0-a\"],\"one strongest option per unjudged requirement, abstract last\")"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-beat-gap-filling-loop",
+      "statement": "P05 reviews its current options, then searches untried provider query pages for open beats in channel visual-mix, requiredness, measured provider yield, and fairness order; it shares accepted assets across matching entity or place anchors and retains the P04/P05 query, candidate, and option ledgers as supersets.",
+      "source": "plan/orders/W679/W679.opus.md: P05 beat-by-beat gap-filling loop (user decision 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"produceP05","assertion":"P05_LOOP rounds="},
+        {"kind":"validator","file":"build/tools/lib/p_stage_gates/P05.mjs","symbol":"validateP05","assertion":"P05 candidate-ledger references a candidate missing from the P05 candidate superset"},
+        {"kind":"test","file":"build/tools/test_p05_sourcing_loop.mjs","symbol":"P05 sourcing loop tests passed","assertion":"assert.equal(demand.summary.met,3,\"replenishment fills each off-topic P04 seed beat\")"}
       ],
       "status": "enforced"
     },

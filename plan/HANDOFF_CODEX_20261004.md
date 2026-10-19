@@ -6108,3 +6108,33 @@ W680 effd0f6 (asserts the miss, round trip runs on a request rebased to the curr
 at 180 s in the gate; passes alone in 26 s (load). Watch it on attempt 2; if it fails again, profile it before anything else.
 RUNNING: chain .tmp/chain_w680_w683.sh (W680 effd0f6 collect -> W681 -> W682 -> W683 dispatch); outputs in
 plan/orders/W68x/collect.out and W683/dispatch.out. NEXT unchanged from UPDATE 475.
+
+## UPDATE 477 - 2026-10-19 ~20:30 local
+
+W680 COLLECTED (38afed8). Main a6f4f29: PipelineArtifactSetV1 resynced (W680's gate never selected the embedded-schema sync
+test) + class fix: affected_tests.json maps build/schemas/*.schema.json -> test_artifact_set_schema_sync. W681 collect attempt 1
+rc 66 (test_w495/w512/w532): my order applied the anchor rule to stock too; director fix W681 ef788f5 (archival only, family-
+aware admission, schema resync; design correction appended to W679.opus.md). RUNNING: chain .tmp/chain_w681_w683.sh (W681
+ef788f5 -> W682 sha from .tmp/W682_sha -> W683 dispatch); W682 pre-check (merged on W681) .tmp/W682_precheck.log. NEXT: if the
+pre-check fails, fix in W682 and rewrite .tmp/W682_sha before the chain reaches it; then W683 review, W684 pre-check + collect.
+
+## UPDATE 478 - 2026-10-19 ~21:00 local
+
+User decisions recorded in DECISIONS (2fde80c): Luna lanes xhigh on Fast (lane.sh 9499e47 + test + registry w546);
+connect-everything library with per-channel/episode selection; credit-required licences used with credit (CC BY/BY-SA already
+supported); LOC incl. newspapers fully allowed (still no bot-protection bypass). Order: finish EP001 first; connection/premium
+builds run in parallel lanes and join after EP001. W682 pre-check 197/197 PASS (W682 merged with W681: 5d52b00 in .tmp/W682_sha).
+RUNNING: chain .tmp/chain_w681_w683.sh (W681 collect -> W682 -> W683 dispatch); W684 pre-check (.tmp/W684_precheck.log, merged on
+5d52b00; test_p03_p06_pipeline expected to fail until W683); audit lanes W685a-e (facts only; plan/orders/W685?/dispatch.out,
+facts.md). NEXT: W683 review/collect, W684 collect, offline loop check, ship #10, canary; in parallel design build orders from the
+W685 GAP TABLES (document highlight + word location + narration sync + magnifier, LOC newspapers adapter, rights refusals).
+
+## UPDATE 479 - 2026-10-19 ~22:30 local
+
+Standing plan adopted: plan/ONE_SHOT_BUILD/PROFESSIONAL_PLAN.md (+ DECISIONS rows: professional plan; YouTube compliance hard-wired).
+Lane effort: Luna Fast, high for facts/mechanical, xhigh for implementation (39de592). Audit facts committed: W685a-e, W686a/b.
+RUNNING: W681 collect attempt 3 then W682 then W683 dispatch (.tmp/chain_w681_w683.sh, started after the W684 pre-check);
+W687 rights/credits lane (plan/orders/W687); backup bundle upload to private release backup-20261019 (gh). W684 pre-check: 4 FAIL
+(test_p03_p06_pipeline expected until W683; test_p04_sourcing_order, test_perf_invariants, test_w517_media_fingerprints to fix in
+W684 before collect). NEXT: fix W684 failures; design W688 (YouTube compliance by construction) from W686a/b; review W683, W687;
+collect order W681, W682, W683, W684, W687, W688; offline loop check; ship #10; canary. After EP001: workstreams F-N.

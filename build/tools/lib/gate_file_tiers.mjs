@@ -1139,6 +1139,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p04_budget_carry.mjs",
   "build/tools/test_p04_handoff_edges.mjs",
   "build/tools/test_p05_demand.mjs",
+  "build/tools/test_p05_sourcing_loop.mjs",
+  "build/tools/lib/p05_replenish.mjs",
   "build/tools/test_p05_batch_relevance.mjs",
   "build/tools/test_p05_claude_judge.mjs",
   "build/tools/test_claude_local_direct.mjs",
