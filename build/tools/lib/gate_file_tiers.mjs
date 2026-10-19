@@ -927,6 +927,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_niche_presets.mjs",
   "build/tools/lib/omniroute_lifecycle.mjs",
   "build/tools/refresh_provider_limits.mjs",
+  "build/tools/refresh_provider_qualifications.mjs",
+  "build/tools/test_qualification_refresh.mjs",
   // Maintenance producer for per-key Gemini capability evidence. The client consumes only its
   // permanent credential-invalid classification; all other probe outcomes remain eligible.
   "build/tools/probe_gemini_keys.mjs",
