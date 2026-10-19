@@ -6008,3 +6008,11 @@ plan/orders/W671/report.md (dispatch wrote its report argument there), overwriti
 the untracked plan/orders/W675/report.md (same cause) renamed to report.lastmsg.md. Chain rerunning (.tmp/chain2_w671_w675_w676.sh;
 W676 dispatch now writes its last message to .tmp/W676_lastmsg.md). CLASS FIX DUE after the chain (collect_lane.sh must not be
 edited while it runs): collect_lane.sh moves an untracked or modified main-checkout plan/orders/<ID>/report.md aside before merging.
+
+## UPDATE 467 - 2026-10-19 ~13:45 local
+
+COLLECTED: W671 (f01adab), W675 (9011b21). W676 reviewed; director fixes on its branch (oversized chunk pacing; test_p05_demand
+fixture; media services read p05_demand.json on first transfer - the first gate failed 6 temp-root stage tests on an eager read).
+Re-collect RUNNING: plan/orders/W676/collect.out (lane commit a381638). Director tooling 8abb788: collect_lane.sh retires a leftover
+integration worktree (and does so itself after rc 67) and restores a modified tracked report.md (copy kept); test_collect_lane.mjs.
+NEXT: W676 COLLECT_OK -> ship #9 `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> .tmp/ep001_canary_p13.sh.
