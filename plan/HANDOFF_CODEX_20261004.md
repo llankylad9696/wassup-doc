@@ -6196,3 +6196,14 @@ RUNNING: Luna lanes W688b (P03/P07), W688c (P10), W688d (packaging/P12/P13), W68
 NEXT: review each lane diff vs its order; pre-check (npm.cmd run test:affected -- --base <base>) serially; collect each
 (collect_lane.sh --merge <ID> <sha>); offline loop check; ship #10 (ship_release.sh titanic-works EP001 --no-restart); canary
 (.tmp/ep001_canary_p13.sh). W688 configs rebind EP001 from P03.
+
+## UPDATE 486 - 2026-10-20 ~03:10 local (user away overnight; unattended)
+
+DECISIONS row "Overnight 2026-10-20": work unattended through EP001 delivery; re-apply PROFESSIONAL_PLAN.md section 1 (charter) at
+every decision, through compaction. New working rule (PROFESSIONAL_PLAN s3): verify every order anchor before dispatch.
+Order corrections after correct lane stops: W688d (ea4275a P13 hook file; f4adf2a live P12 path is p12_delivery_supplier/writer, not
+legacy youtube_meta.mjs), W688c (d586190 AI label = own top-left PChapterInputV1 field; design Consumers line added).
+RUNNING lanes: W688b (P03/P07, first run; its P03 anchors ~886 are stale - planBeatShots call is p03_requirements.mjs:418; correct if
+it stops), W688c (run 2), W688d (run 3), W688e (P05 judge, first run). Previous runs archived as lane.runN.log / <ID>.runN.report.md.
+NEXT: review each finished lane diff vs order; pre-check serially (npm.cmd run test:affected -- --base <base>); collect each;
+offline loop check; ship #10; canary; EP001 live from P03 rebind.

@@ -90,3 +90,6 @@ After EP001 ships (built in parallel lanes now, joined after EP001):
 - Every lane is pre-checked (affected tests on the merged base) before its collect; designs list the downstream tests they change.
 - Heavy local work never runs while a collect gate runs (timing tests fail under load).
 - Each workstream names its external evidence (section 1) in its design and records it when measured.
+- Every order is verified before dispatch: each cited path, symbol and ~line is grepped on HEAD, every caller of a changed
+  function is listed (grep the symbol repo-wide), and the cited producer is the one production/EXECUTION_MAP.json runs (2026-10-20:
+  W688c/W688d stopped three times on unverified anchors - a fixed-position credit overlay, a delegating P13 file, a legacy CLI).
