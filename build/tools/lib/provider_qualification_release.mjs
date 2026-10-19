@@ -529,9 +529,20 @@ function finishAdoptedProviderQualification({root,snapshot,tail,fingerprints,rel
     if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));
     const usable=row=>qualifiedRowUsable({row,now,currentCredentialFingerprint:fingerprints.get(row.providerId)??null});
     const protectedContextByProvider=Object.fromEntries(snapshot.schemaVersion>=3?snapshot.rows.filter(row=>usable(row).usable&&row.protectedContext&&now<protectedContextValidUntil({row,capability:row.protectedContext})&&validateProtectedContextQualification(row.protectedContext,{providerId:row.providerId,contractHash:row.contractHash,now,production:true}).ok).map(row=>[row.providerId,row.protectedContext]):[]);
-    return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>usable(row).usable).map(row=>row.providerId),ineligibleProviderReasons:Object.fromEntries(snapshot.rows.filter(row=>row.status==="qualified"&&!usable(row).usable).map(row=>[row.providerId,usable(row).reason])),issuedAt:snapshot.issuedAt,protectedContextByProvider,binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
+    return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>usable(row).usable).map(row=>row.providerId),ineligibleProviderReasons:ineligibleReasonsForRows(snapshot.rows,usable),issuedAt:snapshot.issuedAt,protectedContextByProvider,binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
   } catch(error) {
     if(error.code==="ENOENT") throw fail("qualification-evidence-stale","adopted provider qualification projection is missing");
     throw error;
   }
+}
+
+export function ineligibleReasonsForRows(rows, usable){
+  const reasons={};
+  for(const row of rows){
+    if(row.status==="qualified"){
+      const result=usable(row);
+      if(!result.usable)reasons[row.providerId]=result.reason;
+    }else reasons[row.providerId]=`qualification-${row.status}:${row.reason||row.status}`;
+  }
+  return reasons;
 }

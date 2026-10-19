@@ -272,7 +272,23 @@ export function buildCoverageMatrix(summary) {
   return matrix;
 }
 
-export function validateInventoryGate({summary, coverageMatrix} = {}) {
+export function projectInventoryMix(summary, targets) {
+  const requiredRows = (summary?.baseCoverage?.opportunities || []).filter(row => row.required === true);
+  const total = requiredRows.length;
+  const real = requiredRows.filter(row => (row.candidateIds || []).some(candidateId => !candidateId.startsWith("designed:"))).length;
+  const designedOnly = requiredRows.filter(row => row.status === "COVERED" && (row.candidateIds || []).every(candidateId => candidateId.startsWith("designed:"))).length;
+  const round = value => Math.round(value * 10000) / 10000;
+  const realShare = total ? round(real / total) : 1;
+  const designedOnlyShare = total ? round(designedOnly / total) : 0;
+  const violations = [];
+  if (targets != null) {
+    if (realShare < targets.minimumRealVisualShare) violations.push({key: "minimumRealVisualShare", actual: realShare, target: targets.minimumRealVisualShare});
+    if (designedOnlyShare > targets.maximumDesignedShare) violations.push({key: "maximumDesignedShare", actual: designedOnlyShare, target: targets.maximumDesignedShare});
+  }
+  return {total, real, designedOnly, realShare, designedOnlyShare, violations};
+}
+
+export function validateInventoryGate({summary, coverageMatrix, mixTargets = null} = {}) {
   const errors = [];
   const summaryErrors = schemaErrors(summary, SUMMARY_SCHEMA);
   const matrixErrors = schemaErrors(coverageMatrix, MATRIX_SCHEMA);
@@ -290,6 +306,11 @@ export function validateInventoryGate({summary, coverageMatrix} = {}) {
     }
   }
   if (!errors.length && summary.terminalGap.length) errors.push("required inventory or qualified-treatment opportunities remain unresolved");
+  if (mixTargets != null) {
+    for (const violation of projectInventoryMix(summary, mixTargets).violations) {
+      errors.push(`projected visual mix misses channel target ${violation.key}: actual ${violation.actual} target ${violation.target} (P06_MIX_SHORTFALL)`);
+    }
+  }
   const gate = {schemaVersion: "InventoryGateV1", planHash: summary?.planHash ?? null, candidateHash: summary?.candidateHash ?? null,
     status: errors.length ? "BLOCKED" : "PASS", errors};
   const gateErrors = schemaErrors(gate, GATE_SCHEMA);

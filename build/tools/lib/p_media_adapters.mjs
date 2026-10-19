@@ -24,6 +24,7 @@ import {p05RelevanceFromVisual} from "./p05_claude_judge.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+export const MEDIA_PROVIDER_TIERS = new Set(["historical-api", "open-media-api", "stock-api", "logo-api", "youtube-transformative", "geodata-api"]);
 
 export function adaptS10OwnedInventory({context, requirements = []} = {}) {
   const source = context?.services?.ownedInventory;
@@ -44,8 +45,7 @@ export function adaptS10OwnedInventory({context, requirements = []} = {}) {
 export function qualifyProviderRoutes({context}={}){
   const registry=read(context.root,"build/config/provider_registry.json"),contractDoc=read(context.root,"build/config/provider_contracts.json");
   const docsFile=path.join(context.root,"build/config/provider_docs_audit.json"),docs=fs.existsSync(docsFile)?read(context.root,"build/config/provider_docs_audit.json"):null;
-  const mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
-  const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
+  const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&MEDIA_PROVIDER_TIERS.has(row.tier)).map(row=>row.id).sort();
   let adopted;
   try{adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode});}catch(error){return {allProviderIds,eligibleProviderIds:[],qualificationError:`qualification-evidence-stale: ${error.message}`,ineligibleProviderReasons:{},issuedAt:null};}
   const releasedRows=new Map(adopted.snapshot.rows.map(row=>[row.providerId,row]));

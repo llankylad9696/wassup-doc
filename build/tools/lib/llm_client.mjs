@@ -14,8 +14,8 @@ import {request, requestJson, withRequestPolicy} from "./http.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, recordCooldown, quotaHeadroom, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
-import {loadLimitState, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {recordCall, recordCooldown, quotaHeadroom, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets, recordLearnedLimit} from "./llm_rate_tracker.mjs";
+import {appendRateLimitEvent, loadLimitState, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
@@ -850,7 +850,7 @@ function blockedGeminiBuckets(root) {
 }
 
 export const GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS = 2 * 60_000;
-function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false) {
+export function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false, minBuckets = 3) {
   if (!allowInference) return false;
   const now = Date.now();
   // Media review calls are deliberately bounded to one key attempt, so a 38-lane
@@ -863,7 +863,7 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
   const recent = Object.values(state?.observations || {}).filter(row =>
     row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
     row?.model === model && row?.scopeIdHash &&
-    ["rate-limited", "quota-window-exhausted", "shared-scope-rate-limited"].includes(row?.classification) &&
+    ["rate-limited", "quota-window-exhausted", "shared-scope-rate-limited", "provider-capacity"].includes(row?.classification) &&
     Date.parse(row.observedAt || "") >= now - GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS && Date.parse(row.eligibleAt || "") > now,
   );
   const buckets = new Set(recent.map(row => row.scopeIdHash));
@@ -871,7 +871,7 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
   // Three independent credential buckets failing the same model in one short window is strong
   // evidence that the provider is enforcing a project/model boundary, not that three keys died.
   // Persist one unscoped observation so sibling processes stop rotating through the same outage.
-  if (buckets.size < 3) return false;
+  if (buckets.size < minBuckets) return false;
   // A one-minute Retry-After is only the provider's next admission hint.  If another shared wave
   // arrives immediately after that hint, retrying every minute recreates the same synchronized
   // burst across every episode.  Keep a tiny persisted strike counter on the wildcard observation
@@ -1416,6 +1416,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           });
         } catch { /* the bounded transport message remains the fallback classification */ }
       }
+      const capacity429 = error.status === 429 && (providerObservation == null || providerObservation.classification === "provider-capacity");
+      if (error.status === 429) {
+        for (const dim of providerObservation?.dimensions || []) if (Number.isFinite(dim.quotaValue))
+          recordLearnedLimit(root, {model, bucketId:buckets[keyIndex], dimension:dim.kind, quotaValue:dim.quotaValue});
+        appendRateLimitEvent(root, {t:Date.now(),provider:"gemini",model,bucket:buckets[keyIndex],status:Number(error.status),kind:capacity429?"provider-capacity":"quota",dimensions:(providerObservation?.dimensions||[]).map(d=>d.kind),quotaValues:(providerObservation?.dimensions||[]).map(d=>d.quotaValue??null)});
+      }
       if (permanentCredentialFailure) {
         recordLimitObservation(root, {
           provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
@@ -1431,7 +1437,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");
         recordLimitObservation(root, {
           provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
-          classification: permanentCredentialFailure ? "permission-blocked" : (providerObservation?.classification || "rate-limited"),
+          classification: permanentCredentialFailure ? "permission-blocked" : (capacity429 ? "provider-capacity" : (providerObservation?.classification || "rate-limited")),
           dimensions: providerObservation?.dimensions || [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
@@ -1440,7 +1446,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           !modelCooldownActive(combo.model, buckets[combo.keyIndex]) &&
           !persistedModelCooldown(root, combo.model, buckets[combo.keyIndex]) &&
           geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
-        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference && !alternativeHeadroom);
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference && (capacity429 || !alternativeHeadroom), capacity429 ? 2 : 3);
         // Once three independent buckets reject the same model inside one short window, stop
         // rotating this request through every remaining credential. Continuing would turn one
         // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.

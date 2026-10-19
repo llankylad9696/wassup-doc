@@ -65,6 +65,7 @@ function normalizeDoc(raw) {
     reservations: doc.reservations && typeof doc.reservations === "object" ? doc.reservations : {},
     cooldowns: doc.cooldowns && typeof doc.cooldowns === "object" ? doc.cooldowns : {},
     dispatches: doc.dispatches && typeof doc.dispatches === "object" ? doc.dispatches : {},
+    learnedLimits: doc.learnedLimits && typeof doc.learnedLimits === "object" ? doc.learnedLimits : {},
   };
 }
 
@@ -231,7 +232,33 @@ function hasQuotaLimits(limits) {
   return Boolean(limits && ["rpm", "rpd", "monthly", "tpm", "monthlyTpm"].some(key => Number(limits[key]) > 0));
 }
 
+const LEARNED_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const LEARNED_DIMENSIONS = {"requests-minute":"rpm", "tokens-minute":"tpm", "daily-requests":"rpd"};
+export function recordLearnedLimit(root, {model, bucketId, dimension, quotaValue, observedAt = Date.now()} = {}) {
+  const key = LEARNED_DIMENSIONS[dimension], value = Number(quotaValue), at = typeof observedAt === "string" ? Date.parse(observedAt) : Number(observedAt);
+  if (!model || !bucketId || !key || !Number.isFinite(value) || value <= 0 || !Number.isFinite(at)) return false;
+  mutateUsage(root, doc => {
+    const entry = doc.learnedLimits[`${bucketId}::${model}`] || (doc.learnedLimits[`${bucketId}::${model}`] = {});
+    entry[key] = {value:Math.max(1, Math.floor(value * 0.9)), observedAt:at};
+  });
+  return true;
+}
+export function effectiveLimits(root, model, bucketId, limits = {}, doc = null) {
+  const result = {...(limits || {})};
+  if (!bucketId) return result;
+  // The caller that already holds the usage doc (availabilityDoc) passes it, so no second read inside a reservation.
+  const learned = (doc || readUsage(root)).learnedLimits?.[`${bucketId}::${model}`] || {};
+  const now = Date.now();
+  for (const key of ["rpm", "tpm", "rpd"]) {
+    const entry = learned[key], at = typeof entry?.observedAt === "string" ? Date.parse(entry.observedAt) : Number(entry?.observedAt);
+    if (Number(result[key]) <= 0 || !Number.isFinite(Number(result[key])) || !Number.isFinite(Number(entry?.value)) || !Number.isFinite(at) || now - at >= LEARNED_LIMIT_MAX_AGE_MS || at > now) continue;
+    result[key] = Math.min(Number(result[key]), Number(entry.value));
+  }
+  return result;
+}
+
 function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "", includePacing = true, estimatedTokens = 0) {
+  if (bucketId) limits = effectiveLimits(root, model, bucketId, limits, doc);
   if (!hasQuotaLimits(limits)) return { available: true, retryAfterMs: 0 };
   const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
@@ -312,6 +339,7 @@ export function checkAvailability(root, model, keyIndex, limits, keyCount = unde
 
 /** Predicted per-key capacity, including active reservations, for load-spreading decisions. */
 export function quotaHeadroom(root, model, keyIndex, limits, bucketId = null, provider = "", estimatedTokens = 0, now = Date.now()) {
+  if (bucketId) limits = effectiveLimits(root, model, bucketId, limits);
   if (!hasQuotaLimits(limits)) return {available: true, headroomRatio: 1, remaining: {rpm: Infinity, rpd: Infinity, tpm: Infinity, monthly: Infinity, monthlyTpm: Infinity}};
   const doc = readUsage(root);
   const rows = rowsFor(doc, model, bucketId, now, String(provider || "").trim().toLowerCase(), root);
@@ -374,6 +402,7 @@ export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
 
 /** Cross-process check-and-reserve. The reservation is durable until released or its TTL expires. */
 export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null, maxWaitMs = DEFAULT_DISPATCH_MAX_WAIT_MS, provider = "") {
+  if (bucketId) limits = effectiveLimits(root, model, bucketId, limits);
   if (!hasQuotaLimits(limits)) return true;
   const file = usageFile(root);
   return withFileLock(file, () => {

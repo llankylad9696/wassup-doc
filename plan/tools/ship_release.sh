@@ -209,6 +209,7 @@ hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m
 # Export only the digest-bound qualification projection into the release overlay. Raw W287 receipts
 # remain in the director checkout and are read only by the exporter.
 genesis_export=()
+if [ "$genesis" != 1 ]; then say "refresh expired provider qualifications"; node "$root/build/tools/refresh_provider_qualifications.mjs" --root "$root" || say "qualification refresh could not run (export decides validity)"; fi
 if [ "$genesis" = 1 ]; then genesis_export=(--genesis); say "export generation-0 genesis qualification projection (zero qualified providers)"; else say "export W287 provider qualification snapshot"; fi
 snapshot_result="$(node "$root/build/tools/lib/ship_phase_reuse.mjs" check "$root" "$rel" "$channel" "$slug" "$episode" "$genesis")"
 printf '%s\n' "$snapshot_result"

@@ -3833,6 +3833,25 @@
       "status": "enforced"
     },
     {
+      "id": "p06-projected-visual-mix-gate",
+      "statement": "P06 blocks inventories whose required base opportunities project below the channel real visual share or above its designed share ceiling, and routes designed-only opportunities through bounded recovery before P07.",
+      "source": "DECISIONS.md: Visual fill; row 106",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/inventory_summary.mjs",
+          "symbol": "projectInventoryMix"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p06_mix_gate.mjs",
+          "symbol": "P06 projected visual mix",
+          "assertion": "assert.equal(blockedGate.status, \"BLOCKED\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "third-party-video-credit-and-audio-contract",
       "statement": "HARD RULE: Every third-party video clip has a persistent lower-left CREDIT: source label for its full visible interval, and its source audio is stripped. Every source is credited in YouTube metadata and the delivery credits document.",
       "source": "build/config/credited_excerpt_policy.json: \"sourceAudioPolicy\": \"strip-always\"",
@@ -4122,6 +4141,25 @@
           "file": "build/tools/test_provider_revalidation.mjs",
           "symbol": "exporter reuses identity-current receipts for seven days and refuses changed credentials",
           "assertion": "test(\"exporter reuses identity-current receipts for seven days and refuses changed credentials\",()=>{"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "qualification-expiry-auto-refresh",
+      "statement": "At ship, enabled qualified media providers with passing qualification receipts beyond the seven-day validation ceiling are re-probed before qualification export; unusable qualification rows retain their actual status and reason in provider preflight.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation; W665 steps 1-4",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/refresh_provider_qualifications.mjs",
+          "symbol": "planQualificationRefresh"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_qualification_refresh.mjs",
+          "symbol": "qualification refresh plans expired PASS receipts and skips ineligible inputs",
+          "assertion": "test(\"qualification refresh plans expired PASS receipts and skips ineligible inputs\",()=>{"
         }
       ],
       "status": "enforced"
@@ -5154,6 +5192,17 @@
           "symbol": "W545 Gemini review model selection follows the task kind",
           "assertion": "W545 Gemini review model selection follows the task kind"
         }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "gemini-proactive-key-aware-pacing",
+      "statement": "Proactive key-aware rate pacing: never hit a rate limit (2026-10-19).",
+      "source": "DECISIONS row: Proactive key-aware rate pacing: never hit a rate limit (2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/llm_rate_tracker.mjs","symbol":"effectiveLimits"},
+        {"kind":"validator","file":"build/tools/lib/llm_client.mjs","symbol":"capacity429"},
+        {"kind":"test","file":"build/tools/test_gemini_proactive_pacing.mjs","symbol":"Gemini proactive key-aware pacing","assertion":"Gemini proactive key-aware pacing"}
       ],
       "status": "enforced"
     },
@@ -6849,6 +6898,25 @@
           "file": "build/tools/test_siglip_scorer.mjs",
           "symbol": "readiness false when a model file hash differs",
           "assertion": "readiness false when a model file hash differs"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "sourcing-order-archives-first",
+      "statement": "Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sourcing_query_planner.mjs",
+          "symbol": "providerTierRankForClass"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_sourcing_order.mjs",
+          "symbol": "P04 sourcing tiers put archives before web discovery, YouTube and stock",
+          "assertion": "test(\"P04 sourcing tiers put archives before web discovery, YouTube and stock\""
         }
       ],
       "status": "enforced"

@@ -899,6 +899,7 @@ test("disabled streaming widens S12 tiers within the scheduler budget", async ()
 });
 
 test("tiered S12 seals 95 entities with exhausted failures and never widens passing tier-one reviews", async () => {
+  // W663 (DECISIONS sourcing order 2026-10-19): the tier-one provider for this people-events fixture is an archive (wikimedia), not stock.
   const allocationItems = Array.from({length: 95}, (_, index) => ({
     name: `allocation-${String(index + 1).padStart(3, "0")}`,
     beatId: `beat-${String(index + 1).padStart(3, "0")}`,
@@ -932,7 +933,7 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
   plan.sourcePlanSha256 = hashCanonical(source);
 
   const providers = [
-    {id: "pexels", capabilities: ["image", "video", "map", "model3d", "document"]},
+    {id: "wikimedia", capabilities: ["image", "video", "map", "model3d", "document"]},
     {id: "openverse", capabilities: ["image", "video", "map", "model3d", "document"]},
   ];
   const requests = [];
@@ -943,12 +944,12 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
     providersFor: () => providers,
     queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role,
       queryStage: pass.pass === 1 ? 1 : 3}],
-    concurrency: 16, providerConcurrency: {pexels: 4, openverse: 4},
+    concurrency: 16, providerConcurrency: {wikimedia: 4, openverse: 4},
     timeBudget: {defaultMsPerPlannedJob: 1000, runDeadlineMs: 2000, maxDeferAttempts: 1, perProviderMs: {}},
     search: async job => {
       requests.push({allocationId: job.sourceSlot.allocationId, providerId: job.providerId, tier: job.plannerTier, mediaType: job.mediaType, searchMediaType: job.searchMediaType});
       await new Promise(resolve => setTimeout(resolve, job.providerId === "openverse" ? 10 : 1));
-      if (job.searchMediaType === "image" && job.plannerTier === 1 && job.providerId === "pexels" && job.passId === "1" && Number(job.entityId.slice(-3)) <= 5) {
+      if (job.searchMediaType === "image" && job.plannerTier === 1 && job.providerId === "wikimedia" && job.passId === "1" && Number(job.entityId.slice(-3)) <= 5) {
         simulatedFailures += 1;
         throw Object.assign(new Error("simulated transport exhaustion"), {status: 503, code: "SIMULATED_TRANSPORT"});
       }
@@ -969,8 +970,8 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
   assert.equal(result.batch.poolBatchComplete, true);
   assert.equal(Object.keys(result.batch.items).length, 95);
   assert.equal(result.providerFailures.filter(row => row.code === "SIMULATED_TRANSPORT").length, 5, "terminal provider failures retain hash-bound evidence without blocking publication");
-  const tierOnePass = new Set(requests.filter(row => row.providerId === "pexels" && row.tier === 1 && row.searchMediaType === "image").map(row => row.allocationId));
-  const tierOneJobs = requests.filter(row => row.providerId === "pexels" && row.tier === 1 && row.searchMediaType === "image").length;
+  const tierOnePass = new Set(requests.filter(row => row.providerId === "wikimedia" && row.tier === 1 && row.searchMediaType === "image").map(row => row.allocationId));
+  const tierOneJobs = requests.filter(row => row.providerId === "wikimedia" && row.tier === 1 && row.searchMediaType === "image").length;
   const widened = new Set(requests.filter(row => row.tier > 1 && row.searchMediaType === "image").map(row => row.allocationId));
   assert.equal(tierOnePass.size, 95, "every allocation receives its planned first-choice request");
   assert.equal(Math.round(simulatedFailures / tierOneJobs * 100), 5, "five of the 95 first-choice allocation requests fail");
