@@ -177,3 +177,9 @@ User verbatim: "approve Data API and Analytics, queue after EP001". Source: user
   maskConfidence >= 0.9 per the renderer contract), hash-bound under the run media root; P06 subject grounding (already two-model for
   tracked-annotation) supplies normalized `target` rects; then extend lib/p10_param_binders.mjs (one place) so P07 offers them again.
 - Tests: binder unit tests per family + the P07 gate flips to offered once the derivation exists.
+
+## P04 equal-tier provider diversity (W658a facts, 2026-10-19)
+Equal-tier providers tie-break by provider ID (p04_demand.mjs:224), so commons-agency's first page (24 candidates vs need 4) meets
+most historical/maps requirements and wikimedia/nara tier-1 variants become not-needed. Decide after EP001 P05 accept rates: if
+commons-only requirements show low accept or repetitive media, fan the first page out across all equal-tier providers (bounded by
+rate limits) or tie-break by measured P05 yield instead of ID. Pin in test_p04_demand.mjs.
