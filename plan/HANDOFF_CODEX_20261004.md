@@ -6053,3 +6053,15 @@ Canary (refrozen run run-v1-bd08b904...) passed P00-P03 (cache replay) and P04: 
 requests (demand-driven stop; wikimedia/smithsonian planned but not needed yet - P05 gaps widen). P05 RUNNING (~15:15 start);
 ~10 Flash-Lite 429s absorbed by key rotation in the first 10 min (watch: proactive pacing rule). W677a facts: engine:release reused
 all preship results (report hit-rates are lifetime totals); 491 s cause -> backlog. Watcher: .tmp/watch_canary_bridge.sh.
+
+## UPDATE 472 - 2026-10-19 ~16:00 local
+
+CANARY FAILED at P05 after 30 min (rc 1): "P05 attempted pair lacks source-content and pair-view identities" - 3 internet-archive
+pairs rejected on rights before any transfer. FIXED on main 0840d94 (closedBeforeContent; test). Yield problem (the real issue):
+389 P05 units -> 1 ELIGIBLE (commons-agency). internet-archive: 80/83 reviewed REJECT visual-context-mismatch (same generic items
+returned for many requirements), 166 DEFERRED PROVIDER_CONTENT_TOO_LARGE (adapter picks FIRST mp4 = original, e.g. 803 MB),
+109 TRANSPORT_FAILURE with null host (likely 120 s download timeouts on huge files). Also p05_checks.mjs:112 content-defer guard
+would fail P05 when >half are unusable media. W678a FACTS lane RUNNING (plan/orders/W678a; report .worktrees/W678a/.../facts.md):
+IA query strings + returned titles, available derivative files, transport-failure causes, requirement coverage + accept-rate
+assumptions. NEXT: freeze W678 design from W678a (IA: best derivative under the transfer cap, reject at P04 when none fits;
+field-scoped IA query; transport cause host) -> build -> ship #10 with 0840d94 -> canary again.
