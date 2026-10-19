@@ -5,22 +5,22 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 57,
+  "generation": 58,
   "predecessor": {
-    "generation": 56,
-    "digest": "f467fe2e2cc88b4452220f1fa0c4b53eaa4903ae972d5ee9c2ffed6c2f0da702",
-    "adoptionDigest": "086c5ed53aee49bf61f96b9ba28f1f59f8e3d2f7bf45ffab1d1145518dc21824"
+    "generation": 57,
+    "digest": "3f94fe064d6067fb86469bac43ed776d4dc05d7d551339f14c196dc39d4ce09c",
+    "adoptionDigest": "d00ffffdac5c49c2faa14206e04034273bfabbd7fa6cf4906c635eff535e0584"
   },
   "inventoryHash": "4e01495c9fdabe6ef371d96d580fac5cf80a905fac1c0e2e344646801303a550",
   "sourceHashes": {
     "registry": "01e32dc9f117a17e8121620cfea10dc89b6a812afde441b67df074a250883d1d",
     "contracts": "50e1d6a6612101015fe059c955d4957a9a4029aed1e13f04342fad5cde59944b",
     "docs": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
-    "receipts": "d0eaa7141a8bdb2aba6373711440c9e0a43f65960790d742d58f05c95d2c0459"
+    "receipts": "b97b62105240c5b02945757526559422e7faf546722d9a9bece363cb02870602"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "91630262dcae933331082fcedf0fb1197f5d0788ccee639eb6cea01f1d618068",
-  "issuedAt": "2026-10-19T04:17:06.824Z",
+  "validatorEngineTreeHash": "8e124d10da2e80959423193488f226f0b2dc73181b75cbd35ed5f805990010b0",
+  "issuedAt": "2026-10-19T05:49:37.839Z",
   "rows": [
     {
       "providerId": "agent-space",
@@ -42,9 +42,16 @@
     },
     {
       "providerId": "brandfetch",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "5f2df8bb5850220d21dc7e55277f7bb7e5c4e52a793653b7bc25f284e5e9cb55",
-      "reason": "expired"
+      "receiptHash": "bcd4d441315782706f5fbf5b2c7ef771823e1b51bdc7de945dcf7c7262d31c47",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "de4b3abae97d109bdca92685e5eac8b67543d8c3b3ba61cfef9e682e689a3e68",
+      "responseHash": "e2accdcc66db0fc1e70eb3473aed8285a087451b50ab8da79def949d3e8bfd24",
+      "observedAt": "2026-10-19T05:49:25.595Z",
+      "expiresAt": "2026-10-26T05:49:25.595Z",
+      "protectedContext": null,
+      "credentialFingerprint": "7e3cb86cc7435c00cd310a8697bc4bad17ea7bed6f45103639e734e22daab3ca"
     },
     {
       "providerId": "claude-local",
@@ -86,9 +93,16 @@
     },
     {
       "providerId": "europeana",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "c03d9015e4a3df2c2c75ce4f0d9e54d48642f819c357381353be00fefeaf66f6",
-      "reason": "expired"
+      "receiptHash": "82d9fac7dfa65c08ac858058701637653d11825d73cc391d04e5e65595eb88f8",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "dccd3d0fb89f16d086d18487ab67f47a855c244ef83c3c6200d001f5128f4a96",
+      "responseHash": "9a202196776d5e8210232672a76e39492f07d3b1ca000cb564d13b314683ccde",
+      "observedAt": "2026-10-19T04:52:58.581Z",
+      "expiresAt": "2026-10-26T04:52:58.581Z",
+      "protectedContext": null,
+      "credentialFingerprint": "6f6c97843650975a4ebbe871061ff7bc31f0b0632105d9c390cf483474921e6b"
     },
     {
       "providerId": "fixture-local",
@@ -116,9 +130,16 @@
     },
     {
       "providerId": "internet-archive",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "c2dfb753d49f49593683dd0682c4cbb8eb085c1768d4910cd322b2e7e0a0f336",
-      "reason": "expired"
+      "receiptHash": "aae095167944e177bd033db6529eb47138fc8bc79399dd4b29b49db1bf543b8d",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "47ba1aa0a8e385d145dde567f7fa41585c5b62286d69412cd3aefebe35bdfc00",
+      "responseHash": "6539be6b20a8dd0ece140e6b200911b2be32d3fb82aea7d7576847ec66391e0e",
+      "observedAt": "2026-10-19T04:52:59.515Z",
+      "expiresAt": "2026-10-26T04:52:59.515Z",
+      "protectedContext": null,
+      "credentialFingerprint": "ee21151f086511ed513aa6e48e90bf4e5784c7745c4a7837c3fdc832967516d7"
     },
     {
       "providerId": "klipy",
@@ -166,9 +187,16 @@
     },
     {
       "providerId": "nasa-3d",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "bd97cad3d95dd937b47572aa8cd208b32f640fc4d24e2fe44ccea4c335f6ff88",
-      "reason": "expired"
+      "receiptHash": "881bd028ceedf9514f152d46a9af640658a2d249cf483fac76187f554164414e",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "ecca9b08db93d13fe386089ced42fabebb7937b386c550fd761efb4ab159a120",
+      "responseHash": "a5df688c2be0bb70fe0625baa7a5034ceee2858cfc9a2b407efa4bbe94115cfc",
+      "observedAt": "2026-10-19T05:49:25.762Z",
+      "expiresAt": "2026-10-26T05:49:25.762Z",
+      "protectedContext": null,
+      "credentialFingerprint": "30732fff4b03fdf81085ca605fe2eb46886d2bf2ae9d621f3d1ef12421d45a64"
     },
     {
       "providerId": "nasa-svs",
@@ -217,21 +245,42 @@
     },
     {
       "providerId": "pixabay",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "ff2a95ecfb67544cc15230ef039a3d5f1385bb6eb24ae618760e78009c270938",
-      "reason": "expired"
+      "receiptHash": "071e1ae007d06349eca5ada4816c65437b0da787544168f2488db916577d37c4",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "8c0f1a1e449829bca786e8e3c143a92df5a9394af918ced36672099af3d9d6d8",
+      "responseHash": "1a3a04a2ce9479a49df508e1fc1037d6c83ad7824d75ac482fbb9cf904dafd0a",
+      "observedAt": "2026-10-19T04:52:59.294Z",
+      "expiresAt": "2026-10-26T04:52:59.294Z",
+      "protectedContext": null,
+      "credentialFingerprint": "ccbeb66205a50b3fbdc26de12e11ce1ae0ff7efc5c2e25966dd2eeb2b4a196a5"
     },
     {
       "providerId": "polyhaven",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "dc473046f8eafb90986edd1a45235c6595347cd2892b151e9dc042625f09503b",
-      "reason": "expired"
+      "receiptHash": "f5a017fa775f1800b2af5a1921627ac9291755ea497c54d97441d185f03b0cf7",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "57aa7846e20447189320b4ec9dc0e5334157fec38eb2b64a8020067301fca752",
+      "responseHash": "4ac2a76766b5264ce4b236dcef6fa8c3a57e05e657d5ad436b3cf61a780e2711",
+      "observedAt": "2026-10-19T05:49:24.627Z",
+      "expiresAt": "2026-10-26T05:49:24.627Z",
+      "protectedContext": null,
+      "credentialFingerprint": "8120297833c1a4059fa6e0d816ca0610ab851c993d7d46b4e8f4e8c4db7813c2"
     },
     {
       "providerId": "smithsonian",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "148360430b0f95d14b64e285ef45b6301bb1213b2da9f7d1178d49876b12afd0",
-      "reason": "expired"
+      "receiptHash": "b26b28e5e7a7ccafc88972f184f16c1dd881ed527d3b5a6790565ef1d6430597",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "b8ff8ede9243ba7a6004d09ee389e0a860bd27e776ca3cd9698f40eb043464e8",
+      "responseHash": "b6de76a1a31afc18cc17785c33bd735415c21b3da5f0740c073dbac47fa9b179",
+      "observedAt": "2026-10-19T04:53:01.452Z",
+      "expiresAt": "2026-10-26T04:53:01.452Z",
+      "protectedContext": null,
+      "credentialFingerprint": "07e4cb6821bee39dc47923de760d883c665ed7fc5314a3192fe5fbe20f2b2634"
     },
     {
       "providerId": "trove",
@@ -299,9 +348,16 @@
     },
     {
       "providerId": "youtube",
-      "status": "stale",
+      "status": "qualified",
       "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
-      "reason": "expired"
+      "receiptHash": "e7688a44544b94c00cc3bfdc31c98881ab19f98d9cbad020d448eeb6854596a2",
+      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
+      "requestHash": "09820b257e1a43f035c624366a7e7e2b1869baa14be72bebacf071f4f78571a2",
+      "responseHash": "f20141e8ec9def9f614ac96c4305e18a40c0ff0b25900a613e9f5b44c3ab1939",
+      "observedAt": "2026-10-19T04:53:11.268Z",
+      "expiresAt": "2026-10-26T04:53:11.268Z",
+      "protectedContext": null,
+      "credentialFingerprint": "8107dee6af3b29e120766f7cb160bbf9964ed86feec6dbceb74685f2b5770820"
     }
   ]
 }
