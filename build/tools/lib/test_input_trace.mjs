@@ -11,6 +11,9 @@ import {encodeTraceInput, isCanonicalRepoInputPath, isTraceableGitQuery, isTrace
 export const TRACE_ROOT_ENV = "TQP_TEST_TRACE_ROOT";
 export const TRACE_DIR_ENV = "TQP_TEST_TRACE_DIR";
 export const TRACE_PATHS_ONLY_ENV = "TQP_TEST_TRACE_PATHS_ONLY";
+// Reads inside this scope verify pinned bytes (gate integrity); P-stage code identity (paths-only mode) does not count them as inputs (W655).
+export const INTEGRITY_READ_SCOPE = Symbol.for("tqp.inputTrace.integrityReadScope");
+export function withIntegrityReads(fn) { globalThis[INTEGRITY_READ_SCOPE] = (globalThis[INTEGRITY_READ_SCOPE] || 0) + 1; try { return fn(); } finally { globalThis[INTEGRITY_READ_SCOPE] -= 1; } }
 export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 // Moved here from affected_tests.mjs so the runner and the tracer share one definition.
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
@@ -199,6 +202,7 @@ function install(root, dir) {
   }
   function note(kind, value) {
     if (observing) return;
+    if (pathsOnly && globalThis[INTEGRITY_READ_SCOPE] > 0) return;
     // P-stage rebind identity excludes transient checkpoint and page-cache bytes. Avoid classifying
     // and allocating trace entries for their high-volume read/probe traffic.
     if (pathsOnly) {
