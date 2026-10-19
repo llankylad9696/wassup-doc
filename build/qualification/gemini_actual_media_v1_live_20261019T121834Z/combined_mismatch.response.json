@@ -1,0 +1,45 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-combined_mismatch-flashlite35-d-qfea44ebe8e2b",
+    "itemId": "combined_mismatch",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "three"
+      },
+      {
+        "questionId": "correspondence",
+        "mediaIds": [
+          "frame",
+          "audio"
+        ],
+        "answer": "mismatch"
+      }
+    ],
+    "verdict": "FAIL",
+    "findings": [
+      {
+        "code": "MISMATCHED_PAIR",
+        "severity": "error",
+        "mediaIds": [
+          "frame",
+          "audio"
+        ],
+        "detail": "The visible words state TWO TONES (two), whereas the audio contains three separate tone bursts."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "38eca80313a5aa58c6647327b6e85b42746a16d1e36b5a131863b51f9927fc51"
+}

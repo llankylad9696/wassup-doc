@@ -1,0 +1,27 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-image_only-flashlite35-d-qfea44ebe8e2b",
+    "itemId": "image_only",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "two"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [],
+    "mayAccept": false
+  },
+  "sha256": "ac8423082ca8f320c3efd2a758b3e254cccbdf3fa8ca709514c9091c2aeb3037"
+}

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
-import {planRouteRequalification,ROUTES,routeArgs} from "./refresh_route_qualifications.mjs";
+import {planRouteRequalification,promoteQualification,ROUTES,routeArgs} from "./refresh_route_qualifications.mjs";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const EXPECTED={
@@ -35,6 +35,22 @@ for(const route of ROUTES.filter(item=>item.id!=="p12-watchthrough-image"))asser
 const actual=ROUTES.find(route=>route.id==="p12-actual-media"),actualArgs=routeArgs(actual,"R",new Date("2026-10-19T12:00:00.123Z"));
 assert.equal(actualArgs[actualArgs.indexOf("--out")+1],"build/qualification/gemini_actual_media_v1_live_20261019T120000Z");
 for(const route of ROUTES)assert.ok(routeArgs(route,"R").every(arg=>typeof arg==="string"&&arg!=="<out>"&&arg!=="<root>"),route.id);
+// A QUALIFIED evidence-dir result is promoted onto the record only when the record then validates; otherwise the old record stays.
+{
+  const temp=fs.mkdtempSync(path.join(ROOT,".tmp","route-promote-"));
+  try{
+    fs.mkdirSync(path.join(temp,"q/out1"),{recursive:true});fs.mkdirSync(path.join(temp,"q/out2"),{recursive:true});
+    fs.writeFileSync(path.join(temp,"q/record.json"),'{"status":"OLD"}');
+    fs.writeFileSync(path.join(temp,"q/out1/qualification.json"),'{"status":"QUALIFIED","good":true}');
+    fs.writeFileSync(path.join(temp,"q/out2/qualification.json"),'{"status":"QUALIFIED","good":false}');
+    const route={id:"fake",record:"q/record.json",outPrefix:"q/out",check:root=>JSON.parse(fs.readFileSync(path.join(root,"q/record.json"),"utf8")).good===true};
+    const rejected=promoteQualification(route,temp,{exitCode:0,out:"q/out2"});
+    assert.equal(rejected.promoteRejected,true);assert.equal(fs.readFileSync(path.join(temp,"q/record.json"),"utf8"),'{"status":"OLD"}');
+    assert.equal(promoteQualification(route,temp,{exitCode:2,out:"q/out1"}).promoted,undefined,"a failed qualifier run is never promoted");
+    assert.equal(promoteQualification(route,temp,{exitCode:0,out:"q/out1"}).promoted,true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(temp,"q/record.json"),"utf8")).good,true);
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
+}
 
 runEngineOnly(ROOT,"test_route_requalification.mjs ship hook assertions",()=>{
   const ship=fs.readFileSync(path.join(ROOT,"plan/tools/ship_release.sh"),"utf8");

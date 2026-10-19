@@ -38,6 +38,9 @@ assert.equal(complex.status, 66, "a free model never takes complex work");
 assert.match(complex.stderr, /complex work|facts\|mechanical\|implementation only/);
 const noWorktree = lane(orderFor("WFREE3", "mechanical"), "orca:any-model", {LANE_FREE_QUALIFY: "1", LANE_WORKTREE: ""});
 assert.notEqual(noWorktree.status, 0, "a qualification replay needs its own scratch worktree");
+assert.match(noWorktree.stderr, /qualification replay needs LANE_WORKTREE/);
+// Ship #9 (2026-10-19): a refused free-model dispatch must not add .worktrees/<ID> in the real repository first.
+assert.ok(!fs.existsSync(path.join(root, ".worktrees", "WFREE3")), "a refused free-model dispatch creates no worktree");
 
 const claimedOrder = orderFor("WCLAIM", "mechanical");
 fs.writeFileSync(path.join(path.dirname(claimedOrder), "CLAIMED"), "director test\n");

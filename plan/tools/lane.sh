@@ -53,6 +53,19 @@ fi
 if [ -n "$order_id" ] && [ -f "$(dirname "$order")/CLAIMED" ]; then
   echo "lane refused: $order_id is CLAIMED by the director ($(head -1 "$(dirname "$order")/CLAIMED"))" >&2; exit 70
 fi
+# Free models (rule free-lane-models-qualified; orca:<id> = OrcaRouter direct, omniroute:<id> = local OmniRoute) take Luna-class kinds only, once
+# build/config/free_lane_models.json lists them qualified for that kind (a replay of a collected order passed its own and the
+# hidden reference tests). LANE_FREE_QUALIFY=1 marks a qualification replay (scratch worktree from LANE_WORKTREE). Fail closed.
+# Checked before any worktree exists (ship #9, 2026-10-19: a refused free-model dispatch had already added .worktrees/<ID>).
+free_kind="$kind_check"; [ "${LANE_REPAIR_WORKER:-0}" != "1" ] || free_kind=
+case "$model" in orca:*|omniroute:*|agy:*)
+  case "${free_kind:-}" in facts|mechanical|implementation) ;; *) echo "lane refused: free model $model takes facts|mechanical|implementation only (Kind '${free_kind:-}')" >&2; exit 66 ;; esac
+  if [ "${LANE_FREE_QUALIFY:-0}" = 1 ]; then
+    [ -n "${LANE_WORKTREE:-}" ] || { echo "lane refused: a qualification replay needs LANE_WORKTREE (scratch worktree at the order's start commit)" >&2; exit 66; }
+  elif ! node -e 'const [f,m,k]=process.argv.slice(1);const j=JSON.parse(require("fs").readFileSync(f,"utf8"));const r=(j.models||[]).find(x=>x.id===m);process.exit(r&&r.status==="qualified"&&(r.kinds||[]).includes(k)?0:1)' "$root/build/config/free_lane_models.json" "$model" "${free_kind:-}" 2>/dev/null; then
+    echo "lane refused: free model $model is not qualified for Kind '${free_kind:-}' in build/config/free_lane_models.json" >&2; exit 66
+  fi ;;
+esac
 wt="${LANE_WORKTREE:-}"
 if [ -z "$wt" ]; then
   [ -n "$order_id" ] || { echo "lane refused: order path must be plan/orders/<ID>/<file> (got $order)" >&2; exit 68; }
@@ -143,17 +156,6 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
     *) case "$model" in gpt-6-astra|gpt-6.1-sol) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra or gpt-6.1-sol (requested $model)" >&2; exit 66 ;; esac ;;
   esac
 fi
-# Free models (rule free-lane-models-qualified; orca:<id> = OrcaRouter direct, omniroute:<id> = local OmniRoute) take Luna-class kinds only, once
-# build/config/free_lane_models.json lists them qualified for that kind (a replay of a collected order passed its own and the
-# hidden reference tests). LANE_FREE_QUALIFY=1 marks a qualification replay (scratch worktree from LANE_WORKTREE). Fail closed.
-case "$model" in orca:*|omniroute:*|agy:*)
-  case "${kind:-}" in facts|mechanical|implementation) ;; *) echo "lane refused: free model $model takes facts|mechanical|implementation only (Kind '${kind:-}')" >&2; exit 66 ;; esac
-  if [ "${LANE_FREE_QUALIFY:-0}" = 1 ]; then
-    [ -n "${LANE_WORKTREE:-}" ] || { echo "lane refused: a qualification replay needs LANE_WORKTREE (scratch worktree at the order's start commit)" >&2; exit 66; }
-  elif ! node -e 'const [f,m,k]=process.argv.slice(1);const j=JSON.parse(require("fs").readFileSync(f,"utf8"));const r=(j.models||[]).find(x=>x.id===m);process.exit(r&&r.status==="qualified"&&(r.kinds||[]).includes(k)?0:1)' "$root/build/config/free_lane_models.json" "$model" "${kind:-}" 2>/dev/null; then
-    echo "lane refused: free model $model is not qualified for Kind '${kind:-}' in build/config/free_lane_models.json" >&2; exit 66
-  fi ;;
-esac
 if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
   # Repair workers stay network-isolated whatever the lane default is.
   [ "$net" = "1" ] && { echo "repair workers are always network-isolated" >&2; exit 64; }

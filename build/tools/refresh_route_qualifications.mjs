@@ -34,11 +34,11 @@ export function routeArgs(route,root,now=new Date()){
   return route.args.map(arg=>arg==="<root>"?root:arg==="<out>"?out:arg);
 }
 function run(route,root){
-  const args=routeArgs(route,root);
+  const args=routeArgs(route,root),out=route.outPrefix?args[args.indexOf("--out")+1]:null;
   return new Promise(resolve=>{
     const started=Date.now();let settled=false,timer;
     let log="ignore";
-    const finish=(exitCode,timedOut=false)=>{if(settled)return;settled=true;clearTimeout(timer);if(typeof log==="number")try{fs.closeSync(log);}catch{}resolve({exitCode,ms:Date.now()-started,timedOut});};
+    const finish=(exitCode,timedOut=false)=>{if(settled)return;settled=true;clearTimeout(timer);if(typeof log==="number")try{fs.closeSync(log);}catch{}resolve({exitCode,ms:Date.now()-started,timedOut,out});};
     let child;
     // Each run keeps its own log so a failed or timed-out requalification can be diagnosed (qualifiers redact key material).
     try{const dir=path.join(root,".tmp/route_requalify");fs.mkdirSync(dir,{recursive:true});log=fs.openSync(path.join(dir,`${route.id}.log`),"w");}catch{}
@@ -48,6 +48,19 @@ function run(route,root){
     child.once("error",()=>finish(null));
     child.once("close",code=>finish(code));
   });
+}
+
+export function promoteQualification(route,root,result){
+  if(result?.exitCode!==0||!result.out)return result;
+  const produced=path.join(root,result.out,"qualification.json"),recordFile=path.join(root,route.record);
+  let bytes=null,previous=null;
+  try{bytes=fs.readFileSync(produced);if(JSON.parse(bytes).status!=="QUALIFIED")bytes=null;}catch{bytes=null;}
+  if(!bytes)return result;
+  try{previous=fs.readFileSync(recordFile);}catch{}
+  fs.writeFileSync(recordFile,bytes);
+  if(status(route,root))result.promoted=true;
+  else{if(previous)fs.writeFileSync(recordFile,previous);else fs.rmSync(recordFile,{force:true});result.promoteRejected=true;}
+  return result;
 }
 
 export async function main(argv=process.argv.slice(2)){
@@ -74,11 +87,14 @@ export async function main(argv=process.argv.slice(2)){
     results.set(route.id,planned.has(route.id)?await run(route,root):null);
   }
   results.set(luna.id,await lunaRun);
+  // A qualifier that writes its result into a fresh evidence dir (outPrefix) is promoted onto the record the engine reads, and kept
+  // only if the record then validates; its evidence dir is committed with it (the record verifies those response files).
+  for(const route of ROUTES.filter(item=>item.outPrefix))promoteQualification(route,root,results.get(route.id));
   const changed=[];
   for(const route of ROUTES){
     const result=results.get(route.id),after=status(route,root),newHash=fileHash(root,route.record);
-    if(newHash!==originalHashes.get(route.id))changed.push(route.record);
-    process.stdout.write(`${JSON.stringify({route:route.id,before:before.find(item=>item.route===route).ok,after,ran:planned.has(route.id),exitCode:result?.exitCode??null,ms:result?.ms??0,...(result?.timedOut?{timedOut:true}:{}),record:route.record})}\n`);
+    if(newHash!==originalHashes.get(route.id)){changed.push(route.record);if(result?.promoted)changed.push(result.out);}
+    process.stdout.write(`${JSON.stringify({route:route.id,before:before.find(item=>item.route===route).ok,after,ran:planned.has(route.id),exitCode:result?.exitCode??null,ms:result?.ms??0,...(result?.timedOut?{timedOut:true}:{}),...(result?.promoted?{promotedFrom:result.out}:{}),...(result?.promoteRejected?{promoteRejected:true}:{}),record:route.record})}\n`);
   }
   process.stdout.write(`ROUTE_REQUALIFY changed=${changed.join(",")}\n`);
   return 0;
