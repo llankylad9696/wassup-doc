@@ -369,17 +369,21 @@ export function restoreP04P05Templates({copyRoot,episode,archiveRelative,force=f
 }
 
 export function prepareCopy({sourceRoot=liveRoot,scratch=scratchRoot,rederiveP03=false}={}){
-  const binding=read(path.join(sourceRoot,"build/intake/current_input_binding.json"));
-  const pointer=read(path.join(sourceRoot,"build/runtime/pipeline",binding.episode,"current.json"));
+  const reuse=process.env.W624_COPY_ROOT;
+  if(reuse&&!path.resolve(reuse).startsWith(path.resolve(scratch)+path.sep))throw new Error("W624_COPY_ROOT must be inside rehearsal scratch");
+  // 2026-10-19: a reused copy carries its own source run; the live channel has moved on to a newer run, so read the pointer and the
+  // archived P05 receipt from the copy instead of refusing.
+  const pointerRoot=reuse?path.resolve(reuse):sourceRoot;
+  const binding=read(path.join(pointerRoot,"build/intake/current_input_binding.json"));
+  const pointer=read(path.join(pointerRoot,"build/runtime/pipeline",binding.episode,"current.json"));
   const {episodeId:episode,runId}=pointer;
   if(!runId.startsWith(prefix))throw new Error(`expected the W623 source run ${prefix}, got ${runId}`);
   const archiveRelative=path.join("build/runtime/pipeline",episode,"runs",runId,"reopen_archive/1/files");
-  if(!fs.existsSync(path.join(sourceRoot,archiveRelative,"build/runtime/pipeline",episode,"receipts/P05.json")))throw new Error("archived P05 receipt missing");
-  const reuse=process.env.W624_COPY_ROOT;
-  if(reuse&&!path.resolve(reuse).startsWith(path.resolve(scratch)+path.sep))throw new Error("W624_COPY_ROOT must be inside rehearsal scratch");
+  if(!fs.existsSync(path.join(pointerRoot,archiveRelative,"build/runtime/pipeline",episode,"receipts/P05.json")))throw new Error("archived P05 receipt missing");
   const copy=reuse?{copyRoot:path.resolve(reuse),runDir:path.dirname(path.resolve(reuse)),stats:{reused:true}}:createContainedCopy({sourceRoot,scratchRoot:scratch,withCodexCli:false,shouldCopy:(relative,isDirectory)=>rehearsalCopyFilter(relative,isDirectory,runId,episode)});
   isolateCopyGit({copyRoot:copy.copyRoot,sourceRoot});
-  bindCopiedQualificationLedger({copyRoot:copy.copyRoot,sourceRoot,episode});
+  // A reused copy already holds its bound ledger + projection; re-verify them against the copy's own anchor (the live channel moved on).
+  bindCopiedQualificationLedger({copyRoot:copy.copyRoot,sourceRoot:reuse?copy.copyRoot:sourceRoot,episode});
   if(!rederiveP03)restoreP04P05Templates({copyRoot:copy.copyRoot,episode,archiveRelative});
   const jobRoot=path.join(copy.copyRoot,"production/jobs"),jobFolder=fs.readdirSync(jobRoot,{withFileTypes:true}).filter(row=>row.isDirectory()).find(row=>{try{return read(path.join(jobRoot,row.name,"job.json")).jobId===pointer.jobId;}catch{return false;}});
   if(!jobFolder)throw new Error(`job missing: ${pointer.jobId}`);
