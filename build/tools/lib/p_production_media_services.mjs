@@ -157,8 +157,10 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
 export function createProductionMediaServices({context}={}){
   if(!context?.root||!context.episode||!context.runId)throw new TypeError("production media services require the current P stage context");
   const frozenContext=Object.freeze({...context,services:undefined});
-  const p05Demand=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/p05_demand.json"),"utf8"));
+  // Read on the first transfer, not at service creation: stages that never download need no P05 demand config.
+  let p05Demand=null;
   const downloadMedia=async(url,destination,options={})=>{
+    p05Demand??=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/p05_demand.json"),"utf8"));
     const hostname=new URL(url).hostname.toLowerCase();
     const group=Object.entries(p05Demand.downloadHostGroups||{}).find(([,hosts])=>hosts.includes(hostname))?.[0];
     const bandwidth=group&&p05Demand.downloadHostBandwidth?.[group]?{key:group,...p05Demand.downloadHostBandwidth[group]}:null;
