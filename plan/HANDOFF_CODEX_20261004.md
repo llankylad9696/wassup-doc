@@ -5929,3 +5929,17 @@ ORDERS: W669 (breaker without opt-in; P05 judge + tie-break wait once) built + d
 collect gate RUNNING (plan/orders/W669/collect.out). W670b (facts trace: where IA/europeana/dpla variants vanish in P04) lane RUNNING
 -> plan/orders/W670b/facts.md. Next: design W670 fix from W670b; batch W669+W670 into ship #9 (W611 release train); re-run canary
 from P04. Usage 5h 69%, weekly 54%.
+
+## UPDATE 460 - 2026-10-19 ~09:52 local
+
+Canary: P05 DONE met 0/389 (needed 2 per slot at declared acceptRate 0.5; reason budget). Causes (director checks of
+RUN/checks): 716 wikimedia/commons-agency pairs DEFERRED TRANSPORT_FAILURE with nextEligibleAt = upload.wikimedia.org 429 with
+Retry-After over the download cap (http.mjs ~356) - P05 downloads full ORIGINALS (directUrl ...&utm_content=original) to judge;
+NARA 437 "thumbnail/proxy-only" because directUrl === thumbnailUrl (medialz path); 473 "ambiguous ... Opus adjudication receipt".
+No new Gemini 429 after 07:11Z. Canary now in P06.
+ORDERS: W669 collect gate RUNNING (plan/orders/W669/collect_gate.log; full rerun, llm_client is in most closures).
+W670 built + director-fixed (restored the early providerFrontier service return the lane deleted; test uses openOnly + temp
+checkpoint store) -> commit 32c644e in .worktrees/W670; collect after W669 (`collect_lane.sh --merge W670 32c644e`).
+W671a facts (P05 0/389 causes) lane RUNNING after one Luna capacity retry -> plan/orders/W671a/facts.md.
+Next: W671 design from W671a (judge on standard Wikimedia thumbnail, originals only for selected; NARA direct-media field;
+adjudication path; acceptRate), batch W669+W670+W671 into ship #9, re-run canary from P04.
