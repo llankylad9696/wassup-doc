@@ -190,3 +190,13 @@ P00-P13 map). Replace-don't-edit: delete it, and port the still-meaningful sourc
 fail-closed batch publication, motion treatment + snap-report ownership, engine-to-plan import ban, Claude bridge lean-call checks,
 youtube_transformative automatedYouTubeAudiovisualDownload exception) onto the reached path. Safety caps already live in
 audit_gate_security.mjs:122/125 and test_fair_use_fallback.mjs:48.
+
+## P05 thumbnail-first review, original only after accept (W672a facts, 2026-10-19) - after EP001
+Why: EP001 canary P05 pulled Wikimedia/Commons originals (2.96 MB) for every judged pair; the 960px thumburl is 0.20 MB. Most judged
+pairs are rejected, so most original bytes are wasted and they triggered upload.wikimedia.org 429s. W671 fixes the failure (host
+concurrency 2 + in-stage retry after Retry-After); this item removes the waste.
+Constraint (W672a sections 1-3): the P05 materialized file IS the render source (P06 merge -> P08 selected-asset manifest -> P10 lock ->
+P11, hash-bound via sourceHash; no re-fetch), and the Wikimedia contract says "imageinfo.thumburl is review-only"
+(provider_contracts.json:130; directMediaMustBeResolvedBeforeReview true, :103-108). So a design must: judge on the review rendition,
+then materialize + probe the original for accepted pairs only and bind that sourceHash; never let a thumbnail reach P08/P10/P11.
+Also applies to DPLA (preview fallback while resolution is pending is what P05 fetches today, W672a section 4).
