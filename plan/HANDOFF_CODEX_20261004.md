@@ -5875,3 +5875,22 @@ P06 pass rule, P12 readiness). Do NOT proceed to P07 until W661a answers.
 W660 COLLECTED. RUNNING: ship #7 (W660 tracer git -C fix) -> plan/orders/W449/ship_20261019e_runner.out; expect adopt to REUSE the
 critical suite (no "replay" line) - if it still replays, the W656 detail names the next input.
 Usage 5h 10% (new window, resets ~10:20 local), weekly 46%.
+
+## UPDATE 456 - 2026-10-19 ~06:55 local
+
+User 2026-10-19 rules recorded in DECISIONS: proactive key-aware rate pacing (never hit 429) and sourcing order archives -> web
+discovery -> fair-use YouTube -> everything else. Facts W661a/W662a/W663a/W664a collected (plan/orders/*/facts.md).
+Root causes of EP001 P05 (11/574 eligible, mostly Pexels): (1) five providers' qualifications expired (youtube, internet-archive,
+europeana, pixabay, smithsonian; loc invalid source-incomplete), nothing re-probes; (2) Pexels tier 1 for people-events + mix priority
+sorted before tier + stock counted toward expected accepts; (3) Gemini 429s are provider-capacity (all observations dimensions []),
+the shared-scope breaker never fires while other keys show headroom, so each call walks 19 keys. Live probe 04:40Z: keys 200 OK.
+W664a audit: real gaps = qualification refresh (W665), pacing (W662), P10 paired-state binder (PARTIAL, rule row 6601); backlog open
+items are EP001 scope per DECISIONS rows 45/103. W383 unreachable commits address none of these.
+ORDERS: W663 (sourcing order) built + director-reviewed (commit e29be75 in .worktrees/W663; mix test kept meaningful), collect gate
+RUNNING. W662 (pacing: capacity 429 model-wide breaker at 2 buckets, learned limits from quotaValue x0.9, rate_limit_events.jsonl,
+RATE_LIMIT_DEFECT verdict) lane RUNNING. W665 (refresh_provider_qualifications.mjs before W287 export in ship; real preflight reasons)
+lane RUNNING - collect ONLY after ship #7 finishes (edits ship_release.sh).
+RUNNING: ship #7 (W660) -> plan/orders/W449/ship_20261019e_runner.out. After it: live re-probe expired providers
+(`node build/tools/provider_probe.mjs --live --provider <id>`), investigate loc source-incomplete, then ship #8 = W662+W663+W665
+(+re-probed receipts), then canary from P04.
+Usage 5h 24%, weekly 48%.
