@@ -6108,3 +6108,12 @@ W680 effd0f6 (asserts the miss, round trip runs on a request rebased to the curr
 at 180 s in the gate; passes alone in 26 s (load). Watch it on attempt 2; if it fails again, profile it before anything else.
 RUNNING: chain .tmp/chain_w680_w683.sh (W680 effd0f6 collect -> W681 -> W682 -> W683 dispatch); outputs in
 plan/orders/W68x/collect.out and W683/dispatch.out. NEXT unchanged from UPDATE 475.
+
+## UPDATE 477 - 2026-10-19 ~20:30 local
+
+W680 COLLECTED (38afed8). Main a6f4f29: PipelineArtifactSetV1 resynced (W680's gate never selected the embedded-schema sync
+test) + class fix: affected_tests.json maps build/schemas/*.schema.json -> test_artifact_set_schema_sync. W681 collect attempt 1
+rc 66 (test_w495/w512/w532): my order applied the anchor rule to stock too; director fix W681 ef788f5 (archival only, family-
+aware admission, schema resync; design correction appended to W679.opus.md). RUNNING: chain .tmp/chain_w681_w683.sh (W681
+ef788f5 -> W682 sha from .tmp/W682_sha -> W683 dispatch); W682 pre-check (merged on W681) .tmp/W682_precheck.log. NEXT: if the
+pre-check fails, fix in W682 and rewrite .tmp/W682_sha before the chain reaches it; then W683 review, W684 pre-check + collect.
