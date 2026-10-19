@@ -5847,3 +5847,12 @@ fails on main too) -> W657 lane RUNNING (pins to 10, finds why test_architecture
 re-collect W655: `bash plan/tools/collect_lane.sh --merge W655 2633c68c11e3abb2b454a5b604ac3f2e7d22fd2c`.
 W656 collect RUNNING (sha 0c1707c). Then ship #6 (W654-W657 + W658 fix if ready), canary to stop-before P07.
 Usage 5h 62% (resets 05:10 local), weekly 44%.
+
+## UPDATE 453 - 2026-10-19 ~04:45 local
+
+W654, W655, W656, W657 all COLLECTED (873c5ca). W658a/W659a facts collected -> backlog items (P04 equal-tier diversity; dead legacy
+regression branch). RUNNING: ship #6 (W654-W657) `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` ->
+plan/orders/W449/ship_20261019d_runner.out (final "ship rc=N"). Preship reruns all tests once (W655 changed harness test_input_trace.mjs).
+Check adopt line "adopt: protected critical suite replay (reason=... detail={...})" (W656) to find the 540-575 s replay cause.
+Next after rc 0: canary `bash .tmp/ep001_canary_p07.sh` (stop-before P07; log channels/titanic-works/build/runtime/autopilot_canary_p07_20261019.log),
+answer P05 Haiku bridge groups; expect rebind from P01 once more (receipts carry pre-W655 identities), then narrow identities from then on.
