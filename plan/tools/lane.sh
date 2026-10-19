@@ -59,6 +59,12 @@ if [ -z "$wt" ]; then
   wt="$root/.worktrees/$order_id"
 fi
 case "$(cd "$wt" 2>/dev/null && pwd)" in "$root") echo "lane refused: a lane may not run in the main checkout" >&2; exit 68 ;; esac
+# 2026-10-19 W671: a retire left an empty .worktrees/<ID> (its rm hit a busy cwd); the lane then ran in a non-checkout and stopped.
+# A directory that is not a registered worktree is removed only when empty and not a link; anything else refuses the dispatch.
+if [ -d "$wt" ] && ! git -C "$root" worktree list --porcelain | grep -Fxq "worktree $(cygpath -m "$wt" 2>/dev/null || printf '%s' "$wt")"; then
+  if [ ! -L "$wt" ] && [ -z "$(ls -A "$wt" 2>/dev/null)" ]; then rmdir "$wt" || { echo "lane refused: could not remove empty non-worktree $wt" >&2; exit 68; }
+  else echo "lane refused: $wt exists but is not a registered git worktree" >&2; exit 68; fi
+fi
 if [ ! -d "$wt" ]; then
   # One dispatcher at a time sweeps and adds worktrees (2026-10-11: two parallel dispatches raced their sweeps over the
   # same old worktree and both `worktree add` calls failed). mkdir is atomic; a lock older than 10 min is stale.

@@ -35,4 +35,9 @@ runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
   assert.ok(retire.includes("[IO.Directory]::Delete(\\$target, \\$false)"),"manifest reparse points are removed link-only (non-recursive)");
   assert.ok(lane.includes('symlinkSync(process.argv[1], process.argv[2], "junction")')&&!lane.includes("mklink /J"),"lane.sh creates the junction with node, not cmd mklink");
   assert.ok(retire.includes("if (Test-Path -LiteralPath \\$target) { Write-Output ('REFUSED lane link remains:"),"manifest targets are checked after unlink");
+  // 2026-10-19 W671: a leftover non-worktree directory is removed only when empty and not a link; otherwise the dispatch refuses.
+  const guard=lane.indexOf('worktree list --porcelain | grep -Fxq "worktree $(cygpath -m "$wt"');
+  assert.ok(guard>=0 && guard<add,"the non-worktree directory guard runs before worktree creation");
+  assert.match(lane,/if \[ ! -L "\$wt" \] && \[ -z "\$\(ls -A "\$wt" 2>\/dev\/null\)" \]; then rmdir "\$wt"/);
+  assert.match(lane,/lane refused: \$wt exists but is not a registered git worktree/);
 });
