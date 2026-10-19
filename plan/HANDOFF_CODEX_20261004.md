@@ -6138,3 +6138,12 @@ W687 rights/credits lane (plan/orders/W687); backup bundle upload to private rel
 (test_p03_p06_pipeline expected until W683; test_p04_sourcing_order, test_perf_invariants, test_w517_media_fingerprints to fix in
 W684 before collect). NEXT: fix W684 failures; design W688 (YouTube compliance by construction) from W686a/b; review W683, W687;
 collect order W681, W682, W683, W684, W687, W688; offline loop check; ship #10; canary. After EP001: workstreams F-N.
+
+## UPDATE 480 - 2026-10-19 ~23:00 local
+
+W681 COLLECTED (def1813). W687 built + director-reviewed + committed in .worktrees/W687 (30886d9; affected 363/0) - collect after
+W682 (disjoint files). Backup: verified git bundle uploading to private release backup-20261019 (draft until upload completes).
+RUNNING: W682 collect (chain .tmp/chain_w681_w683.sh -> W683 dispatch); W688f compliance-hook facts lane. NEXT: collect W687;
+design W688 (YouTube compliance by construction) from W686a/b + W688f; review W683; fix W684 pre-check failures
+(test_p04_sourcing_order, test_perf_invariants: P04 demand config fixtures lack seedCandidatesPerSlot; test_w517: reads P04 roles);
+collect W684; offline loop check; ship #10; canary.
