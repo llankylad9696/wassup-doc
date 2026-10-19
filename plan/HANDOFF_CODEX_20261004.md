@@ -6089,3 +6089,13 @@ W682 preview-first review+size cap+cause host+planProviderSearch split; W683 P05
 candidate-ledger); W684 P04 seed+frontier readers->P05 roles+budgets (P04 10 min, P05 60 min). Worktrees .worktrees/W680..W684;
 dispatch.out per order. COLLECT ORDER: W680, W681, W682, W683, W684 (each collect_lane.sh --merge <ID> <sha> after director
 review + commit in its worktree). Then offline loop harness check, ship #10 (+0840d94), canary to P12.
+
+## UPDATE 475 - 2026-10-19 ~18:45 local
+
+Lanes built + director-reviewed + committed in their worktrees: W680 a08abc5 (IA renditions/preview frames/field scope; director:
+CandidateV2 previewFrames optional, fail-closed config), W681 d14b960 (query anchors; QueryLedgerV2 optional query/queryKind),
+W682 6692b73 (preview-first, size cap, cause host, planProviderSearch split), W684 f099e77 (P04 seed, readers->P05 roles,
+budgets; director fixture fixes). W683 first stop: needs W682 exports -> re-dispatched by chain after W682 collects.
+RUNNING: W680 collect (plan/orders/W680/collect.out); chain .tmp/chain_w680_w683.sh: W681 collect -> W682 collect -> W683
+dispatch. NEXT: review/commit/collect W683, then collect W684 (its P06 pipeline test needs W683's P05 ledger roles), offline loop
+check, ship #10, canary.
