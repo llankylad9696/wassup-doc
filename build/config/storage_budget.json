@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "StorageBudgetV1",
+  "workspaceRoot": "..",
+  "areas": [
+    { "id": "git", "path": ".git", "budgetBytes": 3221225472, "reclaim": "manual" },
+    { "id": "worktrees", "path": ".worktrees", "budgetBytes": 8589934592, "reclaim": "lane-close-sweep" },
+    { "id": "build-runtime", "path": "build/runtime", "budgetBytes": 4294967296, "reclaim": "manual" },
+    { "id": "archive", "path": "archive", "budgetBytes": 2147483648, "reclaim": "prune-archives" },
+    { "id": "tmp", "path": ".tmp", "budgetBytes": 1073741824, "reclaim": "manual" },
+    { "id": "channels", "path": "../channels", "budgetBytes": 21474836480, "reclaim": "purge-episode-media" }
+  ],
+  "workspaceTotal": 42949672960
+}

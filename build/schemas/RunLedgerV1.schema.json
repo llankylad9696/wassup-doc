@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunLedgerV1.schema.json",
+  "title": "RunLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "episodeId",
+    "runId",
+    "stageId",
+    "attempt",
+    "startedAt",
+    "endedAt",
+    "wallClockMs",
+    "modelCalls",
+    "providerCalls",
+    "bytesWritten",
+    "bytesDeleted",
+    "status",
+    "previousHash",
+    "entryHash"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "RunLedgerV1" },
+    "episodeId": { "type": "string", "minLength": 1 },
+    "runId": { "type": "string", "minLength": 1 },
+    "stageId": { "type": "string", "minLength": 1 },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "endedAt": { "type": "string", "format": "date-time" },
+    "wallClockMs": { "type": "integer", "minimum": 0 },
+    "modelCalls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["route", "model", "inputTokens", "outputTokens", "costUsd"],
+        "properties": {
+          "route": { "type": "string", "minLength": 1 },
+          "model": { "type": "string", "minLength": 1 },
+          "inputTokens": { "type": "integer", "minimum": 0 },
+          "outputTokens": { "type": "integer", "minimum": 0 },
+          "costUsd": { "type": ["number", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "providerCalls": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "bytesWritten": { "type": "integer", "minimum": 0 },
+    "bytesDeleted": { "type": "integer", "minimum": 0 },
+    "status": { "type": "string", "minLength": 1 },
+    "previousHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "entryHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

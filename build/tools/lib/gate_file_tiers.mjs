@@ -246,6 +246,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/channel_target_locks.json",
   "build/config/platform_compliance_policy.json",
   "build/config/platform_compliance_locks.json",
+  "build/config/storage_budget.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
   "build/config/provider_capabilities.json",
@@ -998,6 +999,13 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/platform_compliance.mjs",
   "build/schemas/PlatformComplianceReceiptV1.schema.json",
   "build/tools/test_w688a_platform_compliance.mjs",
+  "plan/tools/storage_guard.mjs",
+  "plan/tools/blob_guard.sh",
+  "plan/tools/install_hooks.sh",
+  "build/tools/lib/run_ledger.mjs",
+  "build/schemas/RunLedgerV1.schema.json",
+  "plan/tools/test_storage_guard.mjs",
+  "build/tools/test_run_ledger.mjs",
   "build/tools/test_w687_rights_credits.mjs",
   "build/tools/test_w690f_claim_sources.mjs",
   "build/tools/test_sot_update.mjs",

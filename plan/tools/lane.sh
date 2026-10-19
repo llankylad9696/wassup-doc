@@ -95,6 +95,7 @@ if [ ! -d "$wt" ]; then
     bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
     touch "$stamp"
   fi
+  node "$root/plan/tools/storage_guard.mjs" --check >> "$root/.tmp/storage_guard.log" 2>&1 || echo "lane warning: storage over budget (see .tmp/storage_guard.log)" >&2
   added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }

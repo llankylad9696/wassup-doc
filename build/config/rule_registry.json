@@ -41,6 +41,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/storage_budget.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/provider_qualification_policy.json",
       "tier": "HARDCODED"
     },
@@ -5069,6 +5073,38 @@
       "enforcement": [
         {"kind": "guard", "file": "plan/tools/lane_close.sh", "symbol": "git merge-base --is-ancestor"},
         {"kind": "test", "file": "plan/tools/test_lane_close.mjs", "symbol": "lane_close sweep keeps worktrees with unmerged commits", "assertion": "keep W999: unmerged lane work"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "storage-budget-guard-and-blob-guard",
+      "statement": "The storage guard measures configured workspace areas without following links, warns at lane dispatch when budgets are exceeded, and the pre-commit blob guard refuses staged blobs larger than 20 MiB.",
+      "source": "W690i work order (2026-10-20); build/config/storage_budget.json",
+      "enforcement": [
+        {"kind": "guard", "file": "plan/tools/storage_guard.mjs", "symbol": "measureStorage"},
+        {"kind": "guard", "file": "plan/tools/blob_guard.sh", "symbol": "limit_bytes=$((20 * 1024 * 1024))"},
+        {"kind": "test", "file": "plan/tools/test_storage_guard.mjs", "symbol": "PASS storage guard symlink, budget exit, cache reuse, and blob guard checks", "assertion": "a staged blob above 20 MiB must be refused"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-storage-budget",
+      "statement": "build/config/storage_budget.json is an executable policy input and is HARDCODED; its registration and storage guard behavior are regression-tested.",
+      "source": "build/config/storage_budget.json (schemaVersion StorageBudgetV1); W690i work order (2026-10-20)",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"},
+        {"kind": "test", "file": "plan/tools/test_storage_guard.mjs", "symbol": "StorageBudgetV1", "assertion": "a changed budget hash must force a fresh measurement"}
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-storage-budget",
+      "statement": "build/config/storage_budget.json has an explicit rule-registry identity for generic config coverage checks while remaining a HARDCODED executable policy input.",
+      "source": "build/config/storage_budget.json; W690i work order (2026-10-20)",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"},
+        {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertConfigTierCoverage", "assertion": "assert(rules.some(rule => rule.id === ruleId), `${file} has no registry rule`);"}
       ],
       "status": "enforced"
     },
