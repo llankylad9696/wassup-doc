@@ -35,8 +35,8 @@ test("qualification refresh uses the provider-route tier set once",()=>{
 });
 
 test("ship refresh hook precedes qualification export",()=>{
-  const ship=fs.readFileSync(path.join(ROOT,"plan/tools/ship_release.sh"),"utf8");
   runEngineOnly(ROOT,"test_qualification_refresh.mjs ship hook assertions",()=>{
+    const ship=fs.readFileSync(path.join(ROOT,"plan/tools/ship_release.sh"),"utf8");
     const refresh=ship.indexOf("refresh_provider_qualifications.mjs"),exportLine=ship.indexOf("genesis_export=(--genesis)");
     assert.ok(refresh>=0&&exportLine>refresh,"ship refresh runs before W287 export");
     assert.ok(ship.includes('if [ "$genesis" != 1 ]; then say "refresh expired provider qualifications";'));
