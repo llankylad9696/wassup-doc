@@ -6065,3 +6065,14 @@ would fail P05 when >half are unusable media. W678a FACTS lane RUNNING (plan/ord
 IA query strings + returned titles, available derivative files, transport-failure causes, requirement coverage + accept-rate
 assumptions. NEXT: freeze W678 design from W678a (IA: best derivative under the transfer cap, reject at P04 when none fits;
 field-scoped IA query; transport cause host) -> build -> ship #10 with 0840d94 -> canary again.
+
+## UPDATE 473 - 2026-10-19 ~16:40 local
+
+USER DECISION (DECISIONS 5c4a6ca): media sourcing becomes a beat-by-beat gap-filling loop; EP001 waits for it. W678a facts
+(4e7053e): IA queries were 2-word fragments ("reservoir dead", "planning horizon"); one item in 228 requirements' top 3; P04
+"met" = declared 0.5 accept rate (real ~0.003); 345/389 requirements had IA-only candidates; TRANSPORT_FAILURE causes not
+persisted. FACTS LANES RUNNING (Luna): W679a (P04/P05 downstream contracts, gates, tests), W679b (reusable building blocks:
+search/review/materialize interfaces, state, budgets, pause/resume), W679c (requirement -> query path, anchors, unused provider
+query features). Outputs: .worktrees/W679{a,b,c}/plan/orders/W679?/facts.md. NEXT: director freezes W679 architecture design from
+the three fact sets, splits it into disjoint Luna build lanes (B/C equally), offline loop harness, then ship #10 + live run.
+Main also carries 0840d94 (P05 pre-content rejection fix), not yet shipped.
