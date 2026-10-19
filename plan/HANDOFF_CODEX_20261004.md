@@ -5993,3 +5993,10 @@ for it, then collects W675 (c2ebb98) and dispatches W676. If the session ends: c
 `bash plan/tools/lane.sh` dispatch of W676 per plan/orders/W676/W676.opus.md if the chain did not reach it.
 NEXT unchanged from 463: review + collect W676 -> ship #9 -> .tmp/ep001_canary_p13.sh -> one ship #10 for downstream defects ->
 P05 budget from measured accept rate. Usage 12:30: 5h 39%, weekly 62%.
+
+## UPDATE 465 - 2026-10-19 ~12:50 local
+
+W671 collect FAILED (rc 66): test_archival_sources.mjs still asserted pre-W671 DPLA behaviour (preview-only items as candidates,
+one page). Director fix 104e3ce on the W671 branch updates the assertions to the W671 design item 7. Re-collect RUNNING via
+.tmp/chain2_w671_w675_w676.sh (W671 104e3ce -> W675 c2ebb98 -> W676 dispatch). Outputs: plan/orders/W671|W675/collect.out,
+plan/orders/W676/dispatch.out. NEXT as in 464.
