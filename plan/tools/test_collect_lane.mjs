@@ -59,6 +59,23 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
     }finally{remove(repo);}
   }
   {
+    // 2026-10-19 W671: a tracked report.md modified in main (a dispatch's last message) and a leftover integration worktree from a
+    // failed collect no longer block the retry.
+    const repo=fixture();
+    try{
+      fs.writeFileSync(path.join(repo,"plan/orders/W642/report.md"),"old report\n"); git(repo,"add","plan/orders/W642/report.md"); git(repo,"commit","-m","tracked report");
+      const sha=laneCommit(repo,{"lane.txt":"lane\n","plan/orders/W642/report.md":"lane report\n"});
+      fs.writeFileSync(path.join(repo,"plan/orders/W642/report.md"),"dispatch last message\n");
+      git(repo,"worktree","add","--detach",path.join(repo,".worktrees","collect-W642"),"HEAD");
+      const result=collect(repo,sha,'node -e "process.exit(0)"');
+      assert.equal(result.status,0,result.stderr+result.stdout);
+      assert.match(result.stdout,/COLLECT_OK W642/);
+      assert.equal(fs.readFileSync(path.join(repo,"plan/orders/W642/report.md"),"utf8").replaceAll("\r\n","\n"),"lane report\n");
+      assert.equal(fs.readFileSync(path.join(repo,"plan/orders/W642/report.lane-copy.md"),"utf8"),"dispatch last message\n","the modified local report is kept as a copy");
+      assert.ok(!fs.existsSync(path.join(repo,".worktrees/collect-W642")));
+    }finally{remove(repo);}
+  }
+  {
     const repo=fixture();
     try{
       const sha=laneCommit(repo,{"lane.txt":"lane\n"}); const preHead=git(repo,"rev-parse","HEAD");

@@ -12,15 +12,29 @@ if [ "${1:-}" = "--merge" ]; then
   pre="$(git rev-parse HEAD)"
   integration_name="collect-$id"
   integration="$root/.worktrees/$integration_name"
-  [ ! -e "$integration" ] || { echo "collect refused: integration worktree exists: $integration_name" >&2; exit 64; }
+  # A previous failed collect may leave its integration worktree; a registered one is retired (retire_worktrees.sh never follows
+  # links), anything else at that path is refused.
+  if [ -e "$integration" ]; then
+    if git worktree list --porcelain | grep -Fxq "worktree $(cygpath -m "$integration" 2>/dev/null || printf '%s' "$integration")"; then
+      echo "collect note: retiring leftover integration worktree $integration_name"
+      bash plan/tools/retire_worktrees.sh "$integration_name"
+    fi
+    [ ! -e "$integration" ] || { echo "collect refused: integration worktree exists: $integration_name" >&2; exit 64; }
+  fi
   mkdir -p "$root/.worktrees"
 
   report="plan/orders/$id/report.md"
-  if [ -f "$report" ] && ! git ls-files --error-unmatch "$report" >/dev/null 2>&1 &&
-     git ls-tree -r --name-only "$lane_commit" -- "$report" | grep -Fxq "$report"; then
+  if [ -f "$report" ] && git ls-tree -r --name-only "$lane_commit" -- "$report" | grep -Fxq "$report"; then
     lane_copy="plan/orders/$id/report.lane-copy.md"
-    [ ! -e "$lane_copy" ] || { echo "collect refused: destination exists: $lane_copy" >&2; exit 64; }
-    mv -- "$report" "$lane_copy"
+    if ! git ls-files --error-unmatch "$report" >/dev/null 2>&1; then
+      [ ! -e "$lane_copy" ] || { echo "collect refused: destination exists: $lane_copy" >&2; exit 64; }
+      mv -- "$report" "$lane_copy"
+    elif ! git diff --quiet -- "$report"; then
+      # A tracked report modified in the main checkout (e.g. a dispatch's last message) would abort the final merge: keep the local
+      # text as a copy and restore the committed report.
+      [ ! -e "$lane_copy" ] || lane_copy="plan/orders/$id/report.lane-copy.$(date +%s).md"
+      cp -- "$report" "$lane_copy" && git checkout -- "$report"
+    fi
   fi
 
   git worktree add --detach "$integration" "$pre" >/dev/null
@@ -103,6 +117,8 @@ if [ "${1:-}" = "--merge" ]; then
     git merge --ff-only "$merge_commit"
   elif ! git merge --no-ff -m "Merge $id (gated at ${merge_commit:0:12})" "$merge_commit"; then
     git merge --abort || true
+    # The gated merge commit stays reachable by its sha; the worktree would only block the retry.
+    bash plan/tools/retire_worktrees.sh "$integration_name"
     echo "COLLECT_MAIN_MOVED_CONFLICT $id integration=$merge_commit"
     exit 67
   fi
