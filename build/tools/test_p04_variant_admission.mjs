@@ -19,10 +19,11 @@ for(const providerId of ["internet-archive","europeana","dpla","nara","wikimedia
   assert.ok(variants.length,`${providerId} builds variants`);
   for(const variant of variants)assert.equal(variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement),planShortShapeSources(requirement)),true,`${providerId} ${variant.query} is admitted`);
 }
-assert.deepEqual(planShortShapeSources(requirement),["Las Vegas skyline desert"]);
-assert.deepEqual(planShortShapeSources({...requirement,visualPlan:{...requirement.visualPlan,schemaVersion:"other"}}),[]);
-const short={mode:"exact-query",exactQuery:"Las Vegas",entities:[],places:[],eras:[],exclusions:[]};
-assert.equal(variantContextMatchesRequirement(short,protectedContext,[],planShortShapeSources(requirement)),true,"the builder's plan literal admits its short prefix");
+assert.deepEqual(planShortShapeSources(requirement),["Hoover Dam","Lake Mead"]);
+assert.deepEqual(planShortShapeSources({...requirement,inventoryQuery:{protectedContext:{entities:[],places:[]}}}),[]);
+assert.deepEqual(planShortShapeSources(requirement,"stock"),["Hoover Dam","Lake Mead","Las Vegas skyline desert"],"stock short shapes may also come from the plan phrase");
+const short={mode:"exact-query",exactQuery:"Hoover",entities:[],places:[],eras:[],exclusions:[]};
+assert.equal(variantContextMatchesRequirement(short,protectedContext,[],planShortShapeSources(requirement)),true,"an entity/place anchor admits its short prefix");
 assert.equal(variantContextMatchesRequirement({...short,exactQuery:"Vegas"},protectedContext,[],planShortShapeSources(requirement)),false,"the short query must be a word prefix");
 
 // The adapter owns the narrow skip path: malformed variants are recorded while provider-level failures still use the catch.

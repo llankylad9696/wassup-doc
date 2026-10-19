@@ -766,6 +766,8 @@ function recordEntry(runId, query, queryVariantId, pageKey, cursor, {rawResponse
     runId,
     requirementId: query.requirementId,
     providerId: query.providerId,
+    query: query.resolvedRequest?.nativeQuery?.query ?? query.query,
+    queryKind: query.queryKind,
     ...(query.filters?.some?.(row=>row.name==="mediaType"&&row.value==="model3d")?{mediaType:"model3d"}:{}),
     queryVariantId,
     pageKey,
@@ -1431,7 +1433,7 @@ function pageRows(frontier) {
       visited.add(key);
       const page = getPageCheckpoint(frontier, query, cursor, adapter);
       if (!page.checkpoint?.pageEntry) break;
-      rows.push(page.checkpoint.pageEntry);
+      rows.push({...page.checkpoint.pageEntry, query: query.resolvedRequest?.nativeQuery?.query ?? query.query, queryKind: query.queryKind});
       if (["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break;
       cursor = page.checkpoint.pageEntry.nextCursor;
     }

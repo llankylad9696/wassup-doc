@@ -437,7 +437,9 @@ function boundedProviderMetadata(value, depth = 0) {
   if (typeof value === "number" || typeof value === "boolean") return value;
   if (Array.isArray(value)) return value.slice(0, 100).map(item => boundedProviderMetadata(item, depth + 1)).filter(item => item !== undefined);
   if (typeof value !== "object") return undefined;
-  return Object.fromEntries(Object.entries(value).slice(0, 100).map(([key, item]) => [key, boundedProviderMetadata(item, depth + 1)]).filter(([, item]) => item !== undefined));
+  return Object.fromEntries(Object.entries(value).slice(0, 100).map(([key, item]) => [key, key === "previewFrames" && Array.isArray(item)
+    ? item.filter(url => typeof url === "string" && /^https:\/\//i.test(url)).slice(0, 6)
+    : boundedProviderMetadata(item, depth + 1)]).filter(([, item]) => item !== undefined));
 }
 
 // NARA catalog v2 filters are separate URL parameters. Written into q as field clauses ("x AND typeOfMaterials:...",
@@ -1094,6 +1096,12 @@ function iaAllowedRights(value) {
 
 export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 80, qualificationProbe = false, page = 1} = {}) {
   const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(20, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
+  const demand = mediaType === "video" ? JSON.parse(fs.readFileSync(new URL("../../../config/p05_demand.json", import.meta.url), "utf8")) : null;
+  const maxTransferBytes = Number(demand?.transfer?.maxBytes);
+  const reviewHeights = Array.isArray(demand?.reviewRendition?.minHeights) ? demand.reviewRendition.minHeights.map(Number).filter(Number.isFinite) : [];
+  const maxPreviewFrames = Math.max(0, Math.min(6, Number(demand?.preview?.maxFrames) || 0));
+  // Fail closed: a missing cap or height ladder must stop the search, never silently reject every video.
+  if (mediaType === "video" && (!(maxTransferBytes > 0) || !reviewHeights.length)) throw new ProviderAdapterError("internet-archive", "config-invalid", "p05_demand.json transfer.maxBytes and reviewRendition.minHeights are required for video renditions");
   const output = [];
   const diagnostics = {rejectionReasons: {}, rejections: []};
   let metadataRequests = 0;
@@ -1102,7 +1110,7 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
   for (let pageIndex = 0; pageIndex < 4 && output.length < wanted && metadataRequests < maxMetadataRequests; pageIndex++) {
   const pageNumber = firstPage + pageIndex;
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
+    q: nativeQuery?.params?.q || `(${query}) AND (title:(${query}) OR subject:(${query}) OR description:(${query})) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, page: pageNumber, output: "json",
   }), {requestJson: request});
   totalAvailable = Number(search.response?.numFound ?? totalAvailable);
@@ -1113,12 +1121,36 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
     if (!doc.identifier) { reject(diagnostics, "missing-provider-id"); continue; }
     metadataRequests++;
     const meta = await json("internet-archive", `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`, {requestJson: request});
-    const files = meta.files || [], direct = files.find(file => {
+    const files = meta.files || [];
+    let direct = files.find(file => {
       const descriptor = `${file.format || ""} ${file.name || ""}`;
       return mediaType === "video" ? /mpeg4|h\.264|mp4/i.test(descriptor)
         : mediaType === "audio" ? /mp3|mpeg audio|flac|waveform audio|\bwav\b|ogg|m4a/i.test(descriptor)
           : mediaType === "document" ? /pdf|jpeg|png|tiff/i.test(descriptor) : /jpeg|png|tiff/i.test(descriptor);
     });
+    let previewFrames = [];
+    if (mediaType === "video") {
+      const videoFiles = files.filter(file => {
+        const descriptor = `${file.format || ""} ${file.name || ""}`;
+        return !/^thumbnail$/i.test(String(file.format || "").trim())
+          && !/(?:^|\/)\.thumbs\//i.test(String(file.name || ""))
+          && /mpeg4|h\.264|mp4/i.test(descriptor)
+          && Number.isFinite(Number(file.size)) && Number(file.size) > 0;
+      }).map(file => ({...file, _size: Number(file.size), _height: Number(file.height) || 0}));
+      const underCap = videoFiles.filter(file => file._size <= maxTransferBytes);
+      direct = null;
+      for (const height of reviewHeights) {
+        const rendition = underCap.filter(file => file._height >= height).sort((a, b) => a._size - b._size)[0];
+        if (rendition) { direct = rendition; break; }
+      }
+      if (!direct) direct = underCap.sort((a, b) => b._size - a._size)[0] || null;
+      if (!direct) { reject(diagnostics, "no-rendition-under-cap", doc.identifier); continue; }
+      const thumbs = files.filter(file => /^thumbnail$/i.test(String(file.format || "").trim()) || /\.thumbs\/[^/]+\.jpg$/i.test(String(file.name || "")))
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+      const picks = Math.min(maxPreviewFrames, thumbs.length);
+      const indexes = picks === 1 ? [0] : Array.from({length: picks}, (_, index) => Math.round(index * (thumbs.length - 1) / (picks - 1)));
+      previewFrames = indexes.map(index => `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${String(thumbs[index].name || "").split("/").map(encodeURIComponent).join("/")}`);
+    }
     if (!direct?.name) { reject(diagnostics, "no-media-file", doc.identifier); continue; }
     const thumbnail = files.find(file => /thumbnail|__ia_thumb\.jpg/i.test(`${file.format || ""} ${file.name || ""}`));
     const metadata = meta.metadata || {};
@@ -1133,8 +1165,9 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
       previewUrl: thumbnail ? `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(thumbnail.name)}` : `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
       downloadUrl: `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(direct.name)}`,
       recordUrl: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`, creator: metadata.creator, date: metadata.date || doc.year,
-      width: direct.width, height: direct.height, duration, sizeBytes, bytes: sizeBytes, format: direct.format || null, mimeType: direct.mimeType || direct.mimetype || null,
+      width: Number(direct.width) || null, height: Number(direct.height) || null, duration, sizeBytes, bytes: sizeBytes, format: direct.format || null, mimeType: direct.mimeType || direct.mimetype || null,
       technicalEvidence: {width: Number(direct.width) || null, height: Number(direct.height) || null, bytes: sizeBytes, durationMs: duration === null ? null : duration * 1000, format: direct.format || null, mimeType: direct.mimeType || direct.mimetype || null}, rawRights,
+      ...(mediaType === "video" ? {providerMetadata: {previewFrames}} : {}),
       attribution: "Internet Archive; verify the item-level license or copyright-status evidence before publication.",
     });
   }
