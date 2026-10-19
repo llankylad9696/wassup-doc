@@ -5805,3 +5805,13 @@ W653 COLLECTED (258a8d3; isolated gate 340 tests, no FAIL): DPLA/Trove -> archiv
 context into exact-query for non-text kinds instead of throwing. Queued for batched ship #5 - do NOT ship while the canary runs
 (sync would change the channel tree mid-stage). Canary still in P05 (t=25m+, progressing); ~80 Haiku bridge answers submitted.
 Next: keep answering P05 bridge groups; when canary stops before P07, ship #5 (W653), re-run P04 delta for DPLA/USGS, continue P07-P13.
+
+## UPDATE 449 - 2026-10-19 ~02:55 local
+
+Canary on cc2f332 STOPPED before P07 (rc 0): P01-P06 progressed. Wall clock: P03 128.9 s (SLOWER_FOR_SAME_WORK, reran: REUSE_AUDIT
+receipt-missing), P04 446 s, P05 2006 s (CPU hotspot + ~93 Haiku bridge confirmations), P06 40 s.
+RUNNING: ship #5 `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` (W653) -> plan/orders/W449/ship_20261019c_runner.out
+(final line "ship rc=N"). RUNNING: W654a facts lane (P03 re-plan "editorial transport envelope differs from dispatched route": all 8
+re-plans failed and kept original plans; P03/P06 receipt-missing reuse) -> plan/orders/W654a/facts.md in .worktrees/W654a.
+Next: after ship rc=0, rerun canary `bash .tmp/ep001_canary_p07.sh` (P04 delta for DPLA/USGS) - consider stop-before P08 next;
+write W654 fix from W654a facts; batch into ship #6.
