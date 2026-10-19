@@ -21,15 +21,20 @@ export function planRouteRequalification(states){
 }
 
 export const ROUTES=[
-  {id:"p12-actual-media",record:RECORDS["p12-actual-media"],command:"node build/tools/qualify_gemini_actual_media.mjs --root <root> --manifest build/qualification/benchmarks/gemini_actual_media_v1/manifest.json --max-usd 0 --live",args:["build/tools/qualify_gemini_actual_media.mjs","--root","<root>","--manifest","build/qualification/benchmarks/gemini_actual_media_v1/manifest.json","--max-usd","0","--live"],check:root=>validateGeminiActualMediaQualification({root}).ok===true},
+  {id:"p12-actual-media",record:RECORDS["p12-actual-media"],command:"node build/tools/qualify_gemini_actual_media.mjs --root <root> --manifest build/qualification/benchmarks/gemini_actual_media_v1/manifest.json --out <out> --max-usd 0 --live",args:["build/tools/qualify_gemini_actual_media.mjs","--root","<root>","--manifest","build/qualification/benchmarks/gemini_actual_media_v1/manifest.json","--out","<out>","--max-usd","0","--live"],outPrefix:"build/qualification/gemini_actual_media_v1_live_",check:root=>validateGeminiActualMediaQualification({root}).ok===true},
   {id:"p09-audio",record:RECORDS["p09-audio"],command:"node build/tools/qualify_gemini_p_audio.mjs --root <root> --manifest build/qualification/benchmarks/gemini_p_audio_v1/manifest.json --max-requests 8 --max-usd 0 --live",args:["build/tools/qualify_gemini_p_audio.mjs","--root","<root>","--manifest","build/qualification/benchmarks/gemini_p_audio_v1/manifest.json","--max-requests","8","--max-usd","0","--live"],check:root=>{const authority=validateGeminiPAudioAuthority({root});return validateGeminiPAudioQualification({root,authority}).ok===true;}},
   {id:"p12-watchthrough-image",record:RECORDS["p12-watchthrough-image"],command:"node build/tools/qualify_luna_image_watchthrough.mjs",args:["build/tools/qualify_luna_image_watchthrough.mjs"],check:root=>inspectLunaImageWatchthroughQualification({root}).status==="PASS"},
 ];
 
 function fileHash(root,relative){try{return crypto.createHash("sha256").update(fs.readFileSync(path.join(root,relative))).digest("hex");}catch{return null;}}
 function status(route,root){try{return route.check(root);}catch{return false;}}
+// The actual-media qualifier requires a fresh evidence directory per run (--out; an existing one is refused without --resume).
+export function routeArgs(route,root,now=new Date()){
+  const out=route.outPrefix?`${route.outPrefix}${now.toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z")}`:null;
+  return route.args.map(arg=>arg==="<root>"?root:arg==="<out>"?out:arg);
+}
 function run(route,root){
-  const args=route.args.map(arg=>arg==="<root>"?root:arg);
+  const args=routeArgs(route,root);
   return new Promise(resolve=>{
     const started=Date.now();let settled=false,timer;
     let log="ignore";

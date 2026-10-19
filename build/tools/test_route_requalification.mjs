@@ -5,13 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
-import {planRouteRequalification,ROUTES} from "./refresh_route_qualifications.mjs";
+import {planRouteRequalification,ROUTES,routeArgs} from "./refresh_route_qualifications.mjs";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const EXPECTED={
   "p12-actual-media":{
     record:"build/qualification/gemini_actual_media_v1.json",
-    command:"node build/tools/qualify_gemini_actual_media.mjs --root <root> --manifest build/qualification/benchmarks/gemini_actual_media_v1/manifest.json --max-usd 0 --live",
+    command:"node build/tools/qualify_gemini_actual_media.mjs --root <root> --manifest build/qualification/benchmarks/gemini_actual_media_v1/manifest.json --out <out> --max-usd 0 --live",
   },
   "p09-audio":{
     record:"build/qualification/gemini_p_audio_v1.json",
@@ -30,6 +30,11 @@ assert.deepEqual(planRouteRequalification([
 ]),["p09-audio","p12-watchthrough-image"]);
 assert.deepEqual(Object.fromEntries(ROUTES.map(route=>[route.id,{record:route.record,command:route.command}])),EXPECTED);
 for(const route of ROUTES.filter(item=>item.id!=="p12-watchthrough-image"))assert.match(route.command,/--max-usd 0/);
+// Ship #9 (2026-10-19): the actual-media qualifier was started without --out and failed before any request; every run now gets
+// a fresh evidence directory, and no argument is ever null.
+const actual=ROUTES.find(route=>route.id==="p12-actual-media"),actualArgs=routeArgs(actual,"R",new Date("2026-10-19T12:00:00.123Z"));
+assert.equal(actualArgs[actualArgs.indexOf("--out")+1],"build/qualification/gemini_actual_media_v1_live_20261019T120000Z");
+for(const route of ROUTES)assert.ok(routeArgs(route,"R").every(arg=>typeof arg==="string"&&arg!=="<out>"&&arg!=="<root>"),route.id);
 
 runEngineOnly(ROOT,"test_route_requalification.mjs ship hook assertions",()=>{
   const ship=fs.readFileSync(path.join(ROOT,"plan/tools/ship_release.sh"),"utf8");
