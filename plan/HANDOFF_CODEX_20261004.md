@@ -5907,3 +5907,12 @@ challenges (W667a) - this was ALREADY ruled 2026-10-16 (UPDATE 356: no bypass, n
 (0c2c656). W666 superseded. Speed finding: collect gate cache roots point at the fresh integration worktree, so every collect reruns
 ~all affected tests (no-prior-pass) -> next order: share the main canonical cache (identity-bound).
 Next: ship #8 (batched four + receipts), then canary from P04.
+
+## UPDATE 458 - 2026-10-19 ~07:52 local
+
+Ship #7 DONE rc 0 (W660 verified: adopt 45 s, no critical replay). Batched gate W662+W663+W665+W668 PASSED -> merge 1343a33,
+COLLECTED 596fe69 (gate fixes: two tier-table fixtures, runEngineOnly read). collect_lane.sh now shares the ship test cache and moves
+untracked lane report copies aside (ff01a5c). RUNNING: ship #8 -> plan/orders/W449/ship_20261019f_runner.out; W665 auto-refresh
+re-qualified brandfetch/nasa-3d/polyhaven live in 3 s (receipts committed). Next after rc 0: canary from P04
+(`bash .tmp/ep001_canary_p07.sh`, stop-before P07; answer Haiku bridge groups) - expect archives first, P06_MIX_SHORTFALL if real
+media still short, RATE_LIMIT_DEFECT review lines if any 429. Usage 5h ~50%, weekly ~52%.
