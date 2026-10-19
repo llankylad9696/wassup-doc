@@ -142,12 +142,12 @@
       "basis": "provisional: requirements ~ old S07/S09-S11 (each under 5 min measured); tighten from the EP001 timing ledger (W455)"
     },
     "P04": {
-      "budgetMs": 1800000,
-      "basis": "W552 demand-driven discovery closes each requirement when enough reviewable candidates exist and hands typed gaps to the widen path at thirty minutes."
+      "budgetMs": 600000,
+      "basis": "W679 seed search: first cascade stage per beat; the P05 loop searches further."
     },
     "P05": {
-      "budgetMs": 1800000,
-      "basis": "W557 demand-driven P05 checks best-first waves and hands typed gaps off at a thirty-minute wall budget."
+      "budgetMs": 3600000,
+      "basis": "W679 beat loop: review, replenish search and share within one budget."
     },
     "P06": {
       "budgetMs": 900000,

@@ -32,7 +32,7 @@ export function loadReplacementInputs(context, {readArtifact = readPArtifact} = 
   const read = (stageId, role, schema) => readArtifact({context, stageId, role, schema});
   return {
     opportunities: read("P03", "opportunities", "PipelineArtifactSetV1").items,
-    queryLedger: read("P04", "query-ledger", "PipelineArtifactSetV1").items,
+    queryLedger: read("P05", "query-ledger", "PipelineArtifactSetV1").items,
     inventorySummary: read("P06", "inventory-summary", "InventorySummaryV1"),
     sourceMaterializations: read("P06", "source-materializations", "AssetMaterializationManifestV1"),
     candidates: read("P06", "candidates", "PipelineArtifactSetV1").items,

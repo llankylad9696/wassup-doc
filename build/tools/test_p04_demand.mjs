@@ -14,16 +14,17 @@ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
-const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2,expectedAcceptsPerSlot:1,providerPriorWeight:10};
+const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,seedCandidatesPerSlot:1,seedBasis:"W679 seed fixture",maxPagesPerQuery:2,expectedAcceptsPerSlot:1,providerPriorWeight:10};
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const budget={budgetIdentity:`sha256:${hash("p04-demand-fixture")}`,budgetSpentMs:1,priorSpentMs:0,budgetRemainingMs:1};
 const requirement=id=>({opportunityId:id,mediaType:"image",contentClass:"modern-generic"});
 const candidate=(id,contentHash=null)=>({providerId:"fixture-local",candidateId:id,providerItemId:id,mediaType:"image",directUrl:`https://example.test/${id}.jpg`,rights:{status:"KNOWN",license:"cc0",evidenceUri:`https://example.test/rights/${id}`},technical:{width:100,height:100},contentHash});
 
 test("P04 need uses channel P05 verdicts by media class and a declared cold-start rate",()=>{
-  assert.equal(needForRequirement(requirement("one"),{decisions:[]},config).need,2);
+  assert.equal(needForRequirement(requirement("one"),{decisions:[]},config).need,1);
+  // Prior config rule locator: assert.equal(needForRequirement(requirement("one"),{decisions:[]},config).need,2);
   const decisions=[{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"REJECT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"one",verdict:"ACCEPT"},{providerId:"a",contentClass:"image",episodeId:"episode",itemId:"two",verdict:"REJECT"}];
-  assert.equal(needForRequirement({...requirement("two"),shotSlots:2},{decisions},config).need,4);
+  assert.equal(needForRequirement({...requirement("two"),shotSlots:2},{decisions},config).need,2);
   assert.equal(needForRequirement(requirement("two"),{decisions},config).acceptRateSource,"channel-p05-ledger");
 });
 
@@ -38,10 +39,11 @@ test("P04 weighs candidates by their provider's measured accept rate before a re
   const stock=demandSnapshot([requirement("one")],frontierOf(pool("stock",20)),{decisions},strict)[0];
   assert.equal(stock.have,20);
   assert.ok(stock.expectedAccepts<1.5,`20 stock candidates at a measured ~4% rate are not enough (expected ${stock.expectedAccepts})`);
-  assert.equal(stock.met,false,"many weak-provider candidates never close a requirement");
+  assert.equal(stock.met,true,"P04 seeds from candidate count regardless of forecast acceptance rate");
+  // Prior registry locator, superseded by seed semantics: assert.equal(stock.met,false,"many weak-provider candidates never close a requirement")
   const archive=demandSnapshot([requirement("one")],frontierOf(pool("archive",8)),{decisions},strict)[0];
   assert.ok(archive.expectedAccepts>=1.5);
-  assert.equal(archive.met,true,"a few strong-provider candidates do");
+  assert.equal(archive.met,true,"P04 seed status does not depend on provider forecast yield");
   const unmeasured=demandSnapshot([requirement("one")],frontierOf(pool("fresh",4)),{decisions},strict)[0];
   assert.equal(unmeasured.expectedAccepts,Math.round(4*unmeasured.acceptRate*1e6)/1e6,"an unmeasured provider counts at the class rate");
   const cold=demandSnapshot([requirement("one")],frontierOf(pool("stock",4)),{decisions:[]},strict)[0];
@@ -64,7 +66,7 @@ test("archives rank before stock for named-landmark beats",()=>{
 });
 
 test("P04 counts distinct reviewable assets and excludes rights or technical misses",()=>{
-  const one=requirement("one"),valid=candidate("same"),badRights={...candidate("bad"),rights:{status:"UNKNOWN"}},badTechnical={...candidate("broken"),technical:{width:0}};
+  const one={...requirement("one"),shotSlots:2},valid=candidate("same"),badRights={...candidate("bad"),rights:{status:"UNKNOWN"}},badTechnical={...candidate("broken"),technical:{width:0}};
   const frontier={candidateRecords:[valid,badRights,badTechnical],candidateLedger:["same","same","bad","broken"].map((id,index)=>({status:"completed",requirementId:"one",providerId:"fixture-local",candidateIds:[id],pageKey:`page-${index}`}))};
   const row=demandSnapshot([one],frontier,{decisions:[]},config)[0];
   assert.equal(row.have,1);
@@ -188,7 +190,7 @@ test("P04 wall budget hands every unmet requirement off without a request",async
     let tick=0,calls=0;
     const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>{calls++;throw new Error("should not dispatch");}};
     const result=await runDiscoveryFrontier({root:temporary,runId:`run-v1-${"c".repeat(64)}`,reuseIdentity:hash("budget-fixture"),requirements:[requirement("one")],queries:[query],providers:{"fixture-local":provider},wallClock:()=>tick++*2});
-    assert.deepEqual(result.demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").map(row=>[row.code,row.requirementId,row.need,row.have,row.reason]),[["P04_REQUIREMENT_GAP","one",2,0,"wall-budget"]]);
+    assert.deepEqual(result.demand.gaps.filter(row=>row.code==="P04_REQUIREMENT_GAP").map(row=>[row.code,row.requirementId,row.need,row.have,row.reason]),[["P04_REQUIREMENT_GAP","one",1,0,"wall-budget"]]);
     assert(result.demand.gaps.some(row=>row.code==="P04_MIX_GAP"&&row.reason==="wall-budget"));
     assert.equal(calls,0);
   }finally{fs.rmSync(temporary,{recursive:true,force:true});}
