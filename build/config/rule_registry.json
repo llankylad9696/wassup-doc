@@ -5638,6 +5638,25 @@
       "status": "enforced"
     },
     {
+      "id": "ia-rendition-under-transfer-cap",
+      "statement": "Internet Archive video candidates use the smallest rendition meeting the review height under the transfer cap, carry preview frames, and match title/subject/description.",
+      "source": "plan/orders/W680: Internet Archive rendition, preview frame, and field-scoped query contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/providers/archival_sources.mjs",
+          "symbol": "searchInternetArchive"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w680_ia_renditions.mjs",
+          "symbol": "Internet Archive rendition selection, preview frames, and field-scoped query",
+          "assertion": "assert.deepEqual(normalized.transferRecipe.providerMetadata.previewFrames, raw.providerMetadata.previewFrames)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-judge-cheap-band",
       "statement": "Every P05 Haiku request stays under the configured cheap-band input ceiling (below 100k tokens); an oversized batch splits and a single oversized request is refused.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",
@@ -5672,6 +5691,17 @@
           "symbol": "haikuCalls",
           "assertion": "assert.equal(haikuCalls,1,\"a saved pair is never judged again\")"
         }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-preview-first-review",
+      "statement": "P05 judges available preview images before media transfer, rejects preview-proven mismatches without transferring the media, and enforces the configured transfer cap before materialization.",
+      "source": "plan/orders/W679/W679.opus.md: preview-first review (frozen 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"adaptS13S15CandidateChecks"},
+        {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"buildP05JudgeSheet"},
+        {"kind":"test","file":"build/tools/test_w682_preview_first.mjs","symbol":"preview reject","assertion":"preview reject closes before full-media transfer"}
       ],
       "status": "enforced"
     },
@@ -6957,6 +6987,17 @@
         {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"skippedVariants"},
         {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"planningSkips"},
         {"kind":"test","file":"build/tools/test_p04_variant_admission.mjs","symbol":"p04-variant-fail-narrow-and-footage-queries assertions","assertion":"assert.match(adapterSource,/skippedVariants"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "archival-query-named-anchor",
+      "statement": "When an archival query requirement has a place or entity anchor, every dispatched query names a ranked anchor; short profile shapes derive only from entity or place anchors, and the query ledger records the native query and query kind.",
+      "source": "plan/orders/W681/W681.opus.md steps 1-4 (frozen 2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/query_builders/shared.mjs","symbol":"anchorPlanQuery"},
+        {"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"recordEntry"},
+        {"kind":"test","file":"build/tools/test_w681_query_anchors.mjs","symbol":"archival-query-named-anchor assertions","assertion":"plan query receives its best ranked place/entity anchor"}
       ],
       "status": "enforced"
     },

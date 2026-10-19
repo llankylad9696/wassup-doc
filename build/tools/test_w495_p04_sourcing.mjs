@@ -165,13 +165,14 @@ test("W496 shot plans drive the search set: archives get subject/location (+era 
   const requirement = {...p03Row, visualPlan, inventoryQuery: {protectedContext}};
   // W535: a provider with its own probe-derived profile follows that profile; the family plan applies only to the rest.
   const archive = buildQueryVariants({requirement, providerId: "nasa-svs", contract: loadProviderContract(".", "nasa-svs"), protectedContext});
-  assert.deepEqual(archive.map(row => row.query), ["Hoover Dam concrete pour", "Black Canyon aerial", "Hoover Dam construction 1933"]);
+  // W681: an archival plan phrase naming no requirement entity/place carries the best-ranked place ("Colorado River").
+  assert.deepEqual(archive.map(row => row.query), ["Hoover Dam concrete pour", "Colorado River Black Canyon aerial", "Hoover Dam construction 1933"]);
   const profiled = buildQueryVariants({requirement, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
   assert.equal(profiled[0].query, "Hoover Dam", "Internet Archive leads with its profile's first shape (literal.2words)");
   assert.ok(profiled.every(row => variantContextMatchesRequirement(row.protectedContext, protectedContext, planQueryValues(requirement))), "every profile variant passes P04 admission (anchors it names, or a short anchor prefix)");
   assert.equal(archive[0].protectedContext.mode, "structured", "a phrase naming an anchor carries it");
   assert.deepEqual(archive[0].protectedContext.places, ["Hoover Dam"]);
-  assert.equal(archive[1].protectedContext.mode, "exact-query", "a phrase with no anchor is sent exactly");
+  assert.deepEqual(archive[1].protectedContext.places, ["Colorado River"], "an archival phrase with no anchor carries the anchor W681 prefixed");
   const stockContract = loadProviderContract(".", "unsplash");
   const stock = buildQueryVariants({requirement, providerId: "unsplash", contract: stockContract, protectedContext});
   assert.deepEqual(stock.map(row => row.query), ["concrete pouring construction", "Black Canyon aerial", "workers pouring concrete"]);

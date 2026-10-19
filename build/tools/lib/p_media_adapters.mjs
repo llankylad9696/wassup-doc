@@ -119,9 +119,8 @@ export function buildP04Model3dVariants({root,requirement,providerId,provider,co
   });
 }
 
-export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false, openOnly = false} = {}) {
-  const run = context?.services?.providerFrontier;
-  if(typeof run==="function")return run({context,requirements,queries});
+const providerSearchPlanRequirements=new WeakMap();
+export async function planProviderSearch({context, requirements, fillProviders = false, queries = []} = {}) {
   const registry = read(context.root, "build/config/provider_registry.json");
   const contractDoc = read(context.root, "build/config/provider_contracts.json");
   const providers = {};
@@ -162,13 +161,13 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
         const built=selected.some(row=>row.providerId===providerId)?buildQueryVariants(requestOptions):[];
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
         const variants=supplied.length?supplied:queries.length===0?built:[];
-        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement),planShortShapeSources(requirement))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:variant.query??null});continue;}const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement),planShortShapeSources(requirement,variant.queryKind))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:variant.query??null});continue;}const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
         const acceptedMediaKinds=contract.query?.acceptedMediaKinds||[];
         if(queries.length===0&&!kind&&acceptedMediaKinds.includes("video")&&acceptedMediaKinds.some(value=>value!=="video")&&contract.filters?.supported?.includes("mediaType")&&targetMovingFootage){
           const videoRequirement={...requirement,mediaType:"video",requestedMediaType:"video",filters:{...(requirement.filters||{}),mediaType:"video"}};
           for(const queryVariant of buildQueryVariants({...requestOptions,requirement:videoRequirement})){
             const valid=validateQueryVariant(queryVariant);
-            if(!valid.ok||queryVariant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(queryVariant.protectedContext,protectedContext,planQueryValues(videoRequirement),planShortShapeSources(videoRequirement))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:queryVariant.query??null});continue;}
+            if(!valid.ok||queryVariant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(queryVariant.protectedContext,protectedContext,planQueryValues(videoRequirement),planShortShapeSources(videoRequirement,queryVariant.queryKind))){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:queryVariant.query??null});continue;}
             const resolvedRequest=resolvePProviderRequest({root:context.root,requirement:videoRequirement,variant:queryVariant,contract,profile:context.profile,env:process.env});
             if(resolvedRequest.mediaType!=="video"){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"FOOTAGE_FILTER_UNRESOLVED",query:queryVariant.query??null});continue;}
             providerVariants.push({queryVariant,resolvedRequest,mediaType:"video"});
@@ -192,12 +191,27 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const providerPreflight = typeof context?.services?.providerPreflight === "function" ? await context.services.providerPreflight({context, providerIds}) : pProviderPreflightFromQualification({qualification, providerIds, registry, contractDoc});
   const planningSkips=[...skippedProviders.map(row=>({providerId:row.providerId,requirementId:null,code:row.code||"PROVIDER_SKIPPED",reason:row.reason,query:null})),...skippedVariants.map(row=>({providerId:row.providerId,requirementId:row.requirementId,code:row.code,reason:"variant-context-mismatch",query:row.query??null}))];
   if(planningSkips.length)providerPreflight.planningSkips=planningSkips;
-  if(typeof run==="function"){
-    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders,skippedVariants});
-    const resultPreflight=supplied?.providerPreflight||providerPreflight;
-    if(planningSkips.length)resultPreflight.planningSkips=planningSkips;
-    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:resultPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
-  }
+  const plan={providers,queryRows,eligibleProviderIds:eligible,allProviderIds,providerPreflight,coverageBlockers:planningSkips.length?planningSkips:[]};
+  providerSearchPlanRequirements.set(plan,requirements);
+  return plan;
+}
+
+export async function dispatchProviderSearch({context,plan,queries,pagesPerQuery=1,allowQuery=()=>true}={}) {
+  const {runDiscoveryFrontier}=await import("./provider_frontier.mjs");
+  const requirements=providerSearchPlanRequirements.get(plan);
+  if(!Array.isArray(requirements))throw Object.assign(new TypeError("provider search plan was not created by planProviderSearch"),{code:"STALE_CHECKPOINT"});
+  const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
+  return {queryLedger:result.queryLedger,candidateLedger:result.candidateLedger,candidateRecords:result.candidateRecords};
+}
+
+export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false, openOnly = false} = {}) {
+  const run = context?.services?.providerFrontier;
+  if(typeof run==="function")return run({context,requirements,queries});
+  const plan=await planProviderSearch({context,requirements,fillProviders,queries});
+  const {providers,queryRows,eligibleProviderIds:eligible,allProviderIds,providerPreflight,coverageBlockers}=plan;
+  const skippedProviders=coverageBlockers.filter(row=>row.requirementId===null).map(row=>({providerId:row.providerId,code:row.code,reason:row.reason}));
+  const skippedVariants=coverageBlockers.filter(row=>row.requirementId!==null).map(row=>({providerId:row.providerId,requirementId:row.requirementId,code:row.code,query:row.query}));
+  if(coverageBlockers.length)providerPreflight.planningSkips=coverageBlockers;
   // pageIdentity binds the individual requirement, request, adapter, contract,
   // credentials and corpus. Never include the episode's requirement/provider census.
   const reuseIdentity = p04DiscoveryReuseIdentity();
@@ -267,13 +281,44 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||probePSourceTechnical({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
 }
 
+async function materializeP05Preview({context,candidate,requirement,previewUrl,index,maxBytes}={}){
+  if(!/^https:\/\//i.test(String(previewUrl||"")))throw Object.assign(new Error("preview URL must use HTTPS"),{code:"PROVIDER_CONTENT_ERROR"});
+  const work=path.resolve(context.root,"videos",context.episode,"_work",context.runId);
+  fs.mkdirSync(work,{recursive:true});
+  const extension=path.extname(new URL(previewUrl).pathname).toLowerCase();
+  const safeExtension=/^\.(png|jpe?g|webp|gif)$/.test(extension)?extension:".jpg";
+  const name=crypto.createHash("sha256").update(`${candidate.candidateId}\0${index}\0${previewUrl}`).digest("hex");
+  const destination=path.join(work,`preview-${name}${safeExtension}`),part=`${destination}.part`;
+  if(fs.existsSync(destination)&&fs.statSync(destination).size<=maxBytes)return destination;
+  let downloader=context.services?.downloadMedia;
+  if(typeof downloader!=="function")downloader=(await import("./p_production_media_services.mjs")).createProductionMediaServices({context}).downloadMedia;
+  if(typeof downloader!=="function")throw Object.assign(new Error("preview media download route is unavailable"),{code:"CAPABILITY_UNAVAILABLE"});
+  try{await downloader(previewUrl,part,{maxBytes,timeoutMs:Number(context.policy?.transferTimeoutMs)||120000,expectedKind:"image"});
+    if(!fs.existsSync(part)||!fs.statSync(part).isFile()||fs.statSync(part).size<1||fs.statSync(part).size>maxBytes)throw Object.assign(new Error("preview image exceeded its transfer cap or was empty"),{code:"PROVIDER_CONTENT_TOO_LARGE"});
+    fs.renameSync(part,destination);
+  }catch(error){fs.rmSync(part,{force:true});throw error;}
+  return destination;
+}
+
 const MIME_BY_CODEC=Object.freeze({png:"image/png",mjpeg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",h264:"video/mp4",hevc:"video/mp4",vp9:"video/webm",av1:"video/mp4",mp3:"audio/mpeg",aac:"audio/aac",flac:"audio/flac",vorbis:"audio/ogg",opus:"audio/ogg",pcm_s16le:"audio/wav",pcm_s24le:"audio/wav"});
 const MIME_BY_EXTENSION=Object.freeze({".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",".mp4":"video/mp4",".mov":"video/quicktime",".webm":"video/webm",".mkv":"video/x-matroska",".mp3":"audio/mpeg",".wav":"audio/wav",".m4a":"audio/mp4",".ogg":"audio/ogg",".flac":"audio/flac"});
 export async function adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot,observation=null,mediaProbe=null,fairUseAdmission=null,fairUseDenialReason=null}={}) {
   const custom=context?.services?.candidateChecks;
-  const customResult=typeof custom==="function"?await custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe,fairUseAdmission,fairUseDenialReason}):null;
   const rubric=context.policy?.relevanceRubric||context.profile?.relevanceRubric||requirement.relevanceRubric;
   const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
+  const demandFile=path.join(context.root,"build/config/p05_demand.json");
+  if(!fs.existsSync(demandFile)&&fs.existsSync(path.join(context.root,"build/channel_project.json")))throw Object.assign(new Error("P05 demand config is missing before candidate transfer"),{code:"MISSING_FIELD"});
+  const demand=fs.existsSync(demandFile)?JSON.parse(fs.readFileSync(demandFile,"utf8")):{transfer:{maxBytes:Number.MAX_SAFE_INTEGER},preview:{}};
+  let maxBytes=demand.transfer?.maxBytes;
+  if(!Number.isSafeInteger(maxBytes)||maxBytes<1){if(fs.existsSync(path.join(context.root,"build/channel_project.json")))throw Object.assign(new Error("P05 transfer.maxBytes is missing or malformed"),{code:"SCHEMA_MISMATCH"});maxBytes=Number.MAX_SAFE_INTEGER;}
+  const knownBytes=candidate?.fieldStates?.bytes==="VALUE"&&Number.isFinite(candidate?.technical?.bytes)?candidate.technical.bytes:null;
+  if(knownBytes!==null&&knownBytes>maxBytes){
+    const reason=`over transfer cap: ${candidate.technical.bytes} > ${maxBytes}`;
+    const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"REJECT",reason,evidenceRef:null},observation});
+    check.decision="REJECT";const technical=check.checks.find(row=>row.type==="technical");if(technical)technical.reason=reason;
+    return {check,checkContext,materialization:{status:"INVALID",reason,asset:null,file:null},checkedCandidate:candidate,adjudication:null};
+  }
+  const customResult=typeof custom==="function"?await custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe,fairUseAdmission,fairUseDenialReason}):null;
   if(isFallbackRightsBasis(candidate?.rights?.license)&&!validateFairUseAdmission(fairUseAdmission,{candidateId:candidate.candidateId,requirementId:requirement.opportunityId,candidateRights:candidate.rights}).ok){
     const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"REJECT",reason:"fair-use fallback was not admitted; media transfer skipped",evidenceRef:null},observation,fairUseAdmission:null});
     return {check,checkContext,materialization:{status:"INVALID",reason:fairUseDenialReason||"fair-use fallback not admitted",asset:null,file:null},checkedCandidate:candidate,adjudication:null,fairUseDenied:true};
@@ -285,6 +330,25 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
   }
   const gate=context.stageId==="P05"?context.services?.p05MaterializationGate:null;
+  const preview=demand.preview||{},previewFrames=candidate?.transferRecipe?.providerMetadata?.previewFrames;
+  const previewUrls=[...(Array.isArray(previewFrames)?previewFrames:[]),...(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&candidate.thumbnailUrl?[candidate.thumbnailUrl]:[])].filter(value=>typeof value==="string"&&value.trim()).slice(0,Number(preview.maxFrames)||0);
+  const byteCount=knownBytes,qualifiesPreview=(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&Boolean(candidate.thumbnailUrl)||Array.isArray(previewFrames)&&previewFrames.length>0)&&
+    (candidate.mediaType==="video"||byteCount===null||byteCount>=Number(preview.minCandidateBytes));
+  if(context.stageId==="P05"&&qualifiesPreview&&previewUrls.length){
+    const previewFiles=[];
+    for(let i=0;i<previewUrls.length;i++){const previewCandidate={...candidate,directUrl:previewUrls[i],sourceUrl:previewUrls[i]};previewFiles.push(await (gate?gate(previewCandidate,()=>materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes:Number(preview.maxBytes)})):materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes:Number(preview.maxBytes)})));}
+    const services=await import("./p_production_media_services.mjs"),visualJudge=context.services?.p05VisualJudge||services.createProductionMediaServices({context}).p05VisualJudge;
+    const previewAssessment=await visualJudge({candidate,requirement,file:previewFiles[0],previewFiles,mediaKind:"image"});
+    if(previewAssessment?.grade==="REJECT"){
+      const reason=`preview-reject: ${previewAssessment.caption||previewAssessment.judgeReason||"judge rejected preview"}`;
+      const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"preview only; media not transferred",evidenceRef:null},observation,visualAssessment:previewAssessment});
+      const relevance=check.checks.find(row=>row.type==="relevance");if(relevance){relevance.status="REJECT";relevance.reason=reason;}
+      const technical=check.checks.find(row=>row.type==="technical");if(technical){technical.status="UNKNOWN";technical.reason="preview only; media not transferred";}
+      check.decision="REJECT";
+      const projected=(await import("./p05_claude_judge.mjs")).p05RelevanceFromVisual({visualAssessment:previewAssessment,candidate,requirement});
+      return {check,checkContext,materialization:null,checkedCandidate:candidate,adjudication:null,relevanceReceipt:projected.relevanceReceipt?{...projected.relevanceReceipt,candidateHash:`sha256:${projected.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${projected.relevanceReceipt.requirementHash}`} : null};
+    }
+  }
   const materialization=mediaProbe?null:await (gate?gate(candidate,()=>materializePSource({context,candidate,requirement,fairUseAdmission})):materializePSource({context,candidate,requirement,fairUseAdmission}));
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
   const measured=probe?.measured||{};

@@ -86,11 +86,11 @@ const SHEET_RECIPE_VERSION=1;
 function sheetRecipeFile(root,episode,key){return path.join(path.dirname(sheetDirectory(root,episode)),"judge_sheet_recipes",`${key}.json`);}
 /** One evidence image per candidate: still (<=768 long edge), three-frame strip, or a scene grid (long video). */
 export function buildP05JudgeSheet(options={}){
-  const {root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24}=options;
+  const {root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24,previewFiles=null}=options;
   if(typeof file!=="string"||!fs.existsSync(file))throw fail("MISSING_FIELD","P05 judge sheet needs the materialized media file");
   const sceneFiles=Array.isArray(scenes)&&scenes.length&&sceneDir?scenes.map((_,index)=>path.join(sceneDir,`${String(index).padStart(4,"0")}.jpg`)):[];
   let key=null;
-  try{key=sha({v:SHEET_RECIPE_VERSION,media:fileSha256(file),mediaKind,durationMs:mediaKind==="video"&&!sceneFiles.length?durationMs:null,maxScenes,scenes:sceneFiles.map(scene=>fs.existsSync(scene)?fileSha256(scene):null)});
+  try{key=sha({v:SHEET_RECIPE_VERSION,media:previewFiles?.map(fileSha256)||fileSha256(file),mediaKind,durationMs:mediaKind==="video"&&!sceneFiles.length?durationMs:null,maxScenes,scenes:sceneFiles.map(scene=>fs.existsSync(scene)?fileSha256(scene):null)});
     const recipe=JSON.parse(fs.readFileSync(sheetRecipeFile(root,episode,key),"utf8")),sheetFile=path.join(sheetDirectory(root,episode),`${recipe.sha256}.jpg`);
     if(fs.existsSync(sheetFile)&&sha(fs.readFileSync(sheetFile))===recipe.sha256)return {path:sheetFile,sha256:recipe.sha256,width:recipe.width,height:recipe.height,layout:recipe.layout,sceneIndexes:recipe.sceneIndexes};
   }catch{/* no usable recipe: build below */}
@@ -98,9 +98,17 @@ export function buildP05JudgeSheet(options={}){
   if(key){try{const target=sheetRecipeFile(root,episode,key);fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,JSON.stringify({sha256:sheet.sha256,width:sheet.width,height:sheet.height,layout:sheet.layout,sceneIndexes:sheet.sceneIndexes}),{flag:"wx"});fs.renameSync(temp,target);}catch{/* the cache is an optimisation */}}
   return sheet;
 }
-function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24}={}){
+function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24,previewFiles=null}={}){
   const cwd=root,fit=(w,h)=>`scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black`;
   const out=["-frames:v","1","-f","image2pipe","-vcodec","mjpeg","-q:v","5","-"];
+  if(Array.isArray(previewFiles)&&previewFiles.length){
+    const count=Math.min(6,previewFiles.length),cols=Math.min(3,count),rows=Math.ceil(count/cols),inputs=[],filters=[];
+    for(let k=0;k<count;k++){inputs.push("-i",previewFiles[k]);filters.push(`[${k}:v]${fit(512,288)}[p${k}]`);}
+    for(let k=count;k<rows*cols;k++){inputs.push("-f","lavfi","-i","color=c=black:s=512x288:d=1");filters.push(`[${k}:v]null[p${k}]`);}
+    const rowLabels=[];for(let r=0;r<rows;r++){const cells=Array.from({length:cols},(_,c)=>`[p${r*cols+c}]`).join("");filters.push(cols>1?`${cells}hstack=inputs=${cols}[pr${r}]`:`${cells}null[pr${r}]`);rowLabels.push(`[pr${r}]`);}
+    filters.push(rows>1?`${rowLabels.join("")}vstack=inputs=${rows}[preview]`:`${rowLabels[0]}null[preview]`);
+    return {...storeSheet(root,episode,run([...inputs,"-filter_complex",filters.join(";"),"-map","[preview]",...out],{cwd}).stdout),layout:"preview",sceneIndexes:null};
+  }
   if(mediaKind==="image")return {...storeSheet(root,episode,run(["-i",file,"-vf","scale=768:768:force_original_aspect_ratio=decrease:flags=lanczos",...out],{cwd}).stdout),layout:"still",sceneIndexes:null};
   if(mediaKind!=="video")throw fail("SCHEMA_MISMATCH",`P05 judge sheet cannot show media kind ${mediaKind}`);
   if(Array.isArray(scenes)&&scenes.length&&sceneDir){
@@ -149,7 +157,7 @@ export function buildP05GeminiJudgeRequest({items}){
   const candidates=body.candidates.map(({image,protectedContextAssessmentSchema:_hashes,...row})=>row);
   const answerFormat={verdicts:body.answerFormat.verdicts.map(row=>row.protectedContextAssessment?{...row,protectedContextAssessment:"required for a candidate with protectedContext: {entities,places,eras,exclusions}, each one {term,verdict,evidence} row per supplied term of that list, same terms in the same order; SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN"}:row)};
   const media=items.map((item,index)=>({mimeType:"image/jpeg",base64:fs.readFileSync(item.sheet.path).toString("base64"),
-    label:`Candidate ${index+1} (candidateId ${item.candidateId}; ${item.sheet.layout==="scene-grid"?`scene grid, ${item.sheet.sceneIndexes?.length||0} numbered scenes`:item.sheet.layout==="three-frames"?"video, three frames left to right in time order":"still image"}):`}));
+    label:`Candidate ${index+1} (candidateId ${item.candidateId}; ${item.sheet.layout==="preview"?"preview sheet of provider images":item.sheet.layout==="scene-grid"?`scene grid, ${item.sheet.sceneIndexes?.length||0} numbered scenes`:item.sheet.layout==="three-frames"?"video, three frames left to right in time order":"still image"}):`}));
   const userText=`Based on the candidate images above, judge each candidate against its own beat.
 ${JSON.stringify(canonical({candidates,answerFormat}))}
 Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index (1..${items.length}) in order. IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59.`;
@@ -380,15 +388,15 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
  * otherwise sends the pair through `dispatch` (the requirement coordinator) to the batch judge. Long videos record moments
  * from Haiku's best scenes into `state.result` (same shape the W510 moment index wrote).
  */
-export function createP05ClaudeVisualJudge({context,state,cache,dispatch,release,policy,indexScenes,selectMoments}={}){
-  return async function p05ClaudeVisualJudge({candidate,requirement,file,mediaKind}={}){
+export function createP05ClaudeVisualJudge({context,state,cache,dispatch,previewDispatch=dispatch,release,policy,indexScenes,selectMoments}={}){
+  return async function p05ClaudeVisualJudge({candidate,requirement,file,mediaKind,previewFiles=null}={}){
     const durationMs=Math.round(Number(candidate?.technical?.durationMs));
     let index=null,sourceHash=null;
     if(mediaKind==="video"&&Number.isSafeInteger(durationMs)&&durationMs>policy.minimumDurationMs){
       try{sourceHash=fileSha256(file);index=await indexScenes({root:context.root,episode:context.episode,file,sourceHash,durationMs,policy});}
       catch(error){state.result={moments:[],momentIndex:{status:"UNAVAILABLE",sourceSha256:null,durationMs,sceneCount:0,reason:String(error?.code||"ERROR")}};index=null;}
     }
-    const sheet=buildP05JudgeSheet({root:context.root,episode:context.episode,file,mediaKind,durationMs,scenes:index?.scenes||null,sceneDir:index?.dir||null});
+    const sheet=buildP05JudgeSheet({root:context.root,episode:context.episode,file,mediaKind,durationMs,scenes:index?.scenes||null,sceneDir:index?.dir||null,previewFiles});
     const judgementKey=p05JudgementKey({sheet,requirement});
     let assessment;
     const cached=cache.read(judgementKey);
@@ -397,7 +405,7 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,release
     if(cached||cache.inflight.has(judgementKey))release({candidate,requirement});
     if(cached)assessment=p05VisualAssessmentFromVerdict({verdict:cached.verdict,sheet,requestId:cached.receipt?.requestId,judgementKey});
     else if(cache.inflight.has(judgementKey))assessment=await cache.inflight.get(judgementKey);
-    else{const pending=dispatch({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
+    else{const send=Array.isArray(previewFiles)&&previewFiles.length?previewDispatch:dispatch;const pending=send({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
     // W609: the corroboration rules run on cached and fresh verdicts alike (the cache keeps the raw vision verdict).
     assessment=await corroborateP05Assessment({assessment,candidate,requirement,sheet,context});
     if(index&&assessment.grade){
