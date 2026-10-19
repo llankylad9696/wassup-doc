@@ -5827,3 +5827,11 @@ RUNNING: ship #5 (W653) preship since 02:53 -> plan/orders/W449/ship_20261019c_r
 Next: ship #5 done -> collect W654 + W655 -> ship #6 (W654+W655) BEFORE the canary rerun, so the rerun shows the rebind narrowing
 (expect firstReopened P04 for W653-only engine changes on the next rebind after W655 identities are recorded; current receipts still carry
 old wide identities, so the first post-W655 rebind may still reopen early - accept once).
+
+## UPDATE 451 - 2026-10-19 03:30 local
+
+Ship #5 (W653): preship done 03:20:47 (27.7 min), engine:release running since 03:20:54.
+READY TO COLLECT after ship #5 ends (one at a time, `bash plan/tools/collect_lane.sh --merge <ID> <sha>`):
+W654 82e1ef2c250cce5f84db3069043ee7b76d555001 (editorial bridge envelope), W655 2633c68c11e3abb2b454a5b604ac3f2e7d22fd2c (identity
+excludes gate-integrity reads), W656 0c1707cd2b8320466bcf4c838956ccd21586c003 (adopt replay names differing input; W656a facts).
+Then ship #6, then canary. W655 changes test_input_trace.mjs (harness) so ship #6 preship reruns all tests once.
