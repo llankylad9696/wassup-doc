@@ -1,0 +1,32 @@
+﻿# W653a facts
+
+## 1. P04 query kinds for DPLA and USGS 3DEP
+
+- DPLA variants are assigned `data`: `contractFamily` explicitly routes provider IDs matching `dpla` to the data builder (`build/tools/lib/query_builders/shared.mjs:219-225`); the data builder uses `requirement.queryKind` when set, otherwise `data` (`build/tools/lib/query_builders/data.mjs:1-3`). The shared builder retains that kind on generated variants (`build/tools/lib/query_builders/shared.mjs:102-117`).
+- USGS 3DEP variants are assigned `map`: `contractFamily` routes IDs matching `usgs-3dep` to the map builder (`build/tools/lib/query_builders/shared.mjs:219-224`); the map builder uses `requirement.queryKind` when set, otherwise `map` (`build/tools/lib/query_builders/map.mjs:1-3`).
+- The sourcing planner formats provider-specific DPLA and USGS 3DEP requests at `build/tools/lib/sourcing_query_planner.mjs:206,220`; the kind assignment is in the query-builder family routing above.
+- The requested five example `queryKind` values from EP001 `requirements.json` / frontier inputs cannot be quoted from the named run: the stated run ID was not found in the channel's `production/jobs`, `production`, `build`, or `.tmp` paths. Thus three DPLA and two USGS example records are unavailable in this checkout; this is an artifact availability gap, not an inference about their values.
+- The rejection is explicit: `buildQueryVariant` rejects `context.mode === "structured"` unless `queryKind` is in `PROTECTED_TEXT_QUERY_KINDS` (`build/tools/lib/provider_contracts.mjs:202-212`); that set is `text`, `archival`, and `stock` (`build/tools/lib/provider_protected_context.mjs:16-18`).
+
+## 2. NARA and Wikimedia kinds
+
+- NARA and Wikimedia use `archival` as their builder fallback: provider IDs not mapped to map, data, or another explicit family use the archival family (`build/tools/lib/query_builders/shared.mjs:219-228`), whose builder defaults to `archival` (`build/tools/lib/query_builders/archival.mjs:1-3`). This kind is a protected text kind because `archival` is a member of `PROTECTED_TEXT_QUERY_KINDS` (`build/tools/lib/provider_protected_context.mjs:16-18`).
+- The planner's NARA and Wikimedia search cases build keyword searches (`build/tools/lib/sourcing_query_planner.mjs:198-204`). Their exact per-requirement records in the cited EP001 run are unavailable for the artifact-path reason in section 1.
+
+## 3. Callers of `buildQueryVariant` and structured context forwarding
+
+- Production call in `provider_clients.mjs`: `providerQueryVariant` places `options?.protectedContext` directly in `variantInput.protectedContext`, then calls `buildQueryVariant(variantInput)` only when there is no supplied variant or qualification-specific variant (`build/tools/lib/provider_clients.mjs:1523-1544`). For non-text kinds on this fallback path, it forwards structured context unchanged; the guard then rejects those kinds (`build/tools/lib/provider_contracts.mjs:211-212`). A supplied variant bypasses construction and is validated (`build/tools/lib/provider_clients.mjs:1541-1546`).
+- Production call in `provider_frontier.mjs`: pagination reconstructs a variant with the original `query.queryKind`, `query.protectedContext`, and `query.negativeContext` (`build/tools/lib/provider_frontier.mjs:986-999`). It therefore passes structured context unchanged for spatial/map/document/data/model3d kinds, and construction is subject to the same guard (`build/tools/lib/provider_contracts.mjs:211-212`).
+- `build/tools/lib/fallback_ladder.mjs:103-111` calls `buildQueryVariants`, not `buildQueryVariant` directly; it carries the supplied `protectedContext` into that builder (`build/tools/lib/fallback_ladder.mjs:104-109`).
+- Other direct call sites are unit/fixture tests, not additional production callers: `build/tools/test_p04_budget_carry.mjs:29,77`; `test_p04_circuit_lockout.mjs:30`; `test_p04_candidate_conflict.mjs:33`; `test_p04_demand.mjs:165,185,204,207`; `test_p04_frontier.mjs:42`; `test_p04_frontier_scale.mjs:28`; `test_p04_handoff_edges.mjs:25`; `test_p04_transient_classification.mjs:22`; `test_page_resume.mjs:18`; `test_page_renormalize.mjs:24,89,135`; `test_perf_invariants.mjs:33,50`; `test_provider_contracts.mjs:183`; `test_provider_contract_schema.mjs:72,83,96`; `test_provider_protected_context.mjs:44`; `test_query_builder_limits.mjs:48,50`; `test_stage_wallclock_overhead.mjs:20`; `test_w365_provider_requests.mjs:18-19,92-93,129-130,157`; `test_w473_unit_reuse.mjs:38,57`; `test_w532_p04_admission.mjs:17,57`; `test_w529_p04_speed.mjs:34,86`; `test_w537_media_pacing.mjs:31` (all paths under `build/tools/`). These test calls do not pass the requirement's structured protected context in the cited calls.
+
+## 4. Frontier comment and constructor rule
+
+The comment reads: “Protected (structured) context guards text searches. A requirement's structured context is inherited by all of its variants, including spatial (usgs-3dep) and domain (brandfetch) queries that carry no text to protect; admitting those threw CAPABILITY_UNAVAILABLE and paused the whole of P04 (2026-10-13). They are not protected-context queries.” (`build/tools/lib/provider_frontier.mjs:186-188`)
+
+`buildQueryVariant` does not apply that exception: it rejects every structured context whose kind is outside `{text, archival, stock}` (`build/tools/lib/provider_contracts.mjs:211-212`; set at `build/tools/lib/provider_protected_context.mjs:16-18`). The frontier predicate itself recognizes only those text kinds (`build/tools/lib/provider_frontier.mjs:189`).
+
+## 5. Tests for the rejection behavior
+
+- No `build/tools/test_*.mjs` assertion literally matches the error message `qualified only for text queries`. `build/tools/test_w495_p04_sourcing.mjs:111` pins the condition with this assertion: `assert.match(contracts, /context\.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS\.has\(queryKind\)/);`
+- `build/tools/test_p04_protected_kinds.mjs:8-9` pins the admission classification with these assertions: `for (const kind of PROTECTED_TEXT_QUERY_KINDS) assert.equal(protectedTextQuery({queryKind: kind, protectedContext: structured}), true, \`${kind} keeps protected admission\`);` and `for (const kind of ["map", "audio", "model3d", "data", "spatial", "domain"]) assert.equal(protectedTextQuery({queryKind: kind, protectedContext: structured}), false, \`${kind} is not a protected text query\`);` It tests the frontier predicate, not `buildQueryVariant`'s exact error string.
