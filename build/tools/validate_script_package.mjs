@@ -9,6 +9,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {checkRetention} from "./lib/retention_check.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {validateScriptStructure} from "./lib/claims_schema.mjs";
+import {assessClaimSources, findMojibake} from "./lib/claim_sources.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
 import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./lib/director_structure.mjs";
@@ -293,6 +294,10 @@ function appendSpokenFindings(errors, text, {file, locale, abbreviations, sectio
   }
 }
 
+function appendMojibakeFindings(errors, text, file) {
+  for (const {index, sample} of findMojibake(text)) errors.push(`text encoding damaged in ${file} at ${index}: ${sample}`);
+}
+
 function isNonSpokenScriptLine(line) {
   return /^\s*(?:(?:[-*]\s*)?)(?:visual(?:\s+intent)?|on[ -]?screen)\s*:/i.test(line);
 }
@@ -325,6 +330,8 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   const scriptText = fs.readFileSync(path.join(dir, "script.md"), "utf8");
   const narrationText = fs.readFileSync(path.join(dir, "narration.txt"), "utf8");
   const beatsText = fs.readFileSync(path.join(dir, "beats.json"), "utf8");
+  appendMojibakeFindings(errors, narrationText, "narration.txt");
+  appendMojibakeFindings(errors, scriptText, "script.md");
   appendSpokenFindings(errors, narrationText, {file: "narration.txt", locale: resolvedLocale, abbreviations: resolvedAbbreviations, section: "spoken narration"});
   for (const [index, line] of scriptText.split(/\r?\n/).entries()) {
     if (!line.trim() || isNonSpokenScriptLine(line)) continue;
@@ -339,6 +346,9 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     errors.push(`script package JSON is unreadable: ${error.message}`);
     return {ok: false, errors};
   }
+  for (const beat of Array.isArray(beats?.beats) ? beats.beats : []) appendMojibakeFindings(errors, beat?.narration, `beats.json beat ${beat?.id || "?"}.narration`);
+  for (const claim of Array.isArray(sources?.claims) ? sources.claims : []) appendMojibakeFindings(errors, claim?.claim, `sources.json claim ${claim?.id || claim?.claimId || "?"}.claim`);
+  for (const source of Array.isArray(sources?.sources) ? sources.sources : []) appendMojibakeFindings(errors, source?.title, `sources.json source ${source?.id || "?"}.title`);
   const shapeErrors = [];
   if (!isRecord(beats)) shapeErrors.push("beats.json must be an object");
   else if (!Array.isArray(beats.beats) || !beats.beats.length) shapeErrors.push("beats.json requires beats[]");
@@ -443,6 +453,9 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
       }
       for (const beat of beatsList) if (!seenBindings.has(`${beat.id}\u0000${JSON.stringify(beat.claimIds || [])}`)) errors.push(`sources.json has no claim binding for beat ${beat.id}`);
     }
+  }
+  for (const {claimId, rule, detail} of assessClaimSources({claims: sources.claims, sources, beats: beatsList}).violations) {
+    errors.push(`claim ${claimId} ${rule}: ${detail}`);
   }
   const beatIds = new Set(), seenSourceIds = new Set();
   for (const beat of beatsList) {
