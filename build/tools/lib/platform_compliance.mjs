@@ -97,14 +97,16 @@ export function segmentsFromAllocation({allocation, candidates, overlays, regist
   const byId = candidateIndex(candidates), segments = [];
   for (const beat of allocation?.beats || []) {
     const candidate = byId.get(beat.candidateId) || (isDesignedCandidateId(beat.candidateId) ? {candidateId: beat.candidateId, mediaType: "designed"} : {});
-    segments.push(makeSegment({...beat, candidateId: beat.candidateId, treatmentId: beat.treatmentId, candidate, registry}));
+    segments.push(makeSegment({startMs: beat.wordStartMs ?? beat.startMs, endMs: beat.wordEndMs ?? beat.endMs, candidateId: beat.candidateId, treatmentId: beat.treatmentId, candidate, registry}));
   }
   for (const overlay of overlays?.overlays || []) {
     const candidateId = overlay.selectedCandidateId || overlay.candidateId;
     const candidate = byId.get(candidateId) || (isDesignedCandidateId(candidateId) ? {candidateId, mediaType: "designed"} : {});
     segments.push(makeSegment({startMs: overlay.wordStartMs ?? overlay.startMs, endMs: overlay.wordEndMs ?? overlay.endMs, candidateId, treatmentId: overlay.treatmentId, candidate, registry}));
   }
-  return flagOriginalOverlaps(segments.filter(validInterval).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs));
+  // Fail closed: a timed row that cannot be measured would silently drop out of every originality limit.
+  if (segments.some(row => !validInterval(row))) throw Object.assign(new TypeError("P07 allocation/overlay row lacks measurable word timing"), {code: "MISSING_FIELD"});
+  return flagOriginalOverlaps(segments.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs));
 }
 
 /** Project P10 graph nodes through their materialized asset provenance. */
@@ -130,7 +132,8 @@ export function segmentsFromGraph({graph, manifest, registry} = {}) {
     segments.push(makeSegment({startMs: node.wordStartMs ?? Number(node.startSec) * 1000, endMs: node.wordEndMs ?? Number(node.endSec) * 1000,
       candidateId, treatmentId: node.treatmentId, candidate: source, registry, sourceType: source.sourceType}));
   }
-  return flagOriginalOverlaps(segments.filter(validInterval).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs));
+  if (segments.some(row => !validInterval(row))) throw Object.assign(new TypeError("P10 graph visual node lacks measurable timing"), {code: "MISSING_FIELD"});
+  return flagOriginalOverlaps(segments.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs));
 }
 
 /** Convert aligned narration words into merged spoken intervals, bridging gaps up to 600 ms. */

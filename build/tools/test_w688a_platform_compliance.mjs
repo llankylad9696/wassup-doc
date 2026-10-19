@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {
+  segmentsFromAllocation,
   assessOriginality, assessPackaging, assessTemplating, complianceReceipt, episodeSignature,
   loadPlatformCompliance, syntheticDisclosure,
 } from "./lib/platform_compliance.mjs";
@@ -103,5 +104,12 @@ assert.equal(receipt.receiptHash, `sha256:${crypto.createHash("sha256").update(J
   "receipt hash binds its canonical payload");
 const schema = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/PlatformComplianceReceiptV1.schema.json"), "utf8"));
 assert.deepEqual(validateSchema(receipt, schema), []);
+
+// P07 allocation rows carry word timing (wordStartMs/wordEndMs); a row without measurable timing fails closed.
+const allocationSegments = segmentsFromAllocation({allocation: {beats: [{candidateId: "pexels-1", treatmentId: "video", wordStartMs: 0, wordEndMs: 12000}]}, candidates: [{candidateId: "pexels-1", providerId: "pexels"}], overlays: {overlays: []}, registry: {}});
+assert.equal(allocationSegments.length, 1);
+assert.equal(allocationSegments[0].origin, "third-party");
+assert.equal(allocationSegments[0].endMs - allocationSegments[0].startMs, 12000);
+assert.throws(() => segmentsFromAllocation({allocation: {beats: [{candidateId: "pexels-1", treatmentId: "video"}]}, candidates: [], overlays: {overlays: []}, registry: {}}), error => error.code === "MISSING_FIELD");
 
 console.log("test_w688a_platform_compliance: PASS");

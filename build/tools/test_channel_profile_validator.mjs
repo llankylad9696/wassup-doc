@@ -10,6 +10,12 @@ import {buildChannelProfileProposal, hashTreatmentRegistrySnapshot} from "./lib/
 import {approvalContentHash, approveChannelProfile, profileHash, validateChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
+// W688a: approval requires an explicit platform-compliance entry for the channel; the fixture channel gets one in its own root.
+const complianceRoot = makeTestTempDir("profile-compliance-");
+fs.mkdirSync(path.join(complianceRoot, "build/config"), {recursive: true});
+fs.writeFileSync(path.join(complianceRoot, "build/config/platform_compliance_policy.json"), JSON.stringify({schemaVersion: "PlatformCompliancePolicyV1", byChannel: {"fixture-channel": {}}}));
+process.on("exit", () => removeTempDirSafe(complianceRoot));
+
 const at = "2026-09-30T12:00:00.000Z";
 assert.equal(assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]), FIXTURE_RANGE_LABEL.split("-")[0]);
 const sourceRefs = [
@@ -32,7 +38,7 @@ function proposalFor(snapshotValue, signalOverrides) { return buildChannelProfil
 function approval(statement = "I approve this channel profile proposal.", approvedAt = "2026-10-03") { return {statement, approvedAt, contentHash: approvalContentHash(statement, approvedAt)}; }
 function approved(snapshotValue = snapshot(), overrides = {}) {
   const proposal = proposalFor(snapshotValue, overrides);
-  const profile = approveChannelProfile({proposal, userApproval: approval(), registrySnapshot: snapshotValue});
+  const profile = approveChannelProfile({root: complianceRoot, proposal, userApproval: approval(), registrySnapshot: snapshotValue});
   return {proposal, profile, snapshot: snapshotValue};
 }
 
@@ -55,16 +61,16 @@ impossibleApprovalDate.userApproval.approvedAt = "2026-02-31";
 impossibleApprovalDate.userApproval.contentHash = approvalContentHash(impossibleApprovalDate.userApproval.statement, impossibleApprovalDate.userApproval.approvedAt);
 impossibleApprovalDate.profileHash = profileHash(impossibleApprovalDate);
 assert(!validateChannelProfile(impossibleApprovalDate, {proposal, registrySnapshot: current}).ok, "approval date must be a real calendar date");
-assert.throws(() => approveChannelProfile({proposal, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
-assert.throws(() => approveChannelProfile({proposal, userApproval: {...approval(), contentHash: "0".repeat(64)}, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
+assert.throws(() => approveChannelProfile({root: complianceRoot, proposal, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
+assert.throws(() => approveChannelProfile({root: complianceRoot, proposal, userApproval: {...approval(), contentHash: "0".repeat(64)}, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
 
 const stale = structuredClone(current);
 stale.treatments[0].status = "blocked";
-assert.throws(() => approveChannelProfile({proposal, userApproval: approval(), registrySnapshot: stale}), error => error.code === "REGISTRY_SNAPSHOT_MISMATCH");
+assert.throws(() => approveChannelProfile({root: complianceRoot, proposal, userApproval: approval(), registrySnapshot: stale}), error => error.code === "REGISTRY_SNAPSHOT_MISMATCH");
 const disabledSnapshot = snapshot({blocked: ["still-motion"]});
 const disabledProposal = structuredClone(proposal);
 disabledProposal.registrySnapshotHash = hashTreatmentRegistrySnapshot(disabledSnapshot);
-assert.throws(() => approveChannelProfile({proposal: disabledProposal, userApproval: approval(), registrySnapshot: disabledSnapshot}), error => error.code === "TREATMENT_UNQUALIFIED");
+assert.throws(() => approveChannelProfile({root: complianceRoot, proposal: disabledProposal, userApproval: approval(), registrySnapshot: disabledSnapshot}), error => error.code === "TREATMENT_UNQUALIFIED");
 
 const unsatisfiable = structuredClone(profile);
 unsatisfiable.essentialRules[0].maxCount = 0;
@@ -73,7 +79,7 @@ assert(validateChannelProfile(unsatisfiable, {proposal, registrySnapshot: curren
 
 const forbiddenProposal = structuredClone(proposal);
 forbiddenProposal.visualSignature.forbiddenRules.push({ruleId: "forbid-still-motion", scope: "trigger", trigger: {event: "named_entity", requiredFields: ["entity"]}, treatmentFamily: "annotation", treatmentIds: ["still-motion"], evidenceRefs: proposal.evidenceRefs, reason: "Fixture forbidden overlap"});
-assert.throws(() => approveChannelProfile({proposal: forbiddenProposal, userApproval: approval(), registrySnapshot: current}), error => error.code === "FORBIDDEN_OVERLAP");
+assert.throws(() => approveChannelProfile({root: complianceRoot, proposal: forbiddenProposal, userApproval: approval(), registrySnapshot: current}), error => error.code === "FORBIDDEN_OVERLAP");
 
 assert(profile.essentialRules.every(rule => !("candidateTreatmentIds" in rule) && !("fallbackTreatmentIds" in rule)), "approved rules carry no fixed candidate or fallback lists");
 assert.deepEqual(profile.essentialRules[0].preferredTreatmentIds, [...new Set([...proposal.visualSignature.essentialRules[0].candidateTreatmentIds, ...proposal.visualSignature.essentialRules[0].fallbackTreatmentIds])].sort(), "proposal candidates and fallbacks become non-exclusive preferences");
