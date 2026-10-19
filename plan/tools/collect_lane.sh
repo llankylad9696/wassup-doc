@@ -6,7 +6,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"; main_root="$root"
 if [ "${1:-}" = "--merge" ]; then
   [ "$#" -eq 3 ] || { echo "usage: collect_lane.sh --merge <ORDER_ID> <COMMIT_SHA>" >&2; exit 64; }
   id="$2"; lane_commit="$3"
-  [[ "$id" =~ ^W[0-9A-Z]+$ ]] || { echo "bad order id: $id" >&2; exit 64; }
+  [[ "$id" =~ ^W[0-9A-Za-z]+$ ]] || { echo "bad order id: $id" >&2; exit 64; }
   [ -d "plan/orders/$id" ] || { echo "no order dir: plan/orders/$id" >&2; exit 64; }
   git cat-file -e "$lane_commit^{commit}" 2>/dev/null || { echo "collect refused: commit does not resolve: $lane_commit" >&2; exit 64; }
   pre="$(git rev-parse HEAD)"
@@ -135,7 +135,7 @@ fi
 
 # Existing no-flag collection behavior, retained for existing callers.
 for id in "$@"; do
-  [[ "$id" =~ ^W[0-9A-Z]+$ ]] || { echo "bad order id: $id" >&2; exit 64; }
+  [[ "$id" =~ ^W[0-9A-Za-z]+$ ]] || { echo "bad order id: $id" >&2; exit 64; }
   [ -d "plan/orders/$id" ] || { echo "no order dir: plan/orders/$id" >&2; exit 65; }
   touch "plan/orders/$id/COLLECTED"; git add -f "plan/orders/$id/COLLECTED"
   if [ -d ".worktrees/$id" ]; then bash plan/tools/retire_worktrees.sh "$id"; else echo "$id: no worktree"; fi

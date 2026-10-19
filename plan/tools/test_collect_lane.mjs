@@ -130,6 +130,16 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   // untracked report.md lane copies aside before the final merge.
   assert.ok(!collectSource.includes("TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT")&&!collectSource.includes("TQP_TEST_LOCAL_REUSE_LEDGER_ROOT"),"the collect gate uses the shared test cache, not a cold integration-local cache");
   assert.ok(collectSource.includes('git -C "$integration" diff --name-only --diff-filter=A "$pre"..HEAD')&&collectSource.includes('report.lane-copy.md'),"batched collects move untracked lane report copies aside before merging into main");
+  // collect-accepts-lettered-order-ids (2026-10-19: lane.sh dispatched W688a but collect refused "bad order id: W688a").
+  {
+    const collectSource=fs.readFileSync(path.join(root,"plan/tools/collect_lane.sh"),"utf8");
+    const patterns=[...collectSource.matchAll(/\[\[ "\$id" =~ (\^W\S+) \]\]/g)].map(match=>new RegExp(match[1]));
+    assert.equal(patterns.length,2,"both collect modes validate the order id");
+    for(const pattern of patterns){
+      for(const id of ["W642","W688a","W685e","W12AB"])assert.match(id,pattern,`collect accepts ${id}`);
+      for(const id of ["W1/../x","w12","W 1",""])assert.doesNotMatch(id,pattern,`collect refuses ${JSON.stringify(id)}`);
+    }
+  }
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
   const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];
