@@ -8,6 +8,7 @@ import {redactSecretText} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {readStageReuseAudits} from "./reuse_audit.mjs";
 import {summarizeShipTrends} from "./ship_wallclock_review.mjs";
+import {rateLimitEventsBetween} from "./provider_rate_limits.mjs";
 
 const STAGE=/^P(?:0\d|1[0-3])$/;
 const EPISODE=/^EP\d{3}$/;
@@ -182,12 +183,15 @@ export function writeStageWallclockReview({root=process.cwd(),episode,stage,runI
   if(!Number.isSafeInteger(budgetMs)||budgetMs<=0)throw new Error("duration budget missing for stage");
   const profileData=profile||readProfileSummary(root,episode,stage,runId);
   const reviewPath=`build/runtime/stage_wallclock_reviews/${episode}/${stage}/${runId}.json`;
-  const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null};
+  const rateEvents=rateLimitEventsBetween(root,Date.parse(startedAt),Date.parse(endedAt)+1);
+  const byKind={};for(const event of rateEvents)byKind[event.kind]=(byKind[event.kind]||0)+1;
+  const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null,rateLimits:{events:rateEvents.length,byKind}};
   record.trend=stageTrend(record,prior);
   record.verdict=record.trend.slower||record.trend.monotonic?"SLOWER_FOR_SAME_WORK":reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
   // W541: a reuse defect in this run (over-broad identity, untraceable input, undeclared path) outranks the timing verdict.
   record.reuseAudit=readStageReuseAudits({root,episode,stageId:stage,since:startedAt}).map(({classification,component,defect})=>({classification,component,defect}));
   if(record.reuseAudit.some(row=>row.defect))record.verdict="REUSE_DEFECT";
+  if(record.verdict==="OK"&&record.rateLimits.events>0)record.verdict="RATE_LIMIT_DEFECT";
   if(record.verdict!=="OK"){
     const top=record.trend.hotspots[0]?.location||record.profile.summary.topSelf[0]?.location||"stage-total";
     const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);

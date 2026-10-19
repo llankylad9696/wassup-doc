@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/test_gemini_proactive_pacing.mjs","tests":["build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/provider_rate_limits.mjs","tests":["build/tools/test_provider_rate_limits.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/llm_rate_tracker.mjs","tests":["build/tools/test_gemini_admission.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/llm_client.mjs","tests":["build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/stage_wallclock_review.mjs","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/schemas/StageWallclockReviewV1.schema.json","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
     {"path":"build/tools/test_title_safe_containment.mjs","tests":["build/tools/test_title_safe_containment.mjs"]},
     {"path":"build/tools/lib/adaptive_contract.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_adaptive_contract.mjs"]},
     {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},

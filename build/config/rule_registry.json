@@ -5158,6 +5158,17 @@
       "status": "enforced"
     },
     {
+      "id": "gemini-proactive-key-aware-pacing",
+      "statement": "Proactive key-aware rate pacing: never hit a rate limit (2026-10-19).",
+      "source": "DECISIONS row: Proactive key-aware rate pacing: never hit a rate limit (2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/llm_rate_tracker.mjs","symbol":"effectiveLimits"},
+        {"kind":"validator","file":"build/tools/lib/llm_client.mjs","symbol":"capacity429"},
+        {"kind":"test","file":"build/tools/test_gemini_proactive_pacing.mjs","symbol":"Gemini proactive key-aware pacing","assertion":"Gemini proactive key-aware pacing"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w545-ship-wallclock-review",
       "statement": "Every ship writes a wall-clock review artifact and records reuse defects.",
       "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-ship-wallclock-review",
