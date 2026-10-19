@@ -323,6 +323,8 @@ assert.equal(partnerResult.candidates.find(candidate => candidate.providerId ===
 assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-digital-commonwealth").mediaResolutionSource, "digital-commonwealth-iiif");
 assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-calisphere").mediaResolutionSource, "calisphere-iiif");
 assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-nara").mediaResolutionSource, "nara-objectUrl");
+fixture["internet-archive"].metadata.files[0].size = "62914560";
+fixture["internet-archive"].metadata.files[0].height = "720";
 const ia = await searchInternetArchive("Hoover Dam construction", {limit: 1, mediaType: "video", requestJson: mockRequest});
 assert.equal(ia.candidates.length, 1);
 assert.equal(ia.candidates[0].mediaType, "video");
@@ -331,6 +333,7 @@ assert.ok(iaCall, "Internet Archive request captured");
 const iaQuery = new URL(iaCall).searchParams.get("q");
 assert.doesNotMatch(iaQuery, /collection:/, "Internet Archive does not constrain useful records to two collections");
 assert.match(iaQuery, /mediatype:\(movies\)/);
+assert.match(iaQuery, /\(title:\(Hoover Dam construction\) OR subject:\(Hoover Dam construction\) OR description:\(Hoover Dam construction\)\)/);
 assert.ok(iaQuery.includes(IA_ALLOWED_RIGHTS_QUERY), "Internet Archive asks only for licences the rights gate accepts");
 assert.doesNotMatch(iaQuery, /licenseurl:\*/,"IA search backend rejects wildcard licence terms");
 let recordedIaSearchUrl = "";
