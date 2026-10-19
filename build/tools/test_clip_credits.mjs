@@ -15,6 +15,8 @@ assert.match(licensedSection,/00:00:40\.000-00:00:48\.000 in this video/);
 assert.match(licensedSection,/City Council.*Civic hearing/);
 assert.match(licensedSection,/https:\/\/example\.org\/source/);
 assert.match(licensedSection,/source 00:00:15\.000-00:00:23\.000/);
+const creatorCredit=createClipUseDecision({...base,id:"clip-creator-credit",sourceOwner:"provider-id",creditText:"CREDIT: Photo: Jane Doe / CC BY 4.0"});
+assert.match(buildSourcesCreditsSection([creatorCredit]),/Photo: Jane Doe \/ CC BY 4\.0/);
 const fair=createClipUseDecision({...base,id:"clip-credits-2",rightsBasis:"fair-use-assessed",rightsEvidence:null,narrationQuote:"The chair dates the order.",fourFactors:{purpose:"The narration analyzes this exact chair statement against the record.",natureKind:"factual",nature:"This is a factual government meeting statement.",amount:"Eight seconds quote a date, not the source's heart.",heartOfWorkUsed:false,marketEffect:"This excerpt cannot substitute for the complete meeting.",substitutesForSource:false}});
 assert.match(buildSourcesCreditsSection([fair]),/Rights basis: fair-use-assessed/);
 const fixtureEpisode=["EP","999"].join("");
