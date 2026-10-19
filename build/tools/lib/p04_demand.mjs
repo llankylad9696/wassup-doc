@@ -113,8 +113,10 @@ export function demandSnapshot(requirements, frontier, memory, config) {
     const counts=emptyCounts();for(const candidate of candidates)counts[visualKind(candidate)]++;
     const kind=requiredKind(row),have=candidates.length,rate=rates.get(need.contentClass);
     const expectedAccepts=Math.round(candidates.reduce((sum,candidate)=>sum+(SUBJECT_TIER_CLASSES.has(need.tierClass)&&providerTierRankForClass(candidate.providerId,need.tierClass)>=LAST_RESORT_TIER?0:rate.rate(candidate.providerId)),0)*1e6)/1e6;
-    // P04 is a seed search: observed P05 acceptance is decided downstream, not forecast here.
-    return {...need,have,expectedAccepts,counts,requiredKind:kind,met:have>=need.slots*config.seedCandidatesPerSlot&&(!kind||counts[kind]>=need.slots)};
+    // P04 is a seed search: observed P05 acceptance is decided downstream, not forecast here. A subject beat's seed counts only
+    // non-last-resort providers, so a stock-only seed never stops the archive search for a primary subject (W617).
+    const seedable=candidates.filter(candidate=>!(SUBJECT_TIER_CLASSES.has(need.tierClass)&&providerTierRankForClass(candidate.providerId,need.tierClass)>=LAST_RESORT_TIER)).length;
+    return {...need,have,expectedAccepts,counts,requiredKind:kind,met:seedable>=need.slots*config.seedCandidatesPerSlot&&(!kind||counts[kind]>=need.slots)};
   });
 }
 

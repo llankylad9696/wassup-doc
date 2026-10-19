@@ -29,7 +29,7 @@ async function p04Rerun(){
   try{
     copyConfig(temp,["maintenance_policy.json","provider_registry.json","provider_capabilities.json","duration_budgets.json","media_review_policy.json","channel_target_locks.json"]);
     const durationPath=path.join(temp,"build/config/duration_budgets.json"),duration=JSON.parse(fs.readFileSync(durationPath,"utf8"));duration.stages.P04.budgetMs=5;fs.writeFileSync(durationPath,JSON.stringify(duration));
-    fs.writeFileSync(path.join(temp,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10}));
+    fs.writeFileSync(path.join(temp,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10,seedCandidatesPerSlot:3,seedBasis:"W679 beat-by-beat sourcing architecture: P04 supplies seed candidates; P05 reviews and replenishes each beat."}));
     const contract=loadProviderContract(root,"fixture-local"),requirements=[{opportunityId:"alpha",mediaType:"image",contentClass:"modern-generic"}],queries=["one","two"].map(query=>buildQueryVariant({contract,query,requirementId:"alpha"}));
     let tick=0,calls=0;const provider={adapterFingerprint:hash("perf-adapter"),corpusFingerprint:hash("perf-corpus"),searchPage:async()=>{calls++;tick+=5;return {rawResponseHash:hash(`page-${calls}`),page:{nextCursor:null,rawResponseHash:hash(`page-${calls}`)},candidates:[]};}};
     const options={root:temp,runId:`run-v1-${hash("perf-rerun")}`,reuseIdentity:hash("perf-reuse"),requirements,queries,providers:{"fixture-local":provider},wallClock:()=>tick};
@@ -52,7 +52,7 @@ async function p04Pages(){
     const normalizer=fs.readFileSync(path.join(root,"build/tools/lib/candidate_normalizer.mjs"),"utf8");
     const base={root:temp,runId:`run-v1-${hash("perf-edges")}`,reuseIdentity:hash("perf-page-semantics"),normalizerFingerprint:hash(normalizer),requirements,queries,providers:{"fixture-local":provider},pagesPerQuery:1};
     const first=await replayPages(base);
-    const config={defaultAcceptRate:1,minimumHistoricalAcceptRate:1,spareCandidates:0},memory={decisions:[]};
+    const config={defaultAcceptRate:1,minimumHistoricalAcceptRate:1,spareCandidates:0,seedCandidatesPerSlot:1},memory={decisions:[]};
     const snapshot=demandSnapshot(requirements,first,memory,config);
     const persisted=assertDemandHandoffEdges({requirements,snapshot,frontier:first,memory,config});
     measure("p04-handoff-edges",persisted.reduce((sum,row)=>sum+Math.abs(row.have-row.need),0));
