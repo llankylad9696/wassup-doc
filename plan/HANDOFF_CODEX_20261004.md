@@ -6036,3 +6036,12 @@ P12 actual-media requalified live on free keys (QUALIFIED, 55 s) and promoted; P
 All three routes valid (dry-run: none planned). SHIP #9 attempt 2 RUNNING -> plan/orders/W449/ship_20261019h_runner.out.
 Wall-clock note: attempt-1 preship 1354 s vs baseline 554 s (SHIP_PHASE_TREND SLOWER_FOR_SAME_WORK) - review after this ship.
 NEXT after rc=0: `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups).
+
+## UPDATE 470 - 2026-10-19 ~15:00 local
+
+SHIP #9 DONE (attempt 2, ship_20261019h rc 0): engine release 3b73bee adopted in titanic-works (packet b9e9150). Rebind plan on
+the channel = refreeze (llm_routing p05-adjudicate retired; P00 consumes it); the resume audit's P05 "unclassified-stale" row is
+pre-rebind. CANARY RUNNING: .tmp/ep001_canary_p13.sh (autopilot --canary --stop-before P13), log
+channels/titanic-works/build/runtime/autopilot_canary_p13_20261019.log. Answer Haiku bridge groups while it runs
+(node plan/tools/claude_bridge.mjs pending-groups -> bridge-haiku agents -> submit-answers). Batch every downstream defect -> ship #10.
+Wall-clock review due: engine:release 491 s vs 93 s baseline; preship 1283 s vs 958 s.
