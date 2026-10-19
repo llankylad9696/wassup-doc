@@ -1,0 +1,34 @@
+Preparing worktree (detached HEAD aeab63a)
+Updating files:   6% (430/6869)Updating files:   7% (481/6869)Updating files:   8% (550/6869)Updating files:   9% (619/6869)Updating files:   9% (656/6869)Updating files:  10% (687/6869)Updating files:  10% (691/6869)Updating files:  10% (725/6869)Updating files:  10% (746/6869)Updating files:  11% (756/6869)Updating files:  11% (765/6869)Updating files:  11% (796/6869)Updating files:  11% (824/6869)Updating files:  12% (825/6869)Updating files:  12% (846/6869)Updating files:  13% (893/6869)Updating files:  14% (962/6869)Updating files:  15% (1031/6869)Updating files:  16% (1100/6869)Updating files:  17% (1168/6869)Updating files:  18% (1237/6869)Updating files:  19% (1306/6869)Updating files:  19% (1358/6869)Updating files:  20% (1374/6869)Updating files:  21% (1443/6869)Updating files:  22% (1512/6869)Updating files:  23% (1580/6869)Updating files:  24% (1649/6869)Updating files:  25% (1718/6869)Updating files:  26% (1786/6869)Updating files:  27% (1855/6869)Updating files:  28% (1924/6869)Updating files:  29% (1993/6869)Updating files:  30% (2061/6869)Updating files:  31% (2130/6869)Updating files:  31% (2161/6869)Updating files:  32% (2199/6869)Updating files:  33% (2267/6869)Updating files:  34% (2336/6869)Updating files:  35% (2405/6869)Updating files:  36% (2473/6869)Updating files:  37% (2542/6869)Updating files:  38% (2611/6869)Updating files:  39% (2679/6869)Updating files:  39% (2736/6869)Updating files:  40% (2748/6869)Updating files:  41% (2817/6869)Updating files:  42% (2885/6869)Updating files:  43% (2954/6869)Updating files:  44% (3023/6869)Updating files:  45% (3092/6869)Updating files:  46% (3160/6869)Updating files:  46% (3184/6869)Updating files:  47% (3229/6869)Updating files:  48% (3298/6869)Updating files:  49% (3366/6869)Updating files:  50% (3435/6869)Updating files:  51% (3504/6869)Updating files:  52% (3572/6869)Updating files:  53% (3641/6869)Updating files:  53% (3704/6869)Updating files:  54% (3710/6869)Updating files:  55% (3778/6869)Updating files:  56% (3847/6869)Updating files:  57% (3916/6869)Updating files:  58% (3985/6869)Updating files:  58% (4012/6869)Updating files:  59% (4053/6869)Updating files:  60% (4122/6869)Updating files:  61% (4191/6869)Updating files:  62% (4259/6869)Updating files:  62% (4315/6869)Updating files:  63% (4328/6869)Updating files:  64% (4397/6869)Updating files:  65% (4465/6869)Updating files:  66% (4534/6869)Updating files:  67% (4603/6869)Updating files:  68% (4671/6869)Updating files:  69% (4740/6869)Updating files:  70% (4809/6869)Updating files:  71% (4877/6869)Updating files:  72% (4946/6869)Updating files:  73% (5015/6869)Updating files:  74% (5084/6869)Updating files:  75% (5152/6869)Updating files:  75% (5218/6869)Updating files:  76% (5221/6869)Updating files:  77% (5290/6869)Updating files:  78% (5358/6869)Updating files:  79% (5427/6869)Updating files:  80% (5496/6869)Updating files:  81% (5564/6869)Updating files:  82% (5633/6869)Updating files:  83% (5702/6869)Updating files:  84% (5770/6869)Updating files:  85% (5839/6869)Updating files:  86% (5908/6869)Updating files:  86% (5972/6869)Updating files:  87% (5977/6869)Updating files:  88% (6045/6869)Updating files:  89% (6114/6869)Updating files:  90% (6183/6869)Updating files:  91% (6251/6869)Updating files:  92% (6320/6869)Updating files:  93% (6389/6869)Updating files:  94% (6457/6869)Updating files:  95% (6526/6869)Updating files:  96% (6595/6869)Updating files:  97% (6663/6869)Updating files:  98% (6732/6869)Updating files:  99% (6801/6869)Updating files: 100% (6869/6869)Updating files: 100% (6869/6869), done.
+Auto-merging build/config/rule_registry.json
+Merge made by the 'ort' strategy.
+ build/config/affected_tests.json              |  5 ++-
+ build/config/rule_registry.json               | 12 +++++++
+ build/schemas/ProviderPreflightV1.schema.json | 15 ++++++++
+ build/tools/lib/gate_file_tiers.mjs           |  1 +
+ build/tools/lib/p_media_adapters.mjs          | 39 ++++++++++++++++-----
+ build/tools/lib/query_builders/shared.mjs     |  8 ++++-
+ build/tools/test_p04_variant_admission.mjs    | 50 +++++++++++++++++++++++++++
+ plan/orders/W670/report.md                    | 34 ++++++++++++++++++
+ 8 files changed, 153 insertions(+), 11 deletions(-)
+ create mode 100644 build/tools/test_p04_variant_admission.mjs
+ create mode 100644 plan/orders/W670/report.md
+Merge made by the 'ort' strategy.
+ build/config/affected_tests.json              |  5 ++-
+ build/config/rule_registry.json               | 12 +++++++
+ build/schemas/ProviderPreflightV1.schema.json | 15 ++++++++
+ build/tools/lib/gate_file_tiers.mjs           |  1 +
+ build/tools/lib/p_media_adapters.mjs          | 39 ++++++++++++++++-----
+ build/tools/lib/query_builders/shared.mjs     |  8 ++++-
+ build/tools/test_p04_variant_admission.mjs    | 50 +++++++++++++++++++++++++++
+ plan/orders/W670/report.md                    | 34 ++++++++++++++++++
+ 8 files changed, 153 insertions(+), 11 deletions(-)
+ create mode 100644 build/tools/test_p04_variant_admission.mjs
+ create mode 100644 plan/orders/W670/report.md
+[codex/astra c998e1f] W670 COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W670/COLLECTED.md
+retired W670
+retired collect-W670
+COLLECT_OK W670
+rc=0
