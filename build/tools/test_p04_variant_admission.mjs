@@ -21,6 +21,7 @@ for(const providerId of ["internet-archive","europeana","dpla","nara","wikimedia
 }
 assert.deepEqual(planShortShapeSources(requirement),["Hoover Dam","Lake Mead"]);
 assert.deepEqual(planShortShapeSources({...requirement,inventoryQuery:{protectedContext:{entities:[],places:[]}}}),[]);
+assert.deepEqual(planShortShapeSources(requirement,"stock"),["Hoover Dam","Lake Mead","Las Vegas skyline desert"],"stock short shapes may also come from the plan phrase");
 const short={mode:"exact-query",exactQuery:"Hoover",entities:[],places:[],eras:[],exclusions:[]};
 assert.equal(variantContextMatchesRequirement(short,protectedContext,[],planShortShapeSources(requirement)),true,"an entity/place anchor admits its short prefix");
 assert.equal(variantContextMatchesRequirement({...short,exactQuery:"Vegas"},protectedContext,[],planShortShapeSources(requirement)),false,"the short query must be a word prefix");

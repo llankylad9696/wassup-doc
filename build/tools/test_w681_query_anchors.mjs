@@ -19,10 +19,14 @@ const planned = {
   visualPlan:{schemaVersion:"VisualPlanV1",visualRole:"establishing",era:{toYear:2026},queries:{literal:"desert reservoir low water",location:"Lake Mead",generic:"desert reservoir low water"}},
 };
 const pexels = loadProviderContract(ROOT,"pexels");
-const planVariants = buildQueryVariants({requirement:{...planned,queryKind:"stock"},providerId:"pexels",contract:pexels,protectedContext});
+const nasaSvs = loadProviderContract(ROOT,"nasa-svs");
+const planVariants = buildQueryVariants({requirement:{...planned,queryKind:"archival"},providerId:"nasa-svs",contract:nasaSvs,protectedContext});
 // archival-query-named-anchor assertions
 assert.ok(planVariants.some(row => /^Lake Mead desert reservoir low water$/u.test(row.query)),"plan query receives its best ranked place/entity anchor");
-assert.ok(planVariants.every(row => row.query !== "desert reservoir low water"),"anchored requirements never send the bare plan phrase");
+assert.ok(planVariants.every(row => row.query !== "desert reservoir low water"),"anchored archival requirements never send the bare plan phrase");
+// Stock libraries keep the W496 generic B-roll phrase: the anchor rule is archival only.
+const stockVariants = buildQueryVariants({requirement:{...planned,queryKind:"stock"},providerId:"pexels",contract:pexels,protectedContext});
+assert.ok(stockVariants.some(row => row.query === "desert reservoir low water"),"stock keeps the plan's generic phrase without an anchor");
 
 const archive = loadProviderContract(ROOT,"internet-archive");
 const profileRequirement = {...planned,verbatimLadderStep:false,visualPlan:{...planned.visualPlan,queries:{...planned.visualPlan.queries,literal:"planning horizon archive"}}};
