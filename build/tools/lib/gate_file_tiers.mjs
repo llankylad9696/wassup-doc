@@ -992,6 +992,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_clip_credits.mjs",
   "build/tools/lib/youtube_packaging.mjs",
   "build/tools/test_youtube_packaging.mjs",
+  "build/tools/lib/episode_signatures.mjs",
+  "build/tools/test_w688d_packaging_compliance.mjs",
   "build/tools/lib/platform_compliance.mjs",
   "build/schemas/PlatformComplianceReceiptV1.schema.json",
   "build/tools/test_w688a_platform_compliance.mjs",

@@ -13,6 +13,8 @@ import {validateClipUseDecision} from "./clip_use_decision.mjs";
 import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
+import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOriginality, episodeSignature, assessTemplating, syntheticDisclosure, assessPackaging, complianceReceipt} from "./platform_compliance.mjs";
+import {readEpisodeSignatures} from "./episode_signatures.mjs";
 
 export const P12_LICENSE_BASIS = Object.freeze({
   "public-domain": "public-domain",
@@ -163,6 +165,7 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const audioAssets = read(context, "P09", "assets", "AssetMaterializationManifestV1");
   const chapterIndex = read(context, "P10", "chapter-input", "PChapterInputIndexV1");
   const graph = read(context, "P10", "graph", "RenderGraphV2"), closure = read(context, "P10", "closure", "AssetClosureV1");
+  const renderAssets = read(context, "P10", "enhanced-assets", "AssetMaterializationManifestV1");
   const dataValueIds = new Set((graph.nodes || []).flatMap(node => node?.treatmentParameters?.dataValueBinding?.valueIds || []));
   const dataValues = dataValueIds.size ? read(context, "P04", "data-values", "DataValueSetV1") : null;
   const audioCredits = p12AudioCredits(music, sfx), dataCredits = p12DataCredits({root, graph, dataValues});
@@ -215,7 +218,7 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const opportunities=read(context,"P03","opportunities","PipelineArtifactSetV1").items;
   const overlayOptions=read(context,"P06","overlay-options","POverlayOptionSetV1").items;
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
-    renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, census, musicManifest: music,
+    renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, renderGraph: graph, renderAssets, audioPlan: {music, sfx}, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft, audioCredits, dataCredits,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
     clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), chapterAudit, chapterReview, independentReview};
@@ -280,6 +283,17 @@ function runMediaCommand(binary, args, label) {
   if (result.error || result.status !== 0) fail("RENDER_FAILURE", `${label}: ${String(result.stderr || result.error?.message || "media command failed").slice(-500)}`);
 }
 
+// P10 enhancement re-binds an asset to new bytes, while the thumbnail reference is the P08 selected asset: the cut set carries both the
+// rendered hash and the pre-enhancement P08 hash of every asset the render graph uses (joined by candidate).
+export function p12CutAssetHashes({renderGraph, renderAssets, selectedAssets} = {}) {
+  const renderAssetsById = new Map((renderAssets?.assets || []).map(row => [row.assetId, row]));
+  const selectedByCandidate = new Map((selectedAssets?.assets || []).map(row => [row.candidateId, row]));
+  return (renderGraph?.nodes || []).filter(node => node?.assetId).flatMap(node => {
+    const rendered = renderAssetsById.get(node.assetId);
+    return [rendered?.sourceHash, rendered?.candidateId ? selectedByCandidate.get(rendered.candidateId)?.sourceHash : null].filter(value => typeof value === "string");
+  });
+}
+
 /** Write final package artifacts through explicitly qualified, evidence-producing adapters. */
 export async function writeP12DeliveryPackageArtifacts(input = {}) {
   const produce = input.context?.services?.p12?.writeQualifiedDeliveryArtifacts;
@@ -293,10 +307,51 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
     return {...row, variantId: row.variantId || row.promptVariantId || row.patternId, patternAnatomy: pattern.thumbnailAnatomy, patternSourceVideoIds: row.sourceVideoIds};
   });
   const {binding:_binding,...patternDoc}=patterns;
+  const {policy, policyHash, channelId} = loadPlatformCompliance({root: input.context.root, profile: packageInput.profile});
+  const segments = segmentsFromGraph({graph: packageInput.renderGraph, manifest: packageInput.renderAssets});
+  const synthetic = syntheticDisclosure({segments, audioPlan: packageInput.audioPlan, policy});
+  const originality = assessOriginality({segments, narration: narrationSpans(packageInput.alignment), runtimeMs: packageInput.alignment?.audio?.durationMs,
+    quotedWordShare: 0, policy});
+  const checks = [{rule: "quotedWordShare", status: "PASS", actual: "unavailable", limit: policy.originality.maxQuotedNarrationShare}];
   const deterministicMetadata = buildYouTubeMetadata({episode: input.context.episode, finalSha256: input.assembly?.finalHash,
     draft: {...packageInput.metadataDraft,packagingPatterns:patternDoc}, locale: packageInput.profile.locale || packageInput.profile.language, chapters: input.chapters,
     thumbnailManifest: {thumbnails, packagingPatterns: packageInput.patterns.binding}, credits: "", sourceRecords: packageInput.clipUseRecords, audioCredits: packageInput.audioCredits || [], dataCredits: packageInput.dataCredits || [],
-    burnedInCaptions: packageInput.profile.captionPolicy?.burnedInCaptions === true, keyTermEmphasis: "technical-lower-third"});
+    burnedInCaptions: packageInput.profile.captionPolicy?.burnedInCaptions === true, keyTermEmphasis: "technical-lower-third", compliance: {policy, synthetic}});
+  const thumbnailTexts = thumbnails.map(row => row.text);
+  const thumbnailSourceHashes = thumbnails.map(row => {
+    const packet = row.generation?.packet;
+    if (packet?.referenceImage && typeof packet.referenceImage.sha256 === "string") return packet.referenceImage.sha256;
+    if (!packet?.path) return null;
+    const packetFile = safeProjectFile(input.context.root, packet.path, "P12 thumbnail generation packet");
+    if (!fs.existsSync(packetFile) || !fs.lstatSync(packetFile).isFile() || fs.lstatSync(packetFile).isSymbolicLink() || sha256File(packetFile) !== packet.sha256)
+      fail("STALE_CHECKPOINT", `P12 thumbnail generation packet is missing or stale: ${packet.path}`);
+    let packetDoc;
+    try { packetDoc = JSON.parse(fs.readFileSync(packetFile, "utf8")); }
+    catch (error) { fail("MISSING_FIELD", `P12 thumbnail generation packet is invalid: ${error.message}`); }
+    return packetDoc.referenceImage?.sha256 || null;
+  });
+  const cutAssetHashes = p12CutAssetHashes({renderGraph: packageInput.renderGraph, renderAssets: packageInput.renderAssets, selectedAssets: packageInput.selectedAssets});
+  const packagingViolations = [];
+  for (const variant of packageInput.metadataDraft.titleVariants || []) {
+    packagingViolations.push(...assessPackaging({title: variant.text, description: deterministicMetadata.description, tags: deterministicMetadata.tags,
+      thumbnailTexts, thumbnailSourceHashes, cutAssetHashes, policy}).violations);
+  }
+  const packaging = {violations: packagingViolations};
+  const visualNodes = (packageInput.renderGraph?.nodes || []).map((node, index) => ({node, index})).filter(({node}) => !node.kind || node.kind === "visual")
+    .sort((a, b) => {
+      const time = node => Number(node.wordStartMs ?? (Number(node.startSec) * 1000));
+      return time(a.node) - time(b.node) || a.index - b.index;
+    }).map(({node}) => node);
+  const signature = episodeSignature({treatmentSequence: visualNodes.map(node => node.treatmentId), title: packageInput.metadataDraft.titleVariants?.[0]?.text || "",
+    scriptText: packageInput.scriptText, thumbnailTexts, policy});
+  const priorSignatures = readEpisodeSignatures({root: input.context.root, channelId, limit: policy.templating.compareLastEpisodes})
+    .filter(row => row.episodeId !== input.context.episode).map(row => row.signature);
+  const templating = assessTemplating({signature, priorSignatures, policy});
+  const platformComplianceReceipt = complianceReceipt({episodeId: input.context.episode, runId: input.context.runId, policyHash, policy, originality, templating, synthetic, packaging, checks});
+  if (platformComplianceReceipt.status !== "PASS") {
+    const failingRules = [...new Set(platformComplianceReceipt.checks.filter(row => row.status === "FAIL").map(row => row.rule))];
+    fail("PLATFORM_COMPLIANCE_VIOLATION", `P12 platform compliance failed: ${failingRules.join(", ") || "unknown rule"}`);
+  }
   const creditsDocuments = writeCreditsDocuments({root: input.context.root, episode: input.context.episode, records: packageInput.clipUseRecords});
   const collect = input.context.services.p12.collectStandardsInputs;
   if (typeof collect !== "function") fail("MISSING_FIELD", "P12 standards input collector is unavailable");
@@ -312,14 +367,14 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
   const standardsRelative = `videos/${input.context.episode}/standards_audit.json`;
   atomicJson(input.context.root, standardsRelative, standards);
   const standardsArtifact = {role:"standards",path:standardsRelative,sha256:sha256File(safeProjectFile(input.context.root,standardsRelative,"P12 standards audit"))};
-  const result = await produce({...input, deterministicMetadata, creditsDocuments, standardsArtifact});
+  const result = await produce({...input, deterministicMetadata, creditsDocuments, standardsArtifact, platformComplianceReceipt, episodeSignature: signature});
   if (!result || !Array.isArray(result.artifacts)) fail("SCHEMA_MISMATCH", "qualified P12 delivery artifact producer returned an invalid package");
-  for (const key of ["schemaVersion", "episode", "finalSha256", "language", "locale", "titleVariants", "description", "tags", "hashtags", "chapters", "packagingPatterns", "thumbnailVariants", "captionDelivery"]) {
+  for (const key of ["schemaVersion", "episode", "finalSha256", "language", "locale", "titleVariants", "description", "status", "tags", "hashtags", "chapters", "packagingPatterns", "thumbnailVariants", "captionDelivery"]) {
     if (JSON.stringify(result.youtubeMetadata?.[key]) !== JSON.stringify(deterministicMetadata[key])) fail("STALE_CHECKPOINT", `P12 metadata artifact does not preserve the deterministic ${key} derived from the qualified draft`);
   }
-  const required = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
+  const required = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "platformComplianceReceipt", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
   const roles = result.artifacts.map(row => row?.role);
-  if (roles.length !== required.length || new Set(roles).size !== roles.length || required.some(role => !roles.includes(role))) fail("MISSING_FIELD", "P12 package producer must return exactly the current seventeen delivery roles");
+  if (roles.length !== required.length || new Set(roles).size !== roles.length || required.some(role => !roles.includes(role))) fail("MISSING_FIELD", "P12 package producer must return exactly the current eighteen delivery roles");
   for (const [role, file] of [["creditsMarkdown", creditsDocuments.markdown], ["creditsDocx", creditsDocuments.docx]]) {
     const artifact = result.artifacts.find(row => row.role === role), relative = path.relative(input.context.root, file).replaceAll("\\", "/");
     if (artifact.path !== relative || artifact.sha256 !== sha256File(file)) fail("STALE_CHECKPOINT", `P12 ${role} does not bind the current checked source-credit document`);

@@ -69,7 +69,7 @@ export async function producePDeliveryPackage({context, assembly, chapterAudit, 
     if (artifacts[row.role]) throw Object.assign(new Error(`P12 package repeats artifact role ${row.role}`), {code: "SCHEMA_MISMATCH"});
     artifacts[row.role] = {path: row.path, sha256: row.sha256};
   }
-  const required = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
+  const required = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "platformComplianceReceipt", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
   const missing = required.filter(role => !artifacts[role]);
   if (missing.length) throw Object.assign(new Error(`P12 delivery package lacks required artifacts: ${missing.join(", ")}`), {code: "MISSING_FIELD"});
   const packageDoc = {schemaVersion: "P12DeliveryPackageV1", episodeId: context.episode, runId: context.runId, stageRunId: context.stageRunId,
