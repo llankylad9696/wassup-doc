@@ -6861,6 +6861,40 @@
       "status": "enforced"
     },
     {
+      "id": "platform-compliance-selection-time-p03-p07",
+      "statement": "When P00 freezes the channel platform-compliance policy, P03 caps third-party shot durations at maxThirdPartyShotMs where word starts permit and routes uncut shots through the existing overlay-required path; P07 gives the allocator all eight originality limits, repairs visual-mix or originality misses only with swaps that do not increase originality violations, ranks originality reductions first, and independently blocks every remaining originality violation.",
+      "source": "plan/orders/W688/W688.opus.md P03/P07 enforcement design and plan/orders/W688b/W688b.md steps 1-4",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/shot_pacing.mjs",
+          "symbol": "planBeatShots"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p03_requirements.mjs",
+          "symbol": "splitBaseShots"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p07_allocate.mjs",
+          "symbol": "mixRepairRound"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_stage_gates/P07.mjs",
+          "symbol": "validateP07"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w688b_selection_limits.mjs",
+          "symbol": "platform-compliance-selection-time-p03-p07",
+          "assertion": "assert(result.errors.some(error=>error===\"PLATFORM_COMPLIANCE_VIOLATION maxThirdPartyShotMs actual 12000 limit 10000 at 0\"),result.errors.join(\"\\n\"));"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p07-retention-asset-reuse-cap",
       "statement": "P07 caps exact asset reuse from the adaptive retention contract: stills count as one distinct moment, while eligible non-overlapping P05 moments on a video may each serve one beat before callbacks; callbacks obey the configured minimum spacing and the total use cap.",
       "source": "plan/orders/W647/W647.opus.md steps 1-3 (frozen 2026-10-18)",
