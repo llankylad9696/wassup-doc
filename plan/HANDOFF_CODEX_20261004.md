@@ -6207,3 +6207,10 @@ RUNNING lanes: W688b (P03/P07, first run; its P03 anchors ~886 are stale - planB
 it stops), W688c (run 2), W688d (run 3), W688e (P05 judge, first run). Previous runs archived as lane.runN.log / <ID>.runN.report.md.
 NEXT: review each finished lane diff vs order; pre-check serially (npm.cmd run test:affected -- --base <base>); collect each;
 offline loop check; ship #10; canary; EP001 live from P03 rebind.
+
+## UPDATE 487 - 2026-10-20 ~03:25 local
+
+User rules (DECISIONS rows "Overnight 2026-10-20" amended + "Full quota for this build"; CLAUDE.md line added): apply the WHOLE
+PROFESSIONAL_PLAN.md (charter, workstreams A-N, working rules) at every decision through compaction; THIS BUILD stop at 100% weekly and
+100% 5-hour; when the 5-hour limit runs out, resume at its reset (leave a background task sleeping to resetsAt before it runs out).
+State unchanged from UPDATE 486: lanes W688b/c/d/e running, watchdog task flags a lane idle >30 min.
