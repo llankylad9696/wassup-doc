@@ -5,7 +5,7 @@
   "endpointLabel": "api.brandfetch.io",
   "contractHash": "5f2df8bb5850220d21dc7e55277f7bb7e5c4e52a793653b7bc25f284e5e9cb55",
   "requestHash": "de4b3abae97d109bdca92685e5eac8b67543d8c3b3ba61cfef9e682e689a3e68",
-  "responseHash": "3541bbe62f256eee13216d8d740e81af460ae6bcf2ea9c5dacfcab408d54499f",
+  "responseHash": "e2accdcc66db0fc1e70eb3473aed8285a087451b50ab8da79def949d3e8bfd24",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -56,6 +56,11 @@
     "candidates.0.candidateV2.rights",
     "candidates.0.candidateV2.rights.evidenceUri",
     "candidates.0.candidateV2.rights.license",
+    "candidates.0.candidateV2.rights.originalRights",
+    "candidates.0.candidateV2.rights.originalRights.creator",
+    "candidates.0.candidateV2.rights.originalRights.license",
+    "candidates.0.candidateV2.rights.originalRights.rawRights",
+    "candidates.0.candidateV2.rights.originalRights.rightsStatus",
     "candidates.0.candidateV2.rights.statement",
     "candidates.0.candidateV2.rights.status",
     "candidates.0.candidateV2.schemaVersion",
@@ -77,6 +82,11 @@
     "candidates.0.candidateV2.transferRecipe.providerId",
     "candidates.0.candidateV2.transferRecipe.providerItemId",
     "candidates.0.candidateV2.transferRecipe.providerMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.evidenceUri",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.license",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.statement",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.status",
     "candidates.0.candidateV2.transferRecipe.recordUri",
     "candidates.0.candidateV2.transferRecipe.renditionPolicy",
     "candidates.0.candidateV2.transferRecipe.sourceKind",
@@ -124,17 +134,7 @@
     "candidates.0.title",
     "candidates.0.width",
     "contractErrors",
-    "contractHash",
-    "next",
-    "paginationContract",
-    "paginationContract.completed",
-    "paginationContract.cursor",
-    "paginationContract.pageSize",
-    "paginationContract.style",
-    "paginationContract.totalAvailable",
-    "quarantinedCandidates",
-    "queryVariant",
-    "queryVariant.canonicalKey"
+    "contractHash"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -153,5 +153,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:52:44.188Z"
+  "recordedAt": "2026-10-19T05:49:25.595Z"
 }

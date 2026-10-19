@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "polyhaven",
-  "receiptSha256": "c14c1a0e02227ed59a4faec494e7b88b1249f26dd98dd38d08c6d18ba795dff7",
+  "receiptSha256": "f5a017fa775f1800b2af5a1921627ac9291755ea497c54d97441d185f03b0cf7",
   "credentialFingerprint": "8120297833c1a4059fa6e0d816ca0610ab851c993d7d46b4e8f4e8c4db7813c2",
-  "recordedAt": "2026-10-09T18:53:10.455Z"
+  "recordedAt": "2026-10-19T05:49:24.627Z"
 }

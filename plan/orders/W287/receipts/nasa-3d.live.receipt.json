@@ -5,7 +5,7 @@
   "endpointLabel": "api.github.com",
   "contractHash": "bd97cad3d95dd937b47572aa8cd208b32f640fc4d24e2fe44ccea4c335f6ff88",
   "requestHash": "ecca9b08db93d13fe386089ced42fabebb7937b386c550fd761efb4ab159a120",
-  "responseHash": "a395aafc2851889c34abb328e15a7e2b1f19be9ce59625a3379e25370acf051c",
+  "responseHash": "a5df688c2be0bb70fe0625baa7a5034ceee2858cfc9a2b407efa4bbe94115cfc",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -154,5 +154,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:53:00.390Z"
+  "recordedAt": "2026-10-19T05:49:25.762Z"
 }
