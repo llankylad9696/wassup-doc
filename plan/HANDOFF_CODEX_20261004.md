@@ -5969,3 +5969,15 @@ anyway). Rehearsal copy 20261017T... needs refreeze for HEAD (deliveryProfileHas
 (f2b9d3d: reused copy reads own pointer/ledger; plan/tools/rehearsal_sync_head.mjs). lane.sh guard for empty non-worktree dirs (4e25fd4).
 Next: collect W670 -> W671 lane; collect W673; W674 design from W674a; ship #9 (W669+W670+W671+W673) then canary to P13; P05 budget
 from measured accept rate. Usage 5h ~15%, weekly ~58%.
+
+## UPDATE 463 - 2026-10-19 ~12:05 local
+
+COLLECTED: W670 (6bb053b/c998e1f), W673 (ship-time route requalification; director fix: per-route logs in .tmp/route_requalify).
+W671 built + reviewed (c7cad05 in .worktrees/W671), collect RUNNING (plan/orders/W671/collect.out, chained by .tmp/w671_collect_after_w673.sh).
+W674a facts: the rehearsal cannot seed P06-P13 until a source run has a checked image AND video P05 template (live run had no video;
+refreeze makes a new run with no archive) -> deviation from DECISIONS 21a1f8b method (1), recorded here: downstream proof runs LIVE on
+ship #9 via .tmp/ep001_canary_p13.sh (stop-before P13 so the final video/media stay inspectable); harness generalisation is backlog W674.
+NEXT: after W671 COLLECT_OK -> ship #9 `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` (expect: route requalify
+p12-actual-media + p09-audio live ~20-40 min, commit of records; W665 provider refresh; refreeze of the live run because W671 edits
+llm_routing.json) -> `bash .tmp/ep001_canary_p13.sh` (answer Haiku bridge groups) -> batch every downstream defect into one ship #10.
+Then set the P05 budget/spare from the measured accept rate (DECISIONS 21a1f8b (3)).
