@@ -476,7 +476,9 @@ function install(root, dir) {
     // read: expanding it here makes unrelated ignored runtime files an input.
     for (const arg of (media || chrome || gitQuery ? [] : name === "git" ? gitArgs : args)) {
       if (typeof arg !== "string" || !arg || arg.startsWith("-")) continue;
-      const absolute = path.resolve(cwd, arg), found = classify(absolute);
+      // Git path arguments are relative to git's own directory (-C), not the parent's cwd (W660: `git -C <fixture> ls-files -- .codex`
+      // was hashed as the real checkout's .codex tree and made every adoption replay the critical suite).
+      const absolute = path.resolve(name === "git" ? gitCwd : cwd, arg), found = classify(absolute);
       if (found.kind === "root" && found.rel === "" && name === "git" && gitArgs[0] === "clone") {
         // A local clone reads the repository's reachable object graph. Object
         // names are content hashes, so the read-only inventory binds history.

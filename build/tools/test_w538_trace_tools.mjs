@@ -17,6 +17,11 @@ fs.writeFileSync(path.join(root, "input.txt"), "first");
 fs.writeFileSync(path.join(root, "list.txt"), "file 'input.txt'\n");
 fs.writeFileSync(path.join(root, "overlay.txt"), "overlay");
 fs.writeFileSync(path.join(root, "grade.cube"), "LUT_3D_SIZE 2\n");
+fs.mkdirSync(path.join(root, "real-dir"));
+fs.writeFileSync(path.join(root, "real-dir", "file.txt"), "real checkout file");
+fs.mkdirSync(path.join(root, "sub"));
+const gitInit = childProcess.spawnSync("git", ["-c", "core.autocrlf=false", "init", "sub"], {cwd: root, shell: false, encoding: "utf8"});
+assert.equal(gitInit.status, 0, gitInit.stderr);
 fs.mkdirSync(path.join(root, "package"));
 fs.writeFileSync(path.join(root, "package", "main.py"), "import helper\n");
 fs.writeFileSync(path.join(root, "package", "helper.py"), "value = 1\n");
@@ -38,6 +43,7 @@ const lut = path.join(root, "grade.cube").split(String.fromCharCode(92)).join("/
 childProcess.spawnSync(path.join(root, "ffmpeg.exe"), ["-i", "input.txt", "-vf", "lut3d=file=" + lut + ":interp=tetrahedral", "-y", "graded.mp4"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "python.exe"), ["package/main.py"], {cwd: root, shell: false});
 childProcess.spawnSync(path.join(root, "chrome-headless-shell.exe"), ["file:///outside.html"], {cwd: root, shell: false});
+childProcess.execFileSync("git", ["-C", "sub", "ls-files", "--others", "-z", "--", "real-dir"]);
 `);
 const tracer = new URL("./lib/test_input_trace.mjs", import.meta.url).href;
 const childEnv = {...process.env, TQP_TEST_TRACE_ROOT: root, TQP_TEST_TRACE_DIR: traceDir, NODE_OPTIONS: `--import=${tracer}`};
@@ -60,6 +66,7 @@ process.on("exit", () => {
     assert.ok(!trace.reasons.includes("tool-unrecognized-option:ffmpeg"), "known ffmpeg input and audio options remain traceable");
     assert.ok(![...trace.reads, ...(trace.probes || [])].some(entry => entry.includes("is invalid:")), "an in-root non-repo-path name (a stat on a message string) binds as an external input, never a malformed @probe (2026-10-18 ship)");
     assert.ok(trace.trees.includes("package"), "Python package imports are a tree input");
+    assert.ok(!trace.trees.includes("real-dir"), "git -C pathspec resolves inside the selected repository");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffprobe"), pathsOnly, "P-stage path-only identity stays conservative");
     assert.equal(trace.reasons.includes("tool-cwd-in-root:ffmpeg"), pathsOnly, "P-stage path-only identity stays conservative");
     assert.ok(trace.reasons.includes("tool-unresolved-filter:mystery"), "unknown filter fails closed");
