@@ -6177,3 +6177,11 @@ governance rows). W688b-e orders written (6e3817b), dispatch after W688a collect
 W687 collect -> W684-tip pre-check (.tmp/W684b_precheck.log) -> W688a pre-check (.tmp/W688a_precheck.log).
 NEXT: collect W684 tip d58f897 (brings W683; add plan/orders/W683/COLLECTED.md), collect W688a 2014db7, dispatch W688b-e in
 parallel, review/collect them, offline loop check, ship #10, canary.
+
+## UPDATE 484 - 2026-10-20 ~01:45 local
+
+W687 COLLECTED (e638d15, a240a29). W684-tip pre-check: 200 pass, 1 fail (test_rule_registry: row p04-seed-p05-superset-readers
+cited the pre-fix symbol); fixed in .worktrees/W684 8bc0ad3 (registry PASS). RUNNING (task byegxv16x, serial): W688a pre-check
+(.tmp/W688a_precheck.log) -> collect W684 8bc0ad3 (plan/orders/W684/collect.out; brings W683).
+NEXT: on rc=0 write plan/orders/W683/COLLECTED.md; collect W688a 2014db7 if its pre-check passed; dispatch W688b-e in parallel;
+review/collect; offline loop check; ship #10; canary.
