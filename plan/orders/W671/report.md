@@ -1,0 +1,3 @@
+**W671 is blocked before implementation.** The design requires a verified thumbnail field from a saved NARA checkpoint, but that checkpoint isn’t present in this checkout. I didn’t guess the field or change source files.
+
+I recorded the blocker and acceptance status in [report.md](/c/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W671/plan/orders/W671/report.md). Provide the checkpoint or its decoded digital object fields to resume.
