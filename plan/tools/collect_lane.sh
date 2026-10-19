@@ -48,9 +48,9 @@ if [ "${1:-}" = "--merge" ]; then
   # ("Filename too long" in test_auto_repair_runner, W652 gate 2026-10-19); env-scoped git config covers fixture repos too.
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.longpaths GIT_CONFIG_VALUE_0=true
   set +e
+  # The gate shares the git-common-dir test cache with ship preship (identity-bound, content-addressed): passes proven here
+  # are reused by the next ship instead of rerunning ~all affected tests in a cold integration cache (2026-10-19).
   ( cd "$integration" && \
-    TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT="$windows_integration" \
-    TQP_TEST_LOCAL_REUSE_LEDGER_ROOT="$windows_integration" \
     TQP_VENV_CV_PYTHON="$windows_venv" \
     MAIN_WORKTREE_ROOT="$windows_main" \
     eval "$test_cmd" ) > "$root/plan/orders/$id/collect_gate.log" 2>&1
@@ -89,6 +89,15 @@ if [ "${1:-}" = "--merge" ]; then
   fi
 
   merge_commit="$(git -C "$integration" rev-parse HEAD)"
+  # A batched integration can add other orders' report.md files that exist untracked in main (lane copies): move them
+  # aside so the final merge cannot abort on "untracked working tree files would be overwritten" (W668 batch, 2026-10-19).
+  while IFS= read -r added; do
+    case "$added" in plan/orders/*/report.md) ;; *) continue ;; esac
+    if [ -f "$added" ] && ! git ls-files --error-unmatch "$added" >/dev/null 2>&1; then
+      copy="${added%report.md}report.lane-copy.md"; [ ! -e "$copy" ] || copy="${added%report.md}report.lane-copy.$(date +%s).md"
+      mv -- "$added" "$copy"
+    fi
+  done < <(git -C "$integration" diff --name-only --diff-filter=A "$pre"..HEAD)
   current="$(git rev-parse HEAD)"
   if [ "$current" = "$pre" ]; then
     git merge --ff-only "$merge_commit"

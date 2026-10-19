@@ -109,6 +109,10 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   // 2026-10-18 live retire of W650: a relative root broke `cd "$wt" && ... < "$out/..."` and made the cache env roots relative.
   assert.ok(!/^\s*root=\.\s*$/m.test(retireSource)&&!/root=\.\s*$/m.test(collectSource),"collect and retire keep an absolute repository root");
   assert.ok(collectSource.includes('git -C "$integration" diff --name-only "$pre"..HEAD -- plan/tools/')&&collectSource.includes("git -C \"$integration\" ls-files 'plan/tools/test_*.mjs'")&&collectSource.includes('grep -Fq -- "$changed_base" "$integration/$test_file"')&&collectSource.includes('node "$test_file"')&&collectSource.includes('COLLECT_TEST_CMD+x'),"collect_lane.sh selects changed and dependent plan/tools tests outside fixture mode");
+  // 2026-10-19: the gate shares the git-common-dir test cache with ship preship, and a batched integration moves other orders'
+  // untracked report.md lane copies aside before the final merge.
+  assert.ok(!collectSource.includes("TQP_TEST_LOCAL_CANONICAL_CACHE_ROOT")&&!collectSource.includes("TQP_TEST_LOCAL_REUSE_LEDGER_ROOT"),"the collect gate uses the shared test cache, not a cold integration-local cache");
+  assert.ok(collectSource.includes('git -C "$integration" diff --name-only --diff-filter=A "$pre"..HEAD')&&collectSource.includes('report.lane-copy.md'),"batched collects move untracked lane report copies aside before merging into main");
   assert.ok(laneSource.includes("lane refused: design changes a schema but has no Consumers: line"),"lane.sh must refuse schema designs without Consumers:");
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
   const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];
