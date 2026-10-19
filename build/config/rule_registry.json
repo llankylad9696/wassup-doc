@@ -5638,6 +5638,25 @@
       "status": "enforced"
     },
     {
+      "id": "ia-rendition-under-transfer-cap",
+      "statement": "Internet Archive video candidates use the smallest rendition meeting the review height under the transfer cap, carry preview frames, and match title/subject/description.",
+      "source": "plan/orders/W680: Internet Archive rendition, preview frame, and field-scoped query contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/providers/archival_sources.mjs",
+          "symbol": "searchInternetArchive"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w680_ia_renditions.mjs",
+          "symbol": "Internet Archive rendition selection, preview frames, and field-scoped query",
+          "assertion": "assert.deepEqual(normalized.transferRecipe.providerMetadata.previewFrames, raw.providerMetadata.previewFrames)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-judge-cheap-band",
       "statement": "Every P05 Haiku request stays under the configured cheap-band input ceiling (below 100k tokens); an oversized batch splits and a single oversized request is refused.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 visual judge is Claude Haiku 5.5 on the frames, three usable grades (W567)",

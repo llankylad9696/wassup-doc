@@ -2423,6 +2423,14 @@
                           "minLength": 1
                         }
                       },
+                      "previewFrames": {
+                        "type": "array",
+                        "maxItems": 6,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^https://[^\\s]+$"
+                        }
+                      },
                       "rightsMetadata": {
                         "type": "object",
                         "additionalProperties": false,

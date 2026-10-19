@@ -306,6 +306,8 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
   if (selectedRendition) providerMetadata.selectedRendition = selectedRendition;
   if (raw.providerFileId) providerMetadata.providerFileId = String(raw.providerFileId);
   if (Array.isArray(raw.dependencyRefs)) providerMetadata.dependencyRefs = raw.dependencyRefs.filter(value => typeof value === "string");
+  if (Array.isArray(raw.providerMetadata?.previewFrames)) providerMetadata.previewFrames = raw.providerMetadata.previewFrames
+    .map(value => safeHttp(value)).filter(value => value?.startsWith("https://")).slice(0, 6);
   if (rights.value.status !== "UNKNOWN" && rights.value.status !== "INVALID") providerMetadata.rightsMetadata = {status: rights.value.status, license: rights.value.license, statement: rights.value.statement, evidenceUri: safeHttp(rights.value.evidenceUri) || null};
   let adapterHash = requestContext.adapterHash;
   if (!adapterHash) { try { adapterHash = providerAdapterFingerprint(providerId); } catch { adapterHash = sha256({providerId, adapter: "unregistered-fixture-adapter"}); } }

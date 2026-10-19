@@ -927,6 +927,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_host_rate_limiter.mjs",
   "build/tools/test_ncei_access.mjs",
   "build/tools/test_archival_sources.mjs",
+  "build/tools/test_w680_ia_renditions.mjs",
   "build/tools/test_provider_contract_watch.mjs",
   "build/tools/test_provider_qualification_release.mjs",
   "build/tools/test_provider_page_reuse.mjs",
