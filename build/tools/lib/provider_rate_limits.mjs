@@ -300,15 +300,34 @@ export function parseGemini(payload, options = {}) {
     const dim = geminiDimension(metricText, nowMs, options);
     if (seen.has(dim.kind)) continue;
     seen.add(dim.kind);
-    out.dimensions.push({...dim, quotaId:violation.quotaId || null, metric:violation.quotaMetric || null});
+    const quotaValue = Number(violation.quotaValue);
+    out.dimensions.push({...dim, quotaId:violation.quotaId || null, metric:violation.quotaMetric || null, quotaValue:Number.isFinite(quotaValue) ? quotaValue : null});
   }
   const fallbackMetric = body.quotaMetric;
-  if (!out.dimensions.length && fallbackMetric) out.dimensions.push({...geminiDimension(fallbackMetric, nowMs, options), metric:fallbackMetric});
+  if (!out.dimensions.length && fallbackMetric) out.dimensions.push({...geminiDimension(fallbackMetric, nowMs, options), metric:fallbackMetric, quotaValue:null});
   const retry = details.find(row => row?.["@type"]?.includes("RetryInfo"))?.retryDelay || body.retryDelay;
   out.retryAfterMs = parseDurationMs(retry);
   const hasDaily = out.dimensions.some(row => row.kind === "daily-requests");
-  out.classification = hasDaily ? "quota-window-exhausted" : "rate-limited";
+  out.classification = hasDaily ? "quota-window-exhausted" : !violations.length && !fallbackMetric ? "provider-capacity" : "rate-limited";
   return finalize(out, nowMs);
+}
+const rateLimitEventsFile = root => path.join(root, "build", "runtime", "rate_limit_events.jsonl");
+export function appendRateLimitEvent(root, row) {
+  const event = {t:Number(row?.t),provider:String(row?.provider || ""),model:String(row?.model || ""),bucket:String(row?.bucket || ""),status:Number(row?.status),kind:String(row?.kind || ""),dimensions:Array.isArray(row?.dimensions) ? row.dimensions.map(String) : [],quotaValues:Array.isArray(row?.quotaValues) ? row.quotaValues.map(value => value != null && Number.isFinite(Number(value)) ? Number(value) : null) : []};
+  if (!Number.isFinite(event.t) || !Number.isFinite(event.status)) throw new Error("rate limit event requires finite t and status");
+  const file = rateLimitEventsFile(root);
+  fs.mkdirSync(path.dirname(file), {recursive:true});
+  let rows = [];
+  try { rows = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean); } catch {}
+  rows.push(JSON.stringify(event));
+  if (rows.length > 5000) rows = rows.slice(-4000);
+  fs.writeFileSync(file, `${rows.join("\n")}\n`);
+  return event;
+}
+export function rateLimitEventsBetween(root, startMs, endMs) {
+  let lines;
+  try { lines = fs.readFileSync(rateLimitEventsFile(root), "utf8").split(/\r?\n/).filter(Boolean); } catch { return []; }
+  return lines.map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(row => row && Number.isFinite(Number(row.t)) && Number(row.t) >= startMs && Number(row.t) < endMs);
 }
 export function parseOpenCodeGoUsage(usage, options = {}) { const nowMs=options.nowMs??Date.now(), out=base({...options,provider:"opencode-go",scope:usage.modelSpecific?"model-endpoint":"account-subscription",scopeId:usage.accountSubscriptionId||usage.accountId||options.scopeId,model:usage.modelSpecific?usage.model:options.model,source:usage.source||"runtime-usage",nowMs}); for(const [kind,key] of [["five-hour-spend","fiveHour"],["weekly-spend","weekly"],["monthly-spend","monthly"]]) { const w=usage[key]; if(w) out.dimensions.push({kind,limit:w.limit??null,remaining:w.remaining??null,windowMs:w.windowMs??null,resetAt:w.resetAt||null}); } return finalize(out,nowMs); }
 export function parseGenericResponse({status,headers={},body=null,provider="generic",model,endpoint,scope,scopeId,nowMs=Date.now()}={}) { const h=headerMap(headers), retry=parseRetryAfter(h["retry-after"],nowMs), out=base({provider,model,endpoint,scope:scope||"endpoint",scopeId,source:"response",nowMs}); out.retryAfterMs=retry; if(status===401){out.classification="credential-blocked";out.retryable=false;} else if(status===403){out.classification="permission-blocked";out.retryable=false;} else if(status===400){out.classification="permanent-request-error";out.retryable=false;} else if(status===408||status===429){out.classification=status===429?"rate-limited":"unknown-transient";} else if(status===503){out.classification="transient-overload";} else if(status>=500){out.classification="unknown-transient";} else return null; return finalize(out,nowMs); }

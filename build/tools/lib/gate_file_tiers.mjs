@@ -713,6 +713,7 @@ export const GATE_FILES_AUTO = [
   "plan/tools/test_rehearse_ep001_downstream.mjs",
   "plan/tools/p03_plan_requests.mjs",
   "plan/tools/test_p03_plan_requests.mjs",
+  "build/tools/test_gemini_proactive_pacing.mjs",
   "build/qualification/benchmarks/gemini_watchthrough_image_v1/manifest.json",
   "build/tools/lib/gemini_media_escalation.mjs",
   "build/tools/live_model_route_contract_check.mjs",
@@ -927,6 +928,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_niche_presets.mjs",
   "build/tools/lib/omniroute_lifecycle.mjs",
   "build/tools/refresh_provider_limits.mjs",
+  "build/tools/refresh_provider_qualifications.mjs",
+  "build/tools/test_qualification_refresh.mjs",
   // Maintenance producer for per-key Gemini capability evidence. The client consumes only its
   // permanent credential-invalid classification; all other probe outcomes remain eligible.
   "build/tools/probe_gemini_keys.mjs",

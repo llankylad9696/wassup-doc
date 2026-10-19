@@ -4146,6 +4146,25 @@
       "status": "enforced"
     },
     {
+      "id": "qualification-expiry-auto-refresh",
+      "statement": "At ship, enabled qualified media providers with passing qualification receipts beyond the seven-day validation ceiling are re-probed before qualification export; unusable qualification rows retain their actual status and reason in provider preflight.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation; W665 steps 1-4",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/refresh_provider_qualifications.mjs",
+          "symbol": "planQualificationRefresh"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_qualification_refresh.mjs",
+          "symbol": "qualification refresh plans expired PASS receipts and skips ineligible inputs",
+          "assertion": "test(\"qualification refresh plans expired PASS receipts and skips ineligible inputs\",()=>{"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "credential-fingerprint-is-a-digest",
       "statement": "Provider credential identity is persisted only as a domain-separated SHA-256 digest of per-key value digests; no credential value or per-key digest is printed or persisted.",
       "source": "AGENTS.md: HARD RULE: Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.",
@@ -5173,6 +5192,17 @@
           "symbol": "W545 Gemini review model selection follows the task kind",
           "assertion": "W545 Gemini review model selection follows the task kind"
         }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "gemini-proactive-key-aware-pacing",
+      "statement": "Proactive key-aware rate pacing: never hit a rate limit (2026-10-19).",
+      "source": "DECISIONS row: Proactive key-aware rate pacing: never hit a rate limit (2026-10-19)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/llm_rate_tracker.mjs","symbol":"effectiveLimits"},
+        {"kind":"validator","file":"build/tools/lib/llm_client.mjs","symbol":"capacity429"},
+        {"kind":"test","file":"build/tools/test_gemini_proactive_pacing.mjs","symbol":"Gemini proactive key-aware pacing","assertion":"Gemini proactive key-aware pacing"}
       ],
       "status": "enforced"
     },

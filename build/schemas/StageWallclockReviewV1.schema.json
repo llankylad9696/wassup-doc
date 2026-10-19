@@ -24,7 +24,8 @@
     "history": {"type": "object", "additionalProperties": false, "required": ["completedRuns", "medianMs", "bestMs"], "properties": {"completedRuns": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"], "minimum": 0}, "bestMs": {"type": ["number", "null"], "minimum": 0}}},
     "trend": {"type": "object", "additionalProperties": false, "required": ["baselineRunId", "baselineMs", "comparableRuns", "monotonic", "slower", "hotspots"], "properties": {"baselineRunId": {"type": ["string", "null"]}, "baselineMs": {"type": ["number", "null"], "minimum": 0}, "comparableRuns": {"type": "integer", "minimum": 0}, "monotonic": {"type": "boolean"}, "slower": {"type": "boolean"}, "hotspots": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["location", "share", "baselineShare", "shareGrowth"], "properties": {"location": {"type": "string"}, "share": {"type": "number"}, "baselineShare": {"type": "number"}, "shareGrowth": {"type": "number"}}}}}},
     "budgetMs": {"type": "integer", "minimum": 1},
-    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "SLOWER_FOR_SAME_WORK", "OVER_TARGET", "CPU_BOUND_HOTSPOT", "REUSE_DEFECT"]},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "SLOWER_FOR_SAME_WORK", "OVER_TARGET", "CPU_BOUND_HOTSPOT", "REUSE_DEFECT", "RATE_LIMIT_DEFECT"]},
+    "rateLimits": {"type": "object", "additionalProperties": false, "required": ["events", "byKind"], "properties": {"events": {"type": "integer", "minimum": 0}, "byKind": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}}},
     "reuseAudit": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["classification", "component", "defect"], "properties": {"classification": {"type": "string"}, "component": {"type": "string"}, "defect": {"type": "boolean"}}}},
     "reviewPath": {"type": "string"},
     "workItemPath": {"type": ["string", "null"]}

@@ -1,13 +1,22 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/test_gemini_proactive_pacing.mjs","tests":["build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/provider_rate_limits.mjs","tests":["build/tools/test_provider_rate_limits.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/llm_rate_tracker.mjs","tests":["build/tools/test_gemini_admission.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/llm_client.mjs","tests":["build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/tools/lib/stage_wallclock_review.mjs","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
+    {"path":"build/schemas/StageWallclockReviewV1.schema.json","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
     {"path":"build/tools/test_title_safe_containment.mjs","tests":["build/tools/test_title_safe_containment.mjs"]},
     {"path":"build/tools/lib/adaptive_contract.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_adaptive_contract.mjs"]},
     {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/lib/p_chapter_audit.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
-    {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs"]},
+    {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_qualification_refresh.mjs"]},
+    {"path":"build/tools/refresh_provider_qualifications.mjs","tests":["build/tools/test_qualification_refresh.mjs"]},
+    {"path":"build/tools/test_qualification_refresh.mjs","tests":["build/tools/test_qualification_refresh.mjs"]},
+    {"path":"plan/tools/ship_release.sh","tests":["build/tools/test_qualification_refresh.mjs"]},
     {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs"]},
     {"path":"build/tools/lib/provider_frontier.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/QueryLedgerV2.schema.json","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
@@ -3386,7 +3395,7 @@
     },
     {
       "path": "build/tools/lib/provider_qualification_release.mjs",
-      "tests": ["build/tools/test_w593_lineage_incremental.mjs", "build/tools/test_provider_qualification_genesis.mjs", "build/tools/test_provider_protected_context.mjs"]
+      "tests": ["build/tools/test_w593_lineage_incremental.mjs", "build/tools/test_provider_qualification_genesis.mjs", "build/tools/test_provider_protected_context.mjs", "build/tools/test_qualification_refresh.mjs"]
     },
     {
       "path": "build/tools/test_w579_trace_journal.mjs",
