@@ -3833,6 +3833,25 @@
       "status": "enforced"
     },
     {
+      "id": "p06-projected-visual-mix-gate",
+      "statement": "P06 blocks inventories whose required base opportunities project below the channel real visual share or above its designed share ceiling, and routes designed-only opportunities through bounded recovery before P07.",
+      "source": "DECISIONS.md: Visual fill; row 106",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/inventory_summary.mjs",
+          "symbol": "projectInventoryMix"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p06_mix_gate.mjs",
+          "symbol": "P06 projected visual mix",
+          "assertion": "assert.equal(blockedGate.status, \"BLOCKED\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "third-party-video-credit-and-audio-contract",
       "statement": "HARD RULE: Every third-party video clip has a persistent lower-left CREDIT: source label for its full visible interval, and its source audio is stripped. Every source is credited in YouTube metadata and the delivery credits document.",
       "source": "build/config/credited_excerpt_policy.json: \"sourceAudioPolicy\": \"strip-always\"",

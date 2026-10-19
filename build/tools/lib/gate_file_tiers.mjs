@@ -1118,6 +1118,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p04_demand.mjs",
   "build/tools/test_p04_model3d_routing.mjs",
+  "build/tools/test_p06_mix_gate.mjs",
   "build/tools/test_p09_audio_route_materialization.mjs",
   "build/tools/test_p_stage_attempt_supersede.mjs",
   "build/tools/test_superseded_run_media_purge.mjs",
