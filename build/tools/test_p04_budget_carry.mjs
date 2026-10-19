@@ -72,7 +72,7 @@ test("P04 stops new provider requests mid-batch when the wall budget is spent",a
     const duration=JSON.parse(fs.readFileSync(path.join(temporary,"build/config/duration_budgets.json"),"utf8"));
     duration.stages.P04.budgetMs=12;
     fs.writeFileSync(path.join(temporary,"build/config/duration_budgets.json"),JSON.stringify(duration));
-    fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10}));
+    fs.writeFileSync(path.join(temporary,"build/config/p04_demand.json"),JSON.stringify({schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:1,expectedAcceptsPerSlot:1,providerPriorWeight:10,seedCandidatesPerSlot:3,seedBasis:"W679 seed search fixture"}));
     const contract=loadProviderContract(root,"fixture-local");
     const queries=["a","b","c","d","e","f","g","h"].map(query=>buildQueryVariant({contract,query,requirementId:"one"}));
     let tick=0,calls=0;
