@@ -33,7 +33,7 @@ export const P05_GRADES=Object.freeze(["IDEAL","SUBSTITUTE","GENERIC","REJECT"])
 // Grade -> the rubric projection the existing CandidateCheckV1 relevance row reads (minimumScore 60 / minimumCoverage 0.5).
 const GRADE_COVERAGE=Object.freeze({IDEAL:1,SUBSTITUTE:0.75,GENERIC:0.5,REJECT:0});
 const GRADE_SCORE_RANGE=Object.freeze({IDEAL:[85,100],SUBSTITUTE:[70,84],GENERIC:[60,69],REJECT:[0,59]});
-const FLAGS=new Set(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence"]);
+const FLAGS=new Set(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence","graphic-content","graphic-content-focal"]);
 const HASH=/^[a-f0-9]{64}$/;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -54,6 +54,8 @@ Grades:
 - SUBSTITUTE: real footage of the right subject or place that serves the beat's purpose but misses part of the ideal shot.
 - GENERIC: real footage of the beat's own subject type (the same kind of structure, machine, activity or landscape the beat is about - for example a dam face of the named dam's type for a dam beat, a powerhouse for a turbine beat) whose exact place cannot be verified, AND whose landscape, vegetation, climate, architecture and era are consistent with the named place. A viewer must not be misled about what or where they are seeing.
 - REJECT: identifiably a different place or subject (a different named dam, lake, canal, city, country or landscape type; terrain, vegetation, climate or architecture inconsistent with the named place - for example lush green hills for an arid region, or snow peaks for a lowland delta; a different structural type than the one the beat names; a recognisable landmark of somewhere else), footage of a related but different subject (a stream or valley for a beat about a specific structure or machine; a generic meeting room presented as a named event), the wrong era, shows a mustAvoid item, AI-generated or fabricated imagery, a clickbait composite or text overlay covering the frame, a persistent watermark, or too little visible evidence.
+Graphic-content assessment (required for every candidate): use "graphic" for focal blood, injury, dead or mutilated bodies, gore, or shocking imagery; use "mild" for a non-focal, non-graphic historical depiction of injury, death, or disaster; otherwise use "none". Set nonFocal to true only when any depicted injury, death, or disaster is not the image's focal point.
+Under YouTube's advertiser-friendly rule, focal blood, violence, or injury without context limits ads; historical dead bodies are suitable only when non-graphic or obscured.
 Never infer facts that are not visible; a title or caption is not evidence of place.`;
 
 function ffmpegPath(){return resolveHyperframesBinaries().ffmpegPath;}
@@ -144,7 +146,7 @@ export function buildP05JudgeRequest({requirement,items}){
   if(!Array.isArray(items)||!items.length)throw fail("MISSING_FIELD","P05 judge request has no candidates");
   const candidates=items.map((item,index)=>{const rowRequirement=item.requirement||requirement;if(!rowRequirement)throw fail("MISSING_FIELD","P05 candidate has no requirement");const protectedContext=protectedOf(rowRequirement),requirementHash=sha(rowRequirement);
     return {index:index+1,candidateId:item.candidateId,candidateHash:item.candidateHash,beat:p05JudgeShot(rowRequirement),evidence:item.sheet.layout,provider:item.providerId||null,...(item.sheet.sceneIndexes?{sceneCount:item.sheet.sceneIndexes.length}:{}),image:path.basename(item.sheet.path),...(protectedContext?{protectedContext,protectedContextAssessmentSchema:protectedContextAssessmentSchema({requirementHash,protectedContext})}:{})};});
-  const answer={verdicts:[{index:"candidate index as given",candidateId:"<as given>",grade:"IDEAL|SUBSTITUTE|GENERIC|REJECT",score:"integer 0-100 (IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59)",flags:[...FLAGS],reason:"one short sentence of what is visible",...(items.some(item=>item.sheet.layout==="scene-grid")?{bestScenes:"scene-grid only: up to 5 {scene:number,score:0-100} best matching scene numbers"}:{}),...(candidates.some(row=>row.protectedContext)?{protectedContextAssessment:"required for a candidate with protectedContext, using its own schema"}:{})}]};
+  const answer={verdicts:[{index:"candidate index as given",candidateId:"<as given>",grade:"IDEAL|SUBSTITUTE|GENERIC|REJECT",score:"integer 0-100 (IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59)",graphic:"none|mild|graphic",nonFocal:"boolean",flags:[...FLAGS],reason:"one short sentence of what is visible",...(items.some(item=>item.sheet.layout==="scene-grid")?{bestScenes:"scene-grid only: up to 5 {scene:number,score:0-100} best matching scene numbers"}:{}),...(candidates.some(row=>row.protectedContext)?{protectedContextAssessment:"required for a candidate with protectedContext, using its own schema"}:{})}]};
   const userText=JSON.stringify(canonical({candidates,answerFormat:answer,instruction:"Return only JSON {\"verdicts\":[...]} with exactly one verdict per candidate index in the given order. Judge each image against its own beat. Images are in candidate order. For protected context, one row per supplied term; SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN."}));
   return {systemText:P05_JUDGE_SYSTEM,userText,imageAttachments:items.map(item=>({path:item.sheet.path,sha256:item.sheet.sha256,width:item.sheet.width,height:item.sheet.height}))};
 }
@@ -163,7 +165,7 @@ ${JSON.stringify(canonical({candidates,answerFormat}))}
 Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index (1..${items.length}) in order. IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59.`;
   return {systemText:base.systemText,userText,media};
 }
-export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","flags","reason"]}}},required:["verdicts"]});
+export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},graphic:{type:"string",enum:["none","mild","graphic"]},nonFocal:{type:"boolean"},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","graphic","nonFocal","flags","reason"]}}},required:["verdicts"]});
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
 export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,tiebreak:{version:P05_TIEBREAK_VERSION,system:P05_TIEBREAK_SYSTEM,model:P05_TIEBREAK_MODEL,hardFlags:P05_HARD_REJECT_FLAGS},models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
   code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
@@ -184,14 +186,17 @@ export function parseP05JudgeAnswer({text,requirement,items}){
   return items.map((item,index)=>{
     const rowRequirement=item.requirement||requirement,protectedContext=protectedOf(rowRequirement),requirementHash=sha(rowRequirement);
     const value=verdicts.find(row=>row?.index===index+1 && row?.candidateId===item.candidateId)||verdicts.find(row=>row?.candidateId===item.candidateId && items.filter(other=>other.candidateId===item.candidateId).length===1)||(verdicts.length===items.length?verdicts[index]:null);
-    if(!value||!P05_GRADES.includes(value.grade)||!Number.isFinite(Number(value.score))||typeof value.reason!=="string")return {status:"UNKNOWN",reason:"P05 judge verdict is missing or malformed"};
+    if(!value||!P05_GRADES.includes(value.grade)||!Number.isFinite(Number(value.score))||typeof value.reason!=="string"||!["none","mild","graphic"].includes(value.graphic)||typeof value.nonFocal!=="boolean")return {status:"UNKNOWN",reason:"P05 judge verdict is missing or malformed"};
     const flags=Array.isArray(value.flags)?value.flags.filter(flag=>FLAGS.has(flag)):[];
+    const graphicFlag=value.graphic==="graphic"?"graphic-content":value.graphic==="mild"&&!value.nonFocal?"graphic-content-focal":null;
+    if(graphicFlag&&!flags.includes(graphicFlag))flags.push(graphicFlag);
+    const grade=graphicFlag?"REJECT":value.grade;
     let assessment=null;
     if(protectedContext){const checked=validateProtectedContextAssessment({assessment:value.protectedContextAssessment,candidateHash:item.candidateHash,requirementHash,protectedContext});
       if(!checked.ok)return {status:"UNKNOWN",reason:`P05 judge protected-context assessment is malformed: ${checked.errors.join("; ")}`};assessment=value.protectedContextAssessment;}
     const scenes=item.sheet.sceneIndexes;let bestScenes=null;
     if(scenes){bestScenes=(Array.isArray(value.bestScenes)?value.bestScenes:[]).filter(row=>Number.isInteger(row?.scene)&&row.scene>=1&&row.scene<=scenes.length&&Number.isFinite(Number(row.score))).slice(0,5).map(row=>({sceneIndex:scenes[row.scene-1],score:Math.max(0,Math.min(100,Math.round(row.score)))}));}
-    return {status:"VALUE",grade:value.grade,score:gradeOf(value.grade,Number(value.score)),flags,reason:value.reason.slice(0,240),bestScenes,protectedContextAssessment:assessment};
+    return {status:"VALUE",grade,score:gradeOf(grade,Number(value.score)),flags,reason:value.reason.slice(0,240),bestScenes,protectedContextAssessment:assessment};
   });
 }
 

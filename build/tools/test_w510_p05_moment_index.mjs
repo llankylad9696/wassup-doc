@@ -16,7 +16,7 @@ after(()=>removeTempDirSafe(root));
 fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),JSON.stringify({claudeDesktop:{maxInputTokensPerRequest:90000}}));fs.copyFileSync(path.join(process.cwd(),"build/config/p05_demand.json"),path.join(root,"build/config/p05_demand.json"));
 // W567: P05 pairs are judged by Haiku from one evidence sheet; a long video's sheet is its scene grid and Haiku names the best scenes.
 function claudeStub(){const calls=[];const transport=async input=>{calls.push(input);const body=JSON.parse(input.userText);
-  return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"IDEAL",score:92,flags:[],reason:"white scene shows the dam",bestScenes:[{scene:2,score:92},{scene:3,score:30},{scene:1,score:10}]}))}),requestId:`claude-${calls.length}`};};return {calls,transport};}
+  return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"IDEAL",score:92,graphic:"none",nonFocal:true,flags:[],reason:"white scene shows the dam",bestScenes:[{scene:2,score:92},{scene:3,score:30},{scene:1,score:10}]}))}),requestId:`claude-${calls.length}`};};return {calls,transport};}
 const ffmpeg=resolveHyperframesBinaries().ffmpegPath,policy=loadMomentPolicy();
 // Three 30 s solid-colour scenes (black, white, grey) at 90 s total: cuts at 30000 and 60000 ms.
 const video=path.join(root,"videos",episode,"_work",runId,"clip.mp4");
@@ -156,7 +156,7 @@ test("a retryable vision failure defers the pair instead of caching an empty ind
 test("a non-retryable index failure keeps the pair and records an unavailable index",async()=>{
   const unavailableRequirement={...requirement,opportunityId:"dam-unavailable",visualPlan:{...requirement.visualPlan,idealShot:"Malformed reply probe shot"}};
   let fallbackCalls=0;
-  const sampled=async input=>{fallbackCalls++;const body=JSON.parse(input.userText);assert.equal(body.candidates[0].evidence,"three-frames","an unavailable index falls back to the three-frame sheet");return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"SUBSTITUTE",score:75,flags:[],reason:"sampled"}))}),requestId:"sampled"};};
+  const sampled=async input=>{fallbackCalls++;const body=JSON.parse(input.userText);assert.equal(body.candidates[0].evidence,"three-frames","an unavailable index falls back to the three-frame sheet");return {text:JSON.stringify({verdicts:body.candidates.map(row=>({candidateId:row.candidateId,grade:"SUBSTITUTE",score:75,graphic:"none",nonFocal:true,flags:[],reason:"sampled"}))}),requestId:"sampled"};};
   const result=await checkpointPair(pairContext({run:runId,transport:sampled,extra:{p05IndexScenes:async()=>{throw Object.assign(new Error("scene detection crashed"),{code:"RENDER_FAILURE"});}}}),{candidate,requirement:unavailableRequirement},null);
   assert.equal(result.status,"COMPLETE");
   assert.equal(result.reviewed.check.momentIndex.status,"UNAVAILABLE");assert.deepEqual(result.reviewed.check.moments,[]);

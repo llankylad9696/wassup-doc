@@ -5822,6 +5822,30 @@
       "status": "enforced"
     },
     {
+      "id": "p05-graphic-content-rejected",
+      "statement": "Every P05 visual verdict requires a graphic-content classification; graphic imagery and focal mild injury or death imagery are rejected.",
+      "source": "plan/orders/W688/W688.opus.md:72-73",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "parseP05JudgeAnswer"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "P05_GEMINI_ANSWER_SCHEMA"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w688e_graphic_verdict.mjs",
+          "symbol": "graphic-content",
+          "assertion": "assert(graphic.flags.includes(\"graphic-content\"))"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p05-preview-first-review",
       "statement": "P05 judges available preview images before media transfer, rejects preview-proven mismatches without transferring the media, and enforces the configured transfer cap before materialization.",
       "source": "plan/orders/W679/W679.opus.md: preview-first review (frozen 2026-10-19)",
