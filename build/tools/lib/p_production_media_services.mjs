@@ -118,7 +118,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
       if(!/^https:\/\//i.test(candidate.directUrl||""))throw fail("AUTH_UNAVAILABLE","audio candidate has no https clip URL");
       if(candidate.provenance?.contractHash!==sha(`${candidate.providerId}-audio-v1`))throw fail("STALE_CHECKPOINT",`audio candidate ${candidate.candidateId} was not produced by the current ${candidate.providerId} audio adapter`);
       const {download}=await import("./http.mjs"),part=`${file}.part`;
-      try{await (context.services?.downloadAudio||download)(candidate.directUrl,part,{maxBytes:200*1024*1024,timeoutMs:Number(context.policy?.transferTimeoutMs)||120000,expectedKind:"audio"});}
+      try{await (context.services?.downloadAudio||context.services?.downloadMedia||download)(candidate.directUrl,part,{maxBytes:200*1024*1024,timeoutMs:Number(context.policy?.transferTimeoutMs)||120000,expectedKind:"audio"});}
       catch(error){fs.rmSync(part,{force:true});throw fail(error?.code&&/RATE|TIMEOUT|ECONN|TRANSPORT/.test(error.code)?error.code:"TRANSPORT_FAILURE",`audio download failed for ${candidate.candidateId}: ${String(error?.message||error).slice(0,300)}`);}
       bytes=fs.readFileSync(part);fs.rmSync(part,{force:true});
     }else{
@@ -133,7 +133,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
     const {download}=await import("./http.mjs");
     const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
-    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
+    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
     bytes=fs.readFileSync(file);
     }
   }
@@ -157,7 +157,15 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
 export function createProductionMediaServices({context}={}){
   if(!context?.root||!context.episode||!context.runId)throw new TypeError("production media services require the current P stage context");
   const frozenContext=Object.freeze({...context,services:undefined});
-  const raw=Object.freeze({...context.services});
+  const p05Demand=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/p05_demand.json"),"utf8"));
+  const downloadMedia=async(url,destination,options={})=>{
+    const hostname=new URL(url).hostname.toLowerCase();
+    const group=Object.entries(p05Demand.downloadHostGroups||{}).find(([,hosts])=>hosts.includes(hostname))?.[0];
+    const bandwidth=group&&p05Demand.downloadHostBandwidth?.[group]?{key:group,...p05Demand.downloadHostBandwidth[group]}:null;
+    const {download}=await import("./http.mjs");
+    return download(url,destination,{...options,...(bandwidth?{bandwidth}:{})});
+  };
+  const raw=Object.freeze({...context.services,downloadMedia});
   const routeContext=Object.freeze({...context,services:raw});
   const routes=createPRouteClients({context:routeContext});
   const pAudio=createGeminiPAudioAuditionServices({context:routeContext});
