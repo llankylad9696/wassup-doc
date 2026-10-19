@@ -183,3 +183,10 @@ Equal-tier providers tie-break by provider ID (p04_demand.mjs:224), so commons-a
 most historical/maps requirements and wikimedia/nara tier-1 variants become not-needed. Decide after EP001 P05 accept rates: if
 commons-only requirements show low accept or repetitive media, fan the first page out across all equal-tier providers (bounded by
 rate limits) or tie-break by measured P05 yield instead of ID. Pin in test_p04_demand.mjs.
+
+## Dead legacy branch in test_architecture_regressions.mjs (W659a facts, 2026-10-19)
+The `else` branch after :216 (pipelineId !== "p00-p13-v1") never runs; it is S-era (most map-dependent asserts would fail against the
+P00-P13 map). Replace-don't-edit: delete it, and port the still-meaningful source checks it holds (fetch_history_media concurrency /
+fail-closed batch publication, motion treatment + snap-report ownership, engine-to-plan import ban, Claude bridge lean-call checks,
+youtube_transformative automatedYouTubeAudiovisualDownload exception) onto the reached path. Safety caps already live in
+audit_gate_security.mjs:122/125 and test_fair_use_fallback.mjs:48.
