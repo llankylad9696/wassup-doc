@@ -7856,6 +7856,31 @@
       "status": "enforced"
     },
     {
+      "id": "episode-run-preflight",
+      "statement": "A one-command episode preflight runs every configured check in fixed order, writes a per-episode report, fails closed, and never prints or persists credential values.",
+      "source": "W698c work order (2026-10-20), steps 1-3.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/run_preflight.mjs",
+          "symbol": "runPreflight"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698c_run_preflight.mjs",
+          "symbol": "fixedCheckOrderAndFailClosedReport",
+          "assertion": "assert.deepEqual(CHECK_IDS, [\"channel-project\", \"engine-release\", \"gate-integrity\", \"supervisor\", \"credentials\", \"providers\", \"storage\", \"inbox\"]);"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698c_run_preflight.mjs",
+          "symbol": "credentialNamesAreValueOpaque",
+          "assertion": "assert.doesNotMatch(serialized, new RegExp(secretValue));"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p00-freezes-channel-benchmark",
       "statement": "P00 freezes a valid BenchmarkV1 at the path selected by build/channel_project.json domainStrategy; an invalid present benchmark blocks P00, and authoring uses the same default or requires an explicit --benchmark input.",
       "source": "plan/orders/W690/W690.opus.md A00 channel-benchmark; W698b benchmark binding work order",
