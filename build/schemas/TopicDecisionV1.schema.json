@@ -32,6 +32,10 @@
       "uniqueItems": true,
       "items": {"$ref": "#/$defs/inputCitation"}
     },
+    "researchProviderErrors": {
+      "type": "array",
+      "items": {"type": "object", "required": ["tool", "path", "message"], "properties": {"tool": {"type": ["string", "null"]}, "path": {"type": "string"}, "message": {"type": "string"}}}
+    },
     "formulaVersion": {"const": "a01-v1"}
   },
   "$defs": {

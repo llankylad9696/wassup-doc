@@ -1,0 +1,2166 @@
+{
+  "schemaVersion": "TopicDecisionV1",
+  "createdAt": "2026-10-20T08:33:46.326Z",
+  "winner": {
+    "id": "hoover-dam",
+    "title": "How They Built the Hoover Dam",
+    "eligible": true,
+    "ineligibilityReasons": [],
+    "demand": {
+      "keyword": "hoover dam construction",
+      "overall": 62.95454242072075,
+      "growthPct": -56.14745898359344,
+      "score": 47.21590681554056
+    },
+    "outlier": {
+      "matchedCount": 121,
+      "scoredCount": 121,
+      "medianBreakoutScore": 10.15,
+      "score": 69.57943610065885
+    },
+    "saturation": {
+      "count": 70,
+      "penalty": 30
+    },
+    "archive": {
+      "videoItems": 119,
+      "yieldScore": 83.88644201169477
+    },
+    "total": 29.09,
+    "inputs": [
+      {
+        "path": "build/config/platform_compliance_policy.json",
+        "sha256": "927fbf068d0a6052f6b7381944c4f7c198abbed3646e750fd7c937a441336394"
+      },
+      {
+        "path": "build/runtime/evidence/W690e_topics/hoover/archive_pull.json",
+        "sha256": "341e2c0c4087d6ab98acbc272a2bd5b3b07d9dc57d72698be591182becb30a8d"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/001_vidiq_channel_search_engineering-documentary.raw.json",
+        "sha256": "8b01569c3442dab30dda9377de29d555a7ae66771db37f789fa17e2c02c9e06c"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/002_vidiq_channel_search_megaprojects.raw.json",
+        "sha256": "fe3c9667dc4f29f7ad587666cf200e6b473a4f037dd6c89284a03e854876bbcb"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/003_vidiq_channel_search_construction-history.raw.json",
+        "sha256": "93b625d2265fa87c1712b98ddfe6f4bdb4a70d18b5659b4bca516df0d8a7ef32"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/004_vidiq_channel_stats_ucba659qwek1ai4tg-mrj2a.raw.json",
+        "sha256": "99853415b575cd682a6ac79439d3c51cc69d0bf1058425287f5fccceefe6ccb6"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/005_vidiq_channel_videos_ucba659qwek1ai4tg-mrj2a.raw.json",
+        "sha256": "6e66610151add127d1e45076ff21daf51b1bdc9037d97fb16634b3ee71e2a242"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/006_vidiq_channel_stats_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+        "sha256": "b5045c0182646490272b5c376813879d5741907e53a4deb9416f5c694a9f6bcf"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/007_vidiq_channel_videos_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+        "sha256": "ac19f442c4e8a1f6a832af1364eb5fd2f5c92020eb2359c3ea3e5863961d1223"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/008_vidiq_channel_stats_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+        "sha256": "a287f7ca5bfc08c07841985d28fa38e3752db4cf8d05dc8952ba057af8f93452"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/009_vidiq_channel_videos_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+        "sha256": "462f25a4abc11580362e433450e9715b9ee677242e2375e70f024beccd002140"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/010_vidiq_channel_stats_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+        "sha256": "e3a011fcdc9fecbaba76ba1ace6c5097396bedbb625da02e88447dc721f928ce"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/011_vidiq_channel_videos_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+        "sha256": "a0b1790295d6e9e2ebf743b807e4dcd722e2ec3eaa2e8b73fa65c51d5555fa94"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/012_vidiq_channel_stats_ucohw3m0ps-ehl27nlozeivw.raw.json",
+        "sha256": "dc63a75e8d6ce565a9fb47577f555bb5abc62273738bf356b50a485775db693b"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/013_vidiq_channel_videos_ucohw3m0ps-ehl27nlozeivw.raw.json",
+        "sha256": "2b7370cf0c35cbef40d66977102b91b7e7c19c28119414fcb4ab8b8a1dbb5fb5"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/014_vidiq_channel_stats_uc05mhixrd6ig7dc3c1leajg.raw.json",
+        "sha256": "a40d1413849694324183e63f22679d1ad7d1e2991fb2aad877b76c60a8c4447d"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/015_vidiq_channel_videos_uc05mhixrd6ig7dc3c1leajg.raw.json",
+        "sha256": "d287109c170806678fe8aa5fab1b89eb386f9e345cd85c1d73c85aecfbc05959"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/016_vidiq_channel_stats_ucp3kl5ilo898sxx9m75mckw.raw.json",
+        "sha256": "b7534aa3c555894f058667bb84c008cd8d18091ce4e824b2ffb9da5520264a9e"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/017_vidiq_channel_videos_ucp3kl5ilo898sxx9m75mckw.raw.json",
+        "sha256": "8f1381ef4a4b49b8889215352479a18ae8f93f57fbc855239c252f2068194561"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/018_vidiq_channel_stats_ucxby38rexw3lbaviwue4omg.raw.json",
+        "sha256": "5fe9d6416e454f5d61a6b5a6cd54b81606473d1a3adb155a621eb6371ed9ee6f"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/019_vidiq_channel_videos_ucxby38rexw3lbaviwue4omg.raw.json",
+        "sha256": "a9e826779e951f571a40a676989c273d44fcb86541822b48122cc23e61adeba8"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/020_vidiq_channel_stats_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+        "sha256": "6fe5e8748cf97d998bc15b96e90bfaf9220f207132f972f1ea7833fa2758e3f0"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/021_vidiq_channel_videos_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+        "sha256": "1247667e21a3c0d0ddf655cf22091cafd9f43f1c8f80265e571084214030ea52"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/022_vidiq_channel_stats_uc-q03f1od6286ly1hamp36a.raw.json",
+        "sha256": "8cde56ba5801164f9946fd0f86f8484d90c0489a735f331b6eff50537f91cefc"
+      },
+      {
+        "path": "plan/orders/W691/raw/part3b/verbatim/023_vidiq_channel_videos_uc-q03f1od6286ly1hamp36a.raw.json",
+        "sha256": "5d1ec1dec4701daeebe68e85bb971362cb2fe5410abae0ba62691695241f8299"
+      },
+      {
+        "path": "plan/orders/W691/raw/part4b/verbatim/001_vidiq_trend_categories_call.raw.json",
+        "sha256": "309a4fabbb9d22b06664eb87a3e6f822443826a6fed677e2cb5d7154923f823b"
+      },
+      {
+        "path": "plan/orders/W691/raw/part4b/verbatim/002_vidiq_trending_videos_long.raw.json",
+        "sha256": "c322199eb48ec9eb0b6e5c5b5d0b12e70d05b4d21505296ff8dbd4069da3cd74"
+      },
+      {
+        "path": "plan/orders/W691/raw/part4b/verbatim/003_vidiq_trending_videos_long.raw.json",
+        "sha256": "4fcc7c6afcc0f349d2d03f669489ee0fdb56909dd90894b4cfaf5eeae71f2832"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+        "sha256": "f59e1150c0ab37f05e41cac80cc7722a98d98f3f13e395e6bc666d127eec576a"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+        "sha256": "517dc2c7e7403c511c32bd2eab4f55087a70a32b785ae9717f0a5920a196a935"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/003_faceless_outliers_videos_megaproject.raw.json",
+        "sha256": "03876612743692e2cff4e3a7a3479db20f8787a7770c974aa2e3af8096119bd4"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/004_faceless_outliers_videos_how-it-was-built.raw.json",
+        "sha256": "4ebd6138b38326e28dfcc7e057d2ea32698ebb170ff9a92d052fe09df0294b5d"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/005_faceless_outliers_videos_hoover-dam.raw.json",
+        "sha256": "077a6f9cd44b37565e2f47a28924c775d33f07a32167a07ad2fb3f3b5747bb0b"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/006_faceless_outliers_videos_suez-canal.raw.json",
+        "sha256": "c7ce9fef438376bad91383e7ccf434c413a0018b75d0894c4fd011d353aa7d17"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/007_faceless_outliers_videos_panama-canal.raw.json",
+        "sha256": "fa56516a1974dc49590fea75330b7464e1ac91680e53dbc80164fa725d1db107"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+        "sha256": "a44248b610c4578fc8f030df5ebd5afbc3516eceb00086826797101616fe90b6"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+        "sha256": "c021e51036984074f61ab8654f41913084dfc962da9ceef0172408e0bac3cbf2"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+        "sha256": "e9b9aa753e070e0e5654e5f73fbebc456787841b9ef9132a435f32ec95f60845"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+        "sha256": "cd067c9f7115f145d700d8fe5f938bacdf34c075435e85762117cbfcf0d83a54"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+        "sha256": "cec29ba98d350fce7c362b7944060f2ff5ab787c05bf9bde0b0a902120e3bd76"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+        "sha256": "0eaeae9c23b9889c255a0d99e019ed0525e2f0a572dcd41b2fa78528ef0d6159"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/014_check_video_monetization_lcjkxyijpkg.raw.json",
+        "sha256": "df64bf7d3246309fc0146cf26c59db09a1c249062c284dd79b01014022851b9e"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/015_check_video_monetization_saldyfxnizo.raw.json",
+        "sha256": "6ec4c1ab962bf5da0502745370a4dfc0ab69b5f0221d3817aa4ae24f94cd9a1b"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/016_search_niche_finder_channels_engineering-documentary.raw.json",
+        "sha256": "f2e7e3c68cf20d710cf673764026509fa718fff42b1c2e00dffb8850adc9d9d7"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/017_search_niche_finder_channels_megaprojects.raw.json",
+        "sha256": "555f63f5c4ef4bf5482b08e8c4591bfeba70e1d854e9d81c0a364bc14f2f7de2"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/018_search_viral_videos_small_channels_erie-canal.raw.json",
+        "sha256": "9ce11bbddd675ffc87371a8707ccecf3e34b7c4e1690708df9dbd12b035b4b0a"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/019_search_viral_videos_small_channels_failed-megaprojects.raw.json",
+        "sha256": "56caeb96d20825b2356f8aa8f57e0d4bd0e7c6de309654c33d876666dac35300"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/020_search_viral_videos_small_channels_construction-history.raw.json",
+        "sha256": "d2244f8d32f505e77338fa8779e56781a3dd446d66298a23d43e6486cfe31696"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+        "sha256": "e163f51d21b3ae62c269e859b34a9f882dce4277bf2456fd11339f0fa823b1cf"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+        "sha256": "29d85d016a374c47ebcf4698c46201170bb1a263bb6e67a9d4be80cf3a139a81"
+      },
+      {
+        "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+        "sha256": "dba49ba13a64eb5fb807fa62b653f88bd29c891345eb8c6f4995f0f6160b9346"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/001_vidiq_balance_call.raw.json",
+        "sha256": "897ebcfca515cbd2942fab0e116cd9880324c871014c2a4c13d3136bc676ed9e"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/002_vidiq_outliers_engineering-megaproject-documentary.raw.json",
+        "sha256": "b964c154ea1252f6790a39205514c2435bdb8a98bdc31b33585f1fe5a645ee41"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/003_vidiq_outliers_how-it-was-built.raw.json",
+        "sha256": "bcc0e868e913fa46cea98890919691c14089bf35e5679a8d0a03e9de757452b1"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/004_vidiq_outliers_hoover-dam.raw.json",
+        "sha256": "de7ca9831b9d9d70ebe8c9ca24c2e86f37240ab2ad6a7620eaafd2ca2fdb7770"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/005_vidiq_outliers_dam-construction-history.raw.json",
+        "sha256": "21dcc3c147dc7ed57b2956ab6036d314c8ceca9b3c6bc014893ba0edc6276ef5"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/006_vidiq_outliers_abandoned-megaproject.raw.json",
+        "sha256": "087279865bd00280d028821d9b818ac0d21725c614c4c4006295de15015d711f"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/007_vidiq_outliers_biggest-construction-project.raw.json",
+        "sha256": "da292e3c17da93da02d9f3d4b6e4fb97c039f5969fac8c8bd13b7e945eef9e45"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/008_vidiq_outliers_failed-megaproject.raw.json",
+        "sha256": "c43b9b18d71ddc9be663baa5a191b72fddd2c19b37fd9fb98eceac839fc5c7e9"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/009_vidiq_outliers_engineering-disaster-documentary.raw.json",
+        "sha256": "9793042a31d17b88b855e5054c1bdb4a7ab12149d67109b5c416c52d65dcb2f1"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/010_vidiq_outliers_bridge-construction-history.raw.json",
+        "sha256": "e7724aae76afb39b3166ca0ac1022210b4e8dc5ee24ffa6c562e343cac6da637"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/011_vidiq_outliers_canal-construction-history.raw.json",
+        "sha256": "41f28b51e979ddfd670b4730fb2fcffcc9d8bbeb29dc6a3afc0ba04f6f27eea7"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/012_vidiq_outliers_tunnel-construction-history.raw.json",
+        "sha256": "bde943621f8750004950a83c854bbeed783dca0c814d55260c4c151e5ea3e19c"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part1/013_vidiq_outliers_skyscraper-construction-history.raw.json",
+        "sha256": "93045d51544820082b65b368cb649a6da9cc093d8caee19c9c5a5b14cf68a014"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/001_vidiq_keyword_research_hoover-dam.raw.json",
+        "sha256": "964f64e89e15f901ae19d6b40995cbf4204709fd317a0dd322a5a2ce001e7ce7"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/002_vidiq_keyword_research_hoover-dam-construction.raw.json",
+        "sha256": "7362c46b2f1aa0b9ab580a28e66ab05e7f969d705b724842676c705d3d3d52eb"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/003_vidiq_keyword_research_panama-canal.raw.json",
+        "sha256": "908d7be91ab5eb32efecee8480307d4de26a37fd7e6ee81ec53b2e586df13e32"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/004_vidiq_keyword_research_channel-tunnel.raw.json",
+        "sha256": "ddadd03b1073015879de6e6af0effb7d13fb74adbb81a6db5f5e3f8bc6fd62fd"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/005_vidiq_keyword_research_golden-gate-bridge-construction.raw.json",
+        "sha256": "64f03de25bc946a641350b3999f3f13c9387d52d36fce293155d5c84088e9135"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/006_vidiq_keyword_research_three-gorges-dam.raw.json",
+        "sha256": "0ac3dbe9bdf8874737433183fed88769c2435b4fe30c2af5d53dff11393a3401"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/007_vidiq_keyword_research_empire-state-building-construction.raw.json",
+        "sha256": "73073c9523822d7390c6a2900c549d61d91720ec4a126da18b25e64c95b8678c"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/008_vidiq_keyword_research_suez-canal.raw.json",
+        "sha256": "ca55695092d4dd52d06c990dd10dc681bbe78212366b836c3ef83fc7e0a55397"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/009_vidiq_keyword_research_burj-khalifa-construction.raw.json",
+        "sha256": "76ffa0ce0c497dd777ceac582e4b19b7fd502034da7a611ea74e8fb2079897fa"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/010_vidiq_keyword_research_transcontinental-railroad.raw.json",
+        "sha256": "dd5d749e6e7220738f294f05b11989cf6aef54ab6728c07c057bb89e59e3b784"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/011_vidiq_keyword_research_brooklyn-bridge-construction.raw.json",
+        "sha256": "cad46f9f2fa5e2f74fa7ef70abbbabb3917d2c270d89b3ac37dce779c29fc8c4"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/012_vidiq_keyword_research_itaipu-dam.raw.json",
+        "sha256": "0c9879a2eef30a756566e1e2fb3e222463211a413d878db21b2510e0fde59069"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/013_vidiq_keyword_research_big-dig-boston.raw.json",
+        "sha256": "0b4c8e9b6a5c3ca256bbf58dcd5571a0812777d0d1ce7ccc9e356b1cc2e2f88a"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/014_vidiq_keyword_research_seikan-tunnel.raw.json",
+        "sha256": "d97d9cf5604099685e840664506cdafb3d89057544a8ae8902fc2cb3911e821a"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/015_vidiq_keyword_research_grand-coulee-dam.raw.json",
+        "sha256": "31385128d4fe3f8fe166007e494f19dfd55f1ff8750c000c016f0fa9833a7b9c"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/016_vidiq_keyword_research_megaproject.raw.json",
+        "sha256": "75946a325795cd886a6948d83d27abfe71379f8b6121cb7d99168c51a05f098f"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/017_vidiq_keyword_research_engineering-documentary.raw.json",
+        "sha256": "19a61b93b85b83891e3a0617883e089e501a6703a42a700277f0f3149c52740b"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/018_vidiq_keyword_research_abandoned-megaprojects.raw.json",
+        "sha256": "28fa27fd83717ec65e9a5bb24c7c549f46fe455beda80ac3fab571313f999c34"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/019_vidiq_keyword_research_failed-megaprojects.raw.json",
+        "sha256": "ca5d58df68b870b802e043b1c86538c2597c3b53f3f749f88d3f3e67cdab23aa"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/020_vidiq_keyword_research_construction-history.raw.json",
+        "sha256": "118bf286fb041e01e1fa03f8a90918cc9e93712e5f88bb3151da36a24d0d6885"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/021_vidiq_keyword_research_megaproject.raw.json",
+        "sha256": "aa90ef539922806ce5a16d974a8165d9ee42e02889813c50b0bcd0810c992d30"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/022_vidiq_keyword_research_engineering-documentary.raw.json",
+        "sha256": "92b8d8fb6dfc22b6564645025c3eb90a9f46f00e737e7e37f0d6203b664768cd"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/023_search_videos_hoover-dam.raw.json",
+        "sha256": "f75a4a224a57d5c87bf90366217d09d19a8992659ccc71d20b6a3b68b6192d6e"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/024_search_videos_hoover-dam-construction.raw.json",
+        "sha256": "b7facccd9c5b9b088ca5d8c449f9901163dab8c53ea415a919ccfaf566daa57f"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/025_search_videos_panama-canal.raw.json",
+        "sha256": "6cb6e11cc158af4fba29716997653d8cd1205791918223c28ca0970c4afdd768"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/026_search_videos_channel-tunnel.raw.json",
+        "sha256": "c0b7c5d475821a8d8948da1673aff7e3f7e7670fd198f6acadb6cd8511633856"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part2/027_search_videos_golden-gate-bridge-construction.raw.json",
+        "sha256": "d7c923e5edd9a75a964c016b16abf9cba2dda5067a3a5f43d476447eb998dc82"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part3/001_vidiq_channel_search_engineering-documentary.raw.json",
+        "sha256": "ed72cf86d681263f05f7a0c71f2065e6ad1c6230c007168ba3c8dd4bcb72b049"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part3/002_vidiq_channel_search_megaprojects.raw.json",
+        "sha256": "d2b8215e7d7165a16f3fe4dfdc936af0265ef095caba4440ae8aa85e463e1e00"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part3/003_vidiq_channel_search_construction-history.raw.json",
+        "sha256": "c35ba1e54e2a62f87891bcc245ddfc8a56639a56e322e82dd383e95db2b89bc2"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part4/001_vidiq_trend_categories_call.raw.json",
+        "sha256": "1b85a0519180dfad2a0f1027783189d180b1021b5d01fda11ada8bf88aa948ac"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part4/002_vidiq_trending_videos_long.raw.json",
+        "sha256": "34f5273e623d41232721f577f6fd1efc6c8d8723c2336a4d859f83d1bc4f003a"
+      },
+      {
+        "path": "plan/orders/W691/raw/verbatim_part4/003_vidiq_trending_videos_long.raw.json",
+        "sha256": "cc67c4bd9b885c52546bead9287a5df14bc90ed54489f656bca637165f214efb"
+      },
+      {
+        "path": "research/EP001/topic_candidates.json",
+        "sha256": "cd90a9443e89fb5a0ed0e34fee0105a4d8cb7cc8d412875ec8cf63b7b84fb007"
+      }
+    ]
+  },
+  "runnersUp": [
+    {
+      "id": "suez-canal",
+      "title": "How They Built the Suez Canal",
+      "eligible": false,
+      "ineligibilityReasons": [
+        "archive-yield-below-40-video-items"
+      ],
+      "demand": {
+        "keyword": "suez canal",
+        "overall": 75.64762598205903,
+        "growthPct": 61.455128370866404,
+        "score": 94.55953247757378
+      },
+      "outlier": {
+        "matchedCount": 49,
+        "scoredCount": 49,
+        "medianBreakoutScore": 12.875831595670737,
+        "score": 75.89004662862168
+      },
+      "saturation": {
+        "count": 32,
+        "penalty": 30
+      },
+      "archive": {
+        "videoItems": 14,
+        "yieldScore": 47.450462238815184
+      },
+      "total": 36.3,
+      "inputs": [
+        {
+          "path": "build/config/platform_compliance_policy.json",
+          "sha256": "927fbf068d0a6052f6b7381944c4f7c198abbed3646e750fd7c937a441336394"
+        },
+        {
+          "path": "build/runtime/evidence/W690e_topics/suez/archive_pull.json",
+          "sha256": "ce6caf6272e715b9de271d1836add5bfbdff7cd4ab55684d778d01f1f0419858"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "8b01569c3442dab30dda9377de29d555a7ae66771db37f789fa17e2c02c9e06c"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "fe3c9667dc4f29f7ad587666cf200e6b473a4f037dd6c89284a03e854876bbcb"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "93b625d2265fa87c1712b98ddfe6f4bdb4a70d18b5659b4bca516df0d8a7ef32"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/004_vidiq_channel_stats_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "99853415b575cd682a6ac79439d3c51cc69d0bf1058425287f5fccceefe6ccb6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/005_vidiq_channel_videos_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "6e66610151add127d1e45076ff21daf51b1bdc9037d97fb16634b3ee71e2a242"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/006_vidiq_channel_stats_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "b5045c0182646490272b5c376813879d5741907e53a4deb9416f5c694a9f6bcf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/007_vidiq_channel_videos_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "ac19f442c4e8a1f6a832af1364eb5fd2f5c92020eb2359c3ea3e5863961d1223"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/008_vidiq_channel_stats_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "a287f7ca5bfc08c07841985d28fa38e3752db4cf8d05dc8952ba057af8f93452"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/009_vidiq_channel_videos_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "462f25a4abc11580362e433450e9715b9ee677242e2375e70f024beccd002140"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/010_vidiq_channel_stats_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "e3a011fcdc9fecbaba76ba1ace6c5097396bedbb625da02e88447dc721f928ce"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/011_vidiq_channel_videos_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "a0b1790295d6e9e2ebf743b807e4dcd722e2ec3eaa2e8b73fa65c51d5555fa94"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/012_vidiq_channel_stats_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "dc63a75e8d6ce565a9fb47577f555bb5abc62273738bf356b50a485775db693b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/013_vidiq_channel_videos_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "2b7370cf0c35cbef40d66977102b91b7e7c19c28119414fcb4ab8b8a1dbb5fb5"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/014_vidiq_channel_stats_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "a40d1413849694324183e63f22679d1ad7d1e2991fb2aad877b76c60a8c4447d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/015_vidiq_channel_videos_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "d287109c170806678fe8aa5fab1b89eb386f9e345cd85c1d73c85aecfbc05959"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/016_vidiq_channel_stats_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "b7534aa3c555894f058667bb84c008cd8d18091ce4e824b2ffb9da5520264a9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/017_vidiq_channel_videos_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "8f1381ef4a4b49b8889215352479a18ae8f93f57fbc855239c252f2068194561"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/018_vidiq_channel_stats_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "5fe9d6416e454f5d61a6b5a6cd54b81606473d1a3adb155a621eb6371ed9ee6f"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/019_vidiq_channel_videos_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "a9e826779e951f571a40a676989c273d44fcb86541822b48122cc23e61adeba8"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/020_vidiq_channel_stats_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "6fe5e8748cf97d998bc15b96e90bfaf9220f207132f972f1ea7833fa2758e3f0"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/021_vidiq_channel_videos_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "1247667e21a3c0d0ddf655cf22091cafd9f43f1c8f80265e571084214030ea52"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/022_vidiq_channel_stats_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "8cde56ba5801164f9946fd0f86f8484d90c0489a735f331b6eff50537f91cefc"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/023_vidiq_channel_videos_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "5d1ec1dec4701daeebe68e85bb971362cb2fe5410abae0ba62691695241f8299"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "309a4fabbb9d22b06664eb87a3e6f822443826a6fed677e2cb5d7154923f823b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "c322199eb48ec9eb0b6e5c5b5d0b12e70d05b4d21505296ff8dbd4069da3cd74"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "4fcc7c6afcc0f349d2d03f669489ee0fdb56909dd90894b4cfaf5eeae71f2832"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f59e1150c0ab37f05e41cac80cc7722a98d98f3f13e395e6bc666d127eec576a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "517dc2c7e7403c511c32bd2eab4f55087a70a32b785ae9717f0a5920a196a935"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/003_faceless_outliers_videos_megaproject.raw.json",
+          "sha256": "03876612743692e2cff4e3a7a3479db20f8787a7770c974aa2e3af8096119bd4"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/004_faceless_outliers_videos_how-it-was-built.raw.json",
+          "sha256": "4ebd6138b38326e28dfcc7e057d2ea32698ebb170ff9a92d052fe09df0294b5d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/005_faceless_outliers_videos_hoover-dam.raw.json",
+          "sha256": "077a6f9cd44b37565e2f47a28924c775d33f07a32167a07ad2fb3f3b5747bb0b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/006_faceless_outliers_videos_suez-canal.raw.json",
+          "sha256": "c7ce9fef438376bad91383e7ccf434c413a0018b75d0894c4fd011d353aa7d17"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/007_faceless_outliers_videos_panama-canal.raw.json",
+          "sha256": "fa56516a1974dc49590fea75330b7464e1ac91680e53dbc80164fa725d1db107"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+          "sha256": "a44248b610c4578fc8f030df5ebd5afbc3516eceb00086826797101616fe90b6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+          "sha256": "c021e51036984074f61ab8654f41913084dfc962da9ceef0172408e0bac3cbf2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+          "sha256": "e9b9aa753e070e0e5654e5f73fbebc456787841b9ef9132a435f32ec95f60845"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "cd067c9f7115f145d700d8fe5f938bacdf34c075435e85762117cbfcf0d83a54"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+          "sha256": "cec29ba98d350fce7c362b7944060f2ff5ab787c05bf9bde0b0a902120e3bd76"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+          "sha256": "0eaeae9c23b9889c255a0d99e019ed0525e2f0a572dcd41b2fa78528ef0d6159"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/014_check_video_monetization_lcjkxyijpkg.raw.json",
+          "sha256": "df64bf7d3246309fc0146cf26c59db09a1c249062c284dd79b01014022851b9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/015_check_video_monetization_saldyfxnizo.raw.json",
+          "sha256": "6ec4c1ab962bf5da0502745370a4dfc0ab69b5f0221d3817aa4ae24f94cd9a1b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/016_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f2e7e3c68cf20d710cf673764026509fa718fff42b1c2e00dffb8850adc9d9d7"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/017_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "555f63f5c4ef4bf5482b08e8c4591bfeba70e1d854e9d81c0a364bc14f2f7de2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/018_search_viral_videos_small_channels_erie-canal.raw.json",
+          "sha256": "9ce11bbddd675ffc87371a8707ccecf3e34b7c4e1690708df9dbd12b035b4b0a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/019_search_viral_videos_small_channels_failed-megaprojects.raw.json",
+          "sha256": "56caeb96d20825b2356f8aa8f57e0d4bd0e7c6de309654c33d876666dac35300"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/020_search_viral_videos_small_channels_construction-history.raw.json",
+          "sha256": "d2244f8d32f505e77338fa8779e56781a3dd446d66298a23d43e6486cfe31696"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+          "sha256": "e163f51d21b3ae62c269e859b34a9f882dce4277bf2456fd11339f0fa823b1cf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+          "sha256": "29d85d016a374c47ebcf4698c46201170bb1a263bb6e67a9d4be80cf3a139a81"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "dba49ba13a64eb5fb807fa62b653f88bd29c891345eb8c6f4995f0f6160b9346"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/001_vidiq_balance_call.raw.json",
+          "sha256": "897ebcfca515cbd2942fab0e116cd9880324c871014c2a4c13d3136bc676ed9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/002_vidiq_outliers_engineering-megaproject-documentary.raw.json",
+          "sha256": "b964c154ea1252f6790a39205514c2435bdb8a98bdc31b33585f1fe5a645ee41"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/003_vidiq_outliers_how-it-was-built.raw.json",
+          "sha256": "bcc0e868e913fa46cea98890919691c14089bf35e5679a8d0a03e9de757452b1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/004_vidiq_outliers_hoover-dam.raw.json",
+          "sha256": "de7ca9831b9d9d70ebe8c9ca24c2e86f37240ab2ad6a7620eaafd2ca2fdb7770"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/005_vidiq_outliers_dam-construction-history.raw.json",
+          "sha256": "21dcc3c147dc7ed57b2956ab6036d314c8ceca9b3c6bc014893ba0edc6276ef5"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/006_vidiq_outliers_abandoned-megaproject.raw.json",
+          "sha256": "087279865bd00280d028821d9b818ac0d21725c614c4c4006295de15015d711f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/007_vidiq_outliers_biggest-construction-project.raw.json",
+          "sha256": "da292e3c17da93da02d9f3d4b6e4fb97c039f5969fac8c8bd13b7e945eef9e45"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/008_vidiq_outliers_failed-megaproject.raw.json",
+          "sha256": "c43b9b18d71ddc9be663baa5a191b72fddd2c19b37fd9fb98eceac839fc5c7e9"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/009_vidiq_outliers_engineering-disaster-documentary.raw.json",
+          "sha256": "9793042a31d17b88b855e5054c1bdb4a7ab12149d67109b5c416c52d65dcb2f1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/010_vidiq_outliers_bridge-construction-history.raw.json",
+          "sha256": "e7724aae76afb39b3166ca0ac1022210b4e8dc5ee24ffa6c562e343cac6da637"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/011_vidiq_outliers_canal-construction-history.raw.json",
+          "sha256": "41f28b51e979ddfd670b4730fb2fcffcc9d8bbeb29dc6a3afc0ba04f6f27eea7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/012_vidiq_outliers_tunnel-construction-history.raw.json",
+          "sha256": "bde943621f8750004950a83c854bbeed783dca0c814d55260c4c151e5ea3e19c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/013_vidiq_outliers_skyscraper-construction-history.raw.json",
+          "sha256": "93045d51544820082b65b368cb649a6da9cc093d8caee19c9c5a5b14cf68a014"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/001_vidiq_keyword_research_hoover-dam.raw.json",
+          "sha256": "964f64e89e15f901ae19d6b40995cbf4204709fd317a0dd322a5a2ce001e7ce7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/002_vidiq_keyword_research_hoover-dam-construction.raw.json",
+          "sha256": "7362c46b2f1aa0b9ab580a28e66ab05e7f969d705b724842676c705d3d3d52eb"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/003_vidiq_keyword_research_panama-canal.raw.json",
+          "sha256": "908d7be91ab5eb32efecee8480307d4de26a37fd7e6ee81ec53b2e586df13e32"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/004_vidiq_keyword_research_channel-tunnel.raw.json",
+          "sha256": "ddadd03b1073015879de6e6af0effb7d13fb74adbb81a6db5f5e3f8bc6fd62fd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/005_vidiq_keyword_research_golden-gate-bridge-construction.raw.json",
+          "sha256": "64f03de25bc946a641350b3999f3f13c9387d52d36fce293155d5c84088e9135"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/006_vidiq_keyword_research_three-gorges-dam.raw.json",
+          "sha256": "0ac3dbe9bdf8874737433183fed88769c2435b4fe30c2af5d53dff11393a3401"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/007_vidiq_keyword_research_empire-state-building-construction.raw.json",
+          "sha256": "73073c9523822d7390c6a2900c549d61d91720ec4a126da18b25e64c95b8678c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/008_vidiq_keyword_research_suez-canal.raw.json",
+          "sha256": "ca55695092d4dd52d06c990dd10dc681bbe78212366b836c3ef83fc7e0a55397"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/009_vidiq_keyword_research_burj-khalifa-construction.raw.json",
+          "sha256": "76ffa0ce0c497dd777ceac582e4b19b7fd502034da7a611ea74e8fb2079897fa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/010_vidiq_keyword_research_transcontinental-railroad.raw.json",
+          "sha256": "dd5d749e6e7220738f294f05b11989cf6aef54ab6728c07c057bb89e59e3b784"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/011_vidiq_keyword_research_brooklyn-bridge-construction.raw.json",
+          "sha256": "cad46f9f2fa5e2f74fa7ef70abbbabb3917d2c270d89b3ac37dce779c29fc8c4"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/012_vidiq_keyword_research_itaipu-dam.raw.json",
+          "sha256": "0c9879a2eef30a756566e1e2fb3e222463211a413d878db21b2510e0fde59069"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/013_vidiq_keyword_research_big-dig-boston.raw.json",
+          "sha256": "0b4c8e9b6a5c3ca256bbf58dcd5571a0812777d0d1ce7ccc9e356b1cc2e2f88a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/014_vidiq_keyword_research_seikan-tunnel.raw.json",
+          "sha256": "d97d9cf5604099685e840664506cdafb3d89057544a8ae8902fc2cb3911e821a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/015_vidiq_keyword_research_grand-coulee-dam.raw.json",
+          "sha256": "31385128d4fe3f8fe166007e494f19dfd55f1ff8750c000c016f0fa9833a7b9c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/016_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "75946a325795cd886a6948d83d27abfe71379f8b6121cb7d99168c51a05f098f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/017_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "19a61b93b85b83891e3a0617883e089e501a6703a42a700277f0f3149c52740b"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/018_vidiq_keyword_research_abandoned-megaprojects.raw.json",
+          "sha256": "28fa27fd83717ec65e9a5bb24c7c549f46fe455beda80ac3fab571313f999c34"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/019_vidiq_keyword_research_failed-megaprojects.raw.json",
+          "sha256": "ca5d58df68b870b802e043b1c86538c2597c3b53f3f749f88d3f3e67cdab23aa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/020_vidiq_keyword_research_construction-history.raw.json",
+          "sha256": "118bf286fb041e01e1fa03f8a90918cc9e93712e5f88bb3151da36a24d0d6885"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/021_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "aa90ef539922806ce5a16d974a8165d9ee42e02889813c50b0bcd0810c992d30"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/022_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "92b8d8fb6dfc22b6564645025c3eb90a9f46f00e737e7e37f0d6203b664768cd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/023_search_videos_hoover-dam.raw.json",
+          "sha256": "f75a4a224a57d5c87bf90366217d09d19a8992659ccc71d20b6a3b68b6192d6e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/024_search_videos_hoover-dam-construction.raw.json",
+          "sha256": "b7facccd9c5b9b088ca5d8c449f9901163dab8c53ea415a919ccfaf566daa57f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/025_search_videos_panama-canal.raw.json",
+          "sha256": "6cb6e11cc158af4fba29716997653d8cd1205791918223c28ca0970c4afdd768"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/026_search_videos_channel-tunnel.raw.json",
+          "sha256": "c0b7c5d475821a8d8948da1673aff7e3f7e7670fd198f6acadb6cd8511633856"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/027_search_videos_golden-gate-bridge-construction.raw.json",
+          "sha256": "d7c923e5edd9a75a964c016b16abf9cba2dda5067a3a5f43d476447eb998dc82"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "ed72cf86d681263f05f7a0c71f2065e6ad1c6230c007168ba3c8dd4bcb72b049"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "d2b8215e7d7165a16f3fe4dfdc936af0265ef095caba4440ae8aa85e463e1e00"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "c35ba1e54e2a62f87891bcc245ddfc8a56639a56e322e82dd383e95db2b89bc2"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "1b85a0519180dfad2a0f1027783189d180b1021b5d01fda11ada8bf88aa948ac"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "34f5273e623d41232721f577f6fd1efc6c8d8723c2336a4d859f83d1bc4f003a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "cc67c4bd9b885c52546bead9287a5df14bc90ed54489f656bca637165f214efb"
+        },
+        {
+          "path": "research/EP001/topic_candidates.json",
+          "sha256": "cd90a9443e89fb5a0ed0e34fee0105a4d8cb7cc8d412875ec8cf63b7b84fb007"
+        }
+      ]
+    },
+    {
+      "id": "empire-state-building",
+      "title": "How They Built the Empire State Building",
+      "eligible": false,
+      "ineligibilityReasons": [
+        "archive-yield-below-40-video-items"
+      ],
+      "demand": {
+        "keyword": "empire state building construction",
+        "overall": 59.8480581711577,
+        "growthPct": null,
+        "score": 59.8480581711577
+      },
+      "outlier": {
+        "matchedCount": 75,
+        "scoredCount": 75,
+        "medianBreakoutScore": 10.31,
+        "score": 69.99054048430192
+      },
+      "saturation": {
+        "count": 41,
+        "penalty": 30
+      },
+      "archive": {
+        "videoItems": 22,
+        "yieldScore": 54.94013731075367
+      },
+      "total": 24.93,
+      "inputs": [
+        {
+          "path": "build/config/platform_compliance_policy.json",
+          "sha256": "927fbf068d0a6052f6b7381944c4f7c198abbed3646e750fd7c937a441336394"
+        },
+        {
+          "path": "build/runtime/evidence/W690e_topics/empire/archive_pull.json",
+          "sha256": "0ecd9bea395baaed85c1efbcc77c0d8df355d7a1a40ed35d11b5b874258c50e2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "8b01569c3442dab30dda9377de29d555a7ae66771db37f789fa17e2c02c9e06c"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "fe3c9667dc4f29f7ad587666cf200e6b473a4f037dd6c89284a03e854876bbcb"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "93b625d2265fa87c1712b98ddfe6f4bdb4a70d18b5659b4bca516df0d8a7ef32"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/004_vidiq_channel_stats_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "99853415b575cd682a6ac79439d3c51cc69d0bf1058425287f5fccceefe6ccb6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/005_vidiq_channel_videos_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "6e66610151add127d1e45076ff21daf51b1bdc9037d97fb16634b3ee71e2a242"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/006_vidiq_channel_stats_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "b5045c0182646490272b5c376813879d5741907e53a4deb9416f5c694a9f6bcf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/007_vidiq_channel_videos_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "ac19f442c4e8a1f6a832af1364eb5fd2f5c92020eb2359c3ea3e5863961d1223"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/008_vidiq_channel_stats_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "a287f7ca5bfc08c07841985d28fa38e3752db4cf8d05dc8952ba057af8f93452"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/009_vidiq_channel_videos_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "462f25a4abc11580362e433450e9715b9ee677242e2375e70f024beccd002140"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/010_vidiq_channel_stats_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "e3a011fcdc9fecbaba76ba1ace6c5097396bedbb625da02e88447dc721f928ce"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/011_vidiq_channel_videos_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "a0b1790295d6e9e2ebf743b807e4dcd722e2ec3eaa2e8b73fa65c51d5555fa94"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/012_vidiq_channel_stats_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "dc63a75e8d6ce565a9fb47577f555bb5abc62273738bf356b50a485775db693b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/013_vidiq_channel_videos_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "2b7370cf0c35cbef40d66977102b91b7e7c19c28119414fcb4ab8b8a1dbb5fb5"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/014_vidiq_channel_stats_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "a40d1413849694324183e63f22679d1ad7d1e2991fb2aad877b76c60a8c4447d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/015_vidiq_channel_videos_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "d287109c170806678fe8aa5fab1b89eb386f9e345cd85c1d73c85aecfbc05959"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/016_vidiq_channel_stats_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "b7534aa3c555894f058667bb84c008cd8d18091ce4e824b2ffb9da5520264a9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/017_vidiq_channel_videos_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "8f1381ef4a4b49b8889215352479a18ae8f93f57fbc855239c252f2068194561"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/018_vidiq_channel_stats_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "5fe9d6416e454f5d61a6b5a6cd54b81606473d1a3adb155a621eb6371ed9ee6f"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/019_vidiq_channel_videos_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "a9e826779e951f571a40a676989c273d44fcb86541822b48122cc23e61adeba8"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/020_vidiq_channel_stats_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "6fe5e8748cf97d998bc15b96e90bfaf9220f207132f972f1ea7833fa2758e3f0"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/021_vidiq_channel_videos_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "1247667e21a3c0d0ddf655cf22091cafd9f43f1c8f80265e571084214030ea52"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/022_vidiq_channel_stats_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "8cde56ba5801164f9946fd0f86f8484d90c0489a735f331b6eff50537f91cefc"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/023_vidiq_channel_videos_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "5d1ec1dec4701daeebe68e85bb971362cb2fe5410abae0ba62691695241f8299"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "309a4fabbb9d22b06664eb87a3e6f822443826a6fed677e2cb5d7154923f823b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "c322199eb48ec9eb0b6e5c5b5d0b12e70d05b4d21505296ff8dbd4069da3cd74"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "4fcc7c6afcc0f349d2d03f669489ee0fdb56909dd90894b4cfaf5eeae71f2832"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f59e1150c0ab37f05e41cac80cc7722a98d98f3f13e395e6bc666d127eec576a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "517dc2c7e7403c511c32bd2eab4f55087a70a32b785ae9717f0a5920a196a935"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/003_faceless_outliers_videos_megaproject.raw.json",
+          "sha256": "03876612743692e2cff4e3a7a3479db20f8787a7770c974aa2e3af8096119bd4"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/004_faceless_outliers_videos_how-it-was-built.raw.json",
+          "sha256": "4ebd6138b38326e28dfcc7e057d2ea32698ebb170ff9a92d052fe09df0294b5d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/005_faceless_outliers_videos_hoover-dam.raw.json",
+          "sha256": "077a6f9cd44b37565e2f47a28924c775d33f07a32167a07ad2fb3f3b5747bb0b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/006_faceless_outliers_videos_suez-canal.raw.json",
+          "sha256": "c7ce9fef438376bad91383e7ccf434c413a0018b75d0894c4fd011d353aa7d17"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/007_faceless_outliers_videos_panama-canal.raw.json",
+          "sha256": "fa56516a1974dc49590fea75330b7464e1ac91680e53dbc80164fa725d1db107"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+          "sha256": "a44248b610c4578fc8f030df5ebd5afbc3516eceb00086826797101616fe90b6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+          "sha256": "c021e51036984074f61ab8654f41913084dfc962da9ceef0172408e0bac3cbf2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+          "sha256": "e9b9aa753e070e0e5654e5f73fbebc456787841b9ef9132a435f32ec95f60845"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "cd067c9f7115f145d700d8fe5f938bacdf34c075435e85762117cbfcf0d83a54"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+          "sha256": "cec29ba98d350fce7c362b7944060f2ff5ab787c05bf9bde0b0a902120e3bd76"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+          "sha256": "0eaeae9c23b9889c255a0d99e019ed0525e2f0a572dcd41b2fa78528ef0d6159"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/014_check_video_monetization_lcjkxyijpkg.raw.json",
+          "sha256": "df64bf7d3246309fc0146cf26c59db09a1c249062c284dd79b01014022851b9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/015_check_video_monetization_saldyfxnizo.raw.json",
+          "sha256": "6ec4c1ab962bf5da0502745370a4dfc0ab69b5f0221d3817aa4ae24f94cd9a1b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/016_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f2e7e3c68cf20d710cf673764026509fa718fff42b1c2e00dffb8850adc9d9d7"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/017_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "555f63f5c4ef4bf5482b08e8c4591bfeba70e1d854e9d81c0a364bc14f2f7de2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/018_search_viral_videos_small_channels_erie-canal.raw.json",
+          "sha256": "9ce11bbddd675ffc87371a8707ccecf3e34b7c4e1690708df9dbd12b035b4b0a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/019_search_viral_videos_small_channels_failed-megaprojects.raw.json",
+          "sha256": "56caeb96d20825b2356f8aa8f57e0d4bd0e7c6de309654c33d876666dac35300"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/020_search_viral_videos_small_channels_construction-history.raw.json",
+          "sha256": "d2244f8d32f505e77338fa8779e56781a3dd446d66298a23d43e6486cfe31696"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+          "sha256": "e163f51d21b3ae62c269e859b34a9f882dce4277bf2456fd11339f0fa823b1cf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+          "sha256": "29d85d016a374c47ebcf4698c46201170bb1a263bb6e67a9d4be80cf3a139a81"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "dba49ba13a64eb5fb807fa62b653f88bd29c891345eb8c6f4995f0f6160b9346"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/001_vidiq_balance_call.raw.json",
+          "sha256": "897ebcfca515cbd2942fab0e116cd9880324c871014c2a4c13d3136bc676ed9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/002_vidiq_outliers_engineering-megaproject-documentary.raw.json",
+          "sha256": "b964c154ea1252f6790a39205514c2435bdb8a98bdc31b33585f1fe5a645ee41"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/003_vidiq_outliers_how-it-was-built.raw.json",
+          "sha256": "bcc0e868e913fa46cea98890919691c14089bf35e5679a8d0a03e9de757452b1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/004_vidiq_outliers_hoover-dam.raw.json",
+          "sha256": "de7ca9831b9d9d70ebe8c9ca24c2e86f37240ab2ad6a7620eaafd2ca2fdb7770"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/005_vidiq_outliers_dam-construction-history.raw.json",
+          "sha256": "21dcc3c147dc7ed57b2956ab6036d314c8ceca9b3c6bc014893ba0edc6276ef5"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/006_vidiq_outliers_abandoned-megaproject.raw.json",
+          "sha256": "087279865bd00280d028821d9b818ac0d21725c614c4c4006295de15015d711f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/007_vidiq_outliers_biggest-construction-project.raw.json",
+          "sha256": "da292e3c17da93da02d9f3d4b6e4fb97c039f5969fac8c8bd13b7e945eef9e45"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/008_vidiq_outliers_failed-megaproject.raw.json",
+          "sha256": "c43b9b18d71ddc9be663baa5a191b72fddd2c19b37fd9fb98eceac839fc5c7e9"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/009_vidiq_outliers_engineering-disaster-documentary.raw.json",
+          "sha256": "9793042a31d17b88b855e5054c1bdb4a7ab12149d67109b5c416c52d65dcb2f1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/010_vidiq_outliers_bridge-construction-history.raw.json",
+          "sha256": "e7724aae76afb39b3166ca0ac1022210b4e8dc5ee24ffa6c562e343cac6da637"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/011_vidiq_outliers_canal-construction-history.raw.json",
+          "sha256": "41f28b51e979ddfd670b4730fb2fcffcc9d8bbeb29dc6a3afc0ba04f6f27eea7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/012_vidiq_outliers_tunnel-construction-history.raw.json",
+          "sha256": "bde943621f8750004950a83c854bbeed783dca0c814d55260c4c151e5ea3e19c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/013_vidiq_outliers_skyscraper-construction-history.raw.json",
+          "sha256": "93045d51544820082b65b368cb649a6da9cc093d8caee19c9c5a5b14cf68a014"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/001_vidiq_keyword_research_hoover-dam.raw.json",
+          "sha256": "964f64e89e15f901ae19d6b40995cbf4204709fd317a0dd322a5a2ce001e7ce7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/002_vidiq_keyword_research_hoover-dam-construction.raw.json",
+          "sha256": "7362c46b2f1aa0b9ab580a28e66ab05e7f969d705b724842676c705d3d3d52eb"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/003_vidiq_keyword_research_panama-canal.raw.json",
+          "sha256": "908d7be91ab5eb32efecee8480307d4de26a37fd7e6ee81ec53b2e586df13e32"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/004_vidiq_keyword_research_channel-tunnel.raw.json",
+          "sha256": "ddadd03b1073015879de6e6af0effb7d13fb74adbb81a6db5f5e3f8bc6fd62fd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/005_vidiq_keyword_research_golden-gate-bridge-construction.raw.json",
+          "sha256": "64f03de25bc946a641350b3999f3f13c9387d52d36fce293155d5c84088e9135"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/006_vidiq_keyword_research_three-gorges-dam.raw.json",
+          "sha256": "0ac3dbe9bdf8874737433183fed88769c2435b4fe30c2af5d53dff11393a3401"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/007_vidiq_keyword_research_empire-state-building-construction.raw.json",
+          "sha256": "73073c9523822d7390c6a2900c549d61d91720ec4a126da18b25e64c95b8678c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/008_vidiq_keyword_research_suez-canal.raw.json",
+          "sha256": "ca55695092d4dd52d06c990dd10dc681bbe78212366b836c3ef83fc7e0a55397"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/009_vidiq_keyword_research_burj-khalifa-construction.raw.json",
+          "sha256": "76ffa0ce0c497dd777ceac582e4b19b7fd502034da7a611ea74e8fb2079897fa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/010_vidiq_keyword_research_transcontinental-railroad.raw.json",
+          "sha256": "dd5d749e6e7220738f294f05b11989cf6aef54ab6728c07c057bb89e59e3b784"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/011_vidiq_keyword_research_brooklyn-bridge-construction.raw.json",
+          "sha256": "cad46f9f2fa5e2f74fa7ef70abbbabb3917d2c270d89b3ac37dce779c29fc8c4"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/012_vidiq_keyword_research_itaipu-dam.raw.json",
+          "sha256": "0c9879a2eef30a756566e1e2fb3e222463211a413d878db21b2510e0fde59069"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/013_vidiq_keyword_research_big-dig-boston.raw.json",
+          "sha256": "0b4c8e9b6a5c3ca256bbf58dcd5571a0812777d0d1ce7ccc9e356b1cc2e2f88a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/014_vidiq_keyword_research_seikan-tunnel.raw.json",
+          "sha256": "d97d9cf5604099685e840664506cdafb3d89057544a8ae8902fc2cb3911e821a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/015_vidiq_keyword_research_grand-coulee-dam.raw.json",
+          "sha256": "31385128d4fe3f8fe166007e494f19dfd55f1ff8750c000c016f0fa9833a7b9c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/016_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "75946a325795cd886a6948d83d27abfe71379f8b6121cb7d99168c51a05f098f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/017_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "19a61b93b85b83891e3a0617883e089e501a6703a42a700277f0f3149c52740b"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/018_vidiq_keyword_research_abandoned-megaprojects.raw.json",
+          "sha256": "28fa27fd83717ec65e9a5bb24c7c549f46fe455beda80ac3fab571313f999c34"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/019_vidiq_keyword_research_failed-megaprojects.raw.json",
+          "sha256": "ca5d58df68b870b802e043b1c86538c2597c3b53f3f749f88d3f3e67cdab23aa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/020_vidiq_keyword_research_construction-history.raw.json",
+          "sha256": "118bf286fb041e01e1fa03f8a90918cc9e93712e5f88bb3151da36a24d0d6885"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/021_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "aa90ef539922806ce5a16d974a8165d9ee42e02889813c50b0bcd0810c992d30"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/022_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "92b8d8fb6dfc22b6564645025c3eb90a9f46f00e737e7e37f0d6203b664768cd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/023_search_videos_hoover-dam.raw.json",
+          "sha256": "f75a4a224a57d5c87bf90366217d09d19a8992659ccc71d20b6a3b68b6192d6e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/024_search_videos_hoover-dam-construction.raw.json",
+          "sha256": "b7facccd9c5b9b088ca5d8c449f9901163dab8c53ea415a919ccfaf566daa57f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/025_search_videos_panama-canal.raw.json",
+          "sha256": "6cb6e11cc158af4fba29716997653d8cd1205791918223c28ca0970c4afdd768"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/026_search_videos_channel-tunnel.raw.json",
+          "sha256": "c0b7c5d475821a8d8948da1673aff7e3f7e7670fd198f6acadb6cd8511633856"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/027_search_videos_golden-gate-bridge-construction.raw.json",
+          "sha256": "d7c923e5edd9a75a964c016b16abf9cba2dda5067a3a5f43d476447eb998dc82"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "ed72cf86d681263f05f7a0c71f2065e6ad1c6230c007168ba3c8dd4bcb72b049"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "d2b8215e7d7165a16f3fe4dfdc936af0265ef095caba4440ae8aa85e463e1e00"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "c35ba1e54e2a62f87891bcc245ddfc8a56639a56e322e82dd383e95db2b89bc2"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "1b85a0519180dfad2a0f1027783189d180b1021b5d01fda11ada8bf88aa948ac"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "34f5273e623d41232721f577f6fd1efc6c8d8723c2336a4d859f83d1bc4f003a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "cc67c4bd9b885c52546bead9287a5df14bc90ed54489f656bca637165f214efb"
+        },
+        {
+          "path": "research/EP001/topic_candidates.json",
+          "sha256": "cd90a9443e89fb5a0ed0e34fee0105a4d8cb7cc8d412875ec8cf63b7b84fb007"
+        }
+      ]
+    },
+    {
+      "id": "erie-canal",
+      "title": "How They Built the Erie Canal",
+      "eligible": false,
+      "ineligibilityReasons": [
+        "no-demand-data",
+        "archive-yield-below-40-video-items"
+      ],
+      "demand": {
+        "keyword": null,
+        "overall": null,
+        "growthPct": null,
+        "score": null
+      },
+      "outlier": {
+        "matchedCount": 24,
+        "scoredCount": 24,
+        "medianBreakoutScore": 24.72,
+        "score": 93.69637475106445
+      },
+      "saturation": {
+        "count": 7,
+        "penalty": 21
+      },
+      "archive": {
+        "videoItems": 0,
+        "yieldScore": 0
+      },
+      "total": null,
+      "inputs": [
+        {
+          "path": "build/config/platform_compliance_policy.json",
+          "sha256": "927fbf068d0a6052f6b7381944c4f7c198abbed3646e750fd7c937a441336394"
+        },
+        {
+          "path": "build/runtime/evidence/W690e_topics/erie/archive_pull.json",
+          "sha256": "f55e39fec9d82e1f758158d80f3fe7a0bc85320818c5a7baf3071929eb060202"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "8b01569c3442dab30dda9377de29d555a7ae66771db37f789fa17e2c02c9e06c"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "fe3c9667dc4f29f7ad587666cf200e6b473a4f037dd6c89284a03e854876bbcb"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "93b625d2265fa87c1712b98ddfe6f4bdb4a70d18b5659b4bca516df0d8a7ef32"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/004_vidiq_channel_stats_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "99853415b575cd682a6ac79439d3c51cc69d0bf1058425287f5fccceefe6ccb6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/005_vidiq_channel_videos_ucba659qwek1ai4tg-mrj2a.raw.json",
+          "sha256": "6e66610151add127d1e45076ff21daf51b1bdc9037d97fb16634b3ee71e2a242"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/006_vidiq_channel_stats_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "b5045c0182646490272b5c376813879d5741907e53a4deb9416f5c694a9f6bcf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/007_vidiq_channel_videos_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+          "sha256": "ac19f442c4e8a1f6a832af1364eb5fd2f5c92020eb2359c3ea3e5863961d1223"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/008_vidiq_channel_stats_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "a287f7ca5bfc08c07841985d28fa38e3752db4cf8d05dc8952ba057af8f93452"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/009_vidiq_channel_videos_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+          "sha256": "462f25a4abc11580362e433450e9715b9ee677242e2375e70f024beccd002140"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/010_vidiq_channel_stats_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "e3a011fcdc9fecbaba76ba1ace6c5097396bedbb625da02e88447dc721f928ce"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/011_vidiq_channel_videos_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+          "sha256": "a0b1790295d6e9e2ebf743b807e4dcd722e2ec3eaa2e8b73fa65c51d5555fa94"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/012_vidiq_channel_stats_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "dc63a75e8d6ce565a9fb47577f555bb5abc62273738bf356b50a485775db693b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/013_vidiq_channel_videos_ucohw3m0ps-ehl27nlozeivw.raw.json",
+          "sha256": "2b7370cf0c35cbef40d66977102b91b7e7c19c28119414fcb4ab8b8a1dbb5fb5"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/014_vidiq_channel_stats_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "a40d1413849694324183e63f22679d1ad7d1e2991fb2aad877b76c60a8c4447d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/015_vidiq_channel_videos_uc05mhixrd6ig7dc3c1leajg.raw.json",
+          "sha256": "d287109c170806678fe8aa5fab1b89eb386f9e345cd85c1d73c85aecfbc05959"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/016_vidiq_channel_stats_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "b7534aa3c555894f058667bb84c008cd8d18091ce4e824b2ffb9da5520264a9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/017_vidiq_channel_videos_ucp3kl5ilo898sxx9m75mckw.raw.json",
+          "sha256": "8f1381ef4a4b49b8889215352479a18ae8f93f57fbc855239c252f2068194561"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/018_vidiq_channel_stats_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "5fe9d6416e454f5d61a6b5a6cd54b81606473d1a3adb155a621eb6371ed9ee6f"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/019_vidiq_channel_videos_ucxby38rexw3lbaviwue4omg.raw.json",
+          "sha256": "a9e826779e951f571a40a676989c273d44fcb86541822b48122cc23e61adeba8"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/020_vidiq_channel_stats_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "6fe5e8748cf97d998bc15b96e90bfaf9220f207132f972f1ea7833fa2758e3f0"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/021_vidiq_channel_videos_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+          "sha256": "1247667e21a3c0d0ddf655cf22091cafd9f43f1c8f80265e571084214030ea52"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/022_vidiq_channel_stats_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "8cde56ba5801164f9946fd0f86f8484d90c0489a735f331b6eff50537f91cefc"
+        },
+        {
+          "path": "plan/orders/W691/raw/part3b/verbatim/023_vidiq_channel_videos_uc-q03f1od6286ly1hamp36a.raw.json",
+          "sha256": "5d1ec1dec4701daeebe68e85bb971362cb2fe5410abae0ba62691695241f8299"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "309a4fabbb9d22b06664eb87a3e6f822443826a6fed677e2cb5d7154923f823b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "c322199eb48ec9eb0b6e5c5b5d0b12e70d05b4d21505296ff8dbd4069da3cd74"
+        },
+        {
+          "path": "plan/orders/W691/raw/part4b/verbatim/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "4fcc7c6afcc0f349d2d03f669489ee0fdb56909dd90894b4cfaf5eeae71f2832"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f59e1150c0ab37f05e41cac80cc7722a98d98f3f13e395e6bc666d127eec576a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "517dc2c7e7403c511c32bd2eab4f55087a70a32b785ae9717f0a5920a196a935"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/003_faceless_outliers_videos_megaproject.raw.json",
+          "sha256": "03876612743692e2cff4e3a7a3479db20f8787a7770c974aa2e3af8096119bd4"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/004_faceless_outliers_videos_how-it-was-built.raw.json",
+          "sha256": "4ebd6138b38326e28dfcc7e057d2ea32698ebb170ff9a92d052fe09df0294b5d"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/005_faceless_outliers_videos_hoover-dam.raw.json",
+          "sha256": "077a6f9cd44b37565e2f47a28924c775d33f07a32167a07ad2fb3f3b5747bb0b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/006_faceless_outliers_videos_suez-canal.raw.json",
+          "sha256": "c7ce9fef438376bad91383e7ccf434c413a0018b75d0894c4fd011d353aa7d17"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/007_faceless_outliers_videos_panama-canal.raw.json",
+          "sha256": "fa56516a1974dc49590fea75330b7464e1ac91680e53dbc80164fa725d1db107"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+          "sha256": "a44248b610c4578fc8f030df5ebd5afbc3516eceb00086826797101616fe90b6"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+          "sha256": "c021e51036984074f61ab8654f41913084dfc962da9ceef0172408e0bac3cbf2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+          "sha256": "e9b9aa753e070e0e5654e5f73fbebc456787841b9ef9132a435f32ec95f60845"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "cd067c9f7115f145d700d8fe5f938bacdf34c075435e85762117cbfcf0d83a54"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+          "sha256": "cec29ba98d350fce7c362b7944060f2ff5ab787c05bf9bde0b0a902120e3bd76"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+          "sha256": "0eaeae9c23b9889c255a0d99e019ed0525e2f0a572dcd41b2fa78528ef0d6159"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/014_check_video_monetization_lcjkxyijpkg.raw.json",
+          "sha256": "df64bf7d3246309fc0146cf26c59db09a1c249062c284dd79b01014022851b9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/015_check_video_monetization_saldyfxnizo.raw.json",
+          "sha256": "6ec4c1ab962bf5da0502745370a4dfc0ab69b5f0221d3817aa4ae24f94cd9a1b"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/016_search_niche_finder_channels_engineering-documentary.raw.json",
+          "sha256": "f2e7e3c68cf20d710cf673764026509fa718fff42b1c2e00dffb8850adc9d9d7"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/017_search_niche_finder_channels_megaprojects.raw.json",
+          "sha256": "555f63f5c4ef4bf5482b08e8c4591bfeba70e1d854e9d81c0a364bc14f2f7de2"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/018_search_viral_videos_small_channels_erie-canal.raw.json",
+          "sha256": "9ce11bbddd675ffc87371a8707ccecf3e34b7c4e1690708df9dbd12b035b4b0a"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/019_search_viral_videos_small_channels_failed-megaprojects.raw.json",
+          "sha256": "56caeb96d20825b2356f8aa8f57e0d4bd0e7c6de309654c33d876666dac35300"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/020_search_viral_videos_small_channels_construction-history.raw.json",
+          "sha256": "d2244f8d32f505e77338fa8779e56781a3dd446d66298a23d43e6486cfe31696"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+          "sha256": "e163f51d21b3ae62c269e859b34a9f882dce4277bf2456fd11339f0fa823b1cf"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+          "sha256": "29d85d016a374c47ebcf4698c46201170bb1a263bb6e67a9d4be80cf3a139a81"
+        },
+        {
+          "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+          "sha256": "dba49ba13a64eb5fb807fa62b653f88bd29c891345eb8c6f4995f0f6160b9346"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/001_vidiq_balance_call.raw.json",
+          "sha256": "897ebcfca515cbd2942fab0e116cd9880324c871014c2a4c13d3136bc676ed9e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/002_vidiq_outliers_engineering-megaproject-documentary.raw.json",
+          "sha256": "b964c154ea1252f6790a39205514c2435bdb8a98bdc31b33585f1fe5a645ee41"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/003_vidiq_outliers_how-it-was-built.raw.json",
+          "sha256": "bcc0e868e913fa46cea98890919691c14089bf35e5679a8d0a03e9de757452b1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/004_vidiq_outliers_hoover-dam.raw.json",
+          "sha256": "de7ca9831b9d9d70ebe8c9ca24c2e86f37240ab2ad6a7620eaafd2ca2fdb7770"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/005_vidiq_outliers_dam-construction-history.raw.json",
+          "sha256": "21dcc3c147dc7ed57b2956ab6036d314c8ceca9b3c6bc014893ba0edc6276ef5"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/006_vidiq_outliers_abandoned-megaproject.raw.json",
+          "sha256": "087279865bd00280d028821d9b818ac0d21725c614c4c4006295de15015d711f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/007_vidiq_outliers_biggest-construction-project.raw.json",
+          "sha256": "da292e3c17da93da02d9f3d4b6e4fb97c039f5969fac8c8bd13b7e945eef9e45"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/008_vidiq_outliers_failed-megaproject.raw.json",
+          "sha256": "c43b9b18d71ddc9be663baa5a191b72fddd2c19b37fd9fb98eceac839fc5c7e9"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/009_vidiq_outliers_engineering-disaster-documentary.raw.json",
+          "sha256": "9793042a31d17b88b855e5054c1bdb4a7ab12149d67109b5c416c52d65dcb2f1"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/010_vidiq_outliers_bridge-construction-history.raw.json",
+          "sha256": "e7724aae76afb39b3166ca0ac1022210b4e8dc5ee24ffa6c562e343cac6da637"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/011_vidiq_outliers_canal-construction-history.raw.json",
+          "sha256": "41f28b51e979ddfd670b4730fb2fcffcc9d8bbeb29dc6a3afc0ba04f6f27eea7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/012_vidiq_outliers_tunnel-construction-history.raw.json",
+          "sha256": "bde943621f8750004950a83c854bbeed783dca0c814d55260c4c151e5ea3e19c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part1/013_vidiq_outliers_skyscraper-construction-history.raw.json",
+          "sha256": "93045d51544820082b65b368cb649a6da9cc093d8caee19c9c5a5b14cf68a014"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/001_vidiq_keyword_research_hoover-dam.raw.json",
+          "sha256": "964f64e89e15f901ae19d6b40995cbf4204709fd317a0dd322a5a2ce001e7ce7"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/002_vidiq_keyword_research_hoover-dam-construction.raw.json",
+          "sha256": "7362c46b2f1aa0b9ab580a28e66ab05e7f969d705b724842676c705d3d3d52eb"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/003_vidiq_keyword_research_panama-canal.raw.json",
+          "sha256": "908d7be91ab5eb32efecee8480307d4de26a37fd7e6ee81ec53b2e586df13e32"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/004_vidiq_keyword_research_channel-tunnel.raw.json",
+          "sha256": "ddadd03b1073015879de6e6af0effb7d13fb74adbb81a6db5f5e3f8bc6fd62fd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/005_vidiq_keyword_research_golden-gate-bridge-construction.raw.json",
+          "sha256": "64f03de25bc946a641350b3999f3f13c9387d52d36fce293155d5c84088e9135"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/006_vidiq_keyword_research_three-gorges-dam.raw.json",
+          "sha256": "0ac3dbe9bdf8874737433183fed88769c2435b4fe30c2af5d53dff11393a3401"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/007_vidiq_keyword_research_empire-state-building-construction.raw.json",
+          "sha256": "73073c9523822d7390c6a2900c549d61d91720ec4a126da18b25e64c95b8678c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/008_vidiq_keyword_research_suez-canal.raw.json",
+          "sha256": "ca55695092d4dd52d06c990dd10dc681bbe78212366b836c3ef83fc7e0a55397"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/009_vidiq_keyword_research_burj-khalifa-construction.raw.json",
+          "sha256": "76ffa0ce0c497dd777ceac582e4b19b7fd502034da7a611ea74e8fb2079897fa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/010_vidiq_keyword_research_transcontinental-railroad.raw.json",
+          "sha256": "dd5d749e6e7220738f294f05b11989cf6aef54ab6728c07c057bb89e59e3b784"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/011_vidiq_keyword_research_brooklyn-bridge-construction.raw.json",
+          "sha256": "cad46f9f2fa5e2f74fa7ef70abbbabb3917d2c270d89b3ac37dce779c29fc8c4"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/012_vidiq_keyword_research_itaipu-dam.raw.json",
+          "sha256": "0c9879a2eef30a756566e1e2fb3e222463211a413d878db21b2510e0fde59069"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/013_vidiq_keyword_research_big-dig-boston.raw.json",
+          "sha256": "0b4c8e9b6a5c3ca256bbf58dcd5571a0812777d0d1ce7ccc9e356b1cc2e2f88a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/014_vidiq_keyword_research_seikan-tunnel.raw.json",
+          "sha256": "d97d9cf5604099685e840664506cdafb3d89057544a8ae8902fc2cb3911e821a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/015_vidiq_keyword_research_grand-coulee-dam.raw.json",
+          "sha256": "31385128d4fe3f8fe166007e494f19dfd55f1ff8750c000c016f0fa9833a7b9c"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/016_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "75946a325795cd886a6948d83d27abfe71379f8b6121cb7d99168c51a05f098f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/017_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "19a61b93b85b83891e3a0617883e089e501a6703a42a700277f0f3149c52740b"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/018_vidiq_keyword_research_abandoned-megaprojects.raw.json",
+          "sha256": "28fa27fd83717ec65e9a5bb24c7c549f46fe455beda80ac3fab571313f999c34"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/019_vidiq_keyword_research_failed-megaprojects.raw.json",
+          "sha256": "ca5d58df68b870b802e043b1c86538c2597c3b53f3f749f88d3f3e67cdab23aa"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/020_vidiq_keyword_research_construction-history.raw.json",
+          "sha256": "118bf286fb041e01e1fa03f8a90918cc9e93712e5f88bb3151da36a24d0d6885"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/021_vidiq_keyword_research_megaproject.raw.json",
+          "sha256": "aa90ef539922806ce5a16d974a8165d9ee42e02889813c50b0bcd0810c992d30"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/022_vidiq_keyword_research_engineering-documentary.raw.json",
+          "sha256": "92b8d8fb6dfc22b6564645025c3eb90a9f46f00e737e7e37f0d6203b664768cd"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/023_search_videos_hoover-dam.raw.json",
+          "sha256": "f75a4a224a57d5c87bf90366217d09d19a8992659ccc71d20b6a3b68b6192d6e"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/024_search_videos_hoover-dam-construction.raw.json",
+          "sha256": "b7facccd9c5b9b088ca5d8c449f9901163dab8c53ea415a919ccfaf566daa57f"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/025_search_videos_panama-canal.raw.json",
+          "sha256": "6cb6e11cc158af4fba29716997653d8cd1205791918223c28ca0970c4afdd768"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/026_search_videos_channel-tunnel.raw.json",
+          "sha256": "c0b7c5d475821a8d8948da1673aff7e3f7e7670fd198f6acadb6cd8511633856"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part2/027_search_videos_golden-gate-bridge-construction.raw.json",
+          "sha256": "d7c923e5edd9a75a964c016b16abf9cba2dda5067a3a5f43d476447eb998dc82"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/001_vidiq_channel_search_engineering-documentary.raw.json",
+          "sha256": "ed72cf86d681263f05f7a0c71f2065e6ad1c6230c007168ba3c8dd4bcb72b049"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/002_vidiq_channel_search_megaprojects.raw.json",
+          "sha256": "d2b8215e7d7165a16f3fe4dfdc936af0265ef095caba4440ae8aa85e463e1e00"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part3/003_vidiq_channel_search_construction-history.raw.json",
+          "sha256": "c35ba1e54e2a62f87891bcc245ddfc8a56639a56e322e82dd383e95db2b89bc2"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/001_vidiq_trend_categories_call.raw.json",
+          "sha256": "1b85a0519180dfad2a0f1027783189d180b1021b5d01fda11ada8bf88aa948ac"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/002_vidiq_trending_videos_long.raw.json",
+          "sha256": "34f5273e623d41232721f577f6fd1efc6c8d8723c2336a4d859f83d1bc4f003a"
+        },
+        {
+          "path": "plan/orders/W691/raw/verbatim_part4/003_vidiq_trending_videos_long.raw.json",
+          "sha256": "cc67c4bd9b885c52546bead9287a5df14bc90ed54489f656bca637165f214efb"
+        },
+        {
+          "path": "research/EP001/topic_candidates.json",
+          "sha256": "cd90a9443e89fb5a0ed0e34fee0105a4d8cb7cc8d412875ec8cf63b7b84fb007"
+        }
+      ]
+    }
+  ],
+  "weights": {
+    "demand": 0.35,
+    "outlier": 0.25,
+    "yield": 0.3
+  },
+  "inputs": [
+    {
+      "path": "build/config/platform_compliance_policy.json",
+      "sha256": "927fbf068d0a6052f6b7381944c4f7c198abbed3646e750fd7c937a441336394"
+    },
+    {
+      "path": "build/runtime/evidence/W690e_topics/empire/archive_pull.json",
+      "sha256": "0ecd9bea395baaed85c1efbcc77c0d8df355d7a1a40ed35d11b5b874258c50e2"
+    },
+    {
+      "path": "build/runtime/evidence/W690e_topics/erie/archive_pull.json",
+      "sha256": "f55e39fec9d82e1f758158d80f3fe7a0bc85320818c5a7baf3071929eb060202"
+    },
+    {
+      "path": "build/runtime/evidence/W690e_topics/hoover/archive_pull.json",
+      "sha256": "341e2c0c4087d6ab98acbc272a2bd5b3b07d9dc57d72698be591182becb30a8d"
+    },
+    {
+      "path": "build/runtime/evidence/W690e_topics/suez/archive_pull.json",
+      "sha256": "ce6caf6272e715b9de271d1836add5bfbdff7cd4ab55684d778d01f1f0419858"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/001_vidiq_channel_search_engineering-documentary.raw.json",
+      "sha256": "8b01569c3442dab30dda9377de29d555a7ae66771db37f789fa17e2c02c9e06c"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/002_vidiq_channel_search_megaprojects.raw.json",
+      "sha256": "fe3c9667dc4f29f7ad587666cf200e6b473a4f037dd6c89284a03e854876bbcb"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/003_vidiq_channel_search_construction-history.raw.json",
+      "sha256": "93b625d2265fa87c1712b98ddfe6f4bdb4a70d18b5659b4bca516df0d8a7ef32"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/004_vidiq_channel_stats_ucba659qwek1ai4tg-mrj2a.raw.json",
+      "sha256": "99853415b575cd682a6ac79439d3c51cc69d0bf1058425287f5fccceefe6ccb6"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/005_vidiq_channel_videos_ucba659qwek1ai4tg-mrj2a.raw.json",
+      "sha256": "6e66610151add127d1e45076ff21daf51b1bdc9037d97fb16634b3ee71e2a242"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/006_vidiq_channel_stats_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+      "sha256": "b5045c0182646490272b5c376813879d5741907e53a4deb9416f5c694a9f6bcf"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/007_vidiq_channel_videos_uc8jj2en6osycwhhbwf8bxuw.raw.json",
+      "sha256": "ac19f442c4e8a1f6a832af1364eb5fd2f5c92020eb2359c3ea3e5863961d1223"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/008_vidiq_channel_stats_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+      "sha256": "a287f7ca5bfc08c07841985d28fa38e3752db4cf8d05dc8952ba057af8f93452"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/009_vidiq_channel_videos_uc6n8i1udtkp1iwjqmg6-twa.raw.json",
+      "sha256": "462f25a4abc11580362e433450e9715b9ee677242e2375e70f024beccd002140"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/010_vidiq_channel_stats_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+      "sha256": "e3a011fcdc9fecbaba76ba1ace6c5097396bedbb625da02e88447dc721f928ce"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/011_vidiq_channel_videos_ucqtkfz1f2q2-nwpteki0-uq.raw.json",
+      "sha256": "a0b1790295d6e9e2ebf743b807e4dcd722e2ec3eaa2e8b73fa65c51d5555fa94"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/012_vidiq_channel_stats_ucohw3m0ps-ehl27nlozeivw.raw.json",
+      "sha256": "dc63a75e8d6ce565a9fb47577f555bb5abc62273738bf356b50a485775db693b"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/013_vidiq_channel_videos_ucohw3m0ps-ehl27nlozeivw.raw.json",
+      "sha256": "2b7370cf0c35cbef40d66977102b91b7e7c19c28119414fcb4ab8b8a1dbb5fb5"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/014_vidiq_channel_stats_uc05mhixrd6ig7dc3c1leajg.raw.json",
+      "sha256": "a40d1413849694324183e63f22679d1ad7d1e2991fb2aad877b76c60a8c4447d"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/015_vidiq_channel_videos_uc05mhixrd6ig7dc3c1leajg.raw.json",
+      "sha256": "d287109c170806678fe8aa5fab1b89eb386f9e345cd85c1d73c85aecfbc05959"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/016_vidiq_channel_stats_ucp3kl5ilo898sxx9m75mckw.raw.json",
+      "sha256": "b7534aa3c555894f058667bb84c008cd8d18091ce4e824b2ffb9da5520264a9e"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/017_vidiq_channel_videos_ucp3kl5ilo898sxx9m75mckw.raw.json",
+      "sha256": "8f1381ef4a4b49b8889215352479a18ae8f93f57fbc855239c252f2068194561"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/018_vidiq_channel_stats_ucxby38rexw3lbaviwue4omg.raw.json",
+      "sha256": "5fe9d6416e454f5d61a6b5a6cd54b81606473d1a3adb155a621eb6371ed9ee6f"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/019_vidiq_channel_videos_ucxby38rexw3lbaviwue4omg.raw.json",
+      "sha256": "a9e826779e951f571a40a676989c273d44fcb86541822b48122cc23e61adeba8"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/020_vidiq_channel_stats_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+      "sha256": "6fe5e8748cf97d998bc15b96e90bfaf9220f207132f972f1ea7833fa2758e3f0"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/021_vidiq_channel_videos_uco0cb-xgayfnw0iqo4wiwea.raw.json",
+      "sha256": "1247667e21a3c0d0ddf655cf22091cafd9f43f1c8f80265e571084214030ea52"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/022_vidiq_channel_stats_uc-q03f1od6286ly1hamp36a.raw.json",
+      "sha256": "8cde56ba5801164f9946fd0f86f8484d90c0489a735f331b6eff50537f91cefc"
+    },
+    {
+      "path": "plan/orders/W691/raw/part3b/verbatim/023_vidiq_channel_videos_uc-q03f1od6286ly1hamp36a.raw.json",
+      "sha256": "5d1ec1dec4701daeebe68e85bb971362cb2fe5410abae0ba62691695241f8299"
+    },
+    {
+      "path": "plan/orders/W691/raw/part4b/verbatim/001_vidiq_trend_categories_call.raw.json",
+      "sha256": "309a4fabbb9d22b06664eb87a3e6f822443826a6fed677e2cb5d7154923f823b"
+    },
+    {
+      "path": "plan/orders/W691/raw/part4b/verbatim/002_vidiq_trending_videos_long.raw.json",
+      "sha256": "c322199eb48ec9eb0b6e5c5b5d0b12e70d05b4d21505296ff8dbd4069da3cd74"
+    },
+    {
+      "path": "plan/orders/W691/raw/part4b/verbatim/003_vidiq_trending_videos_long.raw.json",
+      "sha256": "4fcc7c6afcc0f349d2d03f669489ee0fdb56909dd90894b4cfaf5eeae71f2832"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+      "sha256": "f59e1150c0ab37f05e41cac80cc7722a98d98f3f13e395e6bc666d127eec576a"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+      "sha256": "517dc2c7e7403c511c32bd2eab4f55087a70a32b785ae9717f0a5920a196a935"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/003_faceless_outliers_videos_megaproject.raw.json",
+      "sha256": "03876612743692e2cff4e3a7a3479db20f8787a7770c974aa2e3af8096119bd4"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/004_faceless_outliers_videos_how-it-was-built.raw.json",
+      "sha256": "4ebd6138b38326e28dfcc7e057d2ea32698ebb170ff9a92d052fe09df0294b5d"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/005_faceless_outliers_videos_hoover-dam.raw.json",
+      "sha256": "077a6f9cd44b37565e2f47a28924c775d33f07a32167a07ad2fb3f3b5747bb0b"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/006_faceless_outliers_videos_suez-canal.raw.json",
+      "sha256": "c7ce9fef438376bad91383e7ccf434c413a0018b75d0894c4fd011d353aa7d17"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/007_faceless_outliers_videos_panama-canal.raw.json",
+      "sha256": "fa56516a1974dc49590fea75330b7464e1ac91680e53dbc80164fa725d1db107"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+      "sha256": "a44248b610c4578fc8f030df5ebd5afbc3516eceb00086826797101616fe90b6"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+      "sha256": "c021e51036984074f61ab8654f41913084dfc962da9ceef0172408e0bac3cbf2"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+      "sha256": "e9b9aa753e070e0e5654e5f73fbebc456787841b9ef9132a435f32ec95f60845"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+      "sha256": "cd067c9f7115f145d700d8fe5f938bacdf34c075435e85762117cbfcf0d83a54"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+      "sha256": "cec29ba98d350fce7c362b7944060f2ff5ab787c05bf9bde0b0a902120e3bd76"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+      "sha256": "0eaeae9c23b9889c255a0d99e019ed0525e2f0a572dcd41b2fa78528ef0d6159"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/014_check_video_monetization_lcjkxyijpkg.raw.json",
+      "sha256": "df64bf7d3246309fc0146cf26c59db09a1c249062c284dd79b01014022851b9e"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/015_check_video_monetization_saldyfxnizo.raw.json",
+      "sha256": "6ec4c1ab962bf5da0502745370a4dfc0ab69b5f0221d3817aa4ae24f94cd9a1b"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/016_search_niche_finder_channels_engineering-documentary.raw.json",
+      "sha256": "f2e7e3c68cf20d710cf673764026509fa718fff42b1c2e00dffb8850adc9d9d7"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/017_search_niche_finder_channels_megaprojects.raw.json",
+      "sha256": "555f63f5c4ef4bf5482b08e8c4591bfeba70e1d854e9d81c0a364bc14f2f7de2"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/018_search_viral_videos_small_channels_erie-canal.raw.json",
+      "sha256": "9ce11bbddd675ffc87371a8707ccecf3e34b7c4e1690708df9dbd12b035b4b0a"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/019_search_viral_videos_small_channels_failed-megaprojects.raw.json",
+      "sha256": "56caeb96d20825b2356f8aa8f57e0d4bd0e7c6de309654c33d876666dac35300"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/020_search_viral_videos_small_channels_construction-history.raw.json",
+      "sha256": "d2244f8d32f505e77338fa8779e56781a3dd446d66298a23d43e6486cfe31696"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+      "sha256": "e163f51d21b3ae62c269e859b34a9f882dce4277bf2456fd11339f0fa823b1cf"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+      "sha256": "29d85d016a374c47ebcf4698c46201170bb1a263bb6e67a9d4be80cf3a139a81"
+    },
+    {
+      "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+      "sha256": "dba49ba13a64eb5fb807fa62b653f88bd29c891345eb8c6f4995f0f6160b9346"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/001_vidiq_balance_call.raw.json",
+      "sha256": "897ebcfca515cbd2942fab0e116cd9880324c871014c2a4c13d3136bc676ed9e"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/002_vidiq_outliers_engineering-megaproject-documentary.raw.json",
+      "sha256": "b964c154ea1252f6790a39205514c2435bdb8a98bdc31b33585f1fe5a645ee41"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/003_vidiq_outliers_how-it-was-built.raw.json",
+      "sha256": "bcc0e868e913fa46cea98890919691c14089bf35e5679a8d0a03e9de757452b1"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/004_vidiq_outliers_hoover-dam.raw.json",
+      "sha256": "de7ca9831b9d9d70ebe8c9ca24c2e86f37240ab2ad6a7620eaafd2ca2fdb7770"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/005_vidiq_outliers_dam-construction-history.raw.json",
+      "sha256": "21dcc3c147dc7ed57b2956ab6036d314c8ceca9b3c6bc014893ba0edc6276ef5"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/006_vidiq_outliers_abandoned-megaproject.raw.json",
+      "sha256": "087279865bd00280d028821d9b818ac0d21725c614c4c4006295de15015d711f"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/007_vidiq_outliers_biggest-construction-project.raw.json",
+      "sha256": "da292e3c17da93da02d9f3d4b6e4fb97c039f5969fac8c8bd13b7e945eef9e45"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/008_vidiq_outliers_failed-megaproject.raw.json",
+      "sha256": "c43b9b18d71ddc9be663baa5a191b72fddd2c19b37fd9fb98eceac839fc5c7e9"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/009_vidiq_outliers_engineering-disaster-documentary.raw.json",
+      "sha256": "9793042a31d17b88b855e5054c1bdb4a7ab12149d67109b5c416c52d65dcb2f1"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/010_vidiq_outliers_bridge-construction-history.raw.json",
+      "sha256": "e7724aae76afb39b3166ca0ac1022210b4e8dc5ee24ffa6c562e343cac6da637"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/011_vidiq_outliers_canal-construction-history.raw.json",
+      "sha256": "41f28b51e979ddfd670b4730fb2fcffcc9d8bbeb29dc6a3afc0ba04f6f27eea7"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/012_vidiq_outliers_tunnel-construction-history.raw.json",
+      "sha256": "bde943621f8750004950a83c854bbeed783dca0c814d55260c4c151e5ea3e19c"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part1/013_vidiq_outliers_skyscraper-construction-history.raw.json",
+      "sha256": "93045d51544820082b65b368cb649a6da9cc093d8caee19c9c5a5b14cf68a014"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/001_vidiq_keyword_research_hoover-dam.raw.json",
+      "sha256": "964f64e89e15f901ae19d6b40995cbf4204709fd317a0dd322a5a2ce001e7ce7"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/002_vidiq_keyword_research_hoover-dam-construction.raw.json",
+      "sha256": "7362c46b2f1aa0b9ab580a28e66ab05e7f969d705b724842676c705d3d3d52eb"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/003_vidiq_keyword_research_panama-canal.raw.json",
+      "sha256": "908d7be91ab5eb32efecee8480307d4de26a37fd7e6ee81ec53b2e586df13e32"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/004_vidiq_keyword_research_channel-tunnel.raw.json",
+      "sha256": "ddadd03b1073015879de6e6af0effb7d13fb74adbb81a6db5f5e3f8bc6fd62fd"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/005_vidiq_keyword_research_golden-gate-bridge-construction.raw.json",
+      "sha256": "64f03de25bc946a641350b3999f3f13c9387d52d36fce293155d5c84088e9135"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/006_vidiq_keyword_research_three-gorges-dam.raw.json",
+      "sha256": "0ac3dbe9bdf8874737433183fed88769c2435b4fe30c2af5d53dff11393a3401"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/007_vidiq_keyword_research_empire-state-building-construction.raw.json",
+      "sha256": "73073c9523822d7390c6a2900c549d61d91720ec4a126da18b25e64c95b8678c"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/008_vidiq_keyword_research_suez-canal.raw.json",
+      "sha256": "ca55695092d4dd52d06c990dd10dc681bbe78212366b836c3ef83fc7e0a55397"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/009_vidiq_keyword_research_burj-khalifa-construction.raw.json",
+      "sha256": "76ffa0ce0c497dd777ceac582e4b19b7fd502034da7a611ea74e8fb2079897fa"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/010_vidiq_keyword_research_transcontinental-railroad.raw.json",
+      "sha256": "dd5d749e6e7220738f294f05b11989cf6aef54ab6728c07c057bb89e59e3b784"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/011_vidiq_keyword_research_brooklyn-bridge-construction.raw.json",
+      "sha256": "cad46f9f2fa5e2f74fa7ef70abbbabb3917d2c270d89b3ac37dce779c29fc8c4"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/012_vidiq_keyword_research_itaipu-dam.raw.json",
+      "sha256": "0c9879a2eef30a756566e1e2fb3e222463211a413d878db21b2510e0fde59069"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/013_vidiq_keyword_research_big-dig-boston.raw.json",
+      "sha256": "0b4c8e9b6a5c3ca256bbf58dcd5571a0812777d0d1ce7ccc9e356b1cc2e2f88a"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/014_vidiq_keyword_research_seikan-tunnel.raw.json",
+      "sha256": "d97d9cf5604099685e840664506cdafb3d89057544a8ae8902fc2cb3911e821a"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/015_vidiq_keyword_research_grand-coulee-dam.raw.json",
+      "sha256": "31385128d4fe3f8fe166007e494f19dfd55f1ff8750c000c016f0fa9833a7b9c"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/016_vidiq_keyword_research_megaproject.raw.json",
+      "sha256": "75946a325795cd886a6948d83d27abfe71379f8b6121cb7d99168c51a05f098f"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/017_vidiq_keyword_research_engineering-documentary.raw.json",
+      "sha256": "19a61b93b85b83891e3a0617883e089e501a6703a42a700277f0f3149c52740b"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/018_vidiq_keyword_research_abandoned-megaprojects.raw.json",
+      "sha256": "28fa27fd83717ec65e9a5bb24c7c549f46fe455beda80ac3fab571313f999c34"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/019_vidiq_keyword_research_failed-megaprojects.raw.json",
+      "sha256": "ca5d58df68b870b802e043b1c86538c2597c3b53f3f749f88d3f3e67cdab23aa"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/020_vidiq_keyword_research_construction-history.raw.json",
+      "sha256": "118bf286fb041e01e1fa03f8a90918cc9e93712e5f88bb3151da36a24d0d6885"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/021_vidiq_keyword_research_megaproject.raw.json",
+      "sha256": "aa90ef539922806ce5a16d974a8165d9ee42e02889813c50b0bcd0810c992d30"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/022_vidiq_keyword_research_engineering-documentary.raw.json",
+      "sha256": "92b8d8fb6dfc22b6564645025c3eb90a9f46f00e737e7e37f0d6203b664768cd"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/023_search_videos_hoover-dam.raw.json",
+      "sha256": "f75a4a224a57d5c87bf90366217d09d19a8992659ccc71d20b6a3b68b6192d6e"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/024_search_videos_hoover-dam-construction.raw.json",
+      "sha256": "b7facccd9c5b9b088ca5d8c449f9901163dab8c53ea415a919ccfaf566daa57f"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/025_search_videos_panama-canal.raw.json",
+      "sha256": "6cb6e11cc158af4fba29716997653d8cd1205791918223c28ca0970c4afdd768"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/026_search_videos_channel-tunnel.raw.json",
+      "sha256": "c0b7c5d475821a8d8948da1673aff7e3f7e7670fd198f6acadb6cd8511633856"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part2/027_search_videos_golden-gate-bridge-construction.raw.json",
+      "sha256": "d7c923e5edd9a75a964c016b16abf9cba2dda5067a3a5f43d476447eb998dc82"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part3/001_vidiq_channel_search_engineering-documentary.raw.json",
+      "sha256": "ed72cf86d681263f05f7a0c71f2065e6ad1c6230c007168ba3c8dd4bcb72b049"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part3/002_vidiq_channel_search_megaprojects.raw.json",
+      "sha256": "d2b8215e7d7165a16f3fe4dfdc936af0265ef095caba4440ae8aa85e463e1e00"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part3/003_vidiq_channel_search_construction-history.raw.json",
+      "sha256": "c35ba1e54e2a62f87891bcc245ddfc8a56639a56e322e82dd383e95db2b89bc2"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part4/001_vidiq_trend_categories_call.raw.json",
+      "sha256": "1b85a0519180dfad2a0f1027783189d180b1021b5d01fda11ada8bf88aa948ac"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part4/002_vidiq_trending_videos_long.raw.json",
+      "sha256": "34f5273e623d41232721f577f6fd1efc6c8d8723c2336a4d859f83d1bc4f003a"
+    },
+    {
+      "path": "plan/orders/W691/raw/verbatim_part4/003_vidiq_trending_videos_long.raw.json",
+      "sha256": "cc67c4bd9b885c52546bead9287a5df14bc90ed54489f656bca637165f214efb"
+    },
+    {
+      "path": "research/EP001/topic_candidates.json",
+      "sha256": "cd90a9443e89fb5a0ed0e34fee0105a4d8cb7cc8d412875ec8cf63b7b84fb007"
+    }
+  ],
+  "researchProviderErrors": [
+    {
+      "tool": "mcp__claude_ai_Nexlev__search_niche_finder_channels",
+      "path": "plan/orders/W691/raw/part5/verbatim/001_search_niche_finder_channels_engineering-documentary.raw.json",
+      "message": "Error: result (113,232 characters) exceeds maximum allowed tokens. Output has been saved to C:\\Users\\munya\\.claude\\projects\\C--Users-munya-Desktop-TQP-hyper-Wassup-Doc-plan-orders-W691-raw-part5\\1d421"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__search_niche_finder_channels",
+      "path": "plan/orders/W691/raw/part5/verbatim/002_search_niche_finder_channels_megaprojects.raw.json",
+      "message": "Error: result (117,453 characters) exceeds maximum allowed tokens. Output has been saved to C:\\Users\\munya\\.claude\\projects\\C--Users-munya-Desktop-TQP-hyper-Wassup-Doc-plan-orders-W691-raw-part5\\1d421"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__faceless_outliers_videos",
+      "path": "plan/orders/W691/raw/part5/verbatim/008_faceless_outliers_videos_erie-canal.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__faceless_outliers_videos",
+      "path": "plan/orders/W691/raw/part5/verbatim/009_faceless_outliers_videos_failed-megaprojects.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__faceless_outliers_videos",
+      "path": "plan/orders/W691/raw/part5/verbatim/010_faceless_outliers_videos_construction-history.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/011_check_video_monetization_nq7u62g6xvm.raw.json",
+      "message": "Error: Failed to check video monetization: Request failed with status code 429"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/012_check_video_monetization_xu9w3zmavgq.raw.json",
+      "message": "Error: Failed to check video monetization: Request failed with status code 429"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/013_check_video_monetization_sposxmvrc5k.raw.json",
+      "message": "Error: Failed to check video monetization: Request failed with status code 429"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/021_check_video_monetization_pjictl-h9lw.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/022_check_video_monetization_whbulelth4s.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    },
+    {
+      "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+      "path": "plan/orders/W691/raw/part5/verbatim/023_check_video_monetization_nq7u62g6xvm.raw.json",
+      "message": "RATE LIMIT EXCEEDED"
+    }
+  ],
+  "formulaVersion": "a01-v1"
+}

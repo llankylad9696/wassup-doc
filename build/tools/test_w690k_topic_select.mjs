@@ -197,6 +197,18 @@ function testCitations(root, research) {
   assert.equal(decision.formulaVersion, "a01-v1");
 }
 
+function testProviderErrorResultsAreRecorded(root) {
+  // 2026-10-20: a NexLev free-plan "RATE LIMIT EXCEEDED" result aborted the whole live A01 run; it is now recorded, not parsed.
+  const dir = path.join(root, "provider-errors");
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, "001_rate_limited.raw.json"), JSON.stringify({schemaVersion: "ResearchToolResultV1",
+    tool: "mcp__claude_ai_Nexlev__faceless_outliers_videos", input: {query: "erie canal"}, result: ["RATE LIMIT EXCEEDED", "", "You've used 5/5 calls"].join("\n")}));
+  const research = readResearchResults([dir]);
+  assert.equal(research.providerErrors.length, 1);
+  assert.equal(research.providerErrors[0].message, "RATE LIMIT EXCEEDED");
+  assert.equal(research.outliers.length, 0, "a provider refusal contributes no outliers");
+}
+
 function main() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "w690k-topic-select-"));
   try {
@@ -204,6 +216,7 @@ function main() {
     testIneligibility(research);
     testTieBreaksAndNoEligible(research);
     testCitations(root, research);
+    testProviderErrorResultsAreRecorded(root);
     process.stdout.write("test_w690k_topic_select: PASS\n");
   } finally {
     fs.rmSync(root, {recursive: true, force: true});
