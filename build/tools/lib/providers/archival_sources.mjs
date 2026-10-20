@@ -9,7 +9,7 @@ import {compactProviderQuery} from "../sourcing_query_planner.mjs";
 
 const MEDIA_EXTENSIONS = Object.freeze({
   image: /\.(?:jpe?g|png|gif|webp|tiff?|bmp)(?:[?#].*)?$/i,
-  video: /\.(?:mp4|mov|m4v|webm|mpeg|mpg|avi)(?:[?#].*)?$/i,
+  video: /\.(?:mp4|mov|m4v|webm|mpeg|mpg|avi|wmv)(?:[?#].*)?$/i,
   audio: /\.(?:mp3|wav|ogg|oga|flac|m4a)(?:[?#].*)?$/i,
   document: /\.(?:pdf|jpe?g|png|tiff?|gif)(?:[?#].*)?$/i,
 });
@@ -89,7 +89,7 @@ function collectNamedValues(value, names, output = [], seen = new Set()) {
 function descriptorMatches(descriptor, mediaType) {
   const value = String(descriptor || "").toLowerCase();
   if (!value) return false;
-  if (mediaType === "video") return /video|mpeg|quicktime|mp4|mov|webm|film|moving image/.test(value);
+  if (mediaType === "video") return /video|mpeg|quicktime|mp4|mov|webm|film|moving image|wmv|avi|mpg|audio\/visual file/.test(value);
   if (mediaType === "audio") return /audio|mpeg audio|mp3|wav|ogg|flac|sound recording/.test(value);
   if (mediaType === "document") return /pdf|document|textual record|newspaper|djvu/.test(value);
   return /image|photo|photograph|jpeg|jpg|png|tiff|map|graphic/.test(value);
@@ -520,16 +520,28 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       const record = naraRecord(hit), id = record.naId || hit._id || record.identifier;
       if (!id || seen.has(String(id)) || !naraRestrictionIsUsable(record)) continue;
       seen.add(String(id));
-      const direct = findMediaUrl(record.digitalObjects || record.objects || hit, mediaType);
+      const digitalObjects = asArray(record.digitalObjects || record.objects);
+      const videoObjectPriority = object => {
+        const details = [object?.objectUrl, object?.url, object?.objectFilename, object?.filename, object?.objectType, object?.type, object?.objectFormat, object?.format].filter(Boolean).join(" ").toLowerCase();
+        if (/\.mp4(?:[?#]|$)|\bmp4\b/.test(details)) return 0;
+        if (/\.(?:mov|webm)(?:[?#]|$)|\b(?:mov|webm)\b/.test(details)) return 1;
+        if (/\.(?:mpeg|mpg|avi)(?:[?#]|$)|\b(?:mpeg|mpg|avi)\b/.test(details)) return 2;
+        if (/\.wmv(?:[?#]|$)|\bwmv\b/.test(details)) return 3;
+        return 4;
+      };
+      const orderedObjects = mediaType === "video"
+        ? [...digitalObjects].sort((a, b) => videoObjectPriority(a) - videoObjectPriority(b))
+        : digitalObjects;
+      const directObject = orderedObjects.find(object => findMediaUrl(object, mediaType)) || null;
+      const direct = directObject ? findMediaUrl(directObject, mediaType) : findMediaUrl(record.digitalObjects || record.objects || hit, mediaType);
       if (!direct) continue;
       const rawRights = [record.useRestriction, record.useRestrictions, record.accessRestrictions, record.rights, record.rightsStatement, record.rightsNote].map(rightsText).filter(Boolean).join(" | ");
       const recordUrl = `https://catalog.archives.gov/id/${encodeURIComponent(id)}`;
       const creator = record.creatingOrganizationName || record.dataControlGroup?.groupName || "";
       const rightsStatement = `NARA use restriction: Unrestricted (${rawRights})`;
       // NARA reports the selected object's type and size; carry them as technical evidence.
-      const directObject = asArray(record.digitalObjects || record.objects).find(object => (object.objectUrl || object.url) === direct) || null;
       const directType = String(directObject?.objectType || directObject?.type || "");
-      const directMime = /jpe?g/i.test(directType) ? "image/jpeg" : /png/i.test(directType) ? "image/png" : /tiff?/i.test(directType) ? "image/tiff" : /gif/i.test(directType) ? "image/gif" : /mp4/i.test(directType) ? "video/mp4" : /pdf/i.test(directType) ? "application/pdf" : null;
+      const directMime = /\bmp4\b/i.test(directType) ? "video/mp4" : /\bwmv\b/i.test(directType) ? "video/x-ms-wmv" : /\bavi\b/i.test(directType) ? "video/x-msvideo" : /\bmpg\b|\bmpeg\b/i.test(directType) ? "video/mpeg" : null;
       const directBytes = Number(directObject?.objectFileSize ?? directObject?.fileSize) || null;
       addCandidate(output, "nara", query, {
         providerId: id, title: record.title, description: record.scopeAndContentNote || record.description, mediaType,

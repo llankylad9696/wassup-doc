@@ -16,6 +16,19 @@
     "nasa",
     "nasa-svs"
   ],
+  "mediaTypeParams": {
+    "nara": {
+      "video": {
+        "typeOfMaterials": "Moving Images"
+      },
+      "image": {
+        "typeOfMaterials": "Photographs and other Graphic Materials"
+      },
+      "document": {
+        "typeOfMaterials": "Textual Records"
+      }
+    }
+  },
   "templates": {
     "internet-archive": {
       "entity": {
