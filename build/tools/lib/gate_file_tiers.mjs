@@ -248,6 +248,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/platform_compliance_locks.json",
   "build/config/archive_pull_policy.json",
   "production/AUTHORING_MAP.json",
+  "build/config/research_mcp_policy.json",
   "build/config/storage_budget.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
   // accounting is trustworthy. It is executable policy, not disposable probe output.
@@ -1033,6 +1034,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/author_episode.mjs",
   "build/tools/author_episode.mjs",
   "build/tools/test_w690l_authoring_front_end.mjs",
+  "build/tools/lib/research_refresh.mjs",
+  "build/tools/research_refresh.mjs",
+  "build/tools/test_w690q_research_refresh.mjs",
   "build/tools/lib/authoring_call_ceilings.mjs",
   "build/tools/test_supervisor_policy_real_config.mjs",
   "build/tools/test_sot_update.mjs",
