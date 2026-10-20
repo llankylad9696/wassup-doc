@@ -1023,6 +1023,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/production_storage.mjs",
   "build/tools/test_w696d_stage_storage_ledger.mjs",
   "build/tools/test_w696e_shot_pacing.mjs",
+  "build/tools/lib/thumbnail_feed_test.mjs",
+  "build/tools/test_w700c_feed_test.mjs",
   "plan/tools/storage_guard.mjs",
   "plan/tools/blob_guard.sh",
   "plan/tools/install_hooks.sh",
