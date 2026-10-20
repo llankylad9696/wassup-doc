@@ -6310,3 +6310,12 @@ W696f, W694b (plan/orders/<id>/lane.log). If the queue stopped: read plan/orders
 `bash plan/tools/collect_lane.sh --merge <id> <sha>`, then commit those files and dispatch the five lanes by hand.
 Next: after collects run audience_insights from main and competitor_benchmark --cuts --i-have-permission live; live A02 retrieval
 for EP001; write W696b/W696e from W696f facts; write W690m; golden run; EP001. Usage: weekly 97%, 5-hour 78% (resets 11:10Z).
+
+## UPDATE 495 - 2026-10-20 ~11:45 UTC (FINAL STRETCH, wall-clock change)
+
+DECISIONS "Wall clock: parallel waves, one gate per wave, one ship". Wave A lanes W696a, W696c, W696d, W696f DISPATCHED now
+(plan/orders/<id>/lane.log). Serial queue still collecting W690o, then W694c, W694a (scratchpad/queue2.out); after it,
+scratchpad/dispatch_next.sh dispatches W694b only. When wave A finishes: director reviews + commits each lane worktree, then
+ONE gate: `bash scratchpad/batch_collect.sh W697A W696a W696c W696d W696f` (merges every lane HEAD into one batch commit,
+union-resolves registry/tiers, runs collect_lane.sh --merge once, marks each lane COLLECTED). Write wave B (W696b, W696e from
+W696f facts; W690m golden) as soon as W696f lands; batch-collect W694b + wave B; then ONE ship, golden run, EP001.
