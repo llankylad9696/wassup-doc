@@ -159,6 +159,35 @@ export function mergeOwnedCandidates(frontier,requirements,owned){
   return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...edges.values()]};
 }
 
+export function mergeShotBankCandidates(frontier,requirements,bank,beats){
+  if(!bank||bank.schemaVersion!=="ShotBankV1"||!Array.isArray(bank.items)||!Array.isArray(requirements)||!beats||!Array.isArray(beats.beats))throw fail("SCHEMA_MISMATCH","shot bank merge requires ShotBankV1, requirements, and beats[]");
+  const candidateRecords=new Map((frontier.candidateRecords||[]).map(row=>[`${row.providerId}\0${row.candidateId}`,row]));
+  const candidateIdOwners=new Map();for(const row of frontier.candidateRecords||[]){const owner=candidateIdOwners.get(row.candidateId);if(owner&&owner!==row.providerId)throw fail("SCHEMA_MISMATCH","frontier candidate identity conflicts across providers");candidateIdOwners.set(row.candidateId,row.providerId);}
+  const queries=new Map((frontier.queryLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
+  const edgeKey=row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${JSON.stringify(row.cursor)}\0${(row.candidateIds||[]).join("|")}`;
+  const edges=new Map((frontier.candidateLedger||[]).map(row=>[edgeKey(row),row]));
+  const beatById=new Map(beats.beats.map(beat=>[String(beat?.id??beat?.beatId??""),beat]));
+  for(const item of bank.items){
+    const candidate=item?.candidate;if(!candidate||candidate.providerId!==item.providerId||candidate.candidateId!==item.candidateId||validateCandidateV2(candidate).length)throw fail("SCHEMA_MISMATCH","shot bank item does not bind its valid CandidateV2 identity");
+    const candidateKey=`${candidate.providerId}\0${candidate.candidateId}`,prior=candidateRecords.get(candidateKey),owner=candidateIdOwners.get(candidate.candidateId);
+    if(owner&&owner!==candidate.providerId)throw fail("SCHEMA_MISMATCH","shot bank candidate identity conflicts across providers");
+    if(prior&&digest(prior)!==digest(candidate))throw fail("SCHEMA_MISMATCH","shot bank candidate identity has conflicting rights or metadata");
+    candidateRecords.set(candidateKey,candidate);candidateIdOwners.set(candidate.candidateId,candidate.providerId);
+    for(const requirement of requirements){
+      const id=requirementId(requirement),beat=beatById.get(String(requirement?.beatId??""));
+      if(!id||!beat||!Array.isArray(beat.shotBankIds)||!beat.shotBankIds.includes(item.id))continue;
+      const identity={candidateId:candidate.candidateId,requirementId:id},queryVariantId=`bank-${digest(identity)}`,pageKey=`page-v1-${digest(identity)}`;
+      const entryKey=`${id}\0${candidate.providerId}\0${queryVariantId}\0${pageKey}`;
+      const query={runId:frontier.runId,requirementId:id,providerId:candidate.providerId,queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.provenance.rawRecordHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};
+      const priorQuery=queries.get(entryKey);if(priorQuery&&digest(priorQuery)!==digest(query))throw fail("SCHEMA_MISMATCH","shot bank query identity has conflicting ledger metadata");
+      queries.set(entryKey,query);
+      const priorEdge=edges.get(edgeKey(query));if(priorEdge&&digest(priorEdge)!==digest(query))throw fail("SCHEMA_MISMATCH","shot bank candidate edge has conflicting ledger metadata");
+      edges.set(edgeKey(query),query);
+    }
+  }
+  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...edges.values()]};
+}
+
 function digest(value) {
   return crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 }
@@ -421,7 +450,12 @@ export async function produceP04(context){
   const ownedInventory=await adaptS10OwnedInventory({context,requirements:requirements.requirements});
   const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});
   if(stagePauseError(context.root))throw stagePauseError(context.root);
-  const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+  let frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+  const shotBankPath=path.join(context.root,"research",context.episode,"shot_bank.json"),beatsPath=path.join(context.root,"scripts",context.episode,"beats.json");
+  if(fs.existsSync(shotBankPath)&&fs.existsSync(beatsPath)){
+    const bank=JSON.parse(fs.readFileSync(shotBankPath,"utf8").replace(/^\uFEFF/,"")),beats=JSON.parse(fs.readFileSync(beatsPath,"utf8").replace(/^\uFEFF/,""));
+    frontier=mergeShotBankCandidates(frontier,opportunities.items,bank,beats);
+  }
   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
   if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});

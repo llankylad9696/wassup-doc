@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "AuthoringMapV1",
+  "entry": "A01",
+  "stages": [
+    {
+      "id": "A01",
+      "executable": "build/tools/topic_select.mjs",
+      "requires": [
+        "inputs.candidates?",
+        "inputs.research",
+        "build/config/platform_compliance_policy.json"
+      ],
+      "outputs": [
+        "research/{episode}/topic_decision.json",
+        "research/{episode}/topic_winner.json"
+      ],
+      "reuse": "input-sha256"
+    },
+    {
+      "id": "A02",
+      "executable": "build/tools/research_retrieve.mjs",
+      "requires": [
+        "research/{episode}/topic_winner.json"
+      ],
+      "outputs": [
+        "research/{episode}/evidence_queries.json",
+        "research/{episode}/candidate_ledger_delta.json",
+        "research/{episode}/evidence_research.json",
+        "research/{episode}/authoring_research.json"
+      ],
+      "reuse": "input-sha256"
+    },
+    {
+      "id": "A03",
+      "executable": "build/tools/archive_pull_probe.mjs + build/tools/build_shot_bank.mjs",
+      "requires": [
+        "inputs.terms",
+        "research/{episode}/evidence_research.json"
+      ],
+      "outputs": [
+        "build/runtime/evidence/{episode}/archive_pull",
+        "research/{episode}/shot_bank.json",
+        "research/{episode}/shot_bank_prompt.json"
+      ],
+      "reuse": "input-sha256"
+    },
+    {
+      "id": "A04",
+      "executable": "build/tools/author_script.mjs",
+      "requires": [
+        "research/{episode}/authoring_research.json",
+        "research/{episode}/shot_bank_prompt.json",
+        "inputs.benchmark",
+        "inputs.competitors"
+      ],
+      "outputs": [
+        "scripts/{episode}/script.md",
+        "scripts/{episode}/narration.txt",
+        "scripts/{episode}/beats.json",
+        "scripts/{episode}/sources.json",
+        "scripts/{episode}/pronunciations.json",
+        "scripts/{episode}/authoring_manifest.json",
+        "scripts/{episode}/standards_preflight.json"
+      ],
+      "reuse": "input-sha256"
+    },
+    {
+      "id": "A05",
+      "executable": "build/tools/tts_ai33.mjs",
+      "requires": [
+        "scripts/{episode}/narration.txt",
+        "build/config/narration_profile.json"
+      ],
+      "outputs": [
+        "assets/audio/narration/{episode}.mp3",
+        "assets/audio/narration/{episode}.mp3.manifest.json"
+      ],
+      "reuse": "input-sha256"
+    },
+    {
+      "id": "A06",
+      "executable": "production/inbox#publish-job",
+      "requires": [
+        "assets/audio/narration/{episode}.mp3",
+        "scripts/{episode}/script.md"
+      ],
+      "outputs": [
+        "research/{episode}/inbox_publish.json"
+      ],
+      "reuse": "input-sha256"
+    }
+  ],
+  "handoff": {
+    "to": "P00",
+    "via": "production/inbox/<jobId>/job.json (production/inbox/README.md); the autopilot supervisor claims the job and its controlled intake writes build/intake/current_input_binding.json"
+  }
+}
