@@ -5877,6 +5877,25 @@
       "status": "enforced"
     },
     {
+      "id": "thumbnails-ranked-by-mobile-feed-test",
+      "statement": "Thumbnail candidates are ranked against real competitor references in seeded phone-sized search and home feed trials; optional external scores contribute only their declared blend weight.",
+      "source": "plan/orders/W700c: implementation steps 1-5",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/thumbnail_feed_test.mjs",
+          "symbol": "rankThumbnailCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w700c_feed_test.mjs",
+          "symbol": "W700c mobile thumbnail feed ranking, judge validation, external weighting, and cleanup",
+          "assertion": "candidate positions repeat for a fixed seed"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w545-review-before-expansion",
       "statement": "Candidate review expands only for a proven solver binding beat and stops at the bounded frontier.",
       "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-review-before-expansion",
