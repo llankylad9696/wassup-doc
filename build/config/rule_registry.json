@@ -45,6 +45,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "production/AUTHORING_MAP.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/storage_budget.json",
       "tier": "HARDCODED"
     },
@@ -543,6 +547,36 @@
       "status": "enforced"
     },
     {
+      "id": "authoring-front-end-a01-a05-shot-bank-seed",
+      "statement": "The AuthoringMapV1 orders A01 topic selection, A02 primary research, A03 archive pull and metadata-only shot-bank construction, A04 script authoring, A05 AI33 narration, and A06 retained-input intake; stage reuse binds input and upstream output hashes, and P04 seeds only requirements whose beat names a bank item.",
+      "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order; P05 rights acceptance in build/tools/lib/candidate_checks.mjs:84-85",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "runAuthoring"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/shot_bank.mjs",
+          "symbol": "buildShotBank"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p04_discovery.mjs",
+          "symbol": "mergeShotBankCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690l_authoring_front_end.mjs",
+          "symbol": "testAuthoringOrchestration",
+          "assertion": "assert.deepEqual(calls, [\"A01\", \"A02\", \"A03\", \"A04\", \"A05\", \"A06\"])",
+          "assertions": ["shot bank rights and cap ordering", "P04 beat-scoped candidate edges", "hash-bound resume and RunLedger"]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "supervisor-policy-real-config-valid",
       "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
       "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",
@@ -560,6 +594,26 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "config-policy-authoring-map",
+      "statement": "production/AUTHORING_MAP.json defines the executable A01-A06 front-end order and P00 input handoff; it is HARDCODED configuration.",
+      "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690l_authoring_front_end.mjs",
+          "symbol": "testAuthoringMapGovernance",
+          "assertion": "assert.equal(map.schemaVersion, \"AuthoringMapV1\")"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "config-governance-platform-compliance-locks",

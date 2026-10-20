@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tqp.invalid/schemas/ShotBankV1.schema.json",
+  "title": "ShotBankV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "createdAt", "sourcePulls", "items", "excluded"],
+  "properties": {
+    "schemaVersion": {"const": "ShotBankV1"},
+    "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "sourcePulls": {"type": "array", "items": {"$ref": "#/$defs/sourcePull"}},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "excluded": {"$ref": "#/$defs/excluded"}
+  },
+  "$defs": {
+    "sourcePull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "providerId", "candidateId", "mediaType", "title", "description", "year", "rightsBasis", "sourceUrl", "matchedTerms", "candidate"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-f0-9]{16}$"},
+        "providerId": {"type": "string", "minLength": 1},
+        "candidateId": {"type": "string", "minLength": 1},
+        "mediaType": {"type": ["string", "null"]},
+        "title": {"type": "string", "maxLength": 300},
+        "description": {"type": "string", "maxLength": 300},
+        "year": {"type": ["integer", "null"]},
+        "rightsBasis": {"type": "string", "minLength": 1},
+        "sourceUrl": {"type": ["string", "null"]},
+        "matchedTerms": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "candidate": {"$ref": "CandidateV2.schema.json"}
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["invalidCandidate", "rightsNotAccepted", "overCap"],
+      "properties": {
+        "invalidCandidate": {"type": "integer", "minimum": 0},
+        "rightsNotAccepted": {"type": "integer", "minimum": 0},
+        "overCap": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}
