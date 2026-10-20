@@ -153,3 +153,7 @@ runPStage gates on a contained copy with network blocked, but it needs a hand-bu
 new infrastructure on the critical path. Decision: before EP001, after the single ship, run plan/tools/rehearse_ep001_downstream.mjs
 on EP001's authored inputs as the end-to-end integration check (contained copy, synthetic editorial, no channel writes), then the
 real EP001 run; W690m (frozen ~60 s golden fixture + ship step after preship) is the first item after EP001.
+
+## 2026-10-20 Quota: work to 100%, no 99% warning (user, verbatim: "work up to 100% of each usage actually no need to stop i will reset when you run out quota don't worry")
+
+Supersedes the "tell me at 99%" request. Keep the handoff UPDATE current at every state change so a cut-off at 100% loses nothing.
