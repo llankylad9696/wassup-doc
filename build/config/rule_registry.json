@@ -751,6 +751,25 @@
       "status": "enforced"
     },
     {
+      "id": "archival-video-conform",
+      "statement": "Archival video derivatives conform frame cadence by duplicate or drop, blur-fill narrow archival picture to delivery dimensions, and strip source audio without changing native playback speed.",
+      "source": "plan/orders/W696b (frozen 2026-10-20); build/config/media_enhance_policy.json archivalConform",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_media_enhance.mjs",
+          "symbol": "enhancePSelectedMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696b_archival_conform.mjs",
+          "symbol": "archival-video-conform",
+          "assertion": "archival-video-conform: archival inputs get fps conform, blur fill, and stripped audio"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-archive-pull-policy",
       "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
       "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",
