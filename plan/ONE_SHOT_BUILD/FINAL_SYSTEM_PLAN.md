@@ -1,4 +1,4 @@
-DONE (facts in plan/orders/W690?/facts.md) |DONE (facts in plan/orders/W690?/facts.md) |DONE (facts in plan/orders/W690?/facts.md) |DONE (facts in plan/orders/W690?/facts.md) |# FINAL SYSTEM PLAN (2026-10-20) - the step-by-step route to the finished system and the EP001 one-shot
+# FINAL SYSTEM PLAN (2026-10-20) - the step-by-step route to the finished system and the EP001 one-shot
 
 Authority: DECISIONS rows "Final stretch: one-shot professional system; stage overhaul permitted (2026-10-20)" and "Final system plan,
 storage, topic, script method and git (2026-10-20)". This file is the single ordered plan. PROFESSIONAL_PLAN.md is the charter it
@@ -89,22 +89,22 @@ enter git (pre-commit size guard).
 
 | Id | Step | Depends | Done when (evidence) | Status |
 |---|---|---|---|---|
-| S0.1 | Record directives + this plan; wire into CLAUDE.md, CONTINUE_HERE, memory | - | committed | IN PROGRESS |
-| S0.2 | Finish W688b-e collects (YouTube compliance by construction) | - | COLLECTED.md for W688b-e | W688c/d/e DONE; W688b collecting |
-| S0.3 | Storage audit of C:\Users\munya\Desktop\TQP hyper with per-area sizes and reclaimable items | - | plan/orders/W693/storage_audit.md | TODO |
-| S0.4 | Safe cleanup: retire collected worktrees, prune archives/caches/runner logs inside the repo per MANDATE rules | S0.3 | before/after sizes in the audit | TODO |
-| S0.5 | Git cleanup: close stale orders/branches/worktrees, decide tracked runtime noise, .gitignore | S0.3 | git status clean of noise | TODO |
-| S0.6 | Git sync: remove the oversized blob(s) from history and push (user approval required before rewrite/force-push) | S0.5 | remote == local | TODO |
-| S1.1 | W690a stage/charter coverage matrix | - | plan/orders/W690a/facts.md | RUNNING |
-| S1.2 | W690b EP001 measured history | - | plan/orders/W690b/facts.md | RUNNING |
-| S1.3 | W690c archive-first live yield probe | - | plan/orders/W690c/facts.md | RUNNING |
-| S1.4 | W690d script/research/competitor/analytics audit | - | plan/orders/W690d/facts.md | RUNNING |
-| S1.5 | W691 topic re-selection evidence: Hoover Dam vs alternatives (demand, saturation, archive yield, policy risk); vidIQ + NexLev read-only pulls via plan/tools/research_mcp.sh | S1.3 | plan/orders/W691/facts.md + raw/ | RUNNING (vidIQ pulls) |
-| S1.6 | W692 competitor decomposition: top niche outliers (vidIQ/NexLev outliers) shot by shot + transcript + hook/pacing benchmark | S1.5 | benchmark dataset + facts | TODO |
-| S1.7 | Storage design facts: what grows, why, per stage | S0.3 | plan/orders/W693/facts.md | TODO |
+| S0.1 | Record directives + this plan; wire into CLAUDE.md, CONTINUE_HERE, memory | - | committed | DONE (4a75603) |
+| S0.2 | Finish W688b-e collects (YouTube compliance by construction) | - | COLLECTED.md for W688b-e | DONE (W688b-e merged) |
+| S0.3 | Storage audit of C:\Users\munya\Desktop\TQP hyper with per-area sizes and reclaimable items | - | plan/orders/W693/storage_audit.md | PARTIAL: storage_guard.mjs measures per area (W690i); 179.8 -> 150.9 GB; written audit file still TODO |
+| S0.4 | Safe cleanup: retire collected worktrees, prune archives/caches/runner logs inside the repo per MANDATE rules | S0.3 | before/after sizes in the audit | PARTIAL: 16.7 GB .tmp + 4 merged worktrees retired; EP001/_work 85 GB WAITS USER APPROVAL |
+| S0.5 | Git cleanup: close stale orders/branches/worktrees, decide tracked runtime noise, .gitignore | S0.3 | git status clean of noise | PARTIAL: sweep/.gitignore fixes in; W287 receipts + W449 runner outs still noise |
+| S0.6 | Git sync: remove the oversized blob(s) from history and push (user approval required before rewrite/force-push) | S0.5 | remote == local | WAITS USER APPROVAL (594 MB W326 blob; backup bundle backup-20261019) |
+| S1.1 | W690a stage/charter coverage matrix | - | plan/orders/W690a/facts.md | DONE |
+| S1.2 | W690b EP001 measured history | - | plan/orders/W690b/facts.md | DONE |
+| S1.3 | W690c archive-first live yield probe | - | plan/orders/W690c/facts.md | DONE |
+| S1.4 | W690d script/research/competitor/analytics audit | - | plan/orders/W690d/facts.md | DONE |
+| S1.5 | W691 topic re-selection evidence: Hoover Dam vs alternatives (demand, saturation, archive yield, policy risk); vidIQ + NexLev read-only pulls via plan/tools/research_mcp.sh | S1.3 | plan/orders/W691/facts.md + raw/ | EVIDENCE IN (vidIQ/NexLev raw + notes_director.md); archive-yield probes hoover/suez/empire/erie RUNNING; decision next |
+| S1.6 | W692 competitor decomposition: top niche outliers (vidIQ/NexLev outliers) shot by shot + transcript + hook/pacing benchmark | S1.5 | benchmark dataset + facts | PARTIAL: transcript bands from 20 outliers (W690g); shot-by-shot cuts need user --i-have-permission; W49 cut cadence used meanwhile |
+| S1.7 | Storage design facts: what grows, why, per stage | S0.3 | plan/orders/W693/facts.md | PARTIAL: storage_budget.json + guard (W690i) |
 | S2.1 | Freeze W690 final architecture design (stage order, contracts, Consumers lines) from S1 evidence | S1.* | plan/orders/W690/W690.opus.md | DONE (frozen 2026-10-20; topic-dependent parts wait on S1.5) |
-| S2.2 | Split into verified, disjoint Luna build orders | S2.1 | orders committed | IN PROGRESS: W690e (archive pull), W690f (two-source), W690i (storage/ledger/blob guard) dispatched; W690g/h/j/k/l/m to write |
-| S3.x | Build lanes: channel strategy, topic selection, research/claims ledger, shot bank, script loop, analytics loop, cost/time/storage ledger, storage guard, golden episode, upload (approval-gated) | S2.2 | each COLLECTED | TODO |
+| S2.2 | Split into verified, disjoint Luna build orders | S2.1 | orders committed | IN PROGRESS: e,f,g,h,i collected; n running; j,k,l,m to write |
+| S3.x | Build lanes: channel strategy, topic selection, research/claims ledger, shot bank, script loop, analytics loop, cost/time/storage ledger, storage guard, golden episode, upload (approval-gated) | S2.2 | each COLLECTED | IN PROGRESS: archive pull, two-source, benchmark, script loop, storage/ledger COLLECTED; research retrieval (W690n) RUNNING; topic select, A-stage orchestration, golden-on-ship, upload+analytics TODO |
 | S4.1 | Golden short episode live end to end on the shipped system | S3.* | delivered package + ledgers | TODO |
 | S4.2 | Blind pairwise review of golden vs niche best; fixes | S4.1 | review record | TODO |
 | S5.1 | EP001 (topic per S1.5) one-shot run on the final system | S4.* | delivered package, compliance receipt PASS | TODO |

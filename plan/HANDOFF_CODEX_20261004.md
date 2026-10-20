@@ -6248,3 +6248,15 @@ W690k A01 topic select (score from W691 + yield probes), W690l A-stage orchestra
 episode wired into ship, W690j upload (approval-gated) + analytics. Then golden live run, then EP001 on the chosen topic.
 User decisions pending: purge videos/EP001/_work (85 GB); --i-have-permission for competitor reference downloads; git history rewrite
 for the 594 MB blob (S0.6).
+
+## UPDATE 490 - 2026-10-20 ~08:40 local (FINAL STRETCH; user back; read plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md first)
+
+State: FINAL_SYSTEM_PLAN status table refreshed (also fixed a corrupted first line). Usage: 5h 16%, weekly 88% (resets 2026-10-25).
+Running: (1) W690n lane (A02 research retrieval) in .worktrees/W690n, codex started 08:28; collect when plan/orders/W690n/W690n.report.md
+lands: review, commit in the worktree, `bash plan/tools/collect_lane.sh --merge W690n <sha>` from the main checkout. (2) Topic
+archive-yield probes (archive_pull_probe.mjs) hoover -> suez -> empire -> erie, outputs build/runtime/evidence/W690e_topics/<k>.summary.txt
+(hoover started 08:19; up to 25 min each).
+Next: topic decision (A01) from probes + plan/orders/W691/notes_director.md -> DECISIONS row; then write W690k (topic select),
+W690l (A-stage orchestration + EXECUTION_MAP + shot-bank seed), W690m (golden episode on ship), W690j (upload approval-gated + analytics)
+with verified anchors; live research retrieval after W690n collect; golden live run; EP001.
+Waiting on user: EP001/_work purge (85 GB), --i-have-permission for competitor cut decomposition, W326 blob history rewrite + push.
