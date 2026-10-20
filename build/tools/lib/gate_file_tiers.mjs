@@ -1039,6 +1039,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/script_language.mjs",
   "build/tools/lib/episode_memory.mjs",
   "build/tools/test_w694a_script_language.mjs",
+  "build/tools/test_w694b_writers_room.mjs",
   "build/tools/lib/research_retrieval.mjs",
   "build/tools/research_retrieve.mjs",
   "build/tools/test_w690n_research_retrieval.mjs",

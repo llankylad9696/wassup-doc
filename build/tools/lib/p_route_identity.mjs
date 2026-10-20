@@ -16,6 +16,7 @@ export const P_ROUTE_TASK_STAGES = Object.freeze({
   "media-review-structured":"P00", "media-review-strong":"P00", "semantic-frame-review":"P00", "semantic-frame-review-tiebreak":"P00", "p12-media-tiebreak-image":"P12", "p06-subject-grounding":"P06", "p06-subject-grounding-check":"P06",
   "snapshot-smoke-review":"P00", "generated-image-review":"P00", "temporal-frame-verdict-review":"P00",
   "narration-review":"P00", "music-review":"P00", "sfx-review":"P00", "owned-library-review":"P00",
+  "script-brief":"P00", "script-hook-variants":"P00", "script-hook-tournament":"P00",
   "script-draft":"P00", "script-revise":"P00", "script-outline":"P00", "script-independent-review":"P00", "script-pairwise-review":"P00",
   "research-queries":"P00", "topic-candidates":"P00", "research-extract":"P00", "benchmark-shot-classify":"P00", "storyboard-revision-draft":"P00",
   "creative-storyboard-intent-draft":"P00", "creative-media-plan-intent-draft":"P00",
