@@ -11,6 +11,13 @@ import {bindDirectorStructure, scriptAuthoringPaths, validateScriptPackage} from
 const hash = value => crypto.createHash("sha256").update(String(value ?? ""), "utf8").digest("hex");
 const json = value => JSON.stringify(value, null, 2);
 const compactJson = value => JSON.stringify(value);
+const canonicalJson = value => {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).filter(key => value[key] !== undefined).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+};
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const wordTokens = value => String(value ?? "").match(/[\p{L}\p{N}$€£¥%‰]+(?:[’'][\p{L}\p{N}]+)*(?:[.,]\d+)?[.!?,;:]*/gu) || [];
 
@@ -78,7 +85,7 @@ const WRITERS_ROOM_PASSES = Object.freeze([
 ]);
 
 function passForCheck(checkId) {
-  if (/^(hook\.|openLoopsPerMin|patternInterruptsPerMin|sentenceWords\.|totalWords\.|structure\.)/.test(checkId)) return "R1";
+  if (/^(hook\.|package-promise-opening$|openLoopsPerMin|patternInterruptsPerMin|sentenceWords\.|totalWords\.|structure\.)/.test(checkId)) return "R1";
   if (/^(factualCoverage\.|claims\.|audience\.)/.test(checkId)) return "R2";
   if (/^(narration\.|language\.|text\.)/.test(checkId)) return "R3";
   if (/^(titleAndHook\.|originality\.|policy\.)/.test(checkId)) return "R4";
@@ -258,6 +265,85 @@ function validateAudienceBrief(brief, {research, competitors, memory, audienceIn
   return brief;
 }
 
+const PACKAGE_THUMBNAIL_KEYS = Object.freeze(["object-hero", "contrast-versus", "text-led-curiosity"]);
+
+function verifiedResearchText(research) {
+  return research.claims.filter(row => row?.status === "verified")
+    .map(row => String(row.text ?? row.claim ?? row.claimText ?? ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+function wordBoundaryMatch(text, word) {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${regexEscape(word)}(?![\\p{L}\\p{N}])`, "iu").test(String(text ?? ""));
+}
+
+/** Validate a generated package brief against the measured pattern set and verified research. */
+export function validatePackageBrief(value, {packagingPatterns, research, requireSha256 = false} = {}) {
+  const errors = [];
+  const expectedKeys = requireSha256
+    ? ["promise", "promiseTerms", "titleDirections", "thumbnailConcepts", "payoffBySec", "sha256"]
+    : ["promise", "promiseTerms", "titleDirections", "thumbnailConcepts", "payoffBySec"];
+  if (!exactKeys(value, expectedKeys)) errors.push(`must contain exactly ${expectedKeys.join(", ")}`);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`script-package-brief ${errors.join("; ") || "must return an object"}`);
+
+  if (typeof value.promise !== "string" || !value.promise.trim()) errors.push("promise must be non-empty text");
+  if (!Array.isArray(value.promiseTerms) || value.promiseTerms.length < 2 || value.promiseTerms.length > 5) {
+    errors.push("promiseTerms must contain two to five single words");
+  } else {
+    const verifiedText = verifiedResearchText(research);
+    for (const [index, term] of value.promiseTerms.entries()) {
+      if (typeof term !== "string" || !/^[\p{L}]+(?:['’][\p{L}]+)?$/u.test(term)) {
+        errors.push(`promiseTerms[${index}] must be one word`);
+      } else if (!wordBoundaryMatch(verifiedText, term)) {
+        errors.push(`promiseTerms[${index}] "${term}" is absent from verified research text`);
+      }
+    }
+  }
+
+  const patterns = Array.isArray(packagingPatterns?.patterns) ? packagingPatterns.patterns : [];
+  const patternsById = new Map(patterns.map(pattern => [String(pattern?.id ?? ""), pattern]));
+  if (!Array.isArray(value.titleDirections) || value.titleDirections.length < 3 || value.titleDirections.length > 5) {
+    errors.push("titleDirections must contain three to five directions");
+  } else {
+    for (const [index, direction] of value.titleDirections.entries()) {
+      const pattern = patternsById.get(String(direction?.patternId ?? ""));
+      const formula = pattern?.titleFormula;
+      if (!pattern || !formula || String(direction?.formulaId ?? "") !== String(formula.id ?? "")) {
+        errors.push(`titleDirections[${index}] must cite an existing patternId and formulaId`);
+      }
+      if (typeof direction?.text !== "string" || !direction.text.trim()) {
+        errors.push(`titleDirections[${index}].text must be non-empty text`);
+      } else if (direction.text.length > 100 || (formula && direction.text.length > Number(formula.maxCharacters))) {
+        errors.push(`titleDirections[${index}].text exceeds its title formula character limit`);
+      }
+    }
+  }
+
+  const concepts = value.thumbnailConcepts;
+  if (!concepts || typeof concepts !== "object" || Array.isArray(concepts) || !exactKeys(concepts, PACKAGE_THUMBNAIL_KEYS)) {
+    errors.push(`thumbnailConcepts must contain exactly ${PACKAGE_THUMBNAIL_KEYS.join(", ")}`);
+  } else {
+    for (const key of PACKAGE_THUMBNAIL_KEYS) {
+      const concept = concepts[key];
+      if (!exactKeys(concept, ["subject", "copyIdea"])) errors.push(`thumbnailConcepts.${key} must contain exactly subject and copyIdea`);
+      if (typeof concept?.subject !== "string" || !concept.subject.trim()) errors.push(`thumbnailConcepts.${key}.subject must be non-empty text`);
+      if (typeof concept?.copyIdea !== "string" || concept.copyIdea.trim().split(/\s+/u).filter(Boolean).length < 2 || concept.copyIdea.trim().split(/\s+/u).filter(Boolean).length > 4) {
+        errors.push(`thumbnailConcepts.${key}.copyIdea must contain two to four words`);
+      }
+    }
+  }
+  if (!Number.isInteger(value.payoffBySec) || value.payoffBySec < 20 || value.payoffBySec > 90) errors.push("payoffBySec must be an integer from twenty through ninety");
+
+  const {sha256: suppliedSha256, ...fields} = value;
+  const digest = hash(canonicalJson(fields));
+  if (requireSha256 && (!/^[a-f0-9]{64}$/iu.test(String(suppliedSha256 ?? "")) || suppliedSha256 !== digest)) {
+    errors.push("sha256 must match the canonical JSON package brief");
+  }
+  if (errors.length) throw new Error(`script-package-brief ${errors.join("; ")}`);
+  return {...fields, sha256: digest};
+}
+
 function verifiedClaimIds(research) {
   return new Set(research.claims.filter(row => row?.status === "verified").map(row => String(row.id ?? row.claimId ?? "")));
 }
@@ -276,7 +362,7 @@ function assertDraftStartsWithHook(beats, hook) {
 
 /** Deterministically score one model draft against the frozen channel benchmark and research ledger. */
 export function scoreDraft({
-  draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {},
+  draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief,
 } = {}) {
   if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw new TypeError("scoreDraft requires a draft object");
   if (!benchmark || typeof benchmark !== "object" || !benchmark.bands) throw new TypeError("scoreDraft requires BenchmarkV1 bands");
@@ -338,6 +424,18 @@ export function scoreDraft({
     check("titleAndHook.noForbiddenTerms", forbiddenMatches.length === 0, forbiddenMatches, terms),
     check("text.noMojibake", mojibake.length === 0, mojibake, "no encoding damage"),
   ];
+  if (packageBrief !== undefined) {
+    if (!Array.isArray(packageBrief?.promiseTerms) || !Number.isInteger(packageBrief?.payoffBySec) || packageBrief.payoffBySec < 1) {
+      throw new TypeError("scoreDraft packageBrief requires promiseTerms[] and a positive integer payoffBySec");
+    }
+    const wordLimit = secondsToWordCount(packageBrief.payoffBySec, channel, benchmark);
+    const opening = timing.words.slice(0, wordLimit).map(word => word.text).join(" ");
+    const deliveredTerms = packageBrief.promiseTerms.map(term => ({term, present: typeof term === "string" && wordBoundaryMatch(opening, term)}));
+    checks.push(check("package-promise-opening", deliveredTerms.every(row => row.present), deliveredTerms, {
+      promiseTerms: packageBrief.promiseTerms,
+      payoffBySec: packageBrief.payoffBySec,
+    }));
+  }
   if (languagePolicy !== undefined) {
     if (!episodeInputs || typeof episodeInputs !== "object" || Array.isArray(episodeInputs)) {
       throw new TypeError("scoreDraft episodeInputs must be an object");
@@ -451,9 +549,13 @@ function modelText(value, task) {
 }
 
 function first60Seconds(text, channel, benchmark) {
+  return wordTokens(text).slice(0, secondsToWordCount(60, channel, benchmark)).join(" ");
+}
+
+function secondsToWordCount(seconds, channel, benchmark) {
   const wpm = Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50");
-  if (!finite(wpm) || wpm <= 0) throw new Error("pairwise review requires a positive target WPM");
-  return wordTokens(text).slice(0, Math.max(1, Math.floor(wpm))).join(" ");
+  if (!finite(wpm) || wpm <= 0) throw new Error("script timing requires a positive target WPM");
+  return Math.max(1, Math.floor(wpm * Number(seconds) / 60));
 }
 
 function seededLabel(seed, draftIndex, competitorId) {
@@ -465,16 +567,16 @@ const HOOK_DEVICES = Object.freeze(["present-day-stake", "mystery-question", "hu
 const HOOK_CHECK_IDS = Object.freeze([
   "hook.wordsFirst30s.band", "hook.firstQuestionMs.maximum", "hook.promiseCount60s.minimum", "hook.specificsFirst60s.minimum",
   "titleAndHook.noForbiddenTerms", "narration.noNumericNotation", "language.hardBan", "claims.superlativesSupported",
-  "originality.competitors", "originality.priorEpisodes",
+  "originality.competitors", "originality.priorEpisodes", "package-promise-opening",
 ]);
 
 function containsForbiddenTerm(text, terms) {
   return terms.filter(term => new RegExp(`(?:^|[^\\p{L}\\p{N}])${regexEscape(term)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text));
 }
 
-async function createHookLab({callModel, topicText, outline, audienceBrief, research, benchmark, policy, channel, languagePolicy, competitors, memory, episodeInputs, seed}) {
+async function createHookLab({callModel, topicText, outline, audienceBrief, packageBrief, research, benchmark, policy, channel, languagePolicy, competitors, memory, episodeInputs, seed}) {
   const system = "You are a documentary hook writer. Produce five distinct, source-grounded openings, each designed to last no more than sixty seconds when spoken. Use only verified claim IDs, write all numbers as spoken words, treat deaths and disasters factually without graphic detail, avoid misleading teases and copied competitor wording, and return only strict JSON.";
-  const user = `Write exactly one opening for each device: present-day-stake, mystery-question, human-story, scale-shock, reversal. Return {\"variants\":[{\"device\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"]}]} with exactly five variants and no extra keys. Each opening must make sense as the first narration of the approved outline.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nOUTLINE:\n${json(outline)}\n\nTOPIC:\n${topicText}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nCOMPETITOR OPENINGS (for learning, never copying):\n${json(competitors.map(row => ({id: row.id, opening: row.opening || row.transcript})))}`;
+  const user = `Write exactly one opening for each device: present-day-stake, mystery-question, human-story, scale-shock, reversal. Return {\"variants\":[{\"device\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"]}]} with exactly five variants and no extra keys. Each opening must make sense as the first narration of the approved outline, state the package promise, and pay it off by ${packageBrief?.payoffBySec ?? 60} seconds. Include every package promise term in the opening by that deadline.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nOUTLINE:\n${json(outline)}\n\nTOPIC:\n${topicText}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nCOMPETITOR OPENINGS (for learning, never copying):\n${json(competitors.map(row => ({id: row.id, opening: row.opening || row.transcript})))}`;
   const response = parseJson(await callModel("script-hook-variants", {system, user}), "script-hook-variants");
   if (!Array.isArray(response.variants) || response.variants.length !== HOOK_DEVICES.length) throw new Error("script-hook-variants must return exactly five variants");
   const byDevice = new Map();
@@ -494,6 +596,7 @@ async function createHookLab({callModel, topicText, outline, audienceBrief, rese
     const score = scoreDraft({
       draft: {draftIndex: 1, title: "", beats: [{beatId: `hook-${variant.device}`, narration: variant.narration, claimIds: variant.claimIds}]},
       benchmark, research, policy, channel, languagePolicy, competitorTexts: competitors, memory,
+      packageBrief,
       episodeInputs: {...episodeInputs, hook: variant.narration, chapterTitles: []},
     });
     const checks = score.checks.filter(row => HOOK_CHECK_IDS.includes(row.id));
@@ -505,6 +608,7 @@ async function createHookLab({callModel, topicText, outline, audienceBrief, rese
     }
     const failedHardBan = checks.some(row => row.status !== "PASS" && ["titleAndHook.noForbiddenTerms", "narration.noNumericNotation", "language.hardBan", "claims.superlativesSupported"].includes(row.id));
     const failedOriginality = checks.some(row => row.status !== "PASS" && ["originality.competitors", "originality.priorEpisodes"].includes(row.id));
+    const failedPackagePromise = checks.some(row => row.id === "package-promise-opening" && row.status !== "PASS");
     const hookScore = checks.filter(row => row.status === "PASS").length;
     byDevice.set(variant.device, {
       device: variant.device,
@@ -512,7 +616,7 @@ async function createHookLab({callModel, topicText, outline, audienceBrief, rese
       claimIds: [...new Set(variant.claimIds.map(String))],
       checks,
       hookScore,
-      ...(failedHardBan || failedOriginality ? {droppedReason: failedHardBan ? "hard-ban" : "originality"} : {}),
+      ...(failedHardBan || failedOriginality || failedPackagePromise ? {droppedReason: failedHardBan ? "hard-ban" : failedOriginality ? "originality" : "package-promise-opening"} : {}),
     });
   }
   const scoredVariants = HOOK_DEVICES.map(device => byDevice.get(device));
@@ -542,7 +646,7 @@ async function createHookLab({callModel, topicText, outline, audienceBrief, rese
       };
     });
     const system = "You are an independent blind pairwise opening reviewer. Compare likely viewer retention without identifying either writer. Return only strict JSON.";
-    const user = `For every comparison, select the opening more likely to keep a viewer watching. Do not guess identities. Return {\"comparisons\":[{\"comparisonId\":\"<supplied id>\",\"winner\":\"A|B|tie\",\"reason\":\"...\"}]}.\n\nBLIND COMPARISONS:\n${json(blinded.map(row => row.prompt))}`;
+    const user = `For every comparison, select the opening more likely to keep a viewer watching while honoring the fixed package promise and payoff timing. Do not guess identities. Return {\"comparisons\":[{\"comparisonId\":\"<supplied id>\",\"winner\":\"A|B|tie\",\"reason\":\"...\"}]}.\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nBLIND COMPARISONS:\n${json(blinded.map(row => row.prompt))}`;
     const result = parseJson(await callModel("script-hook-tournament", {system, user}), "script-hook-tournament");
     if (!Array.isArray(result.comparisons) || result.comparisons.length !== blinded.length) throw new Error("script-hook-tournament must return one comparison result per supplied match");
     const results = new Map();
@@ -610,7 +714,7 @@ function normalizeCompetitor(row, index) {
 
 export function authorScriptInputIdentity({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], languagePolicy,
-  memory = null, episodeInputs = {}, audienceInsights, improvementRules,
+  memory = null, episodeInputs = {}, audienceInsights, improvementRules, packagingPatterns,
 } = {}) {
   const competitors = competitorTranscripts.map(normalizeCompetitor);
   const effectiveMemory = memory
@@ -619,6 +723,12 @@ export function authorScriptInputIdentity({
   const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
   if (languagePolicy !== undefined) Object.assign(identityInputs, {languagePolicy, memory: effectiveMemory, episodeInputs});
   if (audienceInsights !== undefined || improvementRules !== undefined) Object.assign(identityInputs, {audienceInsights, improvementRules});
+  if (packagingPatterns !== undefined) {
+    if (!packagingPatterns || typeof packagingPatterns.path !== "string" || !/^[a-f0-9]{64}$/iu.test(String(packagingPatterns.sha256 ?? ""))) {
+      throw new Error("authorScript packagingPatterns requires path and sha256");
+    }
+    identityInputs.packagingPatterns = {path: packagingPatterns.path, sha256: packagingPatterns.sha256};
+  }
   return hash(compactJson(identityInputs));
 }
 
@@ -645,8 +755,68 @@ function writeCheckpointArtifact(file, episode, inputIdentitySha256, field, valu
   writeAtomic(file, `${json({schemaVersion: 1, episode, inputIdentitySha256, [field]: value})}\n`);
 }
 
+function packagePatternsForPrompt(packagingPatterns) {
+  return {
+    patterns: packagingPatterns.patterns.map(pattern => ({
+      id: pattern.id,
+      titleFormula: {
+        id: pattern.titleFormula.id,
+        structure: pattern.titleFormula.structure,
+        maxCharacters: pattern.titleFormula.maxCharacters,
+      },
+      thumbnailAnatomy: pattern.thumbnailAnatomy,
+      maxOutlierScore: Math.max(...pattern.sourceVideos.map(source => Number(source.outlierScore))),
+      sourceTitles: pattern.sourceVideos.map(source => source.title),
+    })),
+    keywords: packagingPatterns.keywordResearch.keywords.map(row => ({keyword: row.keyword, monthlySearches: row.monthlySearches ?? null})),
+  };
+}
+
+/** Build or resume the measured title/thumbnail promise before outline authoring. */
+export async function createPackageBrief({
+  callModel, topic, audienceBrief, packagingPatterns, research, root = process.cwd(), episode, inputIdentitySha256,
+} = {}) {
+  if (typeof callModel !== "function") throw new TypeError("createPackageBrief requires injected callModel(task, {system, user})");
+  if (!packagingPatterns || !Array.isArray(packagingPatterns.patterns) || !packagingPatterns.keywordResearch?.keywords) {
+    throw new Error("script-package-brief requires validated packaging patterns");
+  }
+  if (!audienceBrief || typeof audienceBrief.promise !== "string" || typeof audienceBrief.angle !== "string") {
+    throw new Error("script-package-brief requires the completed audience brief");
+  }
+  const file = checkpointArtifactPath(root, episode, "package_brief.json");
+  const cached = readCheckpointArtifact(file, episode, inputIdentitySha256, "packageBrief");
+  if (cached) return validatePackageBrief(cached, {packagingPatterns, research, requireSha256: true});
+
+  const system = "You are a documentary packaging strategist. Fix the title and thumbnail promise before scripting. Use only the supplied measured title patterns, thumbnail anatomy, outlier evidence, and verified research. Return strict JSON and never invent audience performance guarantees.";
+  const supplied = {
+    topic,
+    audienceBrief: {promise: audienceBrief.promise, angle: audienceBrief.angle},
+    verifiedResearchText: verifiedResearchText(research),
+    ...packagePatternsForPrompt(packagingPatterns),
+  };
+  let previousErrors = [];
+  let previousResponse = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const user = `Create the fixed package promise that the script opening must state and pay off by payoffBySec. Return exactly {"promise":"...","promiseTerms":["word", "word"],"titleDirections":[{"patternId":"...","formulaId":"...","text":"..."}],"thumbnailConcepts":{"object-hero":{"subject":"...","copyIdea":"two to four words"},"contrast-versus":{"subject":"...","copyIdea":"two to four words"},"text-led-curiosity":{"subject":"...","copyIdea":"two to four words"}},"payoffBySec":45}. Do not return sha256 or any other field. Use two to five distinct single-word promiseTerms, all present as whole words in verified research text. Give three to five titleDirections using supplied pattern and formula IDs; each title must fit its formula's maxCharacters and one hundred characters. Use exactly the three supplied thumbnail concept keys; each subject must be concrete and each copyIdea must be two to four words. payoffBySec must be an integer from twenty through ninety.\n\nTOPIC, AUDIENCE PROMISE/ANGLE, MEASURED PATTERNS AND KEYWORDS:\n${json(supplied)}${attempt ? `\n\nPREVIOUS VALIDATION ERRORS:\n${json(previousErrors)}\n\nPREVIOUS RESPONSE:\n${String(previousResponse ?? "")}` : ""}`;
+    const response = await callModel("script-package-brief", {system, user});
+    let packageBrief;
+    try {
+      previousResponse = modelText(response, "script-package-brief");
+      const generated = parseJson(previousResponse, "script-package-brief");
+      packageBrief = validatePackageBrief(generated, {packagingPatterns, research});
+    } catch (error) {
+      previousErrors = [String(error?.message || error)];
+      if (attempt === 1) throw new Error(`script-package-brief rejected after one retry: ${previousErrors.join("; ")}`);
+      continue;
+    }
+    writeCheckpointArtifact(file, episode, inputIdentitySha256, "packageBrief", packageBrief);
+    return packageBrief;
+  }
+  throw new Error("script-package-brief failed unexpectedly");
+}
+
 function validateCompletedDraftRows(rows, {
-  inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {},
+  inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief,
 }) {
   if (!Array.isArray(rows)) throw new TypeError("completedDrafts must be an array");
   const ordered = rows.slice().sort((a, b) => Number(a?.draftIndex) - Number(b?.draftIndex));
@@ -656,12 +826,20 @@ function validateCompletedDraftRows(rows, {
     if (row.inputIdentitySha256 && row.inputIdentitySha256 !== inputIdentitySha256) throw new Error("draft checkpoint input identity does not match current authoring inputs");
     const recomputed = scoreDraft({
       draft: {draftIndex: row.draftIndex, title: row.title, beats: row.beats},
-      benchmark, research, policy, channel, languagePolicy, competitorTexts, memory, episodeInputs,
+      benchmark, research, policy, channel, languagePolicy, competitorTexts, memory, episodeInputs, packageBrief,
     });
     if (compactJson(recomputed) !== compactJson(row.score)) throw new Error(`draft ${row.draftIndex} checkpoint score does not match current inputs`);
     attachShotBankItems({title: row.title, beats: row.beats}, shotBank);
   }
   return ordered;
+}
+
+export function eligibleDraftsForSelection(drafts, minRevisions = 3, packageBrief) {
+  return (Array.isArray(drafts) ? drafts : []).filter(row => {
+    if (Number(row?.draftIndex) < 1 + minRevisions) return false;
+    if (packageBrief === undefined) return true;
+    return row?.score?.checks?.some(item => item?.id === "package-promise-opening" && item.status === "PASS") === true;
+  });
 }
 
 function validateIndependentReview(review, score) {
@@ -686,7 +864,7 @@ function validateIndependentReview(review, score) {
 export async function authorScript({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], callModel,
   languagePolicy, memory = null, episodeInputs = {}, audienceInsights, improvementRules, root = process.cwd(),
-  minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null,
+  minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null, packagingPatterns,
 } = {}) {
   if (typeof callModel !== "function") throw new TypeError("authorScript requires injected callModel(task, {system, user})");
   if (!Array.isArray(competitorTranscripts) || competitorTranscripts.length !== 2) throw new Error("authorScript requires exactly two competitor transcripts");
@@ -702,9 +880,10 @@ export async function authorScript({
     throw new Error("authorScript writers room requires audienceInsights and non-empty improvementRules");
   }
   if (writersRoomEnabled) validateAudienceInsights(audienceInsights, channel.channel_id);
+  if (packagingPatterns !== undefined && !writersRoomEnabled) throw new Error("authorScript packagingPatterns requires the audience writers room");
   const inputIdentitySha256 = authorScriptInputIdentity({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
-    languagePolicy, memory: effectiveMemory, episodeInputs, audienceInsights, improvementRules,
+    languagePolicy, memory: effectiveMemory, episodeInputs, audienceInsights, improvementRules, packagingPatterns,
   });
   const episode = String(episodeInputs?.episode ?? "").toUpperCase();
   const briefFile = writersRoomEnabled ? checkpointArtifactPath(root, episode, "brief.json") : null;
@@ -735,6 +914,13 @@ export async function authorScript({
       writeCheckpointArtifact(briefFile, episode, inputIdentitySha256, "brief", audienceBrief);
     }
   }
+  const packageBrief = packagingPatterns === undefined ? undefined : await createPackageBrief({
+    callModel, topic, audienceBrief, packagingPatterns, research, root, episode, inputIdentitySha256,
+  });
+  const packageBriefPrompt = packageBrief ? `\n\nPACKAGE BRIEF:\n${json(packageBrief)}` : "";
+  const packagePromiseInstruction = packageBrief
+    ? `The opening must state the package promise and pay it off by ${packageBrief.payoffBySec} seconds; include every promise term by that deadline. `
+    : "";
   const savedOutline = completedDrafts[0]?.outline;
   const scoringEpisodeInputs = {...episodeInputs};
   if (!Array.isArray(scoringEpisodeInputs.chapterTitles) && Array.isArray(savedOutline?.beats)) {
@@ -744,14 +930,14 @@ export async function authorScript({
   }
   let drafts = validateCompletedDraftRows(completedDrafts, {
     inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy,
-    competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs,
+    competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief,
   });
   if (drafts.length > maxRevisions + 1) throw new Error("draft checkpoints exceed maxRevisions");
 
   let outline = drafts[0]?.outline ?? null;
   if (!outline) {
     const system = "You are Claude Opus 5.5, the documentary script architect. Create a source-led, retention-aware outline against the supplied competitor benchmark. Every beat must carry verified claim IDs and real shot-bank IDs. Return only a strict JSON object with beats[].";
-    const user = `Create an outline for this topic. Set a strong opening promise, clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
+    const user = `Create an outline for this topic. The opening must state the package promise and pay it off by ${packageBrief?.payoffBySec ?? "the specified deadline"} seconds; every promise term must appear in the opening. Set a clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
     outline = validateOutline(parseJson(await callModel("script-outline", {system, user}), "script-outline"), research, shotBank);
   }
   if (audienceBrief) outline = {...outline, audienceBrief};
@@ -773,7 +959,7 @@ export async function authorScript({
       }
     } else {
       hookLab = await createHookLab({
-        callModel, topicText, outline, audienceBrief, research, benchmark, policy, channel, languagePolicy,
+        callModel, topicText, outline, audienceBrief, packageBrief, research, benchmark, policy, channel, languagePolicy,
         competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, seed,
       });
       writeCheckpointArtifact(hookLabFile, episode, hookInputIdentitySha256, "hookLab", hookLab);
@@ -798,7 +984,7 @@ export async function authorScript({
       authoringTask = "script-draft";
       const system = "You are Claude Opus 5.5, the documentary script author. Write a complete, engaging, source-grounded narration. Use numbers, dates, measurements, and percentages only as spoken words. Every beat must use verified claim IDs and shot-bank IDs. Return only strict JSON.";
       draftPass = hookLab ? "locked-hook" : "initial";
-      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys. The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}`;
+      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. ${packagePromiseInstruction}Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys. The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     } else {
       authoringTask = "script-revise";
@@ -813,7 +999,7 @@ export async function authorScript({
       const reviewFindings = prior.review.findings.filter(row => relevantCheckIds.has(row.failedCheckId));
       const pairwiseReasons = prior.pairwise.map(row => ({competitorId: row.competitorId, result: row.result, reason: row.reason}));
       const system = `You are Claude Opus 5.5 revising a documentary script for the ${pass.name} specialist pass. ${pass.instructions} Keep every factual claim within the verified ledger and every beat tied to existing shot-bank IDs. Return only strict JSON.`;
-      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json({title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}`;
+      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. ${packagePromiseInstruction}Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json({title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     }
 
@@ -825,7 +1011,7 @@ export async function authorScript({
     const structuralChecks = writersRoomEnabled ? outlineStructureChecks(outline, beats, benchmark, channel) : undefined;
     const score = scoreDraft({
       draft: {draftIndex, title: generated.title, beats}, benchmark, research, policy, channel,
-      languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs,
+      languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief,
     });
     const text = buildScriptText(generated.title, beats);
     const independentSystem = "You are an independent script reviewer. Do not rewrite. Rank findings by expected viewer-retention impact, cite the exact failed check and the relevant benchmark band, and distinguish factual or policy issues. Return only strict JSON.";
@@ -866,6 +1052,7 @@ export async function authorScript({
       authoring: authoringTask,
       independentReview: "script-independent-review",
       pairwiseReview: "script-pairwise-review",
+      ...(packageBrief ? {packageBrief: "script-package-brief"} : {}),
       ...(writersRoomEnabled ? {brief: "script-brief", hookVariants: "script-hook-variants", hookTournament: "script-hook-tournament"} : {}),
     };
     const row = {
@@ -898,11 +1085,13 @@ export async function authorScript({
     stopReason = row.stopReason || null;
   }
   if (!stopReason) stopReason = "max-revisions-reached";
-  const eligible = drafts.filter(row => row.draftIndex >= 1 + minRevisions);
-  if (!eligible.length) throw new Error("authorScript did not produce the required minimum revisions");
+  const eligible = eligibleDraftsForSelection(drafts, minRevisions, packageBrief);
+  if (!eligible.length) throw new Error(packageBrief
+    ? "authorScript produced no revised draft that delivers every package promise term within the payoff window"
+    : "authorScript did not produce the required minimum revisions");
   const finalDraft = eligible.reduce((best, row) => row.score.score >= best.score.score ? row : best);
-  const final = {...finalDraft, authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
-  return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs, audienceBrief, hookLab, inputIdentitySha256};
+  const final = {...finalDraft, ...(packageBrief ? {packageBrief} : {}), authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
+  return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs, audienceBrief, packageBrief, hookLab, inputIdentitySha256};
 }
 
 function claimSourceIds(claim) {
@@ -1015,6 +1204,14 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
   const inputs = Object.fromEntries(paths.inputs.map(relative => [relative, fileHash(root, relative)]));
   const outputs = Object.fromEntries(paths.outputs.map(relative => [relative, fileHash(root, relative)]));
   const authoringDrafts = Array.isArray(final.authoringDrafts) ? final.authoringDrafts : [final];
+  let packageBrief = null;
+  if (final.packageBrief !== undefined) {
+    const {sha256, ...fields} = final.packageBrief || {};
+    if (!exactKeys(final.packageBrief, ["promise", "promiseTerms", "titleDirections", "thumbnailConcepts", "payoffBySec", "sha256"]) || !/^[a-f0-9]{64}$/iu.test(String(sha256 ?? "")) || sha256 !== hash(canonicalJson(fields))) {
+      throw new Error("P01 authoring_manifest packageBrief has an invalid canonical sha256");
+    }
+    packageBrief = final.packageBrief;
+  }
   const draftRecords = authoringDrafts.map(row => ({
     draftIndex: row.draftIndex,
     score: row.score,
@@ -1033,6 +1230,7 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
       configured: final.routes || {},
       callCounts: final.taskCallCounts || {},
     },
+    ...(packageBrief ? {packageBrief} : {}),
     hashes: {selectedDraftSha256: hash(final.text || compactJson(final.beats)), packageInputsSha256: hash(compactJson(inputs)), packageOutputsSha256: hash(compactJson(outputs))},
     boundAt: new Date().toISOString(),
   };
