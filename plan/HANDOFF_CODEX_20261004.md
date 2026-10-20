@@ -6386,3 +6386,17 @@ thumbnails at mobile size, Opus vision ranking) - collect when their report land
 W697C COLLECTED 9a1270445 (244/0 after the preflight:run allowlist fix). W700a order (package brief at A04) dispatched from it;
 collect when its report lands. Next: batch W697D = W700a W700b W700c; ONE ship with nothing else running; run_preflight; retire old channel EP001 job;
 EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
+
+## UPDATE 502 - 2026-10-20 (all installs collected; final ship started)
+
+COLLECTED: W697C 9a1270445 (W694b W698a-e; 244/0) and W697D b314ad671 (W700a package brief at A04, W700b P12 12 scored titles ->
+top 5 + 6 thumbnails feed-tested -> top 3, W700c mobile feed test vs real competitor thumbnails; 237/0). Director fixes on main:
+11704c6d7 P07 pacing reads benchmark p50 (was .median, never matched); 1a29e6fe2 still_focus GrabCut never returned on flat images
+(>200 s per solid thumbnail background, blocked P12) - flat images skip the mask; yt-dlp --js-runtimes node on every YouTube call
+(lib/yt_dlp_args.mjs, registry yt-dlp-js-runtime). Gemini: flash-lite text OK, image calls intermittently 503; gemini-3.8-flash 503.
+Competitor shot classification (benchmark shotLenMs) still missing - P07 uses declared pacing defaults; retry
+`node build/tools/competitor_benchmark.mjs --set research/channels/engineering-megaprojects/benchmark/competitor_set.json --out
+research/channels/engineering-megaprojects/benchmark --cuts --i-have-permission --episode EP001` when Gemini image calls recover.
+RUNNING: ship_release.sh titanic-works EP001 --no-restart (nothing else running). Next: run_preflight in the channel; retire old
+channel EP001 job (production/jobs/titanic-works-v1 + inbox rev-1); EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
+Leftover dir .worktrees/W698c (busy at retire) - remove with plan/tools/retire_worktrees.sh.
