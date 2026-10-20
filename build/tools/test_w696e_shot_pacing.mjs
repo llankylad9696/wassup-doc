@@ -50,8 +50,8 @@ test("P07 shot pacing leaves no-pacing allocation units identical",()=>{
 
 test("benchmark pacing bands override defaults with clamps and follow shot sections",()=>{
   const bands=pacingBands({benchmark:{shotLenMs:{
-    hook_0_30s:{median:500,p75:20_000},
-    build_30_120s:{median:6000,p75:9000},
+    hook_0_30s:{n:6,p25:400,p50:500,p75:20_000},
+    build_30_120s:{n:6,p25:5000,p50:6000,p75:9000},
     body:{median:10_000,p75:2000},
   }},episodeDurationMs:300_000});
   assert.deepEqual(bands.hook_0_30s,{targetShotMs:2000,maxShotMs:12_000});

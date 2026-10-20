@@ -31,8 +31,10 @@ export function pacingBands({benchmark,episodeDurationMs}={}){
   shotSectionBounds(episodeDurationMs);
   return Object.fromEntries(SHOT_SECTIONS.map(section=>{
     const measured=benchmark?.shotLenMs?.[section];
-    if(Number.isFinite(measured?.median)&&Number.isFinite(measured?.p75)){
-      const targetShotMs=clamp(measured.median,2000,8000);
+    // competitor_benchmark.mjs quantileBands writes {n,p25,p50,p75}; median is accepted for older fixtures.
+    const mid=Number.isFinite(measured?.p50)?measured.p50:measured?.median;
+    if(Number.isFinite(mid)&&Number.isFinite(measured?.p75)){
+      const targetShotMs=clamp(mid,2000,8000);
       return [section,{targetShotMs,maxShotMs:clamp(measured.p75*1.5,targetShotMs+1000,12000)}];
     }
     return [section,{...SHOT_PACING_DEFAULTS[section]}];
