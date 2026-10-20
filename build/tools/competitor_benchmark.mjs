@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -169,7 +170,7 @@ function printTables(videos, metricBands, cutCadence, shotLenMs = null, shotType
 }
 
 function defaultFfmpegRunner(args) {
-  const result = spawnSync("ffmpeg", args, {shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024});
+  const result = spawnSync(resolveHyperframesBinaries().ffmpegPath, args, {shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024});
   if (result.error) throw result.error;
   return result;
 }
