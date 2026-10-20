@@ -157,3 +157,16 @@ real EP001 run; W690m (frozen ~60 s golden fixture + ship step after preship) is
 ## 2026-10-20 Quota: work to 100%, no 99% warning (user, verbatim: "work up to 100% of each usage actually no need to stop i will reset when you run out quota don't worry")
 
 Supersedes the "tell me at 99%" request. Keep the handoff UPDATE current at every state change so a cut-off at 100% loses nothing.
+
+## 2026-10-20 Integration failures are caught before the gate, and a rerun only re-runs what changed (user: "why does it redo everything instead of just that one test ... surely you should pick them up before")
+
+Measured today: the W690o/W697A gate failures were integration-only (a test image path one character over the Windows 260 limit
+inside .worktrees/collect-*; a test asserting registry row ADJACENCY that a batched merge reorders; a registry locator naming that
+assertion) - each lane passed alone. Director review also found two real-shape bugs the lanes' own fixtures hid (W696b passed the
+bound delivery profile where {fps,width,height} was expected; W696e rejected inter-word gaps that every real alignment has).
+Rules from now: (1) batch collect runs a fast PRE-GATE in the merged tree first - every test the lanes added or changed, every test
+that failed in the batch's last gate, test_rule_registry and test_architecture_regressions - and only a clean pre-gate starts the
+full gate; (2) the full gate already reuses identity-unchanged passes (content-addressed cache); a rerun re-executes only tests whose
+inputs changed, so fixes to widely-read shared files (rule_registry.json, gate_file_tiers.mjs) are batched before the gate, not one at
+a time; (3) orders require tests on real-shaped inputs (the committed config/profile, gapped real alignment) and forbid positional
+assertions on shared registries; (4) the director reviews each lane diff against production call sites before the batch.
