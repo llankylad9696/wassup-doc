@@ -359,22 +359,15 @@ function testPackageMemoryHook() {
 }
 
 function testPolicyRegistration() {
+  // Registration is checked by presence and tier, not by neighbouring rows: batched lane merges reorder shared registry rows.
   const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/rule_registry.json"), "utf8"));
-  const languageConfig = registry.configCoverage.findIndex(row => row.file === "build/config/script_language_policy.json" && row.tier === "HARDCODED");
-  const authoringMap = registry.configCoverage.findIndex(row => row.file === "production/AUTHORING_MAP.json");
-  assert.equal(languageConfig, authoringMap + 1);
-  const mainRow = registry.rules.findIndex(row => row.id === "script-language-originality-episode-memory");
-  const priorRow = registry.rules.findIndex(row => row.id === "script-authoring-scored-revisions");
-  assert.equal(mainRow, priorRow + 1);
-  assert.equal(registry.rules[mainRow + 1]?.id, "config-policy-script-language-policy");
-  const hardcodedIndex = GATE_FILES_HARDCODED.indexOf("build/config/script_language_policy.json");
-  assert.equal(GATE_FILES_HARDCODED[hardcodedIndex - 1], "production/AUTHORING_MAP.json");
-  const testIndex = GATE_FILES_AUTO.indexOf("build/tools/test_w690h_script_authoring.mjs");
-  assert.deepEqual(GATE_FILES_AUTO.slice(testIndex + 1, testIndex + 4), [
-    "build/tools/lib/script_language.mjs",
-    "build/tools/lib/episode_memory.mjs",
-    "build/tools/test_w694a_script_language.mjs",
-  ]);
+  assert.ok(registry.configCoverage.some(row => row.file === "build/config/script_language_policy.json" && row.tier === "HARDCODED"));
+  const mainRule = registry.rules.find(row => row.id === "script-language-originality-episode-memory");
+  assert.ok(mainRule && mainRule.status === "enforced");
+  assert.ok(registry.rules.some(row => row.id === "config-policy-script-language-policy"));
+  assert.ok(GATE_FILES_HARDCODED.includes("build/config/script_language_policy.json"));
+  for (const file of ["build/tools/lib/script_language.mjs", "build/tools/lib/episode_memory.mjs", "build/tools/test_w694a_script_language.mjs"])
+    assert.ok(GATE_FILES_AUTO.includes(file), file + " is registered AUTO");
 }
 
 testHardBanCategoriesAndNormalization();
