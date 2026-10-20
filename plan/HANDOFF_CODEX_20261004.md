@@ -6270,3 +6270,17 @@ union-resolve, recollect. Topic probes still running (hoover done: ~119 video it
 Next: collect j/k; run topic_select over W691 raw + the four probe pulls -> DECISIONS topic row; write W690l (A-stage orchestration,
 EXECUTION_MAP, P04 shot-bank seed) and W690m (golden on ship). User still needs: Google OAuth desktop client + one-time consent for
 upload/analytics (youtube_auth.mjs after W690j), plus the three pending approvals in UPDATE 490.
+
+## UPDATE 492 - 2026-10-20 ~09:30 local (FINAL STRETCH)
+
+User decisions (DECISIONS rows): EP001/_work purge, competitor reference downloads, git cleanup APPROVED; upload + analytics are
+MANUAL by the user (W690j discarded uncollected; SUPERSEDED.md). Done: EP001/_work removed (90.7 GB); git history range
+origin/codex/astra..codex/astra rewritten without plan/orders/W326/W326.draft.patch (filter-repo; backup ref
+refs/archive/pre-filter-20261020 = old tip 9578b25, uncommitted runtime diff saved in archive/pre-filter-20261020/); git gc: loose
+5.8 GB -> 0, pack 478 MB. W690k (A01 topic select) COLLECTED. Internet outage 09:04-09:26 failed W690l run1/run2 and W692 run1
+("workspace routing discovery failed") and the empire/erie probes.
+Running: fast-forward push of codex/astra (first push of 3390 commits); W690l (authoring front end + shot-bank P04 seed) and W692
+(shot-by-shot competitor decomposition; director runs it live with --cuts --i-have-permission after collect) redispatched; empire +
+erie probes rerun. Known adapter defects: NARA video queries return 0 (no typeOfMaterials "Moving Images" filter per media type in
+archive_pull_policy; adapter accepts it at archival_sources.mjs:504); LOC "provider loc is ineligible". Next: order W690o (per-media-type
+pull params + LOC eligibility facts), topic decision, W690m golden-on-ship.

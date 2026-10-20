@@ -1030,6 +1030,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/author_episode.mjs",
   "build/tools/author_episode.mjs",
   "build/tools/test_w690l_authoring_front_end.mjs",
+  "build/tools/lib/authoring_call_ceilings.mjs",
+  "build/tools/test_supervisor_policy_real_config.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",

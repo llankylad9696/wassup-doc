@@ -577,6 +577,25 @@
       "status": "enforced"
     },
     {
+      "id": "supervisor-policy-real-config-valid",
+      "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
+      "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/authoring_call_ceilings.mjs",
+          "symbol": "validateAuthoringReviewCalls"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_supervisor_policy_real_config.mjs",
+          "symbol": "validateCreativeAuthorPolicy",
+          "assertion": "real creativeAuthor policy passes the supervisor validator"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-authoring-map",
       "statement": "production/AUTHORING_MAP.json defines the executable A01-A06 front-end order and P00 input handoff; it is HARDCODED configuration.",
       "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order",

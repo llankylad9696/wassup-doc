@@ -29,11 +29,8 @@
       "script-outline": 2,
       "script-draft": 2,
       "script-revise": 8,
-      "script-independent-review": 10,
-      "script-pairwise-review": 10,
       "script-critique": 2,
       "research-queries": 3,
-      "research-extract": 400,
       "creative-media-plan-intent-draft": 3,
       "creative-music-plan-draft": 2,
       "creative-sfx-plan-draft": 2,
@@ -43,6 +40,13 @@
     },
     "failClosed": true,
     "cacheByInputHash": true
+  },
+  "authoringReviewCalls": {
+    "maxCallsPerEpisode": {
+      "script-independent-review": 10,
+      "script-pairwise-review": 10,
+      "research-extract": 400
+    }
   },
   "costPolicy": "build/config/llm_routing.json",
   "workerOrchestration": {

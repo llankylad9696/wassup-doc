@@ -19,6 +19,7 @@ import {
   selectCandidatePageUrls,
 } from "./lib/research_retrieval.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {mergeResearchEpisode} from "./merge_research_evidence.mjs";
 
 const ROOT = process.cwd();
@@ -156,7 +157,7 @@ function createModelCaller({root, episode, routing, supervisorPolicy}) {
   const used = new Map();
   return async function callModel(task, {system, user} = {}) {
     const route = routing.tasks?.[task];
-    const maxCalls = Number(supervisorPolicy.creativeAuthor?.maxCallsPerEpisode?.[task]);
+    const maxCalls = authoringCallCeiling(supervisorPolicy, task);
     const usedCount = used.get(task) || 0;
     const expectedLimit = task === "research-queries" ? MAX_QUERY_CALLS : MAX_EXTRACT_CALLS;
     if (!route || !Number.isInteger(maxCalls) || maxCalls < 1 || maxCalls > expectedLimit) throw new Error(`${task} route or call ceiling is missing or invalid`);
