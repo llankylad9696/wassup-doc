@@ -191,3 +191,14 @@ Wiring census: director static reachability (plan/orders/W698g/reach.js) found 4
 production entry; W698g classifies each (dynamic / tooling / superseded / built-not-wired). Then: built-not-wired modules are wired
 or removed by decision, superseded ones deleted, and the census becomes a permanent test (every lib module reachable or on an
 allowlist with a reason), so an unwired capability can never be added silently again.
+
+## 2026-10-20 Start EP001 now: ship current main, overlap authoring with the remaining lanes (user: "I can't afford to spend another 24 hours waiting on lanes etc without the episode starting")
+
+The bottleneck is process, not hardware: serial gates (18-25 min each), lane round trips (30-60 min, remote model time) and lanes
+stopping on file lists; the GPU is used only for P11 render. Cloud GPUs, Colab or Kaggle would not shorten any of these. Decision:
+ship #1 now (wave A + W697A on main), then run A01-A03 (topic winner, live research, archive pull + shot bank) in the channel
+project immediately, overlapping the remaining lanes. Ship #2 lands W694b (writers' room) + the wave C items that affect authoring
+or later stages (beat-boundary narration pauses, run preflight, rights evidence, on-screen number tracing, benchmark binding)
+before A04 script authoring; then A04-A06 and P00-P13. A2 is already covered: P02 maps an independent AssemblyAI transcript of the
+narration to every script word and blocks any unmapped beat (W698f facts 2), so no separate WER order. The old channel EP001 job
+(production/jobs/titanic-works-v1, inbox rev-1) is retired before A06 publishes the new job (media purge approved by the user).
