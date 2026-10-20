@@ -15,6 +15,7 @@ import {loadPlatformCompliance,segmentsFromGraph,narrationSpans,assessOriginalit
 import {syntheticLabelsForGraph} from "./lib/synthetic_labels.mjs";
 import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
 import {momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
+import {validateOnScreenNumbers} from "./lib/onscreen_numbers.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -252,6 +253,8 @@ export async function produceP10(context,{generation=null}={}){
     const rebound=await bindPVisualIntegrity({renderGraph:finalGraph,assetManifest:enhanced.assetManifest,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy,root:context.root});
     compiled.renderGraph=rebound.renderGraph;compiled.assetClosure=rebound.assetClosure;finalAssets=enhanced.assetManifest;
   }
+  const numberAudit=validateOnScreenNumbers({renderGraph:compiled.renderGraph,claims:scriptPackage});
+  if(!numberAudit.ok){const findings=numberAudit.findings.slice(0,20);throw Object.assign(new Error(`P10 on-screen numbers lack claim support: ${JSON.stringify(findings)}`),{code:"QA_BLOCK",findings});}
   const stillRows=[...new Set([...derivationByCandidate.keys(),...targetByCandidate.keys()])].map(candidateId=>{
     const source=assets.assets.find(row=>row.candidateId===candidateId),layer=layersByAsset[source?.assetId]||derivationByCandidate.get(candidateId)||null,target=targetByCandidate.get(candidateId)||null;
     return {assetId:source?.assetId||candidateId,candidateId,sourceHash:source?.sourceHash||"0".repeat(64),status:layer?.status==="DERIVED"||target?"DERIVED":layer?.status||"FAILED",reasons:layer?.reasons||(targetByCandidate.has(candidateId)&&!target?["subject-not-grounded"]:[]),...(layer?.foregroundFile?{foregroundFile:layer.foregroundFile,foregroundSha256:layer.foregroundSha256,depthFile:layer.depthMap.file,depthSha256:layer.depthMap.sha256,maskConfidence:layer.depthMap.maskConfidence}:{}),...(target?{target}:{}),...(finalAssets.assets.find(row=>row.candidateId===candidateId)?.sourceHash!==source?.sourceHash?{derivativeOf:source?.sourceHash}:{})};
