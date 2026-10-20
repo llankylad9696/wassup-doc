@@ -16,7 +16,7 @@ import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey,requiresOverlay} from "./lib/shot_units.mjs";
-import {buildAssetUse,buildVarietyProfile,evaluateStoryboardVariety} from "./lib/storyboard_variety.mjs";
+import {buildAssetUse,buildVarietyProfile,evaluateStoryboardVariety,pacingBands} from "./lib/storyboard_variety.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {planVisualMixRepair} from "./lib/p07_mix_repair.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
@@ -27,6 +27,21 @@ import {loadPlatformCompliance,segmentsFromAllocation,narrationSpans,assessOrigi
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
+function pacingBenchmarkFor(context){
+  const inputHashes=context?.runConfig?.inputHashes||{},entries=Object.entries(inputHashes).filter(([inputPath])=>{
+    const normalized=String(inputPath).replaceAll("\\","/").replace(/^\.\//,"");
+    return /^research\/channels\/[^/]+\/benchmark\/benchmark\.json$/.test(normalized);
+  });
+  if(!entries.length)return {benchmark:null,source:"default"};
+  if(entries.length!==1)throw Object.assign(new Error("P07 has ambiguous frozen channel benchmark inputs"),{code:"SCHEMA_MISMATCH"});
+  const [relativePath,expectedHash]=entries[0],normalized=relativePath.replaceAll("\\","/").replace(/^\.\//,""),file=path.resolve(context.root,normalized),relative=path.relative(context.root,file);
+  if(relative.startsWith("..")||path.isAbsolute(relative))throw Object.assign(new Error("P07 channel benchmark path escapes the checkout"),{code:"STALE_CHECKPOINT"});
+  const bytes=fs.readFileSync(file);
+  if(typeof expectedHash!=="string"||`sha256:${sha(bytes)}`!==expectedHash)throw Object.assign(new Error("P07 channel benchmark changed after P00"),{code:"STALE_CHECKPOINT"});
+  const benchmark=JSON.parse(bytes.toString("utf8"));
+  if(benchmark?.schemaVersion!=="BenchmarkV1")throw Object.assign(new Error("P07 channel benchmark is not BenchmarkV1"),{code:"SCHEMA_MISMATCH"});
+  return {benchmark,source:"benchmark"};
+}
 function p07SemanticPromptProjection(request){let payload;try{payload=JSON.parse(request.userText);}catch{throw new TypeError("P07 editorial prompt must be JSON for reuse");}return {systemText:request.systemText,userPayload:payload,responseContract:{jsonMode:request.jsonMode,requestedOutputTokens:request.requestedOutputTokens}};}
 // Clients are either callables or {complete(request)} (allocateBaseAndSignature accepts both); keep the shape. An
 // ineligible projection (non-JSON prompt) is a reuse miss with the owner's default projection, never a failed call.
@@ -181,9 +196,9 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     for(const group of groups){
       const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
       partInputs.set(group.chapterId,{inputOps,inputs});
-      for(const unit of baseAllocationUnits({...inputs,treatmentRanking}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
+      for(const unit of baseAllocationUnits({...inputs,treatmentRanking,pacing:variety?.pacing||null}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
     }
-    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],assetUse:variety.assetUse}).violations.length:()=>0;
+    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],assetUse:variety.assetUse,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null}).violations.length:()=>0;
     const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,
       originalityViolations:platformCompliance?value=>assessOriginalityFor(value).violations.length:null,
       originalityViolationKeys:platformCompliance?value=>assessOriginalityFor(value).violations.map(({rule,actual,limit,atMs})=>({key:rule,actual,target:limit,atMs})):null,
@@ -297,6 +312,8 @@ export async function produceP07(context){
   if(optionSet?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(optionSet.items))throw Object.assign(new Error("P07 requires the current P06 POverlayOptionSetV1 options"),{code:"SCHEMA_MISMATCH"});
   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const episodeDurationMs=Math.max(...alignment.words.map(word=>word.endMs)),{benchmark,source}=pacingBenchmarkFor(context),bands=pacingBands({benchmark,episodeDurationMs}),pacing={bands,episodeDurationMs};
+  console.error(`P07 pacing bands: ${source} ${JSON.stringify(bands)}`);
   let platformCompliance=null;
   const frozenComplianceHash=context.runConfig?.inputHashes?.["build/config/platform_compliance_policy.json"];
   if(frozenComplianceHash){
@@ -310,7 +327,7 @@ export async function produceP07(context){
   const channelMemory=readChannelMediaMemory(context.root),p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items.map(row=>{const priorUse=priorUseFlag(channelMemory,row,{episodeId:context.episode});return priorUse?{...row,priorUse}:row;});
   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const adaptiveContract=loadPersistedAdaptiveContract(context.root),assetUse=buildAssetUse({inventory,checks:p06Checks,contract:adaptiveContract});
-  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse};
+  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse,pacing};
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots,root:context.root});

@@ -1,9 +1,43 @@
 import crypto from "node:crypto";
 import {computeRegistryHash} from "./capability_registry.mjs";
 import {adaptiveValue} from "./adaptive_contract.mjs";
+import {SHOT_SECTIONS} from "./shot_measure.mjs";
 
 export const VARIETY_LIMITS=Object.freeze({minDistinctCameraMovesPerChapter:3,minRationaleChars:12,minCreditHoldMs:2500});
 export const VARIETY_CODES=Object.freeze(["VARIETY_ADJACENT_REPEAT","VARIETY_MAX_CONSECUTIVE","VARIETY_MAX_PER_CHAPTER","VARIETY_MAX_PER_EPISODE","VARIETY_MIN_SPACING","VARIETY_CAMERA_MOVES","VARIETY_SIGNATURE_REPEAT","VARIETY_CREDIT_HOLD","VARIETY_RATIONALE","VARIETY_ASSET_OVERUSE"]);
+export const SHOT_PACING_DEFAULTS=Object.freeze({
+  hook_0_30s:Object.freeze({targetShotMs:3000,maxShotMs:5000}),
+  build_30_120s:Object.freeze({targetShotMs:4000,maxShotMs:7000}),
+  body:Object.freeze({targetShotMs:5000,maxShotMs:9000}),
+  final_60s:Object.freeze({targetShotMs:4500,maxShotMs:8000}),
+});
+const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+function shotSectionBounds(episodeDurationMs){
+  if(!Number.isFinite(episodeDurationMs)||episodeDurationMs<=0)throw new TypeError("episodeDurationMs must be positive and finite");
+  const duration=episodeDurationMs,finalStart=Math.max(120_000,duration-60_000);
+  return {
+    hook_0_30s:[0,Math.min(30_000,duration)],
+    build_30_120s:[Math.min(30_000,duration),Math.min(120_000,duration)],
+    body:[Math.min(120_000,duration),Math.min(finalStart,duration)],
+    final_60s:[Math.min(finalStart,duration),duration],
+  };
+}
+export function sectionOf(timeMs,episodeDurationMs){
+  if(!Number.isFinite(timeMs)||timeMs<0)throw new TypeError("timeMs must be non-negative and finite");
+  const bounds=shotSectionBounds(episodeDurationMs);
+  return SHOT_SECTIONS.find(section=>timeMs>=bounds[section][0]&&timeMs<bounds[section][1])||null;
+}
+export function pacingBands({benchmark,episodeDurationMs}={}){
+  shotSectionBounds(episodeDurationMs);
+  return Object.fromEntries(SHOT_SECTIONS.map(section=>{
+    const measured=benchmark?.shotLenMs?.[section];
+    if(Number.isFinite(measured?.median)&&Number.isFinite(measured?.p75)){
+      const targetShotMs=clamp(measured.median,2000,8000);
+      return [section,{targetShotMs,maxShotMs:clamp(measured.p75*1.5,targetShotMs+1000,12000)}];
+    }
+    return [section,{...SHOT_PACING_DEFAULTS[section]}];
+  }));
+}
 const STILL_MOTION_VARIANTS=Object.freeze(["push-in","pull-out","pan","parallax"]);
 export const VARIETY_PROMPT_TEXT="Storyboard variety rules (the engine checks them and rejects violations): (1) never give two consecutive units the same candidateId with the same treatmentId and the same camera move; (2) obey each treatment's variationCaps in variety.caps: at most maxConsecutive units in a row, at most maxPerSection uses per chapter, at most maxPerEpisode uses (variety.episodeUses counts earlier uses), and at least minSpacingSec seconds between non-consecutive uses; (3) a treatment may serve a signature opportunity at most once per chapter; (4) when a chapter has three or more camera-move units (still-motion or a still-camera treatment), use at least three distinct camera moves there, setting still-motion's move with parameterOptions {\"name\":\"variant\",\"value\":\"push-in|pull-out|pan|parallax\"}; (5) a candidate listed in variety.fairUseCandidateIds needs a unit of at least 2500 ms so its credit stays readable; (6) every rationale says in at least twelve characters why the option fits the narration. variety.priorUnits are already allocated and count toward these rules. (7) one still or one video moment appears at most 2 times in the episode, and a repeat (callback) is at least 60 seconds after its previous use; a long video may serve several beats only through different moments.";
 
@@ -52,7 +86,7 @@ export function varietyPromptContext({profile,priorRows=[],chapters=[],options=[
   const episodeUses=Object.fromEntries(Object.keys(caps).map(id=>[id,priorRows.filter(row=>row.treatmentId===id).length]));
   return {caps,fairUseCandidateIds:fairUseCandidateIds.filter(id=>optionCandidates.has(id)).sort(),priorUnits,episodeUses};
 }
-export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],profile,signatureOpportunityIds=[],fairUseCandidateIds=[],alternatives=null,assetUse=null}={}){
+export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],profile,signatureOpportunityIds=[],fairUseCandidateIds=[],alternatives=null,assetUse=null,bands=null,episodeDurationMs=null}={}){
   if(!profile||profile.schemaVersion!=="StoryboardVarietyProfileV1")throw new TypeError("evaluateStoryboardVariety requires a StoryboardVarietyProfileV1");
   const current=new Set(rows.map(unitKeyOf)),all=[...priorRows,...rows].sort((a,b)=>a.wordStartMs-b.wordStartMs||a.beatId.localeCompare(b.beatId)),signature=new Set(signatureOpportunityIds),fairUse=new Set(fairUseCandidateIds),capsOf=id=>profile.treatments?.[id]?.variationCaps||null,moveOf=row=>cameraMoveOf(row,profile),chapterOf=row=>chapterIdFor(row.wordStartMs,chapters),violations=[];
   // A violation is the editor's to fix only when some alternative treatment of the unit would itself satisfy the same cap; otherwise no
@@ -83,6 +117,11 @@ export function evaluateStoryboardVariety({rows=[],priorRows=[],chapters=[],prof
       for(let index=0;index<uses.length;index++)if(index>=allowed||(index>=distinct&&uses[index].wordStartMs<(uses[index-1].wordEndMs+spacing*1000)))offenders.push(uses[index]);
       if(offenders.length)add("V10","VARIETY_ASSET_OVERUSE",offenders,chapterOf(offenders[0]),null,`candidate ${candidateId} exceeds its asset reuse limit of ${allowed} uses or the ${spacing} second callback spacing`);
     }
+  }
+  if(bands!==null){
+    shotSectionBounds(episodeDurationMs);
+    for(const section of SHOT_SECTIONS)if(!Number.isFinite(bands?.[section]?.maxShotMs)||bands[section].maxShotMs<=0)throw new TypeError(`pacing bands require a positive maxShotMs for ${section}`);
+    for(const row of all){const section=sectionOf(row.wordStartMs,episodeDurationMs);if(!section)throw new TypeError(`pacing row ${unitKeyOf(row)} starts outside the episode sections`);const maxShotMs=bands[section].maxShotMs,ms=row.wordEndMs-row.wordStartMs;if(ms>maxShotMs)add("V11","VARIETY_SHOT_TOO_LONG",[row],chapterOf(row),row.treatmentId,`unit ${unitKeyOf(row)} lasts ${ms} ms in ${section}; maxShotMs is ${maxShotMs} ms`);}
   }
   return {ok:violations.length===0,violations};
 }
