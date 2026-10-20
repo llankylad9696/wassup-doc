@@ -144,3 +144,12 @@ whole serial queue (plus one hour lost to a stalled director queue script). From
 dispatched immediately (no waiting on unrelated collects); finished lanes are merged into ONE batch integration commit per wave and
 gated once (collect_lane.sh --merge <batch id> <sha>, the W668 batch pattern); after the last wave, ONE ship/sync/install, then the
 golden run and EP001. Remaining waves: wave A W696a, W696c, W696d, W696f, W694b; wave B W696b, W696e, W690m (from W696f facts).
+
+## 2026-10-20 Golden run before EP001 = existing rehearsal; ship-wired golden fixture after EP001 (W690mf facts)
+
+Facts (plan/orders/W690mf/facts.md): plan/tools/offline_p00_p13_rehearsal.mjs already runs every producer P00-P13 through the real
+runPStage gates on a contained copy with network blocked, but it needs a hand-built OfflineRehearsalResponsesV1 file per episode
+(prior rehearsals W623/W624 stopped at P07), and ship_release.sh has no golden step. Building and freezing a short golden fixture is
+new infrastructure on the critical path. Decision: before EP001, after the single ship, run plan/tools/rehearse_ep001_downstream.mjs
+on EP001's authored inputs as the end-to-end integration check (contained copy, synthetic editorial, no channel writes), then the
+real EP001 run; W690m (frozen ~60 s golden fixture + ship step after preship) is the first item after EP001.
