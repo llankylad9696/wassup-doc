@@ -6330,3 +6330,15 @@ or batch W690o with W694c + W694a via scratchpad/batch_collect.sh.
 Wave A lanes (Codex, own worktrees, do not touch main): W696a still running at pause; W696c stopped (needs a value the compliance
 receipt does not carry - see its lane.log tail); W696d stopped (asks for files outside its list); W696f finished (check
 plan/orders/W696f/facts.md in .worktrees/W696f). Review each lane.log before batch-collecting.
+
+## UPDATE 497 - 2026-10-20 ~12:50 UTC (resumed after user pause)
+
+RUNNING: batch W697A (W690o + W694c + W694a merged into one commit, one collect_lane gate; scratchpad/batch_collect.sh; output in
+the session task). test_source_page_pairs now prints the unresolved result in its assertion (d0d2175a9) so a repeat gate failure
+names its cause. Lanes RUNNING (Codex, own worktrees): W696a (final-file QA), W696c (amended: receipt carries syntheticReasons),
+W696d (amended: CAPABILITY_BLOCK "STORAGE_BLOCKED:" + existing ledger types), W696b (archival conform), W696e (P07 shot pacing),
+W690mf (facts for the golden harness). W696f facts COLLECTED to main (7fd69903b).
+Next: when W697A lands dispatch W694b (needs W694a); when W690mf lands write W690m; when lanes finish review + commit each worktree
+and run ONE batch gate: `bash scratchpad/batch_collect.sh W697B W696a W696b W696c W696d W696e W694b W690m`; then one ship, golden run,
+EP001. After W697A: run audience_insights and competitor_benchmark --cuts --i-have-permission live from main (W696e reads the
+benchmark shotLenMs).
