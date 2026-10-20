@@ -30,6 +30,14 @@
     "minterpolateMotion": "moderate",
     "qualityGradientFloor": 0.82
   },
+  "archivalConform": {
+    "enabled": true,
+    "fpsMode": "duplicate-or-drop",
+    "blurFillBelowAspect": 1.5,
+    "blurSigma": 30,
+    "blurBrightness": -0.08,
+    "stripAudio": true
+  },
   "depth": {
     "enabled": true,
     "model": "depth-anything-v2-small",

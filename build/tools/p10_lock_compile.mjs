@@ -26,6 +26,10 @@ function quotedWordShareFromNarration({scriptPackage,alignment}={}){
   for(const text of texts){const total=narrationWordCount(text),spans=[...text.matchAll(/"([^"]+)"|“([^”]+)”|‘([^’]+)’/gu)];if(total&&spans.length){const quoted=spans.reduce((sum,row)=>sum+narrationWordCount(row[1]||row[2]||row[3]),0);return {value:quoted/total,available:true};}}
   return {value:0,available:false};
 }
+// The bound delivery profile is {profile:{video:{width,height,frameRate}}}; enhancement takes {fps,width,height}. A missing profile
+// fails closed inside enhancePSelectedMedia only when archival conform needs it.
+function enhancementDeliveryProfile(bound){const video=bound?.profile?.video;if(!video)return null;return {fps:Number(video.frameRate),width:Number(video.width),height:Number(video.height)};}
+
 export function assertP10Originality({renderGraph,assetManifest,alignment,registry,policy,quotedWordShare=0,runtimeMs=alignment?.audio?.durationMs}={}){
   const assessment=assessOriginality({segments:segmentsFromGraph({graph:renderGraph,manifest:assetManifest,registry}),narration:narrationSpans(alignment),runtimeMs,quotedWordShare,policy});
   if(assessment.violations.length)throw Object.assign(new Error(`PLATFORM_COMPLIANCE_VIOLATION ${JSON.stringify(assessment.violations)}`),{code:"PLATFORM_COMPLIANCE_VIOLATION",violations:assessment.violations});
@@ -236,7 +240,7 @@ export async function produceP10(context,{generation=null}={}){
   // W513: derivatives (letterbox crop, overlay treatment, archival restore, still upscale). Fair-use windows above are bound to the
   // ORIGINAL source bytes; everything from here on (usage record, chapter inputs, P11) sees the derivative path + sha.
   const framingPolicy=loadFramingPolicy(context.root);
-  const enhanced=await enhancePSelectedMedia({root:context.root,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,framingPolicy});
+  const enhanced=await enhancePSelectedMedia({root:context.root,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,framingPolicy,deliveryProfile:enhancementDeliveryProfile(context.deliveryProfile)});
   let finalAssets=combinedAssets;
   const layersByAsset={};
   if(enhanced.changed){

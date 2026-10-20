@@ -354,6 +354,7 @@ export function complianceReceipt({episodeId, runId, policyHash, policy = {}, or
     schemaVersion: "PlatformComplianceReceiptV1", episodeId, runId, policyHash,
     checks: normalizedChecks,
     containsSyntheticMedia: disclosure.containsSyntheticMedia === true,
+    syntheticReasons: Array.isArray(disclosure.reasons) ? disclosure.reasons : [],
     madeForKids: policy.audience?.madeForKids === true,
     descriptionLines: Array.isArray(disclosure.descriptionLines) ? disclosure.descriptionLines : [],
     status: normalizedChecks.some(row => row.status === "FAIL") ? "FAIL" : "PASS",

@@ -65,7 +65,7 @@ function setupP12({failedAudit = false} = {}) {
   const chapterAudit = {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graphHash, chapterManifestHash: manifestHash,
     chapters: [{chapterId: "chapter-one", inputHash: sha("chapter-input"), checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
   const producer = {model: "p-stage-runtime", provider: "engine", sessionId: "p11-producer", requestId: "p11-request"};
-  let reviewIndex = 0; const p12Order = [];
+  let reviewIndex = 0, fixturePackageBinding = null; const p12Order = [];
   const services = {
     chapterManifest, renderGraph: graph,
     auditChapters: async () => chapterAudit,
@@ -96,11 +96,47 @@ function setupP12({failedAudit = false} = {}) {
     prepareP12FinalWatchthrough: async ({assembly}) => { p12Order.push("final-watchthrough"); return {sheet: {finalSha256: assembly.finalHash, samples: [{beat: "fixture-beat"}]},
       review: {finalSha256: assembly.finalHash, reviewerRunId: "watchthrough-reviewer", verdicts: [{verdict: "PASS", narrationVisualMatch: true, textOverflow: false,
         note: "shows: fixture frame | narration: the scene | verdict because: visible evidence supports this sample", observedNarration: "a visible fixture scene", authoredBy: {model: "qualified observer"}, reviewInputSha256: sha("watchthrough-sample")} ]}}; },
-    packageDelivery: async () => { p12Order.push("package"); return {status: "PASS"}; },
+    packageDelivery: async ({context: active, assembly} = {}) => {
+      p12Order.push("package");
+      const chapters = {chapters: [{index: 1, title: "Opening", startSec: 0, endSec: 30, timestamp: "0:00"}]};
+      const thumbnailRows = [1, 2, 3].map(index => {
+        const relative = `videos/${episode}/thumbnails/fixture-${index}.jpg`;
+        write(relative, `fixture thumbnail ${index}`);
+        return {variantId: `Variant ${index}`, path: relative, sha256: fileSha(relative)};
+      });
+      const youtubeMetadata = {titleVariants: [{text: "A fixture title"}, {text: "A second fixture title"}],
+        description: "The fixture package describes its verified project.\n\nChapters\n0:00 Opening", tags: ["fixture"], categoryId: "27", language: "en-GB",
+        chapters: chapters.chapters, seriesName: "Fixture Series"};
+      const documents = {
+        chapters: {schemaVersion: 1, ...chapters},
+        thumbnails: {schemaVersion: 1, episode, runId: active.runId, producerRunId: active.stageRunId, thumbnails: thumbnailRows},
+        endScreen: {window: {startSec: 10, endSec: 30, durationSec: 20}, reservedSlots: [{slot: "subscribe"}, {slot: "watch-next"}]},
+        cards: {recommended: [{atSec: 15, anchorChapter: "Opening", targetType: "video-or-playlist"}]},
+        youtubeMetadata,
+        platformComplianceReceipt: {madeForKids: false, containsSyntheticMedia: true, syntheticReasons: ["Fixture synthetic image disclosure"]},
+      };
+      const textDocuments = {captionsSrt: "1\n00:00:00,000 --> 00:00:01,000\nFixture\n", captionsVtt: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nFixture\n",
+        pinnedCommentDraft: "Which detail stood out to you?\n", creditsMarkdown: "Fixture credits and rights.\n"};
+      const artifacts = {};
+      for (const [role, value] of Object.entries(documents)) {
+        const relative = `videos/${episode}/delivery/${role}.json`;
+        write(relative, value); artifacts[role] = binding(relative);
+      }
+      for (const [role, value] of Object.entries(textDocuments)) {
+        const ext = role === "captionsSrt" ? "srt" : role === "captionsVtt" ? "vtt" : role === "pinnedCommentDraft" ? "md" : "md";
+        const relative = role === "captionsSrt" ? `videos/${episode}/${episode}.srt` : role === "captionsVtt" ? `videos/${episode}/${episode}.vtt` :
+          role === "pinnedCommentDraft" ? `videos/${episode}/delivery/pinned_comment_draft.${ext}` : `videos/${episode}/delivery/credits.${ext}`;
+        write(relative, value); artifacts[role] = binding(relative);
+      }
+      const packagePath = `build/runtime/pipeline/${episode}/runs/${active.runId}/delivery/package.json`;
+      write(packagePath, {schemaVersion: "P12DeliveryPackageV1", episodeId: episode, runId: active.runId, finalSha256: assembly.finalHash, artifacts});
+      fixturePackageBinding = binding(packagePath);
+      return {status: "PASS", packageDoc: JSON.parse(fs.readFileSync(path.join(root, packagePath), "utf8"))};
+    },
     verifyDelivery: async () => ({schemaVersion: 3, episode, status: "delivery-verified", verifiedAt: new Date().toISOString(), assemblyRunId: "assembly-fixture",
       route: binding(DELIVERY_FILES.route), runSummary: binding(DELIVERY_FILES.summary), runSummaryIdentity: binding(DELIVERY_FILES.identity), finalMediaPass: binding(DELIVERY_FILES.media),
       semanticQa: {...binding(DELIVERY_FILES.semantic), reviewSheet: binding(`build/semantic_qa/${episode}/review_sheet.json`)}, visualQa: binding(DELIVERY_FILES.visual), metadata: binding(DELIVERY_FILES.metadata),
-      packaging: {}, uploadMaster: binding(`videos/${episode}/${episode}_UPLOAD_1440P.mp4`), finalWatchthrough: {pass: binding("build/final_watchthrough_pass.json"), reviewSheet: binding("build/semantic_qa/final_watchthrough_sheet.json"), review: binding("build/final_watchthrough_review.json")},
+      packaging: {p12Package: fixturePackageBinding}, uploadMaster: binding(`videos/${episode}/${episode}_UPLOAD_1440P.mp4`), finalWatchthrough: {pass: binding("build/final_watchthrough_pass.json"), reviewSheet: binding("build/semantic_qa/final_watchthrough_sheet.json"), review: binding("build/final_watchthrough_review.json")},
       final: {path: finalRelative, sha256: fileSha(finalRelative)}, executionMap: binding(DELIVERY_FILES.map)}),
     producerIdentity: producer,
   };
