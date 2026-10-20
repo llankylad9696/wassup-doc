@@ -524,6 +524,25 @@
       "status": "enforced"
     },
     {
+      "id": "topic-select-scored-cited-policy-veto",
+      "statement": "A01 topic selection ranks eligible candidates by the frozen demand, outlier, archive-yield, and saturation formula, hard-vetoes sensitive title or policy text, and cites every input by SHA-256.",
+      "source": "plan/orders/W690k/W690k.md A01 scoring and TopicDecisionV1 contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/topic_select.mjs",
+          "symbol": "scoreCandidate"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690k_topic_select.mjs",
+          "symbol": "testFormulaAndParsers",
+          "assertion": "assert.equal(result.demand.score, 60"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-governance-platform-compliance-locks",
       "statement": "build/config/platform_compliance_locks.json pins each channel's resolved platform-compliance policy hash; it is HARDCODED and P00 refuses a run whose resolved policy differs.",
       "source": "build/config/platform_compliance_locks.json; plan/orders/W688/W688.opus.md (lock pattern copied from channel_target_locks.json)",
