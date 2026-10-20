@@ -692,6 +692,25 @@
       "status": "enforced"
     },
     {
+      "id": "authoring-commands-hold-stage-capability",
+      "statement": "Every A01-A06 command spawned by the authoring front end runs under its own stage-journal entry with a one-time token, heartbeat and owner pid, so guarded tools (research_retrieve, merge_research_evidence) accept it; the entry binds no episode authority because authoring precedes the episode job.",
+      "source": "Director fix 2026-10-20: live EP001 A02 refused with STAGE CONTEXT FAIL because author_episode spawned research_retrieve without a capability",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "executeCommand"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_author_episode_stage_context.mjs",
+          "symbol": "executeCommand",
+          "assertion": "a command spawned by the authoring runner holds a valid stage capability"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-authoring-map",
       "statement": "production/AUTHORING_MAP.json defines the executable A01-A06 front-end order and P00 input handoff; it is HARDCODED configuration.",
       "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order",

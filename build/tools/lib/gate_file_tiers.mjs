@@ -1041,6 +1041,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w690q_research_refresh.mjs",
   "build/tools/lib/authoring_call_ceilings.mjs",
   "build/tools/test_supervisor_policy_real_config.mjs",
+  "build/tools/test_author_episode_stage_context.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",

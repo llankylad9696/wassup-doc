@@ -1,4 +1,4 @@
-import {spawnSync} from "node:child_process";
+import {spawn} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,6 +7,7 @@ import {resolveResearchPlaceholder} from "./channel_research.mjs";
 import {promptRows} from "./shot_bank.mjs";
 import {writeJson, sha256File} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
+import {beginStage} from "./stage_journal.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const canonical = value => Array.isArray(value) ? value.map(canonical)
@@ -240,19 +241,39 @@ function actualCompetitors(root, input) {
   return competitorIds(root, input);
 }
 
-function executeCommand({root, episode, channel, command}) {
+const STAGE_HEARTBEAT_MS = 30_000;
+
+export async function executeCommand({root, episode, channel, command, stageId}) {
   if (command.executable === INBOX_PUBLISH) {
     try { return {exitCode: 0, result: publishInboxJob({root, episode})}; }
     catch (error) { return {exitCode: 1, error}; }
   }
-  const result = spawnSync(process.execPath, [path.join(root, command.executable), ...command.args], {
-    cwd: root,
-    env: {...process.env, EPISODE_ID: episode},
-    encoding: "utf8",
-    shell: false,
-    windowsHide: true,
-  });
-  return {exitCode: Number.isInteger(result.status) ? result.status : 1, error: result.error || null};
+  // Guarded tools (research_retrieve -> verifyGateIntegrity, merge_research_evidence) require a live stage-journal capability:
+  // each A-stage command runs under its own journal entry, heartbeat and one-time token, like the P-stage wrapper.
+  const token = crypto.randomBytes(32).toString("hex");
+  // Authoring precedes the episode job (A06 publishes it), so the journal entry binds no episode authority; the episode travels
+  // in details and EPISODE_ID.
+  const tracker = beginStage(stageId, {root, episode: "", command: ["node", command.executable, ...command.args],
+    details: {internalTokenHash: sha256(token), approvedScript: command.executable, declaredStage: stageId, authoringEpisode: episode, allowDescendants: true}});
+  const heartbeat = setInterval(() => { try { tracker.heartbeat(`${stageId} ${command.executable}`); } catch {} }, STAGE_HEARTBEAT_MS);
+  try {
+    const result = await new Promise(resolve => {
+      const child = spawn(process.execPath, [path.join(root, command.executable), ...command.args], {
+        cwd: root,
+        env: {...process.env, EPISODE_ID: episode, STAGE_RUN_ID: tracker.runId, PIPELINE_INTERNAL_TOKEN: token, PIPELINE_STAGE_OWNER_PID: String(process.pid)},
+        stdio: ["ignore", "inherit", "inherit"],
+        shell: false,
+        windowsHide: true,
+      });
+      child.on("error", error => resolve({exitCode: 1, error}));
+      child.on("close", code => resolve({exitCode: Number.isInteger(code) ? code : 1, error: null}));
+    });
+    if (result.exitCode === 0) tracker.complete({summary: `${stageId} ${command.executable} exited 0`});
+    else tracker.fail(result.error || new Error(`${command.executable} exited ${result.exitCode}`));
+    return result;
+  } finally {
+    clearInterval(heartbeat);
+  }
 }
 
 function stageOutputPaths(root, mapRow, episode, stageId) {
@@ -399,7 +420,7 @@ export async function runAuthoring({root = process.cwd(), episode, channel, inpu
           if (!Number.isInteger(exitCode)) exitCode = 1;
         } else {
           for (const command of commands) {
-            const result = executeCommand({root: base, episode: episodeId, channel: channelId, command});
+            const result = await executeCommand({root: base, episode: episodeId, channel: channelId, command, stageId});
             if (result.exitCode !== 0) { exitCode = result.exitCode; break; }
           }
         }
