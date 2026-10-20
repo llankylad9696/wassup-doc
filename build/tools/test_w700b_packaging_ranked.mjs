@@ -49,7 +49,7 @@ function titleRows({validCount = 10} = {}) {
 }
 
 function fixtureRoot({withBrief = true} = {}) {
-  const root = makeTestTempDir("w700b-packaging-");
+  const root = makeTestTempDir("w7b-")  // short: the gate worktree path + run ids reach the 260-char Windows limit sharp cannot exceed;
   const runId = `run-v1-${sha(`w700b-${root}`)}`;
   const patternPath = "research/channels/engineering-megaprojects/packaging_patterns.json";
   const patternFile = path.join(root, ...patternPath.split("/"));
