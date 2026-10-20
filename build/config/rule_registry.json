@@ -751,6 +751,25 @@
       "status": "enforced"
     },
     {
+      "id": "final-media-qa-assembled-file",
+      "statement": "P12 measures loudness, picture and audio defects, photosensitivity flashes, stream synchronization, and caption text accuracy against the assembled final file before accepting the delivery package.",
+      "source": "build/tools/lib/final_media_qa.mjs; build/schemas/FinalMediaQaV1.schema.json; plan/orders/W696a",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/final_media_qa.mjs",
+          "symbol": "runFinalMediaQa"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696a_final_media_qa.mjs",
+          "symbol": "W696a FINAL MEDIA QA PASS",
+          "assertion": "assert.equal(report.status, \"PASS\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-archive-pull-policy",
       "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
       "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",

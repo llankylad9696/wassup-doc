@@ -5,7 +5,7 @@ import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {chapterDurationMatches} from "./p_chapter_audit.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
-import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata} from "./youtube_packaging.mjs";
+import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata, buildCaptionPackage} from "./youtube_packaging.mjs";
 import {writeCreditsDocuments} from "./clip_credits.mjs";
 import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
 import {auditEpisodeStandards, resolveChannelStandardsPath} from "./channel_standards.mjs";
@@ -15,6 +15,8 @@ import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOriginality, episodeSignature, assessTemplating, syntheticDisclosure, assessPackaging, complianceReceipt} from "./platform_compliance.mjs";
 import {readEpisodeSignatures} from "./episode_signatures.mjs";
+import {runFinalMediaQa, requireFinalMediaQaPass} from "./final_media_qa.mjs";
+import {resolveStaticSpanEvidence} from "./render_oracle.mjs";
 
 export const P12_LICENSE_BASIS = Object.freeze({
   "public-domain": "public-domain",
@@ -217,11 +219,22 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const mergedCandidates=mergeRows([...checkedCandidates.items||[],...read(context,"P06","candidates","PipelineArtifactSetV1").items||[]],row=>row.candidateId,"P12 candidates");
   const opportunities=read(context,"P03","opportunities","PipelineArtifactSetV1").items;
   const overlayOptions=read(context,"P06","overlay-options","POverlayOptionSetV1").items;
+  const captionPackage=buildCaptionPackage({alignment,scriptText:script.scriptText});
+  const deliveryProfile=context.deliveryProfile?.profile;
+  if(!deliveryProfile?.quality||!deliveryProfile?.video?.frameRate)fail("MISSING_FIELD","P12 final-media QA requires the P00-frozen delivery profile");
+  const binaries=resolveHyperframesBinaries();
+  const finalMediaQa=runFinalMediaQa({file:finalFile,durationSeconds:chapterDuration,profile:deliveryProfile,ffmpegPath:binaries.ffmpegPath,ffprobePath:binaries.ffprobePath,
+    spawn:context.services?.p12?.spawn||spawnSync,captionsSrt:captionPackage.srt,narrationText:script.scriptText,
+    staticSpanResolver:()=>resolveStaticSpanEvidence({root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:children,chapterDurationsMs:chapterManifest.chapters.map(row=>row.durationMs),frameRate:deliveryProfile.video.frameRate})});
+  const finalMediaQaPath=`build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/final_media_qa.json`;
+  atomicJson(root,finalMediaQaPath,finalMediaQa);
+  const finalMediaQaBinding={path:finalMediaQaPath,sha256:sha256File(safeProjectFile(root,finalMediaQaPath,"P12 final-media QA artifact"))};
+  requireFinalMediaQaPass(finalMediaQa,fail);
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, renderGraph: graph, renderAssets, audioPlan: {music, sfx}, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft, audioCredits, dataCredits,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
-    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), chapterAudit, chapterReview, independentReview};
+    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), finalMediaQa: finalMediaQaBinding, chapterAudit, chapterReview, independentReview};
 }
 
 function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}
