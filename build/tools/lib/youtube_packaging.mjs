@@ -364,49 +364,80 @@ export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chap
 
 const rightsEvidence = record => record?.rightsEvidence || record?.licenseEvidence || record?.provenance?.rightsEvidence || record?.provenance?.reason || null;
 
-export function buildDeliveryRightsPacket({ episode, finalSha256, clipRecords = [], musicManifest = {}, sfxManifest = {}, mixAttestation = {}, manifestBindings = [] } = {}) {
+export function buildDeliveryRightsPacket({ episode, finalSha256, clipRecords = [], musicManifest = {}, sfxManifest = {}, ambienceManifest = {}, dataItems = [], mixAttestation = {}, manifestBindings = [] } = {}) {
   const assets = [];
   for (const record of clipRecords) {
+    const rightsBasis = record.rightsBasis || null;
+    const sourceUrl = record.source?.url || null;
+    const status = rightsBasis === "fair-use-assessed" ? "human-review-required" : rightsBasis && rightsEvidence(record) ? "recorded" : "review-required";
     assets.push({
       id: record.id,
       class: record.mediaType || "visual-clip",
       title: record.source?.title || record.id,
       creator: record.source?.owner || null,
-      sourceUrl: record.source?.url || null,
+      sourceUrl,
       file: record.localMedia?.file || null,
       sha256: record.localMedia?.sha256 || null,
-      rightsBasis: record.rightsBasis || null,
+      rightsBasis,
       rightsEvidence: rightsEvidence(record),
       attribution: record.credit?.text || null,
       use: record.used || null,
       attributionIsPermission: false,
-      status: record.rightsBasis === "fair-use-assessed" ? "human-review-required" : record.rightsBasis && rightsEvidence(record) ? "recorded" : "review-required",
+      status,
+      ...(status !== "recorded" ? {reason: record.rightsReviewReason || (status === "human-review-required" ? "Fair use requires human review before upload." : "Rights evidence needs confirmation before upload.")} : {}),
     });
   }
+  const audioClass = (cue, fallback) => [cue?.class, cue?.kind, cue?.type].some(value => ["ambience", "ambient"].includes(String(value || "").toLowerCase())) ? "ambience" : fallback;
   const audioCues = [
-    ...(Array.isArray(musicManifest.cues) ? musicManifest.cues.map(row => ({ ...row, class: "music" })) : []),
-    ...(Array.isArray(sfxManifest.cues) ? sfxManifest.cues.map(row => ({ ...row, class: "sound-effect" })) : []),
+    ...(Array.isArray(musicManifest.cues) ? musicManifest.cues.map(row => ({ ...row, class: audioClass(row, "music") })) : []),
+    ...(Array.isArray(sfxManifest.cues) ? sfxManifest.cues.map(row => ({ ...row, class: audioClass(row, "sound-effect") })) : []),
+    ...(Array.isArray(ambienceManifest.cues) ? ambienceManifest.cues.map(row => ({ ...row, class: "ambience" })) : []),
+    ...(Array.isArray(ambienceManifest.beds) ? ambienceManifest.beds.map(row => ({ ...row, class: "ambience" })) : []),
   ];
   for (const cue of audioCues) {
     const mixUse = (mixAttestation.files || []).find(row => row.cueId === cue.id || row.cueId === cue.name || row.id === cue.id);
+    const rightsBasis = cue.rights?.basis || cue.rightsBasis || cue.license || cue.licence || (cue.rights?.provider || cue.provider || cue.provenance?.provider ? "generated" : null);
+    const sourceUrl = cue.sourceUrl || cue.source_url || cue.recordUrl || cue.provenance?.sourcePageUrl || cue.provenance?.rightsUri || null;
+    const hasEvidence = Boolean(rightsEvidence(cue) || sourceUrl || ((cue.rights?.provider || cue.provider || cue.provenance?.provider) && (cue.rights?.model || cue.model || cue.provenance?.model) && (cue.rights?.requestId || cue.requestId || cue.provenance?.requestId)));
+    const status = cue.rightsStatus || (rightsBasis && hasEvidence ? "recorded" : "review-required");
     assets.push({
       id: String(cue.id || cue.name || "audio-cue"),
       class: cue.class,
       title: clean(cue.title || cue.name || cue.id),
       creator: cue.creator || cue.author || cue.provider || null,
-      sourceUrl: cue.sourceUrl || cue.source_url || cue.recordUrl || null,
+      sourceUrl,
       file: mixUse?.path || cue.file || cue.path || null,
       sha256: mixUse?.sha256 || cue.sha256 || cue.fileSha256 || null,
-      rightsBasis: cue.rights?.basis || cue.rightsBasis || cue.license || cue.licence || (cue.provider || cue.provenance?.provider ? "generated" : null),
+      rightsBasis,
       rightsEvidence: rightsEvidence(cue),
       attribution: cue.attribution || cue.credit || null,
       provider: cue.rights?.provider || cue.provider || cue.provenance?.provider || null,
       model: cue.rights?.model || cue.model || cue.provenance?.model || null,
       requestId: cue.rights?.requestId || cue.requestId || cue.provenance?.requestId || null,
       derivative: Boolean(cue.derivative || cue.upscaled || cue.stemOf),
-      status: (cue.rights?.basis || cue.rightsBasis || cue.license || cue.licence) && (rightsEvidence(cue) || cue.sourceUrl || cue.source_url)
-        || (cue.provider || cue.provenance?.provider) && (cue.model || cue.provenance?.model) && (cue.requestId || cue.rights?.requestId || cue.provenance?.requestId)
-        ? "recorded" : "review-required",
+      status,
+      ...(status !== "recorded" ? {reason: cue.rightsReason || cue.reviewReason || "Audio rights evidence needs confirmation before upload."} : {}),
+    });
+  }
+  for (const [index, sourceItem] of (Array.isArray(dataItems) ? dataItems : []).entries()) {
+    const item = sourceItem && typeof sourceItem === "object" ? sourceItem : {};
+    const id = String(item.id || item.valueId || item.title || `data-item-${index + 1}`);
+    const rightsBasis = item.rightsBasis || item.rights?.basis || item.rights?.license || item.license || item.licence || null;
+    const sourceUrl = item.sourceUrl || item.provenance?.sourceUrl || item.rights?.evidenceUri || item.url || item.evidenceUri || null;
+    const rightsEvidenceValue = item.rightsEvidence || item.rights?.statement || item.evidence || null;
+    const suppliedRightsStatus = item.rightsStatus || (!item.valueId && !item.dataKind ? item.status : null);
+    const status = suppliedRightsStatus || (rightsBasis && (rightsEvidenceValue || sourceUrl) ? "recorded" : "review-required");
+    assets.push({
+      id,
+      class: "data",
+      title: clean(item.title || item.label || id),
+      creator: item.creator || item.attribution || null,
+      sourceUrl,
+      rightsBasis,
+      rightsEvidence: rightsEvidenceValue,
+      attribution: item.attribution || item.credit || null,
+      status,
+      ...(status !== "recorded" ? {reason: item.reason || item.reviewReason || "Data rights evidence needs confirmation before upload."} : {}),
     });
   }
   const coveredMixUses = new Set();
@@ -416,16 +447,24 @@ export function buildDeliveryRightsPacket({ episode, finalSha256, clipRecords = 
   }
   for (const mixUse of Array.isArray(mixAttestation.files) ? mixAttestation.files : []) {
     if (coveredMixUses.has(mixUse)) continue;
+    const rightsBasis = mixUse.rights?.basis || mixUse.rightsBasis || mixUse.license || mixUse.licence || null;
+    const sourceUrl = mixUse.sourceUrl || mixUse.source_url || mixUse.recordUrl || mixUse.rights?.evidenceUri || mixUse.provenance?.sourcePageUrl || mixUse.provenance?.rightsUri || null;
+    const status = mixUse.rightsStatus || (rightsBasis && (rightsEvidence(mixUse) || sourceUrl) ? "recorded" : "review-required");
+    const kind = String(mixUse.class || mixUse.kind || mixUse.type || "").toLowerCase();
+    const assetClass = ["ambience", "ambient"].includes(kind) ? "ambience" : kind === "music" ? "music" : ["sfx", "sound-effect"].includes(kind) ? "sound-effect" : "unmatched-mix-asset";
     assets.push({
       id: String(mixUse.id || mixUse.cueId || mixUse.path || "unmatched-mix-asset"),
-      class: "unmatched-mix-asset",
+      class: assetClass,
       title: clean(mixUse.title || mixUse.path || mixUse.id),
+      creator: mixUse.creator || mixUse.provider || null,
+      sourceUrl,
       file: mixUse.path || null,
       sha256: mixUse.sha256 || null,
-      rightsBasis: null,
-      rightsEvidence: null,
+      rightsBasis,
+      rightsEvidence: rightsEvidence(mixUse),
       attributionIsPermission: false,
-      status: "review-required",
+      status,
+      ...(status !== "recorded" ? {reason: mixUse.rightsReason || mixUse.reviewReason || "The mixed audio file has no matched cue-level rights record."} : {}),
     });
   }
   const unresolved = assets.filter(row => row.status !== "recorded").map(row => row.id);
@@ -442,6 +481,33 @@ export function buildDeliveryRightsPacket({ episode, finalSha256, clipRecords = 
     audioSourceFileCount: Array.isArray(mixAttestation.files) ? mixAttestation.files.length : 0,
     notice: "This packet records supplied rights and attribution evidence; it does not grant rights or convert attribution into permission.",
   };
+}
+
+const DELIVERY_RIGHTS_STATUSES = new Set(["recorded", "review-required", "human-review-required"]);
+const MISSING_RIGHTS_BASES = new Set(["", "unknown", "unresolved", "none", "not provided", "not-recorded", "review-required", "human-review-required"]);
+const hasRightsSourceUrl = value => /^https?:\/\/\S+$/iu.test(clean(value));
+
+/** Fail P12 when an item has no identifiable rights basis or a malformed ledger state. */
+export function validateDeliveryRightsPacket(packet) {
+  const assets = packet?.assets;
+  if (!Array.isArray(assets)) throw Object.assign(new Error("P12 rights rejected: rights packet assets are missing"), {code: "RIGHTS_REJECT"});
+  const failures = [];
+  for (const [index, row] of assets.entries()) {
+    const id = clean(row?.id || row?.title) || `rights-item-${index + 1}`;
+    const problems = [];
+    if (!DELIVERY_RIGHTS_STATUSES.has(row?.status)) problems.push(`status ${row?.status == null || row.status === "" ? "is missing" : `is unknown (${row.status})`}`);
+    const basis = clean(row?.rightsBasis).toLowerCase();
+    if (MISSING_RIGHTS_BASES.has(basis)) problems.push("licence basis is missing or unknown");
+    const generatedReceipt = clean(row?.provider) && clean(row?.model) && clean(row?.requestId);
+    if (row?.status === "recorded" && !clean(row?.rightsEvidence) && !hasRightsSourceUrl(row?.sourceUrl) && !generatedReceipt) problems.push("recorded rights evidence, source URL, and generation receipt are missing");
+    if (["review-required", "human-review-required"].includes(row?.status)) {
+      if (!clean(row?.reason)) problems.push("review reason is missing");
+      if (!hasRightsSourceUrl(row?.sourceUrl)) problems.push("source URL is missing or invalid");
+    }
+    if (problems.length) failures.push(`${id}: ${problems.join(", ")}`);
+  }
+  if (failures.length) throw Object.assign(new Error(`P12 rights rejected: ${failures.join("; ")}`), {code: "RIGHTS_REJECT"});
+  return packet;
 }
 
 export function formatDeliveryRightsMarkdown(packet) {

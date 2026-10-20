@@ -52,6 +52,7 @@ function packageFixture({omitMadeForKids = false} = {}) {
     cards: {recommended: [{atSec: 15, anchorChapter: "Opening", targetType: "video-or-playlist"}]},
     youtubeMetadata,
     platformComplianceReceipt: compliance,
+    rightsJson: {schemaVersion: 1, episode, assets: []},
   };
   const textDocs = {
     captionsSrt: "1\n00:00:00,000 --> 00:00:01,000\nFixture caption\n",
@@ -87,12 +88,12 @@ try {
   const sheet = buildStudioSheet({root, episode, packageDoc: verifiedPackage});
   const sectionOrder = ["Files to upload", "Title", "Description", "Tags", "Category", "Language", "Audience: made for kids",
     "Altered or synthetic content", "Visibility suggestion", "Chapters check", "End screen elements and timing", "Cards", "Playlist",
-    "Pinned comment", "Credits and rights", "Checklist"];
+    "Pinned comment", "Credits and rights", "Rights to confirm before upload", "Checklist"];
   const headings = [...sheet.matchAll(/^## (.+)$/gmu)].map(match => match[1]);
   assert.deepEqual(headings, sectionOrder, "Studio sheet sections are ordered as specified");
   for (const value of [finalPath, verifiedFinal.sha256, "Variant 1", "The fixture's primary title", "The alternate fixture title",
     "This is the first sentence from the verified package.", "fixture", "27", "en-GB", "No", "First verbatim synthetic reason.",
-    "Second verbatim synthetic reason.", "Private, then schedule", "First timestamp: 00:00", "subscribe", "Opening", "Fixture Series",
+    "Second verbatim synthetic reason.", "Private, then schedule", "First timestamp: 00:00", "subscribe", "Opening", "Fixture Series", "None",
     "Which part of this episode stood out to you?", packageDoc.artifacts.creditsMarkdown.path]) assert.ok(sheet.includes(value), `sheet includes ${value}`);
 
   const missingAudience = packageFixture({omitMadeForKids: true});

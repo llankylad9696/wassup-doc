@@ -977,6 +977,18 @@
       "status": "enforced"
     },
     {
+      "id": "p12-rights-complete-or-listed",
+      "statement": "P12 records a valid rights status and licence basis for every used asset; items needing review remain in the delivery ledger and are listed for the user before upload.",
+      "source": "plan/orders/W698e/report.md steps 1-3 (2026-10-20)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/youtube_packaging.mjs", "symbol": "validateDeliveryRightsPacket"},
+        {"kind": "validator", "file": "build/tools/lib/p_delivery_packaging.mjs", "symbol": "producePDeliveryPackage"},
+        {"kind": "validator", "file": "build/tools/lib/studio_upload_sheet.mjs", "symbol": "buildStudioSheet"},
+        {"kind": "test", "file": "build/tools/test_w698e_rights_complete.mjs", "symbol": "p12-rights-complete-or-listed", "assertion": "unknown or missing rights fail naming the item; review-required items appear before upload; recorded rights show None"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "archival-video-conform",
       "statement": "Archival video derivatives conform frame cadence by duplicate or drop, blur-fill narrow archival picture to delivery dimensions, and strip source audio without changing native playback speed.",
       "source": "plan/orders/W696b (frozen 2026-10-20); build/config/media_enhance_policy.json archivalConform",

@@ -49,7 +49,7 @@ export function resolvePackageArtifacts({root, episode, packageDoc} = {}) {
       typeof packageDoc.runId !== "string" || !packageDoc.runId || !/^[a-f0-9]{64}$/u.test(String(packageDoc.finalSha256 || "").replace(/^sha256:/u, ""))) {
     fail("packageDoc identity");
   }
-  const jsonRoles = ["chapters", "thumbnails", "endScreen", "cards", "youtubeMetadata", "platformComplianceReceipt"];
+  const jsonRoles = ["chapters", "thumbnails", "endScreen", "cards", "youtubeMetadata", "platformComplianceReceipt", "rightsJson"];
   const textRoles = ["captionsSrt", "captionsVtt", "pinnedCommentDraft", "creditsMarkdown"];
   const verifiedArtifacts = {};
   for (const role of jsonRoles) verifiedArtifacts[role] = readBoundArtifact({root, packageDoc, role});
@@ -111,6 +111,24 @@ export function buildStudioSheet({root, episode, packageDoc} = {}) {
   const artifacts = artifactsFor(resolved);
   const youtube = artifacts.youtubeMetadata.value;
   const compliance = artifacts.platformComplianceReceipt.value;
+  const rightsAssets = artifacts.rightsJson.value?.assets;
+  if (!Array.isArray(rightsAssets)) fail("rightsJson.assets");
+  const validRightsStatuses = new Set(["recorded", "review-required", "human-review-required"]);
+  for (const [index, row] of rightsAssets.entries()) {
+    const field = `rightsJson.assets[${index}]`;
+    if (!validRightsStatuses.has(row?.status)) fail(`${field}.status`, "is missing or unknown");
+    if (!text(row?.rightsBasis) || ["unknown", "unresolved", "none", "review-required", "human-review-required"].includes(String(row.rightsBasis).trim().toLowerCase())) fail(`${field}.rightsBasis`, "is missing or unknown");
+    if (["review-required", "human-review-required"].includes(row.status) && (!text(row.reason) || !/^https?:\/\/\S+$/iu.test(String(row.sourceUrl || "").trim()))) fail(field, "needs a review reason and source URL");
+  }
+  const rightsToConfirm = rightsAssets.filter(row => ["review-required", "human-review-required"].includes(row?.status));
+  const rightsConfirmLines = rightsToConfirm.length ? rightsToConfirm.map((row, index) => {
+    const asset = requireText(row?.title || row?.id, `rightsJson.assets[${index}].title`);
+    const source = requireText(row?.creator || row?.provider || row?.source || row?.sourceUrl, `rightsJson.assets[${index}].source`);
+    const basis = requireText(row?.rightsBasis, `rightsJson.assets[${index}].rightsBasis`);
+    const reason = requireText(row?.reason, `rightsJson.assets[${index}].reason`);
+    const url = requireText(row?.sourceUrl, `rightsJson.assets[${index}].sourceUrl`);
+    return `- ${asset} — Source: ${source} — Licence basis: ${basis} — Reason: ${reason} — URL: ${url}`;
+  }) : ["None"];
   const chapters = artifacts.chapters.value?.chapters;
   if (!Array.isArray(chapters) || !chapters.length) fail("chapters.chapters");
   const firstTimestamp = chapterTimestamp(chapters[0], "chapters.chapters[0].timestamp");
@@ -171,6 +189,7 @@ export function buildStudioSheet({root, episode, packageDoc} = {}) {
     "Compare the three thumbnails",
     "Upload SRT and VTT captions",
     "Review credits and rights",
+    ...rightsToConfirm.map((row, index) => `Confirm rights for ${requireText(row?.title || row?.id, `rightsJson.assets[${index}].title`)}`),
   ];
   const commentFence = fenced(pinnedComment), descriptionFence = fenced(description);
   return [
@@ -225,6 +244,9 @@ export function buildStudioSheet({root, episode, packageDoc} = {}) {
     "",
     "## Credits and rights",
     `See ${creditsPath}.`,
+    "",
+    "## Rights to confirm before upload",
+    ...rightsConfirmLines,
     "",
     "## Checklist",
     ...checklist.map(item => `- [ ] ${item}`),

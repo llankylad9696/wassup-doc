@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {buildCaptionPackage, buildYouTubeChapters, buildEndScreenPlan, buildDeliveryRightsPacket, formatDeliveryRightsMarkdown} from "./youtube_packaging.mjs";
+import {buildCaptionPackage, buildYouTubeChapters, buildEndScreenPlan, buildDeliveryRightsPacket, validateDeliveryRightsPacket, formatDeliveryRightsMarkdown} from "./youtube_packaging.mjs";
 import {buildSourcesCreditsSection} from "./clip_credits.mjs";
 import {atomicJson} from "./delivery_integrity.mjs";
 
@@ -50,8 +50,10 @@ export async function producePDeliveryPackage({context, assembly, chapterAudit, 
   if (!Number.isFinite(durationSec) || durationSec <= 0) throw Object.assign(new Error("P12 measured chapter timing does not cover the current rendered chapter set"), {code: "QA_BLOCK"});
   const endScreen = buildEndScreenPlan({episode: context.episode, finalSha256: assembly.finalHash, durationSec, chapters: chapters.chapters});
   const rightsPacket = buildDeliveryRightsPacket({episode: context.episode, finalSha256: assembly.finalHash, clipRecords: input.clipUseRecords,
-    musicManifest: input.musicManifest, sfxManifest: input.sfxManifest, mixAttestation: input.mixAttestation, manifestBindings: input.manifestBindings});
-  if (rightsPacket.status !== "evidence-recorded" || rightsPacket.publishable !== true) throw Object.assign(new Error("P12 source rights packet is not complete and publishable"), {code: "QA_BLOCK"});
+    musicManifest: input.musicManifest, sfxManifest: input.sfxManifest, ambienceManifest: input.ambienceManifest || input.audioPlan?.ambience,
+    dataItems: Array.isArray(input.dataItems) && input.dataItems.length ? input.dataItems : input.dataCredits || [],
+    mixAttestation: input.mixAttestation, manifestBindings: input.manifestBindings});
+  validateDeliveryRightsPacket(rightsPacket);
   const sources = buildSourcesCreditsSection(input.clipUseRecords);
   const prepared = services?.writeDeliveryPackageArtifacts;
   if (typeof prepared !== "function") throw Object.assign(new Error("P12 metadata, thumbnail review, standards audit, watchthrough, upload-master, and document producers are unavailable"), {code: "MISSING_FIELD"});
