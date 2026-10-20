@@ -770,6 +770,25 @@
       "status": "enforced"
     },
     {
+      "id": "archive-pull-per-media-type-params-nara-film",
+      "statement": "Archive pulls support provider and media-type query parameters; NARA video, image, and document searches use their matching typeOfMaterials values, and video selection recognizes WMV while preferring higher-quality available formats.",
+      "source": "build/config/archive_pull_policy.json; build/tools/lib/archive_pull.mjs; build/tools/lib/providers/archival_sources.mjs; plan/orders/W690o",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/archive_pull.mjs",
+          "symbol": "buildQueryPlan"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690o_nara_moving_images.mjs",
+          "symbol": "W690o NARA MOVING IMAGES PASS",
+          "assertion": "assert.equal(naraVideo.nativeQuery.params.typeOfMaterials, \"Moving Images\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-archive-pull-policy",
       "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
       "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",

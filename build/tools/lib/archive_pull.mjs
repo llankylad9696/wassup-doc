@@ -27,6 +27,19 @@ function validatePolicy(policy) {
   if (!Array.isArray(policy.providers) || !policy.providers.length || new Set(policy.providers).size !== policy.providers.length || policy.providers.some(id => typeof id !== "string" || !/^[a-z0-9-]+$/.test(id))) {
     throw new TypeError("archive pull policy providers must be an ordered list of unique provider ids");
   }
+  if (policy.mediaTypeParams !== undefined) {
+    if (!policy.mediaTypeParams || typeof policy.mediaTypeParams !== "object" || Array.isArray(policy.mediaTypeParams)) throw new TypeError("archive pull policy mediaTypeParams must be an object");
+    for (const [providerId, providerMediaParams] of Object.entries(policy.mediaTypeParams)) {
+      if (!/^[a-z0-9-]+$/.test(providerId) || !providerMediaParams || typeof providerMediaParams !== "object" || Array.isArray(providerMediaParams)) {
+        throw new TypeError(`archive pull policy mediaTypeParams provider ${providerId} must map a valid provider id to media types`);
+      }
+      for (const [mediaType, params] of Object.entries(providerMediaParams)) {
+        if (!MEDIA_TYPES.has(mediaType) || !params || typeof params !== "object" || Array.isArray(params) || Object.values(params).some(value => typeof value !== "string")) {
+          throw new TypeError(`archive pull policy mediaTypeParams ${providerId}.${mediaType} must contain string query parameters`);
+        }
+      }
+    }
+  }
   if (!policy.templates || typeof policy.templates !== "object" || Array.isArray(policy.templates)) throw new TypeError("archive pull policy templates are required");
   for (const providerId of policy.providers) {
     const providerTemplates = policy.templates[providerId];
@@ -93,7 +106,7 @@ function buildQueryPlan({terms, policy, mediaTypes = ["video", "image", "documen
     for (const mediaType of orderedMediaTypes) {
       for (const normalizedTerm of normalizedTerms) {
         const term = {...normalizedTerm, policyTemplates: policy.templates};
-        const params = renderParams(providerId, term);
+        const params = {...renderParams(providerId, term), ...(policy.mediaTypeParams?.[providerId]?.[mediaType] || {})};
         const queryId = sha256(`${providerId}\0${mediaType}\0${canonicalJson(params)}`);
         let entry = queryById.get(queryId);
         if (!entry) {
