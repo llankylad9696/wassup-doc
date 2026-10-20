@@ -49,6 +49,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/research_mcp_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/storage_budget.json",
       "tier": "HARDCODED"
     },
@@ -569,6 +573,74 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "topic-candidates-automatic-cited",
+      "statement": "A01 automatic topic candidates are grounded in supplied research evidence and remaining slate rows; archive terms and per-candidate pulls are written with term-bound reuse evidence.",
+      "source": "plan/orders/W690p/W690p.md steps 2-5",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/topic_candidates.mjs",
+          "symbol": "proposeCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690p_topic_candidates.mjs",
+          "symbol": "testCandidateEvidenceGuards",
+          "assertion": "assert.equal(calls[0].task, \"topic-candidates\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "research-refresh-read-only-verbatim-quota",
+      "statement": "Scheduled vidIQ and NexLev research pulls use read-only tools, reuse current results for up to 30 days, enforce per-tool rolling quotas, and save allowlisted transcript results verbatim.",
+      "source": "W690q research refresh work order; build/config/research_mcp_policy.json",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "extractToolResults"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "refreshPlan"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "runRefresh"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690q_research_refresh.mjs",
+          "symbol": "testResearchRefresh",
+          "assertion": "assert.equal(result.errors.length, 0)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-research-mcp-policy",
+      "statement": "build/config/research_mcp_policy.json sets the worker, read-only and denied tool lists, 30-day reuse window, provider quota, and research brief templates.",
+      "source": "build/config/research_mcp_policy.json; W690q research refresh work order",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690q_research_refresh.mjs",
+          "symbol": "testResearchPolicy",
+          "assertion": "assert.equal(POLICY.schemaVersion, \"ResearchMcpPolicyV1\")"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "authoring-front-end-a01-a05-shot-bank-seed",

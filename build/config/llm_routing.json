@@ -415,6 +415,12 @@
       "maxTokens": 6000,
       "mayAccept": false
     },
+    "topic-candidates": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
     "research-extract": {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
