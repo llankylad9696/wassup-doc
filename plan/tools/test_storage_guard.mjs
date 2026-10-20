@@ -47,6 +47,19 @@ function checkBlobGuard() {
   runGit(gitRoot, ["add", "--", "large.bin"]);
   const accepted = spawnSync("bash", [guardPath], { cwd: gitRoot, encoding: "utf8" });
   assert.equal(accepted.status, 0, "a staged 1 KiB blob must pass");
+
+  // Release evidence has its own 48 MiB cap; the same 21 MiB outside build/releases is refused above.
+  const evidenceRelative = `build/releases/${"a".repeat(64)}.${"b".repeat(64)}.json`;
+  fs.mkdirSync(path.join(gitRoot, "build", "releases"), { recursive: true });
+  fs.writeFileSync(path.join(gitRoot, evidenceRelative), Buffer.alloc(largeBytes));
+  runGit(gitRoot, ["add", "--", evidenceRelative]);
+  const evidence = spawnSync("bash", [guardPath], { cwd: gitRoot, encoding: "utf8" });
+  assert.equal(evidence.status, 0, "a 21 MiB release evidence blob is under its 48 MiB cap");
+  runGit(gitRoot, ["reset", "--quiet", "--", evidenceRelative]);
+  fs.writeFileSync(path.join(gitRoot, evidenceRelative), Buffer.alloc(49 * 1024 * 1024));
+  runGit(gitRoot, ["add", "--", evidenceRelative]);
+  const evidenceLarge = spawnSync("bash", [guardPath], { cwd: gitRoot, encoding: "utf8" });
+  assert.equal(evidenceLarge.status, 1, "release evidence above 48 MiB is refused");
 }
 
 try {

@@ -237,3 +237,12 @@ After EP001 (plan S6.3): native replacements for each function used - outlier de
 Data API v3 (approved 2026-10-11) plus public metadata; keyword demand from YouTube search suggestions and Google Trends; similar
 videos/channels from Data API search and our competitor sets; comment insights already native (W694c); title/thumbnail scoring from
 the native feed test calibrated against the vidIQ scores and the user's Test & Compare results collected until then.
+
+### Release evidence size (director 2026-10-20)
+
+The final ship's tests all passed but its release evidence (build/releases/<hash>.<hash>.json) is 24 MB raw - 18 MB of it the
+inline inputPaths of 603 traced tests - and the W690i blob guard (20 MiB) refused the commit. Release evidence is content-addressed
+and highly repetitive (small compressed pack delta), so plan/tools/blob_guard.sh gives exactly that path pattern its own 48 MiB
+cap (below GitHub's 50 MB warning); every other blob keeps 20 MiB (test_storage_guard.mjs covers both). After EP001: compact the
+evidence so results reference the existing content-addressed trace sets (affected_tests.mjs writeTraceSet) instead of inlining
+paths (engine_release.mjs is HARDCODED, so that change goes through the delegated reapproval route with its own tests).
