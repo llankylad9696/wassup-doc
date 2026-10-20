@@ -1724,7 +1724,7 @@
     },
     {
       "path": "production/SUPERVISOR_POLICY.json",
-      "tests": ["build/tools/test_supervisor_policy_real_config.mjs"]
+      "tests": ["build/tools/test_supervisor_policy_real_config.mjs", "build/tools/test_p_supervisor.mjs"]
     },
     {
       "path": "build/config/llm_routing.json",
@@ -3469,7 +3469,7 @@
     },
     {
       "path": "build/config/llm_routing.json",
-      "tests": ["build/tools/test_gemini_routing.mjs", "build/tools/test_production_model_routes.mjs", "build/tools/test_p05_ladder_retry.mjs", "build/tools/test_supervisor_policy_real_config.mjs"]
+      "tests": ["build/tools/test_gemini_routing.mjs", "build/tools/test_production_model_routes.mjs", "build/tools/test_p05_ladder_retry.mjs", "build/tools/test_supervisor_policy_real_config.mjs", "build/tools/test_p_engine_rebind.mjs", "build/tools/test_p_supervisor.mjs"]
     },
     {
       "path": "build/config/p05_demand.json",
