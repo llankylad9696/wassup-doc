@@ -4,7 +4,7 @@
   "probeType": "live",
   "endpointLabel": "api.pexels.com",
   "contractHash": "d5bbf9f2a8cfe26f33db71fb5ad2386b007b4033fbb64180150c7ed54e884580",
-  "requestHash": "ab22637830baa010886cf924d98934977ff9dc7f9e53463256f8af60273f797c",
+  "requestHash": "963d9ebbb0ff50e884e0e5cd48f789d0d4e5adde702649bcddcd69cc190b4e49",
   "responseHash": "fd6138c8bbcbf3d5d8727d441f82bc57ddb345efa4745dc6aebaa3f4ff0af677",
   "observedPaths": [
     "candidates.0.height",
@@ -57,6 +57,11 @@
     "candidates.0.candidateV2.rights",
     "candidates.0.candidateV2.rights.evidenceUri",
     "candidates.0.candidateV2.rights.license",
+    "candidates.0.candidateV2.rights.originalRights",
+    "candidates.0.candidateV2.rights.originalRights.creator",
+    "candidates.0.candidateV2.rights.originalRights.license",
+    "candidates.0.candidateV2.rights.originalRights.rawRights",
+    "candidates.0.candidateV2.rights.originalRights.rightsStatus",
     "candidates.0.candidateV2.rights.statement",
     "candidates.0.candidateV2.rights.status",
     "candidates.0.candidateV2.schemaVersion",
@@ -129,12 +134,7 @@
     "contractErrors",
     "contractHash",
     "next",
-    "paginationContract",
-    "paginationContract.completed",
-    "paginationContract.cursor",
-    "paginationContract.pageSize",
-    "paginationContract.style",
-    "paginationContract.totalAvailable"
+    "paginationContract"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-20T14:36:21.509Z"
+  "recordedAt": "2026-10-13T05:51:28.000Z"
 }

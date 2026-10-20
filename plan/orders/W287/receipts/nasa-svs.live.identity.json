@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "nasa-svs",
-  "receiptSha256": "c94a99b29361c023bcc7a287c16ecca3830aefaebc142f2c028e69e4adc8c0e3",
+  "receiptSha256": "ba36aa49006370f44a5a2a2e33b13e7f184fe82aae44c2c848a071eb1bd08b49",
   "credentialFingerprint": "383a885eea60c3c62145ec910c8feb9848dc61fb008c37df77a1596884efa1d8",
-  "recordedAt": "2026-10-20T14:36:21.562Z"
+  "recordedAt": "2026-10-12T06:30:42.179Z"
 }
