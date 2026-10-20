@@ -1,0 +1,57 @@
+Preparing worktree (detached HEAD bb90d03)
+Updating files:   9% (637/6889)Updating files:   9% (686/6889)Updating files:  10% (689/6889)Updating files:  10% (734/6889)Updating files:  11% (758/6889)Updating files:  11% (761/6889)Updating files:  11% (790/6889)Updating files:  11% (823/6889)Updating files:  12% (827/6889)Updating files:  12% (850/6889)Updating files:  13% (896/6889)Updating files:  14% (965/6889)Updating files:  15% (1034/6889)Updating files:  16% (1103/6889)Updating files:  17% (1172/6889)Updating files:  18% (1241/6889)Updating files:  19% (1309/6889)Updating files:  20% (1378/6889)Updating files:  21% (1447/6889)Updating files:  22% (1516/6889)Updating files:  22% (1572/6889)Updating files:  23% (1585/6889)Updating files:  24% (1654/6889)Updating files:  25% (1723/6889)Updating files:  26% (1792/6889)Updating files:  27% (1861/6889)Updating files:  28% (1929/6889)Updating files:  29% (1998/6889)Updating files:  30% (2067/6889)Updating files:  31% (2136/6889)Updating files:  32% (2205/6889)Updating files:  33% (2274/6889)Updating files:  34% (2343/6889)Updating files:  34% (2353/6889)Updating files:  35% (2412/6889)Updating files:  36% (2481/6889)Updating files:  37% (2549/6889)Updating files:  38% (2618/6889)Updating files:  39% (2687/6889)Updating files:  40% (2756/6889)Updating files:  41% (2825/6889)Updating files:  42% (2894/6889)Updating files:  42% (2895/6889)Updating files:  43% (2963/6889)Updating files:  44% (3032/6889)Updating files:  45% (3101/6889)Updating files:  46% (3169/6889)Updating files:  47% (3238/6889)Updating files:  48% (3307/6889)Updating files:  49% (3376/6889)Updating files:  49% (3413/6889)Updating files:  50% (3445/6889)Updating files:  51% (3514/6889)Updating files:  52% (3583/6889)Updating files:  53% (3652/6889)Updating files:  54% (3721/6889)Updating files:  55% (3789/6889)Updating files:  56% (3858/6889)Updating files:  57% (3927/6889)Updating files:  58% (3996/6889)Updating files:  58% (4015/6889)Updating files:  59% (4065/6889)Updating files:  60% (4134/6889)Updating files:  61% (4203/6889)Updating files:  61% (4234/6889)Updating files:  62% (4272/6889)Updating files:  63% (4341/6889)Updating files:  64% (4409/6889)Updating files:  65% (4478/6889)Updating files:  66% (4547/6889)Updating files:  67% (4616/6889)Updating files:  68% (4685/6889)Updating files:  69% (4754/6889)Updating files:  70% (4823/6889)Updating files:  70% (4883/6889)Updating files:  71% (4892/6889)Updating files:  72% (4961/6889)Updating files:  73% (5029/6889)Updating files:  74% (5098/6889)Updating files:  75% (5167/6889)Updating files:  76% (5236/6889)Updating files:  77% (5305/6889)Updating files:  78% (5374/6889)Updating files:  79% (5443/6889)Updating files:  80% (5512/6889)Updating files:  80% (5525/6889)Updating files:  81% (5581/6889)Updating files:  82% (5649/6889)Updating files:  83% (5718/6889)Updating files:  84% (5787/6889)Updating files:  85% (5856/6889)Updating files:  86% (5925/6889)Updating files:  87% (5994/6889)Updating files:  87% (6047/6889)Updating files:  88% (6063/6889)Updating files:  89% (6132/6889)Updating files:  90% (6201/6889)Updating files:  91% (6269/6889)Updating files:  92% (6338/6889)Updating files:  93% (6407/6889)Updating files:  94% (6476/6889)Updating files:  95% (6545/6889)Updating files:  96% (6614/6889)Updating files:  97% (6683/6889)Updating files:  98% (6752/6889)Updating files:  99% (6821/6889)Updating files: 100% (6889/6889)Updating files: 100% (6889/6889), done.
+Auto-merging build/config/affected_tests.json
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/affected_tests.json                | 61 ++++++++++++++++++++++---
+ build/config/llm_routing.json                   |  8 ----
+ build/config/p05_demand.json                    |  2 +-
+ build/config/rule_registry.json                 | 13 ++++++
+ build/tools/lib/candidate_checks.mjs            |  2 +-
+ build/tools/lib/gate_file_tiers.mjs             |  1 +
+ build/tools/lib/p05_demand.mjs                  |  2 +-
+ build/tools/lib/p05_pair.mjs                    |  3 +-
+ build/tools/lib/p_media_adapters.mjs            |  8 +---
+ build/tools/lib/p_production_media_services.mjs |  9 ----
+ build/tools/lib/p_route_clients.mjs             |  2 +-
+ build/tools/lib/p_route_identity.mjs            |  2 +-
+ build/tools/lib/providers/archival_sources.mjs  |  3 +-
+ build/tools/p05_checks.mjs                      |  8 ++--
+ build/tools/test_archival_sources.mjs           | 11 ++---
+ build/tools/test_gemini_routing.mjs             |  3 +-
+ build/tools/test_p05_ladder_retry.mjs           | 35 ++++++++++++++
+ build/tools/test_production_model_routes.mjs    |  5 +-
+ plan/orders/W671/report.md                      | 42 ++++++++++++++++-
+ 19 files changed, 169 insertions(+), 51 deletions(-)
+ create mode 100644 build/tools/test_p05_ladder_retry.mjs
+Updating bb90d03..e454505
+Fast-forward
+ build/config/affected_tests.json                | 61 ++++++++++++++++++++++---
+ build/config/llm_routing.json                   |  8 ----
+ build/config/p05_demand.json                    |  2 +-
+ build/config/rule_registry.json                 | 13 ++++++
+ build/tools/lib/candidate_checks.mjs            |  2 +-
+ build/tools/lib/gate_file_tiers.mjs             |  1 +
+ build/tools/lib/p05_demand.mjs                  |  2 +-
+ build/tools/lib/p05_pair.mjs                    |  3 +-
+ build/tools/lib/p_media_adapters.mjs            |  8 +---
+ build/tools/lib/p_production_media_services.mjs |  9 ----
+ build/tools/lib/p_route_clients.mjs             |  2 +-
+ build/tools/lib/p_route_identity.mjs            |  2 +-
+ build/tools/lib/providers/archival_sources.mjs  |  3 +-
+ build/tools/p05_checks.mjs                      |  8 ++--
+ build/tools/test_archival_sources.mjs           | 11 ++---
+ build/tools/test_gemini_routing.mjs             |  3 +-
+ build/tools/test_p05_ladder_retry.mjs           | 35 ++++++++++++++
+ build/tools/test_production_model_routes.mjs    |  5 +-
+ plan/orders/W671/report.md                      | 42 ++++++++++++++++-
+ 19 files changed, 169 insertions(+), 51 deletions(-)
+ create mode 100644 build/tools/test_p05_ladder_retry.mjs
+[codex/astra f01adab] W671 COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W671/COLLECTED.md
+retired W671
+retired collect-W671
+COLLECT_OK W671
+rc=0

@@ -1,0 +1,61 @@
+SHIP_DISK_BUDGET free=41145643008 floor=32212254720 removed=0 bytes=0
+[ship 10:11:04] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=11 reused=23
+ship preflight: READY (341476 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=1 bytes=0
+[ship 10:12:08] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 13c10353e195cba21e5acf9702e85a0c5a2da05d8e9721e84e722edf48336214
+SHIP_PHASE_RECORDED snapshot 13c10353e195cba21e5acf9702e85a0c5a2da05d8e9721e84e722edf48336214
+[ship 10:12:28] preship check
+PASS build/tools/test_still_motion.mjs outputBytes=148
+PASS build/tools/test_streaming_batch_hash.mjs outputBytes=35
+PASS build/tools/test_streaming_json.mjs outputBytes=105
+PASS build/tools/test_temporal_frame_packet.mjs outputBytes=28
+PASS build/tools/test_test_temp.mjs outputBytes=29
+PASS build/tools/test_tracking_result.mjs outputBytes=93
+PASS build/tools/test_transcript_path.mjs outputBytes=881
+PASS build/tools/test_transparent_image_artifacts.mjs outputBytes=162
+PASS build/tools/test_treatment_callout.mjs outputBytes=108
+PASS build/tools/test_treatment_hyperframes_binaries.mjs outputBytes=134
+PASS build/tools/test_treatment_stat_callout.mjs outputBytes=34
+PASS build/tools/test_verified_release_cache.mjs outputBytes=370
+PASS build/tools/test_vo_master.mjs outputBytes=149
+PASS build/tools/test_w248b_scale_risks.mjs outputBytes=544
+PASS build/tools/test_w503_text_repair.mjs outputBytes=319
+PASS build/tools/test_w506_premium_gates.mjs outputBytes=708
+PASS build/tools/test_w578_p05_judge_route.mjs outputBytes=32
+PASS build/tools/test_w580_download_retry_cap.mjs outputBytes=35
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+PASS build/tools/test_workstation_acceptance_s15_s30.mjs outputBytes=46
+AFFECTED_TESTS_SUMMARY passed=433 failed=3
+HARDENING_SUMMARY mode=all executions=519 reused=22 total=541 passed=537 failed=4
+PRESHIP_CRITICAL_PATH seconds=1277.46 wallSeconds=1435.08 utilisation=38.6% executions=521 chain=build/tools/test_engine_release_train.mjs,build/tools/test_engine_release_train_units.mjs,build/tools/test_affected_tests_pool_shared.mjs,build/tools/test_hyperframes_catalog.mjs,build/tools/test_channel_init_portability.mjs,build/tools/test_provider_qualification_genesis.mjs,build/tools/test_w593_lineage_incremental.mjs poolSeconds=2290.49
+FAILED_TESTS=build/tools/test_treatment_fallback.mjs,build/tools/test_w495_p04_sourcing.mjs,build/tools/test_w606_model_route_contract_check.mjs,build/tools/test_artifact_set_schema_sync.mjs
+PRESHIP_PHASE test_pool seconds=2315 status=failed
+[ship 10:51:40] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=521 explained=501 defects=20
+SHIP_REUSE_DEFECT build/tools/test_architecture_regressions.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_gemini_admission.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:.worktrees/WFREE3/.codex/control-packet.runtime.json,input-changed-during-test:.worktrees/WFREE3/.codex/control-packet.runtime.json.5912.tmp,tool-cwd-in-root:bash,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-16892,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMTMyOTIudG1wIg,input-
+SHIP_REUSE_DEFECT build/tools/test_w513_media_enhance.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/tests/control_plane_writer.test.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT engine/tests/test_w07_a_resume_intake.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT engine/tests/test_w07_d_storyboard_audio_bridge.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_runtime_sync_liveness.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+SHIP_REUSE_DEFECT build/tools/test_temporal_frame_packet.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_vo_master.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 2482s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 2351008ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 129963ms baseline=61197ms
+rc=7

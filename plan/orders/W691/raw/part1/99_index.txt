@@ -1,0 +1,47 @@
+W691 part1 data pull - INCOMPLETE (run stopped 2026-10-20)
+
+Files written
+-------------
+00_nexlev_tools.txt
+  tool: ToolSearch (list of mcp__claude_ai_Nexlev__* tool names)
+  args: query for Nexlev tools
+  note: list only, no Nexlev data query was run
+
+01_vidiq_balance_balance.json
+  tool: mcp__claude_ai_VidIQ__vidiq_balance
+  args: none
+  note: verbatim
+
+02_vidiq_outliers_engineering-megaproject-documentary.json
+  tool: mcp__claude_ai_VidIQ__vidiq_outliers
+  args: keyword="engineering megaproject documentary", contentType="long", publishedWithin="twoYears", limit=25
+  note: NOT VERBATIM. Written by hand from call output. Ends with a ]} wrapper; the raw output has no keyword/contentType fields (these were added and must be removed). Full raw result in transcript line 60.
+
+03_vidiq_outliers_how-it-was-built.json
+  tool: mcp__claude_ai_VidIQ__vidiq_outliers
+  args: keyword="how it was built", contentType="long", publishedWithin="twoYears", limit=25
+  note: NOT VERBATIM. Same wrapper problem as 02. Also contains a duplicate "videoTopics" key on one entry (Inside SG's 1st 3D-printed house), which is not valid JSON. Raw result in transcript line 62.
+
+04_vidiq_outliers_hoover-dam.json
+  tool: mcp__claude_ai_VidIQ__vidiq_outliers
+  args: keyword="Hoover Dam", contentType="long", publishedWithin="twoYears", limit=25
+  note: NOT VERBATIM. Same wrapper problem as 02. Raw result in transcript line 64.
+
+99_index.txt
+  this file
+
+Not written (results exist only in transcript)
+----------------------------------------------
+05 to 13: vidiq_outliers for these keywords, same args as above, all returned:
+  05 dam construction history
+  06 abandoned megaproject
+  07 biggest construction project
+  08 failed megaproject
+  09 engineering disaster documentary
+  10 bridge construction history
+  11 canal construction history
+  12 tunnel construction history
+  13 skyscraper construction history
+  Raw results: transcript lines 66-76 (tool_result lines; each ~56k tokens, too large for Read).
+
+NexLev queries: not run. Planned: youtube_search / search_videos / search_niche_finder_channels for the same 12 keywords.

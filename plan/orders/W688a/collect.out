@@ -1,0 +1,54 @@
+Preparing worktree (detached HEAD 70c3171)
+Updating files:   6% (474/6966)Updating files:   7% (488/6966)Updating files:   8% (558/6966)Updating files:   9% (627/6966)Updating files:   9% (655/6966)Updating files:   9% (690/6966)Updating files:  10% (697/6966)Updating files:  10% (723/6966)Updating files:  10% (746/6966)Updating files:  11% (767/6966)Updating files:  11% (773/6966)Updating files:  11% (799/6966)Updating files:  11% (831/6966)Updating files:  12% (836/6966)Updating files:  13% (906/6966)Updating files:  13% (955/6966)Updating files:  14% (976/6966)Updating files:  15% (1045/6966)Updating files:  16% (1115/6966)Updating files:  17% (1185/6966)Updating files:  18% (1254/6966)Updating files:  19% (1324/6966)Updating files:  20% (1394/6966)Updating files:  21% (1463/6966)Updating files:  22% (1533/6966)Updating files:  22% (1561/6966)Updating files:  23% (1603/6966)Updating files:  24% (1672/6966)Updating files:  25% (1742/6966)Updating files:  26% (1812/6966)Updating files:  27% (1881/6966)Updating files:  28% (1951/6966)Updating files:  29% (2021/6966)Updating files:  30% (2090/6966)Updating files:  31% (2160/6966)Updating files:  32% (2230/6966)Updating files:  33% (2299/6966)Updating files:  33% (2353/6966)Updating files:  34% (2369/6966)Updating files:  35% (2439/6966)Updating files:  36% (2508/6966)Updating files:  37% (2578/6966)Updating files:  38% (2648/6966)Updating files:  39% (2717/6966)Updating files:  40% (2787/6966)Updating files:  41% (2857/6966)Updating files:  42% (2926/6966)Updating files:  43% (2996/6966)Updating files:  44% (3066/6966)Updating files:  45% (3135/6966)Updating files:  46% (3205/6966)Updating files:  47% (3275/6966)Updating files:  48% (3344/6966)Updating files:  49% (3414/6966)Updating files:  50% (3483/6966)Updating files:  51% (3553/6966)Updating files:  52% (3623/6966)Updating files:  53% (3692/6966)Updating files:  54% (3762/6966)Updating files:  55% (3832/6966)Updating files:  55% (3837/6966)Updating files:  56% (3901/6966)Updating files:  57% (3971/6966)Updating files:  57% (4032/6966)Updating files:  58% (4041/6966)Updating files:  59% (4110/6966)Updating files:  60% (4180/6966)Updating files:  60% (4214/6966)Updating files:  61% (4250/6966)Updating files:  62% (4319/6966)Updating files:  63% (4389/6966)Updating files:  64% (4459/6966)Updating files:  65% (4528/6966)Updating files:  66% (4598/6966)Updating files:  67% (4668/6966)Updating files:  68% (4737/6966)Updating files:  69% (4807/6966)Updating files:  70% (4877/6966)Updating files:  71% (4946/6966)Updating files:  72% (5016/6966)Updating files:  73% (5086/6966)Updating files:  73% (5118/6966)Updating files:  74% (5155/6966)Updating files:  75% (5225/6966)Updating files:  76% (5295/6966)Updating files:  77% (5364/6966)Updating files:  78% (5434/6966)Updating files:  79% (5504/6966)Updating files:  80% (5573/6966)Updating files:  81% (5643/6966)Updating files:  82% (5713/6966)Updating files:  83% (5782/6966)Updating files:  84% (5852/6966)Updating files:  85% (5922/6966)Updating files:  86% (5991/6966)Updating files:  87% (6061/6966)Updating files:  87% (6101/6966)Updating files:  88% (6131/6966)Updating files:  89% (6200/6966)Updating files:  90% (6270/6966)Updating files:  91% (6340/6966)Updating files:  92% (6409/6966)Updating files:  93% (6479/6966)Updating files:  94% (6549/6966)Updating files:  95% (6618/6966)Updating files:  96% (6688/6966)Updating files:  97% (6758/6966)Updating files:  98% (6827/6966)Updating files:  98% (6884/6966)Updating files:  99% (6897/6966)Updating files: 100% (6966/6966)Updating files: 100% (6966/6966), done.
+Merge made by the 'ort' strategy.
+ build/config/platform_compliance_locks.json        |   9 +
+ build/config/platform_compliance_policy.json       |  99 ++++++
+ build/config/rule_registry.json                    |  83 +++++
+ .../PlatformComplianceReceiptV1.schema.json        |  33 ++
+ build/tools/lib/channel_profile_validator.mjs      |   7 +-
+ build/tools/lib/gate_file_tiers.mjs                |   5 +
+ build/tools/lib/p00_context.mjs                    |   6 +-
+ build/tools/lib/p_engine_rebind.mjs                |   2 +
+ build/tools/lib/p_stage_runtime.mjs                |   2 +
+ build/tools/lib/platform_compliance.mjs            | 362 +++++++++++++++++++++
+ build/tools/test_channel_profile_validator.mjs     |  18 +-
+ build/tools/test_w358_p00_p03_real.mjs             |   4 +-
+ build/tools/test_w688a_platform_compliance.mjs     | 115 +++++++
+ plan/orders/W688a/report.md                        |  24 ++
+ 14 files changed, 758 insertions(+), 11 deletions(-)
+ create mode 100644 build/config/platform_compliance_locks.json
+ create mode 100644 build/config/platform_compliance_policy.json
+ create mode 100644 build/schemas/PlatformComplianceReceiptV1.schema.json
+ create mode 100644 build/tools/lib/platform_compliance.mjs
+ create mode 100644 build/tools/test_w688a_platform_compliance.mjs
+ create mode 100644 plan/orders/W688a/report.md
+Updating 70c3171..7dca160
+Fast-forward
+ build/config/platform_compliance_locks.json        |   9 +
+ build/config/platform_compliance_policy.json       |  99 ++++++
+ build/config/rule_registry.json                    |  83 +++++
+ .../PlatformComplianceReceiptV1.schema.json        |  33 ++
+ build/tools/lib/channel_profile_validator.mjs      |   7 +-
+ build/tools/lib/gate_file_tiers.mjs                |   5 +
+ build/tools/lib/p00_context.mjs                    |   6 +-
+ build/tools/lib/p_engine_rebind.mjs                |   2 +
+ build/tools/lib/p_stage_runtime.mjs                |   2 +
+ build/tools/lib/platform_compliance.mjs            | 362 +++++++++++++++++++++
+ build/tools/test_channel_profile_validator.mjs     |  18 +-
+ build/tools/test_w358_p00_p03_real.mjs             |   4 +-
+ build/tools/test_w688a_platform_compliance.mjs     | 115 +++++++
+ plan/orders/W688a/report.md                        |  24 ++
+ 14 files changed, 758 insertions(+), 11 deletions(-)
+ create mode 100644 build/config/platform_compliance_locks.json
+ create mode 100644 build/config/platform_compliance_policy.json
+ create mode 100644 build/schemas/PlatformComplianceReceiptV1.schema.json
+ create mode 100644 build/tools/lib/platform_compliance.mjs
+ create mode 100644 build/tools/test_w688a_platform_compliance.mjs
+ create mode 100644 plan/orders/W688a/report.md
+[codex/astra db00c3a] W688a COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W688a/COLLECTED.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W688a': Device or resource busy
+retired collect-W688a
+COLLECT_OK W688a
+rc=0

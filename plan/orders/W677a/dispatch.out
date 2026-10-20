@@ -1,0 +1,3 @@
+lane sandbox: elevated
+/tmp/lane.VCf7mk.sh: line 290: echo: write error: Permission denied
+rc=0

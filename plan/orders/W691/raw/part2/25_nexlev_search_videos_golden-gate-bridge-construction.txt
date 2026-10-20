@@ -1,0 +1,714 @@
+Tool: mcp__claude_ai_Nexlev__search_videos
+Arguments: {"query":"Golden Gate Bridge construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+{
+  "videos": [
+    {
+      "lengthText": "1:48",
+      "thumbnail": [
+        {
+          "width": 336,
+          "_id": {
+            "buffer": {
+              "0": 104,
+              "1": 240,
+              "2": 245,
+              "3": 64,
+              "4": 157,
+              "5": 33,
+              "6": 21,
+              "7": 4,
+              "8": 60,
+              "9": 7,
+              "10": 193,
+              "11": 119
+            }
+          },
+          "url": "https://i.ytimg.com/vi/1NHZpI4RKo0/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLA22VQ2A5Wam0ZceyAsVzJumrpp_w",
+          "height": 188
+        }
+      ],
+      "isEnglishOnly": true,
+      "channelThumbnail": [
+        {
+          "width": 200,
+          "_id": {
+            "buffer": {
+              "0": 104,
+              "1": 240,
+              "2": 245,
+              "3": 64,
+              "4": 157,
+              "5": 33,
+              "6": 21,
+              "7": 4,
+              "8": 60,
+              "9": 7,
+              "10": 193,
+              "11": 118
+            }
+          },
+          "url": "https://yt3.googleusercontent.com/1EQG0YR-xzEpXahQO9o1kEblXMsXEz-6n81hb0YSlqhRdSllCWN3SLE5GNNuxkKitn7r5X9Z=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20377",
+          "height": 200
+        }
+      ],
+      "keywords": [],
+      "publishedAt": "2024-10-16T13:37:49.103Z",
+      "publishDate": "2024-10-16",
+      "lengthSeconds": 108,
+      "videoId": "1NHZpI4RKo0",
+      "title": "Indian Truck Game City Truck - Offroad Transport Truck Simulator - Truck Games - Android,ios",
+      "type": "video",
+      "createdAt": "2025-10-16T13:38:08.433Z",
+      "publishedTimeText": "1 year ago",
+      "outlierScore": 3309.2599164997946,
+      "channelSubCount": 16000,
+      "categories": [],
+      "viewCount": 1114350,
+      "id": "[object Object]",
+      "channelId": "UCG1AoqcEhjnk1dsiOL6vO9A",
+      "channelTitle": "L Game channel",
+      "updatedAt": "2025-10-16T13:38:08.433Z",
+      "score": null
+    },
+    {
+      "lengthText": "13:13",
+      "thumbnail": [
+        {
+          "width": 336,
+          "_id": {
+            "buffer": {
+              "0": 104,
+              "1": 241,
+              "2": 61,
+              "3": 152,
+              "4": 250,
+              "5": 168,
+              "6": 97,
+              "7": 253,
+              "8": 17,
+              "9": 177,
+              "10": 217,
+              "11": 253
+            }
+          },
+          "url": "https://i.ytimg.com/vi/RHoJXH7KvJU/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLAKPh2dbr481_sL-DRmeuJVSkViKA",
+          "height": 188
+        }
+      ],
+      "isEnglishOnly": true,
+      "channelThumbnail": [
+        {
+          "width": 200,
+          "_id": {
+            "buffer": {
+              "0": 104,
+              "1": 241,
+              "2": 61,
+              "3": 152,
+              "4": 250,
+              "5": 168,
+              "6": 97,
+              "7": 253,
+              "8": 17,
+              "9": 177,
+              "10": 217,
+              "11": 252
+            }
+          },
+          "url": "https://yt3.googleusercontent.com/9k8DJkXx8LzjPspuJkdmOTlgNweZwWd9boBcHBevvKI91ctNh11VeIgDkkC4gdQgnAb2OGS2=s200-c-k-c0x00ffffff-no-rj?days_since_epoch=20377",
+          "height": 200
+        }
+      ],
+      "keywords": [],
+      "publishedAt": "2024-12-16T18:45:39.148Z",
+      "publishDate": "2024-12-16",
+      "lengthSeconds": 793,
+      "videoId": "RHoJXH7KvJU",
+      "title": "Moment Spencer Pearson learns his fate, hugs his parents goodbye",
+      "type": "video",
+      "createdAt": "2025-10-16T18:46:48.064Z",
+      "publishedTimeText": "10 months ago",
+      "outlierScore": 1441.6990669314664,
+      "channelSubCount": 451000,
+      "categories": [],
+      "viewCount": 5428504,
+      "id": "[object Object]",
+      "channelId": "UCJCdiZtw9zStiR3xgnp7qlg",
+      "channelTitle": "First Coast News",
+      "updatedAt": "2025-10-16T18:46:48.064Z",
+      "score": null
+    },
+    {
+      "videoId": "XGcD_qMDY38",
+      "categories": [],
+      "channelHandle": "vamosadibujar1",
+      "channelId": "UCJQOa8ZVVhNTIha5IwFsGrw",
+      "channelSubCount": 82100,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/NT-EgLXDDcOhoVwTAxZKYfyuz368EP2-b040qPM2vuoqABhLZQWNjwu1qS3HLmuyKmZcJlbt2hs=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 169,
+              "2": 46,
+              "3": 91,
+              "4": 251,
+              "5": 10,
+              "6": 186,
+              "7": 209,
+              "8": 114,
+              "9": 67,
+              "10": 22,
+              "11": 148
+            }
+          }
+        }
+      ],
+      "channelTitle": "Let´s Draw",
+      "createdAt": "2026-09-15T11:39:07.545Z",
+      "keywords": [],
+      "lengthSeconds": 288,
+      "lengthText": "4:48",
+      "outlierScore": 1052.1393500116903,
+      "publishDate": "2026-03-15",
+      "publishedAt": "2026-03-15T11:39:07.504Z",
+      "publishedTimeText": "6 months ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/XGcD_qMDY38/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLAlBBMY0TxddkmHyCngndGQidj5Rw",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 169,
+              "2": 46,
+              "3": 91,
+              "4": 251,
+              "5": 10,
+              "6": 186,
+              "7": 209,
+              "8": 114,
+              "9": 67,
+              "10": 22,
+              "11": 149
+            }
+          }
+        }
+      ],
+      "title": "Rumi and his lava buffalo against the evil golden Mira",
+      "type": "video",
+      "updatedAt": "2026-09-15T11:39:07.545Z",
+      "viewCount": 4500000,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    },
+    {
+      "videoId": "SQIbqSNFVzc",
+      "categories": [],
+      "channelHandle": "ahhilmi78",
+      "channelId": "UCfDDwCVCoPqySZiCcwalPfw",
+      "channelSubCount": 10500,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/fU3Ob6FvxQ9Qji-NiL1dZjozsO3zn5BG7IoaR0ChE7lJT0Zt0ShSNZY4kZDTz1GQfIy7HbL_=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 218,
+              "3": 4,
+              "4": 205,
+              "5": 15,
+              "6": 190,
+              "7": 36,
+              "8": 99,
+              "9": 238,
+              "10": 232,
+              "11": 84
+            }
+          }
+        }
+      ],
+      "channelTitle": "AH HILMI",
+      "createdAt": "2026-10-18T14:39:00.127Z",
+      "keywords": [],
+      "lengthSeconds": 194,
+      "lengthText": "3:14",
+      "outlierScore": 971.9747286570549,
+      "publishDate": "2025-10-18",
+      "publishedAt": "2025-10-18T14:39:00.019Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/SQIbqSNFVzc/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCldCUOpxmDjQb2Cf6-O5iBFouZMg",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 218,
+              "3": 4,
+              "4": 205,
+              "5": 15,
+              "6": 190,
+              "7": 36,
+              "8": 99,
+              "9": 238,
+              "10": 232,
+              "11": 85
+            }
+          }
+        }
+      ],
+      "title": "\"Golden\" Edited Video | KPop Demon Hunters",
+      "type": "video",
+      "updatedAt": "2026-10-18T14:39:00.127Z",
+      "viewCount": 24000000,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    },
+    {
+      "videoId": "t4sUfAFKrIg",
+      "categories": [],
+      "channelHandle": "radioclube88.5fm",
+      "channelId": "UCFko946tLfYIVgxqSmSjNFQ",
+      "channelSubCount": 4070,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/ZtsPpIqsxwaLbcG98mQTs9LGPKRXrZNeatIqaWZ-XQkP0LeN5uPpo_1j5ep1dVkTQyTVln56uBo=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 166,
+              "2": 76,
+              "3": 8,
+              "4": 148,
+              "5": 226,
+              "6": 244,
+              "7": 213,
+              "8": 119,
+              "9": 124,
+              "10": 178,
+              "11": 59
+            }
+          }
+        }
+      ],
+      "channelTitle": "Rádio Clube 88.5fm",
+      "createdAt": "2026-09-13T07:08:56.273Z",
+      "keywords": [],
+      "lengthSeconds": 174,
+      "lengthText": "2:54",
+      "outlierScore": 960.3072983354673,
+      "publishDate": "2025-09-13",
+      "publishedAt": "2025-09-13T07:08:55.656Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/t4sUfAFKrIg/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4AfYJgALQBYoCDAgAEAEYTSBlKGUwDw==&rs=AOn4CLCAQo4Dy6K53kzFl7y8c3zOzcJe_g",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 166,
+              "2": 76,
+              "3": 8,
+              "4": 148,
+              "5": 226,
+              "6": 244,
+              "7": 213,
+              "8": 119,
+              "9": 124,
+              "10": 178,
+              "11": 60
+            }
+          }
+        }
+      ],
+      "title": "RESIDENT FACES TENSE MOMENTS WITH PITBULL AFTER GATE OPENS IN SÃO JOÃO BATISTA",
+      "type": "video",
+      "updatedAt": "2026-09-13T07:08:56.273Z",
+      "viewCount": 1500000,
+      "id": "[object Object]",
+      "isEnglishOnly": false,
+      "score": null
+    },
+    {
+      "videoId": "y4JILK7SGgM",
+      "categories": [],
+      "channelHandle": "HermeticGoldenDawn",
+      "channelId": "UCDL3VhWZ7Nf1bDuQZku8f0A",
+      "channelSubCount": 33000,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/tYRaVcJB3kumAB0JcfCZPjV7MGGFKCMnyYAal1NXQarCre8aNLwAdjLesxj8Q1i8nEQkRpsAfcg=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 97,
+              "3": 92,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 69,
+              "10": 205,
+              "11": 79
+            }
+          }
+        }
+      ],
+      "channelTitle": "Hermetic Order of the Golden Dawn® AO",
+      "createdAt": "2026-10-18T06:04:12.255Z",
+      "keywords": [],
+      "lengthSeconds": 37,
+      "lengthText": "0:37",
+      "outlierScore": 884.1463414634146,
+      "publishDate": "2026-09-18",
+      "publishedAt": "2026-09-18T06:04:12.016Z",
+      "publishedTimeText": "1 month ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/y4JILK7SGgM/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCXWa_b11x97mPDljsFaVFp9-rbGQ",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 97,
+              "3": 92,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 69,
+              "10": 205,
+              "11": 80
+            }
+          }
+        }
+      ],
+      "title": "Still Studying Magic? Start Practicing Golden Dawn Ritual",
+      "type": "video",
+      "updatedAt": "2026-10-18T06:04:12.255Z",
+      "viewCount": 145000,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    },
+    {
+      "videoId": "BWlFdZY8UH0",
+      "categories": [],
+      "channelHandle": "TheCivilLedger",
+      "channelId": "UCSBRB-YeByqhXhSb6oaYyjQ",
+      "channelSubCount": 118,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/fv5EdgIdrV1q4LHhlCbNXw1JGVkvx9xTlYWA1zCc8FvuqWShAsKcNjOFYKVKXR2v1pgcJDAfrw=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 213,
+              "2": 60,
+              "3": 186,
+              "4": 148,
+              "5": 226,
+              "6": 244,
+              "7": 213,
+              "8": 119,
+              "9": 176,
+              "10": 229,
+              "11": 127
+            }
+          }
+        }
+      ],
+      "channelTitle": "The Civil Ledger",
+      "createdAt": "2026-10-18T21:40:10.325Z",
+      "keywords": [],
+      "lengthSeconds": 43200,
+      "lengthText": "12:00:00",
+      "outlierScore": 736.8421052631579,
+      "publishDate": "2025-10-18",
+      "publishedAt": "2025-10-18T21:40:10.206Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/BWlFdZY8UH0/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYZSBlKGUwDw==&rs=AOn4CLCjGrcfmFF3hDCLf5HWdkYDAo34FA",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 213,
+              "2": 60,
+              "3": 186,
+              "4": 148,
+              "5": 226,
+              "6": 244,
+              "7": 213,
+              "8": 119,
+              "9": 176,
+              "10": 229,
+              "11": 128
+            }
+          }
+        }
+      ],
+      "title": "12 Hour Green Screen Background for VFX, Streaming and Relaxation | Golden Carrot | ffab07",
+      "type": "video",
+      "updatedAt": "2026-10-18T21:40:10.325Z",
+      "viewCount": 14000,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    },
+    {
+      "videoId": "sO3nIDubA0U",
+      "categories": [],
+      "channelHandle": "devil.game.001",
+      "channelId": "UCj08LMRNAjzsLsFz3bYml_w",
+      "channelSubCount": 3090,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/Nv1nnu-NsTfQ6iqgSwVkw6aXnmJF0jUSMW1zmVAqB9Lp7ydy7rCCSZ0mbj8Kd_cA7y4L8ETP=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 213,
+              "2": 107,
+              "3": 123,
+              "4": 251,
+              "5": 10,
+              "6": 186,
+              "7": 209,
+              "8": 114,
+              "9": 65,
+              "10": 86,
+              "11": 226
+            }
+          }
+        }
+      ],
+      "channelTitle": "@Anmol Game",
+      "createdAt": "2026-10-19T00:59:39.928Z",
+      "keywords": [],
+      "lengthSeconds": 302,
+      "lengthText": "5:02",
+      "outlierScore": 694.0980881130507,
+      "publishDate": "2025-10-19",
+      "publishedAt": "2025-10-19T00:59:39.793Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/sO3nIDubA0U/hqdefault.jpg?sqp=-oaymwEjCOADEI4CSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAGi85f_Aw4I9t6ZxgYY4OoEIOCoAQ==&rs=AOn4CLBqfjPGsK88GBic0a3cvyKVMAku7w&usqp=CBU",
+          "width": 480,
+          "height": 270,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 213,
+              "2": 107,
+              "3": 123,
+              "4": 251,
+              "5": 10,
+              "6": 186,
+              "7": 209,
+              "8": 114,
+              "9": 65,
+              "10": 86,
+              "11": 227
+            }
+          }
+        }
+      ],
+      "title": "Free fire 🔥 impossible 😱. #freefire #gamingvideos",
+      "type": "video",
+      "updatedAt": "2026-10-19T00:59:39.928Z",
+      "viewCount": 835000,
+      "id": "[object Object]",
+      "isEnglishOnly": false,
+      "score": null
+    },
+    {
+      "videoId": "gt54d5xQbas",
+      "categories": [],
+      "channelHandle": "TheHouseGT",
+      "channelId": "UCRR2-pyQPrPNDm5oOZOssPg",
+      "channelSubCount": 578,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/d6RDfT9isB8Mwbx4SMjxNhHcXfcwoWL4MEkVbQRhTD7SlB3a9PAj7JomhA2b_D_r8LxOHEUM=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 229,
+              "3": 230,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 4,
+              "10": 10,
+              "11": 153
+            }
+          }
+        }
+      ],
+      "channelTitle": "Paul Tayloe",
+      "createdAt": "2026-10-18T15:29:42.810Z",
+      "keywords": [],
+      "lengthSeconds": 1035,
+      "lengthText": "17:15",
+      "outlierScore": 670,
+      "publishDate": "2025-10-18",
+      "publishedAt": "2025-10-18T15:29:42.806Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/gt54d5xQbas/hqdefault.jpg?sqp=-oaymwEjCOADEI4CSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLBLJi7lXSz7GjtVvGu8osETrYWoCg",
+          "width": 480,
+          "height": 270,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 229,
+              "3": 230,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 4,
+              "10": 10,
+              "11": 154
+            }
+          }
+        }
+      ],
+      "title": "Click Chipping, it's what the Golden Tee  pros do",
+      "type": "video",
+      "updatedAt": "2026-10-18T15:29:42.810Z",
+      "viewCount": 6700,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    },
+    {
+      "videoId": "5IhowAszuzY",
+      "categories": [],
+      "channelHandle": "imRizUpStudio",
+      "channelId": "UCeyGKp9OdK7hmXlMgdk-IWw",
+      "channelSubCount": 1840,
+      "channelThumbnail": [
+        {
+          "url": "https://yt3.googleusercontent.com/MGax7b4LeB0N0bCdhB8Gc5hP6y3Y5VMMvdUOpmy8vQgtOURsUhT4EvTjhqUjjW2oRxnjxnBdMTc=s900-c-k-c0x00ffffff-no-rj",
+          "width": 900,
+          "height": 900,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 190,
+              "3": 48,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 204,
+              "10": 117,
+              "11": 165
+            }
+          }
+        }
+      ],
+      "channelTitle": "im Riz UpStudio",
+      "createdAt": "2026-10-18T12:40:16.634Z",
+      "keywords": [],
+      "lengthSeconds": 2099,
+      "lengthText": "34:59",
+      "outlierScore": 660.2564102564103,
+      "publishDate": "2025-10-18",
+      "publishedAt": "2025-10-18T12:40:16.592Z",
+      "publishedTimeText": "1 year ago",
+      "thumbnail": [
+        {
+          "url": "https://i.ytimg.com/vi/5IhowAszuzY/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYQyBaKHIwDw==&rs=AOn4CLAz7nhaQmxjQtM-XZhpu3K4XI6pwQ",
+          "width": 720,
+          "height": 404,
+          "_id": {
+            "buffer": {
+              "0": 106,
+              "1": 212,
+              "2": 190,
+              "3": 48,
+              "4": 240,
+              "5": 25,
+              "6": 104,
+              "7": 104,
+              "8": 101,
+              "9": 204,
+              "10": 117,
+              "11": 166
+            }
+          }
+        }
+      ],
+      "title": "Top 30 Golden Era Rock Ballads | Best Classic Rock Ballads That Changed Music",
+      "type": "video",
+      "updatedAt": "2026-10-18T12:40:16.634Z",
+      "viewCount": 103000,
+      "id": "[object Object]",
+      "isEnglishOnly": true,
+      "score": null
+    }
+  ],
+  "total": 255317,
+  "searchAfter": [
+    660.2564
+  ],
+  "query": "Golden Gate Bridge construction",
+  "message": "Found 255,317 videos matching \"Golden Gate Bridge construction\". For results beyond 10,000, use the searchAfter parameter with the value provided in the response",
+  "pagination": {
+    "currentPage": 1,
+    "totalPages": 25532,
+    "limit": 10,
+    "totalDocCount": 255317,
+    "maxPageSize": 1000,
+    "useSearchAfter": true,
+    "paginationType": "offset"
+  },
+  "filters": {
+    "sortBy": "outlierScore",
+    "sortOrder": "desc"
+  }
+}

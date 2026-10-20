@@ -1,0 +1,3 @@
+lane sandbox: elevated
+/tmp/lane.lwJlFD.sh: line 290: echo: write error: Permission denied
+rc=0

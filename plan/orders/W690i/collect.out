@@ -1,0 +1,52 @@
+Preparing worktree (detached HEAD ee73508)
+Updating files:   5% (397/7106)Updating files:   6% (427/7106)Updating files:   7% (498/7106)Updating files:   8% (569/7106)Updating files:   9% (640/7106)Updating files:   9% (645/7106)Updating files:   9% (674/7106)Updating files:   9% (705/7106)Updating files:  10% (711/7106)Updating files:  10% (737/7106)Updating files:  10% (771/7106)Updating files:  11% (782/7106)Updating files:  11% (802/7106)Updating files:  11% (833/7106)Updating files:  12% (853/7106)Updating files:  12% (919/7106)Updating files:  13% (924/7106)Updating files:  14% (995/7106)Updating files:  15% (1066/7106)Updating files:  16% (1137/7106)Updating files:  17% (1209/7106)Updating files:  18% (1280/7106)Updating files:  19% (1351/7106)Updating files:  20% (1422/7106)Updating files:  21% (1493/7106)Updating files:  21% (1495/7106)Updating files:  22% (1564/7106)Updating files:  23% (1635/7106)Updating files:  24% (1706/7106)Updating files:  25% (1777/7106)Updating files:  26% (1848/7106)Updating files:  27% (1919/7106)Updating files:  28% (1990/7106)Updating files:  28% (2030/7106)Updating files:  29% (2061/7106)Updating files:  30% (2132/7106)Updating files:  31% (2203/7106)Updating files:  32% (2274/7106)Updating files:  33% (2345/7106)Updating files:  34% (2417/7106)Updating files:  35% (2488/7106)Updating files:  36% (2559/7106)Updating files:  36% (2565/7106)Updating files:  37% (2630/7106)Updating files:  38% (2701/7106)Updating files:  39% (2772/7106)Updating files:  40% (2843/7106)Updating files:  41% (2914/7106)Updating files:  42% (2985/7106)Updating files:  42% (2996/7106)Updating files:  43% (3056/7106)Updating files:  44% (3127/7106)Updating files:  45% (3198/7106)Updating files:  46% (3269/7106)Updating files:  47% (3340/7106)Updating files:  48% (3411/7106)Updating files:  48% (3480/7106)Updating files:  49% (3482/7106)Updating files:  50% (3553/7106)Updating files:  51% (3625/7106)Updating files:  52% (3696/7106)Updating files:  53% (3767/7106)Updating files:  54% (3838/7106)Updating files:  55% (3909/7106)Updating files:  56% (3980/7106)Updating files:  56% (3991/7106)Updating files:  56% (4046/7106)Updating files:  57% (4051/7106)Updating files:  57% (4107/7106)Updating files:  58% (4122/7106)Updating files:  59% (4193/7106)Updating files:  60% (4264/7106)Updating files:  61% (4335/7106)Updating files:  62% (4406/7106)Updating files:  63% (4477/7106)Updating files:  63% (4500/7106)Updating files:  64% (4548/7106)Updating files:  65% (4619/7106)Updating files:  66% (4690/7106)Updating files:  67% (4762/7106)Updating files:  68% (4833/7106)Updating files:  69% (4904/7106)Updating files:  69% (4925/7106)Updating files:  70% (4975/7106)Updating files:  71% (5046/7106)Updating files:  72% (5117/7106)Updating files:  73% (5188/7106)Updating files:  74% (5259/7106)Updating files:  75% (5330/7106)Updating files:  75% (5389/7106)Updating files:  76% (5401/7106)Updating files:  77% (5472/7106)Updating files:  78% (5543/7106)Updating files:  79% (5614/7106)Updating files:  80% (5685/7106)Updating files:  81% (5756/7106)Updating files:  82% (5827/7106)Updating files:  83% (5898/7106)Updating files:  83% (5948/7106)Updating files:  84% (5970/7106)Updating files:  85% (6041/7106)Updating files:  86% (6112/7106)Updating files:  87% (6183/7106)Updating files:  88% (6254/7106)Updating files:  89% (6325/7106)Updating files:  90% (6396/7106)Updating files:  90% (6464/7106)Updating files:  91% (6467/7106)Updating files:  92% (6538/7106)Updating files:  93% (6609/7106)Updating files:  94% (6680/7106)Updating files:  95% (6751/7106)Updating files:  96% (6822/7106)Updating files:  97% (6893/7106)Updating files:  97% (6898/7106)Updating files:  98% (6964/7106)Updating files:  99% (7035/7106)Updating files: 100% (7106/7106)Updating files: 100% (7106/7106), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json       |  36 +++++
+ build/config/storage_budget.json      |  13 ++
+ build/schemas/RunLedgerV1.schema.json |  58 ++++++++
+ build/tools/lib/gate_file_tiers.mjs   |   8 ++
+ build/tools/lib/run_ledger.mjs        | 206 +++++++++++++++++++++++++++
+ build/tools/test_run_ledger.mjs       |  82 +++++++++++
+ plan/tools/blob_guard.sh              |  24 ++++
+ plan/tools/install_hooks.sh           |  55 ++++++--
+ plan/tools/lane.sh                    |   1 +
+ plan/tools/storage_guard.mjs          | 255 ++++++++++++++++++++++++++++++++++
+ plan/tools/test_storage_guard.mjs     |  84 +++++++++++
+ 11 files changed, 813 insertions(+), 9 deletions(-)
+ create mode 100644 build/config/storage_budget.json
+ create mode 100644 build/schemas/RunLedgerV1.schema.json
+ create mode 100644 build/tools/lib/run_ledger.mjs
+ create mode 100644 build/tools/test_run_ledger.mjs
+ create mode 100644 plan/tools/blob_guard.sh
+ create mode 100644 plan/tools/storage_guard.mjs
+ create mode 100644 plan/tools/test_storage_guard.mjs
+Updating ee73508..588de51
+Fast-forward
+ build/config/rule_registry.json       |  36 +++++
+ build/config/storage_budget.json      |  13 ++
+ build/schemas/RunLedgerV1.schema.json |  58 ++++++++
+ build/tools/lib/gate_file_tiers.mjs   |   8 ++
+ build/tools/lib/run_ledger.mjs        | 206 +++++++++++++++++++++++++++
+ build/tools/test_run_ledger.mjs       |  82 +++++++++++
+ plan/tools/blob_guard.sh              |  24 ++++
+ plan/tools/install_hooks.sh           |  55 ++++++--
+ plan/tools/lane.sh                    |   1 +
+ plan/tools/storage_guard.mjs          | 255 ++++++++++++++++++++++++++++++++++
+ plan/tools/test_storage_guard.mjs     |  84 +++++++++++
+ 11 files changed, 813 insertions(+), 9 deletions(-)
+ create mode 100644 build/config/storage_budget.json
+ create mode 100644 build/schemas/RunLedgerV1.schema.json
+ create mode 100644 build/tools/lib/run_ledger.mjs
+ create mode 100644 build/tools/test_run_ledger.mjs
+ create mode 100644 plan/tools/blob_guard.sh
+ create mode 100644 plan/tools/storage_guard.mjs
+ create mode 100644 plan/tools/test_storage_guard.mjs
+[codex/astra 4799edc] W690i COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W690i/COLLECTED.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W690i': Device or resource busy
+retired collect-W690i
+COLLECT_OK W690i
+rc=0

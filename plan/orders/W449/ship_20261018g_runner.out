@@ -1,0 +1,27 @@
+SHIP_DISK_BUDGET free=75046768640 floor=32212254720 removed=0 bytes=0
+[ship 19:26:38] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=1 reused=33
+ship preflight: READY (341476 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 19:27:43] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot e0923eced4da783fd79b3889f116f2bfba9aaab6efc77591132dc72c1cf5f684
+SHIP_PHASE_RECORDED snapshot e0923eced4da783fd79b3889f116f2bfba9aaab6efc77591132dc72c1cf5f684
+[ship 19:28:05] preship check
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+preship: no visible untracked engine files; declared runtime paths are gitignored
+SHIP_PHASE_REQUIRED bootstrap 88cca585ecf5b6f28299161defc69b4769a89e4de149a3f2d0ab231b1185efef source=f14182e942fbb88836d0f0d741eb9f88d026908abe5e06a3c2cf90d85b4239ac
+install identity unchanged
+preship: npm ci reused (install identity unchanged)
+preship: HyperFrames 0.8.67; engine sources resolved under C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel
+preship: the commit range includes a test file
+undefined-identifier scan: 1438 engine source files checked
+build/tools/p10_lock_compile.mjs:232:208: identifier unique
+undefined-identifier scan: FAIL (1 finding)
+PRESHIP_PHASE bootstrap seconds=15 status=failed
+[ship 19:28:38] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=0 explained=0 defects=0
+SHIP_WALLCLOCK_REVIEW SLOWER_FOR_SAME_WORK 124s preship none
+SHIP_PHASE_TREND preship OK 32768ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 90277ms baseline=61197ms
+rc=7

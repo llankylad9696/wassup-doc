@@ -1,0 +1,4 @@
+lane warning: storage over budget (see .tmp/storage_guard.log)
+lane sandbox: elevated
+/tmp/lane.MJVKNo.sh: line 292: echo: write error: Permission denied
+rc=0

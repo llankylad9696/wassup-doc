@@ -1,0 +1,40 @@
+Preparing worktree (detached HEAD cb49f0d)
+Updating files:   4% (335/7127)Updating files:   5% (357/7127)Updating files:   6% (428/7127)Updating files:   7% (499/7127)Updating files:   8% (571/7127)Updating files:   8% (639/7127)Updating files:   9% (642/7127)Updating files:   9% (669/7127)Updating files:   9% (694/7127)Updating files:  10% (713/7127)Updating files:  10% (722/7127)Updating files:  10% (741/7127)Updating files:  10% (767/7127)Updating files:  11% (784/7127)Updating files:  11% (786/7127)Updating files:  11% (806/7127)Updating files:  11% (832/7127)Updating files:  11% (855/7127)Updating files:  12% (856/7127)Updating files:  13% (927/7127)Updating files:  14% (998/7127)Updating files:  15% (1070/7127)Updating files:  16% (1141/7127)Updating files:  17% (1212/7127)Updating files:  18% (1283/7127)Updating files:  18% (1305/7127)Updating files:  19% (1355/7127)Updating files:  20% (1426/7127)Updating files:  21% (1497/7127)Updating files:  22% (1568/7127)Updating files:  23% (1640/7127)Updating files:  24% (1711/7127)Updating files:  25% (1782/7127)Updating files:  26% (1854/7127)Updating files:  26% (1893/7127)Updating files:  27% (1925/7127)Updating files:  28% (1996/7127)Updating files:  29% (2067/7127)Updating files:  30% (2139/7127)Updating files:  31% (2210/7127)Updating files:  32% (2281/7127)Updating files:  33% (2352/7127)Updating files:  34% (2424/7127)Updating files:  35% (2495/7127)Updating files:  35% (2555/7127)Updating files:  36% (2566/7127)Updating files:  37% (2637/7127)Updating files:  38% (2709/7127)Updating files:  39% (2780/7127)Updating files:  40% (2851/7127)Updating files:  41% (2923/7127)Updating files:  41% (2924/7127)Updating files:  42% (2994/7127)Updating files:  43% (3065/7127)Updating files:  44% (3136/7127)Updating files:  45% (3208/7127)Updating files:  46% (3279/7127)Updating files:  47% (3350/7127)Updating files:  47% (3406/7127)Updating files:  48% (3421/7127)Updating files:  49% (3493/7127)Updating files:  50% (3564/7127)Updating files:  51% (3635/7127)Updating files:  52% (3707/7127)Updating files:  53% (3778/7127)Updating files:  54% (3849/7127)Updating files:  55% (3920/7127)Updating files:  55% (3954/7127)Updating files:  56% (3992/7127)Updating files:  56% (4054/7127)Updating files:  57% (4063/7127)Updating files:  58% (4134/7127)Updating files:  59% (4205/7127)Updating files:  60% (4277/7127)Updating files:  61% (4348/7127)Updating files:  62% (4419/7127)Updating files:  62% (4485/7127)Updating files:  63% (4491/7127)Updating files:  64% (4562/7127)Updating files:  65% (4633/7127)Updating files:  66% (4704/7127)Updating files:  67% (4776/7127)Updating files:  68% (4847/7127)Updating files:  69% (4918/7127)Updating files:  70% (4989/7127)Updating files:  70% (4990/7127)Updating files:  71% (5061/7127)Updating files:  72% (5132/7127)Updating files:  73% (5203/7127)Updating files:  74% (5274/7127)Updating files:  75% (5346/7127)Updating files:  76% (5417/7127)Updating files:  77% (5488/7127)Updating files:  78% (5560/7127)Updating files:  78% (5591/7127)Updating files:  79% (5631/7127)Updating files:  80% (5702/7127)Updating files:  81% (5773/7127)Updating files:  82% (5845/7127)Updating files:  83% (5916/7127)Updating files:  84% (5987/7127)Updating files:  85% (6058/7127)Updating files:  86% (6130/7127)Updating files:  87% (6201/7127)Updating files:  87% (6234/7127)Updating files:  88% (6272/7127)Updating files:  89% (6344/7127)Updating files:  90% (6415/7127)Updating files:  91% (6486/7127)Updating files:  92% (6557/7127)Updating files:  93% (6629/7127)Updating files:  94% (6700/7127)Updating files:  94% (6770/7127)Updating files:  95% (6771/7127)Updating files:  96% (6842/7127)Updating files:  97% (6914/7127)Updating files:  98% (6985/7127)Updating files:  99% (7056/7127)Updating files: 100% (7127/7127)Updating files: 100% (7127/7127), done.
+Merge made by the 'ort' strategy.
+ build/config/archive_pull_policy.json   | 169 +++++++++++++++++
+ build/config/rule_registry.json         |  43 +++++
+ build/schemas/ArchivePullV1.schema.json |  84 +++++++++
+ build/tools/archive_pull_probe.mjs      |  65 +++++++
+ build/tools/lib/archive_pull.mjs        | 317 ++++++++++++++++++++++++++++++++
+ build/tools/lib/gate_file_tiers.mjs     |   3 +
+ build/tools/test_w690e_archive_pull.mjs | 127 +++++++++++++
+ 7 files changed, 808 insertions(+)
+ create mode 100644 build/config/archive_pull_policy.json
+ create mode 100644 build/schemas/ArchivePullV1.schema.json
+ create mode 100644 build/tools/archive_pull_probe.mjs
+ create mode 100644 build/tools/lib/archive_pull.mjs
+ create mode 100644 build/tools/test_w690e_archive_pull.mjs
+Updating cb49f0d..5764b41
+Fast-forward
+ build/config/archive_pull_policy.json   | 169 +++++++++++++++++
+ build/config/rule_registry.json         |  43 +++++
+ build/schemas/ArchivePullV1.schema.json |  84 +++++++++
+ build/tools/archive_pull_probe.mjs      |  65 +++++++
+ build/tools/lib/archive_pull.mjs        | 317 ++++++++++++++++++++++++++++++++
+ build/tools/lib/gate_file_tiers.mjs     |   3 +
+ build/tools/test_w690e_archive_pull.mjs | 127 +++++++++++++
+ 7 files changed, 808 insertions(+)
+ create mode 100644 build/config/archive_pull_policy.json
+ create mode 100644 build/schemas/ArchivePullV1.schema.json
+ create mode 100644 build/tools/archive_pull_probe.mjs
+ create mode 100644 build/tools/lib/archive_pull.mjs
+ create mode 100644 build/tools/test_w690e_archive_pull.mjs
+[codex/astra d6df6ca] W690e COLLECTED
+ 3 files changed, 11 insertions(+)
+ create mode 100644 plan/orders/W690e/COLLECTED.md
+ create mode 100644 plan/orders/W690i/W690i.report.md
+ create mode 100644 plan/orders/W690i/W690i.run1.report.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W690e': Device or resource busy
+retired collect-W690e
+COLLECT_OK W690e
+rc=0

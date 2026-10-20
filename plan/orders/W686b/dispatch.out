@@ -1,0 +1,3 @@
+lane sandbox: elevated
+/tmp/lane.JxZOFu.sh: line 291: echo: write error: Permission denied
+rc=0

@@ -1,0 +1,172 @@
+W691 raw pull, part2 (Titanic Works, engineering megaprojects)
+Pull date: 2026-10-20
+Read-only: no publish, update, reply, generate, or edit tools were called.
+Save rule: each tool result written to its own file immediately after the call.
+
+FORMAT DISCLOSURES
+- Files are .txt, not .json, because each file mixes a text header with a JSON block.
+- vidIQ files 01-20 hold the "Keyword data (JSON)" block as returned.
+- NexLev files 21-30 hold the search_videos result. In 21-30, nested objects were
+  compacted onto fewer lines. Values are unchanged, but the text is not byte-identical
+  to the tool output.
+- File 21: a transcription error (TYisa_2zFmc updatedAt year 2025 instead of 2026) was
+  found and corrected by rewriting the file.
+- vidIQ raw output for queries 11-15 and 18-20 was lost from working context and was
+  recovered from the session transcript.
+- vidIQ queries 16 ("megaproject") and 17 ("engineering documentary") were re-run on
+  2026-10-20 because their original transcript lines could not be read back. Files 16 and 17
+  are the re-run results.
+
+TOOL ERRORS AND INCOMPLETE RUN
+- NexLev search_videos hit the FREE-plan limit: 10 calls per 24 hours. The limit was
+  reached on the 10th call (file 30). The 11th call (file 31) returned the rate-limit error.
+- NexLev queries not run (blocked by the rate limit): Brooklyn Bridge construction is
+  saved only as the error (file 31). Not attempted: Itaipu Dam, Big Dig Boston, Seikan
+  Tunnel, Grand Coulee Dam, megaproject, engineering documentary, abandoned megaprojects,
+  failed megaprojects, construction history.
+- Resume: rerun those queries after the NexLev limit resets, or after a plan upgrade.
+  Use the same parameters and file numbering (NN = 20 + query index).
+
+DATA NOTE (observation, not a tool error)
+- NexLev search_videos results for queries 1-10 are mostly off-topic relative to the query
+  (for example, unrelated news, games, real estate, and pharmacy videos). Results were not
+  filtered or ranked.
+
+FILE LIST
+
+00_nexlev_tools.txt
+  Tool: none (plain-text list of NexLev tool names)
+
+01_vidiq_keyword_research_hoover-dam.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Hoover Dam" (research mode)
+
+02_vidiq_keyword_research_hoover-dam-construction.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Hoover Dam construction" (research mode)
+
+03_vidiq_keyword_research_panama-canal.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Panama Canal" (research mode)
+
+04_vidiq_keyword_research_channel-tunnel.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Channel Tunnel" (research mode)
+
+05_vidiq_keyword_research_golden-gate-bridge-construction.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Golden Gate Bridge construction" (research mode)
+
+06_vidiq_keyword_research_three-gorges-dam.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Three Gorges Dam" (research mode)
+
+07_vidiq_keyword_research_empire-state-building-construction.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Empire State Building construction" (research mode)
+
+08_vidiq_keyword_research_suez-canal.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Suez Canal" (research mode)
+
+09_vidiq_keyword_research_burj-khalifa-construction.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Burj Khalifa construction" (research mode)
+
+10_vidiq_keyword_research_transcontinental-railroad.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Transcontinental Railroad" (research mode)
+
+11_vidiq_keyword_research_brooklyn-bridge-construction.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Brooklyn Bridge construction" (research mode)
+
+12_vidiq_keyword_research_itaipu-dam.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Itaipu Dam" (research mode)
+
+13_vidiq_keyword_research_big-dig-boston.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Big Dig Boston" (research mode)
+
+14_vidiq_keyword_research_seikan-tunnel.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Seikan Tunnel" (research mode)
+
+15_vidiq_keyword_research_grand-coulee-dam.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "Grand Coulee Dam" (research mode)
+
+16_vidiq_keyword_research_megaproject.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "megaproject" (research mode). Re-run 2026-10-20 (see disclosures).
+
+17_vidiq_keyword_research_engineering-documentary.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "engineering documentary" (research mode). Re-run 2026-10-20 (see disclosures).
+
+18_vidiq_keyword_research_abandoned-megaprojects.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "abandoned megaprojects" (research mode)
+
+19_vidiq_keyword_research_failed-megaprojects.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "failed megaprojects" (research mode)
+
+20_vidiq_keyword_research_construction-history.txt
+  Tool: mcp__claude_ai_VidIQ__vidiq_keyword_research
+  Args: query "construction history" (research mode)
+
+21_nexlev_search_videos_hoover-dam.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Hoover Dam","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+22_nexlev_search_videos_hoover-dam-construction.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Hoover Dam construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+23_nexlev_search_videos_panama-canal.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Panama Canal","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+24_nexlev_search_videos_channel-tunnel.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Channel Tunnel","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+25_nexlev_search_videos_golden-gate-bridge-construction.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Golden Gate Bridge construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+26_nexlev_search_videos_three-gorges-dam.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Three Gorges Dam","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+27_nexlev_search_videos_empire-state-building-construction.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Empire State Building construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+28_nexlev_search_videos_suez-canal.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Suez Canal","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+29_nexlev_search_videos_burj-khalifa-construction.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Burj Khalifa construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+30_nexlev_search_videos_transcontinental-railroad.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Transcontinental Railroad","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+31_nexlev_search_videos_brooklyn-bridge-construction.txt
+  Tool: mcp__claude_ai_Nexlev__search_videos
+  Args: {"query":"Brooklyn Bridge construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+  Result: RATE LIMIT ERROR (FREE plan, 10/10 calls in 24 h). Error text saved verbatim.
+
+99_index.txt
+  This file.
+
+NOT RUN (blocked by NexLev rate limit)
+  Itaipu Dam; Big Dig Boston; Seikan Tunnel; Grand Coulee Dam; megaproject;
+  engineering documentary; abandoned megaprojects; failed megaprojects; construction history.
+  Planned files: 32-40 would be NN = 20 + query index for these queries (Itaipu = 32, ... construction history = 40).
+  Note: the brief's NexLev queries for 11-20 map to files 31-40. Construction history = 40 is the final NexLev file.

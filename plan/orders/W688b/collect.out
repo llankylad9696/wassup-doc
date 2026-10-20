@@ -1,0 +1,47 @@
+Preparing worktree (detached HEAD 58361fe)
+Updating files:   5% (371/6981)Updating files:   6% (419/6981)Updating files:   7% (489/6981)Updating files:   8% (559/6981)Updating files:   9% (629/6981)Updating files:   9% (643/6981)Updating files:   9% (670/6981)Updating files:   9% (694/6981)Updating files:  10% (699/6981)Updating files:  10% (722/6981)Updating files:  10% (743/6981)Updating files:  10% (767/6981)Updating files:  11% (768/6981)Updating files:  11% (786/6981)Updating files:  11% (812/6981)Updating files:  11% (837/6981)Updating files:  12% (838/6981)Updating files:  12% (860/6981)Updating files:  13% (908/6981)Updating files:  14% (978/6981)Updating files:  15% (1048/6981)Updating files:  16% (1117/6981)Updating files:  17% (1187/6981)Updating files:  18% (1257/6981)Updating files:  19% (1327/6981)Updating files:  20% (1397/6981)Updating files:  20% (1415/6981)Updating files:  21% (1467/6981)Updating files:  22% (1536/6981)Updating files:  23% (1606/6981)Updating files:  24% (1676/6981)Updating files:  25% (1746/6981)Updating files:  26% (1816/6981)Updating files:  27% (1885/6981)Updating files:  28% (1955/6981)Updating files:  29% (2025/6981)Updating files:  29% (2083/6981)Updating files:  30% (2095/6981)Updating files:  31% (2165/6981)Updating files:  32% (2234/6981)Updating files:  33% (2304/6981)Updating files:  34% (2374/6981)Updating files:  35% (2444/6981)Updating files:  36% (2514/6981)Updating files:  37% (2583/6981)Updating files:  37% (2649/6981)Updating files:  38% (2653/6981)Updating files:  39% (2723/6981)Updating files:  40% (2793/6981)Updating files:  41% (2863/6981)Updating files:  41% (2914/6981)Updating files:  42% (2933/6981)Updating files:  43% (3002/6981)Updating files:  44% (3072/6981)Updating files:  45% (3142/6981)Updating files:  46% (3212/6981)Updating files:  47% (3282/6981)Updating files:  47% (3306/6981)Updating files:  48% (3351/6981)Updating files:  49% (3421/6981)Updating files:  50% (3491/6981)Updating files:  51% (3561/6981)Updating files:  52% (3631/6981)Updating files:  53% (3700/6981)Updating files:  53% (3735/6981)Updating files:  54% (3770/6981)Updating files:  55% (3840/6981)Updating files:  56% (3910/6981)Updating files:  57% (3980/6981)Updating files:  57% (4042/6981)Updating files:  58% (4049/6981)Updating files:  58% (4063/6981)Updating files:  59% (4119/6981)Updating files:  60% (4189/6981)Updating files:  61% (4259/6981)Updating files:  62% (4329/6981)Updating files:  63% (4399/6981)Updating files:  64% (4468/6981)Updating files:  64% (4490/6981)Updating files:  65% (4538/6981)Updating files:  66% (4608/6981)Updating files:  67% (4678/6981)Updating files:  68% (4748/6981)Updating files:  69% (4817/6981)Updating files:  70% (4887/6981)Updating files:  70% (4930/6981)Updating files:  71% (4957/6981)Updating files:  72% (5027/6981)Updating files:  73% (5097/6981)Updating files:  74% (5166/6981)Updating files:  75% (5236/6981)Updating files:  76% (5306/6981)Updating files:  76% (5361/6981)Updating files:  77% (5376/6981)Updating files:  78% (5446/6981)Updating files:  79% (5515/6981)Updating files:  80% (5585/6981)Updating files:  81% (5655/6981)Updating files:  82% (5725/6981)Updating files:  82% (5773/6981)Updating files:  83% (5795/6981)Updating files:  84% (5865/6981)Updating files:  85% (5934/6981)Updating files:  86% (6004/6981)Updating files:  87% (6074/6981)Updating files:  88% (6144/6981)Updating files:  89% (6214/6981)Updating files:  89% (6215/6981)Updating files:  90% (6283/6981)Updating files:  91% (6353/6981)Updating files:  92% (6423/6981)Updating files:  93% (6493/6981)Updating files:  94% (6563/6981)Updating files:  95% (6632/6981)Updating files:  95% (6676/6981)Updating files:  96% (6702/6981)Updating files:  97% (6772/6981)Updating files:  98% (6842/6981)Updating files:  99% (6912/6981)Updating files: 100% (6981/6981)Updating files: 100% (6981/6981), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json             | 34 ++++++++++++++
+ build/tools/lib/gate_file_tiers.mjs         |  1 +
+ build/tools/lib/p07_mix_repair.mjs          | 35 +++++++++-----
+ build/tools/lib/p_stage_gates/P07.mjs       | 14 +++++-
+ build/tools/lib/shot_pacing.mjs             | 53 +++++++++++++++++++--
+ build/tools/p03_requirements.mjs            | 47 +++++++++++++------
+ build/tools/p07_allocate.mjs                | 45 ++++++++++++------
+ build/tools/p07_base_allocation.mjs         |  7 +--
+ build/tools/test_shot_splitting.mjs         | 13 +++++
+ build/tools/test_w688b_selection_limits.mjs | 73 +++++++++++++++++++++++++++++
+ 10 files changed, 275 insertions(+), 47 deletions(-)
+ create mode 100644 build/tools/test_w688b_selection_limits.mjs
+Updating 58361fe..87129ce
+Fast-forward
+ build/config/rule_registry.json             | 34 ++++++++++++++
+ build/tools/lib/gate_file_tiers.mjs         |  1 +
+ build/tools/lib/p07_mix_repair.mjs          | 35 +++++++++-----
+ build/tools/lib/p_stage_gates/P07.mjs       | 14 +++++-
+ build/tools/lib/shot_pacing.mjs             | 53 +++++++++++++++++++--
+ build/tools/p03_requirements.mjs            | 47 +++++++++++++------
+ build/tools/p07_allocate.mjs                | 45 ++++++++++++------
+ build/tools/p07_base_allocation.mjs         |  7 +--
+ build/tools/test_shot_splitting.mjs         | 13 +++++
+ build/tools/test_w688b_selection_limits.mjs | 73 +++++++++++++++++++++++++++++
+ 10 files changed, 275 insertions(+), 47 deletions(-)
+ create mode 100644 build/tools/test_w688b_selection_limits.mjs
+[codex/astra d4fb67f] W688b COLLECTED
+ 10 files changed, 461 insertions(+)
+ create mode 100644 plan/orders/W688b/COLLECTED.md
+ create mode 100644 plan/orders/W690a/W690a.md
+ create mode 100644 plan/orders/W690a/W690a.report.md
+ create mode 100644 plan/orders/W690a/facts.md
+ create mode 100644 plan/orders/W690b/W690b.md
+ create mode 100644 plan/orders/W690b/W690b.report.md
+ create mode 100644 plan/orders/W690b/facts.md
+ create mode 100644 plan/orders/W690d/W690d.md
+ create mode 100644 plan/orders/W690d/W690d.report.md
+ create mode 100644 plan/orders/W690d/facts.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W688b': Device or resource busy
+retired collect-W688b
+COLLECT_OK W688b
+rc=0

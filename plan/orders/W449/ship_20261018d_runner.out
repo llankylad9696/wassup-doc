@@ -1,0 +1,41 @@
+SHIP_DISK_BUDGET free=64833896448 floor=32212254720 removed=0 bytes=0
+[ship 14:23:42] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=1 reused=33
+ship preflight: READY (341476 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 14:24:50] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 512f447cc816b2fb3bbebbc9e2f382746ddedb6d3112337731865b0aca9aeddf
+SHIP_PHASE_RECORDED snapshot 512f447cc816b2fb3bbebbc9e2f382746ddedb6d3112337731865b0aca9aeddf
+[ship 14:25:20] preship check
+RERUN_REASON build/tools/test_episode_clear_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_clear_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_episode_flow.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_flow.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_episode_intake.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_intake.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_episode_worker_boundary.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_worker_boundary.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_evidence_card.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_evidence_card.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_execution_blueprint.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_execution_blueprint.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_explicit_episode_reservation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_explicit_episode_reservation.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_failure_policy.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_failure_policy.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_fair_use_fallback.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_fair_use_fallback.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_fetch_history_media_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_fetch_history_media_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_final_delivery_verification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_final_delivery_verification.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_flash_detection.mjs trace-incomplete:tool-unresolved-filter:0,tool-unresolved-filter:255)',tool-unresolved-filter:4),tool-unresolved-filter:8),tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+REUSE_IDENTITY build/tools/test_flash_detection.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+PRESHIP_PHASE test_pool seconds=1918 status=failed
+[ship 14:58:01] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=95 explained=94 defects=1
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 2066s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 1959892ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 104476ms baseline=61197ms

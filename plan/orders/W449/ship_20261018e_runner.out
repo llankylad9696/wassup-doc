@@ -1,0 +1,53 @@
+SHIP_DISK_BUDGET free=75427205120 floor=32212254720 removed=0 bytes=0
+[ship 14:57:41] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=1 reused=33
+ship preflight: READY (341476 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 14:59:53] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 06e41533be878a443573a759d967ee3a38d4c457e9728b38b1b70297a53bfe7f
+SHIP_PHASE_RECORDED snapshot 06e41533be878a443573a759d967ee3a38d4c457e9728b38b1b70297a53bfe7f
+[ship 15:00:34] preship check
+PASS build/tools/test_still_motion.mjs outputBytes=148
+REUSED PASS build/tools/test_streaming_batch_hash.mjs outputBytes=0
+REUSED PASS build/tools/test_streaming_json.mjs outputBytes=0
+REUSED PASS build/tools/test_temporal_frame_packet.mjs outputBytes=0
+REUSED PASS build/tools/test_test_temp.mjs outputBytes=0
+REUSED PASS build/tools/test_tracking_result.mjs outputBytes=0
+PASS build/tools/test_transcript_path.mjs outputBytes=881
+REUSED PASS build/tools/test_transparent_image_artifacts.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_hyperframes_binaries.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_stat_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_verified_release_cache.mjs outputBytes=0
+REUSED PASS build/tools/test_vo_master.mjs outputBytes=0
+REUSED PASS build/tools/test_w248b_scale_risks.mjs outputBytes=0
+REUSED PASS build/tools/test_w503_text_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_w506_premium_gates.mjs outputBytes=0
+PASS build/tools/test_w578_p05_judge_route.mjs outputBytes=32
+REUSED PASS build/tools/test_w580_download_retry_cap.mjs outputBytes=0
+REUSED PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=0
+REUSED PASS build/tools/test_workstation_acceptance_s15_s30.mjs outputBytes=0
+AFFECTED_TESTS_SUMMARY passed=437 failed=2
+HARDENING_SUMMARY mode=all executions=219 reused=324 total=543 passed=542 failed=1
+PRESHIP_CRITICAL_PATH seconds=1277.27 wallSeconds=1604.89 utilisation=32.2% executions=222 chain=build/tools/test_engine_release_train.mjs,build/tools/test_w593_lineage_incremental.mjs poolSeconds=2732.55
+FAILED_TESTS=build/tools/test_p_stage_runtime.mjs,plan/tools/test_stale_state.mjs
+PRESHIP_PHASE test_pool seconds=2760 status=failed
+[ship 15:47:27] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=222 explained=210 defects=12
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE tool-cwd-in-root:bash,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-1876,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMTQwNTIudG1wIg,input-
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT plan/tools/test_stale_state.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 2993s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 2807268ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 179391ms baseline=61197ms
+rc=7
