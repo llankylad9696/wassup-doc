@@ -863,6 +863,25 @@
       "status": "enforced"
     },
     {
+      "id": "archival-video-conform",
+      "statement": "Archival video derivatives conform frame cadence by duplicate or drop, blur-fill narrow archival picture to delivery dimensions, and strip source audio without changing native playback speed.",
+      "source": "plan/orders/W696b (frozen 2026-10-20); build/config/media_enhance_policy.json archivalConform",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_media_enhance.mjs",
+          "symbol": "enhancePSelectedMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696b_archival_conform.mjs",
+          "symbol": "archival-video-conform",
+          "assertion": "archival-video-conform: archival inputs get fps conform, blur fill, and stripped audio"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "final-media-qa-assembled-file",
       "statement": "P12 measures loudness, picture and audio defects, photosensitivity flashes, stream synchronization, and caption text accuracy against the assembled final file before accepting the delivery package.",
       "source": "build/tools/lib/final_media_qa.mjs; build/schemas/FinalMediaQaV1.schema.json; plan/orders/W696a",

@@ -1008,6 +1008,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w690o_nara_moving_images.mjs",
   "build/tools/lib/final_media_qa.mjs",
   "build/tools/test_w696a_final_media_qa.mjs",
+  "build/tools/test_w696b_archival_conform.mjs",
   "plan/tools/storage_guard.mjs",
   "plan/tools/blob_guard.sh",
   "plan/tools/install_hooks.sh",

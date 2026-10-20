@@ -29,7 +29,7 @@ import {unitMediaError} from "./p_visual_integrity.mjs";
 
 export const MEDIA_ENHANCEMENT_SCHEMA="MediaEnhancementV1";
 export const EVIDENTIARY_REASON="evidentiary source remains truthful";
-const PROBE_VERSION=2,RECIPE_VERSION=1,PW=160,PH=90,POOL_LIMIT=2;
+const PROBE_VERSION=3,RECIPE_VERSION=1,PW=160,PH=90,POOL_LIMIT=2;
 const DEFAULT_LIMITS=Object.freeze({
   maxTotalCropFraction:0.35,   // letterbox + ticker crop may never remove more than this share of the picture
   minWideBandFraction:0.6,     // an overlay at least this wide is a ticker/bar: cropped away, never blurred
@@ -152,13 +152,19 @@ export function detectOverlaysInView(frames,w,h,offset={x:0,y:0},limits=DEFAULT_
   return found.some(row=>row.type==="news-ticker")?found.filter(row=>row.type==="news-ticker"||!row.corner.startsWith("bottom-")):found;
 }
 
+function frameRateFromProbe(stderr){
+  const videoLine=asText(stderr).match(/(?:^|\n)\s*Stream #\d+:\d+[^\r\n]*Video:[^\r\n]*/i)?.[0]||"";
+  const match=videoLine.match(/\b(\d+(?:\.\d+)?)\s+(?:fps|tbr)\b/i),value=match?Number(match[1]):NaN;
+  return Number.isFinite(value)&&value>0?value:null;
+}
+
 async function probeAsset({asset,source,kind,workspace,runner,ffmpeg}){
   const width=Number(asset.geometry?.width),height=Number(asset.geometry?.height);
   if(!(width>0&&height>0))throw fail("MISSING_FIELD",`visual ${asset.assetId} lacks measured geometry`);
   const file=path.join(workspace,"probes",`${asset.sourceHash}.json`);
   const saved=readJsonQuiet(file);
   if(saved&&saved.probeVersion===PROBE_VERSION&&saved.sourceHash===asset.sourceHash&&saved.kind===kind&&saved.width===width&&saved.height===height)return {...saved,probeCached:true};
-  let frames=[],interlaced=false;
+  let frames=[],interlaced=false,frameRate=null;
   if(kind==="video"){
     const sample=async seek=>{
       const result=await exec(runner,ffmpeg,["-hide_banner","-loglevel","info",...(seek?["-ss","0.5"]:[]),"-i",source,"-vf",`fps=2,scale=${PW}:${PH}:flags=area,format=gray`,"-frames:v","6","-an","-f","rawvideo","pipe:1"],{encoding:null});
@@ -169,7 +175,9 @@ async function probeAsset({asset,source,kind,workspace,runner,ffmpeg}){
     let attempt=await sample(true);const defect=spawnDefect(attempt.result);if(defect)throw defect;if(!attempt.rows.length)attempt=await sample(false);
     if(attempt.result.status!==0||!attempt.rows.length)throw fail("COVERAGE_BLOCK",`enhancement probe failed for ${asset.assetId}: ${attempt.result.error?.code||attempt.result.status}`);
     frames=attempt.rows;
-    interlaced=/Stream #\d+:\d+[^\n]*Video:[^\n]*\((?:[^)]*,\s*)?(?:top first|bottom first)\)/i.test(asText(attempt.result.stderr));
+    const stderr=asText(attempt.result.stderr);
+    interlaced=/Stream #\d+:\d+[^\n]*Video:[^\n]*\((?:[^)]*,\s*)?(?:top first|bottom first)\)/i.test(stderr);
+    frameRate=frameRateFromProbe(stderr);
   }else{
     const raw=await sharp(source).removeAlpha().toColourspace("b-w").resize(PW,PH,{fit:"fill"}).raw().toBuffer();
     if(raw.length!==PW*PH)throw fail("COVERAGE_BLOCK",`enhancement probe produced an unexpected sample size for ${asset.assetId}`);
@@ -178,7 +186,7 @@ async function probeAsset({asset,source,kind,workspace,runner,ffmpeg}){
   const crop=detectLetterboxCrop(frames,PW,PH,{threshold:kind==="video"?18:10});
   const view=crop.detected?{frames:cropFrames(frames,PW,crop.crop),width:crop.crop.width,height:crop.crop.height,offset:{x:crop.crop.x,y:crop.crop.y}}:{frames,width:PW,height:PH,offset:{x:0,y:0}};
   const overlays=kind==="video"?detectOverlaysInView(view.frames,view.width,view.height,view.offset):[];
-  const record={probeVersion:PROBE_VERSION,sourceHash:asset.sourceHash,kind,width,height,frameCount:frames.length,interlaced,crop,overlays};
+  const record={probeVersion:PROBE_VERSION,sourceHash:asset.sourceHash,kind,width,height,frameCount:frames.length,frameRate,interlaced,crop,overlays};
   writeAtomic(file,JSON.stringify(record)+"\n");
   return {...record,probeCached:false};
 }
@@ -238,15 +246,17 @@ export function planGeometry({observed,limits=DEFAULT_LIMITS,protectedRegion=nul
 // Rendering helpers
 // ---------------------------------------------------------------------------------------------------------------------
 const VIDEO_ARGS=["-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-movflags","+faststart"];
-async function runFfmpeg({runner,ffmpeg,source,filters,kind,temp}){
+const VIDEO_ONLY_ARGS=["-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-movflags","+faststart"];
+async function runFfmpeg({runner,ffmpeg,source,filters,filterComplex=null,stripAudio=false,kind,temp}){
+  const visualFilters=filterComplex?["-filter_complex",filterComplex,"-map","[out]"]:filters.length?["-vf",filters.join(","),...(kind==="video"?["-map","0:v:0"]:[])]:[];
   const args=kind==="video"
-    ?["-v","error","-i",source,"-vf",filters.join(","),"-map","0:v:0","-map","0:a?",...VIDEO_ARGS,"-y",temp]
-    :["-v","error","-i",source,"-vf",filters.join(","),"-frames:v","1","-y",temp];
+    ?["-v","error","-i",source,...visualFilters,...(stripAudio?["-an"]:["-map","0:a?"]),...(stripAudio?VIDEO_ONLY_ARGS:VIDEO_ARGS),"-y",temp]
+    :["-v","error","-i",source,...visualFilters,"-frames:v","1","-y",temp];
   const result=await exec(runner,ffmpeg,args,{encoding:"utf8"});
   const defect=spawnDefect(result);if(defect)throw defect;
   if(result.status!==0||!fs.existsSync(temp))throw fail("COVERAGE_BLOCK",`enhancement render failed: ${asText(result.stderr||result.error?.code||result.status).slice(-300)}`);
 }
-const relevantPolicy=(policy,limits)=>({enabled:policy.enabled===true,upscale:policy.upscale||null,filmRestore:policy.filmRestore||null,limits,recipeVersion:RECIPE_VERSION,encoder:VIDEO_ARGS});
+const relevantPolicy=(policy,limits)=>({enabled:policy.enabled===true,upscale:policy.upscale||null,filmRestore:policy.filmRestore||null,archivalConform:policy.archivalConform||null,limits,recipeVersion:RECIPE_VERSION,encoder:VIDEO_ARGS});
 
 function archivalSource(asset,candidate){
   return ARCHIVE_PROVIDER.test([asset.recipe?.providerId,candidate?.providerId,asset.mediaKind,asset.sourceType].filter(Boolean).join(" "));
@@ -262,11 +272,12 @@ function generatedSource(asset,candidate){
  */
 export async function enhancePSelectedMedia({
   root,episodeId,runId,renderGraph,assetManifest,candidates=[],framingPolicy=null,policy=null,protectedRegions={},
-  runner=spawnAsync,syncRunner=spawnSync,ffmpegPath=null,realEsrganPath=null,workspace=null,poolLimit=POOL_LIMIT,
+  deliveryProfile=null,runner=spawnAsync,syncRunner=spawnSync,ffmpegPath=null,realEsrganPath=null,workspace=null,poolLimit=POOL_LIMIT,
 }={}){
   if(!root||!Array.isArray(renderGraph?.nodes)||!Array.isArray(assetManifest?.assets)||!/^[a-zA-Z0-9_-]+$/.test(episodeId||"")||!/^[a-zA-Z0-9_-]+$/.test(runId||""))throw fail("MISSING_FIELD","P10 enhancement inputs are malformed");
   const base=path.resolve(root);
   const activePolicy=policy||loadMediaEnhancePolicy(base);
+  if(deliveryProfile&&(!Number.isFinite(Number(deliveryProfile.fps))||Number(deliveryProfile.fps)<=0||!Number.isInteger(Number(deliveryProfile.width))||Number(deliveryProfile.width)<=0||!Number.isInteger(Number(deliveryProfile.height))||Number(deliveryProfile.height)<=0))throw fail("MISSING_FIELD","P10 enhancement delivery profile is malformed");
   const limits={...DEFAULT_LIMITS,...(activePolicy.overlay||{})};
   const space=workspace?path.resolve(workspace):path.join(base,"build","runtime","pipeline",episodeId,"media-enhancement");
   const unchanged={renderGraph,assetClosure:null,assetManifest,provenance:{schemaVersion:MEDIA_ENHANCEMENT_SCHEMA,episodeId,runId,policyHash:renderGraphHash(relevantPolicy(activePolicy,limits)),poolLimit:0,rows:[]},changed:false};
@@ -321,6 +332,18 @@ export async function enhancePSelectedMedia({
     if(planned.delogos.length||planned.findings.some(f=>f.treatment==="crop-edge"))row.disclosureFlags.push("overlay-removed");
     const cropped={width:planned.rect.width,height:planned.rect.height};
     row.after=cropped;
+    const conform=archive&&activePolicy.archivalConform?.enabled===true?activePolicy.archivalConform:null;
+    if(conform&&deliveryProfile&&observed.frameRate!==null&&Math.abs(observed.frameRate-Number(deliveryProfile.fps))>0.01){filters.push(`fps=${deliveryProfile.fps}`);steps.push("fps-conform");}
+    let filterComplex=null;
+    if(conform&&deliveryProfile&&cropped.width/cropped.height<Number(conform.blurFillBelowAspect)){
+      const width=Number(deliveryProfile.width),height=Number(deliveryProfile.height),sigma=Number(conform.blurSigma),brightness=Number(conform.blurBrightness);
+      if(!(Number.isFinite(sigma)&&sigma>0&&Number.isFinite(brightness)))throw fail("MISSING_FIELD","P10 archival blur-fill policy is malformed");
+      const prefix=filters.length?`${filters.join(",")},`:"";
+      filterComplex=`[0:v]${prefix}split[fgsrc][bgsrc];[bgsrc]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},gblur=sigma=${sigma},eq=brightness=${brightness}[bg];[fgsrc]scale=${width}:${height}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[out]`;
+      steps.push("blur-fill");row.after={width,height};
+    }
+    const stripAudio=Boolean(conform&&kind==="video"&&conform.stripAudio===true);
+    if(stripAudio)steps.push("audio-stripped");
     // Still upscale: only to the size the framing actually needs, never for evidentiary or generated sources.
     let upscale=null;
     if(kind==="image"&&!evidentiary&&activePolicy.upscale?.enabled===true){
@@ -339,9 +362,9 @@ export async function enhancePSelectedMedia({
       }
     }
     const build=async upscalePlan=>{
-      const recipe={schemaVersion:MEDIA_ENHANCEMENT_SCHEMA,sourceSha256:asset.sourceHash,kind,filters:[...filters,...(upscalePlan?.engine==="lanczos"?[`scale=${upscalePlan.width}:${upscalePlan.height}:flags=lanczos`,"unsharp=5:5:0.35:5:5:0"]:[])],steps:[...steps,...(upscalePlan?[`upscale:${upscalePlan.engine}`]:[])],upscale:upscalePlan?{engine:upscalePlan.engine,scale:upscalePlan.scale}:null,policyHash};
+      const recipe={schemaVersion:MEDIA_ENHANCEMENT_SCHEMA,sourceSha256:asset.sourceHash,kind,filters:[...filters,...(upscalePlan?.engine==="lanczos"?[`scale=${upscalePlan.width}:${upscalePlan.height}:flags=lanczos`,"unsharp=5:5:0.35:5:5:0"]:[])],...(filterComplex?{filterComplex}:{}),steps:[...steps,...(upscalePlan?[`upscale:${upscalePlan.engine}`]:[])],upscale:upscalePlan?{engine:upscalePlan.engine,scale:upscalePlan.scale}:null,policyHash};
       const recipeHash=renderGraphHash(recipe),key=renderGraphHash({source:asset.sourceHash,recipe}),ext=kind==="video"?".mp4":".png";
-      if(!recipe.filters.length&&!upscalePlan)return {recipe,recipeHash,key,derivative:null};
+      if(!recipe.filters.length&&!filterComplex&&!upscalePlan&&!stripAudio)return {recipe,recipeHash,key,derivative:null};
       const destination=path.join(space,"derivatives",key+ext),sidecar=destination+".json";
       if(builds.has(key))return builds.get(key);
       const job=(async()=>{
@@ -354,11 +377,11 @@ export async function enhancePSelectedMedia({
           const ffmpegFilters=recipe.filters;
           if(upscalePlan?.engine==="realesrgan"){
             let input=source;
-            if(ffmpegFilters.length){await runFfmpeg({runner,ffmpeg,source,filters:ffmpegFilters,kind,temp:staged});input=staged;}
+            if(ffmpegFilters.length||filterComplex){await runFfmpeg({runner,ffmpeg,source,filters:ffmpegFilters,filterComplex,kind,temp:staged});input=staged;}
             const result=enhanceStillSync({sourceFile:input,sourceWidth:cropped.width,sourceHeight:cropped.height,targetWidth:upscalePlan.width,targetHeight:upscalePlan.height,upscaleRatio:upscalePlan.scale,mediaKind:textBearingKind(nodes),generated:false,root:base,outputFile:temp,policy:{...activePolicy,derivatives:{...(activePolicy.derivatives||{}),sidecar:false}},realEsrganPath:esrgan,ffmpegPath:ffmpeg,runner:syncRunner,originalRights:{receiptHash:asset.rightsReceiptHash}});
             if(result.status!=="enhanced")return {fallback:true,reason:result.reason||result.status};
             upscaleStatus="enhanced";
-          }else await runFfmpeg({runner,ffmpeg,source,filters:ffmpegFilters,kind,temp});
+          }else await runFfmpeg({runner,ffmpeg,source,filters:ffmpegFilters,filterComplex,stripAudio,kind,temp});
           renameLocked(temp,destination);
         }finally{fs.rmSync(temp,{force:true});fs.rmSync(staged,{force:true});}
         const sha256=hashFile(destination);
