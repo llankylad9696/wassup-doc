@@ -547,6 +547,25 @@
       "status": "enforced"
     },
     {
+      "id": "topic-candidates-automatic-cited",
+      "statement": "A01 automatic topic candidates are grounded in supplied research evidence and remaining slate rows; archive terms and per-candidate pulls are written with term-bound reuse evidence.",
+      "source": "plan/orders/W690p/W690p.md steps 2-5",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/topic_candidates.mjs",
+          "symbol": "proposeCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690p_topic_candidates.mjs",
+          "symbol": "testCandidateEvidenceGuards",
+          "assertion": "assert.equal(calls[0].task, \"topic-candidates\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "authoring-front-end-a01-a05-shot-bank-seed",
       "statement": "The AuthoringMapV1 orders A01 topic selection, A02 primary research, A03 archive pull and metadata-only shot-bank construction, A04 script authoring, A05 AI33 narration, and A06 retained-input intake; stage reuse binds input and upstream output hashes, and P04 seeds only requirements whose beat names a bank item.",
       "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order; P05 rights acceptance in build/tools/lib/candidate_checks.mjs:84-85",

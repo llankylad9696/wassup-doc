@@ -157,6 +157,7 @@ function normalizeInputs(root, inputs = {}) {
   const competitors = Array.isArray(inputs.competitors) ? inputs.competitors.map(String) : String(inputs.competitors || "").split(",").map(value => value.trim()).filter(Boolean);
   return {
     candidates: inputs.candidates == null || inputs.candidates === "" ? null : String(inputs.candidates),
+    slate: inputs.slate == null || inputs.slate === "" ? null : String(inputs.slate),
     research: researchDirs,
     terms: String(inputs.terms || ""),
     benchmark: inputs.benchmark == null || inputs.benchmark === "" ? null : String(inputs.benchmark),
@@ -209,6 +210,13 @@ function stageCommands({root, episode, channel, inputs, stageId}) {
   const topicWinner = WINNER_FILE(episode), researchInput = RESEARCH_FILE(episode), shotPrompt = SHOT_PROMPT_FILE(episode);
   const benchmark = inputs.benchmark || "research/channels/engineering-megaprojects/benchmark/benchmark.json";
   if (stageId === "A01") {
+    if (!inputs.candidates && inputs.slate) {
+      const candidates = `research/${episode}/topic_candidates.json`;
+      return [
+        {executable: "build/tools/topic_candidates.mjs", args: ["--episode", episode, "--research", inputs.research.join(","), "--slate", inputs.slate]},
+        {executable: "build/tools/topic_select.mjs", args: ["--candidates", candidates, "--research", inputs.research.join(","), "--episode", episode]},
+      ];
+    }
     if (!inputs.candidates) return [];
     return [{executable: "build/tools/topic_select.mjs", args: ["--candidates", inputs.candidates, "--research", inputs.research.join(","), "--episode", episode]}];
   }
@@ -260,6 +268,11 @@ function stageOutputPaths(root, mapRow, episode, stageId) {
 
 function stageInputFiles(root, episode, inputs, stageId) {
   if (stageId === "A01") {
+    if (!inputs.candidates && inputs.slate) {
+      return [...inputs.research.flatMap(directory => hashPath(root, directory, "research directory")),
+        ...hashPath(root, inputs.slate, "topic slate"),
+        ...hashPath(root, "build/config/platform_compliance_policy.json", "platform compliance policy")];
+    }
     if (!inputs.candidates) return hashPath(root, `research/${episode}/topic_decision.json`, "existing topic decision");
     const rows = [...hashPath(root, inputs.candidates, "topic candidates"), ...inputs.research.flatMap(directory => hashPath(root, directory, "research directory")), ...hashPath(root, "build/config/platform_compliance_policy.json", "platform compliance policy")];
     try {
@@ -349,6 +362,7 @@ export async function runAuthoring({root = process.cwd(), episode, channel, inpu
   insideRoot(base, normalized.terms, "archive pull terms");
   if (normalized.benchmark) insideRoot(base, normalized.benchmark, "benchmark");
   if (normalized.candidates) insideRoot(base, normalized.candidates, "topic candidates");
+  if (normalized.slate) insideRoot(base, normalized.slate, "topic slate");
   const startStage = from == null ? "A01" : String(from).toUpperCase();
   if (!/^A0[1-6]$/.test(startStage)) throw new TypeError("from must be A01 through A06");
   const map = loadAuthoringMap(base), runId = `authoring-${episodeId}`;
