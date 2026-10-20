@@ -78,7 +78,7 @@ function safeReleasePath(relative) {
 // channel_doctor predates the P00-P13 pipeline: its stage-check registry expects S01-S30 and has no P-stage requirements, so
 // those two check kinds are reported as not applicable (declared here, counted in the detail); every other doctor check counts.
 // Rewriting channel_doctor for the P pipeline is queued after EP001.
-export const LEGACY_DOCTOR_CHECK = /^(?:stage-check-registry|Pd{2}-checks)$/u;
+export const LEGACY_DOCTOR_CHECK = /^(?:stage-check-registry|P\d{2}-checks)$/u;
 export function doctorFailures(report) {
   return (report?.stages || []).flatMap(stage => (stage?.checks || [])
     .filter(check => check?.status === "FAIL" && !LEGACY_DOCTOR_CHECK.test(String(check.id || "")))
@@ -242,7 +242,12 @@ function liveReceiptState(receipt, providerId, nowMs) {
   return {fresh: true, stale: false, detail: "live receipt PASS within the validate-once window"};
 }
 
-export async function checkProviderReceipts({providerIds = [], requiredProviderIds = [], receiptsDirectory, now = new Date(), liveProbes = false, probeLive = null} = {}) {
+// The media classes a documentary episode cannot be made without; each needs at least one qualified provider. Before P04 there is
+// no media plan, so per-provider essentiality (provider_essentiality.mjs) cannot be computed; production excludes unqualified
+// providers and sources from the rest (adaptive sourcing), so the preflight blocks only on a class with no qualified provider.
+export const PREFLIGHT_REQUIRED_MEDIA_CLASSES = Object.freeze(["image", "video"]);
+
+export async function checkProviderReceipts({providerIds = [], requiredProviderIds = [], classProviders = {}, receiptsDirectory, now = new Date(), liveProbes = false, probeLive = null} = {}) {
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   if (!Number.isFinite(nowMs) || typeof receiptsDirectory !== "string" || !receiptsDirectory.trim()) return reportResult("FAIL", "provider receipt check inputs are invalid");
   if (!Array.isArray(providerIds) || providerIds.length === 0) return reportResult("FAIL", "no used media providers resolve from the channel and provider registry");
@@ -267,6 +272,9 @@ export async function checkProviderReceipts({providerIds = [], requiredProviderI
   // An optional provider without a current PASS receipt is excluded from sourcing (production qualification skips it); only a
   // required provider, or no qualified provider at all, blocks the run.
   if (!qualified.length) failures.push("no used provider has a current PASS receipt");
+  for (const [mediaClass, ids] of Object.entries(classProviders)) {
+    if (!ids.some(id => qualified.includes(id))) failures.push(`no qualified ${mediaClass} provider (candidates: ${ids.join(", ") || "none"})`);
+  }
   const excludedText = excluded.length ? `; excluded (no current PASS receipt): ${excluded.join("; ")}` : "";
   const detail = failures.length ? `provider qualification failures: ${failures.join("; ")}${excludedText}` : `${qualified.length} used provider qualification receipt(s) PASS within the validate-once window${excludedText}`;
   return reportResult(failures.length ? "FAIL" : "PASS", detail);
@@ -300,7 +308,10 @@ async function providersCheck({root, now = new Date(), liveProbes = false, env =
   if (!providers.length) return reportResult("FAIL", "provider registry contains no enabled media provider used by this channel");
   return checkProviderReceipts({
     providerIds: providers,
-    requiredProviderIds: (registry.providers || []).filter(row => row?.enabled === true && row?.required === true).map(row => row.id),
+    // provider_registry marks every enabled provider required:true (registration, not availability), so no single provider blocks;
+    // the required media classes do.
+    classProviders: Object.fromEntries(PREFLIGHT_REQUIRED_MEDIA_CLASSES.map(mediaClass => [mediaClass,
+      providers.filter(id => (registry.providers || []).find(row => row.id === id)?.capabilities?.includes(mediaClass))])),
     receiptsDirectory: path.join(engineRoot, "plan", "orders", "W287", "receipts"),
     now,
     liveProbes,

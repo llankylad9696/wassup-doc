@@ -7,6 +7,8 @@ import {validateAi33NarrationProfile, requireAi33NarrationProfile} from "./lib/n
 import {
   CHECK_IDS,
   checkProviderReceipts,
+  doctorFailures,
+  LEGACY_DOCTOR_CHECK,
   evaluateCredentials,
   main,
   requiredCredentialNames,
@@ -114,6 +116,19 @@ try {
     assert.ok(optional.detail.includes("excluded (no current PASS receipt): openverse: live receipt verdict is FAIL"), optional.detail);
     const required = await checkProviderReceipts({providerIds: ["nasa", "openverse"], requiredProviderIds: ["openverse"], receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
     assert.equal(required.status, "FAIL", "a required provider without a current PASS blocks");
+    const noVideo = await checkProviderReceipts({providerIds: ["nasa", "openverse"], classProviders: {image: ["nasa", "openverse"], video: ["openverse"]}, receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
+    assert.equal(noVideo.status, "FAIL", "a required media class with no qualified provider blocks");
+    assert.ok(noVideo.detail.includes("no qualified video provider"), noVideo.detail);
+    const covered = await checkProviderReceipts({providerIds: ["nasa", "openverse"], classProviders: {image: ["nasa"], video: ["nasa"]}, receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
+    assert.equal(covered.status, "PASS", "covered media classes pass with an excluded optional provider");
+  }
+
+  {
+    // Real channel_doctor report shape (2026-10-21): S-era stage-registry checks are not applicable; any other failure counts.
+    const report = {stages: [{id: "P00", checks: [{id: "P00-checks", status: "FAIL"}, {id: "stage-check-registry", status: "FAIL"}, {id: "narration-profile", status: "PASS"}]},
+      {id: "P01", checks: [{id: "P01-checks", status: "FAIL"}, {id: "credentials", status: "FAIL"}]}]};
+    assert.deepEqual(doctorFailures(report), ["P01:credentials"], "only non-legacy doctor failures count");
+    assert.ok(LEGACY_DOCTOR_CHECK.test("P13-checks") && !LEGACY_DOCTOR_CHECK.test("Pdd-checks"));
   }
 
   process.stdout.write("W698c run preflight tests passed.\n");
