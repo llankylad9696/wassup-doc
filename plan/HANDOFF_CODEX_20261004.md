@@ -6373,3 +6373,16 @@ Committed in lane worktrees (reviewed + director fixes): W694b 6f129bcc9 (insigh
 competitor_benchmark --cuts (shot classifier now retries). Next: review W698b/W698e; batch W697C = W694b W698a W698b W698c W698d
 W698e via scratchpad/batch_collect2.sh (pre-gate first); then ONE ship with nothing else running; run_preflight; retire the old
 channel EP001 job (production/jobs/titanic-works-v1 + inbox rev-1); EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
+
+## UPDATE 501 - 2026-10-20 (packaging upgrade lanes; batch W697C collecting)
+
+W698e reviewed + committed in its worktree f8fc16af3 (director fix: generated audio cues keep provider/model/requestId under
+`rights`, so the rights builder and validator accept that receipt; test added). W699f facts landed (.worktrees/W699f
+plan/orders/W699f/facts.md): P12 keeps the FIRST five valid titles, one thumbnail per concept, hardcoded selectedVariantId
+A-object-hero, no demand values to the writer, no competitor comparison, no package promise before the script.
+RUNNING: batch W697C (W694b W698a-e) via scratchpad/batch_collect2.sh - pre-gate all PASS, collect gate in .worktrees/collect-W697C;
+lanes W700b (P12 12 scored titles -> top 5; 6 thumbnails feed-tested -> top 3) and W700c (thumbnail_feed_test.mjs: real competitor
+thumbnails at mobile size, Opus vision ranking) - collect when their report lands; competitor_benchmark --cuts (Gemini 503 retries).
+W697C COLLECTED 9a1270445 (244/0 after the preflight:run allowlist fix). W700a order (package brief at A04) dispatched from it;
+collect when its report lands. Next: batch W697D = W700a W700b W700c; ONE ship with nothing else running; run_preflight; retire old channel EP001 job;
+EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
