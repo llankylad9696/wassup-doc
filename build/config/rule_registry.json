@@ -532,6 +532,36 @@
       "status": "enforced"
     },
     {
+      "id": "audience-insights-from-comments",
+      "statement": "AudienceInsightsV1 builds deterministic source-labelled questions, corrections, complaint and praise buckets, and topic requests from normalized comments using the shared comments classifier; fresh raw channel rows are reused for seven days and merged own-channel insights come first.",
+      "source": "plan/orders/W694c/W694c.md Steps 1-4; W694c acceptance contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/audience_insights.mjs",
+          "symbol": "buildInsights"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/audience_insights.mjs",
+          "symbol": "mergeInsights"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694c_audience_insights.mjs",
+          "symbol": "testBuildInsights",
+          "assertion": "assert.equal(insights.questions.length, 40"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694c_audience_insights.mjs",
+          "symbol": "testInjectedCollectorAndRawCache",
+          "assertion": "assert.equal(collectorCalls, 1, \"fresh raw cache skips the injected collector\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-retrieval-verbatim-two-source",
       "statement": "A02 research retrieval accepts only exact source-page quote substrings and marks a claim verified only when two independent primary sources support it; Wikipedia is tertiary and cannot satisfy the two-source requirement.",
       "source": "plan/orders/W690/W690.opus.md A02; plan/orders/W690n/W690n.md retrieval and verifier acceptance contract",

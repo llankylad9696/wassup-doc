@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tqp.invalid/schemas/AudienceInsightsV1.schema.json",
+  "title": "AudienceInsightsV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "channelSlug",
+    "createdAt",
+    "commentCount",
+    "videoCount",
+    "inputSha256",
+    "questions",
+    "corrections",
+    "complaints",
+    "praise",
+    "topicRequests"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "source": { "enum": ["competitor", "own"] },
+    "channelSlug": { "type": "string", "minLength": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "commentCount": { "type": "integer", "minimum": 0 },
+    "videoCount": { "type": "integer", "minimum": 0 },
+    "inputSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "questions": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/question" } },
+    "corrections": { "type": "array", "items": { "$ref": "#/$defs/correction" } },
+    "complaints": { "$ref": "#/$defs/buckets" },
+    "praise": { "$ref": "#/$defs/buckets" },
+    "topicRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "count", "likes"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "count": { "type": "integer", "minimum": 0 },
+          "likes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "likes", "videoId"],
+      "properties": {
+        "text": { "type": "string", "maxLength": 300 },
+        "likes": { "type": "integer", "minimum": 0 },
+        "videoId": { "type": "string", "minLength": 6, "maxLength": 20 }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "likes", "videoId"],
+      "properties": {
+        "text": { "type": "string", "maxLength": 300 },
+        "likes": { "type": "integer", "minimum": 0 },
+        "videoId": { "type": "string", "minLength": 6, "maxLength": 20 }
+      }
+    },
+    "correction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "likes", "videoId"],
+      "properties": {
+        "text": { "type": "string" },
+        "likes": { "type": "integer", "minimum": 0 },
+        "videoId": { "type": "string", "minLength": 6, "maxLength": 20 }
+      }
+    },
+    "bucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "count", "likes", "examples"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "count": { "type": "integer", "minimum": 0 },
+        "likes": { "type": "integer", "minimum": 0 },
+        "examples": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/comment" } }
+      }
+    },
+    "buckets": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/bucket" }
+    }
+  }
+}
