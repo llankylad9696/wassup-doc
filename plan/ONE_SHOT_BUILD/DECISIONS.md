@@ -170,3 +170,12 @@ full gate; (2) the full gate already reuses identity-unchanged passes (content-a
 inputs changed, so fixes to widely-read shared files (rule_registry.json, gate_file_tiers.mjs) are batched before the gate, not one at
 a time; (3) orders require tests on real-shaped inputs (the committed config/profile, gapped real alignment) and forbid positional
 assertions on shared registries; (4) the director reviews each lane diff against production call sites before the batch.
+
+## 2026-10-20 Wave C before EP001: narration direction + accuracy, run preflight, measured pacing binding, on-screen claim tracing
+
+User asked whether anything else a top professional would do remains. Director answer: yes. From the W695 audit, five items move
+before EP001 because they decide EP001's quality or whether the live run fails mid-way: A1/A3 narration direction (competitor
+comments: top complaint is AI/robotic voice, 7 comments / 469 likes), A2 narration word-error check (also gives W696a's caption
+check a real transcript), I4 one-command run preflight, P00 freezing the channel benchmark so P07 pacing uses measured competitor
+shot lengths (plus the live competitor_benchmark --cuts run), D6 on-screen numbers traced to verified claims. Facts lane W698f first,
+then implementation orders W698a-e. Everything else in the W695 tier-2 list stays after EP001.
