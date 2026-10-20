@@ -1,0 +1,220 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_stats",
+ "input": {
+  "channelId": "UC6n8I1UDTKP1IWjQMg6_TwA"
+ },
+ "at": "2026-10-19T22:50:28.449Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UC6n8I1UDTKP1IWjQMg6_TwA",
+  "title": "The B1M",
+  "thumbnail": "https://yt3.ggpht.com/ytc/AIdro_nja6vcyrzxCwZPPWo3bpfjrilOQWA3WHrzOTWsAIZSYlM=s240-c-k-c0x00ffffff-no-rj",
+  "country": "GB",
+  "defaultLanguage": null,
+  "publishedAt": "2012-02-05T19:40:45Z",
+  "topics": [
+   "Technology",
+   "Society",
+   "Lifestyle (sociology)"
+  ],
+  "currentStats": {
+   "subscribers": 4080000,
+   "views": 958847927,
+   "videos": 939
+  },
+  "growth": {
+   "subscribersGained": 10000,
+   "viewsGained": 18694347,
+   "videosPublished": 16
+  },
+  "dailyStats": [
+   {
+    "date": "2026-09-19",
+    "subscribers": 4070000,
+    "views": 940684665,
+    "videos": 924
+   },
+   {
+    "date": "2026-09-20",
+    "subscribers": 4070000,
+    "views": 941021597,
+    "videos": 924
+   },
+   {
+    "date": "2026-09-21",
+    "subscribers": 4070000,
+    "views": 941582324,
+    "videos": 926
+   },
+   {
+    "date": "2026-09-22",
+    "subscribers": 4070000,
+    "views": 942530381,
+    "videos": 926
+   },
+   {
+    "date": "2026-09-23",
+    "subscribers": 4070000,
+    "views": 943045508,
+    "videos": 924
+   },
+   {
+    "date": "2026-09-24",
+    "subscribers": 4070000,
+    "views": 943397980,
+    "videos": 929
+   },
+   {
+    "date": "2026-09-25",
+    "subscribers": 4070000,
+    "views": 944207221,
+    "videos": 929
+   },
+   {
+    "date": "2026-09-26",
+    "subscribers": 4070000,
+    "views": 944703808,
+    "videos": 929
+   },
+   {
+    "date": "2026-09-27",
+    "subscribers": 4070000,
+    "views": 945168433,
+    "videos": 929
+   },
+   {
+    "date": "2026-09-28",
+    "subscribers": 4080000,
+    "views": 945168433,
+    "videos": 930
+   },
+   {
+    "date": "2026-09-29",
+    "subscribers": 4080000,
+    "views": 945837439,
+    "videos": 930
+   },
+   {
+    "date": "2026-09-30",
+    "subscribers": 4080000,
+    "views": 947277767,
+    "videos": 932
+   },
+   {
+    "date": "2026-10-01",
+    "subscribers": 4080000,
+    "views": 948494050,
+    "videos": 932
+   },
+   {
+    "date": "2026-10-02",
+    "subscribers": 4080000,
+    "views": 949270124,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-03",
+    "subscribers": 4080000,
+    "views": 950012457,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-04",
+    "subscribers": 4080000,
+    "views": 950766107,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-05",
+    "subscribers": 4080000,
+    "views": 951326802,
+    "videos": 932
+   },
+   {
+    "date": "2026-10-06",
+    "subscribers": 4080000,
+    "views": 951721335,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-07",
+    "subscribers": 4080000,
+    "views": 952122047,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-08",
+    "subscribers": 4080000,
+    "views": 952496842,
+    "videos": 933
+   },
+   {
+    "date": "2026-10-09",
+    "subscribers": 4080000,
+    "views": 952714635,
+    "videos": 935
+   },
+   {
+    "date": "2026-10-10",
+    "subscribers": 4080000,
+    "views": 953114090,
+    "videos": 935
+   },
+   {
+    "date": "2026-10-11",
+    "subscribers": 4080000,
+    "views": 954186498,
+    "videos": 935
+   },
+   {
+    "date": "2026-10-12",
+    "subscribers": 4080000,
+    "views": 954186498,
+    "videos": 938
+   },
+   {
+    "date": "2026-10-13",
+    "subscribers": 4080000,
+    "views": 955525134,
+    "videos": 938
+   },
+   {
+    "date": "2026-10-14",
+    "subscribers": 4080000,
+    "views": 955755761,
+    "videos": 939
+   },
+   {
+    "date": "2026-10-15",
+    "subscribers": 4080000,
+    "views": 956445857,
+    "videos": 939
+   },
+   {
+    "date": "2026-10-16",
+    "subscribers": 4080000,
+    "views": 957446543,
+    "videos": 939
+   },
+   {
+    "date": "2026-10-17",
+    "subscribers": 4080000,
+    "views": 957935456,
+    "videos": 939
+   },
+   {
+    "date": "2026-10-18",
+    "subscribers": 4080000,
+    "views": 958394228,
+    "videos": 939
+   },
+   {
+    "date": "2026-10-19",
+    "subscribers": 4080000,
+    "views": 958847927,
+    "videos": 939
+   }
+  ]
+ }
+}

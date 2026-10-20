@@ -1,0 +1,11 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__search_viral_videos_small_channels",
+ "input": {
+  "query": "Erie Canal",
+  "limit": 25
+ },
+ "at": "2026-10-19T22:52:38.669Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": "Found 0 curated viral video(s).{\n  \"videos\": [],\n  \"total\": 0,\n  \"meta\": {\n    \"total\": 0,\n    \"page\": 1,\n    \"limit\": 25,\n    \"totalPages\": 0,\n    \"sortBy\": \"createdAt\",\n    \"sortOrder\": \"desc\",\n    \"maxPublishedAgeDays\": 90\n  },\n  \"filters\": {\n    \"query\": \"Erie Canal\",\n    \"sortBy\": \"createdAt\",\n    \"sortOrder\": \"desc\"\n  }\n}"
+}

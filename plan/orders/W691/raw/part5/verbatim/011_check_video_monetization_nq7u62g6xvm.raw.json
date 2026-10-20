@@ -1,0 +1,10 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+ "input": {
+  "videoId": "NQ7u62G6xVM"
+ },
+ "at": "2026-10-19T22:52:36.993Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": "Error: Failed to check video monetization: Request failed with status code 429"
+}

@@ -7,12 +7,13 @@ import {validateOverlayResolution,pendingShotRows} from "../../p07_overlay_resol
 import {requiresOverlay} from "../shot_units.mjs";
 import {buildOverlayOptions} from "../../p07_allocate.mjs";
 import {validateLunaReceipt} from "../p_luna_routes.mjs";
-import {schema,readJson,byRole,result,byReceiptPath} from "../p_stage_gate_common.mjs";
+import {schema,readJson,byRole,result,byReceiptPath,digest} from "../p_stage_gate_common.mjs";
 import {optionReceiptErrors} from "../p_stage_gate_editorial.mjs";
 import {assessAllocationVisualMix} from "../media_role_policy.mjs";
 import {loadChannelTargetLock} from "../p00_context.mjs";
 import {DESIGNED_PROVENANCE,isDesignedCandidateId} from "../designed_candidate.mjs";
 import {loadTreatmentRegistry} from "../treatment_registry.mjs";
+import {loadPlatformCompliance,segmentsFromAllocation,narrationSpans,assessOriginality} from "../platform_compliance.mjs";
 
 export function validateP07({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P06.json")))errors.push("missing prerequisite P06");return result(errors);}
@@ -28,6 +29,17 @@ export function validateP07({context,outputs=[],phase="post"}={}){
       const mix=assessAllocationVisualMix({allocation,candidates,overlays,registry:loadTreatmentRegistry(context.root),targets,pendingShotCount});
       errors.push(...mix.violations.map(row=>`VISUAL_MIX_TARGET_MISSED ${row.key} actual ${row.actual} target ${row.target}`));
     } catch(error) { errors.push(`VISUAL_MIX_TARGET_MISSED classification actual unavailable target required: ${error.message}`); }
+  }
+  if(allocation&&context.runConfig?.inputHashes?.["build/config/platform_compliance_policy.json"]){
+    try {
+      const policyPath=path.join(context.root,"build/config/platform_compliance_policy.json");
+      if(digest(policyPath)!==context.runConfig.inputHashes["build/config/platform_compliance_policy.json"])throw new Error("platform compliance policy differs from the P00-frozen input");
+      const compliance=loadPlatformCompliance({root:context.root,profile:context.profile});
+      const candidates=readJson(path.join(context.root,byReceiptPath(context,"P06","candidates"))).items;
+      const alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));
+      const originality=assessOriginality({segments:segmentsFromAllocation({allocation,candidates,overlays,registry:loadTreatmentRegistry(context.root)}),narration:narrationSpans(alignment),runtimeMs:alignment.audio.durationMs,policy:compliance.policy});
+      errors.push(...originality.violations.map(row=>`PLATFORM_COMPLIANCE_VIOLATION ${row.rule} actual ${row.actual} limit ${row.limit} at ${row.atMs}`));
+    } catch(error) { errors.push(`P07 platform compliance could not be assessed: ${error.message}`); }
   }
   if(allocation&&overlays){try{const opportunities=readJson(path.join(context.root,byReceiptPath(context,"P03","opportunities")));const alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const candidates=readJson(path.join(context.root,byReceiptPath(context,"P06","candidates")));const inventory=readJson(path.join(context.root,byReceiptPath(context,"P06","inventory-summary")));const optionSet=readJson(path.join(context.root,byReceiptPath(context,"P06","overlay-options")));const checked=validateStoryboardAllocation(allocation,{inventory:{...inventory,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot},opportunities:{episodeId:context.episode,requirements:opportunities.items.filter(row=>!requiresOverlay(row))},wordAlignment:alignment,treatmentRanking:byRole(outputs,"treatment-ranking")});if(!checked.ok)errors.push(...checked.errors);const pendingShots=pendingShotRows({requirements:opportunities.items,ladderPending:inventory.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});const enrichedOptions=buildOverlayOptions({options:optionSet.items,requirements:opportunities.items,alignment,inventory,treatmentRanking:byRole(outputs,"treatment-ranking"),pendingShots,root:context.root});const overlayCheck=validateOverlayResolution(overlays,{baseAllocation:allocation,options:enrichedOptions,wordAlignment:alignment,pendingShots});if(!overlayCheck.valid)errors.push(...overlayCheck.errors);const options=new Map(optionSet.items.map(row=>[row.optionId,row]));for(const overlay of overlays.overlays){const option=options.get(overlay.optionId);if(!option||option.candidateId!==overlay.selectedCandidateId||option.treatmentId!==overlay.treatmentId||(overlay.requiresTracking?option.sourceContentSha256!==overlay.sourceMediaHash:overlay.sourceMediaHash!==null))errors.push(`P07 overlay ${overlay.optionId} differs from P06 option/source census`);}const ids=new Set([...candidates.items.map(row=>row.candidateId),...inventory.usable.filter(row=>row.kind==="designed"&&row.provenance===DESIGNED_PROVENANCE&&isDesignedCandidateId(row.candidateId)).map(row=>row.candidateId)]);if(allocation.beats.some(row=>!ids.has(row.candidateId)))errors.push("P07 allocation selects a candidate outside P06");}catch(error){errors.push(`P07 input binding failed: ${error.message}`);}}
   const treatmentRanking=byRole(outputs,"treatment-ranking");if(!treatmentRanking)errors.push("P07 output TreatmentRankingV1 missing");else{errors.push(...validateSchema(treatmentRanking,schema("TreatmentRankingV1")));const rankingCheck=validateTreatmentRanking(treatmentRanking);if(!rankingCheck.ok)errors.push(...rankingCheck.errors.map(issue=>`P07 treatment ranking: ${issue}`));try{const novelty=verifyNoveltySnapshot({root:context.root,snapshot:treatmentRanking.noveltySnapshot});if(!novelty.ok)errors.push(...novelty.errors.map(issue=>`P07 novelty snapshot: ${issue}`));const recomputed=rankEpisodeTreatments({episodeId:context.episode,runId:context.runId,opportunities:readJson(path.join(context.root,byReceiptPath(context,"P03","opportunities"))).items,inventory:readJson(path.join(context.root,byReceiptPath(context,"P06","inventory-summary"))),profile:context.profile,catalog:treatmentFitCatalogFor(context),noveltySnapshot:treatmentRanking.noveltySnapshot});if(recomputed.rankingHash!==treatmentRanking.rankingHash||treatmentRanking.policyHash!==loadTreatmentFitPolicy().policyHash)errors.push("P07 treatment ranking differs from its deterministic recomputation");}catch(error){errors.push(`P07 treatment ranking could not be verified: ${error.message}`);}}

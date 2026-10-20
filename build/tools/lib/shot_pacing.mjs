@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {loadChannelStandards, resolveChannelStandardsPath, sectionName} from "./channel_standards.mjs";
+import {loadPlatformCompliance} from "./platform_compliance.mjs";
 
 const fail = (code, message) => Object.assign(new Error(message), {code});
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -47,8 +48,22 @@ export function buildShotPacing({standards, sourcePath, sourceSha256} = {}) {
 }
 
 export function loadFrozenShotPacing(context) {
+  const attachComplianceCeiling = pacing => {
+    const frozen = context?.runConfig?.inputHashes?.["build/config/platform_compliance_policy.json"];
+    if (!frozen) return pacing;
+    if (typeof context.root !== "string" || !context.root) throw fail("MISSING_FIELD", "P03 platform compliance needs the project root");
+    const policyFile = path.resolve(context.root, "build/config/platform_compliance_policy.json");
+    const bytes = fs.readFileSync(policyFile);
+    if (`sha256:${sha256(bytes)}` !== frozen) throw fail("STALE_CHECKPOINT", "P03 platform compliance policy changed after P00");
+    const compliance = loadPlatformCompliance({root: context.root, profile: context.profile});
+    const maxShotMs = compliance.policy?.originality?.maxThirdPartyShotMs;
+    if (!Number.isSafeInteger(maxShotMs) || maxShotMs <= 0) throw fail("SCHEMA_MISMATCH", "P03 platform compliance maxThirdPartyShotMs is invalid");
+    const bound = {...pacing};
+    Object.defineProperty(bound, "__maxShotMs", {value: maxShotMs, enumerable: false});
+    return bound;
+  };
   const injected = context?.services?.shotPacing;
-  if (injected !== undefined) { const check = validateShotPacing(injected); if (!check.ok) throw fail("SCHEMA_MISMATCH", `injected shot pacing is invalid: ${check.errors.join("; ")}`); return injected; }
+  if (injected !== undefined) { const check = validateShotPacing(injected); if (!check.ok) throw fail("SCHEMA_MISMATCH", `injected shot pacing is invalid: ${check.errors.join("; ")}`); return attachComplianceCeiling(injected); }
   const root = context?.root, frozen = context?.runConfig?.inputHashes;
   if (typeof root !== "string" || !root || !isPlain(frozen)) throw fail("MISSING_FIELD", "P03 shot pacing needs the project root and the P00 RunConfig input hashes");
   const verify = (rel, label) => {
@@ -68,7 +83,7 @@ export function loadFrozenShotPacing(context) {
   let standards;
   try { standards = loadChannelStandards(root, profile, {required: true}); } catch (error) { throw fail("SCHEMA_MISMATCH", `P03 channel standards are invalid: ${error.message}`); }
   if (standards.__sha256 !== sha256(standardsBytes)) throw fail("STALE_CHECKPOINT", `P03 shot pacing channel standards changed after P00: ${rel}`);
-  return buildShotPacing({standards, sourcePath: rel, sourceSha256: sha256(standardsBytes)});
+  return attachComplianceCeiling(buildShotPacing({standards, sourcePath: rel, sourceSha256: sha256(standardsBytes)}));
 }
 
 export function shotBandFor({shotPacing, presentationStartMs, durationMs} = {}) {
@@ -78,8 +93,40 @@ export function shotBandFor({shotPacing, presentationStartMs, durationMs} = {}) 
   return {section, minMs: row.minMs, targetMs: row.targetMs, maxMs: row.maxMs};
 }
 
-export function planBeatShots({wordStartsMs, presentationStartMs, presentationEndMs, band} = {}) {
+export function planBeatShots({wordStartsMs, presentationStartMs, presentationEndMs, band, maxShotMs = null} = {}) {
   if (!Array.isArray(wordStartsMs) || !wordStartsMs.length || wordStartsMs.some((value, index) => !Number.isSafeInteger(value) || index > 0 && value < wordStartsMs[index - 1]) || !Number.isSafeInteger(presentationStartMs) || !Number.isSafeInteger(presentationEndMs) || presentationStartMs < 0 || presentationStartMs > wordStartsMs[0] || presentationEndMs <= wordStartsMs.at(-1) || ![band?.minMs, band?.targetMs, band?.maxMs].every(Number.isSafeInteger) || band.minMs <= 0 || band.minMs >= band.targetMs || band.targetMs > band.maxMs || band.maxMs < 2 * band.minMs) throw fail("SCHEMA_MISMATCH", "beat shot plan inputs are malformed");
+  if (maxShotMs !== null && (!Number.isSafeInteger(maxShotMs) || maxShotMs <= 0)) throw fail("SCHEMA_MISMATCH", "maximum shot duration is malformed");
+  if (maxShotMs !== null) {
+    const pacingShots = planBeatShots({wordStartsMs, presentationStartMs, presentationEndMs, band});
+    const shots = [];
+    for (let shotIndex = 0; shotIndex < pacingShots.length; shotIndex++) {
+      const pacingShot = pacingShots[shotIndex], endWordIndex = pacingShots[shotIndex + 1]?.firstWordIndex ?? wordStartsMs.length;
+      let firstWordIndex = pacingShot.firstWordIndex, startMs = pacingShot.presentationStartMs;
+      while (pacingShot.presentationEndMs - startMs > maxShotMs) {
+        const ceiling = startMs + maxShotMs;
+        let cutIndex = -1;
+        for (let index = firstWordIndex + 1; index < endWordIndex && wordStartsMs[index] <= ceiling; index++)
+          if (wordStartsMs[index] > startMs) cutIndex = index;
+        if (cutIndex >= 0) {
+          const cutMs = wordStartsMs[cutIndex];
+          shots.push({firstWordIndex, presentationStartMs: startMs, presentationEndMs: cutMs});
+          firstWordIndex = cutIndex; startMs = cutMs;
+          continue;
+        }
+        const nextIndex = wordStartsMs.findIndex((value, index) => index > firstWordIndex && index < endWordIndex && value > ceiling);
+        if (nextIndex >= 0) {
+          const cutMs = wordStartsMs[nextIndex];
+          shots.push({firstWordIndex, presentationStartMs: startMs, presentationEndMs: cutMs, ceilingUncut: true});
+          firstWordIndex = nextIndex; startMs = cutMs;
+        } else {
+          shots.push({firstWordIndex, presentationStartMs: startMs, presentationEndMs: pacingShot.presentationEndMs, ceilingUncut: true});
+          startMs = pacingShot.presentationEndMs;
+        }
+      }
+      if (startMs < pacingShot.presentationEndMs) shots.push({firstWordIndex, presentationStartMs: startMs, presentationEndMs: pacingShot.presentationEndMs});
+    }
+    return shots;
+  }
   const D = presentationEndMs - presentationStartMs;
   if (D <= band.maxMs) return [{firstWordIndex: 0, presentationStartMs, presentationEndMs}];
   const n = Math.min(Math.floor(D / band.minMs), Math.max(Math.ceil(D / band.maxMs), Math.round(D / band.targetMs)));

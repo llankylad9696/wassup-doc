@@ -96,6 +96,19 @@ test("P03 splits long beats into word-snapped shots and anchors rule opportuniti
   assert(rules.every(row=>JSON.stringify(row.sourceSpan.wordIds)===JSON.stringify(bases[0].sourceSpan.wordIds)));assert.deepEqual(deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:snapshot}).length,6);
   const coverage=adaptS09RequirementCoverage({context:{episode},requirements:set.requirements,scriptPackage,alignment});assert.equal(coverage.complete,true);assert.deepEqual(coverage.beatIds,["workers-beat"]);assert.deepEqual(coverage.presentationIntervals,[{beatId:"workers-beat",startMs:0,endMs:12000}]);assert.equal(verifyBaseShotPlan({requirements:set.requirements,narrationAlignment:alignment,shotPacing:pacing,episodeId:episode}).ok,true);
   assert.deepEqual(deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot,fitCatalog,shotPacing:pacing}).requirements,set.requirements);
+
+  const sparseAlignment=structuredClone(alignment);sparseAlignment.audio.durationMs=14000;
+  sparseAlignment.words=sparseAlignment.words.map((word,index)=>{const startMs=index===0?0:11000+(index-1)*80;return {...word,startMs,endMs:startMs+(index===0?400:60)};});
+  sparseAlignment.chapters[0].endMs=sparseAlignment.words.at(-1).endMs;
+  Object.defineProperty(sparseAlignment,"__retainedBeatWordSpans",{value:new Map([["workers-beat",{beatId:"workers-beat",startWordId:sparseAlignment.words[0].wordId,endWordId:sparseAlignment.words.at(-1).wordId,startMs:0,endMs:sparseAlignment.words.at(-1).endMs}]]),enumerable:false});
+  const capped=deriveVisualRequirementSet({scriptPackage,narrationAlignment:sparseAlignment,channelProfile:profile,capabilitySnapshot:snapshot,fitCatalog,shotPacing:pacing,maxShotMs:10000});
+  const cappedBases=capped.requirements.filter(row=>row.kind==="base").sort((a,b)=>a.timing.startMs-b.timing.startMs);
+  const ceilingOverlay=capped.requirements.find(row=>row.kind==="overlay"&&row.ruleId===`uncut-shot-overlay:${cappedBases[0].ruleId}`);
+  assert(ceilingOverlay,"a shot with no legal word cut inside the ceiling gets an overlay-required unit");
+  assert.equal(cappedBases[0].timing.endMs,11000);
+  const cappedOpportunities=deriveTreatmentOpportunities({requirements:capped.requirements,narrationAlignment:sparseAlignment,capabilitySnapshot:snapshot});
+  assert.equal(cappedOpportunities.find(row=>row.opportunityId===ceilingOverlay.opportunityId).kind,"overlay","P03 opportunity derivation preserves the overlay unit kind");
+  assert.equal(verifyBaseShotPlan({requirements:capped.requirements,narrationAlignment:sparseAlignment,shotPacing:pacing,episodeId:episode,maxShotMs:10000}).ok,true);
 });
 
 test("P07 allocation groups cap calls at sixteen whole units",()=>{

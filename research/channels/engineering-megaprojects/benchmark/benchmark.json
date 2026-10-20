@@ -1,0 +1,722 @@
+{
+  "schemaVersion": "BenchmarkV1",
+  "createdAt": "2026-10-19T23:50:41.079Z",
+  "competitorSet": {
+    "path": "research/channels/engineering-megaprojects/benchmark/competitor_set.json",
+    "sha256": "d18c4f1ccd7f3ef7cdeeb11697d638f125ec0172cd9e72cade45530c4414e03b"
+  },
+  "videos": [
+    {
+      "videoId": "GbB3vFfiaVU",
+      "title": "Why the World’s Largest Megaproject Collapsed | WSJ",
+      "views": 12239565,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 148.07,
+          "hook_0_30s": 148,
+          "build_30_120s": 160,
+          "body": 149.11,
+          "final_60s": 122
+        },
+        "hook": {
+          "wordsFirst30s": 74,
+          "firstQuestionMs": null,
+          "promiseCount60s": 1,
+          "specificsFirst60s": 3,
+          "firstNamedEntityMs": 14534
+        },
+        "openLoopsPerMin": 0.25,
+        "patternInterruptsPerMin": 0.83,
+        "sentenceWords": {
+          "p25": 10,
+          "p50": 16,
+          "p75": 21
+        },
+        "chapters": {
+          "count": 7,
+          "meanMs": 93428.57
+        },
+        "durationMs": 654000
+      }
+    },
+    {
+      "videoId": "sYFbyZBvnlU",
+      "title": "Inside Europe's $1BN Abandoned Mega Build",
+      "views": 9291447,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 156.39,
+          "hook_0_30s": 60,
+          "build_30_120s": 142.67,
+          "body": 162.62,
+          "final_60s": 138
+        },
+        "hook": {
+          "wordsFirst30s": 30,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 3,
+          "firstNamedEntityMs": 30000
+        },
+        "openLoopsPerMin": 0,
+        "patternInterruptsPerMin": 0,
+        "sentenceWords": {
+          "p25": 48,
+          "p50": 205,
+          "p75": 1166
+        },
+        "chapters": {
+          "count": 0,
+          "meanMs": null
+        },
+        "durationMs": 1019000
+      }
+    },
+    {
+      "videoId": "NQ7u62G6xVM",
+      "title": "Inside the World’s Longest “UnderSea” Tunnel: How the $15B Impossible Channel Tunnel Was Built!",
+      "views": 6249525,
+      "status": "no-subtitles",
+      "metrics": null
+    },
+    {
+      "videoId": "YWdqxRaJzgk",
+      "title": "Inside Virginia’s $4 Billion Tunneling Megaproject!",
+      "views": 2993076,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 128.71,
+          "hook_0_30s": 64,
+          "build_30_120s": 138.67,
+          "body": 129.4,
+          "final_60s": 126
+        },
+        "hook": {
+          "wordsFirst30s": 32,
+          "firstQuestionMs": 39840,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 2,
+          "firstNamedEntityMs": 3679
+        },
+        "openLoopsPerMin": 0.34,
+        "patternInterruptsPerMin": 4.01,
+        "sentenceWords": {
+          "p25": 4,
+          "p50": 9,
+          "p75": 16
+        },
+        "chapters": {
+          "count": 11,
+          "meanMs": 175363.64
+        },
+        "durationMs": 1929000
+      }
+    },
+    {
+      "videoId": "00BHXAzYRTA",
+      "title": "How the World’s Most Remote Megaproject Went Wrong",
+      "views": 2678568,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 159,
+          "hook_0_30s": 146,
+          "build_30_120s": 149.33,
+          "body": 161.99,
+          "final_60s": 144
+        },
+        "hook": {
+          "wordsFirst30s": 73,
+          "firstQuestionMs": null,
+          "promiseCount60s": 1,
+          "specificsFirst60s": 2,
+          "firstNamedEntityMs": 1600
+        },
+        "openLoopsPerMin": 0.33,
+        "patternInterruptsPerMin": 1.73,
+        "sentenceWords": {
+          "p25": 11,
+          "p50": 16,
+          "p75": 24
+        },
+        "chapters": {
+          "count": 0,
+          "meanMs": null
+        },
+        "durationMs": 903000
+      }
+    },
+    {
+      "videoId": "wHBULELTH4s",
+      "title": "Hoover Dam in DANGER As 140-Foot Water Level Drop STUNS Engineers - Lake Mead VANISHES!?",
+      "views": 1429499,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 187.67,
+          "hook_0_30s": 170,
+          "build_30_120s": 189.33,
+          "body": 188.54,
+          "final_60s": 179
+        },
+        "hook": {
+          "wordsFirst30s": 85,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 8,
+          "firstNamedEntityMs": 3080
+        },
+        "openLoopsPerMin": 0.76,
+        "patternInterruptsPerMin": 1.04,
+        "sentenceWords": {
+          "p25": 9,
+          "p50": 15,
+          "p75": 21
+        },
+        "chapters": {
+          "count": 11,
+          "meanMs": 110272.73
+        },
+        "durationMs": 1213000
+      }
+    },
+    {
+      "videoId": "KWCWY5CAK8o",
+      "title": "Rising Above NYC: The Ingenious Engineering of 53 West 53rd | Blueprint",
+      "views": 1422968,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 130.69,
+          "hook_0_30s": 106,
+          "build_30_120s": 118,
+          "body": 132.44,
+          "final_60s": 89
+        },
+        "hook": {
+          "wordsFirst30s": 53,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 6,
+          "firstNamedEntityMs": 6879
+        },
+        "openLoopsPerMin": 0.05,
+        "patternInterruptsPerMin": 0.13,
+        "sentenceWords": {
+          "p25": 20,
+          "p50": 48.5,
+          "p75": 125
+        },
+        "chapters": {
+          "count": 9,
+          "meanMs": 299222.22
+        },
+        "durationMs": 2693000
+      }
+    },
+    {
+      "videoId": "bQAH1gKJCYQ",
+      "title": "Inside the World’s Longest “UnderMoutain” Tunnel: How China Builds 20 km Mountain Tunnels That Shock",
+      "views": 875971,
+      "status": "no-subtitles",
+      "metrics": null
+    },
+    {
+      "videoId": "LD8MKrdAFKs",
+      "title": "MEGA CONSTRUCTION PROJECTS. How Billion-dollar Sea-crossing Bridges Are Built. Machinery & Equipment",
+      "views": 785370,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 85.99,
+          "hook_0_30s": 114,
+          "build_30_120s": 100,
+          "body": 85.57,
+          "final_60s": 73
+        },
+        "hook": {
+          "wordsFirst30s": 57,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 0,
+          "firstNamedEntityMs": 5000
+        },
+        "openLoopsPerMin": 0,
+        "patternInterruptsPerMin": 0,
+        "sentenceWords": {
+          "p25": 18,
+          "p50": 25,
+          "p75": 33
+        },
+        "chapters": {
+          "count": 25,
+          "meanMs": 132120
+        },
+        "durationMs": 3303000
+      }
+    },
+    {
+      "videoId": "LzCYXmFg-kI",
+      "title": "Nepal's Hidden Dam: 2.5 Million Cubic Meters, No Spillway",
+      "views": 756490,
+      "status": "error",
+      "metrics": null
+    },
+    {
+      "videoId": "1plnwIvKuFM",
+      "title": "4 Megaprojects Under Construction to Bypass the Strait of Hormuz",
+      "views": 693031,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 152.3,
+          "hook_0_30s": 112,
+          "build_30_120s": 156.67,
+          "body": 152.3,
+          "final_60s": 166
+        },
+        "hook": {
+          "wordsFirst30s": 56,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 3,
+          "firstNamedEntityMs": 30640
+        },
+        "openLoopsPerMin": 0.47,
+        "patternInterruptsPerMin": 0.88,
+        "sentenceWords": {
+          "p25": 11,
+          "p50": 16.5,
+          "p75": 24
+        },
+        "chapters": {
+          "count": 9,
+          "meanMs": 205555.56
+        },
+        "durationMs": 1850000
+      }
+    },
+    {
+      "videoId": "2gEmYKeziek",
+      "title": "5 Megaprojects Under Construction to Bypass the Panama Canal",
+      "views": 682923,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 159.21,
+          "hook_0_30s": 128,
+          "build_30_120s": 154,
+          "body": 159.58,
+          "final_60s": 170
+        },
+        "hook": {
+          "wordsFirst30s": 64,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 4,
+          "firstNamedEntityMs": 13440
+        },
+        "openLoopsPerMin": 0.4,
+        "patternInterruptsPerMin": 0.64,
+        "sentenceWords": {
+          "p25": 12,
+          "p50": 19,
+          "p75": 27
+        },
+        "chapters": {
+          "count": 9,
+          "meanMs": 251111.11
+        },
+        "durationMs": 2260000
+      }
+    },
+    {
+      "videoId": "VMQJkdsJ5xY",
+      "title": "Why the US Border Wall Can't Be Built the Same Way Twice | Massive Construction & Engineering",
+      "views": 673025,
+      "status": "error",
+      "metrics": null
+    },
+    {
+      "videoId": "26_LnYuSJlQ",
+      "title": "The Machines That Built the Empire State Building in 410 Days (1930-1931)",
+      "views": 624319,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 150.54,
+          "hook_0_30s": 124,
+          "build_30_120s": 142.67,
+          "body": 151.35,
+          "final_60s": 148
+        },
+        "hook": {
+          "wordsFirst30s": 62,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 12,
+          "firstNamedEntityMs": 4720
+        },
+        "openLoopsPerMin": 0.26,
+        "patternInterruptsPerMin": 0.86,
+        "sentenceWords": {
+          "p25": 9,
+          "p50": 16,
+          "p75": 23
+        },
+        "chapters": {
+          "count": 5,
+          "meanMs": 446000
+        },
+        "durationMs": 2230000
+      }
+    },
+    {
+      "videoId": "OGKViT_d1jo",
+      "title": "Hoover Dam Was One of the Most Deadly Projects in History",
+      "views": 610904,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 157.67,
+          "hook_0_30s": 150,
+          "build_30_120s": 149.33,
+          "body": 156.39,
+          "final_60s": 187
+        },
+        "hook": {
+          "wordsFirst30s": 75,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 5,
+          "firstNamedEntityMs": 8400
+        },
+        "openLoopsPerMin": 0.2,
+        "patternInterruptsPerMin": 1.06,
+        "sentenceWords": {
+          "p25": 8,
+          "p50": 13,
+          "p75": 19
+        },
+        "chapters": {
+          "count": 0,
+          "meanMs": null
+        },
+        "durationMs": 790000
+      }
+    },
+    {
+      "videoId": "HDbPOseAZ9E",
+      "title": "Inside the Impossible $300B Canal – Bypassing the Strait of Hormuz (Full Process)",
+      "views": 591282,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 14.77,
+          "hook_0_30s": 138,
+          "build_30_120s": 62.67,
+          "body": 0,
+          "final_60s": 0
+        },
+        "hook": {
+          "wordsFirst30s": 69,
+          "firstQuestionMs": 8950,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 3,
+          "firstNamedEntityMs": 7000
+        },
+        "openLoopsPerMin": 0,
+        "patternInterruptsPerMin": 0.09,
+        "sentenceWords": {
+          "p25": 10.5,
+          "p50": 18.5,
+          "p75": 27.25
+        },
+        "chapters": {
+          "count": 2,
+          "meanMs": 331000
+        },
+        "durationMs": 662000
+      }
+    },
+    {
+      "videoId": "dncdps-Ft7A",
+      "title": "AI Reconstruction Of The Johnstown Flood",
+      "views": 566024,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 181.53,
+          "hook_0_30s": 160,
+          "build_30_120s": 172,
+          "body": 183.45,
+          "final_60s": 166
+        },
+        "hook": {
+          "wordsFirst30s": 80,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 5,
+          "firstNamedEntityMs": 6880
+        },
+        "openLoopsPerMin": 0.71,
+        "patternInterruptsPerMin": 4.63,
+        "sentenceWords": {
+          "p25": 6,
+          "p50": 9,
+          "p75": 14
+        },
+        "chapters": {
+          "count": 15,
+          "meanMs": 96733.33
+        },
+        "durationMs": 1451000
+      }
+    },
+    {
+      "videoId": "KKN31GSuJUc",
+      "title": "4 Megaprojects Under Construction to Bypass the Strait of Malacca",
+      "views": 755310,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 173.28,
+          "hook_0_30s": 178,
+          "build_30_120s": 160,
+          "body": 173.42,
+          "final_60s": 188
+        },
+        "hook": {
+          "wordsFirst30s": 89,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 4,
+          "firstNamedEntityMs": 4400
+        },
+        "openLoopsPerMin": 0.7,
+        "patternInterruptsPerMin": 0.98,
+        "sentenceWords": {
+          "p25": 10,
+          "p50": 15,
+          "p75": 21
+        },
+        "chapters": {
+          "count": 6,
+          "meanMs": 244166.67
+        },
+        "durationMs": 1465000
+      }
+    },
+    {
+      "videoId": "BOmvPxoat4M",
+      "title": "How Engineers Rebuilt a Failing Dam – Heavy Machinery & Civil Engineering Breakthroughs",
+      "views": 548420,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 84.99,
+          "hook_0_30s": 0,
+          "build_30_120s": 78.67,
+          "body": 85.85,
+          "final_60s": 91
+        },
+        "hook": {
+          "wordsFirst30s": 0,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 1,
+          "firstNamedEntityMs": 108480
+        },
+        "openLoopsPerMin": 0.02,
+        "patternInterruptsPerMin": 0.66,
+        "sentenceWords": {
+          "p25": 11,
+          "p50": 16,
+          "p75": 21
+        },
+        "chapters": {
+          "count": 23,
+          "meanMs": 146565.22
+        },
+        "durationMs": 3371000
+      }
+    },
+    {
+      "videoId": "Urbp-yzn_nE",
+      "title": "Inside the $270B Plans to Replace the Panama Canal",
+      "views": 534691,
+      "status": "ok",
+      "metrics": {
+        "wpm": {
+          "overall": 133.46,
+          "hook_0_30s": 74,
+          "build_30_120s": 136.67,
+          "body": 135.76,
+          "final_60s": 138
+        },
+        "hook": {
+          "wordsFirst30s": 37,
+          "firstQuestionMs": null,
+          "promiseCount60s": 0,
+          "specificsFirst60s": 7,
+          "firstNamedEntityMs": 5253.333333333333
+        },
+        "openLoopsPerMin": 0.23,
+        "patternInterruptsPerMin": 1.35,
+        "sentenceWords": {
+          "p25": 11,
+          "p50": 16,
+          "p75": 24
+        },
+        "chapters": {
+          "count": 10,
+          "meanMs": 71300
+        },
+        "durationMs": 713000
+      }
+    }
+  ],
+  "bands": {
+    "wpm.overall": {
+      "n": 16,
+      "p25": 130.2,
+      "p50": 151.42,
+      "p75": 159.05
+    },
+    "wpm.hook_0_30s": {
+      "n": 16,
+      "p25": 98,
+      "p50": 126,
+      "p75": 148.5
+    },
+    "wpm.build_30_120s": {
+      "n": 16,
+      "p25": 132,
+      "p50": 146,
+      "p75": 157.5
+    },
+    "wpm.body": {
+      "n": 16,
+      "p25": 131.68,
+      "p50": 151.82,
+      "p75": 162.15
+    },
+    "wpm.final_60s": {
+      "n": 16,
+      "p25": 114.25,
+      "p50": 141,
+      "p75": 167
+    },
+    "hook.wordsFirst30s": {
+      "n": 16,
+      "p25": 49,
+      "p50": 63,
+      "p75": 74.25
+    },
+    "hook.firstQuestionMs": {
+      "n": 2,
+      "p25": null,
+      "p50": null,
+      "p75": null
+    },
+    "hook.promiseCount60s": {
+      "n": 16,
+      "p25": 0,
+      "p50": 0,
+      "p75": 0
+    },
+    "hook.specificsFirst60s": {
+      "n": 16,
+      "p25": 2.75,
+      "p50": 3.5,
+      "p75": 5.25
+    },
+    "hook.firstNamedEntityMs": {
+      "n": 16,
+      "p25": 4640,
+      "p50": 6879.5,
+      "p75": 13713.5
+    },
+    "openLoopsPerMin": {
+      "n": 16,
+      "p25": 0.04,
+      "p50": 0.26,
+      "p75": 0.42
+    },
+    "patternInterruptsPerMin": {
+      "n": 16,
+      "p25": 0.51,
+      "p50": 0.87,
+      "p75": 1.13
+    },
+    "sentenceWords.p25": {
+      "n": 16,
+      "p25": 9,
+      "p50": 10.75,
+      "p75": 11.25
+    },
+    "sentenceWords.p50": {
+      "n": 16,
+      "p25": 15,
+      "p50": 16,
+      "p75": 18.63
+    },
+    "sentenceWords.p75": {
+      "n": 16,
+      "p25": 21,
+      "p50": 23.5,
+      "p75": 27.06
+    },
+    "chapters.count": {
+      "n": 16,
+      "p25": 4.25,
+      "p50": 9,
+      "p75": 11
+    },
+    "chapters.meanMs": {
+      "n": 13,
+      "p25": 110272.73,
+      "p50": 175363.64,
+      "p75": 251111.11
+    },
+    "durationMs": {
+      "n": 16,
+      "p25": 874750,
+      "p50": 1458000,
+      "p75": 2237500
+    }
+  },
+  "cutCadence": {
+    "hook_0_30s": {
+      "p25": 12,
+      "median": 18,
+      "p75": 20,
+      "n": 9,
+      "source": "W49-VISCOMP"
+    },
+    "build_30_120s": {
+      "p25": 6.7,
+      "median": 14.7,
+      "p75": 15.3,
+      "n": 9,
+      "source": "W49-VISCOMP"
+    },
+    "body": {
+      "p25": 7.5,
+      "median": 13,
+      "p75": 14,
+      "n": 9,
+      "source": "W49-VISCOMP"
+    },
+    "final_60s": {
+      "p25": 9,
+      "median": 11.1,
+      "p75": 15,
+      "n": 9,
+      "source": "W49-VISCOMP"
+    }
+  }
+}

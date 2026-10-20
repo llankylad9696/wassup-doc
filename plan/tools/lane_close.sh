@@ -20,7 +20,9 @@ integrated() { # 0 when the worktree's commits are on HEAD and every changed or 
   git merge-base --is-ancestor "$wt_head" HEAD 2>/dev/null || { echo "  commits not on HEAD: ${wt_head:0:12}"; return 1; }
   while IFS= read -r f; do
     [ -z "$f" ] && continue
-    case "$f" in .tmp/*|plan/orders/*) continue ;; esac
+    # Machine-local live qualification evidence (written by live requalification runs, never lane deliverables) is not lane work
+    # (2026-10-20: it kept four collected worktrees, 9 GB, from retiring).
+    case "$f" in .tmp/*|plan/orders/*|build/qualification/*.progress.json*|build/qualification/gemini_actual_media_v1_live_*) continue ;; esac
     [ -d "$wt/$f" ] && { ( cd "$wt" && git ls-files --others --exclude-standard -- "$f" ) | grep -q . && { echo "  not on HEAD: $f/ (untracked dir)"; return 1; }; continue; }
     if [ ! -e "$wt/$f" ]; then git cat-file -e "HEAD:$f" 2>/dev/null && { echo "  deleted in lane, present on HEAD: $f"; return 1; }; continue; fi
     git cat-file -e "HEAD:$f" 2>/dev/null || { echo "  not on HEAD: $f"; return 1; }

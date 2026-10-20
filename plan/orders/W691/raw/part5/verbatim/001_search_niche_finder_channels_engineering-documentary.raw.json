@@ -1,0 +1,11 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__search_niche_finder_channels",
+ "input": {
+  "query": "engineering documentary",
+  "limit": 25
+ },
+ "at": "2026-10-19T22:52:15.461Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": "Error: result (113,232 characters) exceeds maximum allowed tokens. Output has been saved to C:\\Users\\munya\\.claude\\projects\\C--Users-munya-Desktop-TQP-hyper-Wassup-Doc-plan-orders-W691-raw-part5\\1d421673-3845-43d6-b3dd-417e258ab17e\\tool-results\\mcp-claude_ai_Nexlev-search_niche_finder_channels-1792450338635.txt.\nFormat: JSON array with schema: [{type: string, text: string}]\nUse offset and limit parameters to read specific portions of the file, search within it for specific content, and jq to make structured queries.\nREQUIREMENTS FOR SUMMARIZATION/ANALYSIS/REVIEW:\n- You MUST read the content from the file at C:\\Users\\munya\\.claude\\projects\\C--Users-munya-Desktop-TQP-hyper-Wassup-Doc-plan-orders-W691-raw-part5\\1d421673-3845-43d6-b3dd-417e258ab17e\\tool-results\\mcp-claude_ai_Nexlev-search_niche_finder_channels-1792450338635.txt in sequential chunks until 100% of the content has been read.\n- If you receive truncation warnings when reading the file, reduce the chunk size until you have read 100% of the content without truncation.\n- Before producing ANY summary or analysis, you MUST explicitly describe what portion of the content you have read. ***If you did not read the entire content, you MUST explicitly state this.***\n- If after a few attempts you cannot read the file (file not found, lines too long for Read's offset/limit, no shell access), STOP retrying. Summarize what you were able to read, explicitly state which portion you could not read and why, and proceed.\n"
+}

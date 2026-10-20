@@ -1,0 +1,16 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_balance",
+ "input": {},
+ "at": "2026-10-19T22:24:59.417Z",
+ "transcript": "95893704-bd51-4e96-aa26-67797d2b01fd.jsonl",
+ "result": {
+  "type": "limited",
+  "totalCredits": 567,
+  "renewableCredits": 150,
+  "maxRenewableCredits": 150,
+  "renewableResetsAt": "2026-11-09T08:21:17.566388Z",
+  "addOnCredits": 417,
+  "maxAddOnCredits": 950
+ }
+}

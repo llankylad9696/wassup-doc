@@ -17,6 +17,7 @@ import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadTreatmentCategories} from "./lib/media_role_policy.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {loadPlatformCompliance} from "./lib/platform_compliance.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -408,37 +409,47 @@ function buildIndices(scriptPackage) {
 }
 
 // W442: deterministic word-snapped shot plan per beat from the P00-frozen measured channel pacing.
-function plannedBeatShots({episodeId, spans, narrationAlignment, byWordId, shotPacing}) {
+function plannedBeatShots({episodeId, spans, narrationAlignment, byWordId, shotPacing, maxShotMs = shotPacing?.__maxShotMs ?? null}) {
   const durationMs = narrationAlignment.audio.durationMs;
   return spans.map((span, index) => {
     const words = span.wordIds.map(id => narrationAlignment.words[byWordId.get(id)]);
     const presentationStartMs = index === 0 ? 0 : words[0].startMs;
     const presentationEndMs = spans[index + 1] ? narrationAlignment.words[byWordId.get(spans[index + 1].wordIds[0])].startMs : durationMs;
     const band = shotBandFor({shotPacing, presentationStartMs, durationMs});
-    const plan = planBeatShots({wordStartsMs: words.map(word => word.startMs), presentationStartMs, presentationEndMs, band});
+    const plan = planBeatShots({wordStartsMs: words.map(word => word.startMs), presentationStartMs, presentationEndMs, band, maxShotMs});
     if (plan.length === 1) {
       const ruleId = `base:${span.beatId}`;
-      return {beatId: span.beatId, split: false, shots: [{ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base"}).slice(0, 24)}`, wordIds: [...span.wordIds]}]};
+      return {beatId: span.beatId, split: false, shots: [{ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base"}).slice(0, 24)}`, wordIds: [...span.wordIds], ...(plan[0].ceilingUncut ? {ceilingUncut: true} : {})}]};
     }
     return {beatId: span.beatId, split: true, shots: plan.map((shot, k) => {
       const ruleId = shotRuleId(span.beatId, k + 1), wordIds = span.wordIds.slice(shot.firstWordIndex, plan[k + 1]?.firstWordIndex ?? span.wordIds.length);
-      return {ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base", wordIds}).slice(0, 24)}`, wordIds};
+      return {ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base", wordIds}).slice(0, 24)}`, wordIds, ...(shot.ceilingUncut ? {ceilingUncut: true} : {})};
     })};
   });
 }
 
-function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId, anchorTerms = null, maxPerShot = 1}) {
+function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId, anchorTerms = null, maxPerShot = 1, maxShotMs = shotPacing?.__maxShotMs ?? null}) {
   const bases = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
-  const plans = plannedBeatShots({episodeId, spans: bases.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
+  const plans = plannedBeatShots({episodeId, spans: bases.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing, maxShotMs});
   const wordAt = id => narrationAlignment.words[byWordId.get(id)];
   const spanFor = (base, wordIds) => ({...structuredClone(base.sourceSpan), wordIds: [...wordIds], startMs: wordAt(wordIds[0]).startMs, endMs: wordAt(wordIds.at(-1)).endMs});
   const timingFor = span => ({startWordId: span.wordIds[0], endWordId: span.wordIds.at(-1), startMs: span.startMs, endMs: span.endMs, durationMs: span.endMs - span.startMs});
+  const overlayForUncutShot = (base, shot) => {
+    const sourceSpan=spanFor(base,shot.wordIds),ruleId=`uncut-shot-overlay:${shot.ruleId}`;
+    return {...structuredClone(base),opportunityId:`opp-${hashValue({episodeId,beatId:base.beatId,ruleId,wordIds:shot.wordIds}).slice(0,24)}`,ruleId,kind:"overlay",
+      sourceSpan,timing:timingFor(sourceSpan),trigger:{event:"uncut-third-party-shot",requiredFields:[]},purpose:`Original visual overlay for uncut shot: ${base.purpose}`};
+  };
   const shotsByOpportunity = new Map(), shotsByBeat = new Map(), shotLoad = new Map();
   bases.forEach((base, index) => {
-    if (!plans[index].split) return;
+    if (!plans[index].split) {
+      if (plans[index].shots[0].ceilingUncut) shotsByOpportunity.set(base.opportunityId, [structuredClone(base),overlayForUncutShot(base,plans[index].shots[0])]);
+      return;
+    }
     const rows = plans[index].shots.map(shot => { const sourceSpan = spanFor(base, shot.wordIds); return {...structuredClone(base), opportunityId: shot.opportunityId, ruleId: shot.ruleId, sourceSpan, timing: timingFor(sourceSpan)}; });
+    const overlayRows=plans[index].shots.map((shot,shotIndex)=>shot.ceilingUncut?overlayForUncutShot(rows[shotIndex],shot):null).filter(Boolean);
     shotsByOpportunity.set(base.opportunityId, rows);
     shotsByBeat.set(base.beatId, rows);
+    if(overlayRows.length)shotsByOpportunity.set(base.opportunityId,[...rows,...overlayRows]);
   });
   // Each rule row goes on the shot where its evidence is spoken (claim numbers, place or entity names: most matching words), else the
   // earliest shot with room; a shot holds at most maxPerShot rule rows. Without anchor terms every row keeps the first shot.
@@ -546,7 +557,7 @@ export function projectCapabilityFloors({requirements, capabilityFloors, treatme
   });
 }
 
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, capabilityFloors = null, treatmentCategory = null, treatmentCapacityFor = null} = {}) {
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, maxShotMs = shotPacing?.__maxShotMs ?? null, capabilityFloors = null, treatmentCategory = null, treatmentCapacityFor = null} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
   assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
   if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
@@ -669,7 +680,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   // Shots per beat (the same plan splitBaseShots applies) and each rule row's spoken evidence terms for anchoring it on its shot.
   const maxPerShot = Number.isInteger(channelProfile.globalLimits?.maxSimultaneousTreatments) && channelProfile.globalLimits.maxSimultaneousTreatments > 0 ? channelProfile.globalLimits.maxSimultaneousTreatments : 1;
   const baseForShots = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
-  const shotPlans = plannedBeatShots({episodeId: scriptPackage.episodeId, spans: baseForShots.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
+  const shotPlans = plannedBeatShots({episodeId: scriptPackage.episodeId, spans: baseForShots.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing, maxShotMs});
   const shotsPerBeat = new Map(baseForShots.map((row, index) => [row.beatId, shotPlans[index].split ? shotPlans[index].shots.length : 1]));
   const termsOf = value => String(value || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(token => token.length > 2 || /\d/.test(token));
   const evidenceText = new Map([...(scriptPackage.claims || []).map(row => [row.claimId, row.text]), ...(scriptPackage.places || []).map(row => [row.placeId, row.label]), ...(scriptPackage.entities || []).map(row => [row.entityId, row.name])]);
@@ -691,7 +702,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
       let deficit;
       try {
         const trial = structuredClone(requirements);
-        const rows = foldReplacementRules(splitBaseShots({requirements: scheduleAndCap(trial, priorityFor(order)), narrationAlignment, byWordId, shotPacing, episodeId: scriptPackage.episodeId, anchorTerms, maxPerShot}));
+        const rows = foldReplacementRules(splitBaseShots({requirements: scheduleAndCap(trial, priorityFor(order)), narrationAlignment, byWordId, shotPacing, episodeId: scriptPackage.episodeId, anchorTerms, maxPerShot, maxShotMs}));
         deficit = projectCapabilityFloors({requirements: rows, capabilityFloors, treatmentCategory}).reduce((sum, row) => sum + Math.max(0, row.required - row.capacity), 0);
       } catch { deficit = Infinity; }
       if (!best || deficit < best.deficit) best = {order, deficit};
@@ -700,7 +711,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     if (best) floorByRuleId = priorityFor(best.order);
   }
   const scheduled=scheduleAndCap(requirements,floorByRuleId);
-  const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId,anchorTerms,maxPerShot}));
+  const shotRequirements=foldReplacementRules(splitBaseShots({requirements:scheduled,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId,anchorTerms,maxPerShot,maxShotMs}));
   const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
     const row=baseRows[index],next=baseRows[index+1];
@@ -807,7 +818,7 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
 }
 
 /** W442: re-derive the shot split from the frozen pacing and current alignment; any difference is an error. */
-export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId, maxPerShot = null} = {}) {
+export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId, maxPerShot = null, maxShotMs = shotPacing?.__maxShotMs ?? null} = {}) {
   const pacingCheck = validateShotPacing(shotPacing);
   if (!pacingCheck.ok) return {ok: false, errors: pacingCheck.errors.map(issue => `shot pacing: ${issue}`)};
   if (!Array.isArray(requirements) || !Array.isArray(narrationAlignment?.words) || !Number.isSafeInteger(narrationAlignment?.audio?.durationMs) || typeof episodeId !== "string") return {ok: false, errors: ["shot plan inputs are missing"]};
@@ -826,16 +837,21 @@ export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing
   }
   if (errors.length) return {ok: false, errors};
   let plans;
-  try { plans = plannedBeatShots({episodeId, spans: ordered.map(group => ({beatId: group.beatId, wordIds: group.rows.flatMap(row => row.sourceSpan.wordIds)})), narrationAlignment, byWordId, shotPacing}); }
+  try { plans = plannedBeatShots({episodeId, spans: ordered.map(group => ({beatId: group.beatId, wordIds: group.rows.flatMap(row => row.sourceSpan.wordIds)})), narrationAlignment, byWordId, shotPacing, maxShotMs}); }
   catch (error) { return {ok: false, errors: [`shot plan could not be recomputed: ${error.message}`]}; }
   ordered.forEach((group, index) => {
     const plan = plans[index];
     if (group.rows.length !== plan.shots.length) errors.push(`beat ${group.beatId} has ${group.rows.length} base shot(s) but the measured pacing plan has ${plan.shots.length}`);
     else plan.shots.forEach((shot, k) => { const row = group.rows[k]; if (row.ruleId !== shot.ruleId || row.opportunityId !== shot.opportunityId || JSON.stringify(row.sourceSpan.wordIds) !== JSON.stringify(shot.wordIds)) errors.push(`beat ${group.beatId} shot ${k + 1} differs from the measured pacing plan`); });
+    for(const shot of plan.shots){
+      const hasOverlay=requirements.some(row=>row.kind==="overlay"&&row.beatId===group.beatId&&row.ruleId===`uncut-shot-overlay:${shot.ruleId}`&&JSON.stringify(row.sourceSpan?.wordIds)===JSON.stringify(shot.wordIds));
+      if(Boolean(shot.ceilingUncut)!==hasOverlay)errors.push(`beat ${group.beatId} shot ${shot.ruleId} has an incorrect uncut-shot overlay requirement`);
+    }
     if (!plan.split) return;
     // F21: a rule row sits exactly on ONE shot of its beat (where its evidence is spoken), at most maxPerShot rule rows per shot.
     const load = new Map();
     for (const row of requirements.filter(item => item?.kind !== "base" && item?.beatId === group.beatId)) {
+      if(row.ruleId?.startsWith("uncut-shot-overlay:"))continue;
       const shot = plan.shots.find(item => JSON.stringify(item.wordIds) === JSON.stringify(row.sourceSpan?.wordIds));
       const expectedId = shot ? `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: shot.wordIds}).slice(0, 24)}` : null;
       if (!shot || row.opportunityId !== expectedId) { errors.push(`rule opportunity ${row.opportunityId} is not anchored to one shot of beat ${group.beatId}`); continue; }
@@ -890,7 +906,10 @@ export async function produceP03(context){
   Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
   // F21: the channel's locked capability floors steer rule priority and are projected here (P07 gates the final mix).
   const floors=capabilityFloorInputs(context);
-  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing:loadFrozenShotPacing(context),...floors});
+  const shotPacing=loadFrozenShotPacing(context),frozenCompliance=context.runConfig?.inputHashes?.["build/config/platform_compliance_policy.json"]
+    ? loadPlatformCompliance({root:context.root,profile:context.profile}) : null;
+  const maxShotMs=frozenCompliance?.policy?.originality?.maxThirdPartyShotMs ?? shotPacing.__maxShotMs ?? null;
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing,maxShotMs,...floors});
   // W496: one cached editorial call per beat plans every shot (role, ideal frame, own subject/place/era, exclusions, search set).
   // Production runs carry the route policy; tests inject pRouteClients or skip (never a real model call from a fixture).
   const planClients=context.services?.pRouteClients||(context.policy?.productionLunaTransport?createPRouteClients({context}):null);

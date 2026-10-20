@@ -1,0 +1,11 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__faceless_outliers_videos",
+ "input": {
+  "query": "construction history",
+  "limit": 25
+ },
+ "at": "2026-10-19T22:52:17.547Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": "RATE LIMIT EXCEEDED\n\nYou've used 5/5 calls for faceless_outliers_videos in the last 24 hour(s).\n\nYour plan: FREE\nUpgrade at https://nexlev.io/pricing for higher limits."
+}

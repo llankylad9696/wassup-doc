@@ -1,0 +1,10 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_Nexlev__check_video_monetization",
+ "input": {
+  "videoId": "NQ7u62G6xVM"
+ },
+ "at": "2026-10-19T22:53:14.091Z",
+ "transcript": "1d421673-3845-43d6-b3dd-417e258ab17e.jsonl",
+ "result": "RATE LIMIT EXCEEDED\n\nYou've used 5/5 calls for check_video_monetization in the last 24 hour(s).\n\nYour plan: FREE\nUpgrade at https://nexlev.io/pricing for higher limits."
+}

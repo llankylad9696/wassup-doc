@@ -1,0 +1,68 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_videos",
+ "input": {
+  "channelId": "UC-Q03F1Od6286ly1Hamp36A",
+  "videoFormat": "long",
+  "popular": true
+ },
+ "at": "2026-10-19T22:50:33.308Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UC-Q03F1Od6286ly1Hamp36A",
+  "channelTitle": "Mister Twist",
+  "channelThumbnail": "https://yt3.ggpht.com/sSpJsCnxaVkv_CE-SwzUPFeRGLN-mntES2Jt0xFbZ0CDw7-kSKNzR8MBu6fLTicsr_xsenLk2w=s800-c-k-c0x00ffffff-no-rj",
+  "videoFormat": "long",
+  "popular": true,
+  "videos": [
+   {
+    "videoId": "AUJoPTXmgrs",
+    "title": "Best of the Worst Construction Fails",
+    "publishedAt": "2026-02-15T11:55:00Z",
+    "thumbnail": "https://i.ytimg.com/vi/AUJoPTXmgrs/maxresdefault.jpg",
+    "viewCount": 242800,
+    "likeCount": 1143,
+    "commentCount": 76,
+    "duration": "PT10M51S",
+    "vph": 3.2167919799498748,
+    "breakoutScore": 98.35932752683816
+   },
+   {
+    "videoId": "DdleYknD_Zk",
+    "title": "Extreme High-Rise Construction at the Edge of the Sky",
+    "publishedAt": "2026-01-24T11:55:00Z",
+    "thumbnail": "https://i.ytimg.com/vi/DdleYknD_Zk/maxresdefault.jpg",
+    "viewCount": 8474,
+    "likeCount": 145,
+    "commentCount": 33,
+    "duration": "PT10M4S",
+    "vph": 1.0159620362381363,
+    "breakoutScore": 3.432853959894673
+   },
+   {
+    "videoId": "1Xd_J4uZ3D4",
+    "title": "Mission Impossible: Construction on the Edge",
+    "publishedAt": "2026-02-07T11:55:00Z",
+    "thumbnail": "https://i.ytimg.com/vi/1Xd_J4uZ3D4/maxresdefault.jpg",
+    "viewCount": 8086,
+    "likeCount": 152,
+    "commentCount": 36,
+    "duration": "PT10M4S",
+    "vph": 0.9683698296836983,
+    "breakoutScore": 3.275673485922625
+   },
+   {
+    "videoId": "P1FcmFA1eOI",
+    "title": "Power of Real Teamwork in Construction",
+    "publishedAt": "2026-02-01T11:55:01Z",
+    "thumbnail": "https://i.ytimg.com/vi/P1FcmFA1eOI/maxresdefault.jpg",
+    "viewCount": 4822,
+    "likeCount": 98,
+    "commentCount": 21,
+    "duration": "PT9M48S",
+    "vph": 0.559610705596107,
+    "breakoutScore": 1.953413003848491
+   }
+  ]
+ }
+}

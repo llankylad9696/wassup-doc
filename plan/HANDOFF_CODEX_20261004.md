@@ -6214,3 +6214,20 @@ User rules (DECISIONS rows "Overnight 2026-10-20" amended + "Full quota for this
 PROFESSIONAL_PLAN.md (charter, workstreams A-N, working rules) at every decision through compaction; THIS BUILD stop at 100% weekly and
 100% 5-hour; when the 5-hour limit runs out, resume at its reset (leave a background task sleeping to resetsAt before it runs out).
 State unchanged from UPDATE 486: lanes W688b/c/d/e running, watchdog task flags a lane idle >30 min.
+
+## UPDATE 488 - 2026-10-20 ~01:50 local (user away overnight; FINAL STRETCH - read plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md first)
+
+DONE + COLLECTED: W688b/c/d/e (YouTube compliance by construction complete), W690f (two independent sources per claim + mojibake
+check; retained EP001 script fails: 37/50 claims, 22 encoding hits -> EP001 is re-authored), W690i (storage budget + guard, blob guard
++ hook installer, run ledger). Facts W690a-d committed (no stage writes the script; EP001 never ran P07-P13 live; adapters keep 5-20
+rows/query). W690 design frozen (plan/orders/W690/W690.opus.md): authoring front end A00-A05 + P00-P13 + U01 upload (approval-gated)
++ A07 analytics. Research: vidIQ/NexLev via plan/tools/research_mcp.sh (read-only, verbatim extraction by research_extract.mjs);
+data in plan/orders/W691/raw/*verbatim*; topic notes plan/orders/W691/notes_director.md (Suez best keyword score; Hoover Dam fits
+both breakout formats + deepest PD film; decision waits on W690e archive yield). Storage: workspace 179.8 GB vs 40 GiB budget;
+16.7 GB reclaimed from stale .tmp trees (safe_remove_tree); sweep now ignores machine-local qualification evidence (this commit).
+Channel dir (114 GB) is protected: needs a user-approved retention list.
+RUNNING: W690e (deep archive pull + live probe), W690g (competitor benchmark; set research/channels/engineering-megaprojects/benchmark/
+competitor_set.json). WRITTEN, waiting: W690h (script loop; dispatch after W690g collects).
+NEXT: collect W690e/W690g; dispatch W690h; topic decision (A01) from W690e yield + W691; write W690j (upload+analytics), W690k (topic
+select), W690l (A-stage orchestration + P04 shot-bank seed), W690m (golden episode); git S0.6 needs user approval (594 MB blob).
+User decisions pending: --i-have-permission for competitor reference downloads (cut-by-cut decomposition); channel media retention.

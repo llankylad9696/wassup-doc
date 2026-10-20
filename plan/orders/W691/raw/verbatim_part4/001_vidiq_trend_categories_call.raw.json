@@ -1,0 +1,456 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_trend_categories",
+ "input": {},
+ "at": "2026-10-19T22:48:54.610Z",
+ "transcript": "d74ac8c5-fe56-41d6-97f1-c4030df7291e.jsonl",
+ "result": {
+  "categories": [
+   {
+    "id": "everything_wrong",
+    "displayName": "Everything Wrong With",
+    "description": "Critique format pointing out flaws in a movie, game, or product"
+   },
+   {
+    "id": "i_survived",
+    "displayName": "I Survived",
+    "description": "First-person survival stories — dangerous situations, extreme experiences"
+   },
+   {
+    "id": "day_in_my_life",
+    "displayName": "Day in My Life",
+    "description": "Follow-along vlog documenting a typical day"
+   },
+   {
+    "id": "roast",
+    "displayName": "Roast",
+    "description": "Comedy-style roasting of people, content, or submissions"
+   },
+   {
+    "id": "compilation",
+    "displayName": "Compilation",
+    "description": "Curated collection of clips — best moments, fails, funny clips"
+   },
+   {
+    "id": "cost_of_living",
+    "displayName": "Cost of Living",
+    "description": "Breakdown of expenses in a specific city, country, or lifestyle"
+   },
+   {
+    "id": "guess_the",
+    "displayName": "Guess The...",
+    "description": "Guessing game format — guess the song, price, person, etc."
+   },
+   {
+    "id": "room_makeover",
+    "displayName": "Room Makeover",
+    "description": "Transforming a room or space — decoration, renovation, organization"
+   },
+   {
+    "id": "study_with_me",
+    "displayName": "Study With Me",
+    "description": "Silent or lo-fi study session for co-working motivation"
+   },
+   {
+    "id": "fake_vs_real",
+    "displayName": "Fake vs Real",
+    "description": "Spotting counterfeits or comparing authentic vs imitation products"
+   },
+   {
+    "id": "hide_and_seek",
+    "displayName": "Hide and Seek",
+    "description": "Real-life or in-game hide and seek challenges"
+   },
+   {
+    "id": "grwm",
+    "displayName": "Get Ready With Me",
+    "description": "Filming the process of getting ready — makeup, outfit, routine"
+   },
+   {
+    "id": "how_to",
+    "displayName": "How To",
+    "description": "Step-by-step instructional tutorial"
+   },
+   {
+    "id": "x_years_later",
+    "displayName": "X Years Later",
+    "description": "Revisiting something after a long time — follow-up, then vs now"
+   },
+   {
+    "id": "what_i_eat_athlete",
+    "displayName": "Full Day of Eating (Fitness)",
+    "description": "Full day of eating documentation in a bodybuilding or fitness context"
+   },
+   {
+    "id": "haul",
+    "displayName": "Haul",
+    "description": "Showing off recently purchased items — shopping haul"
+   },
+   {
+    "id": "speedrun",
+    "displayName": "Speedrun",
+    "description": "Completing a game or task as fast as possible"
+   },
+   {
+    "id": "100_layers",
+    "displayName": "100 Layers",
+    "description": "Stacking 100+ layers of a product (makeup, clothing, food) for extreme results"
+   },
+   {
+    "id": "dollar_vs",
+    "displayName": "Dollar vs",
+    "description": "Comparing items at extreme price points ($1 vs $1000)"
+   },
+   {
+    "id": "top_x",
+    "displayName": "Top X",
+    "description": "Countdown list — top 10, top 5, best/worst of"
+   },
+   {
+    "id": "never_have_i_ever",
+    "displayName": "Never Have I Ever",
+    "description": "Party game format — revealing personal experiences"
+   },
+   {
+    "id": "24_hour_challenge",
+    "displayName": "24 Hour Challenge",
+    "description": "Spending 24 hours in an unusual location or doing a specific activity nonstop"
+   },
+   {
+    "id": "i_tried",
+    "displayName": "I Tried",
+    "description": "Testing or attempting something new — viral trends, challenges, products"
+   },
+   {
+    "id": "we_broke_up",
+    "displayName": "We Broke Up",
+    "description": "Relationship breakup announcement or story"
+   },
+   {
+    "id": "closet_clean_out",
+    "displayName": "Closet Clean Out",
+    "description": "Decluttering and organizing a wardrobe, often with try-on segments"
+   },
+   {
+    "id": "morning_routine",
+    "displayName": "Morning Routine",
+    "description": "Documenting a morning ritual — wake up, breakfast, skincare, etc."
+   },
+   {
+    "id": "trying_x_so_you_dont",
+    "displayName": "Trying X So You Don't Have To",
+    "description": "Testing questionable products or experiences to save the viewer the trouble"
+   },
+   {
+    "id": "switching_to",
+    "displayName": "Switching To",
+    "description": "Switching from one product/platform/lifestyle to another and documenting the experience"
+   },
+   {
+    "id": "taste_test",
+    "displayName": "Taste Test",
+    "description": "Trying and reviewing foods, snacks, or drinks — often blind"
+   },
+   {
+    "id": "eating_only",
+    "displayName": "Eating Only",
+    "description": "Eating only one type of food or from one source for a set period"
+   },
+   {
+    "id": "countdown_timer",
+    "displayName": "Countdown Timer",
+    "description": "Live or looping countdown content, often for events or study sessions"
+   },
+   {
+    "id": "shopping_spree",
+    "displayName": "Shopping Spree",
+    "description": "Going on a shopping spree with a budget or at a specific store"
+   },
+   {
+    "id": "glow_up",
+    "displayName": "Glow Up",
+    "description": "Dramatic transformation in appearance — makeover, style change"
+   },
+   {
+    "id": "honest_review",
+    "displayName": "Honest Review",
+    "description": "Product or experience review — often positioned as unbiased or candid"
+   },
+   {
+    "id": "full_podcast_or_interview",
+    "displayName": "Full Podcast / Interview",
+    "description": "Uncut long-form podcast episode or interview"
+   },
+   {
+    "id": "beginners_guide",
+    "displayName": "Beginner's Guide",
+    "description": "Comprehensive intro tutorial aimed at newcomers to a topic"
+   },
+   {
+    "id": "reaction",
+    "displayName": "Reaction",
+    "description": "Watching and reacting to videos, music, trailers, or events"
+   },
+   {
+    "id": "building_in_game",
+    "displayName": "Building in Game",
+    "description": "Construction or creation content in sandbox games (Minecraft, Sims, etc.)"
+   },
+   {
+    "id": "travel_vlog",
+    "displayName": "Travel Vlog",
+    "description": "Personal travel documentation — exploring a destination on camera"
+   },
+   {
+    "id": "night_routine",
+    "displayName": "Night Routine",
+    "description": "Documenting an evening wind-down — skincare, relaxation, bedtime prep"
+   },
+   {
+    "id": "setup_tour",
+    "displayName": "Setup Tour",
+    "description": "Showcasing a desk, gaming, or workspace setup"
+   },
+   {
+    "id": "ranking_every",
+    "displayName": "Ranking Every",
+    "description": "Ordering all items in a category from worst to best"
+   },
+   {
+    "id": "video_essay",
+    "displayName": "Video Essay",
+    "description": "Long-form analytical or editorial content on a topic"
+   },
+   {
+    "id": "cooking_recipe",
+    "displayName": "Cooking Recipe",
+    "description": "Step-by-step cooking or baking tutorial"
+   },
+   {
+    "id": "mukbang",
+    "displayName": "Mukbang",
+    "description": "Eating large quantities of food on camera, often with commentary"
+   },
+   {
+    "id": "things_i_wish",
+    "displayName": "Things I Wish I Knew",
+    "description": "Sharing lessons learned — advice for past self or beginners"
+   },
+   {
+    "id": "lets_play",
+    "displayName": "Let's Play",
+    "description": "Gameplay commentary — playing through a game with reactions"
+   },
+   {
+    "id": "billionaire_romance",
+    "displayName": "Billionaire Romance",
+    "description": "Serialized romance drama featuring wealthy characters — popular in short-form fiction"
+   },
+   {
+    "id": "prophetic_chosen_ones",
+    "displayName": "Prophetic / Chosen Ones",
+    "description": "Spiritual content about divine selection, prophecy, and spiritual awakening"
+   },
+   {
+    "id": "i_got_caught",
+    "displayName": "I Got Caught",
+    "description": "Storytime about getting caught doing something — prank aftermath, rule-breaking"
+   },
+   {
+    "id": "vtuber",
+    "displayName": "VTuber",
+    "description": "Virtual YouTuber content — using an animated avatar for streaming/videos"
+   },
+   {
+    "id": "full_episode",
+    "displayName": "Full Episode",
+    "description": "Complete TV show or web series episode"
+   },
+   {
+    "id": "rating",
+    "displayName": "Rating",
+    "description": "Scoring or rating items, experiences, or submissions"
+   },
+   {
+    "id": "prank",
+    "displayName": "Prank",
+    "description": "Setting up and executing a prank on someone"
+   },
+   {
+    "id": "full_documentary",
+    "displayName": "Full Documentary",
+    "description": "Complete documentary film uploaded in full"
+   },
+   {
+    "id": "x_hour_long",
+    "displayName": "X Hour Long",
+    "description": "Extended-length content — 1 hour, 10 hours of music, ambience, etc."
+   },
+   {
+    "id": "rich_vs_poor",
+    "displayName": "Rich vs Poor",
+    "description": "Comparing wealthy vs budget lifestyles, products, or experiences"
+   },
+   {
+    "id": "pov",
+    "displayName": "POV",
+    "description": "Point-of-view storytelling — acting out a scenario from the viewer's perspective"
+   },
+   {
+    "id": "remaking_recreating",
+    "displayName": "Remaking / Recreating",
+    "description": "Attempting to recreate something — recipes, artwork, outfits, viral content"
+   },
+   {
+    "id": "cheap_vs_expensive",
+    "displayName": "Cheap vs Expensive",
+    "description": "Comparing budget vs premium versions of products, food, or experiences"
+   },
+   {
+    "id": "draw_my_life",
+    "displayName": "Draw My Life",
+    "description": "Whiteboard-style animated autobiography"
+   },
+   {
+    "id": "microphone_test",
+    "displayName": "Microphone Review",
+    "description": "Microphone reviews, comparisons, shootouts, and audio tests"
+   },
+   {
+    "id": "hot_ones_style",
+    "displayName": "Hot Ones Style",
+    "description": "Interview format with increasingly spicy food challenges"
+   },
+   {
+    "id": "last_to_leave",
+    "displayName": "Last to Leave",
+    "description": "Endurance challenge — last person to leave a location or stop an activity wins"
+   },
+   {
+    "id": "travel_guide",
+    "displayName": "Travel Guide",
+    "description": "Informational guide for visiting a destination — what to do, see, eat"
+   },
+   {
+    "id": "stream_marathon",
+    "displayName": "Subathon",
+    "description": "Extended multi-hour livestream marathon, often subscriber-driven (subathon)"
+   },
+   {
+    "id": "body_transformation",
+    "displayName": "Body Transformation",
+    "description": "Before/after fitness or weight loss journey documentation"
+   },
+   {
+    "id": "asmr",
+    "displayName": "ASMR",
+    "description": "Autonomous Sensory Meridian Response — soft sounds and whispers for relaxation"
+   },
+   {
+    "id": "weekly_vlog",
+    "displayName": "Weekly Vlog",
+    "description": "Recurring weekly life documentation"
+   },
+   {
+    "id": "kids_songs",
+    "displayName": "Kids Songs",
+    "description": "Children's music — nursery rhymes, educational songs, animated sing-alongs"
+   },
+   {
+    "id": "ambient",
+    "displayName": "Ambient",
+    "description": "Relaxing background content — nature sounds, cozy scenes, fireplace loops"
+   },
+   {
+    "id": "blindfold_test",
+    "displayName": "Blindfold Test",
+    "description": "Guessing products, foods, or items while blindfolded"
+   },
+   {
+    "id": "thrift_flip",
+    "displayName": "Thrift Flip",
+    "description": "Buying thrifted items and transforming them into something new"
+   },
+   {
+    "id": "mystery_box",
+    "displayName": "Mystery Box",
+    "description": "Unboxing mystery or surprise packages with unknown contents"
+   },
+   {
+    "id": "storytime",
+    "displayName": "Storytime",
+    "description": "Narrating a personal story, often dramatic or funny"
+   },
+   {
+    "id": "diy",
+    "displayName": "DIY",
+    "description": "Do-it-yourself projects — crafts, home improvement, repairs"
+   },
+   {
+    "id": "what_i_eat",
+    "displayName": "What I Eat in a Day",
+    "description": "Full day of meals documented — popular in fitness and lifestyle"
+   },
+   {
+    "id": "workout",
+    "displayName": "Workout",
+    "description": "Exercise routine — follow-along or instructional fitness content"
+   },
+   {
+    "id": "tips_tricks",
+    "displayName": "Tips & Tricks",
+    "description": "Quick actionable advice and hacks for a specific topic"
+   },
+   {
+    "id": "zodiac_tarot",
+    "displayName": "Zodiac / Tarot",
+    "description": "Astrology readings, tarot card pulls, horoscope content"
+   },
+   {
+    "id": "type_beat",
+    "displayName": "Type Beat",
+    "description": "Instrumental music production in the style of a specific artist"
+   },
+   {
+    "id": "conspiracy",
+    "displayName": "Conspiracy Theory",
+    "description": "Deep dives into conspiracy theories, unsolved mysteries, or cover-ups"
+   },
+   {
+    "id": "my_collection",
+    "displayName": "My Collection",
+    "description": "Showcasing a personal collection — sneakers, cards, figurines, etc."
+   },
+   {
+    "id": "unboxing",
+    "displayName": "Unboxing",
+    "description": "Opening and revealing new products on camera"
+   },
+   {
+    "id": "side_hustle",
+    "displayName": "Side Hustle",
+    "description": "Testing or explaining ways to earn extra income"
+   },
+   {
+    "id": "apartment_tour",
+    "displayName": "Apartment Tour",
+    "description": "Walkthrough of a living space, often showcasing decor and lifestyle"
+   },
+   {
+    "id": "swap_lives",
+    "displayName": "Swap Lives",
+    "description": "Trading lifestyles, jobs, or routines with another person"
+   },
+   {
+    "id": "full_movie",
+    "displayName": "Full Movie",
+    "description": "Complete movie uploaded in full"
+   },
+   {
+    "id": "tier_list",
+    "displayName": "Tier List",
+    "description": "Ranking items into S/A/B/C/D/F tiers"
+   }
+  ]
+ }
+}

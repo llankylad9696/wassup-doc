@@ -1,0 +1,32 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_videos",
+ "input": {
+  "channelId": "UCo0CB_XGayFnw0IQo4WIWeA",
+  "videoFormat": "long",
+  "popular": true
+ },
+ "at": "2026-10-19T22:50:32.819Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UCo0CB_XGayFnw0IQo4WIWeA",
+  "channelTitle": "Facts Junkie",
+  "channelThumbnail": "https://yt3.ggpht.com/X2lpfxZR4oJUVil5pVaAJcbDjlD1ZMIrkzQU1Wu0mwvZ7AqYtYdAz2rTatSYRaZpl0_SPG8maw=s800-c-k-c0x00ffffff-no-rj",
+  "videoFormat": "long",
+  "popular": true,
+  "videos": [
+   {
+    "videoId": "Oy3zwAzA71Y",
+    "title": "They Built a LUXURY 3-Story Pool Villa From Sticks & Mud  Extreme Primitive Engineering",
+    "publishedAt": "2026-08-14T18:21:16Z",
+    "thumbnail": "https://i.ytimg.com/vi/Oy3zwAzA71Y/maxresdefault.jpg",
+    "viewCount": 1151,
+    "likeCount": 25,
+    "commentCount": 8,
+    "duration": "PT32M28S",
+    "vph": null,
+    "breakoutScore": null
+   }
+  ]
+ }
+}

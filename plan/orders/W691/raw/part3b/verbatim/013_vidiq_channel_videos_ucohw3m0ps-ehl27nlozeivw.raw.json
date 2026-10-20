@@ -1,0 +1,92 @@
+{
+ "schemaVersion": "ResearchToolResultV1",
+ "tool": "mcp__claude_ai_VidIQ__vidiq_channel_videos",
+ "input": {
+  "channelId": "UCOhw3M0Ps-ehL27NLozeivw",
+  "videoFormat": "long",
+  "popular": true
+ },
+ "at": "2026-10-19T22:50:30.184Z",
+ "transcript": "bd3ee23e-d55c-45eb-814b-47242220108a.jsonl",
+ "result": {
+  "channelId": "UCOhw3M0Ps-ehL27NLozeivw",
+  "channelTitle": "Mini cement",
+  "channelThumbnail": "https://yt3.ggpht.com/scQzvYpt7BwIlPVvOtEiX4JeDV3Vlza9-dNPIuLq_WYI0yaoiN7eaoOO2X8Z34wkHqeXNblfhA=s800-c-k-c0x00ffffff-no-rj",
+  "videoFormat": "long",
+  "popular": true,
+  "videos": [
+   {
+    "videoId": "3NzAozb2zNo",
+    "title": "create a circular motis profile on the pole",
+    "publishedAt": "2023-12-12T15:37:32Z",
+    "thumbnail": "https://i.ytimg.com/vi/3NzAozb2zNo/maxresdefault.jpg",
+    "viewCount": 11155,
+    "likeCount": 96,
+    "commentCount": 5,
+    "duration": "PT3M47S",
+    "vph": 0.26168922481982776,
+    "breakoutScore": 3.7363925640596216
+   },
+   {
+    "videoId": "0eq5kbQDJYI",
+    "title": "how to form a profile on the bottom pole",
+    "publishedAt": "2026-06-13T12:40:26Z",
+    "thumbnail": "https://i.ytimg.com/vi/0eq5kbQDJYI/maxresdefault.jpg",
+    "viewCount": 2822,
+    "likeCount": 19,
+    "commentCount": 0,
+    "duration": "PT4M38S",
+    "vph": null,
+    "breakoutScore": null
+   },
+   {
+    "videoId": "ecupxkGstj4",
+    "title": "house windows are better!! by placing a profile motif. Here's how to make it",
+    "publishedAt": "2023-12-02T15:43:51Z",
+    "thumbnail": "https://i.ytimg.com/vi/ecupxkGstj4/maxresdefault.jpg",
+    "viewCount": 7823,
+    "likeCount": 71,
+    "commentCount": 2,
+    "duration": "PT6M27S",
+    "vph": null,
+    "breakoutScore": 2.620331602746609
+   },
+   {
+    "videoId": "X05vKus9NHQ",
+    "title": "builders turn fence walls into gardens",
+    "publishedAt": "2023-12-08T11:45:01Z",
+    "thumbnail": "https://i.ytimg.com/vi/X05vKus9NHQ/maxresdefault.jpg",
+    "viewCount": 10993,
+    "likeCount": 84,
+    "commentCount": 3,
+    "duration": "PT5M11S",
+    "vph": 0.350852613881995,
+    "breakoutScore": 3.6821302964327582
+   },
+   {
+    "videoId": "iYLaV0i5n9Y",
+    "title": "not all bricklayers understand!! 7 ways I install ceramics that are blocked by pipes",
+    "publishedAt": "2026-07-30T01:50:26Z",
+    "thumbnail": "https://i.ytimg.com/vi/iYLaV0i5n9Y/maxresdefault.jpg",
+    "viewCount": 3421,
+    "likeCount": 27,
+    "commentCount": 0,
+    "duration": "PT4M18S",
+    "vph": null,
+    "breakoutScore": 1.1458717132808576
+   },
+   {
+    "videoId": "iEwHF7RQqgc",
+    "title": "how I make my own patterned ceramics.",
+    "publishedAt": "2023-12-29T23:35:00Z",
+    "thumbnail": "https://i.ytimg.com/vi/iEwHF7RQqgc/maxresdefault.jpg",
+    "viewCount": 5708,
+    "likeCount": 80,
+    "commentCount": 8,
+    "duration": "PT4M36S",
+    "vph": 0.13158221302998965,
+    "breakoutScore": 1.9119075531736727
+   }
+  ]
+ }
+}
