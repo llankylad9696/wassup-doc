@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "dpla",
-  "receiptSha256": "ddd451f9a54fc983faeff296021512682302e1c10603540ebe638881e69e21d4",
+  "receiptSha256": "fc6caf0cf93e5f886f30428c5662f983c19b1d6bd0a4986774c61427be41a44f",
   "credentialFingerprint": "26ce50524179bb779c067cc3927d3e1d7b714711d0755088f7266c98b9411d04",
-  "recordedAt": "2026-10-13T05:51:27.003Z"
+  "recordedAt": "2026-10-20T14:36:20.966Z"
 }

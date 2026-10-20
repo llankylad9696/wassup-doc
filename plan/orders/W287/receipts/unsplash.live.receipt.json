@@ -5,7 +5,7 @@
   "endpointLabel": "api.unsplash.com",
   "contractHash": "fa070547e7e299884a6883f27829cbddbe517d6f1470777262e7c222e6d18e7c",
   "requestHash": "b8718db2a9101fb2d4dcb7614bf77d5085a9c4ae3d78450fd09e9830f23dd23c",
-  "responseHash": "eb23136f6f8b90279be464cb15615922f173a2e9b12fc58b8db212f377655ad5",
+  "responseHash": "b4ca772f9dc90db1a83df39382a1bfaa130c676184d5896c3ba427873175ed89",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -80,6 +80,11 @@
     "candidates.0.candidateV2.transferRecipe.providerItemId",
     "candidates.0.candidateV2.transferRecipe.providerMetadata",
     "candidates.0.candidateV2.transferRecipe.providerMetadata.downloadLocation",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.evidenceUri",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.license",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.statement",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.status",
     "candidates.0.candidateV2.transferRecipe.recordUri",
     "candidates.0.candidateV2.transferRecipe.renditionPolicy",
     "candidates.0.candidateV2.transferRecipe.sourceKind",
@@ -129,12 +134,7 @@
     "next",
     "paginationContract",
     "paginationContract.completed",
-    "paginationContract.cursor",
-    "paginationContract.pageSize",
-    "paginationContract.style",
-    "paginationContract.totalAvailable",
-    "quarantinedCandidates",
-    "queryVariant"
+    "paginationContract.cursor"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-12T06:30:38.093Z"
+  "recordedAt": "2026-10-20T14:36:22.221Z"
 }

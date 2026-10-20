@@ -4,8 +4,8 @@
   "probeType": "live",
   "endpointLabel": "images-api.nasa.gov",
   "contractHash": "48df6245fcba4a55dea85c53566f40ac4a14f7cdcd2a97573597effcdca669cd",
-  "requestHash": "4fe8f6f4545b50094e27b25e567da32d288d83c3bc835f8a6d30c03fa787565e",
-  "responseHash": "f23cb46fd7392ecc4785fb9f28846cbfc8fb3fe2a2e61065ee3c77f3a7fe36b5",
+  "requestHash": "2585502fe6bb277b817b4a71a0448a7f90f558417d124a74af4bff5f5e4b5400",
+  "responseHash": "00148a489d7c4459162ccacc288b93c7481d25476fb93106819374c8e2c4e1f3",
   "observedPaths": [
     "candidates.0.rawRights",
     "candidates.0.technicalEvidence.bytes",
@@ -55,6 +55,11 @@
     "candidates.0.candidateV2.rights",
     "candidates.0.candidateV2.rights.evidenceUri",
     "candidates.0.candidateV2.rights.license",
+    "candidates.0.candidateV2.rights.originalRights",
+    "candidates.0.candidateV2.rights.originalRights.creator",
+    "candidates.0.candidateV2.rights.originalRights.license",
+    "candidates.0.candidateV2.rights.originalRights.rawRights",
+    "candidates.0.candidateV2.rights.originalRights.rightsStatus",
     "candidates.0.candidateV2.rights.statement",
     "candidates.0.candidateV2.rights.status",
     "candidates.0.candidateV2.schemaVersion",
@@ -76,6 +81,11 @@
     "candidates.0.candidateV2.transferRecipe.providerId",
     "candidates.0.candidateV2.transferRecipe.providerItemId",
     "candidates.0.candidateV2.transferRecipe.providerMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.evidenceUri",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.license",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.statement",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.rightsMetadata.status",
     "candidates.0.candidateV2.transferRecipe.recordUri",
     "candidates.0.candidateV2.transferRecipe.renditionPolicy",
     "candidates.0.candidateV2.transferRecipe.sourceKind",
@@ -124,17 +134,7 @@
     "candidates.0.title",
     "candidates.0.width",
     "contractErrors",
-    "contractHash",
-    "next",
-    "paginationContract",
-    "paginationContract.completed",
-    "paginationContract.cursor",
-    "paginationContract.pageSize",
-    "paginationContract.style",
-    "paginationContract.totalAvailable",
-    "quarantinedCandidates",
-    "queryVariant",
-    "queryVariant.canonicalKey"
+    "contractHash"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -152,5 +152,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-12T06:30:38.994Z"
+  "recordedAt": "2026-10-20T14:36:18.764Z"
 }

@@ -4,7 +4,7 @@ set -euo pipefail
 limit_bytes=$((20 * 1024 * 1024))
 # Content-addressed engine release evidence (build/releases/<hash>[.<hash>].json) inlines every test trace and is highly
 # repetitive (24 MB raw is a small compressed pack delta); it has its own cap below GitHub's 50 MB warning. Compacting the
-# evidence to trace-set references is queued after EP001 (DECISIONS 2026-10-20 "Release evidence size").
+# evidence to trace-set references is queued after EP001 (DECISIONS "2026-10-20 Release evidence size").
 release_evidence_limit_bytes=$((48 * 1024 * 1024))
 release_evidence_pattern='^build/releases/[0-9a-f]{64}(\.[0-9a-f]{64})?\.json$'
 if ! git rev-parse --show-toplevel >/dev/null 2>&1; then

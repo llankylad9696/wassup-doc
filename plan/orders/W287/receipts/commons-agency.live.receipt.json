@@ -5,7 +5,7 @@
   "endpointLabel": "commons.wikimedia.org",
   "contractHash": "73567e18ac3d8f7734f79a8091db34b6b7461ebd86ffa3323f9deb52b0086fd6",
   "requestHash": "d41c32ed03add380b539c050aed15e5ffb1e3a4dd22d3817cc2e0e2b1b171fb6",
-  "responseHash": "7857f17bff92ff06fe0113d956a31aa245bcb8e52b90a948adbf3c1248942a71",
+  "responseHash": "c1028c8a5a0a629556d5e0b1bc63058af51ffd330605c858f54c84334c040d32",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -158,5 +158,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-12T07:57:55.817Z"
+  "recordedAt": "2026-10-20T14:36:19.890Z"
 }

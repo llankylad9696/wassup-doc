@@ -238,7 +238,7 @@ Data API v3 (approved 2026-10-11) plus public metadata; keyword demand from YouT
 videos/channels from Data API search and our competitor sets; comment insights already native (W694c); title/thumbnail scoring from
 the native feed test calibrated against the vidIQ scores and the user's Test & Compare results collected until then.
 
-### Release evidence size (director 2026-10-20)
+## 2026-10-20 Release evidence size (director)
 
 The final ship's tests all passed but its release evidence (build/releases/<hash>.<hash>.json) is 24 MB raw - 18 MB of it the
 inline inputPaths of 603 traced tests - and the W690i blob guard (20 MiB) refused the commit. Release evidence is content-addressed

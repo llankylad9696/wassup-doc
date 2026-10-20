@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "pexels",
-  "receiptSha256": "418d78e741855b752a22254f8b9350c1b4753caf08fc38e9eacb296918b0bc1a",
+  "receiptSha256": "29a802f525ffc92a25e00e5589dec92cba9438a3d83888467985f0a079fd4588",
   "credentialFingerprint": "06f3f9b2287e7566b30196520fcfab31d2f647d08f190eca6cc5a48c8031d738",
-  "recordedAt": "2026-10-13T05:51:28.000Z"
+  "recordedAt": "2026-10-20T14:36:21.509Z"
 }
