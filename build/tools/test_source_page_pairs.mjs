@@ -34,9 +34,9 @@ const splitFolders = [
 ];
 assert.equal(selectMatchedPair(splitFolders).folder,"https://x.gov/b/","selects the largest image folder");
 
-const temp = makeTestTempDir("source-page-pairs-");
+const temp = makeTestTempDir("spp-");
 try {
-  const projectRoot = path.join(temp,"project"); fs.mkdirSync(projectRoot,{recursive:true});
+  const projectRoot = path.join(temp,"p"); fs.mkdirSync(projectRoot,{recursive:true});
   const sameImage = await sharp(Buffer.from('<svg width="96" height="64"><rect width="96" height="64" fill="#233344"/><circle cx="28" cy="26" r="16" fill="#d9e3ed"/></svg>')).png().toBuffer();
   const wideImage = await sharp(Buffer.from('<svg width="128" height="64"><rect width="128" height="64" fill="#233344"/><circle cx="28" cy="26" r="16" fill="#d9e3ed"/></svg>')).png().toBuffer();
   const downloadFactory = ({mismatch=false}={}) => async (url,destination) => {
