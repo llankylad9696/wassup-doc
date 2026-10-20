@@ -564,7 +564,7 @@
           "kind": "test",
           "file": "build/tools/test_w694a_script_language.mjs",
           "symbol": "testPolicyRegistration",
-          "assertion": "assert.equal(languageConfig, authoringMap + 1)"
+          "assertion": "assert.ok(GATE_FILES_HARDCODED.includes(\"build/config/script_language_policy.json\"))"
         }
       ],
       "status": "enforced",
