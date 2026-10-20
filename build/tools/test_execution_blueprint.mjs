@@ -33,7 +33,7 @@ for(const stage of map.stages){
   assert(pkg.scripts[stage.script].includes(stage.executable),`${stage.id} route does not invoke its fixed executable`);
   assert.equal(fs.existsSync(path.join(root,stage.executable)),true,`${stage.id} executable is missing`);
 }
-const activePackages=new Set([...map.stages.map(stage=>stage.script),"autopilot","mode","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","autopilot:status","stage:timing"]);
+const activePackages=new Set([...map.stages.map(stage=>stage.script),"autopilot","mode","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","autopilot:status","stage:timing","preflight:run"]);
 const boundedOperatorPackages=new Set(["channel:propose","channel:approve","treatments:declare-capabilities","episode:clear"]);
 for(const [name,command] of Object.entries(pkg.scripts))if(command.includes("build/tools/stage_runner.mjs")){
   assert(activePackages.has(name)||boundedOperatorPackages.has(name),`legacy stage package remains selectable: ${name}`);

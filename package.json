@@ -32,6 +32,7 @@
     "gate:evidence:migrate": "node build/tools/migrate_gate_evidence.mjs",
     "test:zero-touch": "node build/tools/test_zero_touch_delivery.mjs",
     "autopilot": "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs",
+    "preflight:run": "node build/tools/stage_runner.mjs preflight --next \"review the preflight report before the episode run\" -- node build/tools/run_preflight.mjs",
     "autopilot:status": "node build/tools/autopilot_status.mjs",
     "mode": "node build/tools/stage_runner.mjs production-mode --evidence build/production_mode.json --evidence production/SUPERVISOR_POLICY.json --next \"run production preflight\" -- node build/tools/production_mode.mjs",
     "stage:timing": "node build/tools/stage_timing.mjs",
