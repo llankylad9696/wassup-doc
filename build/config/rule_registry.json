@@ -605,6 +605,40 @@
       "status": "enforced"
     },
     {
+      "id": "script-writers-room-brief-hooklab-passes",
+      "statement": "Script authoring builds a hash-bound audience brief before the outline, filters five scored hook variants through deterministic hard-ban and originality checks before a blind seeded tournament, locks the winning opening into draft one, and assigns specialist revision passes while retaining the minimum-revision and draft-selection rules.",
+      "source": "plan/orders/W694/W694.opus.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "authorScript"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/author_script.mjs",
+          "symbol": "runAuthorScriptCli"
+        },
+        {
+          "kind": "validator",
+          "file": "build/config/llm_routing.json",
+          "symbol": "script-hook-tournament"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694b_writers_room.mjs",
+          "symbol": "testWritersRoom",
+          "assertion": "first.drafts[0].beats[0].narration.startsWith(first.hookLab.winner.narration)"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-script-language-policy",
       "statement": "build/config/script_language_policy.json defines the hard-ban phrases, phrase caps, sentence-start caps, superlatives, and originality thresholds used by deterministic script authoring checks.",
       "source": "build/config/script_language_policy.json; plan/orders/W694a/W694a.md",
@@ -766,6 +800,36 @@
       "status": "enforced"
     },
     {
+      "id": "narration-beat-boundary-pauses",
+      "statement": "AI33 narration optionally chunks within beat boundaries and inserts profile-scaled sentence, beat, and chapter pauses; beat narration must match the script, and A05 binds beats.json into its command and input identity.",
+      "source": "W698a narration beat-boundary pause order; plan/orders/W690/W690.opus.md A05",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "synthesizePlannedNarration"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "stageCommands"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698a_beat_pauses.mjs",
+          "symbol": "testBeatAndChapterPauses",
+          "assertion": "assert.deepEqual(result.pausePlan, expectedPausePlan)",
+          "assertions": [
+            "beat and chapter pauses",
+            "mismatched beat id",
+            "legacy no-beats concat arguments",
+            "A05 beat input binding"
+          ]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "supervisor-policy-real-config-valid",
       "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
       "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",
@@ -909,6 +973,18 @@
         {"kind": "validator", "file": "build/tools/lib/studio_upload_sheet.mjs", "symbol": "buildStudioSheet"},
         {"kind": "validator", "file": "build/tools/lib/episode_close_report.mjs", "symbol": "buildEpisodeReport"},
         {"kind": "test", "file": "build/tools/test_w696c_close_outputs.mjs", "symbol": "p13-studio-sheet-community-post-episode-report", "assertion": "P13 writes all close output files and binds their sha256 values"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p12-rights-complete-or-listed",
+      "statement": "P12 records a valid rights status and licence basis for every used asset; items needing review remain in the delivery ledger and are listed for the user before upload.",
+      "source": "plan/orders/W698e/report.md steps 1-3 (2026-10-20)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/youtube_packaging.mjs", "symbol": "validateDeliveryRightsPacket"},
+        {"kind": "validator", "file": "build/tools/lib/p_delivery_packaging.mjs", "symbol": "producePDeliveryPackage"},
+        {"kind": "validator", "file": "build/tools/lib/studio_upload_sheet.mjs", "symbol": "buildStudioSheet"},
+        {"kind": "test", "file": "build/tools/test_w698e_rights_complete.mjs", "symbol": "p12-rights-complete-or-listed", "assertion": "unknown or missing rights fail naming the item; review-required items appear before upload; recorded rights show None"}
       ],
       "status": "enforced"
     },
@@ -7788,6 +7864,66 @@
         {"kind":"validator","file":"build/tools/refresh_route_qualifications.mjs","symbol":"planRouteRequalification"},
         {"kind":"validator","file":"plan/tools/ship_release.sh","symbol":"ROUTE_REQUALIFY"},
         {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "onscreen-numbers-trace-to-claims",
+      "statement": "Every numeric token in visible P10 treatment text or values must match a structured value or text number in the beat or episode claims; source identifiers, URLs, credit labels, and chapter indexes are ignored.",
+      "source": "W698d P10 implementation order (2026-10-20)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/onscreen_numbers.mjs","symbol":"validateOnScreenNumbers"},
+        {"kind":"validator","file":"build/tools/p10_lock_compile.mjs","symbol":"produceP10"},
+        {"kind":"test","file":"build/tools/test_w698d_onscreen_numbers.mjs","symbol":"W698d on-screen number claim tracing assertions","assertion":"unclaimed visible numbers identify their node and text"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "episode-run-preflight",
+      "statement": "A one-command episode preflight runs every configured check in fixed order, writes a per-episode report, fails closed, and never prints or persists credential values.",
+      "source": "W698c work order (2026-10-20), steps 1-3.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/run_preflight.mjs",
+          "symbol": "runPreflight"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698c_run_preflight.mjs",
+          "symbol": "fixedCheckOrderAndFailClosedReport",
+          "assertion": "assert.deepEqual(CHECK_IDS, [\"channel-project\", \"engine-release\", \"gate-integrity\", \"supervisor\", \"credentials\", \"providers\", \"storage\", \"inbox\"]);"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698c_run_preflight.mjs",
+          "symbol": "credentialNamesAreValueOpaque",
+          "assertion": "assert.doesNotMatch(serialized, new RegExp(secretValue));"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p00-freezes-channel-benchmark",
+      "statement": "P00 freezes a valid BenchmarkV1 at the path selected by build/channel_project.json domainStrategy; an invalid present benchmark blocks P00, and authoring uses the same default or requires an explicit --benchmark input.",
+      "source": "plan/orders/W690/W690.opus.md A00 channel-benchmark; W698b benchmark binding work order",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_stage_runtime.mjs",
+          "symbol": "channelBenchmarkPath"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "benchmarkInput"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698b_benchmark_binding.mjs",
+          "symbol": "P00 freezes only an existing valid channel BenchmarkV1",
+          "assertion": "assert.equal(frozen.identity.inputHashes[relative], hash);"
+        }
       ],
       "status": "enforced"
     }

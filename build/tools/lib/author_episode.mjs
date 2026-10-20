@@ -8,6 +8,7 @@ import {promptRows} from "./shot_bank.mjs";
 import {writeJson, sha256File} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {beginStage} from "./stage_journal.mjs";
+import {channelBenchmarkPath} from "./p_stage_runtime.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const canonical = value => Array.isArray(value) ? value.map(canonical)
@@ -29,6 +30,7 @@ const ARCHIVE_DIR = episode => `build/runtime/evidence/${episode}/archive_pull`;
 const AUDIO_FILE = episode => `assets/audio/narration/${episode}.mp3`;
 const SCRIPT_FILE = episode => `scripts/${episode}/script.md`;
 const NARRATION_FILE = episode => `scripts/${episode}/narration.txt`;
+const BEATS_FILE = episode => `scripts/${episode}/beats.json`;
 const INBOX = "production/inbox";
 const INBOX_PUBLISH = "production/inbox#publish-job";
 const PUBLISH_RECEIPT = episode => `research/${episode}/inbox_publish.json`;
@@ -200,16 +202,21 @@ function materializeShotPrompt(root, episode) {
   return output;
 }
 
+function benchmarkInput(root, inputs) {
+  const benchmark = inputs.benchmark || channelBenchmarkPath(root);
+  if (!benchmark) throw new Error("an explicit --benchmark input is required because build/channel_project.json has no domainStrategy");
+  return benchmark;
+}
+
 function competitorIds(root, input) {
   if (input.competitors.length) return input.competitors;
-  const benchmark = input.benchmark || "research/channels/engineering-megaprojects/benchmark/benchmark.json";
+  const benchmark = benchmarkInput(root, input);
   const value = readJson(insideRoot(root, benchmark, "benchmark"), "BenchmarkV1");
   return (value.videos || []).filter(row => row?.status === "ok" && typeof row.videoId === "string").slice(0, 2).map(row => row.videoId);
 }
 
-function stageCommands({root, episode, channel, inputs, stageId}) {
+export function stageCommands({root, episode, channel, inputs, stageId}) {
   const topicWinner = WINNER_FILE(episode), researchInput = RESEARCH_FILE(episode), shotPrompt = SHOT_PROMPT_FILE(episode);
-  const benchmark = inputs.benchmark || "research/channels/engineering-megaprojects/benchmark/benchmark.json";
   if (stageId === "A01") {
     if (!inputs.candidates && inputs.slate) {
       const candidates = `research/${episode}/topic_candidates.json`;
@@ -227,11 +234,12 @@ function stageCommands({root, episode, channel, inputs, stageId}) {
     {executable: "build/tools/build_shot_bank.mjs", args: ["--episode", episode, "--pull", `${ARCHIVE_DIR(episode)}/archive_pull.json`]},
   ];
   if (stageId === "A04") {
+    const benchmark = benchmarkInput(root, inputs);
     const ids = competitorIds(root, inputs);
     if (ids.length !== 2 || new Set(ids).size !== 2) throw new Error("A04 requires exactly two distinct competitor IDs from --competitors or the benchmark");
     return [{executable: "build/tools/author_script.mjs", args: ["--episode", episode, "--topic", topicWinner, "--research", researchInput, "--shot-bank", shotPrompt, "--benchmark", benchmark, "--competitors", ids.join(",")]}];
   }
-  if (stageId === "A05") return [{executable: "build/tools/tts_ai33.mjs", args: ["--episode", episode, "--script", NARRATION_FILE(episode), "--out", AUDIO_FILE(episode)]}];
+  if (stageId === "A05") return [{executable: "build/tools/tts_ai33.mjs", args: ["--episode", episode, "--script", NARRATION_FILE(episode), "--beats", BEATS_FILE(episode), "--out", AUDIO_FILE(episode)]}];
   if (stageId === "A06") return [{executable: INBOX_PUBLISH, args: ["--episode", episode]}];
   throw new Error(`unknown authoring stage ${stageId}`);
 }
@@ -305,15 +313,15 @@ function stageInputFiles(root, episode, inputs, stageId) {
   if (stageId === "A02") return hashPath(root, WINNER_FILE(episode), "topic winner");
   if (stageId === "A03") return hashPath(root, inputs.terms, "archive pull terms");
   if (stageId === "A04") {
-    const benchmark = inputs.benchmark || "research/channels/engineering-megaprojects/benchmark/benchmark.json";
+    const benchmark = benchmarkInput(root, inputs);
     return [...hashPath(root, RESEARCH_FILE(episode), "A02 authoring research"), ...hashPath(root, SHOT_PROMPT_FILE(episode), "A03 prompt shot bank"), ...hashPath(root, benchmark, "benchmark"), ...hashPath(root, "build/intelligence/channel_profile.json", "channel profile"), ...hashPath(root, "build/config/llm_routing.json", "LLM routing"), ...hashPath(root, "production/SUPERVISOR_POLICY.json", "supervisor policy"), {competitors: actualCompetitors(root, inputs)}];
   }
-  if (stageId === "A05") return [...hashPath(root, NARRATION_FILE(episode), "authored narration"), ...hashPath(root, "build/config/narration_profile.json", "AI33 narration profile"), ...hashPath(root, "build/creative_contract.json", "creative contract"), ...hashPath(root, "build/intelligence/channel_profile.json", "channel profile")];
+  if (stageId === "A05") return [...hashPath(root, NARRATION_FILE(episode), "authored narration"), ...hashPath(root, BEATS_FILE(episode), "authored beats"), ...hashPath(root, "build/config/narration_profile.json", "AI33 narration profile"), ...hashPath(root, "build/creative_contract.json", "creative contract"), ...hashPath(root, "build/intelligence/channel_profile.json", "channel profile")];
   if (stageId === "A06") return [...hashPath(root, AUDIO_FILE(episode), "narration audio"), ...hashPath(root, SCRIPT_FILE(episode), "authored script"), {channel: inputs.channel}];
   throw new Error(`unknown authoring stage ${stageId}`);
 }
 
-function stageInputHash(root, episode, inputs, stageId, upstreamHashes) {
+export function stageInputHash(root, episode, inputs, stageId, upstreamHashes) {
   return digest({stageId, inputs: stageInputFiles(root, episode, inputs, stageId), upstreamOutputHashes: upstreamHashes});
 }
 

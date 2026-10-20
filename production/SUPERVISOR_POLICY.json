@@ -26,6 +26,8 @@
     "maxCallsPerEpisode": {
       "creative-storyboard-intent-draft": 18,
       "storyboard-review-draft": 18,
+      "script-brief": 1,
+      "script-hook-variants": 2,
       "script-outline": 2,
       "script-draft": 2,
       "script-revise": 8,
@@ -46,6 +48,7 @@
     "maxCallsPerEpisode": {
       "script-independent-review": 10,
       "script-pairwise-review": 10,
+      "script-hook-tournament": 6,
       "research-extract": 400,
       "benchmark-shot-classify": 200
     }

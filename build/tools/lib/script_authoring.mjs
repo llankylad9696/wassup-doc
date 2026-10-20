@@ -70,6 +70,210 @@ function check(id, ok, actual, target) {
   return {id, status: ok ? "PASS" : "FAIL", actual, target};
 }
 
+const WRITERS_ROOM_PASSES = Object.freeze([
+  {id: "R1", name: "structure-retention", instructions: "Fix failed retention bands, close every open loop with its promised payoff, add a re-hook at each chapter boundary, and bring chapter lengths toward benchmark chapters.meanMs."},
+  {id: "R2", name: "facts-specificity", instructions: "Improve verified factual coverage and concrete specifics, support every superlative, answer every audience-brief question with its listed claims, and avoid the mistakes flagged by viewers."},
+  {id: "R3", name: "voice-language", instructions: "Fix language-policy findings, vary sentence lengths, make every line easy to speak aloud, and write numbers, dates, measurements, and percentages as spoken words."},
+  {id: "R4", name: "originality-policy", instructions: "Fix originality findings, treat deaths and disasters factually without graphic detail, remove misleading teases, and check title and hook terms against policy."},
+]);
+
+function passForCheck(checkId) {
+  if (/^(hook\.|openLoopsPerMin|patternInterruptsPerMin|sentenceWords\.|totalWords\.|structure\.)/.test(checkId)) return "R1";
+  if (/^(factualCoverage\.|claims\.|audience\.)/.test(checkId)) return "R2";
+  if (/^(narration\.|language\.|text\.)/.test(checkId)) return "R3";
+  if (/^(titleAndHook\.|originality\.|policy\.)/.test(checkId)) return "R4";
+  return "R4";
+}
+
+function failedChecksForPass(checks, passId) {
+  const failed = [];
+  for (const row of Array.isArray(checks) ? checks : []) {
+    if (row?.status === "PASS") continue;
+    if (row?.id === "language.hardBan" && Array.isArray(row.actual)) {
+      const policyFindings = row.actual.filter(finding => ["hardBan.misleading", "hardBan.graphic"].includes(finding?.rule));
+      const languageFindingsForPass = row.actual.filter(finding => !["hardBan.misleading", "hardBan.graphic"].includes(finding?.rule));
+      const relevant = passId === "R4" ? policyFindings : passId === "R3" ? languageFindingsForPass : [];
+      if (relevant.length) failed.push({...row, actual: relevant});
+      continue;
+    }
+    if (passForCheck(String(row?.id ?? "")) === passId) failed.push(row);
+  }
+  return failed;
+}
+
+function selectRevisionPass(revisionNumber, checks) {
+  if (revisionNumber <= WRITERS_ROOM_PASSES.length) return WRITERS_ROOM_PASSES[revisionNumber - 1];
+  return WRITERS_ROOM_PASSES.reduce((best, candidate) => {
+    const count = failedChecksForPass(checks, candidate.id).length;
+    const bestCount = failedChecksForPass(checks, best.id).length;
+    return count > bestCount ? candidate : best;
+  }, WRITERS_ROOM_PASSES[0]);
+}
+
+function outlineStructureChecks(outline, beats, benchmark, channel) {
+  const outlineBeats = Array.isArray(outline?.beats) ? outline.beats : [];
+  const draftBeats = Array.isArray(beats) ? beats : [];
+  const unresolvedLoops = [];
+  for (const [index, opener] of outlineBeats.entries()) {
+    if (typeof opener?.openLoop !== "string" || !opener.openLoop.trim()) continue;
+    const paid = outlineBeats.slice(index + 1).some(row => String(row?.payoffOf ?? "").trim() === String(opener.beatId));
+    if (!paid) unresolvedLoops.push({beatId: opener.beatId, openLoop: opener.openLoop});
+  }
+  const missingRehooks = outlineBeats.slice(1).flatMap((chapter, offset) => {
+    const index = offset + 1;
+    const expected = normalizeOpening(chapter?.rehook);
+    const narration = normalizeOpening(draftBeats[index]?.narration);
+    const openingSentence = narration.split(/(?<=[.!?])\s+/u)[0] || narration;
+    return !expected || !openingSentence.startsWith(expected) ? [{beatId: chapter?.beatId ?? draftBeats[index]?.beatId ?? `chapter-${index + 1}`, expectedRehook: expected}] : [];
+  });
+  const band = benchmarkBand(benchmark, "chapters.meanMs");
+  const low = finite(band?.p25) ? band.p25 : null;
+  const high = finite(band?.p75) ? band.p75 : null;
+  const wpm = Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50");
+  const chapterLengths = outlineBeats.map((chapter, index) => {
+    const words = wordTokens(draftBeats[index]?.narration ?? "").length;
+    const durationMs = finite(wpm) && wpm > 0 ? words * 60_000 / wpm : null;
+    return {beatId: chapter?.beatId ?? draftBeats[index]?.beatId ?? `chapter-${index + 1}`, words, durationMs};
+  });
+  const chapterLengthFailures = low === null || high === null
+    ? [{reason: "benchmark chapters.meanMs p25/p75 is missing", target: band ?? null}]
+    : chapterLengths.filter(row => !finite(row.durationMs) || row.durationMs < low || row.durationMs > high);
+  return [
+    check("structure.openLoopsPaid", unresolvedLoops.length === 0, unresolvedLoops, "each openLoop has a later payoffOf naming its opener beatId"),
+    check("structure.chapterBoundaryRehooks", missingRehooks.length === 0, missingRehooks, "each later chapter starts with its outline rehook"),
+    check("structure.chapterLengthVsBenchmark", chapterLengthFailures.length === 0,
+      low === null || high === null ? chapterLengthFailures : chapterLengthFailures.map(row => ({...row, benchmarkMeanMs: {p25: low, p75: high}})),
+      {p25: low, p75: high}),
+  ];
+}
+
+function priorEpisodeExclusions(memory) {
+  return (Array.isArray(memory?.episodes) ? memory.episodes : []).map(row => ({
+    episode: String(row?.episode ?? ""),
+    angle: String(row?.angle ?? ""),
+    coldOpen: String(row?.coldOpen ?? ""),
+    chapterTitles: Array.isArray(row?.chapterTitles) ? row.chapterTitles.map(String) : [],
+  }));
+}
+
+function exactKeys(value, keys) {
+  return value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
+
+function validateAudienceInsights(value, channelSlug) {
+  const keys = ["schemaVersion", "source", "channelSlug", "createdAt", "commentCount", "videoCount", "inputSha256", "questions", "corrections", "complaints", "praise", "topicRequests"];
+  if (!exactKeys(value, keys) || value.schemaVersion !== 1 || !["competitor", "own"].includes(value.source) || value.channelSlug !== channelSlug ||
+      typeof value.createdAt !== "string" || !Number.isFinite(Date.parse(value.createdAt)) ||
+      !Number.isInteger(value.commentCount) || value.commentCount < 0 || !Number.isInteger(value.videoCount) || value.videoCount < 0 ||
+      !/^[a-f0-9]{64}$/u.test(String(value.inputSha256 ?? "")) || !Array.isArray(value.questions) || !Array.isArray(value.corrections) ||
+      !Array.isArray(value.topicRequests) || !value.complaints || typeof value.complaints !== "object" || Array.isArray(value.complaints) ||
+      !value.praise || typeof value.praise !== "object" || Array.isArray(value.praise)) {
+    throw new Error("authorScript audienceInsights do not match AudienceInsightsV1 or the active channel");
+  }
+  for (const [kind, rows] of [["questions", value.questions], ["corrections", value.corrections]]) {
+    for (const [index, row] of rows.entries()) {
+      if (!exactKeys(row, ["text", "likes", "videoId"]) || typeof row.text !== "string" || !row.text.trim() || !Number.isInteger(row.likes) || row.likes < 0 || typeof row.videoId !== "string" || !row.videoId.trim()) {
+        throw new Error(`authorScript audienceInsights ${kind}[${index}] is malformed`);
+      }
+    }
+  }
+  for (const kind of ["complaints", "praise"]) {
+    for (const [bucketId, bucket] of Object.entries(value[kind])) {
+      if (!exactKeys(bucket, ["label", "count", "likes", "examples"]) || typeof bucket.label !== "string" || !bucket.label.trim() ||
+          !Number.isInteger(bucket.count) || bucket.count < 0 || !Number.isInteger(bucket.likes) || bucket.likes < 0 || !Array.isArray(bucket.examples)) {
+        throw new Error(`authorScript audienceInsights ${kind}.${bucketId} is malformed`);
+      }
+      for (const [index, example] of bucket.examples.entries()) {
+        if (!exactKeys(example, ["text", "likes", "videoId"]) || typeof example.text !== "string" || !Number.isInteger(example.likes) || example.likes < 0 || typeof example.videoId !== "string" || !example.videoId.trim()) {
+          throw new Error(`authorScript audienceInsights ${kind}.${bucketId}.examples[${index}] is malformed`);
+        }
+      }
+    }
+  }
+  if (value.topicRequests.some(row => !exactKeys(row, ["label", "count", "likes"]) || typeof row.label !== "string" || !row.label.trim() || !Number.isInteger(row.count) || row.count < 0 || !Number.isInteger(row.likes) || row.likes < 0)) {
+    throw new Error("authorScript audienceInsights topicRequests are malformed");
+  }
+  return value;
+}
+
+function uniqueAudienceQuestions(insights) {
+  const seen = new Set();
+  return (insights?.questions || []).filter(row => {
+    const text = String(row?.text ?? "").trim();
+    if (!text || seen.has(text)) return false;
+    seen.add(text);
+    return true;
+  });
+}
+
+function validateAudienceBrief(brief, {research, competitors, memory, audienceInsights} = {}) {
+  const keys = ["angle", "promise", "viewerQuestions", "outOfScope", "mistakesToAvoid", "competitorMoves", "priorEpisodeExclusions", "mustInclude"];
+  if (!exactKeys(brief, keys)) throw new Error("script-brief must return exactly the audience brief fields");
+  for (const key of ["angle", "promise"]) if (typeof brief[key] !== "string" || !brief[key].trim()) throw new Error(`script-brief ${key} must be non-empty text`);
+  for (const key of ["viewerQuestions", "outOfScope", "mistakesToAvoid", "competitorMoves", "priorEpisodeExclusions", "mustInclude"]) {
+    if (!Array.isArray(brief[key])) throw new Error(`script-brief ${key} must be an array`);
+  }
+  const verifiedClaimIds = new Set(research.claims.filter(row => row?.status === "verified").map(row => String(row.id ?? row.claimId ?? "")));
+  const sourceQuestions = new Set((audienceInsights?.questions || []).map(row => String(row?.text ?? "").trim()).filter(Boolean));
+  const classifiedQuestions = new Set();
+  for (const [index, row] of brief.viewerQuestions.entries()) {
+    if (!exactKeys(row, ["question", "answerClaimIds"]) || typeof row.question !== "string" || !row.question.trim() || !Array.isArray(row.answerClaimIds) || !row.answerClaimIds.length) {
+      throw new Error(`script-brief viewerQuestions[${index}] has an invalid shape`);
+    }
+    const question = row.question.trim();
+    if (!sourceQuestions.has(question)) throw new Error(`script-brief viewerQuestions[${index}] must quote a question from audience insights`);
+    if (classifiedQuestions.has(question)) throw new Error(`script-brief question is classified more than once: ${question}`);
+    classifiedQuestions.add(question);
+    if (row.answerClaimIds.some(id => !verifiedClaimIds.has(String(id)))) throw new Error(`script-brief viewerQuestions[${index}] contains an unverified answerClaimId`);
+  }
+  for (const [index, questionValue] of brief.outOfScope.entries()) {
+    if (typeof questionValue !== "string" || !questionValue.trim() || !sourceQuestions.has(questionValue.trim())) throw new Error(`script-brief outOfScope[${index}] must quote an audience insight question`);
+    if (classifiedQuestions.has(questionValue.trim())) throw new Error(`script-brief question is classified more than once: ${questionValue}`);
+    classifiedQuestions.add(questionValue.trim());
+  }
+  if (classifiedQuestions.size !== sourceQuestions.size || [...sourceQuestions].some(question => !classifiedQuestions.has(question))) {
+    throw new Error("script-brief must classify every audience insight question as answerable or out of scope");
+  }
+  for (const key of ["mistakesToAvoid", "mustInclude"]) {
+    if (brief[key].some(value => typeof value !== "string" || !value.trim())) throw new Error(`script-brief ${key} entries must be non-empty text`);
+  }
+  const competitorIds = competitors.map(row => row.id);
+  if (brief.competitorMoves.length !== competitorIds.length || new Set(brief.competitorMoves.map(row => row?.competitorId)).size !== competitorIds.length) {
+    throw new Error("script-brief competitorMoves must contain exactly one move for each competitor");
+  }
+  for (const row of brief.competitorMoves) {
+    if (!exactKeys(row, ["competitorId", "device", "whatWorks", "howWeBeatIt"]) || !competitorIds.includes(String(row.competitorId))) throw new Error("script-brief competitorMoves contains an invalid competitor entry");
+    for (const key of ["device", "whatWorks", "howWeBeatIt"]) if (typeof row[key] !== "string" || !row[key].trim()) throw new Error(`script-brief competitor move ${key} must be non-empty text`);
+  }
+  const expectedExclusions = priorEpisodeExclusions(memory);
+  if (brief.priorEpisodeExclusions.length !== expectedExclusions.length || brief.priorEpisodeExclusions.some((row, index) => {
+    const expected = expectedExclusions[index];
+    return !exactKeys(row, ["episode", "angle", "coldOpen", "chapterTitles"]) || row.episode !== expected.episode ||
+      row.angle !== expected.angle || row.coldOpen !== expected.coldOpen || !Array.isArray(row.chapterTitles) ||
+      row.chapterTitles.length !== expected.chapterTitles.length || row.chapterTitles.some((title, titleIndex) => title !== expected.chapterTitles[titleIndex]);
+  })) {
+    throw new Error("script-brief priorEpisodeExclusions must preserve the current prior-episode memory");
+  }
+  return brief;
+}
+
+function verifiedClaimIds(research) {
+  return new Set(research.claims.filter(row => row?.status === "verified").map(row => String(row.id ?? row.claimId ?? "")));
+}
+
+function normalizeOpening(value) {
+  return String(value ?? "").replace(/\s+/gu, " ").trim();
+}
+
+function assertDraftStartsWithHook(beats, hook) {
+  const narration = normalizeOpening((Array.isArray(beats) ? beats : []).map(row => row?.narration ?? "").join(" "));
+  const opening = normalizeOpening(hook?.narration);
+  if (!opening || !narration.startsWith(opening)) throw new Error("draft one must begin with the winning hook-lab narration");
+  const firstBeatClaims = new Set((beats?.[0]?.claimIds || []).map(String));
+  if ((hook?.claimIds || []).some(id => !firstBeatClaims.has(String(id)))) throw new Error("draft one must retain every verified claim ID used by the locked cold open in its first beat");
+}
+
 /** Deterministically score one model draft against the frozen channel benchmark and research ledger. */
 export function scoreDraft({
   draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {},
@@ -257,6 +461,144 @@ function seededLabel(seed, draftIndex, competitorId) {
   return bit === 0 ? "A" : "B";
 }
 
+const HOOK_DEVICES = Object.freeze(["present-day-stake", "mystery-question", "human-story", "scale-shock", "reversal"]);
+const HOOK_CHECK_IDS = Object.freeze([
+  "hook.wordsFirst30s.band", "hook.firstQuestionMs.maximum", "hook.promiseCount60s.minimum", "hook.specificsFirst60s.minimum",
+  "titleAndHook.noForbiddenTerms", "narration.noNumericNotation", "language.hardBan", "claims.superlativesSupported",
+  "originality.competitors", "originality.priorEpisodes",
+]);
+
+function containsForbiddenTerm(text, terms) {
+  return terms.filter(term => new RegExp(`(?:^|[^\\p{L}\\p{N}])${regexEscape(term)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text));
+}
+
+async function createHookLab({callModel, topicText, outline, audienceBrief, research, benchmark, policy, channel, languagePolicy, competitors, memory, episodeInputs, seed}) {
+  const system = "You are a documentary hook writer. Produce five distinct, source-grounded openings, each designed to last no more than sixty seconds when spoken. Use only verified claim IDs, write all numbers as spoken words, treat deaths and disasters factually without graphic detail, avoid misleading teases and copied competitor wording, and return only strict JSON.";
+  const user = `Write exactly one opening for each device: present-day-stake, mystery-question, human-story, scale-shock, reversal. Return {\"variants\":[{\"device\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"]}]} with exactly five variants and no extra keys. Each opening must make sense as the first narration of the approved outline.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nOUTLINE:\n${json(outline)}\n\nTOPIC:\n${topicText}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nCOMPETITOR OPENINGS (for learning, never copying):\n${json(competitors.map(row => ({id: row.id, opening: row.opening || row.transcript})))}`;
+  const response = parseJson(await callModel("script-hook-variants", {system, user}), "script-hook-variants");
+  if (!Array.isArray(response.variants) || response.variants.length !== HOOK_DEVICES.length) throw new Error("script-hook-variants must return exactly five variants");
+  const byDevice = new Map();
+  const verifiedIds = verifiedClaimIds(research);
+  for (const [index, variant] of response.variants.entries()) {
+    if (!exactKeys(variant, ["device", "narration", "claimIds"]) || !HOOK_DEVICES.includes(variant.device) || byDevice.has(variant.device)) {
+      throw new Error(`script-hook-variants variant ${index} has an invalid or duplicate device`);
+    }
+    if (typeof variant.narration !== "string" || !variant.narration.trim() || !Array.isArray(variant.claimIds) || !variant.claimIds.length) {
+      throw new Error(`script-hook-variants ${variant.device} requires narration and claimIds[]`);
+    }
+    if (variant.claimIds.some(id => !verifiedIds.has(String(id)))) throw new Error(`script-hook-variants ${variant.device} contains an unverified claimId`);
+    const wordLimit = Math.floor(Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50"));
+    if (!Number.isFinite(wordLimit) || wordLimit <= 0 || wordTokens(variant.narration).length > wordLimit) {
+      throw new Error(`script-hook-variants ${variant.device} exceeds the first-sixty-second opening limit`);
+    }
+    const score = scoreDraft({
+      draft: {draftIndex: 1, title: "", beats: [{beatId: `hook-${variant.device}`, narration: variant.narration, claimIds: variant.claimIds}]},
+      benchmark, research, policy, channel, languagePolicy, competitorTexts: competitors, memory,
+      episodeInputs: {...episodeInputs, hook: variant.narration, chapterTitles: []},
+    });
+    const checks = score.checks.filter(row => HOOK_CHECK_IDS.includes(row.id));
+    const fullOpeningForbiddenTerms = containsForbiddenTerm(variant.narration, forbiddenTerms(policy));
+    const sensitiveCheck = checks.find(row => row.id === "titleAndHook.noForbiddenTerms");
+    if (sensitiveCheck && fullOpeningForbiddenTerms.length) {
+      sensitiveCheck.status = "FAIL";
+      sensitiveCheck.actual = [...new Set([...sensitiveCheck.actual, ...fullOpeningForbiddenTerms])];
+    }
+    const failedHardBan = checks.some(row => row.status !== "PASS" && ["titleAndHook.noForbiddenTerms", "narration.noNumericNotation", "language.hardBan", "claims.superlativesSupported"].includes(row.id));
+    const failedOriginality = checks.some(row => row.status !== "PASS" && ["originality.competitors", "originality.priorEpisodes"].includes(row.id));
+    const hookScore = checks.filter(row => row.status === "PASS").length;
+    byDevice.set(variant.device, {
+      device: variant.device,
+      narration: variant.narration.trim(),
+      claimIds: [...new Set(variant.claimIds.map(String))],
+      checks,
+      hookScore,
+      ...(failedHardBan || failedOriginality ? {droppedReason: failedHardBan ? "hard-ban" : "originality"} : {}),
+    });
+  }
+  const scoredVariants = HOOK_DEVICES.map(device => byDevice.get(device));
+  const survivors = scoredVariants.filter(row => !row.droppedReason);
+  const dropped = scoredVariants.filter(row => row.droppedReason);
+  if (!survivors.length) throw new Error("script-hook-variants produced no opening that passes hard-ban and originality checks");
+
+  const matches = [];
+  const roundRobinPairs = [];
+  for (let left = 0; left < survivors.length; left += 1) {
+    for (let right = left + 1; right < survivors.length; right += 1) {
+      roundRobinPairs.push({matchId: `hook-round-robin-${String(roundRobinPairs.length + 1).padStart(2, "0")}`, left: survivors[left], right: survivors[right]});
+    }
+  }
+  const compareBatch = async (taskMatches, kind) => {
+    if (!taskMatches.length) return [];
+    const blinded = taskMatches.map(match => {
+      const leftLabel = seededLabel(seed, 1, match.matchId);
+      const rightLabel = leftLabel === "A" ? "B" : "A";
+      return {
+        match,
+        labels: {left: leftLabel, right: rightLabel},
+        prompt: {comparisonId: match.matchId, openings: {
+          [leftLabel]: match.left.opening || match.left.narration || match.left.transcript,
+          [rightLabel]: match.right.opening || match.right.narration || match.right.transcript,
+        }},
+      };
+    });
+    const system = "You are an independent blind pairwise opening reviewer. Compare likely viewer retention without identifying either writer. Return only strict JSON.";
+    const user = `For every comparison, select the opening more likely to keep a viewer watching. Do not guess identities. Return {\"comparisons\":[{\"comparisonId\":\"<supplied id>\",\"winner\":\"A|B|tie\",\"reason\":\"...\"}]}.\n\nBLIND COMPARISONS:\n${json(blinded.map(row => row.prompt))}`;
+    const result = parseJson(await callModel("script-hook-tournament", {system, user}), "script-hook-tournament");
+    if (!Array.isArray(result.comparisons) || result.comparisons.length !== blinded.length) throw new Error("script-hook-tournament must return one comparison result per supplied match");
+    const results = new Map();
+    for (const row of result.comparisons) {
+      const id = String(row?.comparisonId ?? "");
+      if (results.has(id) || !["A", "B", "tie"].includes(row?.winner) || typeof row?.reason !== "string" || !row.reason.trim()) {
+        throw new Error("script-hook-tournament returned a duplicate or invalid match result");
+      }
+      results.set(id, row);
+    }
+    if (blinded.some(row => !results.has(row.match.matchId))) throw new Error("script-hook-tournament omitted a supplied match");
+    return blinded.map(({match, labels}) => {
+      const verdict = results.get(match.matchId);
+      const leftWins = verdict.winner === labels.left;
+      const rightWins = verdict.winner === labels.right;
+      const record = {
+        matchId: match.matchId,
+        kind,
+        left: match.left.device || match.left.id,
+        right: match.right.device || match.right.id,
+        labels: {left: labels.left, right: labels.right},
+        winnerLabel: verdict.winner,
+        result: leftWins ? "left-win" : rightWins ? "right-win" : "tie",
+        reason: verdict.reason,
+      };
+      if (kind === "competitor") record.competitorId = match.right.id;
+      return record;
+    });
+  };
+  matches.push(...await compareBatch(roundRobinPairs, "round-robin"));
+  const points = new Map(survivors.map(row => [row.device, 0]));
+  for (const row of matches) {
+    if (row.result === "left-win") points.set(row.left, points.get(row.left) + 2);
+    else if (row.result === "right-win") points.set(row.right, points.get(row.right) + 2);
+    else { points.set(row.left, points.get(row.left) + 1); points.set(row.right, points.get(row.right) + 1); }
+  }
+  const deviceOrder = new Map(HOOK_DEVICES.map((device, index) => [device, index]));
+  const winner = survivors.slice().sort((left, right) =>
+    points.get(right.device) - points.get(left.device) || right.hookScore - left.hookScore || deviceOrder.get(left.device) - deviceOrder.get(right.device)
+  )[0];
+  for (const [index, competitor] of competitors.entries()) {
+    const competitorOpening = competitor.opening || first60Seconds(competitor.transcript, channel, benchmark);
+    matches.push(...await compareBatch([{
+      matchId: `hook-competitor-${index + 1}`,
+      left: winner,
+      right: {id: competitor.id, opening: competitorOpening},
+    }], "competitor"));
+  }
+  return {
+    variants: survivors,
+    dropped,
+    matches,
+    winner: {device: winner.device, narration: winner.narration, claimIds: winner.claimIds},
+  };
+}
+
 function normalizeCompetitor(row, index) {
   if (typeof row === "string") return {id: `competitor-${index + 1}`, transcript: row};
   const id = String(row?.id ?? row?.videoId ?? `competitor-${index + 1}`);
@@ -264,6 +606,43 @@ function normalizeCompetitor(row, index) {
   if (!transcript.trim()) throw new Error(`competitor transcript ${id} is empty`);
   const opening = String(row?.opening ?? "");
   return {id, transcript, ...(opening.trim() ? {opening} : {})};
+}
+
+export function authorScriptInputIdentity({
+  topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], languagePolicy,
+  memory = null, episodeInputs = {}, audienceInsights, improvementRules,
+} = {}) {
+  const competitors = competitorTranscripts.map(normalizeCompetitor);
+  const effectiveMemory = memory
+    ? {...memory, episodes: priorEpisodes(memory, episodeInputs?.episode)}
+    : memory;
+  const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
+  if (languagePolicy !== undefined) Object.assign(identityInputs, {languagePolicy, memory: effectiveMemory, episodeInputs});
+  if (audienceInsights !== undefined || improvementRules !== undefined) Object.assign(identityInputs, {audienceInsights, improvementRules});
+  return hash(compactJson(identityInputs));
+}
+
+function checkpointArtifactPath(root, episode, name) {
+  if (!root || !/^EP\d{3}$/.test(String(episode ?? "").toUpperCase())) return null;
+  return path.join(root, "scripts", String(episode).toUpperCase(), "drafts", name);
+}
+
+function readCheckpointArtifact(file, episode, inputIdentitySha256, field) {
+  if (!file || !fs.existsSync(file)) return null;
+  let record;
+  try { record = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`${path.basename(file)} is malformed: ${error.message}`); }
+  if (record?.schemaVersion !== 1 || record?.episode !== episode || typeof record?.inputIdentitySha256 !== "string") {
+    throw new Error(`${path.basename(file)} has an invalid checkpoint shape`);
+  }
+  if (record.inputIdentitySha256 !== inputIdentitySha256) return null;
+  if (!Object.hasOwn(record, field)) throw new Error(`${path.basename(file)} is missing ${field}`);
+  return record[field];
+}
+
+function writeCheckpointArtifact(file, episode, inputIdentitySha256, field, value) {
+  if (!file) return;
+  writeAtomic(file, `${json({schemaVersion: 1, episode, inputIdentitySha256, [field]: value})}\n`);
 }
 
 function validateCompletedDraftRows(rows, {
@@ -306,7 +685,7 @@ function validateIndependentReview(review, score) {
 /** Author, score, independently review, compare, revise, and select a scored script draft. */
 export async function authorScript({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], callModel,
-  languagePolicy, memory = null, episodeInputs = {},
+  languagePolicy, memory = null, episodeInputs = {}, audienceInsights, improvementRules, root = process.cwd(),
   minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null,
 } = {}) {
   if (typeof callModel !== "function") throw new TypeError("authorScript requires injected callModel(task, {system, user})");
@@ -318,9 +697,44 @@ export async function authorScript({
   const effectiveMemory = memory
     ? {...memory, episodes: priorEpisodes(memory, episodeInputs?.episode)}
     : memory;
-  const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
-  if (languagePolicy !== undefined) Object.assign(identityInputs, {languagePolicy, memory: effectiveMemory, episodeInputs});
-  const inputIdentitySha256 = hash(compactJson(identityInputs));
+  const writersRoomEnabled = audienceInsights !== undefined || improvementRules !== undefined;
+  if (writersRoomEnabled && (!audienceInsights || typeof improvementRules !== "string" || !improvementRules.trim())) {
+    throw new Error("authorScript writers room requires audienceInsights and non-empty improvementRules");
+  }
+  if (writersRoomEnabled) validateAudienceInsights(audienceInsights, channel.channel_id);
+  const inputIdentitySha256 = authorScriptInputIdentity({
+    topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
+    languagePolicy, memory: effectiveMemory, episodeInputs, audienceInsights, improvementRules,
+  });
+  const episode = String(episodeInputs?.episode ?? "").toUpperCase();
+  const briefFile = writersRoomEnabled ? checkpointArtifactPath(root, episode, "brief.json") : null;
+  const hookLabFile = writersRoomEnabled ? checkpointArtifactPath(root, episode, "hook_lab.json") : null;
+  const cachedBrief = writersRoomEnabled ? readCheckpointArtifact(briefFile, episode, inputIdentitySha256, "brief") : null;
+  let audienceBrief = null;
+  if (writersRoomEnabled) {
+    if (cachedBrief) {
+      audienceBrief = validateAudienceBrief(cachedBrief, {research, competitors, memory: effectiveMemory, audienceInsights});
+    } else {
+      const system = "You are the documentary audience editor. Build a concise, evidence-bound audience brief from supplied viewer feedback, competitor openings, and prior episode memory. Never claim research answers a question unless its verified claims are listed. Return only strict JSON.";
+      const user = `Return exactly {\"angle\":\"...\",\"promise\":\"...\",\"viewerQuestions\":[{\"question\":\"<exact supplied question>\",\"answerClaimIds\":[\"verified claim id\"]}],\"outOfScope\":[\"<exact supplied unanswered question>\"],\"mistakesToAvoid\":[\"...\"],\"competitorMoves\":[{\"competitorId\":\"...\",\"device\":\"...\",\"whatWorks\":\"...\",\"howWeBeatIt\":\"...\"}],\"priorEpisodeExclusions\":[{\"episode\":\"...\",\"angle\":\"...\",\"coldOpen\":\"...\",\"chapterTitles\":[\"...\"]}],\"mustInclude\":[\"...\"]}. Use each supplied viewer question exactly once: place it in viewerQuestions only when verified research can answer it and list the supporting claim IDs; otherwise place the exact text in outOfScope. Base mistakesToAvoid on corrections and complaints. Include exactly one competitorMoves entry for each competitor ID. Copy priorEpisodeExclusions exactly from the supplied memory projection. Do not add fields.\n\nAUDIENCE FEEDBACK, HUMAN RULES, COMPETITORS, MEMORY, TOPIC, AND VERIFIED RESEARCH:\n${json({
+        topic,
+        questions: uniqueAudienceQuestions(audienceInsights),
+        corrections: audienceInsights.corrections,
+        complaints: audienceInsights.complaints,
+        praise: audienceInsights.praise,
+        topicRequests: audienceInsights.topicRequests,
+        improvementRules,
+        competitors: competitors.map(row => ({id: row.id, opening: row.opening || row.transcript, transcript: row.transcript})),
+        priorEpisodeExclusions: priorEpisodeExclusions(effectiveMemory),
+        research,
+      })}`;
+      audienceBrief = validateAudienceBrief(
+        parseJson(await callModel("script-brief", {system, user}), "script-brief"),
+        {research, competitors, memory: effectiveMemory, audienceInsights},
+      );
+      writeCheckpointArtifact(briefFile, episode, inputIdentitySha256, "brief", audienceBrief);
+    }
+  }
   const savedOutline = completedDrafts[0]?.outline;
   const scoringEpisodeInputs = {...episodeInputs};
   if (!Array.isArray(scoringEpisodeInputs.chapterTitles) && Array.isArray(savedOutline?.beats)) {
@@ -337,13 +751,34 @@ export async function authorScript({
   let outline = drafts[0]?.outline ?? null;
   if (!outline) {
     const system = "You are Claude Opus 5.5, the documentary script architect. Create a source-led, retention-aware outline against the supplied competitor benchmark. Every beat must carry verified claim IDs and real shot-bank IDs. Return only a strict JSON object with beats[].";
-    const user = `Create an outline for this topic. Set a strong opening promise, clear narrative progression, open loops with later payoffOf links, and a resolved ending. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\"}]} with no extra keys.\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
+    const user = `Create an outline for this topic. Set a strong opening promise, clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
     outline = validateOutline(parseJson(await callModel("script-outline", {system, user}), "script-outline"), research, shotBank);
   }
+  if (audienceBrief) outline = {...outline, audienceBrief};
   if (!Array.isArray(scoringEpisodeInputs.chapterTitles)) {
     scoringEpisodeInputs.chapterTitles = outline.beats
       .map(beat => beat?.purpose ?? beat?.title ?? beat?.sectionTitle)
       .filter(value => typeof value === "string" && value.trim());
+  }
+
+  let hookLab = null;
+  if (writersRoomEnabled) {
+    const hookInputIdentitySha256 = hash(`${inputIdentitySha256}\0${compactJson(outline)}`);
+    const cachedHookLab = readCheckpointArtifact(hookLabFile, episode, hookInputIdentitySha256, "hookLab");
+    if (cachedHookLab) {
+      hookLab = cachedHookLab;
+      const winner = hookLab?.winner;
+      if (!winner || !HOOK_DEVICES.includes(winner.device) || typeof winner.narration !== "string" || !Array.isArray(winner.claimIds) || winner.claimIds.some(id => !verifiedClaimIds(research).has(String(id)))) {
+        throw new Error("hook_lab.json has an invalid winning opening");
+      }
+    } else {
+      hookLab = await createHookLab({
+        callModel, topicText, outline, audienceBrief, research, benchmark, policy, channel, languagePolicy,
+        competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, seed,
+      });
+      writeCheckpointArtifact(hookLabFile, episode, hookInputIdentitySha256, "hookLab", hookLab);
+    }
+    if (drafts[0]) assertDraftStartsWithHook(drafts[0].beats, hookLab.winner);
   }
 
   let plateauStreak = 0;
@@ -358,19 +793,27 @@ export async function authorScript({
     let generated;
     let authoringTask;
     let authorPrompt;
+    let draftPass = null;
     if (draftIndex === 1) {
       authoringTask = "script-draft";
       const system = "You are Claude Opus 5.5, the documentary script author. Write a complete, engaging, source-grounded narration. Use numbers, dates, measurements, and percentages only as spoken words. Every beat must use verified claim IDs and shot-bank IDs. Return only strict JSON.";
-      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}`;
+      draftPass = hookLab ? "locked-hook" : "initial";
+      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys. The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     } else {
       authoringTask = "script-revise";
       const prior = drafts.at(-1);
-      const failedChecks = prior.score.checks.filter(row => row.status !== "PASS");
-      const reviewFindings = prior.review.findings;
+      const revisionNumber = draftIndex - 1;
+      const structuralChecks = writersRoomEnabled ? outlineStructureChecks(outline, prior.beats, benchmark, channel) : [];
+      const passChecks = [...prior.score.checks, ...structuralChecks];
+      const pass = selectRevisionPass(revisionNumber, passChecks);
+      draftPass = pass.id;
+      const failedChecks = failedChecksForPass(passChecks, pass.id);
+      const relevantCheckIds = new Set(failedChecks.map(row => row.id));
+      const reviewFindings = prior.review.findings.filter(row => relevantCheckIds.has(row.failedCheckId));
       const pairwiseReasons = prior.pairwise.map(row => ({competitorId: row.competitorId, result: row.result, reason: row.reason}));
-      const system = "You are Claude Opus 5.5 revising your documentary script. Improve retention and factual clarity using the deterministic score, independent findings, and blind comparisons. Keep every factual claim within the verified ledger and every beat tied to existing shot-bank IDs. Return only strict JSON.";
-      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex}. Resolve the failed checks, address the independent findings, and improve on the pairwise reasons without adding unsupported claims. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nFAILED CHECKS WITH BENCHMARKS:\n${json(failedChecks)}\n\nINDEPENDENT REVIEW FINDINGS:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nCURRENT DRAFT:\n${json({title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}`;
+      const system = `You are Claude Opus 5.5 revising a documentary script for the ${pass.name} specialist pass. ${pass.instructions} Keep every factual claim within the verified ledger and every beat tied to existing shot-bank IDs. Return only strict JSON.`;
+      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json({title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     }
 
@@ -378,6 +821,8 @@ export async function authorScript({
     if (beats.length !== outline.beats.length || beats.some((beat, beatIndex) => beat.beatId !== String(outline.beats[beatIndex]?.beatId))) {
       throw new Error(`draft ${draftIndex} beat order must preserve the approved outline`);
     }
+    if (draftIndex === 1 && hookLab) assertDraftStartsWithHook(beats, hookLab.winner);
+    const structuralChecks = writersRoomEnabled ? outlineStructureChecks(outline, beats, benchmark, channel) : undefined;
     const score = scoreDraft({
       draft: {draftIndex, title: generated.title, beats}, benchmark, research, policy, channel,
       languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs,
@@ -417,9 +862,16 @@ export async function authorScript({
       const win = result.winner === comparison.labels.draft;
       return {competitorId: comparison.competitorId, draftLabel: comparison.labels.draft, competitorLabel: comparison.labels.competitor, winnerLabel: result.winner, result: win ? "win" : "loss", reason: result.reason};
     });
-    const routeNames = {authoring: authoringTask, independentReview: "script-independent-review", pairwiseReview: "script-pairwise-review"};
+    const routeNames = {
+      authoring: authoringTask,
+      independentReview: "script-independent-review",
+      pairwiseReview: "script-pairwise-review",
+      ...(writersRoomEnabled ? {brief: "script-brief", hookVariants: "script-hook-variants", hookTournament: "script-hook-tournament"} : {}),
+    };
     const row = {
       draftIndex,
+      pass: draftPass,
+      ...(structuralChecks ? {structureChecks: structuralChecks} : {}),
       title: generated.title.trim(),
       text,
       beats,
@@ -450,7 +902,7 @@ export async function authorScript({
   if (!eligible.length) throw new Error("authorScript did not produce the required minimum revisions");
   const finalDraft = eligible.reduce((best, row) => row.score.score >= best.score.score ? row : best);
   const final = {...finalDraft, authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
-  return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs};
+  return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs, audienceBrief, hookLab, inputIdentitySha256};
 }
 
 function claimSourceIds(claim) {

@@ -5,6 +5,11 @@
   "selectionSource": null,
   "voiceName": null,
   "language": "en-GB",
+  "pauses": {
+    "sentenceMs": 180,
+    "beatMs": 450,
+    "chapterMs": 900
+  },
   "pronunciationLexicon": [],
   "source": "channel bootstrap",
   "notes": "Select and independently lock the channel voice before production."
