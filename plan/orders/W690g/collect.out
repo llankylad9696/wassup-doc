@@ -1,0 +1,40 @@
+Preparing worktree (detached HEAD 94ff4c5)
+Updating files:   6% (454/7121)Updating files:   7% (499/7121)Updating files:   8% (570/7121)Updating files:   9% (641/7121)Updating files:   9% (647/7121)Updating files:   9% (676/7121)Updating files:   9% (703/7121)Updating files:  10% (713/7121)Updating files:  10% (733/7121)Updating files:  10% (759/7121)Updating files:  10% (783/7121)Updating files:  11% (784/7121)Updating files:  11% (806/7121)Updating files:  11% (832/7121)Updating files:  12% (855/7121)Updating files:  12% (860/7121)Updating files:  13% (926/7121)Updating files:  14% (997/7121)Updating files:  15% (1069/7121)Updating files:  16% (1140/7121)Updating files:  17% (1211/7121)Updating files:  18% (1282/7121)Updating files:  19% (1353/7121)Updating files:  20% (1425/7121)Updating files:  21% (1496/7121)Updating files:  21% (1520/7121)Updating files:  22% (1567/7121)Updating files:  23% (1638/7121)Updating files:  24% (1710/7121)Updating files:  25% (1781/7121)Updating files:  26% (1852/7121)Updating files:  27% (1923/7121)Updating files:  28% (1994/7121)Updating files:  29% (2066/7121)Updating files:  30% (2137/7121)Updating files:  30% (2207/7121)Updating files:  31% (2208/7121)Updating files:  32% (2279/7121)Updating files:  33% (2350/7121)Updating files:  34% (2422/7121)Updating files:  35% (2493/7121)Updating files:  36% (2564/7121)Updating files:  37% (2635/7121)Updating files:  38% (2706/7121)Updating files:  39% (2778/7121)Updating files:  40% (2849/7121)Updating files:  40% (2873/7121)Updating files:  41% (2920/7121)Updating files:  42% (2991/7121)Updating files:  43% (3063/7121)Updating files:  44% (3134/7121)Updating files:  45% (3205/7121)Updating files:  46% (3276/7121)Updating files:  47% (3347/7121)Updating files:  47% (3375/7121)Updating files:  48% (3419/7121)Updating files:  49% (3490/7121)Updating files:  50% (3561/7121)Updating files:  51% (3632/7121)Updating files:  52% (3703/7121)Updating files:  53% (3775/7121)Updating files:  54% (3846/7121)Updating files:  55% (3917/7121)Updating files:  55% (3964/7121)Updating files:  56% (3988/7121)Updating files:  56% (4050/7121)Updating files:  57% (4059/7121)Updating files:  57% (4060/7121)Updating files:  58% (4131/7121)Updating files:  59% (4202/7121)Updating files:  60% (4273/7121)Updating files:  61% (4344/7121)Updating files:  62% (4416/7121)Updating files:  63% (4487/7121)Updating files:  64% (4558/7121)Updating files:  65% (4629/7121)Updating files:  66% (4700/7121)Updating files:  66% (4738/7121)Updating files:  67% (4772/7121)Updating files:  68% (4843/7121)Updating files:  69% (4914/7121)Updating files:  70% (4985/7121)Updating files:  71% (5056/7121)Updating files:  72% (5128/7121)Updating files:  73% (5199/7121)Updating files:  74% (5270/7121)Updating files:  75% (5341/7121)Updating files:  76% (5412/7121)Updating files:  77% (5484/7121)Updating files:  77% (5508/7121)Updating files:  78% (5555/7121)Updating files:  79% (5626/7121)Updating files:  80% (5697/7121)Updating files:  81% (5769/7121)Updating files:  82% (5840/7121)Updating files:  83% (5911/7121)Updating files:  84% (5982/7121)Updating files:  85% (6053/7121)Updating files:  86% (6125/7121)Updating files:  87% (6196/7121)Updating files:  88% (6267/7121)Updating files:  89% (6338/7121)Updating files:  90% (6409/7121)Updating files:  90% (6419/7121)Updating files:  91% (6481/7121)Updating files:  92% (6552/7121)Updating files:  93% (6623/7121)Updating files:  94% (6694/7121)Updating files:  95% (6765/7121)Updating files:  96% (6837/7121)Updating files:  97% (6908/7121)Updating files:  98% (6979/7121)Updating files:  99% (7050/7121)Updating files: 100% (7121/7121)Updating files: 100% (7121/7121), done.
+Merge made by the 'ort' strategy.
+ .gitignore                                         |  24 +-
+ build/config/rule_registry.json                    |  24 +
+ build/schemas/BenchmarkV1.schema.json              | 156 +++++
+ build/tools/competitor_benchmark.mjs               | 191 ++++++
+ build/tools/lib/gate_file_tiers.mjs                |   3 +
+ build/tools/lib/transcript_metrics.mjs             | 290 +++++++++
+ build/tools/test_w690g_benchmark.mjs               | 103 +++
+ .../benchmark/benchmark.json                       | 722 +++++++++++++++++++++
+ 8 files changed, 1503 insertions(+), 10 deletions(-)
+ create mode 100644 build/schemas/BenchmarkV1.schema.json
+ create mode 100644 build/tools/competitor_benchmark.mjs
+ create mode 100644 build/tools/lib/transcript_metrics.mjs
+ create mode 100644 build/tools/test_w690g_benchmark.mjs
+ create mode 100644 research/channels/engineering-megaprojects/benchmark/benchmark.json
+Updating 94ff4c5..1b6b6a9
+Fast-forward
+ .gitignore                                         |  24 +-
+ build/config/rule_registry.json                    |  24 +
+ build/schemas/BenchmarkV1.schema.json              | 156 +++++
+ build/tools/competitor_benchmark.mjs               | 191 ++++++
+ build/tools/lib/gate_file_tiers.mjs                |   3 +
+ build/tools/lib/transcript_metrics.mjs             | 290 +++++++++
+ build/tools/test_w690g_benchmark.mjs               | 103 +++
+ .../benchmark/benchmark.json                       | 722 +++++++++++++++++++++
+ 8 files changed, 1503 insertions(+), 10 deletions(-)
+ create mode 100644 build/schemas/BenchmarkV1.schema.json
+ create mode 100644 build/tools/competitor_benchmark.mjs
+ create mode 100644 build/tools/lib/transcript_metrics.mjs
+ create mode 100644 build/tools/test_w690g_benchmark.mjs
+ create mode 100644 research/channels/engineering-megaprojects/benchmark/benchmark.json
+[codex/astra cb49f0d] W690g COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W690g/COLLECTED.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W690g': Device or resource busy
+retired collect-W690g
+COLLECT_OK W690g
+rc=0

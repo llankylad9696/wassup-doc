@@ -1,0 +1,82 @@
+SHIP_DISK_BUDGET free=57773449216 floor=32212254720 removed=0 bytes=0
+[ship 06:15:43] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=6 reused=26
+ship preflight: READY (380085 channel JSON files checked)
+SHIP_PROFILE_BINDING current
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 06:16:51] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 465eab5cf5766f4fe180dc3f0e3f0470f8dc4846de1a929e189ec6f330477307
+SHIP_PHASE_RECORDED snapshot 465eab5cf5766f4fe180dc3f0e3f0470f8dc4846de1a929e189ec6f330477307
+[ship 06:17:17] preship check
+VALIDATION_RECORDED preship identity=195adb7d8f9ff3fe5a63813a26bed02e3a7193a2abdbf98a557d6dd3df6cd17d
+[ship 06:56:32] preship completed
+[ship 06:57:07] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=accepted 
+[ship 06:57:08] engine:release at 1f6b4bc
+[ship 07:12:02] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=126 cleaned=2 classes=active-job-lease:1,checkpoint-store:1,claude-bridge-store:1,pipeline-checks-cache:1,pipeline-run-store:35,provider-page-store:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,stage-profile-store:1,stale-state-archive:1,superseded-run-media:1,unknown-runtime-artifact:82 actions=removed:2,report-only:82,retain:2,retain-subtree:41 report=build/runtime/ship_reports/2026-10-19T05-12-02-938Z-ship-before-autopilot-stop-29668-f35bdd82-f7d2-4333-a91e-6919bd142dba.json
+{"status":"stopped","supervisorPid":null,"requestId":"939810ff-8762-466f-8455-2a23cc3216dc","stageOwners":[],"descendantsStopped":false,"reason":"no-live-supervisor-or-stage-owner"}
+stale-state phase=ship-after-autopilot-stop inspected=125 cleaned=1 classes=checkpoint-store:1,claude-bridge-store:1,pipeline-checks-cache:1,pipeline-run-store:35,provider-page-store:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,stage-profile-store:1,stale-state-archive:1,superseded-run-media:1,unknown-runtime-artifact:82 actions=removed:1,report-only:82,retain:2,retain-subtree:41 report=build/runtime/ship_reports/2026-10-19T05-13-43-186Z-ship-after-autopilot-stop-15184-986262ee-331c-45f7-aa36-68f3baa1e773.json
+[ship 07:14:20] sync titanic-works to engine-release-91630262dcae933331082fcedf0fb1197f5d0788ccee639eb6cea01f1d618068-3f94fe064d6067fb86469bac43ed776d4dc05d7d551339f14c196dc39d4ce09c
+SHIP_PHASE_REQUIRED channel_sync engine-release-91630262dcae933331082fcedf0fb1197f5d0788ccee639eb6cea01f1d618068-3f94fe064d6067fb86469bac43ed776d4dc05d7d551339f14c196dc39d4ce09c
+SHIP_SUBSTEP {"tool":"channel_sync","step":"resolve-release","endedAt":"2026-10-19T05:14:22.971Z","actualMs":1947}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"stale-state-sweep","endedAt":"2026-10-19T05:15:39.129Z","actualMs":76157}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"channel-dirty-check","endedAt":"2026-10-19T05:15:39.194Z","actualMs":65}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"park-runtime-state","endedAt":"2026-10-19T05:15:41.350Z","actualMs":2156}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"overlay-engine-release","endedAt":"2026-10-19T05:16:07.168Z","actualMs":25818}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"restore-runtime-state","endedAt":"2026-10-19T05:16:07.739Z","actualMs":571}
+SHIP_SUBSTEP {"tool":"channel_sync","step":"commit-and-verify-tree","endedAt":"2026-10-19T05:16:08.479Z","actualMs":740}
+synced-overlay: titanic-works f2d9e69e964b0cb9399f10f13cf607aa9e67926c (engine 099a745a7de71aa12f5358af3550b69c43a71cea) — engine release overlaid
+SHIP_SUBSTEP {"tool":"adopt-release","step":"authority","endedAt":"2026-10-19T05:16:15.867Z","actualMs":2661}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"release-provenance","endedAt":"2026-10-19T05:16:17.023Z","actualMs":1156}
+adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)
+SHIP_SUBSTEP {"tool":"adopt-release","step":"protected-critical-suite","endedAt":"2026-10-19T05:16:36.942Z","actualMs":19919}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"protected-hashes","endedAt":"2026-10-19T05:16:38.604Z","actualMs":1662}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"qualification-lineage","endedAt":"2026-10-19T05:16:42.022Z","actualMs":3418}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"protected-gate-repin","endedAt":"2026-10-19T05:16:49.821Z","actualMs":7799}
+SHIP_SUBSTEP {"tool":"adopt-release","step":"record-adoption","endedAt":"2026-10-19T05:16:54.013Z","actualMs":4192}
+release 91630262dcae933331082fcedf0fb1197f5d0788ccee639eb6cea01f1d618068 adopted; 1 protected file(s) re-pinned with active delegated attribution
+[ship 07:16:55] adopted 9163026 in titanic-works
+[ship 07:16:56] release packet identity verified at 8768538
+[ship 07:16:56] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P02 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P03 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P04 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P05 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P06 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P07 provider-budget READY AUTO_PROCEED 
+Human-input stops: 7
+[ship 07:16:58] resume audit reports upcoming stops; see the stage/gate rows above
+SHIP_REUSE_AUDIT executed=552 explained=541 defects=11
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMTA0ODAudG1wIg,input-
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE tool-cwd-in-root:bash,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-29384,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 3680s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 2205200ms baseline=957694ms
+SHIP_PHASE_TREND engine:release SLOWER_FOR_SAME_WORK 768818ms baseline=92616ms
+SHIP_PHASE_TREND sync SLOWER_FOR_SAME_WORK 108405ms baseline=34345ms
+SHIP_PHASE_TREND adopt OK 45120ms baseline=76558ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 99615ms baseline=69687ms
+ship rc=0

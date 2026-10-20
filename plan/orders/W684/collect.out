@@ -1,0 +1,80 @@
+Preparing worktree (detached HEAD c933c6f)
+Updating files:   7% (494/6959)Updating files:   8% (557/6959)Updating files:   9% (627/6959)Updating files:   9% (663/6959)Updating files:   9% (693/6959)Updating files:  10% (696/6959)Updating files:  10% (727/6959)Updating files:  10% (752/6959)Updating files:  11% (766/6959)Updating files:  11% (776/6959)Updating files:  11% (808/6959)Updating files:  12% (836/6959)Updating files:  12% (838/6959)Updating files:  13% (905/6959)Updating files:  14% (975/6959)Updating files:  15% (1044/6959)Updating files:  15% (1076/6959)Updating files:  16% (1114/6959)Updating files:  17% (1184/6959)Updating files:  18% (1253/6959)Updating files:  19% (1323/6959)Updating files:  20% (1392/6959)Updating files:  21% (1462/6959)Updating files:  22% (1531/6959)Updating files:  23% (1601/6959)Updating files:  24% (1671/6959)Updating files:  24% (1704/6959)Updating files:  25% (1740/6959)Updating files:  26% (1810/6959)Updating files:  27% (1879/6959)Updating files:  28% (1949/6959)Updating files:  29% (2019/6959)Updating files:  30% (2088/6959)Updating files:  31% (2158/6959)Updating files:  32% (2227/6959)Updating files:  33% (2297/6959)Updating files:  34% (2367/6959)Updating files:  34% (2383/6959)Updating files:  35% (2436/6959)Updating files:  36% (2506/6959)Updating files:  37% (2575/6959)Updating files:  38% (2645/6959)Updating files:  39% (2715/6959)Updating files:  40% (2784/6959)Updating files:  41% (2854/6959)Updating files:  41% (2880/6959)Updating files:  42% (2923/6959)Updating files:  43% (2993/6959)Updating files:  44% (3062/6959)Updating files:  45% (3132/6959)Updating files:  46% (3202/6959)Updating files:  47% (3271/6959)Updating files:  48% (3341/6959)Updating files:  49% (3410/6959)Updating files:  50% (3480/6959)Updating files:  50% (3544/6959)Updating files:  51% (3550/6959)Updating files:  52% (3619/6959)Updating files:  53% (3689/6959)Updating files:  54% (3758/6959)Updating files:  55% (3828/6959)Updating files:  56% (3898/6959)Updating files:  57% (3967/6959)Updating files:  57% (4029/6959)Updating files:  58% (4037/6959)Updating files:  59% (4106/6959)Updating files:  60% (4176/6959)Updating files:  61% (4245/6959)Updating files:  61% (4304/6959)Updating files:  62% (4315/6959)Updating files:  63% (4385/6959)Updating files:  64% (4454/6959)Updating files:  65% (4524/6959)Updating files:  66% (4593/6959)Updating files:  67% (4663/6959)Updating files:  68% (4733/6959)Updating files:  69% (4802/6959)Updating files:  70% (4872/6959)Updating files:  71% (4941/6959)Updating files:  72% (5011/6959)Updating files:  72% (5015/6959)Updating files:  73% (5081/6959)Updating files:  74% (5150/6959)Updating files:  75% (5220/6959)Updating files:  76% (5289/6959)Updating files:  77% (5359/6959)Updating files:  78% (5429/6959)Updating files:  79% (5498/6959)Updating files:  80% (5568/6959)Updating files:  81% (5637/6959)Updating files:  82% (5707/6959)Updating files:  82% (5712/6959)Updating files:  83% (5776/6959)Updating files:  84% (5846/6959)Updating files:  85% (5916/6959)Updating files:  86% (5985/6959)Updating files:  87% (6055/6959)Updating files:  88% (6124/6959)Updating files:  89% (6194/6959)Updating files:  90% (6264/6959)Updating files:  91% (6333/6959)Updating files:  92% (6403/6959)Updating files:  93% (6472/6959)Updating files:  93% (6533/6959)Updating files:  94% (6542/6959)Updating files:  95% (6612/6959)Updating files:  96% (6681/6959)Updating files:  97% (6751/6959)Updating files:  98% (6820/6959)Updating files:  99% (6890/6959)Updating files: 100% (6959/6959)Updating files: 100% (6959/6959), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/duration_budgets.json           |   8 +-
+ build/config/p04_demand.json                 |   2 +
+ build/config/rule_registry.json              |  24 ++-
+ build/tools/lib/channel_media_memory.mjs     |   2 +-
+ build/tools/lib/gate_file_tiers.mjs          |   3 +
+ build/tools/lib/p04_demand.mjs               |  10 +-
+ build/tools/lib/p05_replenish.mjs            |  72 +++++++++
+ build/tools/lib/p08_beat_replacement.mjs     |   2 +-
+ build/tools/lib/p_inventory_recovery.mjs     |   7 +-
+ build/tools/lib/p_stage_gates/P05.mjs        |   8 +-
+ build/tools/lib/p_stage_gates/P06.mjs        |   2 +-
+ build/tools/p05_checks.mjs                   | 147 +++++++++++++++++-
+ build/tools/p06_inventory_gate.mjs           |   6 +-
+ build/tools/p08_gap_resolution.mjs           |   2 +-
+ build/tools/test_p03_p06_pipeline.mjs        |   5 +-
+ build/tools/test_p04_budget_carry.mjs        |   4 +-
+ build/tools/test_p04_demand.mjs              |  16 +-
+ build/tools/test_p04_sourcing_order.mjs      |   2 +-
+ build/tools/test_p05_claude_judge.mjs        |   2 +-
+ build/tools/test_p05_demand.mjs              |   9 ++
+ build/tools/test_p05_sourcing_loop.mjs       | 214 +++++++++++++++++++++++++++
+ build/tools/test_perf_invariants.mjs         |   4 +-
+ build/tools/test_w511_media_memory.mjs       |   2 +-
+ build/tools/test_w517_media_fingerprints.mjs |   4 +-
+ build/tools/test_w684_seed_and_readers.mjs   |  50 +++++++
+ plan/orders/W683/report.md                   |  24 +++
+ plan/orders/W684/report.md                   |  28 ++++
+ 27 files changed, 613 insertions(+), 46 deletions(-)
+ create mode 100644 build/tools/lib/p05_replenish.mjs
+ create mode 100644 build/tools/test_p05_sourcing_loop.mjs
+ create mode 100644 build/tools/test_w684_seed_and_readers.mjs
+ create mode 100644 plan/orders/W683/report.md
+ create mode 100644 plan/orders/W684/report.md
+Updating c933c6f..c88369e
+Fast-forward
+ build/config/duration_budgets.json           |   8 +-
+ build/config/p04_demand.json                 |   2 +
+ build/config/rule_registry.json              |  24 ++-
+ build/tools/lib/channel_media_memory.mjs     |   2 +-
+ build/tools/lib/gate_file_tiers.mjs          |   3 +
+ build/tools/lib/p04_demand.mjs               |  10 +-
+ build/tools/lib/p05_replenish.mjs            |  72 +++++++++
+ build/tools/lib/p08_beat_replacement.mjs     |   2 +-
+ build/tools/lib/p_inventory_recovery.mjs     |   7 +-
+ build/tools/lib/p_stage_gates/P05.mjs        |   8 +-
+ build/tools/lib/p_stage_gates/P06.mjs        |   2 +-
+ build/tools/p05_checks.mjs                   | 147 +++++++++++++++++-
+ build/tools/p06_inventory_gate.mjs           |   6 +-
+ build/tools/p08_gap_resolution.mjs           |   2 +-
+ build/tools/test_p03_p06_pipeline.mjs        |   5 +-
+ build/tools/test_p04_budget_carry.mjs        |   4 +-
+ build/tools/test_p04_demand.mjs              |  16 +-
+ build/tools/test_p04_sourcing_order.mjs      |   2 +-
+ build/tools/test_p05_claude_judge.mjs        |   2 +-
+ build/tools/test_p05_demand.mjs              |   9 ++
+ build/tools/test_p05_sourcing_loop.mjs       | 214 +++++++++++++++++++++++++++
+ build/tools/test_perf_invariants.mjs         |   4 +-
+ build/tools/test_w511_media_memory.mjs       |   2 +-
+ build/tools/test_w517_media_fingerprints.mjs |   4 +-
+ build/tools/test_w684_seed_and_readers.mjs   |  50 +++++++
+ plan/orders/W683/report.md                   |  24 +++
+ plan/orders/W684/report.md                   |  28 ++++
+ 27 files changed, 613 insertions(+), 46 deletions(-)
+ create mode 100644 build/tools/lib/p05_replenish.mjs
+ create mode 100644 build/tools/test_p05_sourcing_loop.mjs
+ create mode 100644 build/tools/test_w684_seed_and_readers.mjs
+ create mode 100644 plan/orders/W683/report.md
+ create mode 100644 plan/orders/W684/report.md
+[codex/astra 559cbb5] W684 COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W684/COLLECTED.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W684': Device or resource busy
+retired collect-W684
+COLLECT_OK W684
+rc=0

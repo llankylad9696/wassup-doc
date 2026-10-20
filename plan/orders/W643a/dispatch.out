@@ -1,0 +1,4 @@
+lane sandbox: elevated
+/tmp/lane.QUUOyR.sh: line 276: echo: write error: Permission denied
+/tmp/lane.QUUOyR.sh: line 276: echo: write error: Permission denied
+rc=0

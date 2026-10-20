@@ -1,0 +1,38 @@
+Preparing worktree (detached HEAD 62a9902)
+Updating files:   6% (457/6975)Updating files:   7% (489/6975)Updating files:   8% (558/6975)Updating files:   9% (628/6975)Updating files:   9% (664/6975)Updating files:   9% (691/6975)Updating files:  10% (698/6975)Updating files:  10% (722/6975)Updating files:  10% (749/6975)Updating files:  11% (768/6975)Updating files:  11% (774/6975)Updating files:  11% (797/6975)Updating files:  11% (822/6975)Updating files:  12% (837/6975)Updating files:  12% (854/6975)Updating files:  13% (907/6975)Updating files:  14% (977/6975)Updating files:  15% (1047/6975)Updating files:  16% (1116/6975)Updating files:  17% (1186/6975)Updating files:  18% (1256/6975)Updating files:  19% (1326/6975)Updating files:  19% (1346/6975)Updating files:  20% (1395/6975)Updating files:  21% (1465/6975)Updating files:  22% (1535/6975)Updating files:  23% (1605/6975)Updating files:  24% (1674/6975)Updating files:  25% (1744/6975)Updating files:  26% (1814/6975)Updating files:  27% (1884/6975)Updating files:  27% (1911/6975)Updating files:  28% (1953/6975)Updating files:  29% (2023/6975)Updating files:  30% (2093/6975)Updating files:  31% (2163/6975)Updating files:  32% (2232/6975)Updating files:  33% (2302/6975)Updating files:  34% (2372/6975)Updating files:  35% (2442/6975)Updating files:  36% (2511/6975)Updating files:  37% (2581/6975)Updating files:  37% (2643/6975)Updating files:  38% (2651/6975)Updating files:  39% (2721/6975)Updating files:  40% (2790/6975)Updating files:  41% (2860/6975)Updating files:  42% (2930/6975)Updating files:  43% (3000/6975)Updating files:  44% (3069/6975)Updating files:  45% (3139/6975)Updating files:  46% (3209/6975)Updating files:  46% (3238/6975)Updating files:  47% (3279/6975)Updating files:  48% (3348/6975)Updating files:  49% (3418/6975)Updating files:  50% (3488/6975)Updating files:  51% (3558/6975)Updating files:  52% (3627/6975)Updating files:  53% (3697/6975)Updating files:  54% (3767/6975)Updating files:  54% (3817/6975)Updating files:  55% (3837/6975)Updating files:  56% (3906/6975)Updating files:  57% (3976/6975)Updating files:  57% (4038/6975)Updating files:  58% (4046/6975)Updating files:  58% (4111/6975)Updating files:  59% (4116/6975)Updating files:  60% (4185/6975)Updating files:  61% (4255/6975)Updating files:  62% (4325/6975)Updating files:  63% (4395/6975)Updating files:  64% (4464/6975)Updating files:  65% (4534/6975)Updating files:  66% (4604/6975)Updating files:  67% (4674/6975)Updating files:  68% (4743/6975)Updating files:  68% (4801/6975)Updating files:  69% (4813/6975)Updating files:  70% (4883/6975)Updating files:  71% (4953/6975)Updating files:  72% (5022/6975)Updating files:  73% (5092/6975)Updating files:  74% (5162/6975)Updating files:  75% (5232/6975)Updating files:  76% (5301/6975)Updating files:  76% (5362/6975)Updating files:  77% (5371/6975)Updating files:  78% (5441/6975)Updating files:  79% (5511/6975)Updating files:  80% (5580/6975)Updating files:  81% (5650/6975)Updating files:  82% (5720/6975)Updating files:  83% (5790/6975)Updating files:  84% (5859/6975)Updating files:  84% (5867/6975)Updating files:  85% (5929/6975)Updating files:  86% (5999/6975)Updating files:  87% (6069/6975)Updating files:  88% (6138/6975)Updating files:  89% (6208/6975)Updating files:  90% (6278/6975)Updating files:  91% (6348/6975)Updating files:  91% (6387/6975)Updating files:  92% (6417/6975)Updating files:  93% (6487/6975)Updating files:  94% (6557/6975)Updating files:  95% (6627/6975)Updating files:  96% (6696/6975)Updating files:  97% (6766/6975)Updating files:  98% (6836/6975)Updating files:  99% (6906/6975)Updating files:  99% (6962/6975)Updating files: 100% (6975/6975)Updating files: 100% (6975/6975), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json           | 11 ++++++
+ build/schemas/PChapterInputV1.schema.json |  2 +-
+ build/tools/lib/gate_file_tiers.mjs       |  2 +
+ build/tools/lib/p_chapter_inputs.mjs      |  4 +-
+ build/tools/lib/p_render_adapters.mjs     |  9 +++--
+ build/tools/lib/p_stage_gates/P10.mjs     | 32 ++++++++++++++++
+ build/tools/lib/synthetic_labels.mjs      | 28 ++++++++++++++
+ build/tools/p10_lock_compile.mjs          | 25 ++++++++++++-
+ build/tools/test_w688c_p10_compliance.mjs | 62 +++++++++++++++++++++++++++++++
+ 9 files changed, 167 insertions(+), 8 deletions(-)
+ create mode 100644 build/tools/lib/synthetic_labels.mjs
+ create mode 100644 build/tools/test_w688c_p10_compliance.mjs
+Updating 62a9902..382ae6a
+Fast-forward
+ build/config/rule_registry.json           | 11 ++++++
+ build/schemas/PChapterInputV1.schema.json |  2 +-
+ build/tools/lib/gate_file_tiers.mjs       |  2 +
+ build/tools/lib/p_chapter_inputs.mjs      |  4 +-
+ build/tools/lib/p_render_adapters.mjs     |  9 +++--
+ build/tools/lib/p_stage_gates/P10.mjs     | 32 ++++++++++++++++
+ build/tools/lib/synthetic_labels.mjs      | 28 ++++++++++++++
+ build/tools/p10_lock_compile.mjs          | 25 ++++++++++++-
+ build/tools/test_w688c_p10_compliance.mjs | 62 +++++++++++++++++++++++++++++++
+ 9 files changed, 167 insertions(+), 8 deletions(-)
+ create mode 100644 build/tools/lib/synthetic_labels.mjs
+ create mode 100644 build/tools/test_w688c_p10_compliance.mjs
+[codex/astra 3b86e55] W688c COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W688c/COLLECTED.md
+rm: cannot remove '/c/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W688c': Device or resource busy
+retired collect-W688c
+COLLECT_OK W688c
+rc=0

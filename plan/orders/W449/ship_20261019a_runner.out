@@ -1,0 +1,54 @@
+SHIP_DISK_BUDGET free=72314740736 floor=32212254720 removed=0 bytes=0
+[ship 00:46:32] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=7 reused=25
+ship preflight: READY (346547 channel JSON files checked)
+SHIP_PROFILE_BINDING current
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 00:47:23] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot e1b1a517977b2cb566fa33524352bed60941d8bfb7fe9893a170cdc69f05772e
+SHIP_PHASE_RECORDED snapshot e1b1a517977b2cb566fa33524352bed60941d8bfb7fe9893a170cdc69f05772e
+[ship 00:47:42] preship check
+PRESHIP_SLOWEST 62.19 build/tools/test_operator_ui_snapshot.mjs fresh
+PRESHIP_SLOWEST 58.22 build/tools/test_engine_release_comparison_reuse.mjs fresh
+PRESHIP_SLOWEST 51.83 build/tools/test_adaptive_contract.mjs fresh
+PRESHIP_SLOWEST 51.80 build/tools/test_stage_input_fingerprint.mjs fresh
+PRESHIP_SLOWEST 44.91 build/tools/test_engine_release_generated_orders.mjs fresh
+PRESHIP_SLOWEST 44.67 engine/tests/pool_first_w103_offline.test.mjs fresh
+PRESHIP_SLOWEST 41.92 build/tools/test_canonical_test_reuse.mjs fresh
+PRESHIP_SLOWEST 40.15 build/tools/test_designed_scene_qualification.mjs fresh
+PRESHIP_CRITICAL_PATH seconds=574.18 wallSeconds=1093.71 utilisation=33% executions=394 chain=build/tools/test_provider_revalidation.mjs,build/tools/test_engine_release_train.mjs poolSeconds=1347.33
+PRESHIP_PHASE test_pool seconds=1379
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/affected_tests.mjs:981
+      if (prior && prior.sha256 !== file.sha256) throw new Error(`canonical test input changed while building evidence: ${file.path}`);
+                                                       ^
+
+Error: canonical test input changed while building evidence: build/audit/provider_qualification_release.json
+    at canonicalTestEvidence (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/affected_tests.mjs:981:56)
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/[eval1]:13:21
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async node:internal/modules/esm/loader:230:26
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:227:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0
+PRESHIP_PHASE validation_recorded seconds=13 status=failed
+[ship 01:11:19] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=394 explained=382 defects=12
+SHIP_REUSE_DEFECT build/tools/test_architecture_regressions.mjs OVERBROAD_IDENTITY candidateEngineTree
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMTU0NDAudG1wIg,input-
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE tool-cwd-in-root:bash,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-5380,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 1491s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 1416303ms baseline=553610ms
+SHIP_PHASE_TREND preflight OK 74293ms baseline=61197ms
+rc=7

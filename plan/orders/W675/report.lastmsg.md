@@ -1,0 +1,3 @@
+Implemented W675 design steps one through four. Measured provider limits are updated, Wikimedia and Commons Agency share one limiter bucket, malformed bucket IDs fail closed, and pacing regressions are covered in the test and rule registry.
+
+All acceptance commands passed, including `git diff --check`. Changes are limited to the six files listed in the order. The report is at [report.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W675/plan/orders/W675/report.md). No commit was made.

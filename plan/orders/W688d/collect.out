@@ -1,0 +1,48 @@
+Preparing worktree (detached HEAD 3b86e55)
+Updating files:   5% (408/6978)Updating files:   6% (419/6978)Updating files:   7% (489/6978)Updating files:   8% (559/6978)Updating files:   9% (629/6978)Updating files:   9% (644/6978)Updating files:   9% (674/6978)Updating files:  10% (698/6978)Updating files:  10% (706/6978)Updating files:  10% (735/6978)Updating files:  10% (759/6978)Updating files:  11% (768/6978)Updating files:  11% (780/6978)Updating files:  11% (800/6978)Updating files:  11% (825/6978)Updating files:  12% (838/6978)Updating files:  12% (848/6978)Updating files:  13% (908/6978)Updating files:  14% (977/6978)Updating files:  14% (1045/6978)Updating files:  15% (1047/6978)Updating files:  16% (1117/6978)Updating files:  17% (1187/6978)Updating files:  18% (1257/6978)Updating files:  19% (1326/6978)Updating files:  20% (1396/6978)Updating files:  21% (1466/6978)Updating files:  22% (1536/6978)Updating files:  22% (1553/6978)Updating files:  23% (1605/6978)Updating files:  24% (1675/6978)Updating files:  25% (1745/6978)Updating files:  26% (1815/6978)Updating files:  27% (1885/6978)Updating files:  28% (1954/6978)Updating files:  29% (2024/6978)Updating files:  30% (2094/6978)Updating files:  30% (2135/6978)Updating files:  31% (2164/6978)Updating files:  32% (2233/6978)Updating files:  33% (2303/6978)Updating files:  34% (2373/6978)Updating files:  35% (2443/6978)Updating files:  36% (2513/6978)Updating files:  37% (2582/6978)Updating files:  38% (2652/6978)Updating files:  38% (2682/6978)Updating files:  39% (2722/6978)Updating files:  40% (2792/6978)Updating files:  41% (2861/6978)Updating files:  42% (2931/6978)Updating files:  43% (3001/6978)Updating files:  43% (3032/6978)Updating files:  44% (3071/6978)Updating files:  45% (3141/6978)Updating files:  46% (3210/6978)Updating files:  47% (3280/6978)Updating files:  48% (3350/6978)Updating files:  49% (3420/6978)Updating files:  49% (3450/6978)Updating files:  50% (3489/6978)Updating files:  51% (3559/6978)Updating files:  52% (3629/6978)Updating files:  53% (3699/6978)Updating files:  54% (3769/6978)Updating files:  55% (3838/6978)Updating files:  56% (3908/6978)Updating files:  56% (3930/6978)Updating files:  57% (3978/6978)Updating files:  57% (4040/6978)Updating files:  58% (4048/6978)Updating files:  59% (4118/6978)Updating files:  59% (4171/6978)Updating files:  60% (4187/6978)Updating files:  61% (4257/6978)Updating files:  62% (4327/6978)Updating files:  63% (4397/6978)Updating files:  64% (4466/6978)Updating files:  65% (4536/6978)Updating files:  66% (4606/6978)Updating files:  66% (4619/6978)Updating files:  67% (4676/6978)Updating files:  68% (4746/6978)Updating files:  69% (4815/6978)Updating files:  70% (4885/6978)Updating files:  71% (4955/6978)Updating files:  72% (5025/6978)Updating files:  73% (5094/6978)Updating files:  73% (5109/6978)Updating files:  74% (5164/6978)Updating files:  75% (5234/6978)Updating files:  76% (5304/6978)Updating files:  77% (5374/6978)Updating files:  78% (5443/6978)Updating files:  79% (5513/6978)Updating files:  79% (5516/6978)Updating files:  80% (5583/6978)Updating files:  81% (5653/6978)Updating files:  82% (5722/6978)Updating files:  83% (5792/6978)Updating files:  84% (5862/6978)Updating files:  85% (5932/6978)Updating files:  85% (5959/6978)Updating files:  86% (6002/6978)Updating files:  87% (6071/6978)Updating files:  88% (6141/6978)Updating files:  89% (6211/6978)Updating files:  90% (6281/6978)Updating files:  91% (6350/6978)Updating files:  91% (6382/6978)Updating files:  92% (6420/6978)Updating files:  93% (6490/6978)Updating files:  94% (6560/6978)Updating files:  95% (6630/6978)Updating files:  96% (6699/6978)Updating files:  97% (6769/6978)Updating files:  97% (6836/6978)Updating files:  98% (6839/6978)Updating files:  99% (6909/6978)Updating files: 100% (6978/6978)Updating files: 100% (6978/6978), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json                 |  29 +++++++
+ build/tools/lib/episode_signatures.mjs          |  56 +++++++++++++
+ build/tools/lib/gate_file_tiers.mjs             |   2 +
+ build/tools/lib/p12_delivery_supplier.mjs       |  67 ++++++++++++++--
+ build/tools/lib/p12_delivery_writer.mjs         |   6 +-
+ build/tools/lib/p_delivery_adapters.mjs         |  13 ++-
+ build/tools/lib/p_delivery_packaging.mjs        |   2 +-
+ build/tools/lib/p_stage_gates/P12.mjs           |  33 ++++++++
+ build/tools/lib/youtube_packaging.mjs           |  13 ++-
+ build/tools/test_p12_p13_pipeline.mjs           |   7 +-
+ build/tools/test_p12_supplier_contract.mjs      |   2 +-
+ build/tools/test_w687_rights_credits.mjs        |   1 +
+ build/tools/test_w688d_packaging_compliance.mjs | 102 ++++++++++++++++++++++++
+ build/tools/test_youtube_packaging.mjs          |   1 +
+ 14 files changed, 318 insertions(+), 16 deletions(-)
+ create mode 100644 build/tools/lib/episode_signatures.mjs
+ create mode 100644 build/tools/test_w688d_packaging_compliance.mjs
+Updating 3b86e55..cb29190
+Fast-forward
+ build/config/rule_registry.json                 |  29 +++++++
+ build/tools/lib/episode_signatures.mjs          |  56 +++++++++++++
+ build/tools/lib/gate_file_tiers.mjs             |   2 +
+ build/tools/lib/p12_delivery_supplier.mjs       |  67 ++++++++++++++--
+ build/tools/lib/p12_delivery_writer.mjs         |   6 +-
+ build/tools/lib/p_delivery_adapters.mjs         |  13 ++-
+ build/tools/lib/p_delivery_packaging.mjs        |   2 +-
+ build/tools/lib/p_stage_gates/P12.mjs           |  33 ++++++++
+ build/tools/lib/youtube_packaging.mjs           |  13 ++-
+ build/tools/test_p12_p13_pipeline.mjs           |   7 +-
+ build/tools/test_p12_supplier_contract.mjs      |   2 +-
+ build/tools/test_w687_rights_credits.mjs        |   1 +
+ build/tools/test_w688d_packaging_compliance.mjs | 102 ++++++++++++++++++++++++
+ build/tools/test_youtube_packaging.mjs          |   1 +
+ 14 files changed, 318 insertions(+), 16 deletions(-)
+ create mode 100644 build/tools/lib/episode_signatures.mjs
+ create mode 100644 build/tools/test_w688d_packaging_compliance.mjs
+[codex/astra 58361fe] W688d COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W688d/COLLECTED.md
+retired W688d
+retired collect-W688d
+COLLECT_OK W688d
+rc=0

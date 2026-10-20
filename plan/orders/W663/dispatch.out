@@ -1,0 +1,4 @@
+lane sandbox: elevated
+/tmp/lane.10ilxe.sh: line 282: echo: write error: Permission denied
+/tmp/lane.10ilxe.sh: line 282: echo: write error: Permission denied
+rc=0

@@ -1,0 +1,44 @@
+Preparing worktree (detached HEAD 20f83ce)
+Updating files:   5% (360/6948)Updating files:   6% (417/6948)Updating files:   7% (487/6948)Updating files:   8% (556/6948)Updating files:   9% (626/6948)Updating files:   9% (643/6948)Updating files:   9% (670/6948)Updating files:   9% (692/6948)Updating files:  10% (695/6948)Updating files:  10% (721/6948)Updating files:  10% (743/6948)Updating files:  11% (765/6948)Updating files:  11% (769/6948)Updating files:  11% (797/6948)Updating files:  11% (820/6948)Updating files:  12% (834/6948)Updating files:  12% (851/6948)Updating files:  13% (904/6948)Updating files:  14% (973/6948)Updating files:  15% (1043/6948)Updating files:  16% (1112/6948)Updating files:  17% (1182/6948)Updating files:  17% (1238/6948)Updating files:  18% (1251/6948)Updating files:  19% (1321/6948)Updating files:  20% (1390/6948)Updating files:  21% (1460/6948)Updating files:  22% (1529/6948)Updating files:  23% (1599/6948)Updating files:  24% (1668/6948)Updating files:  25% (1737/6948)Updating files:  26% (1807/6948)Updating files:  27% (1876/6948)Updating files:  27% (1901/6948)Updating files:  28% (1946/6948)Updating files:  29% (2015/6948)Updating files:  30% (2085/6948)Updating files:  31% (2154/6948)Updating files:  32% (2224/6948)Updating files:  33% (2293/6948)Updating files:  34% (2363/6948)Updating files:  35% (2432/6948)Updating files:  35% (2491/6948)Updating files:  36% (2502/6948)Updating files:  37% (2571/6948)Updating files:  38% (2641/6948)Updating files:  39% (2710/6948)Updating files:  40% (2780/6948)Updating files:  41% (2849/6948)Updating files:  41% (2865/6948)Updating files:  42% (2919/6948)Updating files:  43% (2988/6948)Updating files:  44% (3058/6948)Updating files:  45% (3127/6948)Updating files:  46% (3197/6948)Updating files:  47% (3266/6948)Updating files:  47% (3279/6948)Updating files:  48% (3336/6948)Updating files:  49% (3405/6948)Updating files:  50% (3474/6948)Updating files:  51% (3544/6948)Updating files:  52% (3613/6948)Updating files:  53% (3683/6948)Updating files:  54% (3752/6948)Updating files:  54% (3772/6948)Updating files:  55% (3822/6948)Updating files:  56% (3891/6948)Updating files:  57% (3961/6948)Updating files:  57% (4028/6948)Updating files:  58% (4030/6948)Updating files:  59% (4100/6948)Updating files:  60% (4169/6948)Updating files:  61% (4239/6948)Updating files:  62% (4308/6948)Updating files:  62% (4361/6948)Updating files:  63% (4378/6948)Updating files:  64% (4447/6948)Updating files:  65% (4517/6948)Updating files:  66% (4586/6948)Updating files:  67% (4656/6948)Updating files:  68% (4725/6948)Updating files:  69% (4795/6948)Updating files:  69% (4829/6948)Updating files:  70% (4864/6948)Updating files:  71% (4934/6948)Updating files:  72% (5003/6948)Updating files:  73% (5073/6948)Updating files:  74% (5142/6948)Updating files:  75% (5211/6948)Updating files:  76% (5281/6948)Updating files:  76% (5323/6948)Updating files:  77% (5350/6948)Updating files:  78% (5420/6948)Updating files:  79% (5489/6948)Updating files:  80% (5559/6948)Updating files:  81% (5628/6948)Updating files:  82% (5698/6948)Updating files:  82% (5720/6948)Updating files:  83% (5767/6948)Updating files:  84% (5837/6948)Updating files:  85% (5906/6948)Updating files:  86% (5976/6948)Updating files:  87% (6045/6948)Updating files:  88% (6115/6948)Updating files:  88% (6122/6948)Updating files:  89% (6184/6948)Updating files:  90% (6254/6948)Updating files:  91% (6323/6948)Updating files:  92% (6393/6948)Updating files:  93% (6462/6948)Updating files:  93% (6511/6948)Updating files:  94% (6532/6948)Updating files:  95% (6601/6948)Updating files:  96% (6671/6948)Updating files:  97% (6740/6948)Updating files:  98% (6810/6948)Updating files:  98% (6846/6948)Updating files:  99% (6879/6948)Updating files: 100% (6948/6948)Updating files: 100% (6948/6948), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json                |  34 ++++++
+ build/tools/lib/clip_credits.mjs               |  39 +++++--
+ build/tools/lib/gate_file_tiers.mjs            |   1 +
+ build/tools/lib/p12_delivery_supplier.mjs      |  84 ++++++++++++++-
+ build/tools/lib/providers/archival_sources.mjs |  19 +++-
+ build/tools/lib/review.mjs                     |   4 +-
+ build/tools/lib/youtube_packaging.mjs          |   4 +-
+ build/tools/test_archival_sources.mjs          |   8 +-
+ build/tools/test_clip_credits.mjs              |   2 +
+ build/tools/test_w687_rights_credits.mjs       | 139 +++++++++++++++++++++++++
+ build/tools/test_youtube_packaging.mjs         |   5 +
+ plan/orders/W687/report.md                     |  61 +++++++++++
+ 12 files changed, 378 insertions(+), 22 deletions(-)
+ create mode 100644 build/tools/test_w687_rights_credits.mjs
+ create mode 100644 plan/orders/W687/report.md
+Auto-merging build/config/rule_registry.json
+Merge made by the 'ort' strategy.
+ build/config/rule_registry.json                |  34 ++++++
+ build/tools/lib/clip_credits.mjs               |  39 +++++--
+ build/tools/lib/gate_file_tiers.mjs            |   1 +
+ build/tools/lib/p12_delivery_supplier.mjs      |  84 ++++++++++++++-
+ build/tools/lib/providers/archival_sources.mjs |  19 +++-
+ build/tools/lib/review.mjs                     |   4 +-
+ build/tools/lib/youtube_packaging.mjs          |   4 +-
+ build/tools/test_archival_sources.mjs          |   8 +-
+ build/tools/test_clip_credits.mjs              |   2 +
+ build/tools/test_w687_rights_credits.mjs       | 139 +++++++++++++++++++++++++
+ build/tools/test_youtube_packaging.mjs         |   5 +
+ plan/orders/W687/report.md                     |  61 +++++++++++
+ 12 files changed, 378 insertions(+), 22 deletions(-)
+ create mode 100644 build/tools/test_w687_rights_credits.mjs
+ create mode 100644 plan/orders/W687/report.md
+[codex/astra a240a29] W687 COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W687/COLLECTED.md
+retired W687
+retired collect-W687
+COLLECT_OK W687
+rc=0

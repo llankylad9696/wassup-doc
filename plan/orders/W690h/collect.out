@@ -1,0 +1,40 @@
+Preparing worktree (detached HEAD b9761a9)
+Updating files:   5% (384/7135)Updating files:   6% (429/7135)Updating files:   7% (500/7135)Updating files:   8% (571/7135)Updating files:   9% (643/7135)Updating files:   9% (648/7135)Updating files:   9% (682/7135)Updating files:  10% (714/7135)Updating files:  10% (715/7135)Updating files:  10% (742/7135)Updating files:  10% (773/7135)Updating files:  11% (785/7135)Updating files:  11% (801/7135)Updating files:  11% (833/7135)Updating files:  12% (857/7135)Updating files:  13% (928/7135)Updating files:  14% (999/7135)Updating files:  15% (1071/7135)Updating files:  16% (1142/7135)Updating files:  17% (1213/7135)Updating files:  18% (1285/7135)Updating files:  18% (1317/7135)Updating files:  19% (1356/7135)Updating files:  20% (1427/7135)Updating files:  21% (1499/7135)Updating files:  22% (1570/7135)Updating files:  23% (1642/7135)Updating files:  24% (1713/7135)Updating files:  25% (1784/7135)Updating files:  26% (1856/7135)Updating files:  26% (1888/7135)Updating files:  27% (1927/7135)Updating files:  28% (1998/7135)Updating files:  29% (2070/7135)Updating files:  30% (2141/7135)Updating files:  31% (2212/7135)Updating files:  32% (2284/7135)Updating files:  33% (2355/7135)Updating files:  34% (2426/7135)Updating files:  34% (2473/7135)Updating files:  35% (2498/7135)Updating files:  36% (2569/7135)Updating files:  37% (2640/7135)Updating files:  38% (2712/7135)Updating files:  39% (2783/7135)Updating files:  40% (2854/7135)Updating files:  40% (2881/7135)Updating files:  41% (2926/7135)Updating files:  42% (2997/7135)Updating files:  43% (3069/7135)Updating files:  44% (3140/7135)Updating files:  45% (3211/7135)Updating files:  45% (3223/7135)Updating files:  46% (3283/7135)Updating files:  47% (3354/7135)Updating files:  48% (3425/7135)Updating files:  49% (3497/7135)Updating files:  50% (3568/7135)Updating files:  51% (3639/7135)Updating files:  52% (3711/7135)Updating files:  52% (3735/7135)Updating files:  53% (3782/7135)Updating files:  54% (3853/7135)Updating files:  55% (3925/7135)Updating files:  56% (3996/7135)Updating files:  56% (4059/7135)Updating files:  57% (4067/7135)Updating files:  58% (4139/7135)Updating files:  59% (4210/7135)Updating files:  60% (4281/7135)Updating files:  60% (4343/7135)Updating files:  61% (4353/7135)Updating files:  62% (4424/7135)Updating files:  63% (4496/7135)Updating files:  64% (4567/7135)Updating files:  65% (4638/7135)Updating files:  66% (4710/7135)Updating files:  67% (4781/7135)Updating files:  67% (4783/7135)Updating files:  68% (4852/7135)Updating files:  69% (4924/7135)Updating files:  70% (4995/7135)Updating files:  71% (5066/7135)Updating files:  72% (5138/7135)Updating files:  73% (5209/7135)Updating files:  74% (5280/7135)Updating files:  74% (5299/7135)Updating files:  75% (5352/7135)Updating files:  76% (5423/7135)Updating files:  77% (5494/7135)Updating files:  78% (5566/7135)Updating files:  79% (5637/7135)Updating files:  80% (5708/7135)Updating files:  81% (5780/7135)Updating files:  81% (5806/7135)Updating files:  82% (5851/7135)Updating files:  83% (5923/7135)Updating files:  84% (5994/7135)Updating files:  85% (6065/7135)Updating files:  86% (6137/7135)Updating files:  87% (6208/7135)Updating files:  88% (6279/7135)Updating files:  88% (6332/7135)Updating files:  89% (6351/7135)Updating files:  90% (6422/7135)Updating files:  91% (6493/7135)Updating files:  92% (6565/7135)Updating files:  93% (6636/7135)Updating files:  94% (6707/7135)Updating files:  94% (6754/7135)Updating files:  95% (6779/7135)Updating files:  96% (6850/7135)Updating files:  97% (6921/7135)Updating files:  98% (6993/7135)Updating files:  99% (7064/7135)Updating files: 100% (7135/7135)Updating files: 100% (7135/7135), done.
+Auto-merging build/config/rule_registry.json
+Auto-merging build/tools/lib/gate_file_tiers.mjs
+Merge made by the 'ort' strategy.
+ build/config/llm_routing.json               |  28 +-
+ build/config/rule_registry.json             |  24 ++
+ build/schemas/ScriptScoreV1.schema.json     |  28 ++
+ build/tools/author_script.mjs               | 211 +++++++++++
+ build/tools/lib/gate_file_tiers.mjs         |   3 +
+ build/tools/lib/script_authoring.mjs        | 537 ++++++++++++++++++++++++++++
+ build/tools/test_w690h_script_authoring.mjs | 247 +++++++++++++
+ production/SUPERVISOR_POLICY.json           |   5 +-
+ 8 files changed, 1080 insertions(+), 3 deletions(-)
+ create mode 100644 build/schemas/ScriptScoreV1.schema.json
+ create mode 100644 build/tools/author_script.mjs
+ create mode 100644 build/tools/lib/script_authoring.mjs
+ create mode 100644 build/tools/test_w690h_script_authoring.mjs
+Updating b9761a9..8814133
+Fast-forward
+ build/config/llm_routing.json               |  28 +-
+ build/config/rule_registry.json             |  24 ++
+ build/schemas/ScriptScoreV1.schema.json     |  28 ++
+ build/tools/author_script.mjs               | 211 +++++++++++
+ build/tools/lib/gate_file_tiers.mjs         |   3 +
+ build/tools/lib/script_authoring.mjs        | 537 ++++++++++++++++++++++++++++
+ build/tools/test_w690h_script_authoring.mjs | 247 +++++++++++++
+ production/SUPERVISOR_POLICY.json           |   5 +-
+ 8 files changed, 1080 insertions(+), 3 deletions(-)
+ create mode 100644 build/schemas/ScriptScoreV1.schema.json
+ create mode 100644 build/tools/author_script.mjs
+ create mode 100644 build/tools/lib/script_authoring.mjs
+ create mode 100644 build/tools/test_w690h_script_authoring.mjs
+[codex/astra 1792686] W690h COLLECTED
+ 1 file changed, 1 insertion(+)
+ create mode 100644 plan/orders/W690h/COLLECTED.md
+retired W690h
+retired collect-W690h
+COLLECT_OK W690h
+rc=0

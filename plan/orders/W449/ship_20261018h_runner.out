@@ -1,0 +1,49 @@
+SHIP_DISK_BUDGET free=75052003328 floor=32212254720 removed=0 bytes=0
+[ship 19:29:31] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=1 reused=33
+ship preflight: READY (341476 channel JSON files checked)
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 19:30:32] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot 2d16068394945e13b6fdbe3fe04cdb52ffe7d158fce0d7a2f4c3dc8e58de8e22
+SHIP_PHASE_RECORDED snapshot 2d16068394945e13b6fdbe3fe04cdb52ffe7d158fce0d7a2f4c3dc8e58de8e22
+[ship 19:30:53] preship check
+    '/requirements/271: unexpected property "foldedRules"',
+    '/requirements/291: unexpected property "foldedRules"',
+    '/requirements/292: unexpected property "foldedRules"',
+    '/requirements/299: unexpected property "foldedRules"',
+    '/requirements/304: unexpected property "foldedRules"',
+    '/requirements/310: unexpected property "foldedRules"',
+    '/requirements/316: unexpected property "foldedRules"',
+    '/requirements/318: unexpected property "foldedRules"',
+    '/requirements/329: unexpected property "foldedRules"',
+    '/requirements/333: unexpected property "foldedRules"',
+    '/requirements/335: unexpected property "foldedRules"',
+    '/requirements/349: unexpected property "foldedRules"',
+    '/requirements/358: unexpected property "foldedRules"',
+    '/requirements/359: unexpected property "foldedRules"',
+    '/requirements/366: unexpected property "foldedRules"',
+    '/requirements/367: unexpected property "foldedRules"',
+    '/requirements/373: unexpected property "foldedRules"',
+    '/requirements/380: unexpected property "foldedRules"'
+  ]
+}
+
+Node.js v24.16.0
+
+PRESHIP_WAVE1_FAILED tests=build/tools/test_w358_p00_p03_real.mjs
+PRESHIP_PHASE test_pool seconds=1634 status=failed
+[ship 19:58:46] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=368 explained=360 defects=8
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE tool-cwd-in-root:bash,tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-20772,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMjAyMDQudG1wIg,input-
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 1758s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 1672026ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 85423ms baseline=61197ms
+rc=7

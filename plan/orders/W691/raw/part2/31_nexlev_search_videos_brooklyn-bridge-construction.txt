@@ -1,0 +1,11 @@
+Tool: mcp__claude_ai_Nexlev__search_videos
+Arguments: {"query":"Brooklyn Bridge construction","limit":10,"minOutlierScore":2,"sortBy":"outlierScore","sortOrder":"desc"}
+
+RESULT: ERROR (verbatim)
+
+RATE LIMIT EXCEEDED
+
+You've used 10/10 calls for search_videos in the last 24 hour(s).
+
+Your plan: FREE
+Upgrade at https://nexlev.io/pricing for higher limits.

@@ -1,0 +1,3 @@
+Implemented W660 in the three authorized files. `gitCwd` was in scope; Git path arguments now resolve against it, and the regression test checks that `real-dir` is not recorded as a tree for a `git -C sub` query.
+
+All seven acceptance commands passed. `git status --short` shows only the two code files and `plan/orders/W660/report.md`. The report records each command’s exit code and last output line.

@@ -1,0 +1,3 @@
+Implemented W655. The trace now excludes gate-integrity verification reads in paths-only mode, while full tracing remains conservative. The new tracing scenarios and all available requested tests passed.
+
+`test_gate_integrity.mjs` was absent and recorded as skipped. The final worktree shows only the three source files and [report.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W655/plan/orders/W655/report.md).

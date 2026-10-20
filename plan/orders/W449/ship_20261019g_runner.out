@@ -1,0 +1,81 @@
+SHIP_DISK_BUDGET free=52679782400 floor=32212254720 removed=0 bytes=0
+[ship 13:50:34] ship preflight
+{"ok":true,"mode":"batched"}
+SHIP_PREFLIGHT_REUSE parsed=7 reused=25
+ship preflight: READY (429142 channel JSON files checked)
+SHIP_PROFILE_BINDING current
+[ship 13:51:35] requalify stale P09/P12 route qualifications
+{"route":"p12-actual-media","before":false,"after":false,"ran":true,"exitCode":2,"ms":371,"record":"build/qualification/gemini_actual_media_v1.json"}
+{"route":"p09-audio","before":false,"after":true,"ran":true,"exitCode":0,"ms":32149,"record":"build/qualification/gemini_p_audio_v1.json"}
+{"route":"p12-watchthrough-image","before":true,"after":true,"ran":false,"exitCode":null,"ms":0,"record":"build/qualification/luna_image_watchthrough_v1.json"}
+ROUTE_REQUALIFY changed=build/qualification/gemini_p_audio_v1.json
+[ship 13:52:09] committed requalified records: build/qualification/gemini_p_audio_v1.json
+[ship 13:52:10] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+[ship 13:52:13] refresh expired provider qualifications
+QUAL_REFRESH_PLAN commons-agency observedAt=2026-10-12T07:57:55.817Z
+QUAL_REFRESH_PLAN nasa observedAt=2026-10-12T06:30:38.994Z
+QUAL_REFRESH_PLAN nasa-svs observedAt=2026-10-12T06:30:42.179Z
+QUAL_REFRESH_PLAN openverse observedAt=2026-10-12T06:30:36.508Z
+QUAL_REFRESH_PLAN unsplash observedAt=2026-10-12T06:30:38.093Z
+QUAL_REFRESH_PLAN usgs-3dep observedAt=2026-10-12T06:30:43.070Z
+QUAL_REFRESH_PLAN wikimedia observedAt=2026-10-12T07:57:58.008Z
+QUAL_REFRESH_SKIP freesound reason=route-not-qualified
+QUAL_REFRESH_SKIP klipy reason=route-not-qualified
+QUAL_REFRESH_SKIP loc reason=route-not-qualified
+QUAL_REFRESH_SKIP logo-dev reason=route-not-qualified
+QUAL_REFRESH_SKIP noaa-photo reason=route-not-qualified
+QUAL_REFRESH_SKIP usgs reason=route-not-qualified
+QUAL_REFRESH commons-agency rc=0 verdict=PASS
+QUAL_REFRESH nasa rc=0 verdict=PASS
+QUAL_REFRESH unsplash rc=0 verdict=PASS
+QUAL_REFRESH nasa-svs rc=0 verdict=PASS
+QUAL_REFRESH wikimedia rc=0 verdict=PASS
+QUAL_REFRESH usgs-3dep rc=0 verdict=PASS
+QUAL_REFRESH openverse rc=0 verdict=PASS
+[ship 13:52:23] export W287 provider qualification snapshot
+SHIP_PHASE_REQUIRED snapshot b65d26bfc50984e8bfad62b7c181c9fbbda73fdd8203a45ed7fffd6fe7852bd8
+SHIP_PHASE_RECORDED snapshot b65d26bfc50984e8bfad62b7c181c9fbbda73fdd8203a45ed7fffd6fe7852bd8
+[ship 13:52:43] preship check
+PRESHIP_SLOWEST 176.41 build/tools/test_affected_tests_pool_runner.mjs fresh
+PRESHIP_SLOWEST 130.59 build/tools/test_p_supervisor.mjs fresh
+PRESHIP_SLOWEST 114.93 build/tools/test_provider_qualification_release.mjs fresh
+PRESHIP_SLOWEST 112.14 build/tools/test_affected_tests_pool.mjs fresh
+PRESHIP_SLOWEST 84.02 build/tools/test_title_safe_containment.mjs fresh
+PRESHIP_SLOWEST 68.93 build/tools/test_canonical_test_reuse.mjs fresh
+PRESHIP_SLOWEST 67.56 build/tools/test_engine_release_generated_orders.mjs fresh
+PRESHIP_SLOWEST 65.38 build/tools/test_provider_revalidation.mjs fresh
+PRESHIP_SLOWEST 48.72 build/tools/test_w358_p04_p06_real.mjs fresh
+PRESHIP_SLOWEST 39.61 build/tools/test_engine_release_train_units_failures.mjs fresh
+PRESHIP_SLOWEST 34.64 build/tools/test_retention_thumbnail.mjs fresh
+PRESHIP_SLOWEST 33.42 build/tools/test_reuse_guard_hardening.mjs fresh
+PRESHIP_SLOWEST 32.73 build/tools/test_engine_release_train_units_protected_failures.mjs fresh
+PRESHIP_SLOWEST 32.59 build/tools/test_w358_p00_p03_real.mjs fresh
+PRESHIP_SLOWEST 30.81 build/tools/test_lane_free_route.mjs fresh
+PRESHIP_SLOWEST 24.17 build/tools/test_auto_repair_runner.mjs fresh
+PRESHIP_SLOWEST 22.69 engine/tests/test_w07_c_media_planning.mjs fresh
+PRESHIP_SLOWEST 20.36 build/tools/test_channel_projects.mjs fresh
+PRESHIP_SLOWEST 19.86 build/tools/test_still_motion.mjs fresh
+PRESHIP_SLOWEST 19.40 build/tools/test_w473_unit_reuse.mjs fresh
+PRESHIP_SLOWEST 19.27 build/tools/test_engine_release_train_units_new_failure.mjs fresh
+PRESHIP_SLOWEST 18.15 build/tools/test_provider_module_initialization.mjs fresh
+PRESHIP_CRITICAL_PATH seconds=409.72 wallSeconds=1030.21 utilisation=20.3% executions=75 chain=build/tools/test_w593_lineage_incremental.mjs,build/tools/test_provider_qualification_release.mjs,build/tools/test_auto_repair_runner.mjs,build/tools/test_engine_release_train_units_protected_failures.mjs,build/tools/test_engine_release_train_units_new_failure.mjs poolSeconds=1299.07
+FAILED_TESTS=build/tools/test_lane_free_route.mjs
+PRESHIP_PHASE test_pool seconds=1329 status=failed
+[ship 14:15:19] preship FAILED (release not started)
+SHIP_REUSE_AUDIT executed=75 explained=64 defects=11
+SHIP_REUSE_DEFECT build/tools/test_flash_detection.mjs UNTRACEABLE tool-unresolved-filter:0,tool-unresolved-filter:255__,tool-unresolved-filter:4_,tool-unresolved-filter:8_,tool-unresolved-filter:metadata,tool-unresolved-filter:signalstats,tool-unresolved-filter:vfrdet
+SHIP_REUSE_DEFECT build/tools/test_p_stage_trace_paths_only.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_REUSE_DEFECT build/tools/test_page_renormalize.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXERlc2t0b3BcXFRRUCBoeXBlclxcV2Fzc3VwIERvY1xcLmdpdFxcdHFwLWNhY2hlXFxwcm92aWRlcl9zZWFyY2hcXGQ1ZDE3MjAwOGM4Y2EyMDgzZTExZWU3ZjI4ZGY2ZTI5N2EzYmI3M2Q5NzAyNWIzNz
+SHIP_REUSE_DEFECT build/tools/test_retention_thumbnail.mjs UNTRACEABLE tool-cwd-in-root:py
+SHIP_REUSE_DEFECT build/tools/test_title_safe_containment.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24i,input-changed-during-test:@external/IkM6XFxVc2Vyc1xcbXVueWFcXC5oeXBlcmZyYW1lc1xcY29uZmlnLmpzb24uMTg1NjAudG1wIg,input-
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s23_s26.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT engine/tests/test_w07_e_s27_s30.mjs UNTRACEABLE tool-cwd-in-root:git
+SHIP_REUSE_DEFECT build/tools/test_lane_free_route.mjs UNTRACEABLE tool-cwd-in-root:bash
+SHIP_REUSE_DEFECT build/tools/test_object_3d.mjs UNTRACEABLE input-changed-during-test,input-changed-during-test:build/fixtures/model3d/tiny-triangle-turntable.png.tmp-19264,tool-cwd-in-root:chrome-headless-shell
+SHIP_REUSE_DEFECT build/tools/test_still_motion.mjs UNTRACEABLE tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+SHIP_REUSE_DEFECT build/tools/test_w538_trace_tools.mjs UNTRACEABLE trace-foreign,trace-missing-child
+SHIP_WALLCLOCK_REVIEW REUSE_DEFECT 1489s preship build/tools/test_engine_release_train.mjs
+SHIP_PHASE_TREND preship SLOWER_FOR_SAME_WORK 1354577ms baseline=553610ms
+SHIP_PHASE_TREND preflight SLOWER_FOR_SAME_WORK 133076ms baseline=61197ms
+rc=7
