@@ -159,7 +159,7 @@ function modelPayload(result) {
     // A reply with prose around the object still carries it: parse the outermost {...} once before failing.
     const start = normalized.indexOf("{"), end = normalized.lastIndexOf("}");
     if (start >= 0 && end > start) { try { return JSON.parse(normalized.slice(start, end + 1)); } catch { /* fall through */ } }
-    throw new Error("shot classifier returned malformed JSON");
+    throw new Error(`shot classifier returned malformed JSON (starts: ${JSON.stringify(normalized.slice(0, 120))})`);
   }
 }
 
@@ -194,6 +194,8 @@ export async function classifyShots({frames, callModel} = {}) {
           userText,
           media,
           jsonMode: true,
+          // The LLM response cache is keyed by prompt + media: a retry must request a fresh answer, not replay the bad one.
+          ...(attempt > 1 ? {disableCache: true} : {}),
         }));
         if (!Array.isArray(parsed.labels)) throw new Error("shot classifier JSON must include labels[]");
         const labels = new Map();
@@ -207,7 +209,7 @@ export async function classifyShots({frames, callModel} = {}) {
         const missing = indexes.find(index => !labels.has(index));
         if (missing !== undefined) throw new Error(`shot classifier omitted frame index ${missing}`);
         byIndex = labels;
-      } catch (error) { lastError = error; }
+      } catch (error) { lastError = error; console.error(`shot classifier attempt ${attempt}/${SHOT_CLASSIFY_ATTEMPTS} for frames ${indexes[0]}-${indexes.at(-1)}: ${String(error?.message || error).slice(0, 200)}`); }
     }
     if (!byIndex) throw lastError;
     for (const index of indexes) {
