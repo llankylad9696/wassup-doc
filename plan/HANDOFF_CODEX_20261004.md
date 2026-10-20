@@ -6351,3 +6351,15 @@ authority there): authoring runs in the channel project ../channels/titanic-work
 lacks W690n research tools). Copy research/EP001/topic_decision.json + topic_winner.json into the channel's research/EP001 first.
 W696a, W696d committed in their worktrees. W696b/c/e redispatched with amended orders (95ad3a8ab). Batch W697A gate running.
 Quota rule now: work to 100%, no 99% warning (DECISIONS).
+
+## UPDATE 499 - 2026-10-20 ~15:10 UTC
+
+COLLECTED: batch W697A (W690o, W694c, W694a; 383 pass) and batch W697B (W696a-e; 220 pass, first try after pre-gate). Fixed on main:
+author_episode stage capability (56595267f), test path-length (9288513fd). Committed competitor insights (top complaint AI voice).
+DECISIONS: pre-gate before full gate; wave C before EP001 (A1-A3, I4, D6, F4/B6, measured pacing binding); disposition of all 54
+audit items; wiring census -> permanent test.
+RUNNING: W694b lane (writers' room), W698f facts (wave C anchors), W698g facts (44 unreached lib modules), live
+competitor_benchmark --cuts (log .tmp/benchmark_cuts.log; deletes references after measuring).
+Batch tool: scratchpad/batch_collect2.sh <BATCH> <lanes...> (pre-gate, structural registry union; PREONLY=1 for the check only).
+Next: write W698a-e from W698f facts; act on W698g classes; batch W694b + wave C; ONE ship; A01-A06 authoring in the channel project;
+downstream rehearsal; EP001.
