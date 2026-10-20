@@ -49,6 +49,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/script_language_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/research_mcp_policy.json",
       "tier": "HARDCODED"
     },
@@ -560,6 +564,65 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "script-language-originality-episode-memory",
+      "statement": "Script drafts are deterministically checked for banned and capped language, sentence starts, supported superlatives, competitor overlap, prior-episode repetition, and self-repetition; final scripts are recorded in channel episode memory.",
+      "source": "plan/orders/W694/W694.opus.md; plan/orders/W694a/W694a.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_language.mjs",
+          "symbol": "languageFindings"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_language.mjs",
+          "symbol": "originalityFindings"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/episode_memory.mjs",
+          "symbol": "recordEpisode"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "scoreDraft"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "writeP01Package"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694a_script_language.mjs",
+          "symbol": "testScoreDraftChecks",
+          "assertion": "assert.ok(newChecks.every(row => row.status === \"PASS\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-script-language-policy",
+      "statement": "build/config/script_language_policy.json defines the hard-ban phrases, phrase caps, sentence-start caps, superlatives, and originality thresholds used by deterministic script authoring checks.",
+      "source": "build/config/script_language_policy.json; plan/orders/W694a/W694a.md",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694a_script_language.mjs",
+          "symbol": "testPolicyRegistration",
+          "assertion": "assert.ok(GATE_FILES_HARDCODED.includes(\"build/config/script_language_policy.json\"))"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "research-retrieval-verbatim-two-source",

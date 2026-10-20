@@ -4,6 +4,8 @@ import path from "node:path";
 import {transcriptMetrics} from "./transcript_metrics.mjs";
 import {findMojibake} from "./claim_sources.mjs";
 import {validateSpokenText} from "./spoken_text.mjs";
+import {languageFindings, originalityFindings, superlativeFindings} from "./script_language.mjs";
+import {priorEpisodes, recordEpisode} from "./episode_memory.mjs";
 import {bindDirectorStructure, scriptAuthoringPaths, validateScriptPackage} from "../validate_script_package.mjs";
 
 const hash = value => crypto.createHash("sha256").update(String(value ?? ""), "utf8").digest("hex");
@@ -69,7 +71,9 @@ function check(id, ok, actual, target) {
 }
 
 /** Deterministically score one model draft against the frozen channel benchmark and research ledger. */
-export function scoreDraft({draft, benchmark, research, policy, channel} = {}) {
+export function scoreDraft({
+  draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {},
+} = {}) {
   if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw new TypeError("scoreDraft requires a draft object");
   if (!benchmark || typeof benchmark !== "object" || !benchmark.bands) throw new TypeError("scoreDraft requires BenchmarkV1 bands");
   if (!research || !Array.isArray(research.claims)) throw new TypeError("scoreDraft requires research.claims[]");
@@ -130,6 +134,54 @@ export function scoreDraft({draft, benchmark, research, policy, channel} = {}) {
     check("titleAndHook.noForbiddenTerms", forbiddenMatches.length === 0, forbiddenMatches, terms),
     check("text.noMojibake", mojibake.length === 0, mojibake, "no encoding damage"),
   ];
+  if (languagePolicy !== undefined) {
+    if (!episodeInputs || typeof episodeInputs !== "object" || Array.isArray(episodeInputs)) {
+      throw new TypeError("scoreDraft episodeInputs must be an object");
+    }
+    if (Array.isArray(episodeInputs?.chapterTitles) && episodeInputs.chapterTitles.some(title => typeof title !== "string")) {
+      throw new TypeError("scoreDraft episodeInputs.chapterTitles must contain strings");
+    }
+    if (episodeInputs?.hook !== undefined && typeof episodeInputs.hook !== "string") {
+      throw new TypeError("scoreDraft episodeInputs.hook must be text");
+    }
+    const language = languageFindings({
+      narration: timing.narration,
+      beats,
+      minutes: timing.durationMs / 60_000,
+      policy: languagePolicy,
+    });
+    const opening = episodeInputs?.hook ?? timing.words.filter(word => word.startMs < 60_000).map(word => word.text).join(" ");
+    const chapterTitles = Array.isArray(episodeInputs?.chapterTitles)
+      ? episodeInputs.chapterTitles
+      : beats.map(beat => beat?.purpose ?? beat?.title ?? beat?.sectionTitle).filter(value => typeof value === "string" && value.trim());
+    const originality = originalityFindings({
+      narration: timing.narration,
+      competitorTexts,
+      memory,
+      episode: episodeInputs?.episode,
+      hook: opening,
+      chapterTitles,
+      beats,
+      claimsById: claimById,
+      policy: languagePolicy,
+    });
+    const hardBan = language.filter(row => row.rule.startsWith("hardBan."));
+    const capped = language.filter(row => row.rule === "capped");
+    const sentenceStarts = language.filter(row => row.rule === "sentenceStartCaps");
+    const superlatives = superlativeFindings({beats, claimsById: claimById, policy: languagePolicy});
+    const competitors = originality.filter(row => row.rule.startsWith("competitors."));
+    const priorEpisodes = originality.filter(row => row.rule.startsWith("priorEpisodes."));
+    const selfRepetition = originality.filter(row => row.rule.startsWith("self."));
+    checks.push(
+      check("language.hardBan", hardBan.length === 0, hardBan, languagePolicy.hardBan),
+      check("language.capped", capped.length === 0, capped, languagePolicy.capped),
+      check("language.sentenceStarts", sentenceStarts.length === 0, sentenceStarts, languagePolicy.sentenceStartCaps),
+      check("claims.superlativesSupported", superlatives.length === 0, superlatives, languagePolicy.superlatives),
+      check("originality.competitors", competitors.length === 0, competitors, languagePolicy.originality?.competitor),
+      check("originality.priorEpisodes", priorEpisodes.length === 0, priorEpisodes, languagePolicy.originality?.priorEpisodes),
+      check("originality.selfRepetition", selfRepetition.length === 0, selfRepetition, languagePolicy.originality?.self),
+    );
+  }
   const passed = checks.filter(row => row.status === "PASS").length;
   return {draftIndex, metrics, checks, score: Math.round(100 * passed / checks.length)};
 }
@@ -210,17 +262,23 @@ function normalizeCompetitor(row, index) {
   const id = String(row?.id ?? row?.videoId ?? `competitor-${index + 1}`);
   const transcript = String(row?.transcript ?? row?.text ?? "");
   if (!transcript.trim()) throw new Error(`competitor transcript ${id} is empty`);
-  return {id, transcript};
+  const opening = String(row?.opening ?? "");
+  return {id, transcript, ...(opening.trim() ? {opening} : {})};
 }
 
-function validateCompletedDraftRows(rows, {inputIdentitySha256, research, shotBank, benchmark, policy, channel}) {
+function validateCompletedDraftRows(rows, {
+  inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {},
+}) {
   if (!Array.isArray(rows)) throw new TypeError("completedDrafts must be an array");
   const ordered = rows.slice().sort((a, b) => Number(a?.draftIndex) - Number(b?.draftIndex));
   for (let index = 0; index < ordered.length; index += 1) {
     const row = ordered[index];
     if (row?.draftIndex !== index + 1 || !Array.isArray(row.beats) || !row.score || !row.review || !Array.isArray(row.pairwise)) throw new Error("completed draft checkpoints must be contiguous and complete");
     if (row.inputIdentitySha256 && row.inputIdentitySha256 !== inputIdentitySha256) throw new Error("draft checkpoint input identity does not match current authoring inputs");
-    const recomputed = scoreDraft({draft: {draftIndex: row.draftIndex, title: row.title, beats: row.beats}, benchmark, research, policy, channel});
+    const recomputed = scoreDraft({
+      draft: {draftIndex: row.draftIndex, title: row.title, beats: row.beats},
+      benchmark, research, policy, channel, languagePolicy, competitorTexts, memory, episodeInputs,
+    });
     if (compactJson(recomputed) !== compactJson(row.score)) throw new Error(`draft ${row.draftIndex} checkpoint score does not match current inputs`);
     attachShotBankItems({title: row.title, beats: row.beats}, shotBank);
   }
@@ -248,6 +306,7 @@ function validateIndependentReview(review, score) {
 /** Author, score, independently review, compare, revise, and select a scored script draft. */
 export async function authorScript({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], callModel,
+  languagePolicy, memory = null, episodeInputs = {},
   minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null,
 } = {}) {
   if (typeof callModel !== "function") throw new TypeError("authorScript requires injected callModel(task, {system, user})");
@@ -256,8 +315,23 @@ export async function authorScript({
   if (!Number.isInteger(maxRevisions) || maxRevisions < minRevisions || maxRevisions > 6) throw new Error("authorScript maxRevisions must be from minRevisions through six");
   const competitors = competitorTranscripts.map(normalizeCompetitor);
   const topicText = typeof topic === "string" ? topic : json(topic);
-  const inputIdentitySha256 = hash(compactJson({topic, research, shotBank, benchmark, policy, channel, competitors}));
-  let drafts = validateCompletedDraftRows(completedDrafts, {inputIdentitySha256, research, shotBank, benchmark, policy, channel});
+  const effectiveMemory = memory
+    ? {...memory, episodes: priorEpisodes(memory, episodeInputs?.episode)}
+    : memory;
+  const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
+  if (languagePolicy !== undefined) Object.assign(identityInputs, {languagePolicy, memory: effectiveMemory, episodeInputs});
+  const inputIdentitySha256 = hash(compactJson(identityInputs));
+  const savedOutline = completedDrafts[0]?.outline;
+  const scoringEpisodeInputs = {...episodeInputs};
+  if (!Array.isArray(scoringEpisodeInputs.chapterTitles) && Array.isArray(savedOutline?.beats)) {
+    scoringEpisodeInputs.chapterTitles = savedOutline.beats
+      .map(beat => beat?.purpose ?? beat?.title ?? beat?.sectionTitle)
+      .filter(value => typeof value === "string" && value.trim());
+  }
+  let drafts = validateCompletedDraftRows(completedDrafts, {
+    inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy,
+    competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs,
+  });
   if (drafts.length > maxRevisions + 1) throw new Error("draft checkpoints exceed maxRevisions");
 
   let outline = drafts[0]?.outline ?? null;
@@ -265,6 +339,11 @@ export async function authorScript({
     const system = "You are Claude Opus 5.5, the documentary script architect. Create a source-led, retention-aware outline against the supplied competitor benchmark. Every beat must carry verified claim IDs and real shot-bank IDs. Return only a strict JSON object with beats[].";
     const user = `Create an outline for this topic. Set a strong opening promise, clear narrative progression, open loops with later payoffOf links, and a resolved ending. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\"}]} with no extra keys.\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
     outline = validateOutline(parseJson(await callModel("script-outline", {system, user}), "script-outline"), research, shotBank);
+  }
+  if (!Array.isArray(scoringEpisodeInputs.chapterTitles)) {
+    scoringEpisodeInputs.chapterTitles = outline.beats
+      .map(beat => beat?.purpose ?? beat?.title ?? beat?.sectionTitle)
+      .filter(value => typeof value === "string" && value.trim());
   }
 
   let plateauStreak = 0;
@@ -299,7 +378,10 @@ export async function authorScript({
     if (beats.length !== outline.beats.length || beats.some((beat, beatIndex) => beat.beatId !== String(outline.beats[beatIndex]?.beatId))) {
       throw new Error(`draft ${draftIndex} beat order must preserve the approved outline`);
     }
-    const score = scoreDraft({draft: {draftIndex, title: generated.title, beats}, benchmark, research, policy, channel});
+    const score = scoreDraft({
+      draft: {draftIndex, title: generated.title, beats}, benchmark, research, policy, channel,
+      languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs,
+    });
     const text = buildScriptText(generated.title, beats);
     const independentSystem = "You are an independent script reviewer. Do not rewrite. Rank findings by expected viewer-retention impact, cite the exact failed check and the relevant benchmark band, and distinguish factual or policy issues. Return only strict JSON.";
     const independentUser = `Review draft ${draftIndex}. Return {\"findings\":[{\"rank\":1,\"retentionImpact\":\"high|medium|low\",\"failedCheckId\":\"...\",\"benchmark\":{},\"reason\":\"...\",\"recommendedChange\":\"...\"}],\"summary\":\"...\"}. Every finding must cite a failed check; use an empty findings array when none fail.\n\nSCORE CARD:\n${json(score)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nDRAFT:\n${text}`;
@@ -318,7 +400,7 @@ export async function authorScript({
         labels: {draft: draftLabel, competitor: competitorLabel},
         texts: {
           [draftLabel]: first60Seconds(beats.map(beat => beat.narration).join(" "), channel, benchmark),
-          [competitorLabel]: first60Seconds(competitor.transcript, channel, benchmark),
+          [competitorLabel]: first60Seconds(competitor.opening || competitor.transcript, channel, benchmark),
         },
       };
     });
@@ -368,7 +450,7 @@ export async function authorScript({
   if (!eligible.length) throw new Error("authorScript did not produce the required minimum revisions");
   const finalDraft = eligible.reduce((best, row) => row.score.score >= best.score.score ? row : best);
   const final = {...finalDraft, authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
-  return {drafts, final, stopReason};
+  return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs};
 }
 
 function claimSourceIds(claim) {
@@ -438,7 +520,7 @@ function fileHash(root, relative) {
 }
 
 /** Materialize the retained script inputs and require the current P01 package validator to pass. */
-export function writeP01Package({root = process.cwd(), episode, final, research, channel} = {}) {
+export function writeP01Package({root = process.cwd(), episode, final, research, channel, episodeInputs = {}} = {}) {
   const normalizedEpisode = String(episode ?? "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("writeP01Package requires episode EP###");
   if (!final || typeof final !== "object" || !Array.isArray(final.beats) || final.beats.length === 0) throw new Error("writeP01Package requires a selected final draft with beats[]");
@@ -527,11 +609,41 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
       findings: [],
     })}\n`);
   }
+  let episodeMemoryRelativePath = null;
+  if (typeof channel?.channel_id === "string" && channel.channel_id.trim()) {
+    const claimIds = [...new Set(beats.flatMap(beat => beat.claimIds))];
+    const claimById = new Map(research.claims.map(claim => [String(claim?.id ?? claim?.claimId ?? ""), claim]));
+    const claims = claimIds.map(id => {
+      const claim = claimById.get(id);
+      return {id, text: String(claim?.text ?? claim?.claim ?? "")};
+    });
+    const beatChapterTitles = final.beats
+      .map(beat => beat?.purpose ?? beat?.title ?? beat?.sectionTitle)
+      .filter(value => typeof value === "string" && value.trim());
+    const chapterTitles = beatChapterTitles.length
+      ? beatChapterTitles
+      : Array.isArray(episodeInputs.chapterTitles) ? episodeInputs.chapterTitles : [];
+    const wpm = Number(channel.targetWpm);
+    const coldOpen = wordTokens(narration).slice(0, Math.max(1, Math.floor(finite(wpm) && wpm > 0 ? wpm : 150))).join(" ");
+    recordEpisode({
+      root,
+      channelSlug: channel.channel_id,
+      episode: normalizedEpisode,
+      title,
+      angle: episodeInputs.angle,
+      coldOpen,
+      chapterTitles,
+      claims,
+      narration,
+    });
+    episodeMemoryRelativePath = `research/channels/${channel.channel_id}/episode_memory.json`;
+  }
   const outputFiles = [
     ...packages.map(([file]) => path.relative(root, file).replaceAll("\\", "/")),
     `scripts/${normalizedEpisode}/beats.json`,
     `scripts/${normalizedEpisode}/authoring_manifest.json`,
     `scripts/${normalizedEpisode}/standards_preflight.json`,
   ];
+  if (episodeMemoryRelativePath) outputFiles.push(episodeMemoryRelativePath);
   return {episode: normalizedEpisode, files: outputFiles, validation, manifest};
 }

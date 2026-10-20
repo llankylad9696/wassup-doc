@@ -7,6 +7,8 @@ import {runLlmTask} from "./lib/llm_client.mjs";
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
 import {authorScript, writeP01Package} from "./lib/script_authoring.mjs";
+import {parseVttWords} from "./lib/transcript_metrics.mjs";
+import {priorEpisodes, readEpisodeMemory} from "./lib/episode_memory.mjs";
 
 function argument(argv, name, fallback = null) {
   const index = argv.indexOf(name);
@@ -38,34 +40,6 @@ function writeAtomic(file, value) {
   fs.renameSync(temporary, file);
 }
 
-function secondsFromTimestamp(value) {
-  const parts = String(value).split(":").map(Number);
-  if (parts.some(part => !Number.isFinite(part))) return null;
-  return parts.reduce((sum, part) => sum * 60 + part, 0);
-}
-
-function vttOpening(text) {
-  const blocks = String(text).replace(/^\uFEFF/, "").split(/\r?\n\s*\r?\n/);
-  const lines = [];
-  for (const block of blocks) {
-    const rows = block.split(/\r?\n/).map(row => row.trim()).filter(Boolean);
-    const timingIndex = rows.findIndex(row => row.includes("-->"));
-    if (timingIndex < 0) continue;
-    const match = rows[timingIndex].match(/((?:\d{1,2}:)?\d{2}:\d{2}\.\d{3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}\.\d{3})/);
-    if (!match) throw new Error("competitor VTT has a malformed cue timestamp");
-    const start = secondsFromTimestamp(match[1]);
-    if (start === null || start >= 60) continue;
-    const cueText = rows.slice(timingIndex + 1).join(" ")
-      .replace(/<\d{2}:\d{2}:\d{2}\.\d{3}>/gu, " ")
-      .replace(/<\/?c(?:\s[^>]*)?>/giu, " ")
-      .replace(/<[^>]+>/gu, " ")
-      .replace(/&nbsp;/giu, " ").replace(/&amp;/giu, "&").replace(/&lt;/giu, "<").replace(/&gt;/giu, ">").replace(/&quot;/giu, '"').replace(/&#39;|&apos;/giu, "'")
-      .replace(/\s+/gu, " ").trim();
-    if (cueText) lines.push(cueText);
-  }
-  return lines.join(" ").trim();
-}
-
 function competitorTranscript(root, benchmarkFile, videoId) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(videoId)) throw new Error(`invalid competitor video ID ${videoId}`);
   const rawDir = path.join(path.dirname(benchmarkFile), "raw", videoId);
@@ -78,10 +52,14 @@ function competitorTranscript(root, benchmarkFile, videoId) {
       || Number(/<\d{2}:\d{2}:\d{2}\.\d{3}>|<c>/u.test(left.text.slice(0, 20000))) - Number(/<\d{2}:\d{2}:\d{2}\.\d{3}>|<c>/u.test(right.text.slice(0, 20000)))
       || left.file.localeCompare(right.file));
   for (const candidate of ordered) {
-    const transcript = vttOpening(candidate.text);
-    if (transcript) return transcript;
+    const words = parseVttWords(candidate.text);
+    const transcript = words.map(word => word.text).join(" ").trim();
+    if (transcript) {
+      const opening = words.filter(word => word.startMs < 60_000).map(word => word.text).join(" ").trim();
+      if (opening) return {transcript, opening};
+    }
   }
-  throw new Error(`no readable English VTT opening found for ${videoId}`);
+  throw new Error(`no readable English VTT transcript and opening found for ${videoId}`);
 }
 
 function policyForChannel(root, channelId) {
@@ -138,11 +116,21 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const videoRows = new Map((benchmark.videos || []).map(row => [String(row.videoId), row]));
   const competitors = competitorIds.map(videoId => {
     if (videoRows.get(videoId)?.status !== "ok") throw new Error(`competitor ${videoId} has no current usable benchmark transcript`);
-    return {id: videoId, transcript: competitorTranscript(root, benchmarkFile, videoId)};
+    return {id: videoId, ...competitorTranscript(root, benchmarkFile, videoId)};
   });
   const profile = readJsonFile(path.join(root, "build", "intelligence", "channel_profile.json"), "channel profile");
   const channel = resolveChannel(root, profile, benchmark);
   const policy = policyForChannel(root, String(profile.channel_id || ""));
+  const languagePolicy = readJsonFile(path.join(root, "build", "config", "script_language_policy.json"), "script language policy");
+  const loadedMemory = channel.channel_id
+    ? readEpisodeMemory(root, channel.channel_id)
+    : {schemaVersion: "EpisodeMemoryV1", channelSlug: "", episodes: []};
+  const memory = {...loadedMemory, episodes: priorEpisodes(loadedMemory, episode)};
+  const episodeInputs = {
+    episode,
+    title: String(topic?.title ?? topic?.winner?.title ?? ""),
+    angle: String(topic?.angle ?? topic?.winner?.angle ?? topic?.winner?.title ?? ""),
+  };
   const routingFile = path.join(root, "build", "config", "llm_routing.json");
   const routing = readJsonFile(routingFile, "LLM route config");
   const supervisorPolicy = readJsonFile(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
@@ -175,7 +163,9 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     if (result.authoredBy) routeEvidence[task].lastAuthoredBy = result.authoredBy;
     return result.text;
   };
-  const inputIdentitySha256 = sha256(JSON.stringify({topic, research, shotBank, benchmark, policy, channel, competitors}));
+  const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
+  Object.assign(identityInputs, {languagePolicy, memory, episodeInputs});
+  const inputIdentitySha256 = sha256(JSON.stringify(identityInputs));
   const checkpoints = loadDraftCheckpoints(root, episode, inputIdentitySha256);
   if (checkpoints.completed.length) {
     taskCalls.set("script-outline", 1);
@@ -186,6 +176,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   }
   const result = await authorScript({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
+    languagePolicy, memory, episodeInputs,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,
     completedDrafts: checkpoints.completed,
     onDraftComplete: async draft => {
@@ -195,7 +186,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   });
   for (const draft of result.drafts) draft.routes = {...draft.routes, configured: routeEvidence};
   const final = {...result.final, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts};
-  const packageResult = writeP01Package({root, episode, final, research, channel});
+  const packageResult = writeP01Package({root, episode, final, research, channel, episodeInputs: result.episodeInputs});
   return {episode, stopReason: result.stopReason, drafts: result.drafts.length, finalDraftIndex: final.draftIndex, finalScore: final.score.score, packageResult};
 }
 
