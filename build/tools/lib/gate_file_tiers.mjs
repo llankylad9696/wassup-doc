@@ -248,6 +248,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/platform_compliance_locks.json",
   "build/config/archive_pull_policy.json",
   "production/AUTHORING_MAP.json",
+  "build/config/script_language_policy.json",
   "build/config/research_mcp_policy.json",
   "build/config/storage_budget.json",
   // Provider capability and pricing metadata controls which models may run and whether spend
@@ -1019,6 +1020,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/script_authoring.mjs",
   "build/tools/author_script.mjs",
   "build/tools/test_w690h_script_authoring.mjs",
+  "build/tools/lib/script_language.mjs",
+  "build/tools/lib/episode_memory.mjs",
+  "build/tools/test_w694a_script_language.mjs",
   "build/tools/lib/research_retrieval.mjs",
   "build/tools/research_retrieve.mjs",
   "build/tools/test_w690n_research_retrieval.mjs",
