@@ -1,0 +1,1 @@
+SUPERSEDED 2026-10-20 (not collected): user decided upload and analytics stay manual (DECISIONS "Upload and analytics are manual, by the user"). Lane diff saved by retire_worktrees.sh under archive/worktree-patches-*.
