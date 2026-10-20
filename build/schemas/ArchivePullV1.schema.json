@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ArchivePullV1.schema.json",
+  "title": "ArchivePullV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "createdAt", "policyHash", "terms", "queries", "items", "summary"],
+  "properties": {
+    "schemaVersion": {"const": "ArchivePullV1"},
+    "episodeId": {"type": ["string", "null"], "minLength": 1},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "policyHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "terms": {"type": "array", "items": {"$ref": "#/$defs/term"}},
+    "queries": {"type": "array", "items": {"$ref": "#/$defs/query"}},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "summary": {"$ref": "#/$defs/summary"}
+  },
+  "$defs": {
+    "term": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["term", "kind"],
+      "properties": {
+        "term": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["entity", "place", "period", "collection"]},
+        "from": {"type": ["string", "integer"]},
+        "to": {"type": ["string", "integer"]},
+        "recordGroupNumber": {"type": ["string", "integer"]}
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queryId", "providerId", "mediaType", "nativeQuery", "pages", "items", "totalAvailable", "error"],
+      "properties": {
+        "queryId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "providerId": {"type": "string", "minLength": 1},
+        "mediaType": {"enum": ["video", "image", "document"]},
+        "nativeQuery": {"type": "object", "required": ["params"], "properties": {"params": {"type": "object"}}, "additionalProperties": false},
+        "pages": {"type": "integer", "minimum": 0},
+        "items": {"type": "integer", "minimum": 0},
+        "totalAvailable": {"type": "integer", "minimum": 0},
+        "error": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}}}
+          ]
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["matchedTerms", "queryIds"],
+      "properties": {
+        "matchedTerms": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "queryIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+      },
+      "additionalProperties": true
+    },
+    "providerSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queries", "items", "video", "image", "document", "rightsBasis", "errors"],
+      "properties": {
+        "queries": {"type": "integer", "minimum": 0},
+        "items": {"type": "integer", "minimum": 0},
+        "video": {"type": "integer", "minimum": 0},
+        "image": {"type": "integer", "minimum": 0},
+        "document": {"type": "integer", "minimum": 0},
+        "rightsBasis": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "errors": {"type": "integer", "minimum": 0}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providers", "notes"],
+      "properties": {
+        "providers": {"type": "object", "additionalProperties": {"$ref": "#/$defs/providerSummary"}},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

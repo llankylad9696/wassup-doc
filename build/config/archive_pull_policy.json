@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "ArchivePullPolicyV1",
+  "maxItemsPerProvider": 400,
+  "maxPagesPerQuery": 8,
+  "pageSize": 50,
+  "rawResponseMaxBytes": 1048576,
+  "providers": [
+    "internet-archive",
+    "nara",
+    "loc",
+    "dpla",
+    "wikimedia",
+    "commons-agency",
+    "smithsonian",
+    "europeana",
+    "nasa",
+    "nasa-svs"
+  ],
+  "templates": {
+    "internet-archive": {
+      "entity": {
+        "q": "(title:(\"<t>\") OR subject:(\"<t>\"))"
+      },
+      "place": {
+        "q": "(title:(\"<t>\") OR subject:(\"<t>\"))"
+      },
+      "period": {
+        "q": "(title:(\"<t>\") OR subject:(\"<t>\"))"
+      },
+      "collection": {
+        "q": "(title:(\"<t>\") OR subject:(\"<t>\"))"
+      }
+    },
+    "nara": {
+      "entity": {
+        "q": "\"<t>\"",
+        "title": "<t>"
+      },
+      "place": {
+        "q": "\"<t>\"",
+        "title": "<t>"
+      },
+      "period": {
+        "q": "\"<t>\"",
+        "title": "<t>"
+      },
+      "collection": {
+        "q": "\"<t>\"",
+        "title": "<t>"
+      }
+    },
+    "loc": {
+      "entity": {
+        "q": "\"<t>\"",
+        "fo": "json"
+      },
+      "place": {
+        "q": "\"<t>\"",
+        "fo": "json"
+      },
+      "period": {
+        "q": "\"<t>\"",
+        "fo": "json"
+      },
+      "collection": {
+        "q": "\"<t>\"",
+        "fo": "json"
+      }
+    },
+    "dpla": {
+      "entity": {
+        "q": "\"<t>\""
+      },
+      "place": {
+        "q": "\"<t>\""
+      },
+      "period": {
+        "q": "\"<t>\""
+      },
+      "collection": {
+        "q": "\"<t>\""
+      }
+    },
+    "wikimedia": {
+      "entity": {
+        "srsearch": "\"<t>\""
+      },
+      "place": {
+        "srsearch": "\"<t>\""
+      },
+      "period": {
+        "srsearch": "\"<t>\""
+      },
+      "collection": {
+        "srsearch": "\"<t>\""
+      }
+    },
+    "commons-agency": {
+      "entity": {
+        "srsearch": "\"<t>\""
+      },
+      "place": {
+        "srsearch": "\"<t>\""
+      },
+      "period": {
+        "srsearch": "\"<t>\""
+      },
+      "collection": {
+        "srsearch": "\"<t>\""
+      }
+    },
+    "smithsonian": {
+      "entity": {
+        "q": "\"<t>\""
+      },
+      "place": {
+        "q": "\"<t>\""
+      },
+      "period": {
+        "q": "\"<t>\""
+      },
+      "collection": {
+        "q": "\"<t>\""
+      }
+    },
+    "europeana": {
+      "entity": {
+        "query": "\"<t>\""
+      },
+      "place": {
+        "query": "\"<t>\""
+      },
+      "period": {
+        "query": "\"<t>\""
+      },
+      "collection": {
+        "query": "\"<t>\""
+      }
+    },
+    "nasa": {
+      "entity": {
+        "q": "<t>"
+      },
+      "place": {
+        "q": "<t>"
+      },
+      "period": {
+        "q": "<t>"
+      },
+      "collection": {
+        "q": "<t>"
+      }
+    },
+    "nasa-svs": {
+      "entity": {
+        "q": "<t>"
+      },
+      "place": {
+        "q": "<t>"
+      },
+      "period": {
+        "q": "<t>"
+      },
+      "collection": {
+        "q": "<t>"
+      }
+    }
+  }
+}
