@@ -6319,3 +6319,14 @@ scratchpad/dispatch_next.sh dispatches W694b only. When wave A finishes: directo
 ONE gate: `bash scratchpad/batch_collect.sh W697A W696a W696c W696d W696f` (merges every lane HEAD into one batch commit,
 union-resolves registry/tiers, runs collect_lane.sh --merge once, marks each lane COLLECTED). Write wave B (W696b, W696e from
 W696f facts; W690m golden) as soon as W696f lands; batch-collect W694b + wave B; then ONE ship, golden run, EP001.
+
+## UPDATE 496 - 2026-10-20 ~12:15 UTC (PAUSED by user: "pause work safely")
+
+Director paused; nothing is collecting or queued (collect_queue/dispatch_next stopped; W694b NOT dispatched). Main is clean and
+committed. W690o NOT collected: its collect gate failed twice on build/tools/test_source_page_pairs.mjs (UNRESOLVED vs RESOLVED at
+:48) but the test passes alone on main, in the W690o worktree, merged with W690o, 8x in parallel and through affected_tests.mjs
+--file; cause not found (passed in gates on 2026-10-19). Next: add a debug print of `resolved` at :48 in the gate and rerun the collect,
+or batch W690o with W694c + W694a via scratchpad/batch_collect.sh.
+Wave A lanes (Codex, own worktrees, do not touch main): W696a still running at pause; W696c stopped (needs a value the compliance
+receipt does not carry - see its lane.log tail); W696d stopped (asks for files outside its list); W696f finished (check
+plan/orders/W696f/facts.md in .worktrees/W696f). Review each lane.log before batch-collecting.
