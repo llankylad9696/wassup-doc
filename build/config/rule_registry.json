@@ -7790,6 +7790,17 @@
         {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "onscreen-numbers-trace-to-claims",
+      "statement": "Every numeric token in visible P10 treatment text or values must match a structured value or text number in the beat or episode claims; source identifiers, URLs, credit labels, and chapter indexes are ignored.",
+      "source": "W698d P10 implementation order (2026-10-20)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/onscreen_numbers.mjs","symbol":"validateOnScreenNumbers"},
+        {"kind":"validator","file":"build/tools/p10_lock_compile.mjs","symbol":"produceP10"},
+        {"kind":"test","file":"build/tools/test_w698d_onscreen_numbers.mjs","symbol":"W698d on-screen number claim tracing assertions","assertion":"unclaimed visible numbers identify their node and text"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

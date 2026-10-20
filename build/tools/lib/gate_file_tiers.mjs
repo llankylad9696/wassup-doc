@@ -1146,6 +1146,9 @@ export const GATE_FILES_AUTO = [
   "build/schemas/RenderGraphV2.schema.json",
   "build/schemas/AssetClosureV1.schema.json",
   "build/tools/p10_lock_compile.mjs",
+  // W698d checks every visible render-parameter number against the P01 claim set.
+  "build/tools/lib/onscreen_numbers.mjs",
+  "build/tools/test_w698d_onscreen_numbers.mjs",
   "build/tools/lib/designed_candidate.mjs",
   "build/tools/lib/p_designed_assets.mjs",
   "build/tools/test_designed_assets.mjs",
