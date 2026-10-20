@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "ScriptLanguagePolicyV1",
+  "matching": {
+    "unit": "whole-word-or-phrase",
+    "caseSensitive": false,
+    "apostropheNormalization": {
+      "’": "'"
+    },
+    "hyphenSpaceInsensitive": true
+  },
+  "hardBan": {
+    "aiTells": [
+      "delve", "delves", "delving", "tapestry", "testament to", "stands as a testament", "it's worth noting",
+      "it is worth noting", "it's important to note", "in conclusion", "embark on", "embarked on", "nestled", "rich history",
+      "boasts", "plays a crucial role", "plays a pivotal role", "pivotal", "intricate", "realm", "ever-evolving", "unwavering",
+      "a symphony of", "beacon of", "shrouded in mystery", "navigate the complexities", "the landscape of", "multifaceted",
+      "in the annals of", "a myriad of", "underscores", "showcasing", "seamlessly"
+    ],
+    "faceless": [
+      "in today's video", "in this video we", "let's dive in", "let's dive into", "dive deep", "deep dive",
+      "buckle up", "without further ado", "little did they know", "fast forward to", "the rest is history", "game changer",
+      "mind-blowing", "engineering marvel", "marvel of engineering", "a feat of engineering", "changed the world forever",
+      "stood the test of time", "the stage was set", "smash that like button", "don't forget to subscribe", "make sure to subscribe",
+      "hit the bell", "stay tuned"
+    ],
+    "misleading": [
+      "you won't believe", "shocking truth", "they don't want you to know", "nobody is talking about",
+      "what happens next will", "the truth will shock"
+    ],
+    "graphic": [
+      "gruesome", "gory", "mutilated", "dismembered", "decapitated", "charred bodies", "bloodbath"
+    ]
+  },
+  "capped": {
+    "imagine": 2,
+    "but here's the thing": 1,
+    "here's where it gets interesting": 1,
+    "but that's not all": 1,
+    "incredible": 1,
+    "incredibly": 1,
+    "massive": 2,
+    "staggering": 1,
+    "remarkable": 1,
+    "truly": 1,
+    "literally": 1,
+    "basically": 1,
+    "simply put": 1,
+    "in fact": 2
+  },
+  "sentenceStartCaps": {
+    "Moreover": 0,
+    "Furthermore": 0,
+    "Additionally": 0,
+    "Ultimately": 1,
+    "Interestingly": 0,
+    "Notably": 0,
+    "Indeed": 1
+  },
+  "superlatives": [
+    "largest", "biggest", "tallest", "longest", "highest", "deepest", "deadliest", "most expensive", "first",
+    "only", "fastest", "heaviest"
+  ],
+  "originality": {
+    "competitor": {
+      "ngram": 8,
+      "maxShared": 2,
+      "hardNgram": 12
+    },
+    "priorEpisodes": {
+      "ngram": 10,
+      "maxShared": 0,
+      "hookJaccard3": 0.15
+    },
+    "self": {
+      "ngram": 6,
+      "maxRepeats": 2,
+      "claimReuseMaxBeats": 2
+    }
+  }
+}

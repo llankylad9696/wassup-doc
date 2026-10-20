@@ -49,6 +49,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/script_language_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/research_mcp_policy.json",
       "tier": "HARDCODED"
     },
@@ -532,6 +536,95 @@
       "status": "enforced"
     },
     {
+      "id": "audience-insights-from-comments",
+      "statement": "AudienceInsightsV1 builds deterministic source-labelled questions, corrections, complaint and praise buckets, and topic requests from normalized comments using the shared comments classifier; fresh raw channel rows are reused for seven days and merged own-channel insights come first.",
+      "source": "plan/orders/W694c/W694c.md Steps 1-4; W694c acceptance contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/audience_insights.mjs",
+          "symbol": "buildInsights"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/audience_insights.mjs",
+          "symbol": "mergeInsights"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694c_audience_insights.mjs",
+          "symbol": "testBuildInsights",
+          "assertion": "assert.equal(insights.questions.length, 40"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694c_audience_insights.mjs",
+          "symbol": "testInjectedCollectorAndRawCache",
+          "assertion": "assert.equal(collectorCalls, 1, \"fresh raw cache skips the injected collector\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "script-language-originality-episode-memory",
+      "statement": "Script drafts are deterministically checked for banned and capped language, sentence starts, supported superlatives, competitor overlap, prior-episode repetition, and self-repetition; final scripts are recorded in channel episode memory.",
+      "source": "plan/orders/W694/W694.opus.md; plan/orders/W694a/W694a.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_language.mjs",
+          "symbol": "languageFindings"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_language.mjs",
+          "symbol": "originalityFindings"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/episode_memory.mjs",
+          "symbol": "recordEpisode"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "scoreDraft"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "writeP01Package"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694a_script_language.mjs",
+          "symbol": "testScoreDraftChecks",
+          "assertion": "assert.ok(newChecks.every(row => row.status === \"PASS\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-script-language-policy",
+      "statement": "build/config/script_language_policy.json defines the hard-ban phrases, phrase caps, sentence-start caps, superlatives, and originality thresholds used by deterministic script authoring checks.",
+      "source": "build/config/script_language_policy.json; plan/orders/W694a/W694a.md",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694a_script_language.mjs",
+          "symbol": "testPolicyRegistration",
+          "assertion": "assert.ok(GATE_FILES_HARDCODED.includes(\"build/config/script_language_policy.json\"))"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
       "id": "research-retrieval-verbatim-two-source",
       "statement": "A02 research retrieval accepts only exact source-page quote substrings and marks a claim verified only when two independent primary sources support it; Wikipedia is tertiary and cannot satisfy the two-source requirement.",
       "source": "plan/orders/W690/W690.opus.md A02; plan/orders/W690n/W690n.md retrieval and verifier acceptance contract",
@@ -765,6 +858,25 @@
           "file": "build/tools/test_w690e_archive_pull.mjs",
           "symbol": "W690e ARCHIVE PULL PASS",
           "assertion": "assert.equal(duplicate.items.length, 1);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "archive-pull-per-media-type-params-nara-film",
+      "statement": "Archive pulls support provider and media-type query parameters; NARA video, image, and document searches use their matching typeOfMaterials values, and video selection recognizes WMV while preferring higher-quality available formats.",
+      "source": "build/config/archive_pull_policy.json; build/tools/lib/archive_pull.mjs; build/tools/lib/providers/archival_sources.mjs; plan/orders/W690o",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/archive_pull.mjs",
+          "symbol": "buildQueryPlan"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690o_nara_moving_images.mjs",
+          "symbol": "W690o NARA MOVING IMAGES PASS",
+          "assertion": "assert.equal(naraVideo.nativeQuery.params.typeOfMaterials, \"Moving Images\");"
         }
       ],
       "status": "enforced"
