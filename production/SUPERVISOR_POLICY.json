@@ -26,8 +26,11 @@
     "maxCallsPerEpisode": {
       "creative-storyboard-intent-draft": 18,
       "storyboard-review-draft": 18,
+      "script-outline": 2,
       "script-draft": 2,
-      "script-revise": 1,
+      "script-revise": 8,
+      "script-independent-review": 10,
+      "script-pairwise-review": 10,
       "script-critique": 2,
       "creative-media-plan-intent-draft": 3,
       "creative-music-plan-draft": 2,
