@@ -116,7 +116,7 @@ try {
 
   const success = writeBenchmarkFixture([videoIds[0]]);
   let downloadCalls = 0;
-  const successResult = await runCli(["--set", success.setPath, "--out", success.benchmarkDir, "--cuts", "--i-have-permission"], {
+  const successResult = await runCli(["--set", success.setPath, "--out", success.benchmarkDir, "--cuts", "--i-have-permission", "--episode", "EP900"], {
     now: () => new Date("2026-10-20T00:00:00.000Z"),
     ytDlpRunner: args => {
       downloadCalls++;
@@ -142,7 +142,7 @@ try {
   assert.ok(!fs.existsSync(successRef) && !fs.existsSync(successFrames), "temporary media cleanup after success");
 
   const failure = writeBenchmarkFixture([videoIds[1]]);
-  await assert.rejects(runCli(["--set", failure.setPath, "--out", failure.benchmarkDir, "--cuts", "--i-have-permission"], {
+  await assert.rejects(runCli(["--set", failure.setPath, "--out", failure.benchmarkDir, "--cuts", "--i-have-permission", "--episode", "EP900"], {
     ytDlpRunner: args => {
       const output = args[args.indexOf("--output") + 1];
       fs.mkdirSync(path.dirname(output), {recursive: true});
@@ -162,7 +162,7 @@ try {
   const cacheRows = ["cached-one", "cached-two", "cached-three", "cached-four", "cached-five"].map((id, index) => [id, artifactFor(index + 1)]);
   const cache = writeBenchmarkFixture(cacheRows.map(([id]) => id), new Map(cacheRows));
   let cacheDownloadCalls = 0;
-  const cacheResult = await runCli(["--set", cache.setPath, "--out", cache.benchmarkDir, "--cuts", "--i-have-permission"], {
+  const cacheResult = await runCli(["--set", cache.setPath, "--out", cache.benchmarkDir, "--cuts", "--i-have-permission", "--episode", "EP900"], {
     ytDlpRunner: () => { cacheDownloadCalls++; throw new Error("cached shots unexpectedly downloaded"); },
     runFfmpeg: () => { throw new Error("cached shots unexpectedly ran ffmpeg"); },
     callModel: async () => { throw new Error("cached shots unexpectedly called the model"); },

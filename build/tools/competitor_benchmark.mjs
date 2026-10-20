@@ -27,7 +27,7 @@ function parseArgs(argv) {
       result[flag] = true;
       continue;
     }
-    if (!["--set", "--out", "--limit"].includes(flag)) throw new Error(`unknown argument: ${flag}`);
+    if (!["--set", "--out", "--limit", "--episode"].includes(flag)) throw new Error(`unknown argument: ${flag}`);
     const value = argv[++index];
     if (!value || value.startsWith("--")) throw new Error(`${flag} requires a value`);
     result[flag] = value;
@@ -36,6 +36,8 @@ function parseArgs(argv) {
     throw Object.assign(new Error("--cuts requires --i-have-permission; downloading reference videos may violate YouTube's Terms of Service."), {exitCode: 2});
   }
   if (result["--i-have-permission"] && !result["--cuts"]) throw new Error("--i-have-permission is only valid with --cuts");
+  // Frames go to Gemini under the standing media-review authorization, which needs the episode the benchmark serves.
+  if (result["--cuts"] && !/^EP\d{3}$/u.test(String(result["--episode"] || ""))) throw new Error("--cuts requires --episode EP### (media transmission is scoped to an episode)");
   if (!result["--set"] || !result["--out"]) throw new Error("usage: competitor_benchmark.mjs --set <competitor_set.json> --out <dir> [--limit N]");
   if (result["--limit"] !== undefined && (!/^\d+$/u.test(result["--limit"]) || Number(result["--limit"]) < 1)) {
     throw new Error("--limit must be a positive integer");
@@ -43,7 +45,7 @@ function parseArgs(argv) {
   return {
     setPath: result["--set"], outDir: result["--out"],
     limit: result["--limit"] === undefined ? null : Number(result["--limit"]),
-    cuts: Boolean(result["--cuts"]), permissionAttested: Boolean(result["--i-have-permission"]),
+    cuts: Boolean(result["--cuts"]), permissionAttested: Boolean(result["--i-have-permission"]), episode: result["--episode"] || null,
   };
 }
 
@@ -175,7 +177,7 @@ function defaultFfmpegRunner(args) {
   return result;
 }
 
-function defaultShotModel(root) {
+function defaultShotModel(root, episode) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "production", "SUPERVISOR_POLICY.json"), "utf8"));
   const ceiling = authoringCallCeiling(policy, "benchmark-shot-classify");
   if (ceiling === null) throw new Error("benchmark-shot-classify has no configured authoring call ceiling");
@@ -183,7 +185,8 @@ function defaultShotModel(root) {
   return async input => {
     if (calls >= ceiling) throw new Error("benchmark-shot-classify reached its per-episode call ceiling");
     calls++;
-    const result = await runLlmTask(root, "benchmark-shot-classify", input);
+    const result = await runLlmTask(root, "benchmark-shot-classify", {...input, episode, transmissionPurpose: "competitor-shot-classification"});
+    if (result?.ok === false) throw new Error(`benchmark-shot-classify ${String(result.errorClass || "failed")}: ${String(result.reason || "").slice(0, 200)}`);
     if (typeof result?.text !== "string") throw new Error(`benchmark-shot-classify failed (${String(result?.errorClass || "provider failure")})`);
     return result.text;
   };
@@ -218,7 +221,7 @@ function cachedShotArtifact(file) {
   return artifact;
 }
 
-async function measureShots({root, videoId, row, durationMs, rawDir, evidenceRoot, invokeYtDlp, runFfmpeg, callModel, now}) {
+async function measureShots({root, episode = null, videoId, row, durationMs, rawDir, evidenceRoot, invokeYtDlp, runFfmpeg, callModel, now}) {
   const refPath = path.join(evidenceRoot, "ref", `${videoId}.mp4`);
   const framesDir = path.join(evidenceRoot, "frames", videoId);
   const url = `https://www.youtube.com/watch?v=${videoId}`;
@@ -232,7 +235,7 @@ async function measureShots({root, videoId, row, durationMs, rawDir, evidenceRoo
     const cutsMs = detectCuts({refPath, runFfmpeg});
     const stats = shotStats({cutsMs, durationMs});
     const frames = sampleShotFrames({refPath, cutsMs, durationMs, runFfmpeg, outDir: framesDir, maxFrames: 48});
-    const model = callModel || defaultShotModel(root);
+    const model = callModel || defaultShotModel(root, episode);
     const labels = await classifyShots({frames, callModel: model});
     const mix = shotTypeMix(labels, frames.map(frame => frame.section));
     const artifact = {cutsMs, stats, labels, mix, measuredAt: now().toISOString(), refSha256};
@@ -346,7 +349,7 @@ export function runCli(argv = process.argv.slice(2), {ytDlpRunner = null, runFfm
       const shots = fs.existsSync(shotsPath)
         ? cachedShotArtifact(shotsPath)
         : await measureShots({
-          root, videoId, row, durationMs: meta.durationMs, rawDir: meta.rawDir, evidenceRoot,
+          root, episode: options.episode, videoId, row, durationMs: meta.durationMs, rawDir: meta.rawDir, evidenceRoot,
           invokeYtDlp, runFfmpeg: ffmpegRunner, callModel, now,
         });
       measured.push(shots);
