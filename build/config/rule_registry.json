@@ -639,6 +639,40 @@
       "status": "enforced"
     },
     {
+      "id": "package-brief-before-script",
+      "statement": "A04 fixes title and thumbnail directions from measured packaging patterns before outlining, validates promise terms against verified research, requires the narration opening to deliver those terms by the package payoff deadline, excludes failing drafts from selection, and retains a canonical hash-bound package brief.",
+      "source": "plan/orders/W700a/W700a.md; plan/orders/W690/W690.opus.md A04",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "createPackageBrief"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/author_script.mjs",
+          "symbol": "runAuthorScriptCli"
+        },
+        {
+          "kind": "validator",
+          "file": "build/config/llm_routing.json",
+          "symbol": "script-package-brief"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w700a_package_brief.mjs",
+          "symbol": "testPackageBrief",
+          "assertion": "assert.equal(calls.length, 2, \"invalid package brief gets exactly one retry\")"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-script-language-policy",
       "statement": "build/config/script_language_policy.json defines the hard-ban phrases, phrase caps, sentence-start caps, superlatives, and originality thresholds used by deterministic script authoring checks.",
       "source": "build/config/script_language_policy.json; plan/orders/W694a/W694a.md",

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
 import {authorScript, authorScriptInputIdentity, writeP01Package} from "./lib/script_authoring.mjs";
+import {validatePackagingPatterns} from "./lib/youtube_packaging.mjs";
 import {parseVttWords} from "./lib/transcript_metrics.mjs";
 import {priorEpisodes, readEpisodeMemory} from "./lib/episode_memory.mjs";
 
@@ -104,7 +106,7 @@ export function loadDraftCheckpoints(root, episode, inputIdentitySha256) {
   return {directory, completed};
 }
 
-export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = process.cwd()} = {}) {
+export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = process.cwd(), runTask = runLlmTask} = {}) {
   const episode = String(argument(argv, "--episode", "")).toUpperCase();
   const topic = readJsonArgument(argument(argv, "--topic"), "--topic");
   const research = readJsonFile(path.resolve(argument(argv, "--research", "")), "--research");
@@ -128,6 +130,19 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   // (titanic-works -> engineering-megaprojects); without a channel project the profile channel_id is the slug.
   const channelSlug = researchSlug(root, channel);
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(channelSlug)) throw new Error("channel research slug (channel_project.json domainStrategy or profile channel_id) is required to load audience insights");
+  const packagingPatternsPath = `research/channels/${channelSlug}/packaging_patterns.json`;
+  const packagingPatternsFile = path.join(root, packagingPatternsPath);
+  if (!fs.existsSync(packagingPatternsFile) || !fs.statSync(packagingPatternsFile).isFile()) {
+    throw new Error(`required channel packaging patterns file is missing: ${packagingPatternsPath}`);
+  }
+  const packagingPatternsDoc = readJsonFile(packagingPatternsFile, "channel packaging patterns");
+  try { validatePackagingPatterns(packagingPatternsDoc, {nicheId: channelSlug}); }
+  catch (error) { throw new Error(`channel packaging patterns are invalid: ${error.message}`); }
+  const packagingPatterns = {
+    ...packagingPatternsDoc,
+    path: packagingPatternsPath,
+    sha256: crypto.createHash("sha256").update(fs.readFileSync(packagingPatternsFile)).digest("hex"),
+  };
   const policy = policyForChannel(root, String(profile.channel_id || ""));
   const languagePolicy = readJsonFile(path.join(root, "build", "config", "script_language_policy.json"), "script language policy");
   const audienceInsights = readJsonFile(path.join(root, "research", "channels", channelSlug, "comments", "insights.json"), "audience insights");
@@ -153,20 +168,20 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const supervisorPolicy = readJsonFile(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
   const taskCalls = new Map();
   const routeEvidence = {};
-  for (const task of ["script-brief", "script-hook-variants", "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
+  for (const task of ["script-brief", "script-package-brief", "script-hook-variants", "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
     const route = routing.tasks?.[task];
     if (!route) throw new Error(`${task} route is missing from llm_routing.json`);
     routeEvidence[task] = {provider: route.provider, model: route.model, fallbackModels: route.fallbackModels || [], maxTokens: route.maxTokens, reasoningEffort: route.reasoningEffort || null, mayAccept: route.mayAccept};
   }
   const callModel = async (task, {system, user} = {}) => {
     const route = routing.tasks?.[task];
-    const maxCalls = authoringCallCeiling(supervisorPolicy, task);
+    const maxCalls = task === "script-package-brief" ? 2 : authoringCallCeiling(supervisorPolicy, task);
     const used = taskCalls.get(task) || 0;
     if (!route || !Number.isInteger(maxCalls) || maxCalls < 1) throw new Error(`${task} route or SUPERVISOR_POLICY ceiling is missing`);
     if (used >= maxCalls) throw new Error(`${task} exceeded its SUPERVISOR_POLICY call ceiling`);
     taskCalls.set(task, used + 1);
     routeEvidence[task] = {provider: route.provider, model: route.model, fallbackModels: route.fallbackModels || [], maxTokens: route.maxTokens, reasoningEffort: route.reasoningEffort || null, mayAccept: route.mayAccept};
-    const result = await runLlmTask(root, task, {
+    const result = await runTask(root, task, {
       systemText: system,
       userText: user,
       jsonMode: true,
@@ -182,7 +197,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   };
   const inputIdentitySha256 = authorScriptInputIdentity({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
-    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules,
+    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns,
   });
   const checkpoints = loadDraftCheckpoints(root, episode, inputIdentitySha256);
   if (checkpoints.completed.length) {
@@ -194,7 +209,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   }
   const result = await authorScript({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
-    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, root,
+    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns, root,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,
     completedDrafts: checkpoints.completed,
     onDraftComplete: async draft => {
@@ -203,7 +218,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     },
   });
   for (const draft of result.drafts) draft.routes = {...draft.routes, configured: routeEvidence};
-  const final = {...result.final, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts};
+  const final = {...result.final, packageBrief: result.packageBrief, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts};
   const packageResult = writeP01Package({root, episode, final, research, channel, episodeInputs: result.episodeInputs});
   return {episode, stopReason: result.stopReason, drafts: result.drafts.length, finalDraftIndex: final.draftIndex, finalScore: final.score.score, packageResult};
 }
