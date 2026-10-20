@@ -6342,3 +6342,12 @@ Next: when W697A lands dispatch W694b (needs W694a); when W690mf lands write W69
 and run ONE batch gate: `bash scratchpad/batch_collect.sh W697B W696a W696b W696c W696d W696e W694b W690m`; then one ship, golden run,
 EP001. After W697A: run audience_insights and competitor_benchmark --cuts --i-have-permission live from main (W696e reads the
 benchmark shotLenMs).
+
+## UPDATE 498 - 2026-10-20 ~13:40 UTC
+
+Fixed on main 56595267f: author_episode runs every A-stage command under a stage-journal capability (live A02 had failed STAGE
+CONTEXT FAIL). A02 still cannot run in the engine checkout (GATE INTEGRITY FAIL: build/gate_manifest.json unreadable; no EP001
+authority there): authoring runs in the channel project ../channels/titanic-works AFTER the single ship (channel engine is 10-19 and
+lacks W690n research tools). Copy research/EP001/topic_decision.json + topic_winner.json into the channel's research/EP001 first.
+W696a, W696d committed in their worktrees. W696b/c/e redispatched with amended orders (95ad3a8ab). Batch W697A gate running.
+Quota rule now: work to 100%, no 99% warning (DECISIONS).
