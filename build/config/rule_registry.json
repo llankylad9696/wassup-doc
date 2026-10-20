@@ -7859,6 +7859,18 @@
       "status": "enforced"
     },
     {
+      "id": "p12-packaging-ranked-not-first-valid",
+      "statement": "P12 retains the P00-bound package brief, scores twelve measured title candidates before choosing five with no more than two per pattern, and feed-tests six composed thumbnail candidates before selecting three; unavailable optional feed references record a fallback.",
+      "source": "plan/orders/W700b/W700b.md steps 1-5 (frozen 2026-10-20)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p12_delivery_writer.mjs", "symbol": "draftP12YouTubeMetadata"},
+        {"kind": "validator", "file": "build/tools/lib/title_scoring.mjs", "symbol": "scoreTitleCandidates"},
+        {"kind": "validator", "file": "build/tools/lib/p12_delivery_writer.mjs", "symbol": "produceP12Thumbnails"},
+        {"kind": "test", "file": "build/tools/test_w700b_packaging_ranked.mjs", "symbol": "W700b ranked packaging and feed-tested thumbnails", "assertion": "test(\"W700b ranked packaging and feed-tested thumbnails\""}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "sourcing-order-archives-first",
       "statement": "Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
