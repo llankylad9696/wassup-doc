@@ -775,6 +775,27 @@
       "maxTokens": 1500,
       "mayAccept": false
     },
+    "script-brief": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "script-hook-variants": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 5000,
+      "mayAccept": false
+    },
+    "script-hook-tournament": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "maxTokens": 3000,
+      "mayAccept": false
+    },
     "script-draft": {
       "provider": "claude-local",
       "model": "claude-opus-5-5",

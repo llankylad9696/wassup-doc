@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
-import {authorScript, writeP01Package} from "./lib/script_authoring.mjs";
+import {authorScript, authorScriptInputIdentity, writeP01Package} from "./lib/script_authoring.mjs";
 import {parseVttWords} from "./lib/transcript_metrics.mjs";
 import {priorEpisodes, readEpisodeMemory} from "./lib/episode_memory.mjs";
 
@@ -27,10 +26,6 @@ function readJsonArgument(value, label) {
     catch (error) { throw new Error(`${label} is invalid JSON: ${error.message}`); }
   }
   return readJsonFile(path.resolve(value), label);
-}
-
-function sha256(value) {
-  return crypto.createHash("sha256").update(value).digest("hex");
 }
 
 function writeAtomic(file, value) {
@@ -69,6 +64,15 @@ function policyForChannel(root, channelId) {
   if (!defaults || !defaults.sensitive || !Array.isArray(defaults.sensitive.titleThumbnailForbiddenTerms)) throw new Error("platform compliance policy defaults are malformed");
   if (channel && (typeof channel !== "object" || !channel.sensitive)) throw new Error(`platform compliance policy entry for ${channelId} is malformed`);
   return {...defaults, ...(channel || {}), sensitive: {...defaults.sensitive, ...(channel?.sensitive || {})}};
+}
+
+function researchSlug(root, channel) {
+  const projectFile = path.join(root, "build", "channel_project.json");
+  if (fs.existsSync(projectFile)) {
+    const project = readJsonFile(projectFile, "channel project");
+    if (typeof project.domainStrategy === "string" && project.domainStrategy) return project.domainStrategy;
+  }
+  return String(channel.channel_id || "");
 }
 
 function resolveChannel(root, profile, benchmark) {
@@ -120,8 +124,21 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   });
   const profile = readJsonFile(path.join(root, "build", "intelligence", "channel_profile.json"), "channel profile");
   const channel = resolveChannel(root, profile, benchmark);
+  // Channel research (comments, insights, benchmark) lives under the research slug: build/channel_project.json domainStrategy
+  // (titanic-works -> engineering-megaprojects); without a channel project the profile channel_id is the slug.
+  const channelSlug = researchSlug(root, channel);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(channelSlug)) throw new Error("channel research slug (channel_project.json domainStrategy or profile channel_id) is required to load audience insights");
   const policy = policyForChannel(root, String(profile.channel_id || ""));
   const languagePolicy = readJsonFile(path.join(root, "build", "config", "script_language_policy.json"), "script language policy");
+  const audienceInsights = readJsonFile(path.join(root, "research", "channels", channelSlug, "comments", "insights.json"), "audience insights");
+  if (audienceInsights.schemaVersion !== 1 || audienceInsights.channelSlug !== channelSlug || !Array.isArray(audienceInsights.questions) || !Array.isArray(audienceInsights.corrections) || !audienceInsights.complaints || typeof audienceInsights.complaints !== "object") {
+    throw new Error("audience insights do not match AudienceInsightsV1 or the active channel");
+  }
+  const improvementRulesFile = path.join(root, "research", "channels", channelSlug, "comments", "improvement_rules.md");
+  let improvementRules;
+  try { improvementRules = fs.readFileSync(improvementRulesFile, "utf8"); }
+  catch (error) { throw new Error(`improvement rules are missing or unreadable: ${error.message}`); }
+  if (!improvementRules.trim()) throw new Error("improvement rules are empty");
   const loadedMemory = channel.channel_id
     ? readEpisodeMemory(root, channel.channel_id)
     : {schemaVersion: "EpisodeMemoryV1", channelSlug: "", episodes: []};
@@ -136,7 +153,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const supervisorPolicy = readJsonFile(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
   const taskCalls = new Map();
   const routeEvidence = {};
-  for (const task of ["script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
+  for (const task of ["script-brief", "script-hook-variants", "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
     const route = routing.tasks?.[task];
     if (!route) throw new Error(`${task} route is missing from llm_routing.json`);
     routeEvidence[task] = {provider: route.provider, model: route.model, fallbackModels: route.fallbackModels || [], maxTokens: route.maxTokens, reasoningEffort: route.reasoningEffort || null, mayAccept: route.mayAccept};
@@ -163,9 +180,10 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     if (result.authoredBy) routeEvidence[task].lastAuthoredBy = result.authoredBy;
     return result.text;
   };
-  const identityInputs = {topic, research, shotBank, benchmark, policy, channel, competitors};
-  Object.assign(identityInputs, {languagePolicy, memory, episodeInputs});
-  const inputIdentitySha256 = sha256(JSON.stringify(identityInputs));
+  const inputIdentitySha256 = authorScriptInputIdentity({
+    topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
+    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules,
+  });
   const checkpoints = loadDraftCheckpoints(root, episode, inputIdentitySha256);
   if (checkpoints.completed.length) {
     taskCalls.set("script-outline", 1);
@@ -176,7 +194,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   }
   const result = await authorScript({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
-    languagePolicy, memory, episodeInputs,
+    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, root,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,
     completedDrafts: checkpoints.completed,
     onDraftComplete: async draft => {

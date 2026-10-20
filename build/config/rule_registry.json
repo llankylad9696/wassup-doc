@@ -605,6 +605,40 @@
       "status": "enforced"
     },
     {
+      "id": "script-writers-room-brief-hooklab-passes",
+      "statement": "Script authoring builds a hash-bound audience brief before the outline, filters five scored hook variants through deterministic hard-ban and originality checks before a blind seeded tournament, locks the winning opening into draft one, and assigns specialist revision passes while retaining the minimum-revision and draft-selection rules.",
+      "source": "plan/orders/W694/W694.opus.md",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "authorScript"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/author_script.mjs",
+          "symbol": "runAuthorScriptCli"
+        },
+        {
+          "kind": "validator",
+          "file": "build/config/llm_routing.json",
+          "symbol": "script-hook-tournament"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w694b_writers_room.mjs",
+          "symbol": "testWritersRoom",
+          "assertion": "first.drafts[0].beats[0].narration.startsWith(first.hookLab.winner.narration)"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_file_tiers.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-script-language-policy",
       "statement": "build/config/script_language_policy.json defines the hard-ban phrases, phrase caps, sentence-start caps, superlatives, and originality thresholds used by deterministic script authoring checks.",
       "source": "build/config/script_language_policy.json; plan/orders/W694a/W694a.md",
