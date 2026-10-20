@@ -6296,3 +6296,17 @@ Running lanes: W690o (NARA moving images), W692 (shot decomposition; director ru
 W690p (auto topic candidates), W690q (research refresh in build/tools). All touch rule_registry/gate_file_tiers -> expect rc 65 on
 later collects; union-resolve (keep both sides) like W690l.
 Next: collect as they finish; write W690m (golden short episode on ship); live A02 research retrieval for EP001; then golden run, EP001.
+
+## UPDATE 494 - 2026-10-20 ~10:45 UTC (FINAL STRETCH)
+
+Collected since 493: W690n, W690k, W690q, W690p, W692 (352f61fe0; shot measurement, competitor_benchmark --cuts). Fixed on main
+18365a5c8 (build_shot_bank.mjs missing pathToFileURL import; failed test_undefined_identifiers on the W690o collect gate).
+W695 professional audit (plan/orders/W695/facts.md): 8 of 54 capabilities wired. Triage in DECISIONS: before EP001 W696a final-file
+QA, W696b archival conform, W696c Studio sheet + community post + episode report, W696d stage storage + RunLedger, W696e P07
+pacing, W690m golden episode; tier 2 after EP001.
+RUNNING (background, scratchpad scripts): collect_queue.sh for W690o, W694c, W694a (output scratchpad/queue2.out), then
+dispatch_next.sh commits DECISIONS + W695 facts + W696a/c/d/f orders + this UPDATE and dispatches lanes W696a, W696c, W696d,
+W696f, W694b (plan/orders/<id>/lane.log). If the queue stopped: read plan/orders/<id>/collect_gate.log, fix on main, rerun
+`bash plan/tools/collect_lane.sh --merge <id> <sha>`, then commit those files and dispatch the five lanes by hand.
+Next: after collects run audience_insights from main and competitor_benchmark --cuts --i-have-permission live; live A02 retrieval
+for EP001; write W696b/W696e from W696f facts; write W690m; golden run; EP001. Usage: weekly 97%, 5-hour 78% (resets 11:10Z).
