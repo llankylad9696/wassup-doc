@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TopicDecisionV1.schema.json",
+  "title": "TopicDecisionV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "createdAt", "winner", "runnersUp", "weights", "inputs", "formulaVersion"],
+  "properties": {
+    "schemaVersion": {"const": "TopicDecisionV1"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "winner": {
+      "$ref": "#/$defs/candidateScore",
+      "properties": {"eligible": {"const": true}}
+    },
+    "runnersUp": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/candidateScore"}
+    },
+    "weights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["demand", "outlier", "yield"],
+      "properties": {
+        "demand": {"const": 0.35},
+        "outlier": {"const": 0.25},
+        "yield": {"const": 0.3}
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/inputCitation"}
+    },
+    "formulaVersion": {"const": "a01-v1"}
+  },
+  "$defs": {
+    "inputCitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "candidateScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "eligible", "ineligibilityReasons", "demand", "outlier", "saturation", "archive", "total", "inputs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "eligible": {"type": "boolean"},
+        "ineligibilityReasons": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "demand": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keyword", "overall", "growthPct", "score"],
+          "properties": {
+            "keyword": {"type": ["string", "null"]},
+            "overall": {"type": ["number", "null"]},
+            "growthPct": {"type": ["number", "null"]},
+            "score": {"type": ["number", "null"]}
+          }
+        },
+        "outlier": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["matchedCount", "scoredCount", "medianBreakoutScore", "score"],
+          "properties": {
+            "matchedCount": {"type": "integer", "minimum": 0},
+            "scoredCount": {"type": "integer", "minimum": 0},
+            "medianBreakoutScore": {"type": ["number", "null"], "minimum": 0},
+            "score": {"type": "number", "minimum": 0, "maximum": 100}
+          }
+        },
+        "saturation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "penalty"],
+          "properties": {
+            "count": {"type": "integer", "minimum": 0},
+            "penalty": {"type": "number", "minimum": 0, "maximum": 30}
+          }
+        },
+        "archive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["videoItems", "yieldScore"],
+          "properties": {
+            "videoItems": {"type": "integer", "minimum": 0},
+            "yieldScore": {"type": "number", "minimum": 0, "maximum": 100}
+          }
+        },
+        "total": {"type": ["number", "null"]},
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/inputCitation"}
+        }
+      }
+    }
+  }
+}
