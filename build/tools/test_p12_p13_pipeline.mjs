@@ -114,6 +114,7 @@ function setupP12({failedAudit = false} = {}) {
         cards: {recommended: [{atSec: 15, anchorChapter: "Opening", targetType: "video-or-playlist"}]},
         youtubeMetadata,
         platformComplianceReceipt: {madeForKids: false, containsSyntheticMedia: true, syntheticReasons: ["Fixture synthetic image disclosure"]},
+        rightsJson: {schemaVersion: 1, episode, assets: []},
       };
       const textDocuments = {captionsSrt: "1\n00:00:00,000 --> 00:00:01,000\nFixture\n", captionsVtt: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nFixture\n",
         pinnedCommentDraft: "Which detail stood out to you?\n", creditsMarkdown: "Fixture credits and rights.\n"};

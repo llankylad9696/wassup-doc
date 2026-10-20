@@ -94,7 +94,7 @@ test("P12 retains caption rights and package supplier failures", async () => {
     assert.equal(base.writerCalls(), 0, "caption validation remains fail-closed");
   });
   await withFixture({inputOverrides: {clipUseRecords: [{id: "unresolved-rights"}]}}, async base => {
-    await assert.rejects(() => base.produce(), /rights packet is not complete and publishable/);
+    await assert.rejects(() => base.produce(), error => error.code === "RIGHTS_REJECT" && /unresolved-rights/.test(error.message));
     assert.equal(base.writerCalls(), 0, "rights validation remains fail-closed");
   });
 });
@@ -118,8 +118,7 @@ test("P12 accepts recorded rights and rejects unresolved rights before package w
     inputOverrides: {clipUseRecords: [{id: "unresolved-rights"}]},
   }, async base => {
     await assert.rejects(() => base.produce(), error =>
-      error.code === "QA_BLOCK" &&
-      /rights packet is not complete and publishable/.test(error.message));
+      error.code === "RIGHTS_REJECT" && /unresolved-rights/.test(error.message));
     assert.equal(base.writerCalls(), 0);
     assert.equal(fs.existsSync(
       `${base.context.root}/build/runtime/pipeline/${base.context.episode}/runs/${base.context.runId}/delivery/package.json`
