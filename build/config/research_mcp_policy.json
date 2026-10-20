@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "ResearchMcpPolicyV1",
+  "worker": {
+    "model": "claude-haiku-5-5",
+    "maxTurns": 60
+  },
+  "readOnlyTools": [
+    "mcp__claude_ai_VidIQ__vidiq_outliers",
+    "mcp__claude_ai_VidIQ__vidiq_keyword_research",
+    "mcp__claude_ai_VidIQ__vidiq_channel_search",
+    "mcp__claude_ai_VidIQ__vidiq_channel_stats",
+    "mcp__claude_ai_VidIQ__vidiq_channel_videos",
+    "mcp__claude_ai_VidIQ__vidiq_channel_analytics",
+    "mcp__claude_ai_VidIQ__vidiq_channel_performance_trends",
+    "mcp__claude_ai_VidIQ__vidiq_similar_channels",
+    "mcp__claude_ai_VidIQ__vidiq_similar_videos",
+    "mcp__claude_ai_VidIQ__vidiq_similar_thumbnails",
+    "mcp__claude_ai_VidIQ__vidiq_get_videos_by_ids",
+    "mcp__claude_ai_VidIQ__vidiq_get_channels_by_ids",
+    "mcp__claude_ai_VidIQ__vidiq_trending_videos",
+    "mcp__claude_ai_VidIQ__vidiq_trend_categories",
+    "mcp__claude_ai_VidIQ__vidiq_comment_insights",
+    "mcp__claude_ai_VidIQ__vidiq_score_title",
+    "mcp__claude_ai_VidIQ__vidiq_score_thumbnail",
+    "mcp__claude_ai_VidIQ__vidiq_subscriber_insights",
+    "mcp__claude_ai_VidIQ__vidiq_list_competitors",
+    "mcp__claude_ai_VidIQ__vidiq_balance",
+    "mcp__claude_ai_VidIQ__vidiq_job_poll",
+    "mcp__claude_ai_Nexlev"
+  ],
+  "deniedTools": [
+    "mcp__claude_ai_VidIQ__vidiq_generate_broll",
+    "mcp__claude_ai_VidIQ__vidiq_generate_clips",
+    "mcp__claude_ai_VidIQ__vidiq_generate_comment_replies",
+    "mcp__claude_ai_VidIQ__vidiq_generate_music",
+    "mcp__claude_ai_VidIQ__vidiq_generate_script",
+    "mcp__claude_ai_VidIQ__vidiq_generate_thumbnail",
+    "mcp__claude_ai_VidIQ__vidiq_generate_titles",
+    "mcp__claude_ai_VidIQ__vidiq_generate_video",
+    "mcp__claude_ai_VidIQ__vidiq_generate_video_chapters",
+    "mcp__claude_ai_VidIQ__vidiq_edit_media",
+    "mcp__claude_ai_VidIQ__vidiq_motion_graphics",
+    "mcp__claude_ai_VidIQ__vidiq_refine_thumbnail",
+    "mcp__claude_ai_VidIQ__vidiq_reply_to_comment",
+    "mcp__claude_ai_VidIQ__vidiq_update_video",
+    "mcp__claude_ai_VidIQ__vidiq_update_video_thumbnail",
+    "mcp__claude_ai_VidIQ__vidiq_update_competitors",
+    "mcp__claude_ai_VidIQ__vidiq_instagram_publish_reel",
+    "mcp__claude_ai_VidIQ__vidiq_compose",
+    "mcp__claude_ai_VidIQ__vidiq_comment_reply_permission",
+    "mcp__claude_ai_VidIQ__vidiq_authorize_with_youtube",
+    "mcp__claude_ai_VidIQ__vidiq_connect_youtube_channel",
+    "mcp__claude_ai_VidIQ__vidiq_bookmarks_save",
+    "mcp__claude_ai_VidIQ__vidiq_bookmarks_remove",
+    "mcp__claude_ai_VidIQ__vidiq_submit_feedback",
+    "Bash",
+    "Edit",
+    "Write",
+    "WebFetch",
+    "WebSearch"
+  ],
+  "reuseDays": 30,
+  "quotas": {
+    "mcp__claude_ai_Nexlev__faceless_outliers_videos": {
+      "calls": 5,
+      "windowHours": 24
+    }
+  },
+  "briefTemplate": {
+    "preamble": "You are a data-pull worker for a YouTube channel named \"{channelName}\" (niche: {niche}). Your only job is to call READ-ONLY vidIQ and NexLev tools. Do not interpret, rank or recommend. Do not call any tool that publishes, updates, replies, generates or edits anything.\n\nRules:\n- Do NOT write any file: every tool result is captured verbatim from the session transcript automatically.\n- Keep each individual call small (limit/maxResults around 25-50).\n- If a tool errors or needs authorization, continue with the next call.",
+    "callLines": {
+      "outliers": "Call only {tool} with this exact JSON input: {input}.",
+      "keyword_research": "Call only {tool} with this exact JSON input: {input}."
+    }
+  }
+}
