@@ -8,14 +8,14 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
     if (flag === "--dry-run") { dryRun = true; continue; }
-    if (!["--episode", "--channel", "--candidates", "--research", "--terms", "--benchmark", "--competitors", "--from"].includes(flag)) throw new Error(`unknown argument ${flag}`);
+    if (!["--episode", "--channel", "--candidates", "--research", "--terms", "--slate", "--benchmark", "--competitors", "--from"].includes(flag)) throw new Error(`unknown argument ${flag}`);
     const value = argv[++index];
     if (!value || value.startsWith("--")) throw new Error(`${flag} requires a value`);
     if (values[flag]) throw new Error(`${flag} may be supplied only once`);
     values[flag] = value;
   }
   if (!values["--episode"] || !values["--channel"] || !values["--research"] || !values["--terms"]) {
-    throw new Error("usage: node build/tools/author_episode.mjs --episode EP### --channel <slug> [--candidates f] --research d1,d2 --terms f [--benchmark f] [--competitors id1,id2] [--from A0n] [--dry-run]");
+    throw new Error("usage: node build/tools/author_episode.mjs --episode EP### --channel <slug> [--candidates f] [--slate f] --research d1,d2 --terms f [--benchmark f] [--competitors id1,id2] [--from A0n] [--dry-run]");
   }
   return {values, dryRun};
 }
@@ -28,6 +28,7 @@ async function main(argv = process.argv.slice(2)) {
     channel: values["--channel"],
     inputs: {
       candidates: values["--candidates"] || null,
+      slate: values["--slate"] || null,
       research: values["--research"],
       terms: values["--terms"],
       benchmark: values["--benchmark"] || null,

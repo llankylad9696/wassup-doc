@@ -551,6 +551,25 @@
       "status": "enforced"
     },
     {
+      "id": "topic-candidates-automatic-cited",
+      "statement": "A01 automatic topic candidates are grounded in supplied research evidence and remaining slate rows; archive terms and per-candidate pulls are written with term-bound reuse evidence.",
+      "source": "plan/orders/W690p/W690p.md steps 2-5",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/topic_candidates.mjs",
+          "symbol": "proposeCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690p_topic_candidates.mjs",
+          "symbol": "testCandidateEvidenceGuards",
+          "assertion": "assert.equal(calls[0].task, \"topic-candidates\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-refresh-read-only-verbatim-quota",
       "statement": "Scheduled vidIQ and NexLev research pulls use read-only tools, reuse current results for up to 30 days, enforce per-tool rolling quotas, and save allowlisted transcript results verbatim.",
       "source": "W690q research refresh work order; build/config/research_mcp_policy.json",
