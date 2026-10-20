@@ -781,6 +781,12 @@
       "maxTokens": 6000,
       "mayAccept": false
     },
+    "script-package-brief": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
     "script-hook-variants": {
       "provider": "claude-local",
       "model": "claude-opus-5-5",
