@@ -863,6 +863,18 @@
       "status": "enforced"
     },
     {
+      "id": "p13-studio-sheet-community-post-episode-report",
+      "statement": "After current P12 delivery verification, P13 writes a hash-bound manual YouTube Studio sheet, deterministic community-post draft, and RunLedger episode cost/time report as plain close outputs.",
+      "source": "plan/orders/W696c/W696c.md steps 1-5 (frozen 2026-10-20)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p_delivery_adapters.mjs", "symbol": "produceP13"},
+        {"kind": "validator", "file": "build/tools/lib/studio_upload_sheet.mjs", "symbol": "buildStudioSheet"},
+        {"kind": "validator", "file": "build/tools/lib/episode_close_report.mjs", "symbol": "buildEpisodeReport"},
+        {"kind": "test", "file": "build/tools/test_w696c_close_outputs.mjs", "symbol": "p13-studio-sheet-community-post-episode-report", "assertion": "P13 writes all close output files and binds their sha256 values"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "archival-video-conform",
       "statement": "Archival video derivatives conform frame cadence by duplicate or drop, blur-fill narrow archival picture to delivery dimensions, and strip source audio without changing native playback speed.",
       "source": "plan/orders/W696b (frozen 2026-10-20); build/config/media_enhance_policy.json archivalConform",

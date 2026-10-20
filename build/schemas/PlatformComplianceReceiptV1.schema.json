@@ -25,6 +25,7 @@
       }
     },
     "containsSyntheticMedia": {"type": "boolean"},
+    "syntheticReasons": {"type": "array", "items": {"type": "string"}},
     "madeForKids": {"type": "boolean"},
     "descriptionLines": {"type": "array", "items": {"type": "string"}},
     "status": {"enum": ["PASS", "FAIL"]},
