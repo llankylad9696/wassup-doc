@@ -751,6 +751,25 @@
       "status": "enforced"
     },
     {
+      "id": "p-stage-storage-check-and-run-ledger",
+      "statement": "Every context-bound P-stage attempt checks free space on the episode volume and the episode work directory before its producer runs, then appends one RunLedger entry with output bytes and elapsed time without masking the stage result on ledger failure.",
+      "source": "plan/orders/W696d/W696d.md (2026-10-20)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/production_storage.mjs",
+          "symbol": "checkStageStorage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696d_stage_storage_ledger.mjs",
+          "symbol": "storage block prevents the producer",
+          "assertion": "assert.equal(result.error.code,\"CAPABILITY_BLOCK\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-archive-pull-policy",
       "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
       "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",
