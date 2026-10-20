@@ -6284,3 +6284,15 @@ Running: fast-forward push of codex/astra (first push of 3390 commits); W690l (a
 erie probes rerun. Known adapter defects: NARA video queries return 0 (no typeOfMaterials "Moving Images" filter per media type in
 archive_pull_policy; adapter accepts it at archival_sources.mjs:504); LOC "provider loc is ineligible". Next: order W690o (per-media-type
 pull params + LOC eligibility facts), topic decision, W690m golden-on-ship.
+
+## UPDATE 493 - 2026-10-20 ~10:50 local (FINAL STRETCH)
+
+Connection drops 09:04-09:26 and ~09:40-09:50 (DNS; also caused the Claude API error/session restart). Fixed on main: supervisor
+policy invalid at start-up (db04e0d9d authoringReviewCalls), unmapped authoring routes (274e14d2a), affected-test mappings
+(fec6c6f64). W690l (authoring front end A01-A06, A06 = atomic inbox job publish, P04 shot-bank seed) COLLECTED e2e21f86a.
+EP001 topic DECIDED: Hoover Dam angle-led (DECISIONS; evidence plan/orders/W691/decision/). Research automation sequencing
+recorded (auto candidates + refresh before EP001; channel discovery S6.2 after EP001).
+Running lanes: W690o (NARA moving images), W692 (shot decomposition; director runs live --cuts --i-have-permission after collect),
+W690p (auto topic candidates), W690q (research refresh in build/tools). All touch rule_registry/gate_file_tiers -> expect rc 65 on
+later collects; union-resolve (keep both sides) like W690l.
+Next: collect as they finish; write W690m (golden short episode on ship); live A02 research retrieval for EP001; then golden run, EP001.
