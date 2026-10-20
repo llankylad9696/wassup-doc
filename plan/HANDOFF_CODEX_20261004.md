@@ -6231,3 +6231,20 @@ competitor_set.json). WRITTEN, waiting: W690h (script loop; dispatch after W690g
 NEXT: collect W690e/W690g; dispatch W690h; topic decision (A01) from W690e yield + W691; write W690j (upload+analytics), W690k (topic
 select), W690l (A-stage orchestration + P04 shot-bank seed), W690m (golden episode); git S0.6 needs user approval (594 MB blob).
 User decisions pending: --i-have-permission for competitor reference downloads (cut-by-cut decomposition); channel media retention.
+
+## UPDATE 489 - 2026-10-20 ~06:25 local (FINAL STRETCH; read plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md first)
+
+COLLECTED since 488: W690g (competitor benchmark; director fix: YouTube auto-caption rolling lines no longer triple-count -
+research/channels/engineering-megaprojects/benchmark/benchmark.json bands: wpm p50 151, hook words/30 s p50 63, sentence p50 16,
+chapters p50 9, duration p50 24 min; raw captions gitignored), W690e (deep archive pull; director fixes: probe loads .env from the
+MAIN checkout only - run it from main, repeated cursor = end, IA template parenthesised). COLLECTING: W690h (script authoring loop;
+independent review moved to Gemini because Luna routes are P-stage-bound). Hook fix 94ff4c5 (blob guard runs from main checkout).
+RUNNING: topic archive-yield probes (build/runtime/evidence/W690e_topics/{hoover,suez,empire,erie}.summary.txt).
+QUOTA: weekly 88% at 06:20 with 5 days left - director LEAN (Claude quota also funds production Opus: script authoring + P07).
+Storage: channel videos/EP001/_work = 85 GB stale EP001 working media (channel dir protected - user approval needed to purge);
+.tmp/rehearsal 11.8 GB protected by safe_remove_tree.
+NEXT (orders to write, verified anchors, Luna): W690n A02 research builder (claims ledger from fetched primary sources, two-source),
+W690k A01 topic select (score from W691 + yield probes), W690l A-stage orchestration + EXECUTION_MAP + P04 shot-bank seed, W690m golden
+episode wired into ship, W690j upload (approval-gated) + analytics. Then golden live run, then EP001 on the chosen topic.
+User decisions pending: purge videos/EP001/_work (85 GB); --i-have-permission for competitor reference downloads; git history rewrite
+for the 594 MB blob (S0.6).
