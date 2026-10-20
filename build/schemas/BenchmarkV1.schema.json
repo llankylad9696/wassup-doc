@@ -28,7 +28,7 @@
           "title": {"type": "string"},
           "views": {"type": ["number", "null"], "minimum": 0},
           "status": {"enum": ["ok", "no-subtitles", "error"]},
-          "metrics": {"anyOf": [{"$ref": "#/$defs/metrics"}, {"type": "null"}]}
+          "metrics": {"oneOf": [{"$ref": "#/$defs/metrics"}, {"type": "null"}]}
         }
       }
     },

@@ -202,3 +202,25 @@ or later stages (beat-boundary narration pauses, run preflight, rights evidence,
 before A04 script authoring; then A04-A06 and P00-P13. A2 is already covered: P02 maps an independent AssemblyAI transcript of the
 narration to every script word and blocks any unmapped beat (W698f facts 2), so no separate WER order. The old channel EP001 job
 (production/jobs/titanic-works-v1, inbox rev-1) is retired before A06 publishes the new job (media purge approved by the user).
+
+## 2026-10-20 Wiring census result (W698g facts) and disposition
+
+Of 44 unreached build/tools/lib modules: 21 TOOLING-ONLY, 3 LOADED-DYNAMICALLY, 10 SUPERSEDED (acquisition_proof, asset_manifest,
+film_restore, review_funnel, s15_current_batch_continuation, s15_evidence_repair, sot_captions, sot_safety, stage_gates,
+voice_isolation), 10 BUILT-NOT-WIRED. Director review of the 10: p_editorial_adapters (S21-era; P07 runs its own independent review
+p07_allocate.mjs:53-56) and performance_metrics (replaced by the W696d RunLedger) are superseded; local_vision,
+contact_sheet_observation, gemini_review_scheduler and render_frontier are alternate paths to P12/P11 work the P stages already do;
+image_work_orders, look_layer (C4 grade consistency), spatial_visuals and the maps/diagrams/3D pool catalog adapters
+(media_adapters/*/catalog.mjs) are real capabilities P03/P04/P10 could use. Before EP001 nothing here blocks EP001 (maps and 3D
+reach EP001 through the map treatments and P04 model3d routing; restoration is in P10 p_media_enhance). Right after EP001, in one
+cleanup wave: delete the superseded modules and their tests, wire look_layer + spatial_visuals + the catalog adapters or delete them
+by decision, and add the permanent census test (every lib module reachable or allowlisted with a reason). Section 2 (enforced rules
+with unreached enforcement) is director/ship tooling under plan/ plus qualification refresh tools run by ship - expected. Section 3
+lists 195 config keys with no literal reader; most are keyed data read by variable (provider/task names), so the after-EP001 wave
+re-checks them with a key-lookup-aware pass before any removal.
+
+## 2026-10-20 One final install (user: "Install everything first, then start EP001 from the beginning")
+
+Supersedes "Start EP001 now ... two ships": no authoring runs before the single final ship. Ship #1 (started before this decision)
+failed preship on test_schema_check (BenchmarkV1 used anyOf, which the schema validator does not implement; fixed to oneOf) and ran
+8x slower than baseline because lane test runs shared the CPU; from now the ship runs only when no lane or gate is running.

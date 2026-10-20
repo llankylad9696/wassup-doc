@@ -1,0 +1,77 @@
+# W698f facts
+
+## 1. AI33 narration request
+
+- `build/tools/tts_ai33.mjs:42-56` defines `chunks(text,max,maxSentenceWords)`: it splits blank-line-delimited paragraphs into sentence chunks, protects common abbreviations, rejects any sentence over either configured limit, and flushes at paragraph boundaries or before a sentence would exceed `chunkMaxChars`.
+- `build/tools/tts_ai33.mjs:58-71` defines `synth(fields,index)`, posts the fields to `/v3/text-to-speech` or `/v3/text-to-speech/dialogue`, polls the async task, downloads its first output URL, and writes a per-part task record.
+- `build/tools/tts_ai33.mjs:76-82` obtains the body voice target WPM range and `pauseScale` from the adaptive contract, computes speed as profile speed scaled to the range midpoint and clamped to 0.7–1.2, scales the profile's `interChunkPauseMs` defaulting to 180 ms, and reads `maxSentenceWords`.
+- `build/tools/tts_ai33.mjs:89-95` sends dialogue `{text, speakers, delay, with_transcript:"true", pronunciation_dictionary_id}` or narration `{voice_id, text, speed, with_transcript, file_name, pronunciation_dictionary_id}`; it does not send explicit model, stability, style, emphasis, or per-segment controls.
+- `build/tools/tts_ai33.mjs:96-105` concatenates multiple generated parts in order and inserts a silent `anullsrc` interval of `interChunkPauseMs` between every adjacent chunk; no silence is inserted within a chunk or at beat boundaries.
+- `build/tools/lib/ai33_client.mjs:88-96` binds the AI33 base URL and recognizes only the two v3 TTS routes for reuse identity, labeling the model `elevenlabs-v3`.
+- `build/config/provider_docs_audit.json:1717-1757` records AI33 documentation URLs (including `/docs`, `/openapi.json`, and user-supplied OpenSpeaker docs), auth, async `task_id`/poll behavior, and voice ID rule, but has no TTS field schema or assertions about SSML, emphasis, breaks, pace, stability/style, or per-segment settings; `specSha256` is null.
+- `plan/orders/W441/AI33_DOCS_FACTS_20261008.md:1-7` records the pasted OpenSpeaker documentation's base URL, auth, async flow, rate limits, credits, Suno, and sound-effects fields, but contains no ElevenLabs TTS request-field documentation.
+- `build/tools/lib/ai33_client.mjs:128-131` says the client applies documented retry handling for HTTP 503 `server_busy`; it does not define the TTS request contract.
+- `build/tools/tts_ai33.mjs:32-34,83-95` permits a narration script or dialogue JSON path; the normal script path is chunked and the dialogue path is submitted as one request.
+- `build/tools/tts_ai33.mjs:101-104` chooses pause boundaries exclusively between resulting chunks, which are selected from paragraph/sentence boundaries by `chunks` at lines 42-55.
+- `build/fixtures/space-explainer/beats.json:1-20` shows beats as an object with `schemaVersion`, `episode`, `beats[]`, and each beat's `id`, `title`, `narration`, `durationSec`, and `visuals`; `build/tools/tts_ai33.mjs:90-95` reads only the supplied narration script text and does not read `beats.json` or use beat boundaries.
+
+## 2. Narration accuracy and transcript
+
+- `build/tools/tts_ai33.mjs:87-95,107` stores the supplied dialogue/script text in its output manifest as `transcript`; this is an input echo, not a transcript decoded from the generated audio.
+- `build/tools/p02_narration_alignment.mjs:140-149` loads the retained transcript and audio through the retained S05 adapter, builds a preliminary alignment, maps the script package's beats against it, and on mapping failure records the mismatches and attempts paragraph re-read.
+- `build/tools/p02_narration_alignment.mjs:21-74` normalizes transcript and expected words (including number forms, punctuation, spelling variants, and some morphology) in `comparableWords`.
+- `build/tools/p02_narration_alignment.mjs:76-99` compares normalized words with exact-or-stem matching and a left-to-right beat matcher that skips limited articles and the number-following word “dollars.”
+- `build/tools/p02_narration_alignment.mjs:101-122` maps each script beat to an ordered transcript span and fails with `COVERAGE_BLOCK` if a beat cannot be completely mapped or any transcript word range is unassigned; it does not calculate a word-error rate or tolerate an error percentage.
+- `build/tools/lib/narration_alignment.mjs:324-398` reads `videos/<episode>/build/transcript/audio.json`, verifies the transcript's audio identity/metadata, then adapts its word-level transcript rows into the retained narration alignment artifact.
+- `build/tools/lib/narration_alignment.mjs:104-106,270-283` accepts top-level `transcript.words` or nested `transcript.segments[].words` and rejects missing word-level timings or inconsistent aliases.
+- `build/tools/p02_narration_alignment.mjs:21-99` contains the word normalization and ordered matcher; repository-wide `rg` found no Levenshtein/edit-distance or word-error-rate helper. This matcher is the existing comparison helper, but is ordered coverage matching rather than edit distance.
+
+## 3. P00 and supervisor preflight
+
+- `build/tools/lib/p_stage_runtime.mjs:67-76` resolves P00 channel/project/profile/capability state and rejects missing, stale, invalid, or unapproved profile/capability bindings before creating the frozen run configuration.
+- `build/tools/lib/p_stage_runtime.mjs:78-91` creates `inputHashes` from a fixed list: job/reservation; channel project/profile config; optional channel intelligence and declared standards file; treatment/delivery/provider/worker/supervisor configs; execution map and all P00–P13 gate content plus gate manifest projection; declared script-authoring inputs; converted audio, transcript, narration profile, intake/binding, retained episode script/narration/beats/sources/pronunciations/authoring manifest/standards preflight; query/media-review/channel-target/platform-compliance/treatment-category/P05-demand config; route projections; and optional approved audio policy.
+- `build/tools/lib/p_stage_runtime.mjs:92-98` builds the run policy and binds engine commit, adopted engine tree hash, profile, policy, capability, delivery profile, provider contracts, and `inputHashes` into the run identity.
+- `build/tools/p00_bind_qualify.mjs:27-53` refuses P00 without a current capability snapshot, verifies the adopted engine release, requires resolved policy/profile, builds input-set and retained-boundary artifacts, computes readiness, and fails the stage if readiness is FAIL.
+- `build/tools/lib/p_retained_adapters.mjs:41-65` readiness checks complete retained inputs, every frozen path's file/hash (including P00 gate content), approved profile and profile hash, capability snapshot hash, and route-policy hash; it emits five named checks and FAIL reasons.
+- `build/tools/lib/autopilot_supervisor.mjs:6705-6707,7561-7574` startup rejects a malformed/missing production P00–P13 execution map and retired legacy S-stage maps.
+- `build/tools/autopilot.mjs:32-42` supervisor startup fingerprint binds the P00 route, job/episode and source inputs as applicable, current input binding, execution map, gate manifest/integrity, and channel-doctor identity evidence.
+- `build/tools/autopilot.mjs:44-49` creates the executor and returns host-capability/quota failure details when execution fails; `build/tools/autopilot.mjs:87-101,155-175` resolves Codex/Agent.Space credentials and applies quota-gated fallback for configured worker calls.
+- `build/tools/lib/p_stage_runtime.mjs:78-98` P00's fixed input list does not include a general provider live-probe, quota, credential-presence, or disk-capacity scan; provider contracts/configuration are frozen, not exhaustively called.
+- `build/tools/provider_probe.mjs:393-468` writes a provider qualification receipt and its CLI selects fixture or live probe mode; `build/tools/provider_probe.mjs:341-357` classifies probe errors into typed statuses such as auth unavailable, rate limit, and transport failure.
+- `build/tools/supervisor_probe.mjs:1-70` is a read-only supervisor readiness probe; `build/tools/channel_doctor.mjs:632-679,689-742` builds a PASS/FAIL channel report, writes report/summary files, and returns nonzero on FAIL. No single “ready to run EP###” CLI currently invokes the complete set of project, provider, credential/quota, disk, release, and gate checks before P00.
+- `build/tools/test_p00_readiness.mjs:1-9` pins readiness pass/fail, stale input/gate, unapproved profile, stale capability/policy, incomplete retained inputs, and refusal to commit FAIL readiness.
+- `build/tools/test_p00_capability_snapshot.mjs:1-114` pins capability/profile binding and stale registry snapshot handling; `build/tools/test_autopilot_omniroute_start.mjs:10-59` pins route-scoped OmniRoute health hold behavior; `build/tools/test_provider_probe_receipt.mjs:1-136` pins provider probe receipt hashing/status.
+
+## 4. Benchmark binding
+
+- `build/tools/lib/p_stage_runtime.mjs:78-91` is the P00 `runConfig.inputHashes` builder and enumerates the frozen inputs; it includes declared script-authoring inputs and explicitly adds retained script package inputs, but no `research/channels/<slug>/...` path or benchmark path.
+- `build/tools/lib/p00_context.mjs:129-155` validates every `runConfig.inputHashes` entry against current file contents and fails stale/missing/unsafe paths; the map is path-keyed and not restricted to a fixed JSON schema pattern.
+- `build/tools/lib/p_stage_runtime.mjs:80-91` allows declared `scriptAuthoringPaths(...).inputs` and profile audio policy references to add paths; absent a code/config declaration there, a channel benchmark is not currently frozen into P00.
+- `build/tools/competitor_benchmark.mjs:248-261` creates a `BenchmarkV1` value and writes it to `<outDir>/benchmark.json`.
+- `build/tools/author_script.mjs:113-120` requires `--benchmark` to be an existing absolute path to a `BenchmarkV1`; `build/tools/lib/author_episode.mjs:159-175,376-392` resolves the channel/episode authoring profile and run inputs. The benchmark writer accepts `--out` rather than hardcoding the final channel path.
+- `build/schemas/BenchmarkV1.schema.json:1-20` declares the BenchmarkV1 schema and required benchmark identity/competitor fields.
+
+## 5. On-screen text and claim tracing
+
+- `build/tools/lib/claims_schema.mjs:35-54,69-116,177-183` defines structured per-beat claims and validates each known claim field's type and citation source ID against `sources.json`; claims are optional per beat.
+- `build/tools/lib/author_episode.mjs:180-192` reads a claims ledger and sources document and writes the combined `ClaimLedgerV1` object with `{schemaVersion, claims, sources}`; `build/tools/lib/channel_research.mjs:1-5` documents the episode claim path convention `research/episodes/EP###/claims.json`.
+- `build/tools/lib/claim_sources.mjs:45-65` validates ClaimLedgerV1 claims by ID and their `sourceIds`, resolving references through the ledger's source list.
+- `build/treatments/data_treatment_params.mjs:16-24,43-61` requires a source ID and, when `requireClaim` is true, claim ID for structured data values; `build/treatments/chart.mjs:10-16,101-103` requires chart `claimId` and source ID; `build/treatments/catalog_adopted.mjs:256-298` enforces source and claim IDs for selected chart/comparison treatments.
+- `build/treatments/catalog_adopted.mjs:402-412` renders text labels, values, titles, and visible source IDs for chart-like/data treatments from treatment parameters, so those structured data treatments carry claim/source identity into their inputs.
+- `build/treatments/brand_components.mjs:1-35` defines title-card and lower-third brand components and checks visible text/size, but does not require claim/source IDs.
+- `build/treatments/catalog_adopted.mjs:105-109,205-206,332-344,379-388` registers visible text treatments (including title cards and lower-thirds), requires a visible title/label for text treatments and place/date for place/date lower-thirds, and renders their copy from treatment parameters; these generic text fields are not universally claim/source-bound.
+- `build/treatments/chart.mjs:10-16,101-103,134-139,180-239` validates chart claim/source parameters and emits chart titles, labels, values, units, and source attribution; the claim ID is a treatment input and is not checked by matching rendered strings to the claim text.
+- `build/tools/package_thumbnails.mjs:26-37` builds a thumbnail image prompt from episode/title/hook/brand data, and `build/tools/lib/thumbnail_compose.mjs:182-205,292-369` composes the rendered thumbnail text; `build/tools/lib/thumbnail_compose.mjs:408-409` filters candidate titles against claim/description words, but does not attach a claim/source ID to each rendered string.
+- `build/tools/lib/sot_captions.mjs:1-20` builds a source-of-truth caption track from quote text or source transcript words, and `build/tools/lib/youtube_packaging.mjs:137-160` produces captions from narration alignment words; caption strings are transcript-derived rather than claim/source-ID annotated.
+- `build/treatments/map-route.mjs:63-117`, `build/treatments/map-locator.mjs:37-84`, and `build/treatments/map-choropleth.mjs:61-122` validate and render map treatments; they have structured treatment parameter/data validation, but there is no common per-rendered-string claim ledger binding.
+- `build/tools/lib/claims_schema.mjs:69-116` and the data/chart/map treatment parameter validators validate structured inputs and references; no validator found compares every final rendered text string or displayed number against claim-ledger content or claim values. Therefore on-screen tracing is partial and input-level, not comprehensive rendered-string checking.
+
+## 6. Tests covering named functions/areas
+
+- `build/tools/test_p02_narration_qa.mjs:12-30` contains `matching narration maps every beat`, `every mismatched beat is reported`, `numbers as words survive the round trip`, `qa report file`, and `unassigned transcript words still block` for P02's mapping and mismatch path.
+- `build/tools/test_p02_p03_roundtrip.mjs:9-42` covers P02/P03 retained alignment round-trip (the file is an executable script rather than a named `node:test` case).
+- `build/tools/test_p00_readiness.mjs:1-9` covers `adaptP00Readiness` and P00 refusal to commit FAIL; `build/tools/test_p00_capability_snapshot.mjs:1-114` covers capability snapshot binding.
+- `build/tools/test_ai33_reuse_ledger.mjs:15-38` contains `AI33 identity binds narration, voice, pronunciation and processing without temp paths`, `validated audio is reused by content hash and tampering becomes a miss`, and `rejected audio and unknown duration validation cannot be persisted`; no dedicated test of `tts_ai33.mjs` request fields or chunk boundaries was found.
+- `build/tools/test_w690g_benchmark.mjs:55-89` covers benchmark bands and BenchmarkV1 writer behavior; `build/tools/test_w690f_claim_sources.mjs:10-91` covers claim source validation; `build/tools/test_data_treatment_schema.mjs:8-41` and `build/tools/test_map_treatment_schema.mjs:7-112` cover treatment schema/source-binding behavior.
+- `build/tools/test_provider_probe_receipt.mjs:7-136` covers provider probe receipts; `build/tools/test_autopilot_omniroute_start.mjs:10-59` covers startup health gating for configured OmniRoute stages.
+- `build/tools/test_retention_thumbnail.mjs:1-18` covers thumbnail text/retention guidance, but does not validate the rendered thumbnail strings against claim IDs or the source ledger.

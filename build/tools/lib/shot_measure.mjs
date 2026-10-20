@@ -155,10 +155,17 @@ function modelPayload(result) {
   if (typeof text !== "string") throw new Error("shot classifier returned no JSON text");
   const normalized = text.trim().replace(/^```(?:json)?\s*/iu, "").replace(/\s*```$/u, "");
   try { return JSON.parse(normalized); }
-  catch { throw new Error("shot classifier returned malformed JSON"); }
+  catch {
+    // A reply with prose around the object still carries it: parse the outermost {...} once before failing.
+    const start = normalized.indexOf("{"), end = normalized.lastIndexOf("}");
+    if (start >= 0 && end > start) { try { return JSON.parse(normalized.slice(start, end + 1)); } catch { /* fall through */ } }
+    throw new Error("shot classifier returned malformed JSON");
+  }
 }
 
 /** Classify sampled JPEGs in batches of twelve; unrecognized labels normalize to other. */
+export const SHOT_CLASSIFY_ATTEMPTS = 3;
+
 export async function classifyShots({frames, callModel} = {}) {
   if (!Array.isArray(frames)) throw new TypeError("frames must be an array");
   if (typeof callModel !== "function") throw new TypeError("callModel must be a function");
@@ -178,23 +185,32 @@ export async function classifyShots({frames, callModel} = {}) {
       `Return JSON only in this shape: {"labels":[{"index":0,"label":"other"}]}.`,
       `Use one exact label from: ${SHOT_LABELS.join(", ")}. Preserve each supplied index. Use "other" when uncertain.`,
     ].join("\n");
-    const parsed = modelPayload(await callModel({
-      systemText: "Classify documentary video shots from their visual content. Do not infer factual provenance from appearance. Return only the requested JSON.",
-      userText,
-      media,
-      jsonMode: true,
-    }));
-    if (!Array.isArray(parsed.labels)) throw new Error("shot classifier JSON must include labels[]");
-    const byIndex = new Map();
-    for (const item of parsed.labels) {
-      if (!Number.isInteger(item?.index) || !indexes.includes(item.index) || byIndex.has(item.index) || typeof item.label !== "string") {
-        throw new Error("shot classifier returned a missing, duplicate, or unexpected frame index");
-      }
-      const candidate = item.label.trim().toLowerCase();
-      byIndex.set(item.index, SHOT_LABELS.includes(candidate) ? candidate : "other");
+    // A malformed or incomplete reply is retried (up to SHOT_CLASSIFY_ATTEMPTS calls per batch) before the measurement fails.
+    let byIndex = null, lastError = null;
+    for (let attempt = 1; attempt <= SHOT_CLASSIFY_ATTEMPTS && !byIndex; attempt++) {
+      try {
+        const parsed = modelPayload(await callModel({
+          systemText: "Classify documentary video shots from their visual content. Do not infer factual provenance from appearance. Return only the requested JSON.",
+          userText,
+          media,
+          jsonMode: true,
+        }));
+        if (!Array.isArray(parsed.labels)) throw new Error("shot classifier JSON must include labels[]");
+        const labels = new Map();
+        for (const item of parsed.labels) {
+          if (!Number.isInteger(item?.index) || !indexes.includes(item.index) || labels.has(item.index) || typeof item.label !== "string") {
+            throw new Error("shot classifier returned a missing, duplicate, or unexpected frame index");
+          }
+          const candidate = item.label.trim().toLowerCase();
+          labels.set(item.index, SHOT_LABELS.includes(candidate) ? candidate : "other");
+        }
+        const missing = indexes.find(index => !labels.has(index));
+        if (missing !== undefined) throw new Error(`shot classifier omitted frame index ${missing}`);
+        byIndex = labels;
+      } catch (error) { lastError = error; }
     }
+    if (!byIndex) throw lastError;
     for (const index of indexes) {
-      if (!byIndex.has(index)) throw new Error(`shot classifier omitted frame index ${index}`);
       seenIndexes.add(index);
       output.push({index, label: byIndex.get(index)});
     }
