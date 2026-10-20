@@ -224,3 +224,16 @@ re-checks them with a key-lookup-aware pass before any removal.
 Supersedes "Start EP001 now ... two ships": no authoring runs before the single final ship. Ship #1 (started before this decision)
 failed preship on test_schema_check (BenchmarkV1 used anyOf, which the schema validator does not implement; fixed to oneOf) and ran
 8x slower than baseline because lane test runs shared the CPU; from now the ship runs only when no lane or gate is running.
+
+## 2026-10-20 vidIQ and NexLev: use them now, build every used function natively after EP001 (user, verbatim: "I also want us to rely on vidiq and nexlev as long as they are available and you can use the credits and free options they provide now but they will run out at some point so i want what we do on vidiq and nexlev to be native to our system without them doing everything we use them for natively that can be built after episode 1")
+
+Now: the read-only vidIQ/NexLev tools in build/config/research_mcp_policy.json are used wherever they add signal (outliers, keyword
+demand, channel/competitor stats, similar videos/thumbnails, comment insights, title and thumbnail scoring), within the existing
+read-only allow-list and NexLev 5 per 24 h limit; generate_* tools stay denied. Every pull is kept as a dated raw snapshot under
+research/ (already: research_refresh reuse 30 days) so the native system has baseline and calibration data. The pre-EP001 packaging
+upgrade uses vidiq_score_title / vidiq_score_thumbnail / vidiq_similar_thumbnails as an extra signal next to the native feed test,
+and every decision path must still work when those tools are unavailable (they are optional providers; never a blocker).
+After EP001 (plan S6.3): native replacements for each function used - outlier detection and channel/video stats from the YouTube
+Data API v3 (approved 2026-10-11) plus public metadata; keyword demand from YouTube search suggestions and Google Trends; similar
+videos/channels from Data API search and our competitor sets; comment insights already native (W694c); title/thumbnail scoring from
+the native feed test calibrated against the vidIQ scores and the user's Test & Compare results collected until then.
