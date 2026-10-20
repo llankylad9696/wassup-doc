@@ -265,7 +265,10 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     validateDelegatedValidationEvidence(validationEvidence,commit,{engineTreeHash:computeEngineTreeHash(process.cwd(),"HEAD").hash,protectedFiles:Object.fromEntries(affectedProtected.map(file=>[file,live[file]]))});
   }
   const validationEvidenceHash=authority.kind==="delegated"?storeGateEvidence(process.cwd(),validationEvidence):null;
-  const delegatedRecord=authority.kind==="delegated"?{
+  // A delegated approval names changed protected state; an AUTO-only drift (2026-10-21: a release changing only run_preflight.mjs)
+  // is recorded in autoApprovals below. Building a delegated record for it made appendDelegatedApproval throw after the manifest
+  // was already written, failing the channel adoption and leaving a half-written gate manifest.
+  const delegatedRecord=authority.kind==="delegated"&&affectedProtected.length?{
     actor:"agent",
     authority:"delegated-by-user",
     delegationId:authority.delegation.delegationId,

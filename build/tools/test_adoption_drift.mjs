@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {adoptionDriftFiles} from "./lib/adoption_drift.mjs";
 
 const prior = {"build/tools/lib/auto.mjs": "a1", "build/tools/hard.mjs": "h1", "production/CHANNEL_PROFILE.md": "c1", "channel/owned.json": "o1"};
@@ -22,5 +23,11 @@ assert.equal(pin({affectedProtected: ["x"], reapprove: false}), true, "a non-rea
 for (const live of [{...prior, "build/tools/lib/auto.mjs": "a2"}, {...prior, "build/tools/hard.mjs": "h2"}, {...prior, "build/tools/lib/new.mjs": "n1"}]) {
   const files = drift(live), hard = new Set(["build/tools/hard.mjs", "production/CHANNEL_PROFILE.md"]);
   assert.equal(pin({affectedProtected: files.filter(file => hard.has(file)), affectedAuto: files.filter(file => !hard.has(file))}), false, `adoption drift ${files} is pinnable`);
+}
+// An AUTO-only delegated re-pin must not build a delegated approval: appendDelegatedApproval requires named protected state, and
+// building one for AUTO-only drift failed the 2026-10-21 channel adoption after the manifest was already written.
+{
+  const source = fs.readFileSync(new URL("./lib/gate_integrity.mjs", import.meta.url), "utf8");
+  assert.match(source, /const delegatedRecord=authority\.kind==="delegated"&&affectedProtected\.length\?\{/u, "delegated record only for protected drift");
 }
 console.log("test_adoption_drift: delegated re-pin agrees with adoption drift");
