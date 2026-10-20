@@ -800,6 +800,36 @@
       "status": "enforced"
     },
     {
+      "id": "narration-beat-boundary-pauses",
+      "statement": "AI33 narration optionally chunks within beat boundaries and inserts profile-scaled sentence, beat, and chapter pauses; beat narration must match the script, and A05 binds beats.json into its command and input identity.",
+      "source": "W698a narration beat-boundary pause order; plan/orders/W690/W690.opus.md A05",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "synthesizePlannedNarration"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "stageCommands"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698a_beat_pauses.mjs",
+          "symbol": "testBeatAndChapterPauses",
+          "assertion": "assert.deepEqual(result.pausePlan, expectedPausePlan)",
+          "assertions": [
+            "beat and chapter pauses",
+            "mismatched beat id",
+            "legacy no-beats concat arguments",
+            "A05 beat input binding"
+          ]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "supervisor-policy-real-config-valid",
       "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
       "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",

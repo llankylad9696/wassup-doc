@@ -94,6 +94,10 @@ function writeStageOutputs(root, stageId, count, outputs) {
       put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source"}]});
     } else if (stageId === "A02" && !relative.endsWith("authoring_research.json")) {
       put(root, relative, {schemaVersion: 1, items: []});
+    } else if (stageId === "A04" && relative.endsWith("/beats.json")) {
+      put(root, relative, {schemaVersion: 1, episode, beats: [{id: "beat-fixture", chapterId: "chapter-fixture", narration: "Fixture authored script."}]});
+    } else if (stageId === "A04" && relative.endsWith("/narration.txt")) {
+      put(root, relative, "Fixture authored script.\n");
     } else if (stageId === "A04") {
       put(root, relative, relative.endsWith(".json") ? {schemaVersion: 1, episode, beats: []} : "# Fixture\n\nFixture authored script.\n");
     } else if (stageId === "A05" && relative.endsWith(".mp3")) {
