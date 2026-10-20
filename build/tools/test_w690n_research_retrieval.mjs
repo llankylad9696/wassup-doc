@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
+import {assessClaimSources} from "./lib/claim_sources.mjs";
+import {verifyAndMergeResearchDelta} from "./lib/research_evidence.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+
+const hash = value => crypto.createHash("sha256").update(value).digest("hex");
+const root = makeTestTempDir("w690n-research-retrieval-");
+
+function queryRows() {
+  const rows = [
+    ["who", "Who designed the Hoover Dam?"],
+    ["what", "What structures form the Hoover Dam project?"],
+    ["when", "When was Hoover Dam completed?"],
+    ["where", "Where is Hoover Dam located?"],
+    ["how-many", "How many feet long is the Hoover Dam crest?"],
+    ["why", "Why was Hoover Dam constructed?"],
+  ];
+  while (rows.length < 20) rows.push([`detail-${rows.length}`, `What documented detail ${rows.length} describes the Hoover Dam project?`]);
+  return rows.map(([id, query]) => ({id, query, subject: "Hoover Dam", evidenceIntent: query, preferredSourceTypes: ["primary government records"], sourceUrls: []}));
+}
+
+function fixturePages({primaryCount = 2, includeWikipedia = true} = {}) {
+  const quote = "The Hoover Dam crest measures 1,244 feet.";
+  const pages = [];
+  if (primaryCount >= 1) pages.push({
+    url: "https://www.usbr.gov/history/hoover.html",
+    text: `Project facts. ${quote}`,
+    candidates: [{claim: quote, quoted_passage: quote, locator: "Project facts, paragraph one", confidence: "high"}],
+  });
+  if (primaryCount >= 2) pages.push({
+    url: "https://www.nps.gov/hoov/learn/historyculture/index.htm",
+    title: "Hoover Dam history | National Park Service",
+    text: `History page. ${quote}`,
+    candidates: [{claim: quote, quoted_passage: quote, locator: "History page, paragraph one", confidence: "high"}],
+  });
+  if (includeWikipedia) pages.push({
+    url: "https://en.wikipedia.org/wiki/Hoover_Dam",
+    title: "Hoover Dam - Wikipedia",
+    text: `Encyclopedia page. ${quote}`,
+    candidates: [{claim: quote, quoted_passage: quote, locator: "History", confidence: "high"}],
+  });
+  return pages;
+}
+
+export async function testResearchRetrieval() {
+  let modelCalls = 0;
+  const authored = await authorQueries({
+    topic: {title: "Hoover Dam"},
+    outline: null,
+    callModel: async (task, payload) => {
+      modelCalls += 1;
+      assert.equal(task, "research-queries");
+      assert.match(payload.system, /who, what, when, where, how many, and why/);
+      const rows = queryRows();
+      rows[0].sourceUrls = ["https://example.com/invented"];
+      return JSON.stringify({items: rows});
+    },
+  });
+  assert.equal(authored.length, 20);
+  assert.deepEqual(authored[0].sourceUrls, [], "unprovided model-invented source URLs are discarded");
+  assert.equal(modelCalls, 1);
+
+  const exactQuote = "Hoover Dam's crest is 1,244 feet long.";
+  const extracted = await extractClaims({
+    query: {id: "q-crest", query: "How many feet long is the crest?", evidenceIntent: "Record the crest length."},
+    page: {url: "https://www.usbr.gov/projects/hoover", text: `Facts: ${exactQuote} More text.`},
+    callModel: async task => {
+      assert.equal(task, "research-extract");
+      return JSON.stringify({claims: [
+        {claim: exactQuote, quoted_passage: exactQuote, locator: "Facts, paragraph one", confidence: "high"},
+        {claim: "Unsupported alteration", quoted_passage: "This altered sentence is not present.", locator: "Facts", confidence: "high"},
+      ]});
+    },
+  });
+  assert.equal(extracted.length, 1, "non-substring model quotations are dropped before return");
+  assert.equal(extracted[0].quoted_passage, exactQuote);
+
+  const discoverCalls = [];
+  const discovered = await discoverSources({
+    query: {query: "Hoover Dam crest dimensions", sourceUrls: ["https://www.usbr.gov/projects/hoover"]},
+    fetchText: async url => {
+      discoverCalls.push(url);
+      const parsed = new URL(url);
+      if (parsed.searchParams.get("action") === "query") return {ok: true, status: 200, text: JSON.stringify({query: {search: [{title: "Hoover Dam"}, {title: "Hoover Dam Bypass"}]}}), finalUrl: url};
+      if (parsed.searchParams.get("action") === "parse") return {ok: true, status: 200, text: JSON.stringify({parse: {externallinks: ["https://www.nps.gov/hoov/index.htm", "https://example.invalid/not-allowed"]}}), finalUrl: url};
+      if (parsed.hostname === "archive.org") return {ok: true, status: 200, text: JSON.stringify({response: {docs: [{identifier: "hoover-dam-record"}]}}), finalUrl: url};
+      return {ok: false, status: 404, text: "", finalUrl: url};
+    },
+  });
+  assert.ok(discovered.length <= 8);
+  assert.ok(discovered.includes("https://www.usbr.gov/projects/hoover"));
+  assert.ok(discovered.some(url => url.startsWith("https://en.wikipedia.org/wiki/")));
+  assert.ok(discovered.includes("https://www.nps.gov/hoov/index.htm"));
+  assert.ok(discovered.includes("https://archive.org/details/hoover-dam-record"));
+  assert.ok(!discovered.some(url => url.includes("example.invalid")));
+  assert.equal(discoverCalls.length, 3, "Wikipedia search, top-page references, and archive search are injected");
+  const selectedUrls = selectCandidatePageUrls([...fixturePages().map(page => page.url), "https://example.com/secondary", "https://www.usbr.gov/history/hoover.html"]);
+  assert.equal(selectedUrls.length, 3, "the producer fetches only the unchanged verifier's three representable result pages");
+  assert.ok(selectedUrls.some(url => url.includes("wikipedia.org")), "the selected result set retains Wikipedia as tertiary context when space permits");
+
+  const cacheUrl = "https://www.usbr.gov/research/cache-fixture";
+  let fetchCalls = 0;
+  const fakeFetchText = async url => {
+    fetchCalls += 1;
+    assert.equal(url, cacheUrl);
+    return {ok: true, status: 200, text: "Cached plain source text.", finalUrl: url};
+  };
+  const firstCache = await fetchCachedText({root, url: cacheUrl, fetchText: fakeFetchText});
+  const secondCache = await fetchCachedText({root, url: cacheUrl, fetchText: fakeFetchText});
+  assert.equal(firstCache.text, "Cached plain source text.");
+  assert.equal(secondCache.text, firstCache.text);
+  assert.equal(fetchCalls, 1, "a fresh cache entry skips the injected refetch");
+
+  const oneQuery = [{id: "q-crest", query: "How many feet long is the Hoover Dam crest?", subject: "Hoover Dam", evidenceIntent: "Find a documented crest measurement."}];
+  const queryPlan = {schemaVersion: 1, episode: "EP777", domainStrategy: "generic", items: oneQuery};
+  const queryPlanSha256 = hash(JSON.stringify(queryPlan));
+  const pages = fixturePages();
+  const delta = buildDelta({
+    episode: "EP777",
+    queries: oneQuery,
+    perQueryResults: [{queryId: "q-crest", pages}],
+    queryPlanSha256,
+  });
+  assert.equal(delta.claims[0].status, "verified");
+  assert.equal(delta.claims[0].support.length, 2, "two independent primary pages support the verified candidate");
+  assert.equal(classifyResearchSource("https://en.wikipedia.org/wiki/Hoover_Dam"), "tertiary");
+  assert.ok(!delta.claims[0].support.some(row => row.source_url.includes("wikipedia.org")), "Wikipedia never supplies either independent support row");
+  assert.equal(delta.searchResults[0].results.find(row => row.url.includes("wikipedia.org")).tier, "Tier 3 (tertiary)");
+  const usbrSource = delta.sources.find(row => row.url.includes("usbr.gov"));
+  assert.equal(usbrSource.publisher, "usbr.gov", "publisher falls back to the registrable source domain");
+  const npsSource = delta.sources.find(row => row.url.includes("nps.gov"));
+  assert.equal(npsSource.publisher, "National Park Service", "publisher uses the site part of a supplied page title when available");
+
+  const claimsLedger = {
+    schema: "claim-ledger.v1",
+    topic: "fixture",
+    access_date: "2026-10-20",
+    status_definitions: {verified: "supported", disputed: "conflicting", unverifiable: "unconfirmed"},
+    status_counts: {verified: 0, disputed: 0, unverifiable: 0},
+    claims: [],
+  };
+  const sourcesLedger = {schema: "source-register.v1", topic: "fixture", access_date: "2026-10-20", source_tier_guide: "Tier 1 is primary or official.", sources: []};
+  const merged = await verifyAndMergeResearchDelta({
+    root,
+    episode: "EP777",
+    queryPlan,
+    expectedQueryPlanSha256: queryPlanSha256,
+    delta,
+    claimsLedger,
+    sourcesLedger,
+    fetchImpl: async url => {
+      assert.ok(url.includes("usbr.gov") || url.includes("nps.gov"));
+      return new Response(`Page. ${delta.claims[0].support[0].quoted_passage}`, {status: 200, headers: {"content-type": "text/plain; charset=utf-8"}});
+    },
+    now: new Date("2026-10-20T12:00:00.000Z"),
+  });
+  assert.equal(merged.claimsLedger.claims[0].status, "verified", "the generated delta passes the existing live research validator and exact quote verifier");
+  assert.equal(merged.claimsLedger.claims[0].support.length, 2);
+  assert.ok(merged.sourcesLedger.sources.every(source => source.supports.includes(merged.claimsLedger.claims[0].id)));
+
+  const onePrimaryAndWiki = buildDelta({
+    episode: "EP777",
+    queries: oneQuery,
+    perQueryResults: [{queryId: "q-crest", pages: fixturePages({primaryCount: 1, includeWikipedia: true})}],
+    queryPlanSha256,
+  });
+  assert.equal(onePrimaryAndWiki.claims[0].status, "unverifiable", "one primary and Wikipedia do not meet the independent two-source rule");
+  assert.ok(!onePrimaryAndWiki.claims[0].support.some(row => row.source_url.includes("wikipedia.org")));
+  const independent = assessClaimSources({
+    claims: [{id: "fixture-claim", status: "verified", sourceIds: delta.claims[0].support.map(row => row.source_id)}],
+    sources: delta.sources,
+    beats: [],
+  });
+  assert.deepEqual(independent.violations, []);
+  assert.equal(delta.sources.filter(source => delta.claims[0].support.some(row => row.source_id === source.id)).length, 2);
+}
+
+try {
+  await testResearchRetrieval();
+  console.log("W690N RESEARCH RETRIEVAL TESTS PASS");
+} finally {
+  removeTempDirSafe(root);
+}

@@ -500,6 +500,30 @@
       "status": "enforced"
     },
     {
+      "id": "research-retrieval-verbatim-two-source",
+      "statement": "A02 research retrieval accepts only exact source-page quote substrings and marks a claim verified only when two independent primary sources support it; Wikipedia is tertiary and cannot satisfy the two-source requirement.",
+      "source": "plan/orders/W690/W690.opus.md A02; plan/orders/W690n/W690n.md retrieval and verifier acceptance contract",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_retrieval.mjs",
+          "symbol": "extractClaims"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_retrieval.mjs",
+          "symbol": "buildDelta"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690n_research_retrieval.mjs",
+          "symbol": "testResearchRetrieval",
+          "assertion": "assert.equal(delta.claims[0].status, \"verified\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-governance-platform-compliance-locks",
       "statement": "build/config/platform_compliance_locks.json pins each channel's resolved platform-compliance policy hash; it is HARDCODED and P00 refuses a run whose resolved policy differs.",
       "source": "build/config/platform_compliance_locks.json; plan/orders/W688/W688.opus.md (lock pattern copied from channel_target_locks.json)",

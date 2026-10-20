@@ -409,6 +409,21 @@
   },
   "opusOutageAction": "PAUSE_CHECKPOINT",
   "tasks": {
+    "research-queries": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "research-extract": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "maxTokens": 4000,
+      "mayAccept": false
+    },
     "p01-context-extract": {
       "provider": "codex-subscription",
       "model": "gpt-6-luna",
