@@ -6363,3 +6363,13 @@ competitor_benchmark --cuts (log .tmp/benchmark_cuts.log; deletes references aft
 Batch tool: scratchpad/batch_collect2.sh <BATCH> <lanes...> (pre-gate, structural registry union; PREONLY=1 for the check only).
 Next: write W698a-e from W698f facts; act on W698g classes; batch W694b + wave C; ONE ship; A01-A06 authoring in the channel project;
 downstream rehearsal; EP001.
+
+## UPDATE 500 - 2026-10-20 ~16:15 UTC (install everything first; then EP001 from A01)
+
+User decision: install everything, then EP001 from the beginning (no early authoring). Ship #1 FAILED preship (test_schema_check:
+BenchmarkV1 anyOf; fixed to oneOf in bcd41c510); it ran 8x slow because lane tests shared the CPU - ship only when nothing else runs.
+Committed in lane worktrees (reviewed + director fixes): W694b 6f129bcc9 (insights path by research slug), W698a ec6779386
+(chapters from sectionStart), W698c b6298fea5 (overflow-pool credentials optional), W698d a670234fa. RUNNING: W698b, W698e (amended),
+competitor_benchmark --cuts (shot classifier now retries). Next: review W698b/W698e; batch W697C = W694b W698a W698b W698c W698d
+W698e via scratchpad/batch_collect2.sh (pre-gate first); then ONE ship with nothing else running; run_preflight; retire the old
+channel EP001 job (production/jobs/titanic-works-v1 + inbox rev-1); EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
