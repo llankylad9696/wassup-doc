@@ -179,3 +179,15 @@ comments: top complaint is AI/robotic voice, 7 comments / 469 likes), A2 narrati
 check a real transcript), I4 one-command run preflight, P00 freezing the channel benchmark so P07 pacing uses measured competitor
 shot lengths (plus the live competitor_benchmark --cuts run), D6 on-screen numbers traced to verified claims. Facts lane W698f first,
 then implementation orders W698a-e. Everything else in the W695 tier-2 list stays after EP001.
+
+## 2026-10-20 Full disposition of the 54 W695 capabilities + permanent wiring census (user: "8 of 54 only? what happened to the rest")
+
+Corrected counts from plan/orders/W695/facts.md: 7 EXISTS-WIRED, 33 PARTIAL, 3 EXISTS-NOT-WIRED, 11 ABSENT; two rows are audit false
+negatives found later (C1 restoration exists in P10 p_media_enhance filmRestore; C6 P10 binds a CREDIT to every third-party video and
+P11 audits it). Disposition: wired already D1 D3 D4 F1 F5 G2 G3 (+C1 C6); wave A (merging) B3 F2 F3 C2 C3 B5 G4 G6 G7 I2 I3 I6 E1
+E3; W694a/W694b J1 J5; wave C before EP001 A1 A2 A3 I4 D6 + F4/B6 (delivery requires recorded rights evidence for every used item or
+lists it for the user's review in the Studio sheet); after EP001 A4 B1 B2 B4 C4 C5 D2 D5 E2 E4 G1 G5 H1 H2 H3 H4 I1 I5 I7 J2 J3 J4.
+Wiring census: director static reachability (plan/orders/W698g/reach.js) found 44 of 454 build/tools/lib modules unreached from any
+production entry; W698g classifies each (dynamic / tooling / superseded / built-not-wired). Then: built-not-wired modules are wired
+or removed by decision, superseded ones deleted, and the census becomes a permanent test (every lib module reachable or on an
+allowlist with a reason), so an unwired capability can never be added silently again.
