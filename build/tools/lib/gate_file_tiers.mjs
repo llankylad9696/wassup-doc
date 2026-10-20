@@ -1012,6 +1012,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/studio_upload_sheet.mjs",
   "build/tools/lib/episode_close_report.mjs",
   "build/tools/test_w696c_close_outputs.mjs",
+  "build/tools/lib/production_storage.mjs",
+  "build/tools/test_w696d_stage_storage_ledger.mjs",
   "plan/tools/storage_guard.mjs",
   "plan/tools/blob_guard.sh",
   "plan/tools/install_hooks.sh",

@@ -863,6 +863,25 @@
       "status": "enforced"
     },
     {
+      "id": "p-stage-storage-check-and-run-ledger",
+      "statement": "Every context-bound P-stage attempt checks free space on the episode volume and the episode work directory before its producer runs, then appends one RunLedger entry with output bytes and elapsed time without masking the stage result on ledger failure.",
+      "source": "plan/orders/W696d/W696d.md (2026-10-20)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/production_storage.mjs",
+          "symbol": "checkStageStorage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696d_stage_storage_ledger.mjs",
+          "symbol": "storage block prevents the producer",
+          "assertion": "assert.equal(result.error.code,\"CAPABILITY_BLOCK\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p13-studio-sheet-community-post-episode-report",
       "statement": "After current P12 delivery verification, P13 writes a hash-bound manual YouTube Studio sheet, deterministic community-post draft, and RunLedger episode cost/time report as plain close outputs.",
       "source": "plan/orders/W696c/W696c.md steps 1-5 (frozen 2026-10-20)",
