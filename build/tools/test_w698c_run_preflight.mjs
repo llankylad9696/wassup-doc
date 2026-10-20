@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {validateAi33NarrationProfile, requireAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {
   CHECK_IDS,
   checkProviderReceipts,
@@ -81,6 +82,15 @@ try {
   }
 
   {
+    // The channel profile records the user voice choice as selectedBy:"user" (2026-09-24 bootstrap); every validator,
+    // including the P12 mix one, accepts it (channel_doctor and mix_final_audio refused it before 2026-10-21).
+    const legacy = {schemaVersion: 1, status: "locked", voiceId: "elevenlabs_csPujZH2YrfFvthjB8ed", language: "en-GB", selectedBy: "user", selectedAt: "2026-09-24"};
+    assert.equal(validateAi33NarrationProfile(legacy).ok, true, "legacy selectedBy:user profile validates");
+    assert.equal(requireAi33NarrationProfile(legacy).selectionSource, "user");
+    assert.equal(validateAi33NarrationProfile({...legacy, selectedBy: "auto"}).ok, false, "a non-user selection is still refused");
+  }
+
+  {
     const receiptsDirectory = path.join(tempRoot, "receipts");
     fs.mkdirSync(receiptsDirectory, {recursive: true});
     fs.writeFileSync(path.join(receiptsDirectory, "wikimedia.live.receipt.json"), JSON.stringify({
@@ -92,10 +102,18 @@ try {
       probeLive: async () => { probeCalls++; return null; },
     });
     assert.equal(result.status, "FAIL", "a stale live receipt fails without live probes");
-    assert.match(result.detail, /wikimedia: live receipt is older than 24 hours/);
+    assert.match(result.detail, /wikimedia: live receipt is older than the validate-once window/);
     assert.equal(probeCalls, 0, "stale receipts do not trigger network access unless --live-probes is enabled");
     const missingProviders = await checkProviderReceipts({providerIds: [], receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
     assert.equal(missingProviders.status, "FAIL", "an empty resolved provider set fails closed");
+    // Within the 7-day validate-once window a receipt is current; an optional provider without one is excluded, not blocking.
+    fs.writeFileSync(path.join(receiptsDirectory, "nasa.live.receipt.json"), JSON.stringify({providerId: "nasa", probeType: "live", verdict: "PASS", recordedAt: "2026-10-17T00:00:00.000Z"}));
+    fs.writeFileSync(path.join(receiptsDirectory, "openverse.live.receipt.json"), JSON.stringify({providerId: "openverse", probeType: "live", verdict: "FAIL", recordedAt: "2026-10-19T00:00:00.000Z"}));
+    const optional = await checkProviderReceipts({providerIds: ["nasa", "openverse"], receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
+    assert.equal(optional.status, "PASS", "an optional provider without a current PASS is excluded, not blocking");
+    assert.ok(optional.detail.includes("excluded (no current PASS receipt): openverse: live receipt verdict is FAIL"), optional.detail);
+    const required = await checkProviderReceipts({providerIds: ["nasa", "openverse"], requiredProviderIds: ["openverse"], receiptsDirectory, now: new Date("2026-10-20T00:00:00.000Z")});
+    assert.equal(required.status, "FAIL", "a required provider without a current PASS blocks");
   }
 
   process.stdout.write("W698c run preflight tests passed.\n");

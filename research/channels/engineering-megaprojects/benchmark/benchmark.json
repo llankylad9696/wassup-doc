@@ -1,6 +1,6 @@
 {
   "schemaVersion": "BenchmarkV1",
-  "createdAt": "2026-10-19T23:50:41.079Z",
+  "createdAt": "2026-10-20T22:13:53.600Z",
   "competitorSet": {
     "path": "research/channels/engineering-megaprojects/benchmark/competitor_set.json",
     "sha256": "d18c4f1ccd7f3ef7cdeeb11697d638f125ec0172cd9e72cade45530c4414e03b"
@@ -9,7 +9,7 @@
     {
       "videoId": "GbB3vFfiaVU",
       "title": "Why the World’s Largest Megaproject Collapsed | WSJ",
-      "views": 12239565,
+      "views": 12285814,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -43,7 +43,7 @@
     {
       "videoId": "sYFbyZBvnlU",
       "title": "Inside Europe's $1BN Abandoned Mega Build",
-      "views": 9291447,
+      "views": 9291839,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -77,14 +77,14 @@
     {
       "videoId": "NQ7u62G6xVM",
       "title": "Inside the World’s Longest “UnderSea” Tunnel: How the $15B Impossible Channel Tunnel Was Built!",
-      "views": 6249525,
+      "views": 6249601,
       "status": "no-subtitles",
       "metrics": null
     },
     {
       "videoId": "YWdqxRaJzgk",
       "title": "Inside Virginia’s $4 Billion Tunneling Megaproject!",
-      "views": 2993076,
+      "views": 2994036,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -152,7 +152,7 @@
     {
       "videoId": "wHBULELTH4s",
       "title": "Hoover Dam in DANGER As 140-Foot Water Level Drop STUNS Engineers - Lake Mead VANISHES!?",
-      "views": 1429499,
+      "views": 1429553,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -186,7 +186,7 @@
     {
       "videoId": "KWCWY5CAK8o",
       "title": "Rising Above NYC: The Ingenious Engineering of 53 West 53rd | Blueprint",
-      "views": 1422968,
+      "views": 1423074,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -220,14 +220,14 @@
     {
       "videoId": "bQAH1gKJCYQ",
       "title": "Inside the World’s Longest “UnderMoutain” Tunnel: How China Builds 20 km Mountain Tunnels That Shock",
-      "views": 875971,
+      "views": 875975,
       "status": "no-subtitles",
       "metrics": null
     },
     {
       "videoId": "LD8MKrdAFKs",
       "title": "MEGA CONSTRUCTION PROJECTS. How Billion-dollar Sea-crossing Bridges Are Built. Machinery & Equipment",
-      "views": 785370,
+      "views": 785743,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -262,13 +262,13 @@
       "videoId": "LzCYXmFg-kI",
       "title": "Nepal's Hidden Dam: 2.5 Million Cubic Meters, No Spillway",
       "views": 756490,
-      "status": "error",
+      "status": "no-subtitles",
       "metrics": null
     },
     {
       "videoId": "1plnwIvKuFM",
       "title": "4 Megaprojects Under Construction to Bypass the Strait of Hormuz",
-      "views": 693031,
+      "views": 693190,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -302,7 +302,7 @@
     {
       "videoId": "2gEmYKeziek",
       "title": "5 Megaprojects Under Construction to Bypass the Panama Canal",
-      "views": 682923,
+      "views": 683326,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -337,13 +337,13 @@
       "videoId": "VMQJkdsJ5xY",
       "title": "Why the US Border Wall Can't Be Built the Same Way Twice | Massive Construction & Engineering",
       "views": 673025,
-      "status": "error",
+      "status": "no-subtitles",
       "metrics": null
     },
     {
       "videoId": "26_LnYuSJlQ",
       "title": "The Machines That Built the Empire State Building in 410 Days (1930-1931)",
-      "views": 624319,
+      "views": 624738,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -411,7 +411,7 @@
     {
       "videoId": "HDbPOseAZ9E",
       "title": "Inside the Impossible $300B Canal – Bypassing the Strait of Hormuz (Full Process)",
-      "views": 591282,
+      "views": 591283,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -445,7 +445,7 @@
     {
       "videoId": "dncdps-Ft7A",
       "title": "AI Reconstruction Of The Johnstown Flood",
-      "views": 566024,
+      "views": 566050,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -479,7 +479,7 @@
     {
       "videoId": "KKN31GSuJUc",
       "title": "4 Megaprojects Under Construction to Bypass the Strait of Malacca",
-      "views": 755310,
+      "views": 756369,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -547,7 +547,7 @@
     {
       "videoId": "Urbp-yzn_nE",
       "title": "Inside the $270B Plans to Replace the Panama Canal",
-      "views": 534691,
+      "views": 534707,
       "status": "ok",
       "metrics": {
         "wpm": {
@@ -691,32 +691,377 @@
   },
   "cutCadence": {
     "hook_0_30s": {
-      "p25": 12,
+      "p25": 10,
       "median": 18,
-      "p75": 20,
-      "n": 9,
-      "source": "W49-VISCOMP"
+      "p75": 35,
+      "n": 20,
+      "source": "W692-measured"
     },
     "build_30_120s": {
-      "p25": 6.7,
-      "median": 14.7,
-      "p75": 15.3,
-      "n": 9,
-      "source": "W49-VISCOMP"
+      "p25": 11,
+      "median": 16,
+      "p75": 22,
+      "n": 20,
+      "source": "W692-measured"
     },
     "body": {
-      "p25": 7.5,
-      "median": 13,
-      "p75": 14,
-      "n": 9,
-      "source": "W49-VISCOMP"
+      "p25": 11,
+      "median": 14,
+      "p75": 18,
+      "n": 20,
+      "source": "W692-measured"
     },
     "final_60s": {
-      "p25": 9,
-      "median": 11.1,
-      "p75": 15,
-      "n": 9,
-      "source": "W49-VISCOMP"
+      "p25": 8,
+      "median": 14,
+      "p75": 16,
+      "n": 20,
+      "source": "W692-measured"
+    }
+  },
+  "permissionAttestedBy": "user (DECISIONS 2026-10-20)",
+  "shotLenMs": {
+    "hook_0_30s": {
+      "n": 20,
+      "p25": 1616,
+      "p50": 2863,
+      "p75": 4321
+    },
+    "build_30_120s": {
+      "n": 20,
+      "p25": 1864,
+      "p50": 2467,
+      "p75": 5066
+    },
+    "body": {
+      "n": 20,
+      "p25": 2546,
+      "p50": 2977,
+      "p75": 4114
+    },
+    "final_60s": {
+      "n": 20,
+      "p25": 2491,
+      "p50": 3340,
+      "p75": 6200
+    },
+    "wholeVideo": {
+      "n": 20,
+      "p25": 2448,
+      "p50": 2936,
+      "p75": 3969
+    }
+  },
+  "shotTypeMix": {
+    "hook_0_30s": {
+      "archival-film": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "archival-photo": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "modern-footage": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 1
+      },
+      "aerial-drone": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "map": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "diagram-or-3d": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "text-card": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "talking-head": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "ai-generated-look": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "other": {
+        "n": 18,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      }
+    },
+    "build_30_120s": {
+      "archival-film": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.08
+      },
+      "archival-photo": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "modern-footage": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.25,
+        "p75": 0.5
+      },
+      "aerial-drone": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.17
+      },
+      "map": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "diagram-or-3d": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "text-card": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "talking-head": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "ai-generated-look": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "other": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      }
+    },
+    "body": {
+      "archival-film": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.06
+      },
+      "archival-photo": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.04
+      },
+      "modern-footage": {
+        "n": 20,
+        "p25": 0.21,
+        "p50": 0.46,
+        "p75": 0.61
+      },
+      "aerial-drone": {
+        "n": 20,
+        "p25": 0.02,
+        "p50": 0.11,
+        "p75": 0.18
+      },
+      "map": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.01,
+        "p75": 0.04
+      },
+      "diagram-or-3d": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.01,
+        "p75": 0.11
+      },
+      "text-card": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.02
+      },
+      "talking-head": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.07
+      },
+      "ai-generated-look": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.01,
+        "p75": 0.13
+      },
+      "other": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.01
+      }
+    },
+    "final_60s": {
+      "archival-film": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "archival-photo": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "modern-footage": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.17,
+        "p75": 1
+      },
+      "aerial-drone": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.5
+      },
+      "map": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "diagram-or-3d": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "text-card": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "talking-head": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      },
+      "ai-generated-look": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.08
+      },
+      "other": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0
+      }
+    },
+    "overall": {
+      "archival-film": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.01,
+        "p75": 0.05
+      },
+      "archival-photo": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.05
+      },
+      "modern-footage": {
+        "n": 20,
+        "p25": 0.21,
+        "p50": 0.5,
+        "p75": 0.61
+      },
+      "aerial-drone": {
+        "n": 20,
+        "p25": 0.04,
+        "p50": 0.13,
+        "p75": 0.19
+      },
+      "map": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.02,
+        "p75": 0.05
+      },
+      "diagram-or-3d": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.02,
+        "p75": 0.09
+      },
+      "text-card": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.02,
+        "p75": 0.02
+      },
+      "talking-head": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.06
+      },
+      "ai-generated-look": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0.01,
+        "p75": 0.2
+      },
+      "other": {
+        "n": 20,
+        "p25": 0,
+        "p50": 0,
+        "p75": 0.02
+      }
     }
   }
 }

@@ -3,7 +3,9 @@ import path from "node:path";
 
 const text = value => String(value ?? "").trim();
 
-export function validateAi33NarrationProfile(profile) {
+export function validateAi33NarrationProfile(rawProfile) {
+  // Legacy channel profiles record the user's choice as selectedBy:"user"; every validator reads it the same way.
+  const profile = normalizeLegacyAi33Selection(rawProfile);
   const errors = [];
   if (profile?.status !== "locked") errors.push("narration profile must be locked");
   if (!text(profile?.voiceId)) errors.push("narration profile must contain the user's selected voiceId");
@@ -17,7 +19,7 @@ export function validateAi33NarrationProfile(profile) {
 export function requireAi33NarrationProfile(profile) {
   const result = validateAi33NarrationProfile(profile);
   if (!result.ok) throw new Error(`AI33 narration profile refused: ${result.errors.join("; ")}`);
-  return profile;
+  return normalizeLegacyAi33Selection(profile);
 }
 
 export function normalizeLegacyAi33Selection(profile) {
