@@ -45,6 +45,14 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "production/AUTHORING_MAP.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/research_mcp_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/storage_budget.json",
       "tier": "HARDCODED"
     },
@@ -476,6 +484,30 @@
       "status": "enforced"
     },
     {
+      "id": "competitor-shot-decomposition-measured",
+      "statement": "Competitor shot measurements require an explicit YouTube permission attestation, classify sampled shots into the fixed shot-type set, and delete temporary references and frames even when classification fails; measured cut cadence replaces W49-VISCOMP only with at least five measured videos.",
+      "source": "W692 work order; DECISIONS 2026-10-20 user permission",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/shot_measure.mjs",
+          "symbol": "export function detectCuts"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/competitor_benchmark.mjs",
+          "symbol": "async function measureShots"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w692_shot_measure.mjs",
+          "symbol": "temporary media cleanup",
+          "assertion": "temporary media cleanup"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "script-authoring-scored-revisions",
       "statement": "A04 script authoring scores each Opus draft against competitor benchmark bands, requires at least three revisions, performs independent and blind pairwise review, and publishes only the highest-scoring revised draft as a P01 package.",
       "source": "plan/orders/W690/W690.opus.md A04 script-loop; W690h acceptance contract",
@@ -541,6 +573,143 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "topic-candidates-automatic-cited",
+      "statement": "A01 automatic topic candidates are grounded in supplied research evidence and remaining slate rows; archive terms and per-candidate pulls are written with term-bound reuse evidence.",
+      "source": "plan/orders/W690p/W690p.md steps 2-5",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/topic_candidates.mjs",
+          "symbol": "proposeCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690p_topic_candidates.mjs",
+          "symbol": "testCandidateEvidenceGuards",
+          "assertion": "assert.equal(calls[0].task, \"topic-candidates\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "research-refresh-read-only-verbatim-quota",
+      "statement": "Scheduled vidIQ and NexLev research pulls use read-only tools, reuse current results for up to 30 days, enforce per-tool rolling quotas, and save allowlisted transcript results verbatim.",
+      "source": "W690q research refresh work order; build/config/research_mcp_policy.json",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "extractToolResults"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "refreshPlan"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/research_refresh.mjs",
+          "symbol": "runRefresh"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690q_research_refresh.mjs",
+          "symbol": "testResearchRefresh",
+          "assertion": "assert.equal(result.errors.length, 0)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-research-mcp-policy",
+      "statement": "build/config/research_mcp_policy.json sets the worker, read-only and denied tool lists, 30-day reuse window, provider quota, and research brief templates.",
+      "source": "build/config/research_mcp_policy.json; W690q research refresh work order",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690q_research_refresh.mjs",
+          "symbol": "testResearchPolicy",
+          "assertion": "assert.equal(POLICY.schemaVersion, \"ResearchMcpPolicyV1\")"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "authoring-front-end-a01-a05-shot-bank-seed",
+      "statement": "The AuthoringMapV1 orders A01 topic selection, A02 primary research, A03 archive pull and metadata-only shot-bank construction, A04 script authoring, A05 AI33 narration, and A06 retained-input intake; stage reuse binds input and upstream output hashes, and P04 seeds only requirements whose beat names a bank item.",
+      "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order; P05 rights acceptance in build/tools/lib/candidate_checks.mjs:84-85",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "runAuthoring"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/shot_bank.mjs",
+          "symbol": "buildShotBank"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/p04_discovery.mjs",
+          "symbol": "mergeShotBankCandidates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690l_authoring_front_end.mjs",
+          "symbol": "testAuthoringOrchestration",
+          "assertion": "assert.deepEqual(calls, [\"A01\", \"A02\", \"A03\", \"A04\", \"A05\", \"A06\"])",
+          "assertions": ["shot bank rights and cap ordering", "P04 beat-scoped candidate edges", "hash-bound resume and RunLedger"]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "supervisor-policy-real-config-valid",
+      "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
+      "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/authoring_call_ceilings.mjs",
+          "symbol": "validateAuthoringReviewCalls"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_supervisor_policy_real_config.mjs",
+          "symbol": "validateCreativeAuthorPolicy",
+          "assertion": "real creativeAuthor policy passes the supervisor validator"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-authoring-map",
+      "statement": "production/AUTHORING_MAP.json defines the executable A01-A06 front-end order and P00 input handoff; it is HARDCODED configuration.",
+      "source": "production/AUTHORING_MAP.json; plan/orders/W690l work order",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w690l_authoring_front_end.mjs",
+          "symbol": "testAuthoringMapGovernance",
+          "assertion": "assert.equal(map.schemaVersion, \"AuthoringMapV1\")"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     },
     {
       "id": "config-governance-platform-compliance-locks",

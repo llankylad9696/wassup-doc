@@ -1,0 +1,6 @@
+[
+ {"id":"hoover-dam","title":"How They Built the Hoover Dam","keywords":["hoover dam","hoover dam construction"],"outlierKeywords":["hoover dam","dam construction history","how it was built"],"policyText":"Hoover Dam construction 1931-1936, Black Canyon, Lake Mead","pull":"build/runtime/evidence/W690e_topics/hoover/archive_pull.json"},
+ {"id":"suez-canal","title":"How They Built the Suez Canal","keywords":["suez canal"],"outlierKeywords":["suez canal","canal construction history"],"policyText":"Suez Canal construction 1859-1869","pull":"build/runtime/evidence/W690e_topics/suez/archive_pull.json"},
+ {"id":"empire-state-building","title":"How They Built the Empire State Building","keywords":["empire state building construction"],"outlierKeywords":["skyscraper construction history","how it was built"],"policyText":"Empire State Building construction 1930-1931","pull":"build/runtime/evidence/W690e_topics/empire/archive_pull.json"},
+ {"id":"erie-canal","title":"How They Built the Erie Canal","keywords":["erie canal"],"outlierKeywords":["erie canal","canal construction history"],"policyText":"Erie Canal construction 1817-1825","pull":"build/runtime/evidence/W690e_topics/erie/archive_pull.json"}
+]

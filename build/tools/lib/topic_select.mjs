@@ -169,6 +169,7 @@ export function readResearchResults(dirs = []) {
   const outliers = [];
   const inputs = [];
   const unknownTools = [];
+  const providerErrors = [];
 
   for (const file of files) {
     const bytes = fs.readFileSync(file);
@@ -178,6 +179,11 @@ export function readResearchResults(dirs = []) {
     if (envelope?.schemaVersion !== "ResearchToolResultV1") continue;
     const citation = citationFor(file, bytes);
     inputs.push(citation);
+    // A tool call that returned a provider refusal (e.g. NexLev "RATE LIMIT EXCEEDED") carries no data: record it, never parse it.
+    if (typeof envelope.result === "string" && /^\s*(RATE LIMIT EXCEEDED|ERROR\b|Error:)/i.test(envelope.result)) {
+      providerErrors.push({tool: textOrNull(envelope.tool), path: citation.path, message: envelope.result.trim().split(/\r?\n/)[0].slice(0, 200)});
+      continue;
+    }
 
     if (envelope.tool === TOOL_VIDIQ_KEYWORDS) {
       const payload = parseKeywordResult(envelope.result, file);
@@ -198,7 +204,7 @@ export function readResearchResults(dirs = []) {
     }
   }
 
-  return {keywords, outliers, inputs: sortCitations(inputs), unknownToolCount: unknownTools.length, unknownTools};
+  return {keywords, outliers, inputs: sortCitations(inputs), unknownToolCount: unknownTools.length, unknownTools, providerErrors};
 }
 
 function sortCitations(citations) {
@@ -390,6 +396,7 @@ export function selectTopic({candidates, research, pulls, policy, now = new Date
     runnersUp,
     weights: {demand: 0.35, outlier: 0.25, yield: 0.30},
     inputs: sortCitations(scores.flatMap(score => score.inputs)),
+    researchProviderErrors: Array.isArray(research?.providerErrors) ? research.providerErrors : [],
     formulaVersion: "a01-v1",
   };
 }
