@@ -751,6 +751,25 @@
       "status": "enforced"
     },
     {
+      "id": "p07-shot-pacing-bands",
+      "statement": "P07 derives per-section shot pacing bands from a frozen channel benchmark or the registered defaults, splits long allocation units at word boundaries, and rejects shots over the section maximum.",
+      "source": "plan/orders/W696e/W696e.md; amended W696e order (2026-10-20)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/storyboard_variety.mjs",
+          "symbol": "VARIETY_SHOT_TOO_LONG"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696e_shot_pacing.mjs",
+          "symbol": "P07 shot pacing",
+          "assertion": "assert.equal(tooLongResult.violations[0].code,\"VARIETY_SHOT_TOO_LONG\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-archive-pull-policy",
       "statement": "build/config/archive_pull_policy.json defines the bounded provider order, pagination, raw-page cap, and phrase-query templates for archive pulls; it is HARDCODED executable policy.",
       "source": "build/config/archive_pull_policy.json (schemaVersion ArchivePullPolicyV1); plan/orders/W690e",

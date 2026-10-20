@@ -1004,6 +1004,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w688a_platform_compliance.mjs",
   "build/tools/lib/archive_pull.mjs",
   "build/tools/test_w690e_archive_pull.mjs",
+  "build/tools/test_w696e_shot_pacing.mjs",
   "plan/tools/storage_guard.mjs",
   "plan/tools/blob_guard.sh",
   "plan/tools/install_hooks.sh",

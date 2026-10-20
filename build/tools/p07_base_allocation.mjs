@@ -22,7 +22,7 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
   const ranking=treatmentRanking?{rows:treatmentRanking.rows.filter(row=>ids.has(row.opportunityId)),shortlistSize:treatmentRanking.shortlistSize,fallbackDepth:treatmentRanking.fallbackDepth,policyHash:treatmentRanking.policyHash,profileHash:treatmentRanking.profileHash,catalogHash:treatmentRanking.catalogHash}:null;
   return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
 }
-import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
+import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText,sectionOf} from "./lib/storyboard_variety.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
 import {engineOfferBlockers} from "./lib/p10_param_binders.mjs";
@@ -176,7 +176,25 @@ function validateContext(value, context) {
     if (rowWordIds.length) {
       const aligned = [...new Set(rowWordIds)].map(id => words.get(id));
       if (aligned.some(word => !word)) errors.push(`${label} refers to a word absent from current alignment`);
-      else if (row.wordStartMs !== Math.min(...aligned.map(word => word.startMs)) || row.wordEndMs !== Math.max(...aligned.map(word => word.endMs))) errors.push(`${label} timing does not match its aligned word range`);
+      else {
+        const sortedAligned = [...aligned].sort((a,b)=>a.startMs-b.startMs||a.endMs-b.endMs);
+        const opportunityKey = JSON.stringify([...new Set(row.opportunityIds)].sort());
+        const splitRows = rows.filter(other=>isObject(other)&&other.beatId===row.beatId&&Array.isArray(other.opportunityIds)&&JSON.stringify([...new Set(other.opportunityIds)].sort())===opportunityKey);
+        if(splitRows.length===1){
+          if(row.wordStartMs!==sortedAligned[0].startMs||row.wordEndMs!==sortedAligned.at(-1).endMs)errors.push(`${label} timing does not match its aligned word range`);
+        }else{
+          const ordered=[...splitRows].sort((a,b)=>a.wordStartMs-b.wordStartMs||a.wordEndMs-b.wordEndMs);
+          if(row===ordered[0]){
+            let cursor=sortedAligned[0].startMs,covered=0,valid=true;
+            for(const subrow of ordered){
+              const subWords=sortedAligned.filter(word=>word.startMs>=subrow.wordStartMs&&word.endMs<=subrow.wordEndMs);
+              if(!subWords.length||(subrow===ordered[0]?subrow.wordStartMs!==cursor:subrow.wordStartMs<cursor)||subWords[0].startMs!==subrow.wordStartMs||subWords.at(-1).endMs!==subrow.wordEndMs){valid=false;break;}
+              covered+=subWords.length;cursor=subrow.wordEndMs;
+            }
+            if(!valid||covered!==sortedAligned.length||cursor!==sortedAligned.at(-1).endMs)errors.push(`${label} timing does not match its split aligned word ranges or complete coverage`);
+          }
+        }
+      }
     }
     if (!text(row.rationale)) errors.push(`${label}.rationale is required`);
     if (!validDecisionReceipt(row.opusDecisionReceipt,"p07-base-allocation")) errors.push(`${label} requires its policy-validated editorial decision and budget receipt`);
@@ -224,7 +242,7 @@ function reservation(budget, estimatedUsd) {
 }
 
 /** The allocation units one base-allocation call offers (shared by the editor request and the P07 mix-repair planner). */
-export function baseAllocationUnits({inventory, opportunities, wordAlignment, candidates = [], checks = [], treatmentRanking = null} = {}) {
+export function baseAllocationUnits({inventory, opportunities, wordAlignment, candidates = [], checks = [], treatmentRanking = null, pacing = null} = {}) {
   const ops = opportunityRows(opportunities);
   if (ops.some(op => !isObject(op) || !text(op.opportunityId) || !text(op.beatId))) throw new TypeError("opportunities contain missing or malformed IDs");
   const candidatesById = new Map(candidates.map(row => [row.candidateId, row]));
@@ -274,13 +292,40 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
       if (!group.options.length) throw new TypeError(`beat ${group.beatId} has no ranked shortlist option`);
     }
   }
-  return {ops, words, groups};
+  if(!pacing)return {ops,words,groups};
+  if(!Number.isFinite(pacing.episodeDurationMs)||pacing.episodeDurationMs<=0||!pacing.bands||typeof pacing.bands!=="object")throw new TypeError("pacing requires bands and a positive episodeDurationMs");
+  const pacedGroups=new Map();
+  for(const [unitKey,group] of groups){
+    const section=sectionOf(group.wordStartMs,pacing.episodeDurationMs),band=pacing.bands[section];
+    if(!band||!Number.isFinite(band.targetShotMs)||band.targetShotMs<=0||!Number.isFinite(band.maxShotMs)||band.maxShotMs<=0)throw new TypeError(`pacing bands are missing valid ${section} limits`);
+    const spanMs=group.wordEndMs-group.wordStartMs;
+    if(spanMs<=band.maxShotMs){pacedGroups.set(unitKey,group);continue;}
+    const shotCount=Math.ceil(spanMs/band.targetShotMs),aligned=group.wordIds.map(id=>words.get(id)).sort((a,b)=>a.startMs-b.startMs||a.endMs-b.endMs);
+    if(shotCount<2||shotCount>aligned.length)throw new TypeError(`beat ${group.beatId} cannot be split into ${shotCount} word-boundary shots`);
+    const chunks=[];let startIndex=0;
+    for(let part=1;part<=shotCount;part++){
+      const remaining=shotCount-part;
+      if(remaining===0){chunks.push(aligned.slice(startIndex));break;}
+      const targetEnd=group.wordStartMs+(spanMs*part)/shotCount,maxEnd=aligned.length-remaining;
+      let endIndex=startIndex+1;
+      for(let candidate=endIndex+1;candidate<=maxEnd;candidate++)if(Math.abs(aligned[candidate-1].endMs-targetEnd)<Math.abs(aligned[endIndex-1].endMs-targetEnd))endIndex=candidate;
+      chunks.push(aligned.slice(startIndex,endIndex));startIndex=endIndex;
+    }
+    if(chunks.length!==shotCount||chunks.some(chunk=>!chunk.length))throw new TypeError(`beat ${group.beatId} cannot be partitioned at word boundaries`);
+    for(let index=0;index<chunks.length;index++){
+      const chunk=chunks[index],wordStartMs=chunk[0].startMs,wordEndMs=chunk.at(-1).endMs,subUnitKey=`${unitKey}#${index+1}`;
+      if(index&&chunks[index-1].at(-1).endMs>wordStartMs)throw new TypeError(`beat ${group.beatId} has overlapping paced shots`);
+      if(wordEndMs-wordStartMs>band.maxShotMs)throw new TypeError(`beat ${group.beatId} cannot meet the ${section} maxShotMs at word boundaries`);
+      pacedGroups.set(subUnitKey,{...group,unitKey:subUnitKey,wordIds:chunk.map(word=>word.wordId),wordStartMs,wordEndMs});
+    }
+  }
+  return {ops,words,groups:pacedGroups};
 }
 
 export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
-  const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking});
+  const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking, pacing:variety?.pacing||null});
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
@@ -290,7 +335,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const fullGroups = [...groups.values()];
   // A unit that will carry an essential designed overlay (same containment rule as the visual-mix gate) already counts as designed.
   const carries = group => (designedOverlay?.spans || []).some(span => group.wordStartMs <= span.wordStartMs && span.wordEndMs <= group.wordEndMs);
-  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options, ...(carries(group) ? {carriesDesignedOverlay: true} : {})}));
+  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options, ...(group.unitKey?{unitKey:group.unitKey}:{}), ...(carries(group) ? {carriesDesignedOverlay: true} : {})}));
   const designedBudget = designedOverlay && visualMixTargets ? (() => { const units = Number.isInteger(designedOverlay.carryingUnits) ? designedOverlay.carryingUnits : 0, share = Math.min(1, units / Math.max(1, designedOverlay.episodeUnits)); return {episodeUnits: designedOverlay.episodeUnits, unitsCarryingDesignedOverlay: units, designedOverlayShare: Number(share.toFixed(4)), designedShareLeftForOtherUnits: Number(Math.max(0, visualMixTargets.maximumDesignedShare - share).toFixed(4))}; })() : null;
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
   // availabilityHeroes (user 2026-10-17): named only when this part offers such an asset, so parts without one keep their request identity.
@@ -333,10 +378,12 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   let decision;
   try { decision = parseJson(response); } catch { throw modelOutputFault("Opus allocation response is not valid JSON"); }
   if (!Array.isArray(decision?.beats)) throw modelOutputFault("Opus allocation response has no beats array");
-  const unitFor = row => { const same = compactOptions.filter(group => group.beatId === row?.beatId); if (same.length <= 1) return same[0]; return same.find(group => Array.isArray(row?.opportunityIds) && row.opportunityIds.length > 0 && row.opportunityIds.every(id => group.opportunityIds.includes(id))); };
+  const usedPacedUnits=new Set();
+  const unitFor = row => { const same = compactOptions.filter(group => group.beatId === row?.beatId); if (same.length <= 1) return same[0]; const matching=same.filter(group=>Array.isArray(row?.opportunityIds)&&row.opportunityIds.length>0&&row.opportunityIds.every(id=>group.opportunityIds.includes(id))),paced=matching.filter(group=>group.unitKey);if(paced.length)return paced.find(group=>!usedPacedUnits.has(group.unitKey))||null;return matching[0]; };
   const beats = decision.beats.map(row => {
     const group = unitFor(row);
     if (!group) throw modelOutputFault(`Opus returned unknown beat ID ${row?.beatId}`);
+    if(group.unitKey)usedPacedUnits.add(group.unitKey);
     const selectedOption = group.options.find(option => option.candidateId === row.candidateId && option.treatmentId === row.treatmentId);
     const parameterOptions = Array.isArray(row.parameterOptions) ? [...row.parameterOptions] : [];
     if (row.treatmentId === "camera-dolly-zoom") {
@@ -350,7 +397,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
-      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
+      treatmentId: row.treatmentId, opportunityIds: group.unitKey?group.opportunityIds:row.opportunityIds, rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const outcomes = foldedRuleOutcomes({beats, requirements: ops, options: compactOptions});
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: episodeId || opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
@@ -373,7 +420,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   }
   if(!variety)return allocation;
   const alternatives=new Map(compactOptions.map(group=>[`${group.beatId}@${group.wordStartMs}`,group.options.map(option=>({candidateId:option.candidateId,treatmentId:option.treatmentId}))]));
-  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives,assetUse:variety.assetUse||null});
+  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives,assetUse:variety.assetUse||null,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null});
   let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
   if(!initialRepair&&repairs.left>0){repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:previousBeatsOf(allocation)}});evaluation=evaluate(allocation);}
   if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}${row.message?` (${String(row.message).slice(0,200)})`:""}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
