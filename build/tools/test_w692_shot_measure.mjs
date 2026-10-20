@@ -61,6 +61,27 @@ try {
   assert.equal(labels.length, 25, "classification returns one label for every frame");
   assert.ok(labels.every(row => SHOT_LABELS.includes(row.label)), "classification only returns the fixed label set");
 
+  // A retryable provider failure (free-tier 503 load shedding) waits its retryAfterMs and retries without using up the
+  // malformed-reply attempts; a non-retryable failure still stops after SHOT_CLASSIFY_ATTEMPTS.
+  const waits = [];
+  let transientCalls = 0;
+  const recovered = await classifyShots({
+    frames: manyFrames.slice(0, 2),
+    sleep: async ms => { waits.push(ms); },
+    callModel: async ({media}) => {
+      transientCalls++;
+      if (transientCalls <= 3) throw Object.assign(new Error("benchmark-shot-classify provider-unavailable: 503"), {retryable: true, retryAfterMs: 60_000});
+      const indexes = media.map(item => Number(item.label.match(/\d+/u)[0]));
+      return {text: JSON.stringify({labels: indexes.map(index => ({index, label: "archival-film"}))})};
+    },
+  });
+  assert.equal(recovered.length, 2, "classification recovers after transient provider failures");
+  assert.deepEqual(waits, [60_000, 60_000, 60_000], "each transient failure waits the provider's retryAfterMs");
+  let permanentCalls = 0;
+  await assert.rejects(classifyShots({frames: manyFrames.slice(0, 1), sleep: async () => { throw new Error("must not wait"); },
+    callModel: async () => { permanentCalls++; throw new Error("benchmark-shot-classify authorization-required"); }}), /authorization-required/u);
+  assert.equal(permanentCalls, 3, "a non-retryable failure stops after the malformed-reply attempts");
+
   const mix = shotTypeMix(labels.slice(0, 2), ["hook_0_30s", "hook_0_30s"]);
   assert.equal(mix.hook_0_30s.other, 0.5, "shot type mix reports per-section label shares");
   assert.equal(mix.overall["archival-film"], 0.5, "shot type mix reports overall label shares");

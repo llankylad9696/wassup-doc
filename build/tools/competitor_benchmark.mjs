@@ -187,7 +187,8 @@ function defaultShotModel(root, episode) {
     if (calls >= ceiling) throw new Error("benchmark-shot-classify reached its per-episode call ceiling");
     calls++;
     const result = await runLlmTask(root, "benchmark-shot-classify", {...input, episode, transmissionPurpose: "competitor-shot-classification"});
-    if (result?.ok === false) throw new Error(`benchmark-shot-classify ${String(result.errorClass || "failed")}: ${String(result.reason || "").slice(0, 200)}`);
+    if (result?.ok === false) throw Object.assign(new Error(`benchmark-shot-classify ${String(result.errorClass || "failed")}: ${String(result.reason || "").slice(0, 200)}`),
+      {retryable: result.retryable === true, retryAfterMs: result.retryAfterMs});
     if (typeof result?.text !== "string") throw new Error(`benchmark-shot-classify failed (${String(result?.errorClass || "provider failure")})`);
     return result.text;
   };

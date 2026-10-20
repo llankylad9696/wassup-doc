@@ -165,8 +165,13 @@ function modelPayload(result) {
 
 /** Classify sampled JPEGs in batches of twelve; unrecognized labels normalize to other. */
 export const SHOT_CLASSIFY_ATTEMPTS = 3;
+// Free-tier Gemini sheds load with brief 503s; llm_client then holds the model for its retryAfterMs (60 s). A retryable
+// provider failure waits that long (5 s - 180 s) and tries again, up to this many times per batch (2026-10-20: three
+// immediate retries into the cooldown failed the whole benchmark while the provider was healthy).
+export const SHOT_TRANSIENT_ATTEMPTS = 5;
+const transientWaitMs = error => Math.min(180_000, Math.max(5_000, Number(error?.retryAfterMs) || 60_000));
 
-export async function classifyShots({frames, callModel} = {}) {
+export async function classifyShots({frames, callModel, sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
   if (!Array.isArray(frames)) throw new TypeError("frames must be an array");
   if (typeof callModel !== "function") throw new TypeError("callModel must be a function");
   const output = [];
@@ -187,6 +192,7 @@ export async function classifyShots({frames, callModel} = {}) {
     ].join("\n");
     // A malformed or incomplete reply is retried (up to SHOT_CLASSIFY_ATTEMPTS calls per batch) before the measurement fails.
     let byIndex = null, lastError = null;
+    let transientFailures = 0;
     for (let attempt = 1; attempt <= SHOT_CLASSIFY_ATTEMPTS && !byIndex; attempt++) {
       try {
         const parsed = modelPayload(await callModel({
@@ -209,7 +215,16 @@ export async function classifyShots({frames, callModel} = {}) {
         const missing = indexes.find(index => !labels.has(index));
         if (missing !== undefined) throw new Error(`shot classifier omitted frame index ${missing}`);
         byIndex = labels;
-      } catch (error) { lastError = error; console.error(`shot classifier attempt ${attempt}/${SHOT_CLASSIFY_ATTEMPTS} for frames ${indexes[0]}-${indexes.at(-1)}: ${String(error?.message || error).slice(0, 200)}`); }
+      } catch (error) {
+        lastError = error;
+        console.error(`shot classifier attempt ${attempt}/${SHOT_CLASSIFY_ATTEMPTS} for frames ${indexes[0]}-${indexes.at(-1)}: ${String(error?.message || error).slice(0, 200)}`);
+        if (error?.retryable === true && ++transientFailures < SHOT_TRANSIENT_ATTEMPTS) {
+          const waitMs = transientWaitMs(error);
+          console.error(`shot classifier: provider temporarily unavailable; waiting ${Math.round(waitMs / 1000)} s before retrying (${transientFailures}/${SHOT_TRANSIENT_ATTEMPTS - 1})`);
+          await sleep(waitMs);
+          attempt--; // a transient provider failure does not use up a malformed-reply attempt
+        }
+      }
     }
     if (!byIndex) throw lastError;
     for (const index of indexes) {
