@@ -7790,6 +7790,30 @@
         {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p00-freezes-channel-benchmark",
+      "statement": "P00 freezes a valid BenchmarkV1 at the path selected by build/channel_project.json domainStrategy; an invalid present benchmark blocks P00, and authoring uses the same default or requires an explicit --benchmark input.",
+      "source": "plan/orders/W690/W690.opus.md A00 channel-benchmark; W698b benchmark binding work order",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_stage_runtime.mjs",
+          "symbol": "channelBenchmarkPath"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/author_episode.mjs",
+          "symbol": "benchmarkInput"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698b_benchmark_binding.mjs",
+          "symbol": "P00 freezes only an existing valid channel BenchmarkV1",
+          "assertion": "assert.equal(frozen.identity.inputHashes[relative], hash);"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
