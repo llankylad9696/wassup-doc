@@ -45,7 +45,7 @@ try {
   };
   const fetchHtml = async () => html;
   const resolved = await resolveSourcePagePair({sourceRef:opportunity.context.sources[0],opportunity,root:projectRoot,episodeId,runId,fetchHtml,download:downloadFactory()});
-  assert.equal(resolved.status,"RESOLVED");
+  assert.equal(resolved.status,"RESOLVED",JSON.stringify(resolved).slice(0,600));
   assert.equal(resolved.value.states[0].date,"2000-07-06");
   assert.equal(resolved.value.states[1].date,"2022-07-03");
   assert.equal(resolved.value.placeId,"place-lake-mead");
