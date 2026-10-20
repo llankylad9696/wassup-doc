@@ -1023,6 +1023,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/topic_select.mjs",
   "build/tools/topic_select.mjs",
   "build/tools/test_w690k_topic_select.mjs",
+  "build/tools/lib/authoring_call_ceilings.mjs",
+  "build/tools/test_supervisor_policy_real_config.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",

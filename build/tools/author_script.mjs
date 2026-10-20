@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
 import {authorScript, writeP01Package} from "./lib/script_authoring.mjs";
 
@@ -145,8 +146,6 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const routingFile = path.join(root, "build", "config", "llm_routing.json");
   const routing = readJsonFile(routingFile, "LLM route config");
   const supervisorPolicy = readJsonFile(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
-  const ceilings = supervisorPolicy.creativeAuthor?.maxCallsPerEpisode;
-  if (!ceilings || typeof ceilings !== "object") throw new Error("SUPERVISOR_POLICY creativeAuthor call ceilings are missing");
   const taskCalls = new Map();
   const routeEvidence = {};
   for (const task of ["script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
@@ -156,7 +155,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   }
   const callModel = async (task, {system, user} = {}) => {
     const route = routing.tasks?.[task];
-    const maxCalls = Number(ceilings[task]);
+    const maxCalls = authoringCallCeiling(supervisorPolicy, task);
     const used = taskCalls.get(task) || 0;
     if (!route || !Number.isInteger(maxCalls) || maxCalls < 1) throw new Error(`${task} route or SUPERVISOR_POLICY ceiling is missing`);
     if (used >= maxCalls) throw new Error(`${task} exceeded its SUPERVISOR_POLICY call ceiling`);
