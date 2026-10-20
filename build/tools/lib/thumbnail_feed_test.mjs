@@ -318,7 +318,8 @@ export async function rankThumbnailCandidates({root, candidates, competitorRefs,
         const positions = seededShuffle(seed, candidate.candidateId, trial);
         const candidateTile = positions[0];
         const tiles = Array(6);
-        tiles[candidateTile - 1] = {imagePath: candidate.path, title: candidate.title, channel: "Your channel"};
+        // The candidate carries its real channel name: a "Your channel" label would give it away to the judge.
+        tiles[candidateTile - 1] = {imagePath: candidate.path, title: candidate.title, channel: String(candidate.channel || "")};
         for (let index = 0; index < selected.length; index += 1) {
           const position = positions[index + 1];
           tiles[position - 1] = {imagePath: selected[index].path, title: selected[index].title, channel: selected[index].channel};
