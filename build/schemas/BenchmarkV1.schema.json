@@ -72,6 +72,31 @@
         "body": {"$ref": "#/$defs/cutBand"},
         "final_60s": {"$ref": "#/$defs/cutBand"}
       }
+    },
+    "permissionAttestedBy": {"const": "user (DECISIONS 2026-10-20)"},
+    "shotLenMs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hook_0_30s", "build_30_120s", "body", "final_60s", "wholeVideo"],
+      "properties": {
+        "hook_0_30s": {"$ref": "#/$defs/band"},
+        "build_30_120s": {"$ref": "#/$defs/band"},
+        "body": {"$ref": "#/$defs/band"},
+        "final_60s": {"$ref": "#/$defs/band"},
+        "wholeVideo": {"$ref": "#/$defs/band"}
+      }
+    },
+    "shotTypeMix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hook_0_30s", "build_30_120s", "body", "final_60s", "overall"],
+      "properties": {
+        "hook_0_30s": {"$ref": "#/$defs/shotTypeSection"},
+        "build_30_120s": {"$ref": "#/$defs/shotTypeSection"},
+        "body": {"$ref": "#/$defs/shotTypeSection"},
+        "final_60s": {"$ref": "#/$defs/shotTypeSection"},
+        "overall": {"$ref": "#/$defs/shotTypeSection"}
+      }
     }
   },
   "$defs": {
@@ -96,7 +121,24 @@
         "median": {"type": "number"},
         "p75": {"type": "number"},
         "n": {"type": "integer", "minimum": 0},
-        "source": {"const": "W49-VISCOMP"}
+        "source": {"enum": ["W49-VISCOMP", "W692-measured"]}
+      }
+    },
+    "shotTypeSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archival-film", "archival-photo", "modern-footage", "aerial-drone", "map", "diagram-or-3d", "text-card", "talking-head", "ai-generated-look", "other"],
+      "properties": {
+        "archival-film": {"$ref": "#/$defs/band"},
+        "archival-photo": {"$ref": "#/$defs/band"},
+        "modern-footage": {"$ref": "#/$defs/band"},
+        "aerial-drone": {"$ref": "#/$defs/band"},
+        "map": {"$ref": "#/$defs/band"},
+        "diagram-or-3d": {"$ref": "#/$defs/band"},
+        "text-card": {"$ref": "#/$defs/band"},
+        "talking-head": {"$ref": "#/$defs/band"},
+        "ai-generated-look": {"$ref": "#/$defs/band"},
+        "other": {"$ref": "#/$defs/band"}
       }
     },
     "metrics": {

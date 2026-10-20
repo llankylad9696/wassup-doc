@@ -46,7 +46,8 @@
     "maxCallsPerEpisode": {
       "script-independent-review": 10,
       "script-pairwise-review": 10,
-      "research-extract": 400
+      "research-extract": 400,
+      "benchmark-shot-classify": 200
     }
   },
   "costPolicy": "build/config/llm_routing.json",

@@ -1016,6 +1016,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/transcript_metrics.mjs",
   "build/tools/competitor_benchmark.mjs",
   "build/tools/test_w690g_benchmark.mjs",
+  "build/tools/lib/shot_measure.mjs",
+  "build/tools/test_w692_shot_measure.mjs",
   "build/tools/lib/script_authoring.mjs",
   "build/tools/author_script.mjs",
   "build/tools/test_w690h_script_authoring.mjs",
