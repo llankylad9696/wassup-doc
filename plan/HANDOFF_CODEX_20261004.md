@@ -6260,3 +6260,13 @@ Next: topic decision (A01) from probes + plan/orders/W691/notes_director.md -> D
 W690l (A-stage orchestration + EXECUTION_MAP + shot-bank seed), W690m (golden episode on ship), W690j (upload approval-gated + analytics)
 with verified anchors; live research retrieval after W690n collect; golden live run; EP001.
 Waiting on user: EP001/_work purge (85 GB), --i-have-permission for competitor cut decomposition, W326 blob history rewrite + push.
+
+## UPDATE 491 - 2026-10-20 ~09:10 local (FINAL STRETCH)
+
+W690n (A02 research retrieval) COLLECTED (1c9c14e). Dispatched: W690j (U01 approval-gated private upload + A07 analytics; order
+465a86c) and W690k (A01 topic select scoring; order 1203574) - both Luna, net=0, worktrees .worktrees/W690j and .worktrees/W690k.
+Both add rows to rule_registry.json + gate_file_tiers.mjs: second collect will hit rc 65 -> merge main into the lane worktree,
+union-resolve, recollect. Topic probes still running (hoover done: ~119 video items; suez/empire/erie next).
+Next: collect j/k; run topic_select over W691 raw + the four probe pulls -> DECISIONS topic row; write W690l (A-stage orchestration,
+EXECUTION_MAP, P04 shot-bank seed) and W690m (golden on ship). User still needs: Google OAuth desktop client + one-time consent for
+upload/analytics (youtube_auth.mjs after W690j), plus the three pending approvals in UPDATE 490.
