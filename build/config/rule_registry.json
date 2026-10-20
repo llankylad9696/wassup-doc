@@ -977,6 +977,16 @@
       "status": "enforced"
     },
     {
+      "id": "yt-dlp-js-runtime",
+      "statement": "Every YouTube yt-dlp invocation selects the Node JavaScript runtime; yt-dlp deprecated runtime-less YouTube extraction and may miss formats without one.",
+      "source": "Director 2026-10-20 (yt-dlp 2026.08.19 deprecation warning during the competitor benchmark rerun)",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/yt_dlp_args.mjs", "symbol": "withYtDlpJsRuntime"},
+        {"kind": "test", "file": "build/tools/test_yt_dlp_js_runtime.mjs", "symbol": "yt-dlp-js-runtime", "assertion": "full source download selects the Node runtime"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p12-rights-complete-or-listed",
       "statement": "P12 records a valid rights status and licence basis for every used asset; items needing review remain in the delivery ledger and are listed for the user before upload.",
       "source": "plan/orders/W698e/report.md steps 1-3 (2026-10-20)",

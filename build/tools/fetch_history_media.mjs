@@ -53,6 +53,7 @@ import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slic
 import {requireStageContext} from "./lib/stage_context.mjs";
 import {contentClassFor, providerFitsContentClass, providerProfileSupportsMediaType} from "./lib/sourcing_query_planner.mjs";
 import {createS12PoolRouting} from "./lib/s12_pool_routing.mjs";
+import {YT_DLP_JS_RUNTIME_ARGS} from "./lib/yt_dlp_args.mjs";
 
 export {buildPoolSearchJobs, poolOutputMediaType, selectS12Flow} from "./lib/media_pool_adapter.mjs";
 export {createS12PoolRouting} from "./lib/s12_pool_routing.mjs";
@@ -142,7 +143,7 @@ export async function materializeYoutubeSource(url, dest, {maxDurationSec = 300,
   fs.mkdirSync(path.dirname(dest), {recursive:true});
   let lastError = "";
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const result = spawn(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
+    const result = spawn(cmd, [...pre, ...YT_DLP_JS_RUNTIME_ARGS, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
     if (result.status === 0 && fs.existsSync(dest)) {
       const bytes = fs.statSync(dest).size;
       return {bytes, contentType:"video/mp4", detectedKind:"video"};
@@ -163,7 +164,7 @@ export function buildYoutubeReviewExcerptArgs({url, outputTemplate, maxSeconds =
   const cap = Number(maxSeconds);
   if (!Number.isFinite(cap) || cap <= 0 || cap > 9) throw new Error("YouTube review excerpt length must be within the nine-second limit");
   if (!outputTemplate) throw new Error("YouTube review excerpt output template is required");
-  return ["--ignore-config","--no-warnings","--no-playlist","--max-downloads","1","--download-sections",`*0.000-${cap.toFixed(3)}`,
+  return ["--ignore-config",...YT_DLP_JS_RUNTIME_ARGS,"--no-warnings","--no-playlist","--max-downloads","1","--download-sections",`*0.000-${cap.toFixed(3)}`,
     "--force-keyframes-at-cuts","--format","bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a][acodec^=mp4a]/b[ext=mp4]",
     "--format-sort","res,codec:h264,acodec:aac","--merge-output-format","mp4",...(ffmpegPath?["--ffmpeg-location",ffmpegPath]:[]),
     "--output",outputTemplate,url];

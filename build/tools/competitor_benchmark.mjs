@@ -9,6 +9,7 @@ import {bands, parseVttWords, transcriptMetrics} from "./lib/transcript_metrics.
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {classifyShots, detectCuts, shotStats, shotTypeMix, SHOT_LABELS, SHOT_SECTIONS, sampleShotFrames} from "./lib/shot_measure.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {withYtDlpJsRuntime} from "./lib/yt_dlp_args.mjs";
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{1,64}$/u;
 const METRIC_PATHS = Object.freeze([
@@ -56,7 +57,7 @@ function defaultYtDlpRunner() {
     const check = spawnSync("python", ["-m", "yt_dlp", "--version"], {shell: false, windowsHide: true, encoding: "utf8"});
     if (check.status !== 0) throw new Error("yt-dlp is unavailable");
   }
-  return args => execFileSync(yt.cmd, [...yt.pre, ...args], {
+  return args => execFileSync(yt.cmd, [...yt.pre, ...withYtDlpJsRuntime(args)], {
     shell: false,
     windowsHide: true,
     encoding: "utf8",

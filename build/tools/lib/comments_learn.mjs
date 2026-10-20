@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync as nodeSpawnSync } from "node:child_process";
+import {withYtDlpJsRuntime} from "./yt_dlp_args.mjs";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{6,20}$/;
 const REQUEST_PATTERNS = [
@@ -205,7 +206,7 @@ export function buildYtDlpCommentArgs(videoId, maxComments = 100) {
 }
 
 function runYtDlp(args, { root = process.cwd(), env = process.env, spawnSyncImpl = nodeSpawnSync } = {}) {
-  const result = spawnSyncImpl(ytDlpBinary(root, env), args, {
+  const result = spawnSyncImpl(ytDlpBinary(root, env), withYtDlpJsRuntime(args), {
     encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024, timeout: 180000,
   });
   if (result.error) throw providerError(`yt-dlp could not complete: ${result.error.message}`);
