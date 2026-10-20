@@ -424,6 +424,15 @@
       "maxTokens": 4000,
       "mayAccept": false
     },
+    "benchmark-shot-classify": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "maxTokens": 3000,
+      "mayAccept": false
+    },
     "p01-context-extract": {
       "provider": "codex-subscription",
       "model": "gpt-6-luna",

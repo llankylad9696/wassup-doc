@@ -480,6 +480,30 @@
       "status": "enforced"
     },
     {
+      "id": "competitor-shot-decomposition-measured",
+      "statement": "Competitor shot measurements require an explicit YouTube permission attestation, classify sampled shots into the fixed shot-type set, and delete temporary references and frames even when classification fails; measured cut cadence replaces W49-VISCOMP only with at least five measured videos.",
+      "source": "W692 work order; DECISIONS 2026-10-20 user permission",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/shot_measure.mjs",
+          "symbol": "export function detectCuts"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/competitor_benchmark.mjs",
+          "symbol": "async function measureShots"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w692_shot_measure.mjs",
+          "symbol": "temporary media cleanup",
+          "assertion": "temporary media cleanup"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "script-authoring-scored-revisions",
       "statement": "A04 script authoring scores each Opus draft against competitor benchmark bands, requires at least three revisions, performs independent and blind pairwise review, and publishes only the highest-scoring revised draft as a P01 package.",
       "source": "plan/orders/W690/W690.opus.md A04 script-loop; W690h acceptance contract",
