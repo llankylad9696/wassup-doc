@@ -748,13 +748,37 @@
     "script-draft": {
       "provider": "claude-local",
       "model": "claude-opus-5-5",
-      "maxTokens": 4000,
+      "maxTokens": 16000,
       "mayAccept": false
     },
     "script-revise": {
       "provider": "claude-local",
       "model": "claude-opus-5-5",
-      "maxTokens": 4000,
+      "maxTokens": 16000,
+      "mayAccept": false
+    },
+    "script-outline": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 8000,
+      "mayAccept": false
+    },
+    "script-independent-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "script-pairwise-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "maxTokens": 3000,
       "mayAccept": false
     },
     "storyboard-revision-draft": {

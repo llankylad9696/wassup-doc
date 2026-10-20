@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScriptScoreV1.schema.json",
+  "title": "ScriptScoreV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["draftIndex", "metrics", "checks", "score"],
+  "properties": {
+    "draftIndex": {"type": "integer", "minimum": 1},
+    "metrics": {"type": "object"},
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "actual", "target"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "status": {"enum": ["PASS", "FAIL"]},
+          "actual": {},
+          "target": {}
+        }
+      }
+    },
+    "score": {"type": "number", "minimum": 0, "maximum": 100}
+  }
+}
