@@ -25,6 +25,12 @@ test("qualification refresh plans expired PASS receipts and skips ineligible inp
     assert.ok(base.skipped.some(row=>row.providerId==="d"&&row.reason==="no-receipt"));
     assert.ok(!base.planned.some(row=>row.providerId==="e"));
     assert.deepEqual(planQualificationRefresh({root,now,withinHours:200}).planned.map(row=>row.providerId),["a","b","c"]);
+    // A FAIL receipt is retried once it is an hour old, never skipped forever; a fresh FAIL waits.
+    writeJson(root,"plan/orders/W287/receipts/b.live.receipt.json",{verdict:"FAIL",recordedAt:new Date(now-2*3600000).toISOString()});
+    writeJson(root,"plan/orders/W287/receipts/c.live.receipt.json",{verdict:"FAIL",recordedAt:new Date(now-10*60000).toISOString()});
+    const retry=planQualificationRefresh({root,now});
+    assert.deepEqual(retry.planned.map(row=>[row.providerId,row.reason]),[["a","expired"],["b","failed-retry"]]);
+    assert.ok(retry.skipped.some(row=>row.providerId==="c"&&row.reason==="recent-fail"));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 

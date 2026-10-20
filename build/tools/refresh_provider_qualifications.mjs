@@ -8,6 +8,7 @@ import {VALIDATE_ONCE_CEILING_MS} from "./lib/provider_qualification_release.mjs
 
 const DEFAULT_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const HOUR_MS=3600000;
+export const FAIL_RETRY_AFTER_MS=HOUR_MS;
 
 function readJson(file){return JSON.parse(fs.readFileSync(file,"utf8"));}
 
@@ -25,10 +26,13 @@ export function planQualificationRefresh({root,now=Date.now(),withinHours=0}={})
     if(!fs.existsSync(receiptPath)){skipped.push({providerId:provider.id,reason:"no-receipt"});continue;}
     let receipt;
     try{receipt=readJson(receiptPath);}catch{skipped.push({providerId:provider.id,reason:"invalid-receipt"});continue;}
-    if(receipt.verdict!=="PASS"){skipped.push({providerId:provider.id,reason:"verdict-not-pass"});continue;}
     const observedMs=Date.parse(receipt.recordedAt||receipt.probedAt||receipt.createdAt);
     if(!Number.isFinite(observedMs)){skipped.push({providerId:provider.id,reason:"invalid-observed-at"});continue;}
     const observedAt=new Date(observedMs).toISOString();
+    // A FAIL receipt is re-probed once it is an hour old: skipping it forever turned one slow or throttled live probe into a
+    // permanently unqualified provider (Openverse 2026-10-20: a 35-48 s response hit the 30 s probe deadline).
+    if(receipt.verdict==="FAIL"){if(now-observedMs>=FAIL_RETRY_AFTER_MS)planned.push({providerId:provider.id,observedAt,reason:"failed-retry"});else skipped.push({providerId:provider.id,reason:"recent-fail"});continue;}
+    if(receipt.verdict!=="PASS"){skipped.push({providerId:provider.id,reason:"verdict-not-pass"});continue;}
     if(now-observedMs>=VALIDATE_ONCE_CEILING_MS-withinHours*HOUR_MS)planned.push({providerId:provider.id,observedAt,reason:"expired"});
   }
   planned.sort((a,b)=>a.providerId.localeCompare(b.providerId));
