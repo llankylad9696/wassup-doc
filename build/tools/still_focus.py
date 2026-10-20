@@ -72,6 +72,15 @@ def detect_faces(image: np.ndarray) -> list[dict[str, float]]:
     return [{**bbox_from_xyxy(x, y, x + w, y + h, width, height), "confidence": round(min(0.98, 0.76 + (w * h) / (width * height) * 2.0), 4)} for x, y, w, h in detections]
 
 
+FLAT_IMAGE_STD = 4.0
+
+
+def is_flat(image: np.ndarray) -> bool:
+    """True when every colour channel is nearly constant (std over all values would count a solid colour as varied)."""
+    channels = image.reshape(-1, image.shape[2]) if image.ndim == 3 else image.reshape(-1, 1)
+    return float(np.std(channels.astype(np.float32), axis=0).max()) < FLAT_IMAGE_STD
+
+
 def normalize_map(value: np.ndarray) -> np.ndarray:
     value = np.nan_to_num(value.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     lo, hi = float(value.min()), float(value.max())
@@ -245,7 +254,9 @@ def main() -> int:
         },
         "safeFrame": {"x": 0.08, "y": 0.10, "w": 0.84, "h": 0.80, "ruleOfThirds": [[0.333333, 0.333333], [0.666667, 0.333333], [0.333333, 0.666667], [0.666667, 0.666667]]},
     }
-    if args.parallax and args.mask_output and float(confidence) >= 0.55:
+    # GrabCut never returns on a featureless image (measured 2026-10-20: >200 s on a solid 1280x720 PNG, 0 s skipped);
+    # a flat image has no subject to cut out, so no mask is written.
+    if args.parallax and args.mask_output and float(confidence) >= 0.55 and not is_flat(image):
         mask_path = Path(args.mask_output).expanduser().resolve()
         if write_grabcut_mask(image, focus, mask_path):
             output["mask"] = {"file": str(mask_path), "kind": "grabcut-alpha"}

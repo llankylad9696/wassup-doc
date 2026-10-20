@@ -84,5 +84,15 @@ assert.ok(parallax.assets.some(asset => asset.role === "foreground-mask"));
 const bad = path.join(root, "missing.png");
 assert.throws(() => analyzeStill({ image: bad, cacheDir: cache }), error => error instanceof StillFocusError && error.code === "IMAGE_UNREADABLE");
 
+// A featureless background (common for generated solid-colour thumbnail backgrounds) must finish quickly: GrabCut never
+// returned on one (2026-10-20, >200 s), so still_focus.py writes no mask for a flat image.
+const flat = path.join(root, "flat.png");
+await sharp({create: {width: 1280, height: 720, channels: 3, background: {r: 16, g: 32, b: 48}}}).png().toFile(flat);
+const flatStarted = Date.now();
+const flatResult = analyzeStill({image: flat, cacheDir: path.join(root, "flat-cache"), options: {parallax: true}});
+assert.ok(Date.now() - flatStarted < 20_000, "flat image focus analysis finishes in under 20 s");
+assert.equal(flatResult.ok, true);
+assert.ok(!flatResult.mask, "no cut-out mask for a flat image");
+
 removeTempDirSafe(root);
 console.log("test_still_motion: PASS (focus proxy, cache identity, mask path, cover-scale extremes, deterministic pan, treatment contract and parallax fallback)");
