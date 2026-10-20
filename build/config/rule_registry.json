@@ -863,6 +863,94 @@
       "status": "enforced"
     },
     {
+      "id": "p07-shot-pacing-bands",
+      "statement": "P07 derives per-section shot pacing bands from a frozen channel benchmark or the registered defaults, splits long allocation units at word boundaries, and rejects shots over the section maximum.",
+      "source": "plan/orders/W696e/W696e.md; amended W696e order (2026-10-20)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/storyboard_variety.mjs",
+          "symbol": "VARIETY_SHOT_TOO_LONG"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696e_shot_pacing.mjs",
+          "symbol": "P07 shot pacing",
+          "assertion": "assert.equal(tooLongResult.violations[0].code,\"VARIETY_SHOT_TOO_LONG\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p-stage-storage-check-and-run-ledger",
+      "statement": "Every context-bound P-stage attempt checks free space on the episode volume and the episode work directory before its producer runs, then appends one RunLedger entry with output bytes and elapsed time without masking the stage result on ledger failure.",
+      "source": "plan/orders/W696d/W696d.md (2026-10-20)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/production_storage.mjs",
+          "symbol": "checkStageStorage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696d_stage_storage_ledger.mjs",
+          "symbol": "storage block prevents the producer",
+          "assertion": "assert.equal(result.error.code,\"CAPABILITY_BLOCK\")"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p13-studio-sheet-community-post-episode-report",
+      "statement": "After current P12 delivery verification, P13 writes a hash-bound manual YouTube Studio sheet, deterministic community-post draft, and RunLedger episode cost/time report as plain close outputs.",
+      "source": "plan/orders/W696c/W696c.md steps 1-5 (frozen 2026-10-20)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p_delivery_adapters.mjs", "symbol": "produceP13"},
+        {"kind": "validator", "file": "build/tools/lib/studio_upload_sheet.mjs", "symbol": "buildStudioSheet"},
+        {"kind": "validator", "file": "build/tools/lib/episode_close_report.mjs", "symbol": "buildEpisodeReport"},
+        {"kind": "test", "file": "build/tools/test_w696c_close_outputs.mjs", "symbol": "p13-studio-sheet-community-post-episode-report", "assertion": "P13 writes all close output files and binds their sha256 values"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "archival-video-conform",
+      "statement": "Archival video derivatives conform frame cadence by duplicate or drop, blur-fill narrow archival picture to delivery dimensions, and strip source audio without changing native playback speed.",
+      "source": "plan/orders/W696b (frozen 2026-10-20); build/config/media_enhance_policy.json archivalConform",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p_media_enhance.mjs",
+          "symbol": "enhancePSelectedMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696b_archival_conform.mjs",
+          "symbol": "archival-video-conform",
+          "assertion": "archival-video-conform: archival inputs get fps conform, blur fill, and stripped audio"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "final-media-qa-assembled-file",
+      "statement": "P12 measures loudness, picture and audio defects, photosensitivity flashes, stream synchronization, and caption text accuracy against the assembled final file before accepting the delivery package.",
+      "source": "build/tools/lib/final_media_qa.mjs; build/schemas/FinalMediaQaV1.schema.json; plan/orders/W696a",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/final_media_qa.mjs",
+          "symbol": "runFinalMediaQa"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w696a_final_media_qa.mjs",
+          "symbol": "W696a FINAL MEDIA QA PASS",
+          "assertion": "assert.equal(report.status, \"PASS\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "archive-pull-per-media-type-params-nara-film",
       "statement": "Archive pulls support provider and media-type query parameters; NARA video, image, and document searches use their matching typeOfMaterials values, and video selection recognizes WMV while preferring higher-quality available formats.",
       "source": "build/config/archive_pull_policy.json; build/tools/lib/archive_pull.mjs; build/tools/lib/providers/archival_sources.mjs; plan/orders/W690o",
@@ -6576,44 +6664,6 @@
       ],
       "status": "enforced"
     },
-{
-      "id": "w606-flash-lite-media-review",
-      "statement": "P12 actual-media and watch-through image/audio plus P09 audio use qualified Gemini 3.5 Flash-Lite with Google request format; Gemini 3.8 Flash checks only uncertain or repair-triggering verdicts under a forty-call episode cap, and an unavailable escalation remains typed and recorded.",
-      "source": "user 2026-10-15: so p12 should use the same setup us our upgraded p005 if it is suitable on the models with lots of allowance and 3.8flash for specific use cases",
-      "enforcement": [
-        {
-          "kind": "guard",
-          "file": "build/tools/lib/gemini_media_escalation.mjs",
-          "symbol": "validateGeminiMediaEscalationRoute"
-        },
-        {
-          "kind": "test",
-          "file": "build/tools/test_w606_model_route_contract_check.mjs",
-          "symbol": "maxCallsPerEpisode",
-          "assertion": "assert.equal(route.group.maxCallsPerEpisode,40);"
-        }
-      ],
-      "status": "enforced"
-    },
-{
-      "id": "model-route-live-contract-check",
-      "statement": "A live P12/P09 model-route contract check sends two real benchmark items per route and a forced escalation through production request building, parsing, validation and receipts; it must report VALUE verdicts.",
-      "source": "user W606 work order, DECISIONS wrap-up step 4",
-      "enforcement": [
-        {
-          "kind": "guard",
-          "file": "build/tools/live_model_route_contract_check.mjs",
-          "symbol": "liveRun"
-        },
-        {
-          "kind": "test",
-          "file": "build/tools/test_w606_model_route_contract_check.mjs",
-          "symbol": "DRY_VALID",
-          "assertion": "assert.equal(result.status,\"DRY_VALID\");"
-        }
-      ],
-      "status": "enforced"
-    },
     {
       "id": "held-failure-releases-on-adopted-engine",
       "statement": "A held P-stage classification records its adopted engine tree, retries once after a different tree is adopted, and is held again if the failure recurs on that tree. A typed retry time that has elapsed is eligible in readiness exactly as in parkUnchanged (EP001 P03 2026-10-16).",
@@ -7649,7 +7699,6 @@
       ],
       "status": "enforced"
     },
-    {"id":"p12-accepts-confirmed-tiebreak-fallback","statement":"P12 actual-media PASS judgments require an independent confirmation; unresolved accepts use a bounded tie-break fallback and never stop production.","source":"plan/orders/W648/W648.opus.md steps 1-4 (frozen 2026-10-18)","enforcement":[{"symbol":"function majorityAnswers","file":"build/tools/lib/gemini_actual_media_observer.mjs","kind":"validator"},{"symbol":"image-only review requests are valid for the P12 fallback","assertion":"image-only review requests are valid for the P12 fallback","file":"build/tools/test_gemini_actual_media_observer.mjs","kind":"test"}],"status":"enforced"},
     {
       "id": "config-governance-local-vision-models",
       "statement": "build/config/local_vision_models.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
@@ -7741,9 +7790,7 @@
         {"kind":"test","file":"build/tools/test_route_requalification.mjs","symbol":"requalification hook follows profile binding and precedes HEAD capture","assertion":"requalification hook follows profile binding and precedes HEAD capture"}
       ],
       "status": "enforced"
-    },
-    {"id":"archival-provider-measured-limits","statement":"Archival provider pacing is set from each key's measured quota, and providers sharing one account share one bucket.","source":"W675 design steps 1-4; DECISIONS: Proactive key-aware rate pacing (2026-10-19)","enforcement":[{"kind":"validator","file":"build/tools/lib/provider_rate_limits.mjs","symbol":"sharedBucket"},{"kind":"test","file":"build/tools/test_w537_media_pacing.mjs","symbol":"archival-provider-measured-limits","assertion":"archival-provider-measured-limits: commons-agency observes the Wikimedia reservation in the shared bucket"}],"status":"enforced"},
-    {"id":"wikimedia-robot-policy-media","statement":"Wikimedia media downloads keep total concurrency <= 2 and <= 25 Mbps over 10 s across upload and thumb hosts.","source":"plan/orders/W676/W676.opus.md steps 1-6 (frozen 2026-10-19)","enforcement":[{"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"p05HostKey"},{"kind":"validator","file":"build/config/p05_demand.json","symbol":"downloadHostBandwidth"},{"kind":"test","file":"build/tools/test_wikimedia_media_policy.mjs","symbol":"upload and thumb hosts share the two-download limit","assertion":"upload and thumb hosts share the two-download limit"}],"status":"enforced"}
+    }
   ],
   "memoryCoverage": {
     "feedback_ship_wallclock_review.md": [

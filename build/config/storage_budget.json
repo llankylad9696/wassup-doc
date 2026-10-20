@@ -9,5 +9,10 @@
     { "id": "tmp", "path": ".tmp", "budgetBytes": 1073741824, "reclaim": "manual" },
     { "id": "channels", "path": "../channels", "budgetBytes": 21474836480, "reclaim": "purge-episode-media" }
   ],
-  "workspaceTotal": 42949672960
+  "workspaceTotal": 42949672960,
+  "production": {
+    "minFreeBytes": 21474836480,
+    "episodeWorkBudgetBytes": 64424509440,
+    "episodeWorkDir": "videos/{episode}/_work"
+  }
 }

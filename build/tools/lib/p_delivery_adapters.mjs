@@ -29,6 +29,8 @@ import {appendEpisodeSignature} from "./episode_signatures.mjs";
 import {fingerprintSelectedAssets} from "./p_visual_integrity.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
+import {buildCommunityPost, buildStudioSheet, resolvePackageArtifacts} from "./studio_upload_sheet.mjs";
+import {buildEpisodeReport} from "./episode_close_report.mjs";
 import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
 import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256} from "./reuse_ledger.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
@@ -387,6 +389,36 @@ export async function produceP13(context, services = context?.services?.p13) {
   const verification = readJson(context.root, verificationRelative);
   const assembly = readJson(context.root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`);
   if (verification.episode !== context.episode || verification.status !== "delivery-verified" || verification.assemblyRunId !== assembly.assemblyRunId) throw new Error("P13 requires a valid current P12 delivery receipt");
+  currentP12Verification(context, verification);
+  const packageBinding = verification.packaging?.p12Package;
+  if (!packageBinding || typeof packageBinding.path !== "string" || !hashPattern.test(String(packageBinding.sha256 || "").replace(/^sha256:/u, ""))) {
+    throw new Error("P13 verified package field packaging.p12Package is missing or malformed");
+  }
+  const packageFile = safeFile(context.root, packageBinding.path);
+  if (!fs.existsSync(packageFile) || !fs.lstatSync(packageFile).isFile() || fs.lstatSync(packageFile).isSymbolicLink() ||
+      fileHash(packageFile) !== packageBinding.sha256.replace(/^sha256:/u, "")) throw new Error("P13 verified package field packaging.p12Package is missing or stale");
+  const packageDoc = readJson(context.root, packageBinding.path);
+  if (packageDoc.schemaVersion !== "P12DeliveryPackageV1" || packageDoc.episodeId !== context.episode || packageDoc.runId !== context.runId ||
+      packageDoc.finalSha256 !== verification.final.sha256.replace(/^sha256:/u, "")) throw new Error("P13 verified package identity is stale");
+  const verifiedPackage = resolvePackageArtifacts({root: context.root, episode: context.episode,
+    packageDoc: {...packageDoc, verifiedFinal: verification.final}});
+  const studioSheet = buildStudioSheet({root: context.root, episode: context.episode, packageDoc: verifiedPackage});
+  const communityPost = buildCommunityPost({packageDoc: verifiedPackage});
+  const report = buildEpisodeReport({root: context.root, episode: context.episode, runId: context.runId});
+  const closeFiles = [
+    {path: `videos/${context.episode}/STUDIO_UPLOAD_SHEET.md`, contents: studioSheet},
+    {path: `videos/${context.episode}/COMMUNITY_POST.md`, contents: communityPost},
+  ];
+  for (const row of closeFiles) {
+    const file = safeProjectFile(context.root, row.path, "P13 close output");
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    if (fs.existsSync(file) && (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink())) throw new Error(`P13 close output is not a regular file: ${row.path}`);
+    fs.writeFileSync(file, row.contents, "utf8");
+  }
+  const closePaths = [...closeFiles.map(row => row.path), report.jsonPath, report.markdownPath];
+  const closeManifest = {schemaVersion: "CloseOutputsV1", files: closePaths.map(relative => ({path: relative, sha256: fileHash(safeProjectFile(context.root, relative, "P13 close output hash"))}))};
+  const closeManifestPath = `videos/${context.episode}/CLOSE_OUTPUTS.json`;
+  writeJson(context.root, closeManifestPath, closeManifest);
   // Selected media may be purged by finalization. Reuse P10's source-hash cache, filling any gaps now.
   const fingerprints = new Map();
   const selected = services?.recordChannelMemory ? null : readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
