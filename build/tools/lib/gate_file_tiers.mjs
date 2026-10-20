@@ -1054,6 +1054,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/author_episode.mjs",
   "build/tools/author_episode.mjs",
   "build/tools/test_w690l_authoring_front_end.mjs",
+  "build/tools/test_w698a_beat_pauses.mjs",
   "build/tools/lib/research_refresh.mjs",
   "build/tools/research_refresh.mjs",
   "build/tools/test_w690q_research_refresh.mjs",

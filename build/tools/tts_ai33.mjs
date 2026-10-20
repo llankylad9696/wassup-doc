@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
 import {createAi33Client} from "./lib/ai33_client.mjs";
 import {flagValue, readJson, writeJson, safeName, timestamp, sha256File} from "./lib/files.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
@@ -12,27 +13,6 @@ import {requireProviderUseQualification, invalidateProviderUseQualification} fro
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd();
-const requireBin=createRequire(import.meta.url);
-const ffmpegBin=(()=>{try{const value=requireBin("ffmpeg-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffmpeg";}catch{return "ffmpeg";}})();
-const ffprobeBin=(()=>{try{const value=requireBin("ffprobe-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffprobe";}catch{return "ffprobe";}})();
-const args=process.argv.slice(2);const value=name=>flagValue(args,name);
-const client=createAi33Client(ROOT);
-if(args.includes("--list-voices")) {
-  const query=new URLSearchParams();for(const key of ["provider","language","gender"]) if(value(`--${key}`)) query.set(key,value(`--${key}`));
-  const voices=await client.get(`/v3/voices${query.size?`?${query}`:""}`);
-  const list=voices.data||voices.voices||voices;
-  console.log(JSON.stringify(list,null,2));process.exit(0);
-}
-const profile=loadLockedAi33NarrationProfile(ROOT);
-await requireProviderUseQualification({root:ROOT,providerId:"ai33",subject:{voiceId:profile.voiceId},probe:async()=>{const voices=await client.get("/v3/voices");const list=voices?.data||voices?.voices||voices;if(!JSON.stringify(list??null).includes(JSON.stringify(String(profile.voiceId))))throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});return {voiceListed:true};}});
-const episode=episodeFrom(ROOT);
-const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
-const spokenLocale=profile.locale||profile.language||"en-US";
-const spokenAbbreviations=profile.spokenTextAbbreviations||profile.spokenText?.abbreviations;
-const scriptArg=value("--script"), dialogueArg=value("--dialogue");
-if(!scriptArg&&!dialogueArg) throw new Error("Usage: npm.cmd run tts -- --script scripts/EP001/narration.txt --out assets/audio/narration/EP001.mp3 OR --dialogue dialogue.json");
-const out=path.resolve(ROOT,value("--out")||path.join("assets","audio","narration",`${safeName(value("--episode")||"narration")}.mp3`));
-fs.mkdirSync(path.dirname(out),{recursive:true});
 
 // Common narration abbreviations whose period must not be treated as a sentence boundary --
 // otherwise "Dr. Smith explained..." splits into a bare "Dr." fragment plus a detached remainder,
@@ -55,6 +35,115 @@ function chunks(text,max,maxSentenceWords=Infinity) {
   return result;
 }
 
+const normalizeWhitespace=value=>String(value??"").replace(/\s+/gu," ").trim();
+
+function validateBeatNarration(scriptText,beats) {
+  if(!Array.isArray(beats)||beats.length===0) throw new Error("Beat narration mismatch at beat <missing>: beats.json contains no beats");
+  const script=normalizeWhitespace(scriptText);let cursor=0;
+  for(let index=0;index<beats.length;index++) {
+    const beat=beats[index],id=typeof beat?.id==="string"?beat.id.trim():"";
+    if(!id) throw new Error(`beats.json beat at index ${index} is missing a non-empty id`);
+    if(typeof beat.narration!=="string"||!normalizeWhitespace(beat.narration)) throw new Error(`Beat narration mismatch at beat ${id}: narration is empty or invalid`);
+    const narration=normalizeWhitespace(beat.narration),expected=script.slice(cursor,cursor+narration.length);
+    if(expected!==narration) throw new Error(`Beat narration mismatch at beat ${id}: beat text differs from the narration script`);
+    cursor+=narration.length;
+    if(index<beats.length-1) {
+      if(script[cursor]!==" ") throw new Error(`Beat narration mismatch at beat ${id}: beat boundary does not align with the narration script`);
+      cursor++;
+    }
+  }
+  if(cursor<script.length) throw new Error(`Beat narration mismatch at beat ${String(beats.at(-1)?.id||"<missing>")}: beats do not cover the full narration script`);
+}
+
+export function planNarrationChunks(text,max,maxSentenceWords=Infinity,beats=null) {
+  if(beats==null) return chunks(text,max,maxSentenceWords).map(text=>({text,beatId:null,chapterId:null}));
+  if(!Array.isArray(beats)) throw new Error("beats.json requires a beats array");
+  validateBeatNarration(text,beats);
+  // Authored beats.json (script_authoring.mjs bindDirectorStructure) marks chapters with sectionStart/sectionTitle; an explicit
+  // chapterId wins when present. Each sectionStart opens the next chapter.
+  const planned=[];let section=0;
+  for(const beat of beats) {
+    const beatId=beat.id.trim();
+    if(beat.sectionStart===true)section++;
+    const chapterValue=beat.chapterId??(section>0?`section-${section}`:null);
+    if(chapterValue!=null&&(typeof chapterValue!=="string"||!chapterValue.trim())) throw new Error(`beats.json beat ${beatId} has an invalid chapterId`);
+    const chapterId=typeof chapterValue==="string"?chapterValue.trim():null;
+    for(const text of chunks(beat.narration,max,maxSentenceWords)) planned.push({text,beatId,chapterId});
+  }
+  return planned;
+}
+
+export function buildPausePlan(chunkRows,{beatsEnabled=false,pauses=null,legacyPauseMs=180,pauseScale=1}={}) {
+  if(!Number.isFinite(pauseScale)||pauseScale<0) throw new Error("narration pauseScale must be a non-negative number");
+  const readPause=(value,name)=>{
+    const number=Number(value);
+    if(!Number.isFinite(number)||number<0) throw new Error(`narration pauses.${name} must be a non-negative number`);
+    return number;
+  };
+  let sentenceMs,beatMs,chapterMs;
+  if(beatsEnabled) {
+    if(!pauses||typeof pauses!=="object") throw new Error("narration_profile.json requires pauses for beat-aware narration");
+    sentenceMs=readPause(pauses.sentenceMs,"sentenceMs");beatMs=readPause(pauses.beatMs,"beatMs");chapterMs=readPause(pauses.chapterMs,"chapterMs");
+  } else sentenceMs=readPause(legacyPauseMs,"interChunkPauseMs");
+  const result=[];
+  for(let index=0;index<chunkRows.length-1;index++) {
+    const current=chunkRows[index],next=chunkRows[index+1];let kind="sentence",baseMs=sentenceMs;
+    if(beatsEnabled&&next.chapterId&&next.chapterId!==current.chapterId) {kind="chapter";baseMs=chapterMs;}
+    else if(beatsEnabled&&next.beatId!==current.beatId) {kind="beat";baseMs=beatMs;}
+    result.push({afterChunk:index+1,ms:Math.round(baseMs*pauseScale),kind});
+  }
+  return result;
+}
+
+export function buildConcatArgs(parts,out,pausePlan) {
+  const ffargs=["-y"],sequence=[];let inputIndex=0;
+  for(let index=0;index<parts.length;index++) {
+    ffargs.push("-i",parts[index].file);sequence.push(`[${inputIndex}:a]`);inputIndex++;
+    const pause=pausePlan.find(row=>row.afterChunk===index+1);
+    if(index<parts.length-1&&pause?.ms>0){ffargs.push("-f","lavfi","-t",String(pause.ms/1000),"-i","anullsrc=r=44100:cl=mono");sequence.push(`[${inputIndex}:a]`);inputIndex++;}
+  }
+  return [...ffargs,"-filter_complex",`${sequence.join("")}concat=n=${sequence.length}:v=0:a=1[out]`,"-map","[out]","-c:a","libmp3lame","-q:a","2",out];
+}
+
+export async function synthesizePlannedNarration({text,maxChars,maxSentenceWords=Infinity,beats=null,pauses=null,legacyPauseMs=180,pauseScale=1,synth,concat}) {
+  if(typeof synth!=="function"||typeof concat!=="function") throw new TypeError("narration requires injected synth and concat functions");
+  const chunkRows=planNarrationChunks(text,maxChars,maxSentenceWords,beats);
+  const pausePlan=buildPausePlan(chunkRows,{beatsEnabled:beats!=null,pauses,legacyPauseMs,pauseScale});
+  const parts=[];
+  for(const [index,row] of chunkRows.entries()) parts.push(await synth({...row,index}));
+  const concatResult=await concat({parts,pausePlan,chunkRows});
+  return {parts,pausePlan,chunkRows,concatResult};
+}
+
+async function main() {
+const requireBin=createRequire(import.meta.url);
+const ffmpegBin=(()=>{try{const value=requireBin("ffmpeg-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffmpeg";}catch{return "ffmpeg";}})();
+const ffprobeBin=(()=>{try{const value=requireBin("ffprobe-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffprobe";}catch{return "ffprobe";}})();
+const args=process.argv.slice(2);const value=name=>flagValue(args,name);
+const client=createAi33Client(ROOT);
+if(args.includes("--list-voices")) {
+  const query=new URLSearchParams();for(const key of ["provider","language","gender"]) if(value(`--${key}`)) query.set(key,value(`--${key}`));
+  const voices=await client.get(`/v3/voices${query.size?`?${query}`:""}`);
+  const list=voices.data||voices.voices||voices;
+  console.log(JSON.stringify(list,null,2));process.exit(0);
+}
+const profile=loadLockedAi33NarrationProfile(ROOT);
+await requireProviderUseQualification({root:ROOT,providerId:"ai33",subject:{voiceId:profile.voiceId},probe:async()=>{
+  const voices=await client.get("/v3/voices"),list=voices?.data||voices?.voices||voices;
+  if(!JSON.stringify(list??null).includes(JSON.stringify(String(profile.voiceId)))) throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});
+  return {voiceListed:true};
+}});
+const episode=episodeFrom(ROOT);
+const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
+const spokenLocale=profile.locale||profile.language||"en-US";
+const spokenAbbreviations=profile.spokenTextAbbreviations||profile.spokenText?.abbreviations;
+const scriptArg=value("--script"), dialogueArg=value("--dialogue"), beatsProvided=args.includes("--beats"), beatsArg=value("--beats");
+if(!scriptArg&&!dialogueArg) throw new Error("Usage: npm.cmd run tts -- --script scripts/EP001/narration.txt --out assets/audio/narration/EP001.mp3 OR --dialogue dialogue.json");
+if(beatsProvided&&!beatsArg) throw new Error("--beats requires a path");
+if(beatsProvided&&dialogueArg) throw new Error("--beats can only be used with --script narration");
+const out=path.resolve(ROOT,value("--out")||path.join("assets","audio","narration",`${safeName(value("--episode")||"narration")}.mp3`));
+fs.mkdirSync(path.dirname(out),{recursive:true});
+
 async function synth(fields,index) {
   try {
   const created=await client.postForm(fields.speakers?"/v3/text-to-speech/dialogue":"/v3/text-to-speech",fields);
@@ -71,7 +160,8 @@ async function synth(fields,index) {
   }
 }
 
-const parts=[];
+let parts=[];
+let pausePlan=[];
 let transcriptText="";
 const sectionVoice=adaptiveContract?.values?.sections?.body?.voice||null;
 const voiceWpm=sectionVoice?.wordsPerMinute;
@@ -91,18 +181,25 @@ if(dialogueArg) {
   const scriptFile=path.resolve(ROOT,scriptArg);if(!fs.existsSync(scriptFile)) throw new Error(`Script missing: ${scriptFile}`);
   transcriptText=fs.readFileSync(scriptFile,"utf8").trim();if(!transcriptText) throw new Error("Narration script is empty");
   assertSpokenTextAllowed(transcriptText,{label:scriptArg,locale:spokenLocale,abbreviations:spokenAbbreviations});
-  for(const [index,part] of chunks(transcriptText,profile.chunkMaxChars,maxSentenceWords).entries()) parts.push(await synth({voice_id:profile.voiceId,text:part,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index));
-}
-if(parts.length===1) fs.copyFileSync(parts[0].file,out);
-else {
-  const ffargs=["-y"], filters=[], sequence=[];let inputIndex=0;
-  for(let index=0;index<parts.length;index++){
-    ffargs.push("-i",parts[index].file);sequence.push(`[${inputIndex}:a]`);inputIndex++;
-    if(index<parts.length-1&&interChunkPauseMs>0){ffargs.push("-f","lavfi","-t",String(interChunkPauseMs/1000),"-i","anullsrc=r=44100:cl=mono");sequence.push(`[${inputIndex}:a]`);inputIndex++;}
-  }
-  filters.push(`${sequence.join("")}concat=n=${sequence.length}:v=0:a=1[out]`);
-  const merge=spawnSync(ffmpegBin,[...ffargs,"-filter_complex",filters.join(";"),"-map","[out]","-c:a","libmp3lame","-q:a","2",out],{encoding:"utf8",shell:false,windowsHide:true});if(merge.status!==0) throw new Error(`ffmpeg narration concat failed: ${merge.stderr.slice(-1000)}`);
+  const beatsDoc=beatsProvided?readJson(path.resolve(ROOT,beatsArg)):null;
+  if(beatsProvided&&(!beatsDoc||!Array.isArray(beatsDoc.beats))) throw new Error("--beats file requires a beats array");
+  const rendered=await synthesizePlannedNarration({
+    text:transcriptText,maxChars:profile.chunkMaxChars,maxSentenceWords,beats:beatsProvided?beatsDoc.beats:null,
+    pauses:profile.pauses,legacyPauseMs:profile.interChunkPauseMs??180,pauseScale,
+    synth:({text,index})=>synth({voice_id:profile.voiceId,text,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index),
+    concat:async({parts:audioParts,pausePlan:plannedPauses})=>{
+      if(audioParts.length===1) fs.copyFileSync(audioParts[0].file,out);
+      else {
+        const merge=spawnSync(ffmpegBin,buildConcatArgs(audioParts,out,plannedPauses),{encoding:"utf8",shell:false,windowsHide:true});
+        if(merge.status!==0) throw new Error(`ffmpeg narration concat failed: ${merge.stderr.slice(-1000)}`);
+      }
+    },
+  });
+  parts=rendered.parts;pausePlan=rendered.pausePlan;
 }
 const probe=spawnSync(ffprobeBin,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8",shell:false,windowsHide:true});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
-writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
+writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
 console.log(`Narration created: ${path.relative(ROOT,out)} (${Number(probe.stdout.trim()).toFixed(1)}s). Listen-through remains mandatory.`);
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) main().catch(error=>{console.error(error);process.exitCode=1;});
