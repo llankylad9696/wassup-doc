@@ -147,7 +147,7 @@ async function testWritersRoomMeetsChannelStandards() {
     const fake = makeCallModel();
     const result = await authorScript({root: temp, topic: {id: "dam", title: "Hoover Dam"}, research, shotBank, benchmark, policy: {sensitive: {titleThumbnailForbiddenTerms: []}},
       channel, competitorTranscripts: competitors, callModel: fake.callModel, languagePolicy, episodeInputs: {episode: "EP902", title: "Hoover Dam", angle: "river"},
-      audienceInsights: {schemaVersion: 1, source: "competitor", channelSlug: "titanic-works", createdAt: "2026-10-20T00:00:00.000Z", commentCount: 1, videoCount: 1, inputSha256: "a".repeat(64),
+      researchSlug: "engineering-megaprojects", audienceInsights: {schemaVersion: 1, source: "competitor", channelSlug: "engineering-megaprojects", createdAt: "2026-10-20T00:00:00.000Z", commentCount: 1, videoCount: 1, inputSha256: "a".repeat(64),
         questions: [{text: "How was the river moved?", likes: 3, videoId: "v1"}], corrections: [], complaints: {}, praise: {}, topicRequests: []},
       improvementRules: "Answer the opening question with evidence.", seed: "w704", standards, maxRevisions: 4});
     const first = result.drafts[0].score.checks;

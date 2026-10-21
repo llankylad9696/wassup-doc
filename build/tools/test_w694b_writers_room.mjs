@@ -48,7 +48,8 @@ const memory = {
   }],
 };
 const audienceInsights = {
-  schemaVersion: 1, source: "competitor", channelSlug: channel.channel_id,
+  // Real shape: insights are keyed by the channel research slug, which differs from channel_id (2026-10-21 EP001 A04).
+  schemaVersion: 1, source: "competitor", channelSlug: "fixture-niche",
   createdAt: "2026-10-20T00:00:00.000Z", commentCount: 1, videoCount: 1, inputSha256: "a".repeat(64),
   questions: [{text: "Why did engineers move the river?", likes: 8, videoId: "video123"}],
   corrections: [], complaints: {}, praise: {}, topicRequests: [],
@@ -167,6 +168,7 @@ function makeCallModel({revisionPlan = null} = {}) {
 function authorOptions({root: tempRoot, callModel, completedDrafts = []}) {
   return {
     root: tempRoot,
+    researchSlug: "fixture-niche",
     topic,
     research,
     shotBank,
@@ -188,6 +190,8 @@ function authorOptions({root: tempRoot, callModel, completedDrafts = []}) {
 async function testBriefGuard(tempRoot) {
   const fake = makeCallModel();
   fake.callModel = async (task, input) => task === "script-brief" ? JSON.stringify(briefFor({unverified: true})) : makeCallModel().callModel(task, input);
+  await assert.rejects(authorScript({...authorOptions({root: tempRoot, callModel: fake.callModel}), researchSlug: channel.channel_id}), /audienceInsights do not match AudienceInsightsV1 or the active channel/);
+  await assert.rejects(authorScript({...authorOptions({root: tempRoot, callModel: fake.callModel}), researchSlug: null}), /authorScript requires researchSlug/);
   await assert.rejects(authorScript(authorOptions({root: tempRoot, callModel: fake.callModel})), /unverified answerClaimId/);
 }
 

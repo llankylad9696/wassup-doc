@@ -221,7 +221,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const result = await authorScript({
     standards,
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
-    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns, root,
+    languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns, root, researchSlug: channelSlug,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,
     completedDrafts: checkpoints.completed,
     onDraftComplete: async draft => {

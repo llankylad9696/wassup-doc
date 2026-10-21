@@ -927,7 +927,7 @@ export async function authorScript({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], callModel,
   languagePolicy, memory = null, episodeInputs = {}, audienceInsights, improvementRules, root = process.cwd(),
   minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null, packagingPatterns,
-  standards = null,
+  standards = null, researchSlug = null,
 } = {}) {
   if (typeof callModel !== "function") throw new TypeError("authorScript requires injected callModel(task, {system, user})");
   if (!Array.isArray(competitorTranscripts) || competitorTranscripts.length !== 2) throw new Error("authorScript requires exactly two competitor transcripts");
@@ -942,7 +942,10 @@ export async function authorScript({
   if (writersRoomEnabled && (!audienceInsights || typeof improvementRules !== "string" || !improvementRules.trim())) {
     throw new Error("authorScript writers room requires audienceInsights and non-empty improvementRules");
   }
-  if (writersRoomEnabled) validateAudienceInsights(audienceInsights, channel.channel_id);
+  // Audience insights live under research/channels/<research slug> (channel_project domainStrategy), not the channel id (2026-10-21:
+  // the real EP001 A04 refused the channel's insights because this compared them with channel_id).
+  if (writersRoomEnabled && !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(String(researchSlug ?? ""))) throw new Error("authorScript requires researchSlug (the channel research slug the audience insights were loaded for)");
+  if (writersRoomEnabled) validateAudienceInsights(audienceInsights, researchSlug);
   if (packagingPatterns !== undefined && !writersRoomEnabled) throw new Error("authorScript packagingPatterns requires the audience writers room");
   const inputIdentitySha256 = authorScriptInputIdentity({
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
