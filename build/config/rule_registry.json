@@ -1042,6 +1042,18 @@
       "status": "enforced"
     },
     {
+      "id": "research-discovery-anchored",
+      "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
+      "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/research_retrieval.mjs", "symbol": "researchAnchor"},
+        {"kind": "guard", "file": "build/tools/lib/research_retrieval.mjs", "symbol": "ledgerSeedUrls"},
+        {"kind": "guard", "file": "build/tools/research_retrieve.mjs", "symbol": "pageMentionsAnchor"},
+        {"kind": "test", "file": "build/tools/test_w690n_research_retrieval.mjs", "symbol": "testResearchRetrieval", "assertion": "a Wayback copy of an official page keeps its tier"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-fetch-rate-limits",
       "statement": "Research retrieval respects source rate limits: Wikimedia hosts are paced under ten requests per minute unless a compliant contact User-Agent (DOCUMENTARY_USER_AGENT with a URL or email) is configured, and transient fetch failures (429, 5xx, dropped connections) are retried with bounded backoff honouring Retry-After before A02 stops.",
       "source": "Director 2026-10-21: Wikimedia 429s (unidentified client, 10 requests/minute) aborted EP001 A02 twice",

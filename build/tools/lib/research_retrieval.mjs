@@ -166,7 +166,53 @@ function parseApiResponse(response, url) {
 }
 
 /** Discover at most eight HTTPS page URLs. Network activity is supplied entirely by fetchText. */
-export async function discoverSources({query, fetchText: fetchTextInjected} = {}) {
+// Discovery searches with the topic anchor plus the query's concise subject. Full question sentences ("Why did the United States
+// federal government decide to build a large dam ...") matched unrelated Wikipedia articles, whose external links then filled A02
+// with irrelevant pages (EP001 2026-10-21: 2 of 47 fetched pages yielded claims).
+export function researchAnchor(topic) {
+  const id = text(topic?.id || topic?.topicId);
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id)) return id.split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+  return text(topic?.anchor || topic?.title);
+}
+
+/** True when the page names the topic: the anchor phrase, or every distinctive anchor word. No anchor admits every page. */
+export function pageMentionsAnchor(pageText, anchor) {
+  const phrase = text(anchor).toLowerCase();
+  if (!phrase) return true;
+  const body = String(pageText || "").toLowerCase();
+  if (body.includes(phrase)) return true;
+  const words = phrase.split(/[^a-z0-9]+/u).filter(word => word.length >= 3);
+  return words.length > 0 && words.every(word => new RegExp(`\\b${word}\\b`, "u").test(body));
+}
+
+const SEED_STOPWORDS = new Set(["about", "after", "also", "been", "before", "between", "build", "built", "dam", "dams", "does", "during",
+  "from", "have", "hoover", "into", "much", "over", "than", "that", "their", "them", "then", "there", "these", "they", "this", "were",
+  "what", "when", "where", "which", "while", "with", "would", "first", "many", "used", "made", "project"]);
+function seedTokens(value) {
+  return new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/u).filter(word => word.length >= 4 && !SEED_STOPWORDS.has(word)));
+}
+
+/** Primary sources already in the episode's verified ledger that match a query (title/locator/type word overlap >= 2). */
+export function ledgerSeedUrls(query, ledgerSources = [], {max = 2} = {}) {
+  const wanted = seedTokens(`${text(query?.subject)} ${text(query?.query)}`);
+  if (!wanted.size) return [];
+  return ledgerSources.flatMap(source => {
+    const url = canonicalHttpsUrl(source?.url);
+    if (!url || sourceTier(url) !== "primary") return [];
+    const have = seedTokens(`${text(source.title)} ${text(source.locator)} ${text(source.type)}`);
+    const score = [...wanted].filter(word => have.has(word)).length;
+    return score >= 2 ? [{url, score}] : [];
+  }).sort((left, right) => right.score - left.score || left.url.localeCompare(right.url)).slice(0, max).map(row => row.url);
+}
+
+export function discoverySearchText(row, anchor = "") {
+  const subject = text(row?.subject) || text(row?.query);
+  const phrase = text(anchor);
+  if (!phrase) return text(row?.query);
+  return subject.toLowerCase().includes(phrase.toLowerCase()) ? subject : `"${phrase}" ${subject}`;
+}
+
+export async function discoverSources({query, fetchText: fetchTextInjected, anchor = ""} = {}) {
   if (typeof fetchTextInjected !== "function") throw new Error("discoverSources requires an injected fetchText");
   const row = typeof query === "string" ? {query, sourceUrls: []} : query;
   const queryText = text(row?.query);
@@ -181,7 +227,8 @@ export async function discoverSources({query, fetchText: fetchTextInjected} = {}
   const wikiSearch = new URL("https://en.wikipedia.org/w/api.php");
   wikiSearch.searchParams.set("action", "query");
   wikiSearch.searchParams.set("list", "search");
-  wikiSearch.searchParams.set("srsearch", queryText);
+  const searchText = discoverySearchText(row, anchor);
+  wikiSearch.searchParams.set("srsearch", searchText);
   wikiSearch.searchParams.set("format", "json");
   wikiSearch.searchParams.set("srlimit", "3");
   let topTitle = "";
@@ -207,7 +254,7 @@ export async function discoverSources({query, fetchText: fetchTextInjected} = {}
   }
 
   const archiveSearch = new URL("https://archive.org/advancedsearch.php");
-  archiveSearch.searchParams.set("q", `${queryText} AND mediatype:texts`);
+  archiveSearch.searchParams.set("q", `${searchText} AND mediatype:texts`);
   for (const field of ["identifier", "title", "year"]) archiveSearch.searchParams.append("fl[]", field);
   archiveSearch.searchParams.set("rows", "3");
   archiveSearch.searchParams.set("output", "json");
@@ -318,8 +365,18 @@ export async function fetchCachedText({root = process.cwd(), url, fetchText: fet
   return {ok: true, status: result.status || 200, text: result.text, finalUrl: result.finalUrl || canonical};
 }
 
+// A Wayback copy is classified by the page it archived: web.archive.org itself is not a primary source for whatever it holds.
+function archivedOriginal(url) {
+  const parsed = new URL(url);
+  if (parsed.hostname.toLowerCase() !== "web.archive.org") return null;
+  const match = parsed.pathname.match(/^\/web\/[0-9a-z_*]+\/(https?:\/\/.+)$/iu);
+  if (!match) return null;
+  try { return new URL(match[1] + parsed.search); } catch { return null; }
+}
+
 function sourceTier(url) {
-  const host = new URL(url).hostname.toLowerCase();
+  const original = archivedOriginal(url);
+  const host = (original || new URL(url)).hostname.toLowerCase();
   if (host === "en.wikipedia.org" || host.endsWith(".wikipedia.org")) return "tertiary";
   if (host.endsWith(".gov") || host.endsWith(".mil") || hostMatches(host, "archive.org")) return "primary";
   return "secondary";
@@ -436,7 +493,8 @@ export function buildDelta({episode, queries, perQueryResults, queryPlanSha256} 
     }
 
     if (!groups.size) {
-      const claim = text(query.evidenceIntent) || text(query.query);
+      // The gap record names the unanswered question itself (evidenceIntent can be a bare category such as "why").
+      const claim = text(query.query) || text(query.evidenceIntent);
       const normalized = normalizeClaim(claim);
       const id = candidateId(queryId, normalized || queryId);
       const reason = "No directly quoted primary source passage was extracted for this evidence query.";

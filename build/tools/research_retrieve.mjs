@@ -14,6 +14,9 @@ import {
   classifyResearchSource,
   discoverSources,
   extractClaims,
+  ledgerSeedUrls,
+  pageMentionsAnchor,
+  researchAnchor,
   fetchCachedText,
   readCachedResearchText,
   selectCandidatePageUrls,
@@ -22,6 +25,7 @@ import {runLlmTask} from "./lib/llm_client.mjs";
 import {loadEnv} from "./lib/env.mjs";
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {mergeResearchEpisode} from "./merge_research_evidence.mjs";
+import {readChannelProfile, resolveResearchPlaceholder} from "./lib/channel_research.mjs";
 
 const ROOT = process.cwd();
 const MIN_HOST_INTERVAL_MS = 1000;
@@ -204,6 +208,17 @@ function createTextFetcher(politeRequest, userAgent = DEFAULT_RESEARCH_USER_AGEN
   };
 }
 
+function readLedgerSources(root, episode) {
+  try {
+    const profile = readChannelProfile(root);
+    const relative = resolveResearchPlaceholder(root, "{channelProfile.research.sourcesFile}", episode, profile);
+    const file = relative ? path.join(root, ...relative.split("/")) : null;
+    if (!file || !fs.existsSync(file)) return [];
+    const document = JSON.parse(fs.readFileSync(file, "utf8"));
+    return Array.isArray(document) ? document : Array.isArray(document?.sources) ? document.sources : [];
+  } catch { return []; }
+}
+
 export function createModelCaller({root, episode, routing, supervisorPolicy, runTask = runLlmTask}) {
   const used = new Map();
   return async function callModel(task, {system, user, responseJsonSchema = null} = {}) {
@@ -346,8 +361,19 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
   const fetchText = withTransientRetry(createTextFetcher(politeRequest, userAgent));
   let pagesFetched = 0;
   let cacheHits = 0;
+  // The topic anchor (topic_winner.json, A02's declared input) steers discovery and admits only pages that name the topic.
+  const topicFile = path.join(episodeDir, "topic_winner.json");
+  const anchor = researchAnchor(topic || (fs.existsSync(topicFile) ? readJson(topicFile, "topic winner") : null));
+  let pagesOffTopic = 0;
+  // Known primary sources from the episode's verified ledger seed each query, so extraction reaches official pages even when web
+  // search is weak; discovery still adds new pages after them.
+  const ledgerSources = readLedgerSources(root, episode);
+  let seededQueries = 0;
   const perQueryResults = await mapLimit(currentPlan.items, 4, async query => {
-    const urls = selectCandidatePageUrls(await discoverSources({query, fetchText}));
+    const seeds = ledgerSeedUrls(query, ledgerSources);
+    if (seeds.length) seededQueries += 1;
+    const seeded = {...query, sourceUrls: [...new Set([...(query.sourceUrls || []), ...seeds])]};
+    const urls = selectCandidatePageUrls(await discoverSources({query: seeded, fetchText, anchor}));
     const pages = [];
     for (const url of urls) {
       const result = await fetchCachedText({root, url, fetchText, onCacheHit: () => { cacheHits += 1; }});
@@ -356,6 +382,7 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
         throw new ResearchTransportError(`research source page returned retryable HTTP ${status || "unknown"}`, {status: status || null, url});
       if (!result?.ok || typeof result.text !== "string" || !result.text) continue;
       pagesFetched += 1;
+      if (!pageMentionsAnchor(result.text, anchor)) { pagesOffTopic += 1; continue; }
       const candidates = await extractClaims({query, page: {url, text: result.text}, callModel});
       pages.push({url, finalUrl: result.finalUrl, text: result.text, sourceTier: classifyResearchSource(url), candidates});
     }
@@ -372,8 +399,8 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
   };
   const merged = await mergeResearchEpisode({root, inputPath: deltaRelative, fetchImpl: cacheAwareVerifierFetch});
   const counts = sourceCounts(delta);
-  console.log(`RESEARCH RETRIEVAL COMPLETE: queries=${currentPlan.items.length}, pages fetched=${pagesFetched}, cache reused=${cacheHits}, candidates=${counts.candidates}, verified claims=${counts.verifiedClaims}, claims with >=2 independent verified sources=${counts.independentlyVerifiedClaims}, merged verified ledger claims=${merged.statusCounts.verified}`);
-  return {queries: currentPlan.items.length, pagesFetched, cacheHits, ...counts, merge: merged};
+  console.log(`RESEARCH RETRIEVAL COMPLETE: queries=${currentPlan.items.length}, pages fetched=${pagesFetched}, off-topic skipped=${pagesOffTopic}, ledger-seeded queries=${seededQueries}, anchor=${JSON.stringify(anchor)}, cache reused=${cacheHits}, candidates=${counts.candidates}, verified claims=${counts.verifiedClaims}, claims with >=2 independent verified sources=${counts.independentlyVerifiedClaims}, merged verified ledger claims=${merged.statusCounts.verified}`);
+  return {queries: currentPlan.items.length, pagesFetched, pagesOffTopic, anchor, cacheHits, ...counts, merge: merged};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, RESEARCH_EXTRACT_SCHEMA, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
+import {buildDelta, authorQueries, classifyResearchSource, discoverSources, discoverySearchText, extractClaims, fetchCachedText, ledgerSeedUrls, pageMentionsAnchor, RESEARCH_EXTRACT_SCHEMA, researchAnchor, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
 import {createModelCaller, createPoliteRequest, DEFAULT_RESEARCH_USER_AGENT, hostIntervalMs, parseRetryAfterMs, researchUserAgent, STRUCTURED_REPLY_ATTEMPTS, TRANSIENT_FETCH_DELAYS_MS, WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS, withTransientRetry} from "./research_retrieve.mjs";
 import {validateStructuredSchema, validateStructuredValue} from "./lib/llm_limits.mjs";
 import {assessClaimSources} from "./lib/claim_sources.mjs";
@@ -136,6 +136,34 @@ export async function testResearchRetrieval() {
     const polite = createPoliteRequest(async () => { starts.push(Date.now()); return {}; }, () => 40);
     await Promise.all([polite("https://en.wikipedia.org/a"), polite("https://en.wikipedia.org/b"), polite("https://en.wikipedia.org/c")]);
     assert.ok(starts[1] - starts[0] >= 35 && starts[2] - starts[1] >= 35, "requests to one host are spaced by its interval");
+  }
+  // Anchored discovery (EP001 2026-10-21: full question sentences found unrelated articles; 2 of 47 pages yielded claims).
+  assert.equal(researchAnchor({id: "hoover-dam", title: "How They Built the Hoover Dam"}), "Hoover Dam");
+  assert.equal(discoverySearchText({query: "Why did the government build it?", subject: "Colorado River Compact"}, "Hoover Dam"), '"Hoover Dam" Colorado River Compact');
+  assert.equal(discoverySearchText({query: "q", subject: "Hoover Dam spillways"}, "Hoover Dam"), "Hoover Dam spillways");
+  assert.equal(discoverySearchText({query: "full question?", subject: "s"}, ""), "full question?", "no anchor keeps the old behaviour");
+  assert.equal(pageMentionsAnchor("Ted Bundy: a timeline", "Hoover Dam"), false);
+  assert.equal(pageMentionsAnchor("Boulder Dam, renamed Hoover Dam in 1947", "Hoover Dam"), true);
+  assert.equal(pageMentionsAnchor("the HOOVER project's dam", "Hoover Dam"), true);
+  assert.equal(pageMentionsAnchor("anything", ""), true);
+  assert.equal(classifyResearchSource("https://web.archive.org/web/20100101000000/http://www.usbr.gov/lc/hooverdam/"), "primary", "a Wayback copy of an official page keeps its tier");
+  assert.equal(classifyResearchSource("https://web.archive.org/web/20100101000000/https://www.example.com/blog"), "secondary", "a Wayback copy of a blog is not primary");
+  {
+    const searched = [];
+    await discoverSources({query: {id: "q1", query: "Why was it built?", subject: "Colorado River Compact", sourceUrls: []}, anchor: "Hoover Dam",
+      fetchText: async url => { searched.push(new URL(url)); return {ok: true, status: 200, text: JSON.stringify({query: {search: []}, response: {docs: []}}), finalUrl: url}; }});
+    assert.equal(searched[0].searchParams.get("srsearch"), '"Hoover Dam" Colorado River Compact');
+    assert.match(searched.at(-1).searchParams.get("q"), /^"Hoover Dam" Colorado River Compact AND mediatype:texts$/u);
+  }
+  // Verified-ledger primary sources seed matching queries; secondary or weak matches never seed.
+  {
+    const ledger = [
+      {url: "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html", title: "Hoover Dam Tunnel FAQs", locator: "diversion tunnels; cofferdams", type: "official FAQ"},
+      {url: "https://www.example.com/tunnels-cofferdams", title: "Diversion tunnels and cofferdams", type: "blog"},
+      {url: "https://www.usbr.gov/lc/hooverdam/history/essays/hscaler.html", title: "High Scalers", type: "essay"},
+    ];
+    assert.deepEqual(ledgerSeedUrls({subject: "Cofferdams", query: "How were the cofferdams and diversion tunnels built?"}, ledger), ["https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html"]);
+    assert.deepEqual(ledgerSeedUrls({subject: "Design engineers", query: "Who designed it?"}, ledger), []);
   }
   const discoverCalls = [];
   const discovered = await discoverSources({
