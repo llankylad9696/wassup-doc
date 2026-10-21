@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
-import {clearAuthorization, episodeClearKeepPaths, removeEpisodeTarget, writeClearAuthorization} from "./lib/episode_clear_gate.mjs";
+import {clearAuthorization, episodeClearKeepPaths, removeEpisodeTarget, writeClearAuthorization, writeRetireAuthorization, retireAuthorization, requireResetAuthorization, consumeRetireAuthorization, retireRecordPath, RETIRE_RECORD_TTL_MS} from "./lib/episode_clear_gate.mjs";
 import {purgeEpisodeMedia, purgeP13RunMedia, purgeTerminalEpisodeMedia, purgeTransientEpisodeMedia} from "./lib/episode_media_retention.mjs";
 import {evictLifetime,evictPlanned,planEviction,loadDiskBudgetConfig} from "./lib/disk_budget.mjs";
 
@@ -75,6 +75,30 @@ try {
   assert(removed.some(row=>chapter.startsWith(`${row.path.replaceAll("\\","/")}/`)),"remove manifest records the chapter subtree");
   fs.writeFileSync(path.join(root,final),"changed final");
   assert.equal(clearAuthorization({root,episode}).code,"NOT_AUTHORIZED","clear record is bound to final video bytes");
+
+  // episode-retire-undelivered-single-use: undelivered retire (2026-10-21: an abandoned attempt restarted from the beginning).
+  {
+    const retireRoot=makeTestTempDir("episode-retire-gate-"),retireEpisode="EP944",start=Date.parse("2026-10-21T02:00:00.000Z");
+    try {
+      const statementText=`${retireEpisode} old job is safe to clear`;
+      assert.throws(()=>writeRetireAuthorization({root:retireRoot,episode:retireEpisode,statement:"go ahead",now:start}),/safe to clear/);
+      fs.mkdirSync(path.join(retireRoot,"videos",retireEpisode),{recursive:true});
+      fs.writeFileSync(path.join(retireRoot,"videos",retireEpisode,`${retireEpisode}_FINAL.mp4`),"final");
+      assert.throws(()=>writeRetireAuthorization({root:retireRoot,episode:retireEpisode,statement:statementText,now:start}),/final video exists/);
+      fs.rmSync(path.join(retireRoot,"videos",retireEpisode,`${retireEpisode}_FINAL.mp4`));
+      const retire=writeRetireAuthorization({root:retireRoot,episode:retireEpisode,statement:statementText,now:start});
+      assert.equal(retire.kind,"undelivered-retire");
+      assert.equal(retireAuthorization({root:retireRoot,episode:retireEpisode,now:start+60_000}).authorized,true);
+      assert.equal(requireResetAuthorization({root:retireRoot,episode:retireEpisode,now:start+60_000}).kind,"undelivered-retire");
+      assert.equal(clearAuthorization({root:retireRoot,episode:retireEpisode}).authorized,false,"a retire record never authorises the media purges");
+      assert.equal(retireAuthorization({root:retireRoot,episode:retireEpisode,now:start+RETIRE_RECORD_TTL_MS+1}).authorized,false,"retire record expires");
+      assert(episodeClearKeepPaths(retireRoot,retireEpisode).includes(retireRecordPath(retireEpisode)),"reset keeps the retire record until it is consumed");
+      const consumed=consumeRetireAuthorization({root:retireRoot,episode:retireEpisode,now:start+120_000});
+      assert(consumed.startsWith(`build/runtime/episode_clear/${retireEpisode}.retire.consumed-`));
+      assert.equal(retireAuthorization({root:retireRoot,episode:retireEpisode,now:start+120_000}).authorized,false,"a consumed retire record authorises nothing");
+      assert.throws(()=>requireResetAuthorization({root:retireRoot,episode:retireEpisode,now:start+120_000}),/NOT_AUTHORIZED/);
+    } finally {removeTempDirSafe(retireRoot);}
+  }
 
   // The imported P13 fixture runs the actual adapter and checks chapter, run media and freeze persistence.
   await import("./test_p12_p13_pipeline.mjs");

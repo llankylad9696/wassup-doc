@@ -12,7 +12,7 @@ import {requeueHistorySourcingFromReceipt} from "./lib/history_sourcing_requeue.
 // recognise a deliberately-wiped journal. It used to be an independent string literal in each file
 // (2026-08-06).
 import {TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
-import {episodeClearKeepPaths, removeEpisodeTarget, requireClearAuthorization} from "./lib/episode_clear_gate.mjs";
+import {episodeClearKeepPaths, removeEpisodeTarget, requireResetAuthorization} from "./lib/episode_clear_gate.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),EP=(args.find(value=>/^(?:EP|Ep)\d{3,4}$/.test(value))||"").toUpperCase();
 const HISTORY_INVALIDATION_HELPER_SHA256="8b6e1b0f96d9e3f6a826db6692d6c49e711b886ef87aeca2778ab3f1f9ba618f";
@@ -63,7 +63,7 @@ const unknown=args.filter(value=>!(/^(?:EP|Ep)\d{3,4}$/.test(value)||["--dry","-
 if(!EP||unknown.length){console.error("usage: reset_episode.mjs EPxxx [--dry] [--quiet] [--json-plan=<path>] (destructive execution is acceptance-tool-only)");process.exit(2);}
 const authFile=path.join(ROOT,"build","reset_authorization.json");
 if(!DRY){
-  requireClearAuthorization({root:ROOT,episode:EP});
+  requireResetAuthorization({root:ROOT,episode:EP});
   if(!CLEAR){
   let grant=null;try{grant=JSON.parse(fs.readFileSync(authFile,"utf8"));}catch{}
   const actual=authorization?crypto.createHash("sha256").update(authorization).digest("hex"):"",expected=String(grant?.tokenHash||"");

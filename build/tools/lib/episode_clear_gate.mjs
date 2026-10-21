@@ -26,7 +26,7 @@ export function episodeClearKeepPaths(root, episode) {
     `videos/${episode}/rights/rights_packet.json`, `videos/${episode}/thumbnails/package.json`, "build/delivery_complete.json",
     "build/delivery_verification.json", "build/youtube_meta_pass.json",
     "build/project_close.json", `build/retention/receipts/${episode}.json`,
-    clearRecordPath(episode),
+    clearRecordPath(episode), retireRecordPath(episode),
   ];
   const packageFile = path.resolve(root, `videos/${episode}/thumbnails/package.json`);
   if (fs.existsSync(packageFile)) {
@@ -106,4 +106,72 @@ export function writeClearAuthorization({root = process.cwd(), episode, statemen
   }
   fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`, {flag: "wx"});
   return record;
+}
+
+// Retiring an UNDELIVERED episode (an abandoned attempt the user restarts from the beginning): the same verbatim "safe to clear"
+// statement, but there is no final video to bind, so the record is single-use and short-lived instead. It authorises only
+// reset_episode, only while no final video and no delivery completion exist for the episode, only within RETIRE_RECORD_TTL_MS
+// of the statement, and episode_clear consumes it right after the reset so it can never authorise deleting later work.
+export const retireRecordPath = episode => `build/runtime/episode_clear/${episode}.retire.json`;
+export const RETIRE_RECORD_TTL_MS = 60 * 60 * 1000;
+
+function episodeDelivered(base, episode) {
+  const final = containedNoLinks(base, `videos/${episode}/${episode}_FINAL.mp4`);
+  if (fs.existsSync(final)) return "a final video exists";
+  const completionFile = containedNoLinks(base, "build/delivery_complete.json");
+  if (fs.existsSync(completionFile)) {
+    let completion = null;
+    try { completion = JSON.parse(fs.readFileSync(completionFile, "utf8")); } catch { return "delivery completion is unreadable"; }
+    if (String(completion?.episode || "").toUpperCase() === episode) return "the episode has a delivery completion record";
+  }
+  return null;
+}
+
+export function writeRetireAuthorization({root = process.cwd(), episode, statement, now = Date.now()} = {}) {
+  if (typeof statement !== "string" || !/\bsafe to clear\b/i.test(statement) || !statement.trim())
+    throw Object.assign(new Error("NOT_AUTHORIZED: verbatim user statement must say safe to clear"), {code: "NOT_AUTHORIZED"});
+  if (!/^EP\d{3}$/.test(episode || "")) throw new TypeError("episode must be EP###");
+  const base = path.resolve(root), delivered = episodeDelivered(base, episode);
+  if (delivered) throw Object.assign(new Error(`NOT_AUTHORIZED: ${episode} cannot be retired as undelivered: ${delivered}; use the delivered clear`), {code: "NOT_AUTHORIZED"});
+  const file = containedNoLinks(base, retireRecordPath(episode));
+  if (fs.existsSync(file)) throw Object.assign(new Error(`NOT_AUTHORIZED: an unconsumed retire record already exists: ${retireRecordPath(episode)}`), {code: "NOT_AUTHORIZED"});
+  const record = {schemaVersion: 1, kind: "undelivered-retire", episode, statement, statementSha256: digest(statement), finalVideoSha256: null, confirmedAt: new Date(now).toISOString()};
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`, {flag: "wx"});
+  return record;
+}
+
+export function retireAuthorization({root = process.cwd(), episode, now = Date.now()} = {}) {
+  if (!/^EP\d{3}$/.test(episode || "")) throw new TypeError("episode retire requires EP### identity");
+  const base = path.resolve(root), relative = retireRecordPath(episode), file = containedNoLinks(base, relative);
+  let record;
+  try {
+    if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw new Error("unsafe record");
+    record = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch { return {authorized: false, code: "NOT_AUTHORIZED", reason: `missing or invalid ${relative}`}; }
+  const confirmedMs = Date.parse(record?.confirmedAt || "");
+  if (record?.schemaVersion !== 1 || record.kind !== "undelivered-retire" || record.episode !== episode || typeof record.statement !== "string" ||
+      !/\bsafe to clear\b/i.test(record.statement) || digest(record.statement) !== record.statementSha256 || record.finalVideoSha256 !== null || !Number.isFinite(confirmedMs))
+    return {authorized: false, code: "NOT_AUTHORIZED", reason: "retire record identity or statement is invalid"};
+  if (now - confirmedMs < 0 || now - confirmedMs > RETIRE_RECORD_TTL_MS) return {authorized: false, code: "NOT_AUTHORIZED", reason: "retire record has expired"};
+  const delivered = episodeDelivered(base, episode);
+  if (delivered) return {authorized: false, code: "NOT_AUTHORIZED", reason: `episode is no longer undelivered: ${delivered}`};
+  return {authorized: true, record};
+}
+
+/** reset_episode only: a delivered clear record, or a fresh unconsumed undelivered-retire record. */
+export function requireResetAuthorization(options) {
+  const clear = clearAuthorization(options);
+  if (clear.authorized) return clear.record;
+  const retire = retireAuthorization(options);
+  if (retire.authorized) return retire.record;
+  throw Object.assign(new Error(`NOT_AUTHORIZED: ${clear.reason}; ${retire.reason}`), {code: "NOT_AUTHORIZED"});
+}
+
+/** Rename the retire record out of the authorising path after the reset (kept as an audit record). */
+export function consumeRetireAuthorization({root = process.cwd(), episode, now = Date.now()} = {}) {
+  const base = path.resolve(root), file = containedNoLinks(base, retireRecordPath(episode));
+  const consumed = containedNoLinks(base, `build/runtime/episode_clear/${episode}.retire.consumed-${new Date(now).toISOString().replace(/[:.]/g, "-")}.json`);
+  fs.renameSync(file, consumed);
+  return path.relative(base, consumed).replaceAll("\\", "/");
 }

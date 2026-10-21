@@ -1021,6 +1021,17 @@
       "status": "enforced"
     },
     {
+      "id": "episode-retire-undelivered-single-use",
+      "statement": "An undelivered episode is retired only with the verbatim user safe-to-clear statement, only while no final video or delivery completion exists, through a single-use retire record that expires in one hour and is consumed by the reset; it never authorises the media purges.",
+      "source": "User 2026-10-21 (verbatim): \"EP001 old job is safe to clear\" (old undelivered EP001 attempt; episode:clear required a delivered final)",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/episode_clear_gate.mjs", "symbol": "retireAuthorization"},
+        {"kind": "gate", "file": "build/tools/reset_episode.mjs", "symbol": "requireResetAuthorization"},
+        {"kind": "test", "file": "build/tools/test_episode_clear_gate.mjs", "symbol": "episode-retire-undelivered-single-use", "assertion": "a consumed retire record authorises nothing"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "p12-rights-complete-or-listed",
       "statement": "P12 records a valid rights status and licence basis for every used asset; items needing review remain in the delivery ledger and are listed for the user before upload.",
       "source": "plan/orders/W698e/report.md steps 1-3 (2026-10-20)",
