@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {requestUserAgent} from "./http.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
@@ -132,7 +133,7 @@ async function fetchResearchPage(url, fetchImpl) {
           method: "GET",
           redirect: "manual",
           signal: controller.signal,
-          headers: {accept: "text/html,application/xhtml+xml,text/plain;q=0.9", "user-agent": "WassupDocEvidenceVerifier/1.0"},
+          headers: {accept: "text/html,application/xhtml+xml,text/plain;q=0.9", "user-agent": requestUserAgent()},
         });
       } finally { clearTimeout(timer); }
     } catch (error) {

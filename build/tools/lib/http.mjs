@@ -4,6 +4,7 @@ import dns from "node:dns";
 import {AsyncLocalStorage} from "node:async_hooks";
 import {Agent, setGlobalDispatcher} from "undici";
 import {ProviderMaterializationError} from "./candidate_batch_integrity.mjs";
+import {loadEnv} from "./env.mjs";
 
 // Some media hosts publish an unreachable IPv6 edge from Windows networks.
 // Prefer IPv4 for deterministic outbound sourcing; HTTPS validation remains
@@ -56,6 +57,25 @@ export function withFetchLimit({maxRequests = 1, fetchImpl = globalThis.fetch, o
 }
 export function setDefaultUserAgent(value) {
   defaultUserAgent = String(value || "");
+}
+
+// Processes that never call setDefaultUserAgent (A03 archive pull, P-stage workers, Wikidata geodata) went out as bare "node",
+// which Wikimedia limits to 10 requests/minute as an unidentified client (EP001 2026-10-21). With no explicit default, every
+// request now carries the configured DOCUMENTARY_USER_AGENT (name/version plus contact), or the descriptive fallback.
+export const FALLBACK_USER_AGENT = "TQP-hyper-media-pipeline/1.0 (automated media sourcing)";
+let environmentUserAgent;
+export function requestUserAgent({env = null} = {}) {
+  if (defaultUserAgent) return defaultUserAgent;
+  if (env) return usableAgent(env.DOCUMENTARY_USER_AGENT) || FALLBACK_USER_AGENT;
+  if (environmentUserAgent === undefined) {
+    try { environmentUserAgent = usableAgent(process.env.DOCUMENTARY_USER_AGENT) || usableAgent(loadEnv(process.cwd()).DOCUMENTARY_USER_AGENT); }
+    catch { environmentUserAgent = ""; }
+  }
+  return environmentUserAgent || FALLBACK_USER_AGENT;
+}
+function usableAgent(value) {
+  const agent = String(value || "").trim();
+  return agent && !/PENDING/iu.test(agent) ? agent : "";
 }
 
 // A provider search can fan out into several JSON requests. Bind one absolute deadline to the
@@ -150,7 +170,8 @@ async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = gl
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const headers = {...(defaultUserAgent ? {"user-agent": defaultUserAgent} : {}), ...(options.headers || {})};
+    const supplied = options.headers instanceof Headers ? Object.fromEntries(options.headers) : (options.headers || {});
+    const headers = Object.keys(supplied).some(key => key.toLowerCase() === "user-agent") ? {...supplied} : {"user-agent": requestUserAgent(), ...supplied};
     const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
     const scopedFetch = fetchLimitStorage.getStore();
     const response = await (scopedFetch || fetchImpl)(url, {...options, headers, signal, redirect: "follow"});
