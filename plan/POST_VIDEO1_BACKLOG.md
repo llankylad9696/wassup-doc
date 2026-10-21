@@ -224,3 +224,13 @@ Ship #9 engine:release took 491 s vs a 93 s baseline although W677a (plan/orders
 result (374 REUSED_TEST, critical/all RELEASE_SUITE_REUSED source=preship). The release report's reuseHitRates are lifetime
 ledger totals, not per-release figures (misleading: report per-release counts too). Profile where the 491 s goes (reuse
 verification of 374 input closures? qualification export 137/140 identities ran?) and cut it.
+
+## A02 claim corroboration across pages (2026-10-21, director)
+
+A02 verifies a claim only when two independent primary sources quote the same NORMALIZED claim text. Extraction runs per page,
+so each page words its claim differently and new claims almost never group: EP001 shadow A02 produced 29 quote-backed
+candidates, 0 verified (all "Fewer than two independent primary sources"). Design: after extraction, for each single-source
+claim, ask the next relevant primary page(s) (ledger seeds + discovered) for an exact supporting quote of THAT claim (bounded
+Gemini call with the claim in the prompt), then group by claim id, not text. Keep the verbatim-quote and independence checks.
+Also: LOC JSON API is behind a Cloudflare challenge / documented 1 h block; NOAA and ScienceBase block at CDN level (never
+bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is stale (search returns a plain array).
