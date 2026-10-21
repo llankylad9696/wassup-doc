@@ -6572,3 +6572,14 @@ RUNNING: ship `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works
   -> plan/orders/W449/ship_20261021m_runner.out (started 23:33). Bridge watch still armed (.tmp/bridge_watch.log).
 NEXT: ship m adopts -> rerun authoring in the channel (same command as UPDATE 512; A01-A03 reuse) -> answer A04 bridge requests
   -> pilot_episode.sh after A04. W705 implementation orders after the ship (no commits/tests during it).
+
+## UPDATE 514 (2026-10-21 23:40, Opus) - ship m failed in 1 min (argv limit); fixed (aed0d4712); ship n running
+- Ship m: "node: Argument list too long" at the change-set classification - the ship passed the 625-path classification JSON on
+  argv (the previous release commit added ~600 trace sets). Fixed: stdin (two places) + guard in test_release_traceset_paths;
+  the 8 tests that read ship_release.sh passed before reshipping.
+RUNNING: ship n `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
+  -> plan/orders/W449/ship_20261021n_runner.out (preship from 23:37; no stress rounds).
+UNCOMMITTED (commit after ship n; dispatch after it): plan/orders/W705b/W705b.md (K+M: trace ignores verified memo caches; RERUN_CHANGED
+  names changed files) and plan/orders/W705d/W705d.md (H+L: tests never read live state). Disjoint write sets (W705d's registry row
+  goes in its report).
+NEXT: ship n adopts -> rerun authoring (A04 onward) + bridge-author answers -> pilot; commit + dispatch W705b/W705d.

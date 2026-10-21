@@ -337,9 +337,11 @@ else
   release_paths_file="$(mktemp "${TMPDIR:-/tmp}/release_paths.XXXXXX")"
   { printf '%s\n%s\n' "$projection_path" "$release_path"; [ -z "$trace_paths" ] || printf '%s\n' "$trace_paths"; } | sort -u > "$release_paths_file"
   git -C "$rel" add -f --pathspec-from-file="$release_paths_file"
-  staged_paths="$(git -C "$rel" diff --cached --name-only | sort)"
-  expected_paths="$(cat "$release_paths_file")"
-  [ "$staged_paths" = "$expected_paths" ] || { say "release index does not contain exactly the qualification projection, protected evidence and its trace sets"; exit 8; }
+  # Staged changes must be a subset of the expected paths, and every expected path must be in the index: trace sets already
+  # committed by an earlier release are unchanged and stage nothing (2026-10-22 ship n: 407 of 607 were already tracked).
+  unexpected_paths="$(git -C "$rel" diff --cached --name-only | sort | comm -23 - "$release_paths_file")"
+  untracked_expected="$(git -C "$rel" ls-files --cached -- "$projection_path" build/releases | sort | comm -13 - "$release_paths_file")"
+  [ -z "$unexpected_paths" ] && [ -z "$untracked_expected" ] || { say "release index must hold the qualification projection, protected evidence and every trace set it references, and nothing else (unexpected: $(printf '%s' "$unexpected_paths" | head -3 | paste -sd' ') missing: $(printf '%s' "$untracked_expected" | head -3 | paste -sd' '))"; exit 8; }
   verify_projection_bytes ""
   git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   relcommit="$(git -C "$rel" rev-parse HEAD)"
