@@ -1867,6 +1867,12 @@
       ]
     },
     {
+      "path": "build/tools/lib/authored_structure.mjs",
+      "tests": [
+        "build/tools/test_w704_authoring_standards.mjs"
+      ]
+    },
+    {
       "path": "production/inbox/README.md",
       "tests": [
         "build/tools/test_job_revision.mjs"

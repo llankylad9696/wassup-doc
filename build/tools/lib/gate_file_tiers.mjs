@@ -552,6 +552,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_episode_intake.mjs",
   // W703 authored job hand-off (A06 -> intake -> P00) is the same intake ownership boundary.
   "build/tools/lib/authored_intake.mjs",
+  // W704 one retention system: the writers' room and the package gate share these standards checks.
+  "build/tools/lib/authored_structure.mjs",
+  "build/tools/test_w704_authoring_standards.mjs",
   "build/tools/test_authored_handoff.mjs",
   "build/config/image_treatment_policy.json",
   "build/tools/lib/image_treatment.mjs",

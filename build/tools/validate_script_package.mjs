@@ -58,6 +58,12 @@ function structureDeclarationPath({root, episode, profile = null} = {}) {
     const binding=validateCurrentInputBinding(readJson(path.join(root,"build","intake","current_input_binding.json")));
     if(binding.episode===episode&&binding.structure?.path===`scripts/${episode}/structure.json`&&fs.existsSync(jobStructure)&&sha256File(jobStructure)===binding.structure.sha256)return `scripts/${episode}/structure.json`;
   } catch { /* Intake validation reports a missing or malformed canonical binding separately. */ }
+  // W704: A04 writes its own declaration (kind A04-authored-structure, this episode); a hand-written legacy file without that
+  // kind is never picked up implicitly.
+  try {
+    const authored = fs.existsSync(jobStructure) ? readJson(jobStructure) : null;
+    if (authored?.kind === "A04-authored-structure" && String(authored.episode || "").toUpperCase() === episode) return `scripts/${episode}/structure.json`;
+  } catch { /* an unreadable authored declaration is reported by the binding that reads it */ }
   const research = profile?.research || {};
   if (research.structureFile) source = safeProfileResearchPath(root, research.structureFile, "research.structureFile");
   if (!source) {

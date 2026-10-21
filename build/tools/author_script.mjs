@@ -127,6 +127,8 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   });
   const profile = readJsonFile(path.join(root, "build", "intelligence", "channel_profile.json"), "channel profile");
   const channel = resolveChannel(root, profile, benchmark);
+  // W704: the writers' room scores drafts against the same channel hard standards the package gate enforces.
+  const standards = loadChannelStandards(root, profile, {required: Boolean(profile.channel_id)});
   // Channel research (comments, insights, benchmark) lives under the research slug: build/channel_project.json domainStrategy
   // (titanic-works -> engineering-megaprojects); without a channel project the profile channel_id is the slug.
   const channelSlug = researchSlug(root, channel);
@@ -217,6 +219,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     taskCalls.set("script-pairwise-review", checkpoints.completed.length);
   }
   const result = await authorScript({
+    standards,
     topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
     languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns, root,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,

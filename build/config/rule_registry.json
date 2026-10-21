@@ -1053,6 +1053,17 @@
       "status": "enforced"
     },
     {
+      "id": "authoring-one-retention-system",
+      "statement": "A04 writes chapters of paragraph beats (exactly the channel's target chapter count) with a declared retention structure whose every phrase is spoken exactly once; the writers' room scores each draft against the same channel hard standards the package gate enforces, only a draft meeting all of them can be selected, the package binds the authored structure declaration, narration never names its sources, and P02 binds the chapter count to the channel band.",
+      "source": "User 2026-10-21: this must feel like they are watching a high quality show; W704 found the A04 loop and the package gate measured retention differently",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/authored_structure.mjs", "symbol": "standardsChecks"},
+        {"kind": "guard", "file": "build/tools/lib/script_authoring.mjs", "symbol": "eligibleDraftsForSelection"},
+        {"kind": "test", "file": "build/tools/test_w704_authoring_standards.mjs", "symbol": "test_w704_authoring_standards", "assertion": "only a draft meeting every channel hard standard is selected"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-discovery-anchored",
       "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
       "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
