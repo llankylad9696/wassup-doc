@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { checkRetention } from "./lib/retention_check.mjs";
@@ -20,7 +19,10 @@ const good = checkRetention({ text: "Why can two signals from the same source ca
 assert(!good.suggestions.some(note => note.severity === "warning"), JSON.stringify(good.suggestions));
 const titles = buildTitleVariants({ titleOptions: ["The 10 Signals That Changed the Mission", "Why This Signal Rewrote the Timeline", "Signals Explained: The Mission Behind Them", "What the Timeline Reveals", "A Signal Worth Tracking"], description: "signals timeline mission evidence" });
 assert.equal(titles.length, 5); assert(titles.every(title => title.length <= 60));
-const root = makeTestTempDir("thumbnail-compose-"), background = path.join(root, "hero.png");
+const originalCwd = process.cwd();
+const root = makeTestTempDir("thumbnail-compose-");
+process.chdir(root);
+const background = path.join(root, "hero.png");
 await sharp({ create: { width: 1920, height: 1080, channels: 3, background: "#263846" } }).png().toFile(background);
 const nicheId="thumbnail-fixture",patternsPath=`research/channels/${nicheId}/packaging_patterns.json`;
 const patterns={schemaVersion:1,nicheId,measuredAt:"2026-09-24",researchEvidence:{sourceFiles:["competitors.md","packaging.md","keywords.md"].map(name=>({path:`research/channels/fixture-niche/${name}`,sha256:"a".repeat(64)}))},keywordResearch:{measuredAt:"2026-09-24",source:"fixture measured keyword export",keywords:["signal","mission","engineering"].map(keyword=>({keyword,source:"vidIQ search export",monthlySearches:1000,measuredAt:"2026-09-24"}))},patterns:["object-hero","contrast-versus","text-led-curiosity"].map((composition,index)=>({id:`pattern-${index+1}`,sourceVideos:[{videoId:`winner-${index+1}`,title:`Winner ${index+1}`,url:`https://youtube.com/watch?v=winner-${index+1}`,channel:"fixture channel",views:200000,outlierScore:20,baselineType:"channel-average",metricSource:"fixture outlier viewRatio",evidenceFile:"research/channels/fixture-niche/competitors.md",measuredAt:"2026-09-24"}],thumbnailAnatomy:{composition,subjectFraming:"single focal subject",subjectScale:"large",textWordCountMax:4,textPlacement:"left",colourContrast:"warm over dark",focalObject:"signal source",emotionStakesCue:"uncertainty",backgroundTreatment:"episode hero still"},titleFormula:{id:`formula-${index+1}`,structure:"How [source] changed [mission]",maxCharacters:60,powerWords:["changed"],curiosityGap:"unexpected signal",numberUsage:"only when sourced"}}))};
@@ -113,4 +115,5 @@ try {
   const selected = await generateThumbnailBackground({ root: generatedRoot, episode: FIXTURE_EPISODE, title: "Signal", hook: "Mission timeline", look: {}, profile: JSON.parse(fs.readFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"))), availability: { "agent-space-api": false, "codex-in-house": true }, outputFile: codexFile, codexGenerate: async ({ outputFile }) => { fs.writeFileSync(outputFile, Buffer.from("codex-png")); return { ok: true, file: outputFile, model: "gpt-image-2" }; } });
   assert.equal(selected.route, "codex-in-house"); assert.equal(selected.model, "gpt-image-2");
 } finally { removeTempDirSafe(generatedRoot); }
+process.chdir(originalCwd);
 removeTempDirSafe(root); console.log(`test_retention_thumbnail: PASS bad=${bad.score}/${bad.maxScore} good=${good.score}/${good.maxScore} thumbnails=${rows.length}`);

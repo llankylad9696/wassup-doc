@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { resolveExactHead } from "./support/exact_head.mjs";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import {makeTestTempDir} from "../../build/tools/lib/test_temp.mjs";
 
 import { runSemanticQa, validateSemanticQaOutput } from "../stages/S27/semantic-and-visual-qa/index.mjs";
 import { runDeliveryVerification, validateDeliveryVerificationOutput } from "../stages/S28/delivery-verification/index.mjs";
@@ -10,7 +11,12 @@ import { runDeliveryFinalization, validateFinalizationOutput } from "../stages/S
 import { runProjectClose, validateProjectCloseOutput } from "../stages/S30/project-close/index.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { exactHead, exactHeadSource } = resolveExactHead(root);
+const gitMarker = path.join(root, ".git");
+const gitDir = fs.statSync(gitMarker).isDirectory() ? gitMarker : path.resolve(root, fs.readFileSync(gitMarker, "utf8").replace(/^gitdir:\s*/u, "").trim());
+const gitCwd = makeTestTempDir("w07-s27-s30-git-");
+const gitArgs = args => [`--git-dir=${gitDir}`, `--work-tree=${root}`, ...args];
+const exactHead = execFileSync("git", gitArgs(["rev-parse", "--verify", "HEAD"]), {cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]}).trim();
+const exactHeadSource = /^[0-9a-f]{40}$/iu.test(exactHead) ? "git-rev-parse" : "unresolved";
 const sha = (char) => char.repeat(64);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-e-run", projectIdentity: "portable-project", episodeIdentity: "EP900" };
 const semanticRoute = { ...base, stageId: "S26", status: "succeeded", route: "semantic-review", nextStage: "S27", outputHash: sha("1") };
@@ -64,13 +70,17 @@ const candidateSourceBlobs = {
   "engine/stages/S28/delivery-verification/delivery_contract.mjs": "85f95cd3c7d8c217aca267679960d2ba2f37c5bb"
 };
 for (const relative of relativeFiles) {
-  execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
+  const absolute = path.join(root, ...relative.split("/"));
+  execFileSync(process.execPath, ["--check", absolute], { cwd: gitCwd, stdio: "pipe" });
   let tracked = "";
-  try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), relative, `${relative} must be tracked at HEAD`);
+  try { tracked = execFileSync("git", gitArgs(["ls-files", "--error-unmatch", "--", `:(top,literal)${relative}`]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
+  const rawTrackedPath = tracked.trim().replaceAll("\\", "/");
+  const resolvedTrackedPath = path.relative(root, path.resolve(gitCwd, rawTrackedPath)).replaceAll("\\", "/");
+  const trackedPath = resolvedTrackedPath === relative ? resolvedTrackedPath : rawTrackedPath;
+  assert.equal(trackedPath, relative, `${relative} must be tracked at HEAD`);
   if (relative !== "engine/tests/test_w07_e_s27_s30.mjs") {
-    const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const headBlob = execFileSync("git", gitArgs(["rev-parse", `HEAD:${relative}`]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const worktreeBlob = execFileSync("git", gitArgs(["hash-object", "--", absolute]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     assert.equal(worktreeBlob, candidateSourceBlobs[relative] ?? headBlob, `${relative} worktree content must match its current pinned blob`);
     if (relative === "engine/stages/S27/semantic-and-visual-qa/qa_contract.mjs") {
       assert.equal(worktreeBlob, "67eabb128cbd25a633549820dffaf513646fa0fb", `${relative} blob must match the W117 current-frame coverage contract`);

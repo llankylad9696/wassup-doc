@@ -3494,6 +3494,10 @@
     {
       "path": "build/tools/test_wikimedia_media_policy.mjs",
       "tests": ["build/tools/test_wikimedia_media_policy.mjs"]
+    },
+    {
+      "path": "build/tools/lib/test_input_trace.mjs",
+      "tests": ["build/tools/test_w696b_archival_conform.mjs"]
     }
   ],
   "excludedTests": []

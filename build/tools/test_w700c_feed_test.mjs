@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import sharp from "sharp";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {cleanupFeedRefs, competitorFeedRefs, composeFeedGrid, judgeFeedGrid, rankThumbnailCandidates} from "./lib/thumbnail_feed_test.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
-const sandbox = path.join(root, "build", "runtime", `w700c-${crypto.randomUUID()}`);
-fs.mkdirSync(sandbox, {recursive: true});
+const sandbox = makeTestTempDir("w700c-feed-test-");
 
 function makeJpeg(file, color) {
   const {ffmpegPath} = resolveHyperframesBinaries();
@@ -148,5 +147,5 @@ async function main() {
 try {
   await main();
 } finally {
-  fs.rmSync(sandbox, {recursive: true, force: true});
+  removeTempDirSafe(sandbox);
 }

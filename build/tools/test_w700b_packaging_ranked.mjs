@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import test from "node:test";
+import test, {after} from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import sharp from "sharp";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
@@ -11,10 +12,15 @@ import {scoreTitleCandidates} from "./lib/title_scoring.mjs";
 import {draftP12YouTubeMetadata, produceP12Thumbnails, buildP12ThumbnailPackage} from "./lib/p12_delivery_writer.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
-const patterns = JSON.parse(fs.readFileSync(path.join(process.cwd(), "research/channels/engineering-megaprojects/packaging_patterns.json"), "utf8"));
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const patterns = JSON.parse(fs.readFileSync(path.join(repoRoot, "research/channels/engineering-megaprojects/packaging_patterns.json"), "utf8"));
 const fakeBackgroundPngs = await Promise.all(Array.from({length: 6}, (_, index) => sharp({create: {width: 1280, height: 720, channels: 3,
   background: {r: 16 + index, g: 32 + index * 2, b: 48 + index * 3}}}).png().toBuffer()));
 const episode = assertFixtureEpisode("EP" + 9 + "41", "create W700b ranked packaging fixture");
+const originalCwd = process.cwd();
+const toolCwd = makeTestTempDir("w700b-tool-cwd-");
+process.chdir(toolCwd);
+after(() => { process.chdir(originalCwd); removeTempDirSafe(toolCwd); });
 const brief = {
   promise: "See how hidden water reshaped the Hoover Dam story.",
   promiseTerms: ["water", "mystery"],
