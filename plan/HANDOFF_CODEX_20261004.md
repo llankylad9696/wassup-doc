@@ -6450,3 +6450,15 @@ Next batch (one ship between authoring stages): W701a committed 382a151d1 in .wo
 .worktrees/W701c (director fix: deferred runner without set -e); W701d running (16 untraceable tests); W701b re-dispatched with all
 evidence readers (user: ship it now too, only if the release train passes). Collect order a -> c -> d -> b (b and a both touch
 build/tools/lib/release_train_fixture.mjs).
+
+## UPDATE 507 - 2026-10-21 ~13:20 (one final ship with everything, then EP001 uninterrupted)
+
+User: "make sure everything that needs to be shipped and merged goes out once and for all and then run episode 1 smoothly".
+A02 failures fixed on main (not yet released): 33a5629cb schema+retry, 9d142c5df transient fetch retry, de7486d3d Wikimedia pacing
++ cache skew (test_w690n flake), b033961df every outbound request sends DOCUMENTARY_USER_AGENT (lib/http.mjs requestUserAgent).
+.env: DOCUMENTARY_USER_AGENT now carries the user's email as contact (user-approved; Wikimedia 10 -> 200 req/min, live 20/20 OK).
+LOC / NOAA / ScienceBase are bot walls (Cloudflare/CloudFront) - never bypass; LOC is a documented 1 h block, recheck later.
+RUNNING: collect gate W701X (W701a + W701c) -> merges to main; W701d lane (lane2.log); shadow A02 in .worktrees/shadow-A02
+(shadow_a02.mjs, library entry, no gate pins). W701b complete + committed 863a4020a in .worktrees/W701b.
+NEXT: after W701X merges and W701d lands -> batch W701Y (W701b, W701d) gate -> ONE ship (all) -> copy shadow research_cache into
+the channel -> rerun authoring (A02 reuses queries) -> bridge answers A04 -> A06 -> preflight -> supervisor P00-P13.
