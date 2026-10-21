@@ -194,7 +194,7 @@ function testInboxPublication() {
     const first = publishInboxJob({root, episode});
     assert.equal(first.reused, false);
     const jobDir = path.join(root, "production/inbox", first.jobId);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(jobDir, "job.json"), "utf8")), {jobId: first.jobId, episode, inputs: {audio: "narration.mp3", script: "script.md"}});
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(jobDir, "job.json"), "utf8")), {jobId: first.jobId, episode, pipelineId: "p00-p13-v1", origin: {kind: "authored", publishReceipt: `research/${episode}/inbox_publish.json`}, inputs: {audio: "narration.mp3", script: "script.md"}});
     assert.equal(fs.readFileSync(path.join(jobDir, "script.md"), "utf8"), "# Script\n\nNarration.\n");
     assert.ok(!fs.readdirSync(path.join(root, "production/inbox")).some(name => name.startsWith(".incoming-")), "no staging directory remains");
     // The supervisor moves a claimed job; the receipt still makes an identical re-publish a reuse, not a duplicate job.

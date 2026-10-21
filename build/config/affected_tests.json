@@ -1854,6 +1854,12 @@
       ]
     },
     {
+      "path": "build/tools/authored_intake.mjs",
+      "tests": [
+        "build/tools/test_authored_handoff.mjs"
+      ]
+    },
+    {
       "path": "build/tools/prepare_episode.mjs",
       "tests": [
         "build/tools/test_episode_intake.mjs",
