@@ -6,6 +6,7 @@ import {sourceIndependenceKey} from "./claim_sources.mjs";
 import {MAX_RESEARCH_QUERIES, ResearchTransportError} from "./research_evidence.mjs";
 
 export const RESEARCH_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CACHE_CLOCK_SKEW_MS = 5_000;
 export const MAX_DISCOVERED_URLS_PER_QUERY = 8;
 const MAX_SEARCH_ROWS_PER_QUERY = 3;
 const MAX_QUOTE_CHARS = 300;
@@ -285,7 +286,9 @@ export function readCachedResearchText(root, url, now = Date.now()) {
     const stat = fs.statSync(file);
     const current = now instanceof Date ? now.getTime() : Number(now);
     const age = current - stat.mtimeMs;
-    if (!Number.isFinite(current) || age < 0 || age >= RESEARCH_CACHE_TTL_MS || !stat.isFile()) return null;
+    // Windows file timestamps can lead Date.now() by a few milliseconds right after a write; a just-written entry is fresh, not
+    // "from the future" (that rejected fresh entries intermittently, the test_w690n flake). Larger leads still fail closed.
+    if (!Number.isFinite(current) || age < -CACHE_CLOCK_SKEW_MS || age >= RESEARCH_CACHE_TTL_MS || !stat.isFile()) return null;
     return fs.readFileSync(file, "utf8");
   } catch { return null; }
 }

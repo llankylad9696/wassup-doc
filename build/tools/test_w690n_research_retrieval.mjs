@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, RESEARCH_EXTRACT_SCHEMA, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
-import {createModelCaller, parseRetryAfterMs, STRUCTURED_REPLY_ATTEMPTS, TRANSIENT_FETCH_DELAYS_MS, withTransientRetry} from "./research_retrieve.mjs";
+import {createModelCaller, createPoliteRequest, DEFAULT_RESEARCH_USER_AGENT, hostIntervalMs, parseRetryAfterMs, researchUserAgent, STRUCTURED_REPLY_ATTEMPTS, TRANSIENT_FETCH_DELAYS_MS, WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS, withTransientRetry} from "./research_retrieve.mjs";
 import {validateStructuredSchema, validateStructuredValue} from "./lib/llm_limits.mjs";
 import {assessClaimSources} from "./lib/claim_sources.mjs";
 import {verifyAndMergeResearchDelta} from "./lib/research_evidence.mjs";
@@ -120,6 +120,22 @@ export async function testResearchRetrieval() {
     assert.equal(calls, 1, "non-transient statuses are not retried");
     assert.equal(parseRetryAfterMs("7"), 7000);
     assert.equal(parseRetryAfterMs(""), null);
+  }
+  // Wikimedia: unidentified agents are paced under 10 requests/minute; a configured agent with a contact gets the normal pace.
+  assert.equal(researchUserAgent({}), DEFAULT_RESEARCH_USER_AGENT);
+  assert.equal(researchUserAgent({DOCUMENTARY_USER_AGENT: "Bot/1.0 (contact: someone)"}), DEFAULT_RESEARCH_USER_AGENT, "no URL or email is not a compliant contact");
+  assert.equal(researchUserAgent({DOCUMENTARY_USER_AGENT: "Bot/1.0 (https://example.org/bot)"}), "Bot/1.0 (https://example.org/bot)");
+  assert.equal(researchUserAgent({DOCUMENTARY_USER_AGENT: "Bot/1.0 (bot@example.org)"}), "Bot/1.0 (bot@example.org)");
+  assert.equal(hostIntervalMs("en.wikipedia.org"), WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS);
+  assert.ok(60_000 / WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS < 10, "unidentified pace stays under ten requests per minute");
+  assert.equal(hostIntervalMs("commons.wikimedia.org", "Bot/1.0 (https://example.org/bot)"), 1000);
+  assert.equal(hostIntervalMs("archive.org"), 1000);
+  assert.equal(hostIntervalMs("notwikipedia.org"), 1000);
+  {
+    const starts = [];
+    const polite = createPoliteRequest(async () => { starts.push(Date.now()); return {}; }, () => 40);
+    await Promise.all([polite("https://en.wikipedia.org/a"), polite("https://en.wikipedia.org/b"), polite("https://en.wikipedia.org/c")]);
+    assert.ok(starts[1] - starts[0] >= 35 && starts[2] - starts[1] >= 35, "requests to one host are spaced by its interval");
   }
   const discoverCalls = [];
   const discovered = await discoverSources({

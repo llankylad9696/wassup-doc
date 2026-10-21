@@ -19,6 +19,7 @@ import {
   selectCandidatePageUrls,
 } from "./lib/research_retrieval.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {loadEnv} from "./lib/env.mjs";
 import {authoringCallCeiling} from "./lib/authoring_call_ceilings.mjs";
 import {mergeResearchEpisode} from "./merge_research_evidence.mjs";
 
@@ -78,7 +79,14 @@ function isPublicUrl(value) {
   return true;
 }
 
-function createPoliteRequest(fetchImpl = globalThis.fetch, intervalMs = MIN_HOST_INTERVAL_MS) {
+// Unidentified clients get 10 requests/minute per Wikimedia host; pace them at one per 6.5 s so A02 never trips the limit.
+export const WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS = 6_500;
+const WIKIMEDIA_HOST = /(?:^|\.)(?:wikipedia|wikimedia|wikidata|wikisource|wiktionary)\.org$/iu;
+export function hostIntervalMs(host, userAgent = DEFAULT_RESEARCH_USER_AGENT) {
+  return WIKIMEDIA_HOST.test(host) && userAgent === DEFAULT_RESEARCH_USER_AGENT ? WIKIMEDIA_UNIDENTIFIED_INTERVAL_MS : MIN_HOST_INTERVAL_MS;
+}
+
+export function createPoliteRequest(fetchImpl = globalThis.fetch, intervalFor = () => MIN_HOST_INTERVAL_MS) {
   const lastStartByHost = new Map();
   const tailsByHost = new Map();
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -89,7 +97,7 @@ function createPoliteRequest(fetchImpl = globalThis.fetch, intervalMs = MIN_HOST
     const current = new Promise(resolve => { release = resolve; });
     tailsByHost.set(host, previous.then(() => current));
     await previous;
-    const wait = Math.max(0, intervalMs - (Date.now() - (lastStartByHost.get(host) || 0)));
+    const wait = Math.max(0, intervalFor(host) - (Date.now() - (lastStartByHost.get(host) || 0)));
     if (wait) await delay(wait);
     lastStartByHost.set(host, Date.now());
     try { return await fetchImpl(url, options); }
@@ -133,7 +141,17 @@ export function withTransientRetry(fetchText, {sleep = ms => new Promise(resolve
   };
 }
 
-function createTextFetcher(politeRequest) {
+// Wikimedia limits clients without contact details in their User-Agent to 10 requests per minute (Wikimedia APIs/Rate_limits,
+// 2026); a compliant agent (name/version plus a contact URL or email) gets 200. A02 makes ~100 Wikimedia calls, so the unidentified
+// default hit 429 after eight searches (EP001 2026-10-21). The project's configured DOCUMENTARY_USER_AGENT (already required by
+// the Wikimedia media provider) is used when it carries a contact; otherwise the bare default stays (and the retry waits it out).
+export const DEFAULT_RESEARCH_USER_AGENT = "WassupDocResearchRetriever/1.0";
+export function researchUserAgent(env = {}) {
+  const configured = String(env.DOCUMENTARY_USER_AGENT || "").trim();
+  return /^[^\s()]+\/[^\s()]+ \([^)]*(?:https?:\/\/|@)[^)]*\)/u.test(configured) && !/PENDING/iu.test(configured) ? configured : DEFAULT_RESEARCH_USER_AGENT;
+}
+
+function createTextFetcher(politeRequest, userAgent = DEFAULT_RESEARCH_USER_AGENT) {
   return async function fetchText(url) {
     let current;
     try {
@@ -149,7 +167,7 @@ function createTextFetcher(politeRequest) {
           method: "GET",
           redirect: "manual",
           signal: controller.signal,
-          headers: {accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9", "user-agent": "WassupDocResearchRetriever/1.0"},
+          headers: {accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9", "user-agent": userAgent, "api-user-agent": userAgent},
         });
       } catch {
         return {ok: false, status: 0, text: "", finalUrl: current.href};
@@ -323,8 +341,9 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
   const routing = readJson(path.join(root, "build", "config", "llm_routing.json"), "LLM routing");
   const supervisorPolicy = readJson(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
   const callModel = createModelCaller({root, episode, routing, supervisorPolicy});
-  const politeRequest = createPoliteRequest(fetchImpl);
-  const fetchText = withTransientRetry(createTextFetcher(politeRequest));
+  const userAgent = researchUserAgent({...loadEnv(root), ...process.env});
+  const politeRequest = createPoliteRequest(fetchImpl, host => hostIntervalMs(host, userAgent));
+  const fetchText = withTransientRetry(createTextFetcher(politeRequest, userAgent));
   let pagesFetched = 0;
   let cacheHits = 0;
   const perQueryResults = await mapLimit(currentPlan.items, 4, async query => {
@@ -348,7 +367,8 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
   const cacheAwareVerifierFetch = async (url, options = {}) => {
     const cached = readCachedResearchText(root, url);
     if (cached !== null) return new Response(cached, {status: 200, headers: {"content-type": "text/plain; charset=utf-8"}});
-    return politeRequest(url, options);
+    const headers = {...Object.fromEntries(new Headers(options.headers || {})), "user-agent": userAgent, "api-user-agent": userAgent};
+    return politeRequest(url, {...options, headers});
   };
   const merged = await mergeResearchEpisode({root, inputPath: deltaRelative, fetchImpl: cacheAwareVerifierFetch});
   const counts = sourceCounts(delta);
