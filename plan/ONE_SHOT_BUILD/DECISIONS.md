@@ -270,3 +270,17 @@ everything in one ship, then run full EP001."
   (.tmp/rehearsal, no links), and P00-P13 run there end to end on the shipped engine.
 - Every pilot finding is fixed in one batch and one ship; then the full EP001 P00-P13 run starts.
 - Full-length shadow runs are rejected: they double render hours, AI33 credits and Opus quota for the same code paths.
+
+## 2026-10-21 Official single-source facts are stated plainly, never attributed aloud (user)
+User (verbatim, choosing the recommended option): "Official source, no speech (Recommended)"; then: "that would have been ridiculous
+to mention a source in the full script that is not what a top professional does or our competitors ... this must feel like they are
+watching a high quality show". An uncontested ledger fact (status verified, not disputed) whose every cited source is Tier 1 (primary
+government, statute, treaty, official data or official archival record) is verified without a second publisher. The narration states it
+plainly; the source is credited in the description and credits doc. Spoken attribution stays only as an explicit, rare editorial choice
+for surprising or contested figures. Ledger claims no beat cites are not script claims. Enforced: build/tools/lib/claim_sources.mjs
+officialPrimarySource / assessClaimSources; test_w690f_claim_sources; registry row for claim sources.
+
+## 2026-10-21 Unanswered research questions are recorded gaps, not blockers (director, W703)
+A02 can rarely double-source new claims (EP001 shadow: 20 of 20 queries unverifiable). A question no beat relies on is listed in
+sources.json unresolvedEvidenceQueries (visible); every factual beat still cites verified claims and uncited factual narration
+(unmatchedFactualSentences) still fails. Corroboration across pages stays in POST_VIDEO1_BACKLOG.

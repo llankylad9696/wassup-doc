@@ -441,7 +441,7 @@
     },
     {
       "id": "claims-two-independent-sources-and-encoding",
-      "statement": "Every verified script claim cites two independent publishers, or one publisher named in every binding beat when explicitly attributed; damaged text encoding in script-package prose and source labels fails validation.",
+      "statement": "Every verified claim the script cites rests on two independent publishers, or on official primary (Tier 1) sources only (uncontested, credited in the description and credits doc, never named aloud; user 2026-10-21), or on one publisher named in every binding beat when explicitly attributed; ledger claims no beat cites are not script claims; damaged text encoding in script-package prose and source labels fails validation.",
       "source": "DECISIONS 2026-10-20 (charter: \"two-source fact checks\"); W690f implementation order",
       "enforcement": [
         {

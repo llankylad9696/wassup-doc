@@ -21,6 +21,12 @@ const assess = ({claim, sourceRows, narration = "The claim is supported.", bindi
 const samePublisher = assess({sourceRows: [makeSource("a", "The Archive."), makeSource("b", "archive")]});
 assert.equal(samePublisher.violations[0]?.rule, "two-independent-sources", "two-source rule rejects same-publisher claims");
 assert.deepEqual(assess({sourceRows: [makeSource("a", "The Archive."), makeSource("b", "City Records")]}).violations, [], "two independent publishers satisfy the claim rule");
+// User 2026-10-21: an uncontested fact from official primary (Tier 1) sources needs no second publisher and no spoken attribution.
+assert.deepEqual(assess({sourceRows: [{...makeSource("gov", "Bureau of Reclamation"), tier: "Tier 1"}]}).violations, [], "official Tier 1 single source is verified without spoken attribution");
+assert.deepEqual(assess({sourceRows: [{...makeSource("g1", "Bureau of Reclamation"), tier: "Tier 1"}, {...makeSource("g2", "Bureau of Reclamation", "https://g1.example.test/other"), tier: "Tier 1 — federal map"}]}).violations, [], "several official Tier 1 pages of one agency are verified");
+assert.equal(assess({sourceRows: [{...makeSource("blog", "Some Magazine"), tier: "Tier 3"}]}).violations[0]?.rule, "two-independent-sources", "a single secondary source still needs a second publisher or attribution");
+assert.equal(assess({sourceRows: [{...makeSource("gov2", "Bureau of Reclamation"), tier: "Tier 1"}, {...makeSource("blog2", "Some Magazine"), tier: "Tier 3"}].slice(1)}).violations.length, 1, "official exemption needs every cited source official");
+assert.deepEqual(assess({sourceRows: [{...makeSource("blog3", "Some Magazine"), tier: "Tier 3"}], bindings: [{beatId: "beat-one", claimIds: ["other-claim"], sourceIds: []}]}).violations, [], "a ledger claim no beat cites is not a script claim");
 
 const attributedClaim = verifiedClaim(["only"]);
 attributedClaim.attribution = true;
