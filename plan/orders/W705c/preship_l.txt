@@ -1,0 +1,1306 @@
+PRESHIP_TEMP_SWEEP removed=0 bytes=0
+preship: no visible untracked engine files; declared runtime paths are gitignored
+SHIP_PHASE_REQUIRED bootstrap 02587fab642a8b971848de3a0dcfa325b87b47664f89ed832e482d9991931e57 source=6ca5f36e0defda4881fca6581560633870b9b99c24106a25080e53ba321f694c
+install identity unchanged
+preship: npm ci reused (install identity unchanged)
+preship: HyperFrames 0.8.67; engine sources resolved under C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel
+preship: the commit range includes a test file
+undefined-identifier scan: 1546 engine source files checked
+undefined-identifier scan: PASS
+SHIP_PHASE_RECORDED bootstrap 02587fab642a8b971848de3a0dcfa325b87b47664f89ed832e482d9991931e57
+PRESHIP_PHASE bootstrap seconds=20
+PRESHIP_WAVE1 count=436
+PRESHIP_REUSE_VERIFY seconds=123.078 tests=436 hashedFiles=3788
+FLAKY_UNDER_LOAD build/tools/test_p_supervisor.mjs failed in the pool and passed alone
+FLAKY_UNDER_LOAD build/tools/test_reuse_guard_hardening.mjs failed in the pool and passed alone
+FLAKY_UNDER_LOAD build/tools/test_ship_fast_path.mjs failed in the pool and passed alone
+FLAKY_UNDER_LOAD build/tools/test_title_safe_containment.mjs failed in the pool and passed alone
+FLAKY_UNDER_LOAD engine/tests/pool_first_w103_offline.test.mjs failed in the pool and passed alone
+CACHE_TRACE_INCOMPLETE test=build/tools/test_p_stage_trace_paths_only.mjs reasons=trace-foreign,trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_title_safe_containment.mjs reasons=shell-exec
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w538_trace_tools.mjs reasons=trace-foreign,trace-missing-child
+REUSED_TEST build/tools/test_acceptance_matrix.mjs
+REUSED_TEST build/tools/test_adaptive_contract.mjs
+REUSED_TEST build/tools/test_adopt_replay_reuse.mjs
+REUSED_TEST build/tools/test_affected_tests_memo.mjs
+REUSED_TEST build/tools/test_affected_tests_pool_identity.mjs
+RERUN_REASON build/tools/test_affected_tests_pool_runner.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_affected_tests_pool_runner.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_affected_tests_pool_shared.mjs
+REUSED_TEST build/tools/test_affected_tests_pool.mjs
+REUSED_TEST build/tools/test_agent_space_route.mjs
+REUSED_TEST build/tools/test_ai33_reuse_ledger.mjs
+REUSED_TEST build/tools/test_ai33_suno_bed.mjs
+REUSED_TEST build/tools/test_alignment_gate.mjs
+REUSED_TEST build/tools/test_ambience_generation.mjs
+REUSED_TEST build/tools/test_architecture_regressions.mjs
+REUSED_TEST build/tools/test_archival_sources.mjs
+REUSED_TEST build/tools/test_artifact_dag.mjs
+REUSED_TEST build/tools/test_asr_timing.mjs
+REUSED_TEST build/tools/test_atmosphere_look_layer.mjs
+REUSED_TEST build/tools/test_audio_plan.mjs
+REUSED_TEST build/tools/test_audio_sound_design.mjs
+RERUN_REASON build/tools/test_audio_source_classes.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_audio_source_classes.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_audio_timeline.mjs
+REUSED_TEST build/tools/test_author_episode_stage_context.mjs
+REUSED_TEST build/tools/test_authored_handoff.mjs
+REUSED_TEST build/tools/test_auto_repair_runner.mjs
+RERUN_REASON build/tools/test_autopilot_drain.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_autopilot_drain.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_autopilot_omniroute_start.mjs
+REUSED_TEST build/tools/test_autopilot_supervisor_p_stage.mjs
+REUSED_TEST build/tools/test_autopilot_workflow_resume_integration.mjs
+REUSED_TEST build/tools/test_board.mjs
+REUSED_TEST build/tools/test_build_delegation.mjs
+REUSED_TEST build/tools/test_calibrate_treatment_reviewer.mjs
+REUSED_TEST build/tools/test_candidate_capability_kinds.mjs
+REUSED_TEST build/tools/test_candidate_checks.mjs
+REUSED_TEST build/tools/test_candidate_normalizer.mjs
+REUSED_TEST build/tools/test_canonical_test_reuse.mjs
+REUSED_TEST build/tools/test_catalog_adopted_treatments.mjs
+REUSED_TEST build/tools/test_channel_init_portability.mjs
+REUSED_TEST build/tools/test_channel_portability.mjs
+REUSED_TEST build/tools/test_channel_projects.mjs
+REUSED_TEST build/tools/test_channel_standards.mjs
+REUSED_TEST build/tools/test_channel_visual_targets.mjs
+REUSED_TEST build/tools/test_chapter_audio_master.mjs
+REUSED_TEST build/tools/test_checkpoint_store.mjs
+REUSED_TEST build/tools/test_codex_accounts.mjs
+REUSED_TEST build/tools/test_codex_text_client.mjs
+REUSED_TEST build/tools/test_comments_learn.mjs
+REUSED_TEST build/tools/test_creative_director.mjs
+REUSED_TEST build/tools/test_data_source_router.mjs
+REUSED_TEST build/tools/test_delivery_integrity_audio_qa.mjs
+REUSED_TEST build/tools/test_designed_assets.mjs
+REUSED_TEST build/tools/test_designed_scene_qualification.mjs
+REUSED_TEST build/tools/test_director_tooling_scope.mjs
+REUSED_TEST build/tools/test_engine_gate.mjs
+REUSED_TEST build/tools/test_engine_release_comparison_reuse.mjs
+REUSED_TEST build/tools/test_engine_release_evidence_compact.mjs
+REUSED_TEST build/tools/test_engine_release_generated_orders.mjs
+REUSED_TEST build/tools/test_engine_release_identity_table.mjs
+REUSED_TEST build/tools/test_engine_release_train_units_discovery.mjs
+REUSED_TEST build/tools/test_engine_release_train_units_failures.mjs
+REUSED_TEST build/tools/test_engine_release_train_units_new_failure.mjs
+REUSED_TEST build/tools/test_engine_release_train_units_protected_failures.mjs
+REUSED_TEST build/tools/test_engine_release_train_units.mjs
+REUSED_TEST build/tools/test_engine_release_train.mjs
+REUSED_TEST build/tools/test_entity_manifest_drift.mjs
+REUSED_TEST build/tools/test_episode_clear_gate.mjs
+REUSED_TEST build/tools/test_episode_flow.mjs
+REUSED_TEST build/tools/test_episode_intake.mjs
+REUSED_TEST build/tools/test_episode_worker_boundary.mjs
+REUSED_TEST build/tools/test_evidence_card.mjs
+REUSED_TEST build/tools/test_execution_blueprint.mjs
+REUSED_TEST build/tools/test_explicit_episode_reservation.mjs
+REUSED_TEST build/tools/test_fair_use_fallback.mjs
+REUSED_TEST build/tools/test_fetch_history_media_identity.mjs
+REUSED_TEST build/tools/test_final_delivery_verification.mjs
+REUSED_TEST build/tools/test_flash_detection.mjs
+REUSED_TEST build/tools/test_free_first_routing.mjs
+REUSED_TEST build/tools/test_gate_evidence.mjs
+REUSED_TEST build/tools/test_gemini_actual_media_observer.mjs
+REUSED_TEST build/tools/test_gemini_actual_media_qualification.mjs
+REUSED_TEST build/tools/test_gemini_embedding.mjs
+REUSED_TEST build/tools/test_gemini_flash_temporal.mjs
+REUSED_TEST build/tools/test_gemini_key_probe.mjs
+REUSED_TEST build/tools/test_gemini_p_audio_audition.mjs
+REUSED_TEST build/tools/test_gemini_p_audio_qualification.mjs
+REUSED_TEST build/tools/test_gemini_proactive_pacing.mjs
+REUSED_TEST build/tools/test_gemini_rate_limit_cooldown.mjs
+REUSED_TEST build/tools/test_gemini_routing.mjs
+REUSED_TEST build/tools/test_geodata.mjs
+REUSED_TEST build/tools/test_hoover_retained_hashes.mjs
+REUSED_TEST build/tools/test_http_user_agent.mjs
+REUSED_TEST build/tools/test_hyperframes_catalog.mjs
+REUSED_TEST build/tools/test_idempotency_keys.mjs
+REUSED_TEST build/tools/test_inventory_summary.mjs
+REUSED_TEST build/tools/test_job_revision.mjs
+REUSED_TEST build/tools/test_lane_free_route.mjs
+REUSED_TEST build/tools/test_lease_pid_reuse.mjs
+REUSED_TEST build/tools/test_lexical_relevance.mjs
+REUSED_TEST build/tools/test_llm_output_budget.mjs
+REUSED_TEST build/tools/test_local_vision.mjs
+REUSED_TEST build/tools/test_maintenance.mjs
+REUSED_TEST build/tools/test_maps_globe_treatments.mjs
+REUSED_TEST build/tools/test_media_role_policy.mjs
+REUSED_TEST build/tools/test_model_call_reuse.mjs
+REUSED_TEST build/tools/test_model3d_adapters.mjs
+REUSED_TEST build/tools/test_music_candidate_manifest.mjs
+REUSED_TEST build/tools/test_music_plan.mjs
+REUSED_TEST build/tools/test_narration_alignment_fingerprint.mjs
+REUSED_TEST build/tools/test_narration_alignment.mjs
+REUSED_TEST build/tools/test_narration_reread.mjs
+REUSED_TEST build/tools/test_niche_presets.mjs
+REUSED_TEST build/tools/test_object_3d.mjs
+REUSED_TEST build/tools/test_omniroute_client.mjs
+REUSED_TEST build/tools/test_openrouter_shadow.mjs
+REUSED_TEST build/tools/test_operator_ui_integration.mjs
+REUSED_TEST build/tools/test_operator_ui_server.mjs
+REUSED_TEST build/tools/test_operator_ui_snapshot.mjs
+REUSED_TEST build/tools/test_ox_engineering_writer.mjs
+REUSED_TEST build/tools/test_p_audio_sourcing.mjs
+REUSED_TEST build/tools/test_p_codex_admission_services.mjs
+REUSED_TEST build/tools/test_p_data_values.mjs
+REUSED_TEST build/tools/test_p_early_cutoff_reuse.mjs
+REUSED_TEST build/tools/test_p_early_cutoff.mjs
+REUSED_TEST build/tools/test_p_editorial_options.mjs
+REUSED_TEST build/tools/test_p_editorial_provenance.mjs
+REUSED_TEST build/tools/test_p_editorial_session.mjs
+REUSED_TEST build/tools/test_p_engine_rebind.mjs
+REUSED_TEST build/tools/test_p_gate_roundtrip.mjs
+REUSED_TEST build/tools/test_p_input_revision.mjs
+REUSED_TEST build/tools/test_p_luna_routes.mjs
+REUSED_TEST build/tools/test_p_media_observation_packets.mjs
+REUSED_TEST build/tools/test_p_pipeline_migration.mjs
+REUSED_TEST build/tools/test_p_policy_admission_class.mjs
+REUSED_TEST build/tools/test_p_readiness_ahead_gaps.mjs
+REUSED_TEST build/tools/test_p_readiness.mjs
+REUSED_TEST build/tools/test_p_recovery_ledger_regression.mjs
+REUSED_TEST build/tools/test_p_recovery_memo_closed.mjs
+REUSED_TEST build/tools/test_p_recovery_memo_currency.mjs
+REUSED_TEST build/tools/test_p_recovery_memo_inputs.mjs
+REUSED_TEST build/tools/test_p_recovery_memo.mjs
+REUSED_TEST build/tools/test_p_retained_boundary.mjs
+REUSED_TEST build/tools/test_p_stage_attempt_supersede.mjs
+REUSED_TEST build/tools/test_p_stage_identity_receipt_content.mjs
+REUSED_TEST build/tools/test_p_stage_result_listing.mjs
+REUSED_TEST build/tools/test_p_stage_reuse_ledger.mjs
+REUSED_TEST build/tools/test_p_stage_runtime.mjs
+RERUN_REASON build/tools/test_p_stage_trace_paths_only.mjs trace-incomplete:trace-foreign,trace-missing-child
+REUSE_IDENTITY build/tools/test_p_stage_trace_paths_only.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_p_still_derivations.mjs
+REUSED_TEST build/tools/test_p_subject_grounding.mjs
+RERUN_REASON build/tools/test_p_supervisor.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_supervisor.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_p00_capability_snapshot.mjs
+REUSED_TEST build/tools/test_p00_readiness.mjs
+REUSED_TEST build/tools/test_p01_chapter_projection.mjs
+REUSED_TEST build/tools/test_p02_engine_commit_identity.mjs
+REUSED_TEST build/tools/test_p02_narration_qa.mjs
+REUSED_TEST build/tools/test_p02_p03_roundtrip.mjs
+REUSED_TEST build/tools/test_p03_p06_pipeline.mjs
+REUSED_TEST build/tools/test_p03_requirements.mjs
+REUSED_TEST build/tools/test_p04_budget_carry.mjs
+REUSED_TEST build/tools/test_p04_candidate_conflict.mjs
+REUSED_TEST build/tools/test_p04_circuit_lockout.mjs
+REUSED_TEST build/tools/test_p04_demand.mjs
+REUSED_TEST build/tools/test_p04_discovery_routing.mjs
+REUSED_TEST build/tools/test_p04_frontier_scale.mjs
+REUSED_TEST build/tools/test_p04_frontier.mjs
+REUSED_TEST build/tools/test_p04_handoff_edges.mjs
+REUSED_TEST build/tools/test_p04_model3d_routing.mjs
+REUSED_TEST build/tools/test_p04_p06_contract.mjs
+REUSED_TEST build/tools/test_p04_protected_kinds.mjs
+REUSED_TEST build/tools/test_p04_provider_degrade.mjs
+REUSED_TEST build/tools/test_p04_sourcing_order.mjs
+REUSED_TEST build/tools/test_p04_transient_classification.mjs
+REUSED_TEST build/tools/test_p04_variant_admission.mjs
+REUSED_TEST build/tools/test_p05_batch_relevance.mjs
+REUSED_TEST build/tools/test_p05_budget_carry.mjs
+REUSED_TEST build/tools/test_p05_claude_judge.mjs
+REUSED_TEST build/tools/test_p05_demand.mjs
+REUSED_TEST build/tools/test_p05_ladder_retry.mjs
+REUSED_TEST build/tools/test_p05_pair_checkpoint.mjs
+REUSED_TEST build/tools/test_p05_sourcing_loop.mjs
+REUSED_TEST build/tools/test_p06_mix_gate.mjs
+REUSED_TEST build/tools/test_p06_production_recovery.mjs
+REUSED_TEST build/tools/test_p07_base_allocation.mjs
+REUSED_TEST build/tools/test_p07_mix_repair.mjs
+REUSED_TEST build/tools/test_p07_overlay.mjs
+REUSED_TEST build/tools/test_p07_p10_contract.mjs
+REUSED_TEST build/tools/test_p07_p11_pipeline.mjs
+REUSED_TEST build/tools/test_p08_gap_resolution.mjs
+REUSED_TEST build/tools/test_p09_audio_route_materialization.mjs
+REUSED_TEST build/tools/test_p09_production_audio_binding.mjs
+REUSED_TEST build/tools/test_p10_param_binders.mjs
+REUSED_TEST build/tools/test_p11_render_route.mjs
+REUSED_TEST build/tools/test_p12_content_reuse.mjs
+REUSED_TEST build/tools/test_p12_frozen_profile.mjs
+REUSED_TEST build/tools/test_p12_gemini_integration.mjs
+REUSED_TEST build/tools/test_p12_p13_pipeline.mjs
+REUSED_TEST build/tools/test_p12_supplier_contract.mjs
+REUSED_TEST build/tools/test_p12_targeted_repair.mjs
+REUSED_TEST build/tools/test_page_renormalize.mjs
+REUSED_TEST build/tools/test_page_resume.mjs
+RERUN_REASON build/tools/test_pending_adoption.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_pending_adoption.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_perf_invariants.mjs
+REUSED_TEST build/tools/test_pool_priority.mjs
+REUSED_TEST build/tools/test_pool_slice_stream.mjs
+REUSED_TEST build/tools/test_pool_source_mutation.mjs
+REUSED_TEST build/tools/test_preship_fail_fast.mjs
+REUSED_TEST build/tools/test_preship_single_pool.mjs
+REUSED_TEST build/tools/test_production_model_routes.mjs
+REUSED_TEST build/tools/test_production_routing.mjs
+REUSED_TEST build/tools/test_protected_context_assessment_contract.mjs
+REUSED_TEST build/tools/test_provider_cache_maintenance.mjs
+REUSED_TEST build/tools/test_provider_contract_schema.mjs
+REUSED_TEST build/tools/test_provider_contract_watch.mjs
+REUSED_TEST build/tools/test_provider_contracts.mjs
+REUSED_TEST build/tools/test_provider_frontier_admission_message.mjs
+REUSED_TEST build/tools/test_provider_normalizer_contract.mjs
+REUSED_TEST build/tools/test_provider_probe_receipt.mjs
+REUSED_TEST build/tools/test_provider_profiles.mjs
+REUSED_TEST build/tools/test_provider_protected_context.mjs
+RERUN_REASON build/tools/test_provider_qualification_genesis.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_genesis.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_provider_qualification_lineage.mjs
+REUSED_TEST build/tools/test_provider_qualification_migration_root.mjs
+RERUN_REASON build/tools/test_provider_qualification_release.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_release.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_provider_rate_limits.mjs
+REUSED_TEST build/tools/test_provider_reuse_ledger.mjs
+RERUN_REASON build/tools/test_provider_revalidation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_revalidation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_provider_use_qualification.mjs
+REUSED_TEST build/tools/test_qa_reuse_ledger.mjs
+RERUN_REASON build/tools/test_qualification_refresh.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_qualification_refresh.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_query_builder_limits.mjs
+REUSED_TEST build/tools/test_recovery_resume.mjs
+REUSED_TEST build/tools/test_release_reuse_ledger.mjs
+REUSED_TEST build/tools/test_render_bridge.mjs
+REUSED_TEST build/tools/test_render_graph_compile.mjs
+REUSED_TEST build/tools/test_render_input.mjs
+REUSED_TEST build/tools/test_render_oracle_static.mjs
+REUSED_TEST build/tools/test_render_oracle.mjs
+REUSED_TEST build/tools/test_render_reuse_ledger.mjs
+REUSED_TEST build/tools/test_research_evidence.mjs
+RERUN_REASON build/tools/test_resume_anytime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_resume_anytime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_retention_feedback.mjs
+REUSED_TEST build/tools/test_retention_thumbnail.mjs
+RERUN_REASON build/tools/test_reuse_guard_hardening.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_reuse_guard_hardening.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_reuse_identity.mjs
+REUSED_TEST build/tools/test_review_contract_identity.mjs
+REUSED_TEST build/tools/test_review_frontier.mjs
+REUSED_TEST build/tools/test_review_gateway_contracts.mjs
+REUSED_TEST build/tools/test_review_provider_pool.mjs
+REUSED_TEST build/tools/test_review_scoring.mjs
+REUSED_TEST build/tools/test_rights_reprojection.mjs
+REUSED_TEST build/tools/test_route_health_codex_accounts.mjs
+REUSED_TEST build/tools/test_route_implementation_identity.mjs
+RERUN_REASON build/tools/test_route_requalification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_route_requalification.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_rule_registry.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_rule_registry.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_run_config.mjs
+REUSED_TEST build/tools/test_runtime_record_migrations.mjs
+REUSED_TEST build/tools/test_s05_transcription_retry.mjs
+REUSED_TEST build/tools/test_s09_media_plan.mjs
+REUSED_TEST build/tools/test_s09_terminal_recovery.mjs
+REUSED_TEST build/tools/test_s11_bridge_recovery.mjs
+REUSED_TEST build/tools/test_s15_evidence_repair.mjs
+REUSED_TEST build/tools/test_s15_exact_review_scope.mjs
+REUSED_TEST build/tools/test_s15_parent_assignment_snapshot.mjs
+REUSED_TEST build/tools/test_s15_route_provenance.mjs
+REUSED_TEST build/tools/test_s15_successor_route_policy.mjs
+REUSED_TEST build/tools/test_s15_verifier_exclusions.mjs
+REUSED_TEST build/tools/test_sfx_autoplace.mjs
+REUSED_TEST build/tools/test_sfx_kit.mjs
+RERUN_REASON build/tools/test_ship_fast_path.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ship_fast_path.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_ship_preflight_reuse.mjs
+REUSED_TEST build/tools/test_ship_preflight.mjs
+REUSED_TEST build/tools/test_ship_wallclock_review.mjs
+REUSED_TEST build/tools/test_shot_splitting.mjs
+REUSED_TEST build/tools/test_sot_phase_b.mjs
+REUSED_TEST build/tools/test_source_page_pairs.mjs
+REUSED_TEST build/tools/test_source_query_contract.mjs
+REUSED_TEST build/tools/test_sourcing_policy.mjs
+REUSED_TEST build/tools/test_sourcing_query_planner.mjs
+REUSED_TEST build/tools/test_spoken_text.mjs
+REUSED_TEST build/tools/test_stage_input_fingerprint.mjs
+REUSED_TEST build/tools/test_stage_retry_store.mjs
+REUSED_TEST build/tools/test_stage_timing.mjs
+REUSED_TEST build/tools/test_stage_wallclock_overhead.mjs
+REUSED_TEST build/tools/test_stage_wallclock_review.mjs
+REUSED_TEST build/tools/test_storage_preflight.mjs
+REUSED_TEST build/tools/test_storyboard_variety.mjs
+REUSED_TEST build/tools/test_supervisor_policy_real_config.mjs
+REUSED_TEST build/tools/test_supervisor_state_reference.mjs
+REUSED_TEST build/tools/test_terminal_assignment.mjs
+REUSED_TEST build/tools/test_terminal_review_recovery.mjs
+REUSED_TEST build/tools/test_timestamp_authority.mjs
+RERUN_REASON build/tools/test_title_safe_containment.mjs trace-incomplete:shell-exec
+REUSE_IDENTITY build/tools/test_title_safe_containment.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_transcript_cue.mjs
+REUSED_TEST build/tools/test_treatment_dispatch.mjs
+REUSED_TEST build/tools/test_treatment_fallback.mjs
+REUSED_TEST build/tools/test_treatment_fixture_qa.mjs
+REUSED_TEST build/tools/test_treatment_ladder_identity.mjs
+REUSED_TEST build/tools/test_treatment_planner.mjs
+REUSED_TEST build/tools/test_treatment_precompute.mjs
+REUSED_TEST build/tools/test_treatment_qa_profiles.mjs
+REUSED_TEST build/tools/test_treatment_qa_review.mjs
+REUSED_TEST build/tools/test_treatment_ranking.mjs
+REUSED_TEST build/tools/test_treatment_registry.mjs
+REUSED_TEST build/tools/test_treatment_tracked_annotation.mjs
+REUSED_TEST build/tools/test_undefined_identifiers.mjs
+REUSED_TEST build/tools/test_validate_architecture_image_route.mjs
+REUSED_TEST build/tools/test_validate_once_lineage.mjs
+REUSED_TEST build/tools/test_video_treatment.mjs
+REUSED_TEST build/tools/test_visual_fill_priority.mjs
+REUSED_TEST build/tools/test_w22c_providers.mjs
+REUSED_TEST build/tools/test_w23_i_integration.mjs
+REUSED_TEST build/tools/test_w27_section_sound.mjs
+REUSED_TEST build/tools/test_w27_sound_design.mjs
+REUSED_TEST build/tools/test_w358_lifecycle_real.mjs
+RERUN_REASON build/tools/test_w358_p00_p03_real.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w358_p00_p03_real.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON build/tools/test_w358_p04_p06_real.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w358_p04_p06_real.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_w360_committed_provider_eligibility.mjs
+REUSED_TEST build/tools/test_w360_provider_probe_adapters.mjs
+REUSED_TEST build/tools/test_w360_provider_qualification.mjs
+REUSED_TEST build/tools/test_w365_audio_render.mjs
+REUSED_TEST build/tools/test_w365_candidate_recovery.mjs
+REUSED_TEST build/tools/test_w365_delivery_runtime.mjs
+REUSED_TEST build/tools/test_w365_producer_boundaries.mjs
+REUSED_TEST build/tools/test_w365_provider_requests.mjs
+REUSED_TEST build/tools/test_w365_provider_transfers.mjs
+REUSED_TEST build/tools/test_w366_callout_binding.mjs
+REUSED_TEST build/tools/test_w366_choropleth_binding.mjs
+REUSED_TEST build/tools/test_w458_provider_repairs.mjs
+REUSED_TEST build/tools/test_w461_licensing_easing.mjs
+REUSED_TEST build/tools/test_w466_p11_p12_contracts.mjs
+RERUN_REASON build/tools/test_w467_p09_readiness.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w467_p09_readiness.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_w469_p01_admission.mjs
+REUSED_TEST build/tools/test_w470_plan_inputs.mjs
+REUSED_TEST build/tools/test_w471_pool_tail.mjs
+REUSED_TEST build/tools/test_w473_unit_reuse.mjs
+REUSED_TEST build/tools/test_w474_validate_once.mjs
+REUSED_TEST build/tools/test_w474b_temp_containment.mjs
+REUSED_TEST build/tools/test_w475_p_audio_benchmark.mjs
+REUSED_TEST build/tools/test_w477_harness_identity.mjs
+REUSED_TEST build/tools/test_w490_cross_run_media.mjs
+REUSED_TEST build/tools/test_w494_field_contracts.mjs
+REUSED_TEST build/tools/test_w495_p04_sourcing.mjs
+REUSED_TEST build/tools/test_w497_p05_visual_judge.mjs
+REUSED_TEST build/tools/test_w505_stage_short_circuit.mjs
+REUSED_TEST build/tools/test_w507_visual_integrity.mjs
+REUSED_TEST build/tools/test_w510_p05_moment_index.mjs
+REUSED_TEST build/tools/test_w511_media_memory.mjs
+REUSED_TEST build/tools/test_w512_fallback_ladder.mjs
+REUSED_TEST build/tools/test_w515_coverage_reopen.mjs
+REUSED_TEST build/tools/test_w515_critic_and_must_avoid.mjs
+REUSED_TEST build/tools/test_w515_p12_repair_wiring.mjs
+REUSED_TEST build/tools/test_w516_crossref_gate.mjs
+REUSED_TEST build/tools/test_w517_media_fingerprints.mjs
+REUSED_TEST build/tools/test_w518_p10_enhancement_gate.mjs
+REUSED_TEST build/tools/test_w519_p12_operation_repairs.mjs
+REUSED_TEST build/tools/test_w524_watchthrough_readiness.mjs
+REUSED_TEST build/tools/test_w529_p04_speed.mjs
+REUSED_TEST build/tools/test_w532_p04_admission.mjs
+REUSED_TEST build/tools/test_w534_provider_yield.mjs
+REUSED_TEST build/tools/test_w535_provider_query_profiles.mjs
+REUSED_TEST build/tools/test_w536_provider_native.mjs
+REUSED_TEST build/tools/test_w537_media_pacing.mjs
+REUSED_TEST build/tools/test_w538_trace_inputs.mjs
+RERUN_REASON build/tools/test_w538_trace_tools.mjs trace-incomplete:trace-foreign,trace-missing-child
+REUSE_IDENTITY build/tools/test_w538_trace_tools.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_w544_alternate_paths.mjs
+REUSED_TEST build/tools/test_w545_engine_rules.mjs
+REUSED_TEST build/tools/test_w576_frontier_identity_memo.mjs
+REUSED_TEST build/tools/test_w579_trace_journal.mjs
+REUSED_TEST build/tools/test_w580_download_retry_cap.mjs
+REUSED_TEST build/tools/test_w581_p05_pair_content_error.mjs
+REUSED_TEST build/tools/test_w582_p05_sheet_content_error.mjs
+REUSED_TEST build/tools/test_w583_p07_p08_unit_errors.mjs
+REUSED_TEST build/tools/test_w583_p09_unit_errors.mjs
+REUSED_TEST build/tools/test_w583_p10_p13_unit_errors.mjs
+REUSED_TEST build/tools/test_w583_stage_unit_errors.mjs
+REUSED_TEST build/tools/test_w586_preflight_vanish.mjs
+RERUN_REASON build/tools/test_w593_lineage_incremental.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w593_lineage_incremental.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_w602_gemini_request_format.mjs
+REUSED_TEST build/tools/test_w605_run_config_schema.mjs
+REUSED_TEST build/tools/test_w606_model_route_contract_check.mjs
+REUSED_TEST build/tools/test_w680_ia_renditions.mjs
+REUSED_TEST build/tools/test_w681_query_anchors.mjs
+REUSED_TEST build/tools/test_w682_preview_first.mjs
+REUSED_TEST build/tools/test_w684_seed_and_readers.mjs
+REUSED_TEST build/tools/test_w687_rights_credits.mjs
+REUSED_TEST build/tools/test_w688a_platform_compliance.mjs
+REUSED_TEST build/tools/test_w688b_selection_limits.mjs
+REUSED_TEST build/tools/test_w688c_p10_compliance.mjs
+REUSED_TEST build/tools/test_w688d_packaging_compliance.mjs
+REUSED_TEST build/tools/test_w688e_graphic_verdict.mjs
+REUSED_TEST build/tools/test_w690e_archive_pull.mjs
+REUSED_TEST build/tools/test_w690f_claim_sources.mjs
+REUSED_TEST build/tools/test_w690g_benchmark.mjs
+REUSED_TEST build/tools/test_w690h_script_authoring.mjs
+REUSED_TEST build/tools/test_w690k_topic_select.mjs
+REUSED_TEST build/tools/test_w690l_authoring_front_end.mjs
+REUSED_TEST build/tools/test_w690n_research_retrieval.mjs
+REUSED_TEST build/tools/test_w690o_nara_moving_images.mjs
+REUSED_TEST build/tools/test_w690p_topic_candidates.mjs
+REUSED_TEST build/tools/test_w692_shot_measure.mjs
+REUSED_TEST build/tools/test_w694a_script_language.mjs
+REUSED_TEST build/tools/test_w694b_writers_room.mjs
+REUSED_TEST build/tools/test_w696a_final_media_qa.mjs
+REUSED_TEST build/tools/test_w696c_close_outputs.mjs
+REUSED_TEST build/tools/test_w696d_stage_storage_ledger.mjs
+REUSED_TEST build/tools/test_w696e_shot_pacing.mjs
+REUSED_TEST build/tools/test_w698a_beat_pauses.mjs
+REUSED_TEST build/tools/test_w698b_benchmark_binding.mjs
+REUSED_TEST build/tools/test_w698c_run_preflight.mjs
+REUSED_TEST build/tools/test_w698e_rights_complete.mjs
+REUSED_TEST build/tools/test_w700a_package_brief.mjs
+REUSED_TEST build/tools/test_w700b_packaging_ranked.mjs
+REUSED_TEST build/tools/test_w700c_feed_test.mjs
+REUSED_TEST build/tools/test_w704_authoring_standards.mjs
+REUSED_TEST build/tools/test_web_discovery.mjs
+REUSED_TEST build/tools/test_wikimedia_media_policy.mjs
+REUSED_TEST build/tools/test_work_unit_key.mjs
+REUSED_TEST build/tools/test_worker_orchestration.mjs
+REUSED_TEST build/tools/test_youtube_packaging.mjs
+REUSED_TEST build/tools/test_youtube_qualification_probe.mjs
+REUSED_TEST build/tools/test_yt_dlp_js_runtime.mjs
+REUSED_TEST build/tools/test_zero_touch_delivery.mjs
+REUSED_TEST build/tools/tests/astra_recovery_policy.test.mjs
+REUSED_TEST engine-tests/test_engine_foundation.mjs
+REUSED_TEST engine-tests/test_l3_ownership_guard.mjs
+REUSED_TEST engine/tests/pool_batch_identity.test.mjs
+RERUN_REASON engine/tests/pool_first_w103_offline.test.mjs unchanged-identity-cache-miss
+REUSED_TEST engine/tests/test_mappers_s01_s08.mjs
+REUSED_TEST engine/tests/test_mappers_s10_s16.mjs
+REUSED_TEST engine/tests/test_mappers_s17_s22.mjs
+REUSED_TEST engine/tests/test_real_media_plan_adapter.mjs
+REUSED_TEST engine/tests/test_s15_rate_limit_resume.mjs
+RERUN_REASON engine/tests/test_w07_c_media_planning.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w07_c_media_planning.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST engine/tests/test_w07_e_s23_s26.mjs
+REUSED_TEST engine/tests/test_w07_e_s27_s30.mjs
+REUSED_TEST engine/tests/test_w247_s17_s22_scale.mjs
+PRESHIP_REUSE_VERIFY seconds=12.939 tests=174 hashedFiles=104
+CACHE_TRACE_INCOMPLETE test=build/tools/test_still_motion.mjs reasons=tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+REUSED_TEST build/tools/test_channel_neutral_engine_invariants.mjs
+REUSED_TEST build/tools/test_clip_credit_binding.mjs
+REUSED_TEST build/tools/test_clip_credits.mjs
+REUSED_TEST build/tools/test_clip_use_decision.mjs
+REUSED_TEST build/tools/test_domain_portability.mjs
+REUSED_TEST build/tools/test_failure_policy.mjs
+REUSED_TEST build/tools/test_hardening_harness.mjs
+REUSED_TEST build/tools/test_local_vision_model_acquisition.mjs
+REUSED_TEST build/tools/test_no_local_media_retention.mjs
+REUSED_TEST build/tools/test_production_readiness_registry.mjs
+REUSED_TEST build/tools/test_render_output_contract.mjs
+REUSED_TEST build/tools/test_review_gateway_qualification.mjs
+REUSED_TEST build/tools/test_schema_check.mjs
+REUSED_TEST build/tools/test_semantic_frame_cache.mjs
+REUSED_TEST build/tools/test_sfx_library.mjs
+REUSED_TEST build/tools/test_w696b_archival_conform.mjs
+REUSED_TEST build/tools/test_worker_scheduler_failure.mjs
+REUSED_TEST build/tools/test_workflow_resume_cursor.mjs
+REUSED_TEST build/tools/test_workflow_resume_preflight.mjs
+RERUN_REASON build/tools/test_workspace_hygiene.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_workspace_hygiene.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST engine/tests/test_mappers_s23_s30.mjs
+REUSED_TEST engine/tests/test_s23_s24_chapter_stream.mjs
+REUSED_TEST build/tools/tests/control_plane_writer.test.mjs
+REUSED_TEST engine/tests/test_s05_edge_silence.mjs
+RERUN_REASON engine/tests/test_w07_a_resume_intake.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w07_a_resume_intake.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON engine/tests/test_w07_b_narrative_evidence.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w07_b_narrative_evidence.mjs identity-changed:harness,identity-changed:sourceClosure
+RERUN_REASON engine/tests/test_w07_d_storyboard_audio_bridge.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w07_d_storyboard_audio_bridge.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_adoption_drift.mjs
+REUSED_TEST build/tools/test_analysis_envelope.mjs
+REUSED_TEST build/tools/test_artifact_journal.mjs
+REUSED_TEST build/tools/test_artifact_manifest.mjs
+REUSED_TEST build/tools/test_artifact_set_schema_sync.mjs
+REUSED_TEST build/tools/test_authoring_route_budget.mjs
+REUSED_TEST build/tools/test_camera_parameters.mjs
+REUSED_TEST build/tools/test_capability_lease_fingerprint.mjs
+REUSED_TEST build/tools/test_capability_profile_validation.mjs
+REUSED_TEST build/tools/test_capability_registry.mjs
+REUSED_TEST build/tools/test_channel_profile_cli.mjs
+REUSED_TEST build/tools/test_channel_profile_proposal.mjs
+REUSED_TEST build/tools/test_channel_profile_review.mjs
+REUSED_TEST build/tools/test_channel_profile_validator.mjs
+REUSED_TEST build/tools/test_channel_search_cache.mjs
+RERUN_REASON build/tools/test_claude_desktop_only.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_claude_desktop_only.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_claude_local_direct.mjs
+REUSED_TEST build/tools/test_claude_session_bridge.mjs
+REUSED_TEST build/tools/test_cloud_render_scheduler.mjs
+REUSED_TEST build/tools/test_codex_admission_catalogue.mjs
+REUSED_TEST build/tools/test_codex_bounded_response.mjs
+REUSED_TEST build/tools/test_codex_cli_qualification.mjs
+REUSED_TEST build/tools/test_codex_image_route.mjs
+REUSED_TEST build/tools/test_codex_native_request.mjs
+REUSED_TEST build/tools/test_codex_subscription_evidence.mjs
+REUSED_TEST build/tools/test_color_title_parameters.mjs
+REUSED_TEST build/tools/test_comparative_media_review.mjs
+REUSED_TEST build/tools/test_comparison_treatment.mjs
+REUSED_TEST build/tools/test_competitor_evidence_collector.mjs
+REUSED_TEST build/tools/test_contact_sheet_observation.mjs
+REUSED_TEST build/tools/test_coordinate_crs_validation.mjs
+REUSED_TEST build/tools/test_corpus_identity.mjs
+REUSED_TEST build/tools/test_data_treatment_schema.mjs
+REUSED_TEST build/tools/test_delivery_quality.mjs
+REUSED_TEST build/tools/test_disk_budget_lifetime.mjs
+REUSED_TEST build/tools/test_disk_budget.mjs
+REUSED_TEST build/tools/test_editorial_scenes.mjs
+REUSED_TEST build/tools/test_episode_cursor_gate_projection.mjs
+REUSED_TEST build/tools/test_episode_media_cas.mjs
+REUSED_TEST build/tools/test_episode_new_authoring.mjs
+REUSED_TEST build/tools/test_gate_tiers_lazy.mjs
+REUSED_TEST build/tools/test_gemini_admission.mjs
+REUSED_TEST build/tools/test_gemini_key_loader.mjs
+REUSED_TEST build/tools/test_gemini_live_temporal.mjs
+REUSED_TEST build/tools/test_gemini_qualification.mjs
+REUSED_TEST build/tools/test_gemini_workload.mjs
+REUSED_TEST build/tools/test_git_batch.mjs
+REUSED_TEST build/tools/test_host_rate_limiter.mjs
+REUSED_TEST build/tools/test_hyperframes_registry_watch.mjs
+REUSED_TEST build/tools/test_image_treatment.mjs
+REUSED_TEST build/tools/test_invocation_log_segments.mjs
+REUSED_TEST build/tools/test_item_structure.mjs
+REUSED_TEST build/tools/test_local_candidate_analysis.mjs
+REUSED_TEST build/tools/test_map_treatment_schema.mjs
+REUSED_TEST build/tools/test_media_enhance_archival.mjs
+REUSED_TEST build/tools/test_media_reuse_ledger.mjs
+REUSED_TEST build/tools/test_media_toolchain.mjs
+REUSED_TEST build/tools/test_miss_shortlist_contract.mjs
+REUSED_TEST build/tools/test_ncei_access.mjs
+REUSED_TEST build/tools/test_no_silent_alternate_paths.mjs
+REUSED_TEST build/tools/test_numeric_fidelity.mjs
+REUSED_TEST build/tools/test_omniroute_free_inventory.mjs
+REUSED_TEST build/tools/test_omniroute_free_lane_fixture_qualification.mjs
+REUSED_TEST build/tools/test_overlay_density_readability.mjs
+REUSED_TEST build/tools/test_p_model_json.mjs
+REUSED_TEST build/tools/test_p_stage_entry_no_tla.mjs
+REUSED_TEST build/tools/test_p03_visual_plan_capacity.mjs
+REUSED_TEST build/tools/test_p03_visual_plan_identity.mjs
+REUSED_TEST build/tools/test_p13_purge_census.mjs
+REUSED_TEST build/tools/test_performance_metrics.mjs
+REUSED_TEST build/tools/test_pool_worker_budget.mjs
+REUSED_TEST build/tools/test_preship_test_requirement.mjs
+REUSED_TEST build/tools/test_production_mode_migration_root.mjs
+REUSED_TEST build/tools/test_provider_module_initialization.mjs
+REUSED_TEST build/tools/test_provider_page_reuse.mjs
+REUSED_TEST build/tools/test_qualification_identity.mjs
+REUSED_TEST build/tools/test_quota_epoch.mjs
+REUSED_TEST build/tools/test_release_marker.mjs
+REUSED_TEST build/tools/test_release_train.mjs
+REUSED_TEST build/tools/test_reuse_audit.mjs
+REUSED_TEST build/tools/test_reuse_ledger.mjs
+REUSED_TEST build/tools/test_review_frontier_scope.mjs
+REUSED_TEST build/tools/test_review_funnel.mjs
+REUSED_TEST build/tools/test_run_ledger.mjs
+REUSED_TEST build/tools/test_runtime_quiesce_scope.mjs
+REUSED_TEST build/tools/test_runtime_sync_liveness.mjs
+REUSED_TEST build/tools/test_s12_provider_timing.mjs
+REUSED_TEST build/tools/test_s15_exact_assignment_merge.mjs
+REUSED_TEST build/tools/test_s15_s30_no_network_guard.mjs
+REUSED_TEST build/tools/test_s24_slice_resume_contract.mjs
+REUSED_TEST build/tools/test_scene_router.mjs
+REUSED_TEST build/tools/test_script_beat_lineage.mjs
+REUSED_TEST build/tools/test_script_package.mjs
+REUSED_TEST build/tools/test_secret_redaction_slugs.mjs
+REUSED_TEST build/tools/test_sfx_generation_manifest.mjs
+REUSED_TEST build/tools/test_sfx_mixed_plan.mjs
+REUSED_TEST build/tools/test_siglip_scorer.mjs
+REUSED_TEST build/tools/test_sot_phase_a.mjs
+REUSED_TEST build/tools/test_sot_update.mjs
+REUSED_TEST build/tools/test_source_query_propagation_offline.mjs
+REUSED_TEST build/tools/test_spatial_visuals.mjs
+REUSED_TEST build/tools/test_spend_ledger_lock.mjs
+REUSED_TEST build/tools/test_stage_checkin.mjs
+REUSED_TEST build/tools/test_startup_zero_touch_contract.mjs
+RERUN_REASON build/tools/test_still_motion.mjs trace-incomplete:tool-python-untraced-reads,tool-python-untraced-reads:build/tools/still_focus.py
+REUSE_IDENTITY build/tools/test_still_motion.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_streaming_batch_hash.mjs
+REUSED_TEST build/tools/test_streaming_json.mjs
+REUSED_TEST build/tools/test_subagent_model_guard.mjs
+REUSED_TEST build/tools/test_superseded_run_media_purge.mjs
+REUSED_TEST build/tools/test_temporal_frame_packet.mjs
+REUSED_TEST build/tools/test_temporal_frame_verdict.mjs
+REUSED_TEST build/tools/test_test_temp.mjs
+REUSED_TEST build/tools/test_tracking_result.mjs
+RERUN_REASON build/tools/test_transcript_path.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_transcript_path.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSED_TEST build/tools/test_transparent_image_artifacts.mjs
+REUSED_TEST build/tools/test_treatment_3d_schema.mjs
+REUSED_TEST build/tools/test_treatment_callout.mjs
+REUSED_TEST build/tools/test_treatment_capabilities.mjs
+REUSED_TEST build/tools/test_treatment_carrythrough.mjs
+REUSED_TEST build/tools/test_treatment_chart.mjs
+REUSED_TEST build/tools/test_treatment_check_gate.mjs
+REUSED_TEST build/tools/test_treatment_comparison.mjs
+REUSED_TEST build/tools/test_treatment_diagram.mjs
+REUSED_TEST build/tools/test_treatment_hyperframes_binaries.mjs
+REUSED_TEST build/tools/test_treatment_stat_callout.mjs
+REUSED_TEST build/tools/test_treatment_status_validation.mjs
+REUSED_TEST build/tools/test_verified_release_cache.mjs
+REUSED_TEST build/tools/test_vo_master.mjs
+REUSED_TEST build/tools/test_w248b_scale_risks.mjs
+REUSED_TEST build/tools/test_w365_candidate_evidence.mjs
+REUSED_TEST build/tools/test_w365_chapter_contract.mjs
+REUSED_TEST build/tools/test_w366_route_geometry.mjs
+REUSED_TEST build/tools/test_w366_scale_geometry.mjs
+REUSED_TEST build/tools/test_w366_timeline_motion.mjs
+REUSED_TEST build/tools/test_w481_treatment_geometry.mjs
+REUSED_TEST build/tools/test_w503_text_repair.mjs
+REUSED_TEST build/tools/test_w506_premium_gates.mjs
+REUSED_TEST build/tools/test_w513_media_enhance.mjs
+REUSED_TEST build/tools/test_w525_watchthrough_split.mjs
+REUSED_TEST build/tools/test_w545_cleanup.mjs
+REUSED_TEST build/tools/test_w578_p05_judge_route.mjs
+REUSED_TEST build/tools/test_w619_claim_levels.mjs
+REUSED_TEST build/tools/test_w690q_research_refresh.mjs
+REUSED_TEST build/tools/test_w694c_audience_insights.mjs
+REUSED_TEST build/tools/test_w698d_onscreen_numbers.mjs
+REUSED_TEST build/tools/test_w87_runtime_write_inventory.mjs
+REUSED_TEST build/tools/test_workstation_acceptance_s15_s30.mjs
+PRESHIP_SUITE_INPUTS affected-tests {"outcome":"ran","executed":24,"reused":434,"identitySha256":"99e5ba01a22fa46fa48b800574671ef6aba1d7c890c8dcca26530547f137adc4"}
+PRESHIP_SUITE_INPUTS full-hardening {"outcome":"ran","executed":29,"reused":579,"identitySha256":"e3e05bb2409d08dfb4a15fdad9d857dc48b70751b36e677164fe19b6c5575bde"}
+REUSED PASS build/tools/test_acceptance_matrix.mjs outputBytes=0
+REUSED PASS build/tools/test_adaptive_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_adopt_replay_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_affected_tests_memo.mjs outputBytes=0
+REUSED PASS build/tools/test_affected_tests_pool_identity.mjs outputBytes=0
+PASS build/tools/test_affected_tests_pool_runner.mjs outputBytes=332
+REUSED PASS build/tools/test_affected_tests_pool_shared.mjs outputBytes=0
+REUSED PASS build/tools/test_affected_tests_pool.mjs outputBytes=0
+REUSED PASS build/tools/test_agent_space_route.mjs outputBytes=0
+REUSED PASS build/tools/test_ai33_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_ai33_suno_bed.mjs outputBytes=0
+REUSED PASS build/tools/test_alignment_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_ambience_generation.mjs outputBytes=0
+REUSED PASS build/tools/test_architecture_regressions.mjs outputBytes=0
+REUSED PASS build/tools/test_archival_sources.mjs outputBytes=0
+REUSED PASS build/tools/test_artifact_dag.mjs outputBytes=0
+REUSED PASS build/tools/test_asr_timing.mjs outputBytes=0
+REUSED PASS build/tools/test_atmosphere_look_layer.mjs outputBytes=0
+REUSED PASS build/tools/test_audio_plan.mjs outputBytes=0
+REUSED PASS build/tools/test_audio_sound_design.mjs outputBytes=0
+PASS build/tools/test_audio_source_classes.mjs outputBytes=823
+REUSED PASS build/tools/test_audio_timeline.mjs outputBytes=0
+REUSED PASS build/tools/test_author_episode_stage_context.mjs outputBytes=0
+REUSED PASS build/tools/test_authored_handoff.mjs outputBytes=0
+REUSED PASS build/tools/test_auto_repair_runner.mjs outputBytes=0
+PASS build/tools/test_autopilot_drain.mjs outputBytes=85
+REUSED PASS build/tools/test_autopilot_omniroute_start.mjs outputBytes=0
+REUSED PASS build/tools/test_autopilot_supervisor_p_stage.mjs outputBytes=0
+REUSED PASS build/tools/test_autopilot_workflow_resume_integration.mjs outputBytes=0
+REUSED PASS build/tools/test_board.mjs outputBytes=0
+REUSED PASS build/tools/test_build_delegation.mjs outputBytes=0
+REUSED PASS build/tools/test_calibrate_treatment_reviewer.mjs outputBytes=0
+REUSED PASS build/tools/test_candidate_capability_kinds.mjs outputBytes=0
+REUSED PASS build/tools/test_candidate_checks.mjs outputBytes=0
+REUSED PASS build/tools/test_candidate_normalizer.mjs outputBytes=0
+REUSED PASS build/tools/test_canonical_test_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_catalog_adopted_treatments.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_init_portability.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_neutral_engine_invariants.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_portability.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_projects.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_standards.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_visual_targets.mjs outputBytes=0
+REUSED PASS build/tools/test_chapter_audio_master.mjs outputBytes=0
+REUSED PASS build/tools/test_checkpoint_store.mjs outputBytes=0
+REUSED PASS build/tools/test_clip_credit_binding.mjs outputBytes=0
+REUSED PASS build/tools/test_clip_credits.mjs outputBytes=0
+REUSED PASS build/tools/test_clip_use_decision.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_accounts.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_text_client.mjs outputBytes=0
+REUSED PASS build/tools/test_comments_learn.mjs outputBytes=0
+REUSED PASS build/tools/test_creative_director.mjs outputBytes=0
+REUSED PASS build/tools/test_data_source_router.mjs outputBytes=0
+REUSED PASS build/tools/test_delivery_integrity_audio_qa.mjs outputBytes=0
+REUSED PASS build/tools/test_designed_assets.mjs outputBytes=0
+REUSED PASS build/tools/test_designed_scene_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_director_tooling_scope.mjs outputBytes=0
+REUSED PASS build/tools/test_domain_portability.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_comparison_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_evidence_compact.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_generated_orders.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_identity_table.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train_units_discovery.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train_units_failures.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train_units_new_failure.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train_units_protected_failures.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train_units.mjs outputBytes=0
+REUSED PASS build/tools/test_engine_release_train.mjs outputBytes=0
+REUSED PASS build/tools/test_entity_manifest_drift.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_clear_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_flow.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_intake.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_worker_boundary.mjs outputBytes=0
+REUSED PASS build/tools/test_evidence_card.mjs outputBytes=0
+REUSED PASS build/tools/test_execution_blueprint.mjs outputBytes=0
+REUSED PASS build/tools/test_explicit_episode_reservation.mjs outputBytes=0
+REUSED PASS build/tools/test_failure_policy.mjs outputBytes=0
+REUSED PASS build/tools/test_fair_use_fallback.mjs outputBytes=0
+REUSED PASS build/tools/test_fetch_history_media_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_final_delivery_verification.mjs outputBytes=0
+REUSED PASS build/tools/test_flash_detection.mjs outputBytes=0
+REUSED PASS build/tools/test_free_first_routing.mjs outputBytes=0
+REUSED PASS build/tools/test_gate_evidence.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_actual_media_observer.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_actual_media_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_embedding.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_flash_temporal.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_key_probe.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_p_audio_audition.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_p_audio_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_proactive_pacing.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_rate_limit_cooldown.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_routing.mjs outputBytes=0
+REUSED PASS build/tools/test_geodata.mjs outputBytes=0
+REUSED PASS build/tools/test_hardening_harness.mjs outputBytes=0
+REUSED PASS build/tools/test_hoover_retained_hashes.mjs outputBytes=0
+REUSED PASS build/tools/test_http_user_agent.mjs outputBytes=0
+REUSED PASS build/tools/test_hyperframes_catalog.mjs outputBytes=0
+REUSED PASS build/tools/test_idempotency_keys.mjs outputBytes=0
+REUSED PASS build/tools/test_inventory_summary.mjs outputBytes=0
+REUSED PASS build/tools/test_job_revision.mjs outputBytes=0
+REUSED PASS build/tools/test_lane_free_route.mjs outputBytes=0
+REUSED PASS build/tools/test_lease_pid_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_lexical_relevance.mjs outputBytes=0
+REUSED PASS build/tools/test_llm_output_budget.mjs outputBytes=0
+REUSED PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=0
+REUSED PASS build/tools/test_local_vision.mjs outputBytes=0
+REUSED PASS build/tools/test_maintenance.mjs outputBytes=0
+REUSED PASS build/tools/test_maps_globe_treatments.mjs outputBytes=0
+REUSED PASS build/tools/test_media_role_policy.mjs outputBytes=0
+REUSED PASS build/tools/test_model_call_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_model3d_adapters.mjs outputBytes=0
+REUSED PASS build/tools/test_music_candidate_manifest.mjs outputBytes=0
+REUSED PASS build/tools/test_music_plan.mjs outputBytes=0
+REUSED PASS build/tools/test_narration_alignment_fingerprint.mjs outputBytes=0
+REUSED PASS build/tools/test_narration_alignment.mjs outputBytes=0
+REUSED PASS build/tools/test_narration_reread.mjs outputBytes=0
+REUSED PASS build/tools/test_niche_presets.mjs outputBytes=0
+REUSED PASS build/tools/test_no_local_media_retention.mjs outputBytes=0
+REUSED PASS build/tools/test_object_3d.mjs outputBytes=0
+REUSED PASS build/tools/test_omniroute_client.mjs outputBytes=0
+REUSED PASS build/tools/test_openrouter_shadow.mjs outputBytes=0
+REUSED PASS build/tools/test_operator_ui_integration.mjs outputBytes=0
+REUSED PASS build/tools/test_operator_ui_server.mjs outputBytes=0
+REUSED PASS build/tools/test_operator_ui_snapshot.mjs outputBytes=0
+REUSED PASS build/tools/test_ox_engineering_writer.mjs outputBytes=0
+REUSED PASS build/tools/test_p_audio_sourcing.mjs outputBytes=0
+REUSED PASS build/tools/test_p_codex_admission_services.mjs outputBytes=0
+REUSED PASS build/tools/test_p_data_values.mjs outputBytes=0
+REUSED PASS build/tools/test_p_early_cutoff_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_p_early_cutoff.mjs outputBytes=0
+REUSED PASS build/tools/test_p_editorial_options.mjs outputBytes=0
+REUSED PASS build/tools/test_p_editorial_provenance.mjs outputBytes=0
+REUSED PASS build/tools/test_p_editorial_session.mjs outputBytes=0
+REUSED PASS build/tools/test_p_engine_rebind.mjs outputBytes=0
+REUSED PASS build/tools/test_p_gate_roundtrip.mjs outputBytes=0
+REUSED PASS build/tools/test_p_input_revision.mjs outputBytes=0
+REUSED PASS build/tools/test_p_luna_routes.mjs outputBytes=0
+REUSED PASS build/tools/test_p_media_observation_packets.mjs outputBytes=0
+REUSED PASS build/tools/test_p_pipeline_migration.mjs outputBytes=0
+REUSED PASS build/tools/test_p_policy_admission_class.mjs outputBytes=0
+REUSED PASS build/tools/test_p_readiness_ahead_gaps.mjs outputBytes=0
+REUSED PASS build/tools/test_p_readiness.mjs outputBytes=0
+REUSED PASS build/tools/test_p_recovery_ledger_regression.mjs outputBytes=0
+REUSED PASS build/tools/test_p_recovery_memo_closed.mjs outputBytes=0
+REUSED PASS build/tools/test_p_recovery_memo_currency.mjs outputBytes=0
+REUSED PASS build/tools/test_p_recovery_memo_inputs.mjs outputBytes=0
+REUSED PASS build/tools/test_p_recovery_memo.mjs outputBytes=0
+REUSED PASS build/tools/test_p_retained_boundary.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_attempt_supersede.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_identity_receipt_content.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_result_listing.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_runtime.mjs outputBytes=0
+PASS build/tools/test_p_stage_trace_paths_only.mjs outputBytes=36
+REUSED PASS build/tools/test_p_still_derivations.mjs outputBytes=0
+REUSED PASS build/tools/test_p_subject_grounding.mjs outputBytes=0
+PASS build/tools/test_p_supervisor.mjs outputBytes=5740
+REUSED PASS build/tools/test_p00_capability_snapshot.mjs outputBytes=0
+REUSED PASS build/tools/test_p00_readiness.mjs outputBytes=0
+REUSED PASS build/tools/test_p01_chapter_projection.mjs outputBytes=0
+REUSED PASS build/tools/test_p02_engine_commit_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_p02_narration_qa.mjs outputBytes=0
+REUSED PASS build/tools/test_p02_p03_roundtrip.mjs outputBytes=0
+REUSED PASS build/tools/test_p03_p06_pipeline.mjs outputBytes=0
+REUSED PASS build/tools/test_p03_requirements.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_budget_carry.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_candidate_conflict.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_circuit_lockout.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_demand.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_discovery_routing.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_frontier_scale.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_frontier.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_handoff_edges.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_model3d_routing.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_p06_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_protected_kinds.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_provider_degrade.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_sourcing_order.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_transient_classification.mjs outputBytes=0
+REUSED PASS build/tools/test_p04_variant_admission.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_batch_relevance.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_budget_carry.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_claude_judge.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_demand.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_ladder_retry.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_pair_checkpoint.mjs outputBytes=0
+REUSED PASS build/tools/test_p05_sourcing_loop.mjs outputBytes=0
+REUSED PASS build/tools/test_p06_mix_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_p06_production_recovery.mjs outputBytes=0
+REUSED PASS build/tools/test_p07_base_allocation.mjs outputBytes=0
+REUSED PASS build/tools/test_p07_mix_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_p07_overlay.mjs outputBytes=0
+REUSED PASS build/tools/test_p07_p10_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_p07_p11_pipeline.mjs outputBytes=0
+REUSED PASS build/tools/test_p08_gap_resolution.mjs outputBytes=0
+REUSED PASS build/tools/test_p09_audio_route_materialization.mjs outputBytes=0
+REUSED PASS build/tools/test_p09_production_audio_binding.mjs outputBytes=0
+REUSED PASS build/tools/test_p10_param_binders.mjs outputBytes=0
+REUSED PASS build/tools/test_p11_render_route.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_content_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_frozen_profile.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_gemini_integration.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_p13_pipeline.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_supplier_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_p12_targeted_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_page_renormalize.mjs outputBytes=0
+REUSED PASS build/tools/test_page_resume.mjs outputBytes=0
+PASS build/tools/test_pending_adoption.mjs outputBytes=986
+REUSED PASS build/tools/test_perf_invariants.mjs outputBytes=0
+REUSED PASS build/tools/test_pool_priority.mjs outputBytes=0
+REUSED PASS build/tools/test_pool_slice_stream.mjs outputBytes=0
+REUSED PASS build/tools/test_pool_source_mutation.mjs outputBytes=0
+REUSED PASS build/tools/test_preship_fail_fast.mjs outputBytes=0
+REUSED PASS build/tools/test_preship_single_pool.mjs outputBytes=0
+REUSED PASS build/tools/test_production_model_routes.mjs outputBytes=0
+REUSED PASS build/tools/test_production_readiness_registry.mjs outputBytes=0
+REUSED PASS build/tools/test_production_routing.mjs outputBytes=0
+REUSED PASS build/tools/test_protected_context_assessment_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_cache_maintenance.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_contract_schema.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_contract_watch.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_contracts.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_frontier_admission_message.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_normalizer_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_probe_receipt.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_profiles.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_protected_context.mjs outputBytes=0
+PASS build/tools/test_provider_qualification_genesis.mjs outputBytes=668
+REUSED PASS build/tools/test_provider_qualification_lineage.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_qualification_migration_root.mjs outputBytes=0
+PASS build/tools/test_provider_qualification_release.mjs outputBytes=1505
+REUSED PASS build/tools/test_provider_rate_limits.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_reuse_ledger.mjs outputBytes=0
+PASS build/tools/test_provider_revalidation.mjs outputBytes=365
+REUSED PASS build/tools/test_provider_use_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_qa_reuse_ledger.mjs outputBytes=0
+PASS build/tools/test_qualification_refresh.mjs outputBytes=427
+REUSED PASS build/tools/test_query_builder_limits.mjs outputBytes=0
+REUSED PASS build/tools/test_recovery_resume.mjs outputBytes=0
+REUSED PASS build/tools/test_release_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_render_bridge.mjs outputBytes=0
+REUSED PASS build/tools/test_render_graph_compile.mjs outputBytes=0
+REUSED PASS build/tools/test_render_input.mjs outputBytes=0
+REUSED PASS build/tools/test_render_oracle_static.mjs outputBytes=0
+REUSED PASS build/tools/test_render_oracle.mjs outputBytes=0
+REUSED PASS build/tools/test_render_output_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_render_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_research_evidence.mjs outputBytes=0
+PASS build/tools/test_resume_anytime.mjs outputBytes=106
+REUSED PASS build/tools/test_retention_feedback.mjs outputBytes=0
+REUSED PASS build/tools/test_retention_thumbnail.mjs outputBytes=0
+PASS build/tools/test_reuse_guard_hardening.mjs outputBytes=652
+REUSED PASS build/tools/test_reuse_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_review_contract_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_review_frontier.mjs outputBytes=0
+REUSED PASS build/tools/test_review_gateway_contracts.mjs outputBytes=0
+REUSED PASS build/tools/test_review_gateway_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_review_provider_pool.mjs outputBytes=0
+REUSED PASS build/tools/test_review_scoring.mjs outputBytes=0
+REUSED PASS build/tools/test_rights_reprojection.mjs outputBytes=0
+REUSED PASS build/tools/test_route_health_codex_accounts.mjs outputBytes=0
+REUSED PASS build/tools/test_route_implementation_identity.mjs outputBytes=0
+PASS build/tools/test_route_requalification.mjs outputBytes=87
+PASS build/tools/test_rule_registry.mjs outputBytes=96
+REUSED PASS build/tools/test_run_config.mjs outputBytes=0
+REUSED PASS build/tools/test_runtime_record_migrations.mjs outputBytes=0
+REUSED PASS build/tools/test_s05_transcription_retry.mjs outputBytes=0
+REUSED PASS build/tools/test_s09_media_plan.mjs outputBytes=0
+REUSED PASS build/tools/test_s09_terminal_recovery.mjs outputBytes=0
+REUSED PASS build/tools/test_s11_bridge_recovery.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_evidence_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_exact_review_scope.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_parent_assignment_snapshot.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_route_provenance.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_successor_route_policy.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_verifier_exclusions.mjs outputBytes=0
+REUSED PASS build/tools/test_schema_check.mjs outputBytes=0
+REUSED PASS build/tools/test_semantic_frame_cache.mjs outputBytes=0
+REUSED PASS build/tools/test_sfx_autoplace.mjs outputBytes=0
+REUSED PASS build/tools/test_sfx_kit.mjs outputBytes=0
+REUSED PASS build/tools/test_sfx_library.mjs outputBytes=0
+PASS build/tools/test_ship_fast_path.mjs outputBytes=28
+REUSED PASS build/tools/test_ship_preflight_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_ship_preflight.mjs outputBytes=0
+REUSED PASS build/tools/test_ship_wallclock_review.mjs outputBytes=0
+REUSED PASS build/tools/test_shot_splitting.mjs outputBytes=0
+REUSED PASS build/tools/test_sot_phase_b.mjs outputBytes=0
+REUSED PASS build/tools/test_source_page_pairs.mjs outputBytes=0
+REUSED PASS build/tools/test_source_query_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_sourcing_policy.mjs outputBytes=0
+REUSED PASS build/tools/test_sourcing_query_planner.mjs outputBytes=0
+REUSED PASS build/tools/test_spoken_text.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_input_fingerprint.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_retry_store.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_timing.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_wallclock_overhead.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_wallclock_review.mjs outputBytes=0
+REUSED PASS build/tools/test_storage_preflight.mjs outputBytes=0
+REUSED PASS build/tools/test_storyboard_variety.mjs outputBytes=0
+REUSED PASS build/tools/test_supervisor_policy_real_config.mjs outputBytes=0
+REUSED PASS build/tools/test_supervisor_state_reference.mjs outputBytes=0
+REUSED PASS build/tools/test_terminal_assignment.mjs outputBytes=0
+REUSED PASS build/tools/test_terminal_review_recovery.mjs outputBytes=0
+REUSED PASS build/tools/test_timestamp_authority.mjs outputBytes=0
+PASS build/tools/test_title_safe_containment.mjs outputBytes=30
+REUSED PASS build/tools/test_transcript_cue.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_dispatch.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_fallback.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_fixture_qa.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_ladder_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_planner.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_precompute.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_qa_profiles.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_qa_review.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_ranking.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_registry.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_tracked_annotation.mjs outputBytes=0
+REUSED PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+REUSED PASS build/tools/test_validate_architecture_image_route.mjs outputBytes=0
+REUSED PASS build/tools/test_validate_once_lineage.mjs outputBytes=0
+REUSED PASS build/tools/test_video_treatment.mjs outputBytes=0
+REUSED PASS build/tools/test_visual_fill_priority.mjs outputBytes=0
+REUSED PASS build/tools/test_w22c_providers.mjs outputBytes=0
+REUSED PASS build/tools/test_w23_i_integration.mjs outputBytes=0
+REUSED PASS build/tools/test_w27_section_sound.mjs outputBytes=0
+REUSED PASS build/tools/test_w27_sound_design.mjs outputBytes=0
+REUSED PASS build/tools/test_w358_lifecycle_real.mjs outputBytes=0
+PASS build/tools/test_w358_p00_p03_real.mjs outputBytes=232
+PASS build/tools/test_w358_p04_p06_real.mjs outputBytes=484
+REUSED PASS build/tools/test_w360_committed_provider_eligibility.mjs outputBytes=0
+REUSED PASS build/tools/test_w360_provider_probe_adapters.mjs outputBytes=0
+REUSED PASS build/tools/test_w360_provider_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_audio_render.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_candidate_recovery.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_delivery_runtime.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_producer_boundaries.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_provider_requests.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_provider_transfers.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_callout_binding.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_choropleth_binding.mjs outputBytes=0
+REUSED PASS build/tools/test_w458_provider_repairs.mjs outputBytes=0
+REUSED PASS build/tools/test_w461_licensing_easing.mjs outputBytes=0
+REUSED PASS build/tools/test_w466_p11_p12_contracts.mjs outputBytes=0
+PASS build/tools/test_w467_p09_readiness.mjs outputBytes=638
+REUSED PASS build/tools/test_w469_p01_admission.mjs outputBytes=0
+REUSED PASS build/tools/test_w470_plan_inputs.mjs outputBytes=0
+REUSED PASS build/tools/test_w471_pool_tail.mjs outputBytes=0
+REUSED PASS build/tools/test_w473_unit_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_w474_validate_once.mjs outputBytes=0
+REUSED PASS build/tools/test_w474b_temp_containment.mjs outputBytes=0
+REUSED PASS build/tools/test_w475_p_audio_benchmark.mjs outputBytes=0
+REUSED PASS build/tools/test_w477_harness_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_w490_cross_run_media.mjs outputBytes=0
+REUSED PASS build/tools/test_w494_field_contracts.mjs outputBytes=0
+REUSED PASS build/tools/test_w495_p04_sourcing.mjs outputBytes=0
+REUSED PASS build/tools/test_w497_p05_visual_judge.mjs outputBytes=0
+REUSED PASS build/tools/test_w505_stage_short_circuit.mjs outputBytes=0
+REUSED PASS build/tools/test_w507_visual_integrity.mjs outputBytes=0
+REUSED PASS build/tools/test_w510_p05_moment_index.mjs outputBytes=0
+REUSED PASS build/tools/test_w511_media_memory.mjs outputBytes=0
+REUSED PASS build/tools/test_w512_fallback_ladder.mjs outputBytes=0
+REUSED PASS build/tools/test_w515_coverage_reopen.mjs outputBytes=0
+REUSED PASS build/tools/test_w515_critic_and_must_avoid.mjs outputBytes=0
+REUSED PASS build/tools/test_w515_p12_repair_wiring.mjs outputBytes=0
+REUSED PASS build/tools/test_w516_crossref_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_w517_media_fingerprints.mjs outputBytes=0
+REUSED PASS build/tools/test_w518_p10_enhancement_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_w519_p12_operation_repairs.mjs outputBytes=0
+REUSED PASS build/tools/test_w524_watchthrough_readiness.mjs outputBytes=0
+REUSED PASS build/tools/test_w529_p04_speed.mjs outputBytes=0
+REUSED PASS build/tools/test_w532_p04_admission.mjs outputBytes=0
+REUSED PASS build/tools/test_w534_provider_yield.mjs outputBytes=0
+REUSED PASS build/tools/test_w535_provider_query_profiles.mjs outputBytes=0
+REUSED PASS build/tools/test_w536_provider_native.mjs outputBytes=0
+REUSED PASS build/tools/test_w537_media_pacing.mjs outputBytes=0
+REUSED PASS build/tools/test_w538_trace_inputs.mjs outputBytes=0
+PASS build/tools/test_w538_trace_tools.mjs outputBytes=28
+REUSED PASS build/tools/test_w544_alternate_paths.mjs outputBytes=0
+REUSED PASS build/tools/test_w545_engine_rules.mjs outputBytes=0
+REUSED PASS build/tools/test_w576_frontier_identity_memo.mjs outputBytes=0
+REUSED PASS build/tools/test_w579_trace_journal.mjs outputBytes=0
+REUSED PASS build/tools/test_w580_download_retry_cap.mjs outputBytes=0
+REUSED PASS build/tools/test_w581_p05_pair_content_error.mjs outputBytes=0
+REUSED PASS build/tools/test_w582_p05_sheet_content_error.mjs outputBytes=0
+REUSED PASS build/tools/test_w583_p07_p08_unit_errors.mjs outputBytes=0
+REUSED PASS build/tools/test_w583_p09_unit_errors.mjs outputBytes=0
+REUSED PASS build/tools/test_w583_p10_p13_unit_errors.mjs outputBytes=0
+REUSED PASS build/tools/test_w583_stage_unit_errors.mjs outputBytes=0
+REUSED PASS build/tools/test_w586_preflight_vanish.mjs outputBytes=0
+PASS build/tools/test_w593_lineage_incremental.mjs outputBytes=1021
+REUSED PASS build/tools/test_w602_gemini_request_format.mjs outputBytes=0
+REUSED PASS build/tools/test_w605_run_config_schema.mjs outputBytes=0
+REUSED PASS build/tools/test_w606_model_route_contract_check.mjs outputBytes=0
+REUSED PASS build/tools/test_w680_ia_renditions.mjs outputBytes=0
+REUSED PASS build/tools/test_w681_query_anchors.mjs outputBytes=0
+REUSED PASS build/tools/test_w682_preview_first.mjs outputBytes=0
+REUSED PASS build/tools/test_w684_seed_and_readers.mjs outputBytes=0
+REUSED PASS build/tools/test_w687_rights_credits.mjs outputBytes=0
+REUSED PASS build/tools/test_w688a_platform_compliance.mjs outputBytes=0
+REUSED PASS build/tools/test_w688b_selection_limits.mjs outputBytes=0
+REUSED PASS build/tools/test_w688c_p10_compliance.mjs outputBytes=0
+REUSED PASS build/tools/test_w688d_packaging_compliance.mjs outputBytes=0
+REUSED PASS build/tools/test_w688e_graphic_verdict.mjs outputBytes=0
+REUSED PASS build/tools/test_w690e_archive_pull.mjs outputBytes=0
+REUSED PASS build/tools/test_w690f_claim_sources.mjs outputBytes=0
+REUSED PASS build/tools/test_w690g_benchmark.mjs outputBytes=0
+REUSED PASS build/tools/test_w690h_script_authoring.mjs outputBytes=0
+REUSED PASS build/tools/test_w690k_topic_select.mjs outputBytes=0
+REUSED PASS build/tools/test_w690l_authoring_front_end.mjs outputBytes=0
+REUSED PASS build/tools/test_w690n_research_retrieval.mjs outputBytes=0
+REUSED PASS build/tools/test_w690o_nara_moving_images.mjs outputBytes=0
+REUSED PASS build/tools/test_w690p_topic_candidates.mjs outputBytes=0
+REUSED PASS build/tools/test_w692_shot_measure.mjs outputBytes=0
+REUSED PASS build/tools/test_w694a_script_language.mjs outputBytes=0
+REUSED PASS build/tools/test_w694b_writers_room.mjs outputBytes=0
+REUSED PASS build/tools/test_w696a_final_media_qa.mjs outputBytes=0
+REUSED PASS build/tools/test_w696b_archival_conform.mjs outputBytes=0
+REUSED PASS build/tools/test_w696c_close_outputs.mjs outputBytes=0
+REUSED PASS build/tools/test_w696d_stage_storage_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_w696e_shot_pacing.mjs outputBytes=0
+REUSED PASS build/tools/test_w698a_beat_pauses.mjs outputBytes=0
+REUSED PASS build/tools/test_w698b_benchmark_binding.mjs outputBytes=0
+REUSED PASS build/tools/test_w698c_run_preflight.mjs outputBytes=0
+REUSED PASS build/tools/test_w698e_rights_complete.mjs outputBytes=0
+REUSED PASS build/tools/test_w700a_package_brief.mjs outputBytes=0
+REUSED PASS build/tools/test_w700b_packaging_ranked.mjs outputBytes=0
+REUSED PASS build/tools/test_w700c_feed_test.mjs outputBytes=0
+REUSED PASS build/tools/test_w704_authoring_standards.mjs outputBytes=0
+REUSED PASS build/tools/test_web_discovery.mjs outputBytes=0
+REUSED PASS build/tools/test_wikimedia_media_policy.mjs outputBytes=0
+REUSED PASS build/tools/test_work_unit_key.mjs outputBytes=0
+REUSED PASS build/tools/test_worker_orchestration.mjs outputBytes=0
+REUSED PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=0
+REUSED PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=0
+REUSED PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=0
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+REUSED PASS build/tools/test_youtube_packaging.mjs outputBytes=0
+REUSED PASS build/tools/test_youtube_qualification_probe.mjs outputBytes=0
+REUSED PASS build/tools/test_yt_dlp_js_runtime.mjs outputBytes=0
+REUSED PASS build/tools/test_zero_touch_delivery.mjs outputBytes=0
+REUSED PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=0
+REUSED PASS engine-tests/test_engine_foundation.mjs outputBytes=0
+REUSED PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=0
+REUSED PASS engine/tests/pool_batch_identity.test.mjs outputBytes=0
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2306
+REUSED PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=0
+REUSED PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=0
+REUSED PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=0
+REUSED PASS engine/tests/test_mappers_s23_s30.mjs outputBytes=0
+REUSED PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=0
+REUSED PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=0
+REUSED PASS engine/tests/test_s23_s24_chapter_stream.mjs outputBytes=0
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+REUSED PASS engine/tests/test_w07_e_s23_s26.mjs outputBytes=0
+REUSED PASS engine/tests/test_w07_e_s27_s30.mjs outputBytes=0
+REUSED PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=0
+REUSED PASS build/tools/tests/control_plane_writer.test.mjs outputBytes=0
+REUSED PASS engine/tests/test_s05_edge_silence.mjs outputBytes=0
+PASS engine/tests/test_w07_a_resume_intake.mjs outputBytes=398
+PASS engine/tests/test_w07_b_narrative_evidence.mjs outputBytes=527
+PASS engine/tests/test_w07_d_storyboard_audio_bridge.mjs outputBytes=624
+REUSED PASS build/tools/test_adoption_drift.mjs outputBytes=0
+REUSED PASS build/tools/test_analysis_envelope.mjs outputBytes=0
+REUSED PASS build/tools/test_artifact_journal.mjs outputBytes=0
+REUSED PASS build/tools/test_artifact_manifest.mjs outputBytes=0
+REUSED PASS build/tools/test_artifact_set_schema_sync.mjs outputBytes=0
+REUSED PASS build/tools/test_authoring_route_budget.mjs outputBytes=0
+REUSED PASS build/tools/test_camera_parameters.mjs outputBytes=0
+REUSED PASS build/tools/test_capability_lease_fingerprint.mjs outputBytes=0
+REUSED PASS build/tools/test_capability_profile_validation.mjs outputBytes=0
+REUSED PASS build/tools/test_capability_registry.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_profile_cli.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_profile_proposal.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_profile_review.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_profile_validator.mjs outputBytes=0
+REUSED PASS build/tools/test_channel_search_cache.mjs outputBytes=0
+PASS build/tools/test_claude_desktop_only.mjs outputBytes=31
+REUSED PASS build/tools/test_claude_local_direct.mjs outputBytes=0
+REUSED PASS build/tools/test_claude_session_bridge.mjs outputBytes=0
+REUSED PASS build/tools/test_cloud_render_scheduler.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_admission_catalogue.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_bounded_response.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_cli_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_image_route.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_native_request.mjs outputBytes=0
+REUSED PASS build/tools/test_codex_subscription_evidence.mjs outputBytes=0
+REUSED PASS build/tools/test_color_title_parameters.mjs outputBytes=0
+REUSED PASS build/tools/test_comparative_media_review.mjs outputBytes=0
+REUSED PASS build/tools/test_comparison_treatment.mjs outputBytes=0
+REUSED PASS build/tools/test_competitor_evidence_collector.mjs outputBytes=0
+REUSED PASS build/tools/test_contact_sheet_observation.mjs outputBytes=0
+REUSED PASS build/tools/test_coordinate_crs_validation.mjs outputBytes=0
+REUSED PASS build/tools/test_corpus_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_data_treatment_schema.mjs outputBytes=0
+REUSED PASS build/tools/test_delivery_quality.mjs outputBytes=0
+REUSED PASS build/tools/test_disk_budget_lifetime.mjs outputBytes=0
+REUSED PASS build/tools/test_disk_budget.mjs outputBytes=0
+REUSED PASS build/tools/test_editorial_scenes.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_cursor_gate_projection.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_media_cas.mjs outputBytes=0
+REUSED PASS build/tools/test_episode_new_authoring.mjs outputBytes=0
+REUSED PASS build/tools/test_gate_tiers_lazy.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_admission.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_key_loader.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_live_temporal.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_gemini_workload.mjs outputBytes=0
+REUSED PASS build/tools/test_git_batch.mjs outputBytes=0
+REUSED PASS build/tools/test_host_rate_limiter.mjs outputBytes=0
+REUSED PASS build/tools/test_hyperframes_registry_watch.mjs outputBytes=0
+REUSED PASS build/tools/test_image_treatment.mjs outputBytes=0
+REUSED PASS build/tools/test_invocation_log_segments.mjs outputBytes=0
+REUSED PASS build/tools/test_item_structure.mjs outputBytes=0
+REUSED PASS build/tools/test_local_candidate_analysis.mjs outputBytes=0
+REUSED PASS build/tools/test_map_treatment_schema.mjs outputBytes=0
+REUSED PASS build/tools/test_media_enhance_archival.mjs outputBytes=0
+REUSED PASS build/tools/test_media_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_media_toolchain.mjs outputBytes=0
+REUSED PASS build/tools/test_miss_shortlist_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_ncei_access.mjs outputBytes=0
+REUSED PASS build/tools/test_no_silent_alternate_paths.mjs outputBytes=0
+REUSED PASS build/tools/test_numeric_fidelity.mjs outputBytes=0
+REUSED PASS build/tools/test_omniroute_free_inventory.mjs outputBytes=0
+REUSED PASS build/tools/test_omniroute_free_lane_fixture_qualification.mjs outputBytes=0
+REUSED PASS build/tools/test_overlay_density_readability.mjs outputBytes=0
+REUSED PASS build/tools/test_p_model_json.mjs outputBytes=0
+REUSED PASS build/tools/test_p_stage_entry_no_tla.mjs outputBytes=0
+REUSED PASS build/tools/test_p03_visual_plan_capacity.mjs outputBytes=0
+REUSED PASS build/tools/test_p03_visual_plan_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_p13_purge_census.mjs outputBytes=0
+REUSED PASS build/tools/test_performance_metrics.mjs outputBytes=0
+REUSED PASS build/tools/test_pool_worker_budget.mjs outputBytes=0
+REUSED PASS build/tools/test_preship_test_requirement.mjs outputBytes=0
+REUSED PASS build/tools/test_production_mode_migration_root.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_module_initialization.mjs outputBytes=0
+REUSED PASS build/tools/test_provider_page_reuse.mjs outputBytes=0
+REUSED PASS build/tools/test_qualification_identity.mjs outputBytes=0
+REUSED PASS build/tools/test_quota_epoch.mjs outputBytes=0
+REUSED PASS build/tools/test_release_marker.mjs outputBytes=0
+REUSED PASS build/tools/test_release_train.mjs outputBytes=0
+REUSED PASS build/tools/test_reuse_audit.mjs outputBytes=0
+REUSED PASS build/tools/test_reuse_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_review_frontier_scope.mjs outputBytes=0
+REUSED PASS build/tools/test_review_funnel.mjs outputBytes=0
+REUSED PASS build/tools/test_run_ledger.mjs outputBytes=0
+REUSED PASS build/tools/test_runtime_quiesce_scope.mjs outputBytes=0
+REUSED PASS build/tools/test_runtime_sync_liveness.mjs outputBytes=0
+REUSED PASS build/tools/test_s12_provider_timing.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_exact_assignment_merge.mjs outputBytes=0
+REUSED PASS build/tools/test_s15_s30_no_network_guard.mjs outputBytes=0
+REUSED PASS build/tools/test_s24_slice_resume_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_scene_router.mjs outputBytes=0
+REUSED PASS build/tools/test_script_beat_lineage.mjs outputBytes=0
+REUSED PASS build/tools/test_script_package.mjs outputBytes=0
+REUSED PASS build/tools/test_secret_redaction_slugs.mjs outputBytes=0
+REUSED PASS build/tools/test_sfx_generation_manifest.mjs outputBytes=0
+REUSED PASS build/tools/test_sfx_mixed_plan.mjs outputBytes=0
+REUSED PASS build/tools/test_siglip_scorer.mjs outputBytes=0
+REUSED PASS build/tools/test_sot_phase_a.mjs outputBytes=0
+REUSED PASS build/tools/test_sot_update.mjs outputBytes=0
+REUSED PASS build/tools/test_source_query_propagation_offline.mjs outputBytes=0
+REUSED PASS build/tools/test_spatial_visuals.mjs outputBytes=0
+REUSED PASS build/tools/test_spend_ledger_lock.mjs outputBytes=0
+REUSED PASS build/tools/test_stage_checkin.mjs outputBytes=0
+REUSED PASS build/tools/test_startup_zero_touch_contract.mjs outputBytes=0
+PASS build/tools/test_still_motion.mjs outputBytes=148
+REUSED PASS build/tools/test_streaming_batch_hash.mjs outputBytes=0
+REUSED PASS build/tools/test_streaming_json.mjs outputBytes=0
+REUSED PASS build/tools/test_subagent_model_guard.mjs outputBytes=0
+REUSED PASS build/tools/test_superseded_run_media_purge.mjs outputBytes=0
+REUSED PASS build/tools/test_temporal_frame_packet.mjs outputBytes=0
+REUSED PASS build/tools/test_temporal_frame_verdict.mjs outputBytes=0
+REUSED PASS build/tools/test_test_temp.mjs outputBytes=0
+REUSED PASS build/tools/test_tracking_result.mjs outputBytes=0
+PASS build/tools/test_transcript_path.mjs outputBytes=881
+REUSED PASS build/tools/test_transparent_image_artifacts.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_3d_schema.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_capabilities.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_carrythrough.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_chart.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_check_gate.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_comparison.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_diagram.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_hyperframes_binaries.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_stat_callout.mjs outputBytes=0
+REUSED PASS build/tools/test_treatment_status_validation.mjs outputBytes=0
+REUSED PASS build/tools/test_verified_release_cache.mjs outputBytes=0
+REUSED PASS build/tools/test_vo_master.mjs outputBytes=0
+REUSED PASS build/tools/test_w248b_scale_risks.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_candidate_evidence.mjs outputBytes=0
+REUSED PASS build/tools/test_w365_chapter_contract.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_route_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_scale_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w366_timeline_motion.mjs outputBytes=0
+REUSED PASS build/tools/test_w481_treatment_geometry.mjs outputBytes=0
+REUSED PASS build/tools/test_w503_text_repair.mjs outputBytes=0
+REUSED PASS build/tools/test_w506_premium_gates.mjs outputBytes=0
+REUSED PASS build/tools/test_w513_media_enhance.mjs outputBytes=0
+REUSED PASS build/tools/test_w525_watchthrough_split.mjs outputBytes=0
+REUSED PASS build/tools/test_w545_cleanup.mjs outputBytes=0
+REUSED PASS build/tools/test_w578_p05_judge_route.mjs outputBytes=0
+REUSED PASS build/tools/test_w619_claim_levels.mjs outputBytes=0
+REUSED PASS build/tools/test_w690q_research_refresh.mjs outputBytes=0
+REUSED PASS build/tools/test_w694c_audience_insights.mjs outputBytes=0
+REUSED PASS build/tools/test_w698d_onscreen_numbers.mjs outputBytes=0
+REUSED PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=0
+REUSED PASS build/tools/test_workstation_acceptance_s15_s30.mjs outputBytes=0
+AFFECTED_TESTS_SUMMARY passed=458 failed=0
+HARDENING_SUMMARY mode=all executions=29 reused=579 total=608 passed=608 failed=0
+PRESHIP_SLOWEST 449.29 build/tools/test_provider_qualification_genesis.mjs fresh
+PRESHIP_SLOWEST 402.75 build/tools/test_w593_lineage_incremental.mjs fresh
+PRESHIP_SLOWEST 394.51 build/tools/test_provider_qualification_release.mjs fresh
+PRESHIP_SLOWEST 241.80 build/tools/test_affected_tests_pool_runner.mjs fresh
+PRESHIP_SLOWEST 124.50 build/tools/test_resume_anytime.mjs fresh
+PRESHIP_SLOWEST 123.00 build/tools/test_w358_p00_p03_real.mjs fresh
+PRESHIP_SLOWEST 103.33 build/tools/test_provider_revalidation.mjs fresh
+PRESHIP_SLOWEST 92.91 engine/tests/test_w07_c_media_planning.mjs fresh
+PRESHIP_SLOWEST 86.13 build/tools/test_w358_p04_p06_real.mjs fresh
+PRESHIP_SLOWEST 72.39 build/tools/test_w467_p09_readiness.mjs fresh
+PRESHIP_SLOWEST 62.39 build/tools/test_ship_fast_path.mjs fresh
+PRESHIP_SLOWEST 53.43 build/tools/test_route_requalification.mjs fresh
+PRESHIP_SLOWEST 51.19 build/tools/test_p_supervisor.mjs fresh
+PRESHIP_SLOWEST 41.25 build/tools/test_rule_registry.mjs fresh
+PRESHIP_SLOWEST 27.38 build/tools/test_autopilot_drain.mjs fresh
+PRESHIP_SLOWEST 26.99 build/tools/test_title_safe_containment.mjs fresh
+PRESHIP_SLOWEST 23.65 build/tools/test_pending_adoption.mjs fresh
+PRESHIP_SLOWEST 20.74 build/tools/test_audio_source_classes.mjs fresh
+PRESHIP_SLOWEST 19.14 engine/tests/pool_first_w103_offline.test.mjs fresh
+PRESHIP_SLOWEST 17.56 build/tools/test_still_motion.mjs fresh
+PRESHIP_SLOWEST 16.81 build/tools/test_transcript_path.mjs fresh
+PRESHIP_SLOWEST 16.60 build/tools/test_reuse_guard_hardening.mjs fresh
+PRESHIP_SLOWEST 15.28 build/tools/test_workspace_hygiene.mjs fresh
+PRESHIP_SLOWEST 15.05 engine/tests/test_w07_d_storyboard_audio_bridge.mjs fresh
+PRESHIP_SLOWEST 13.55 build/tools/test_p_stage_trace_paths_only.mjs fresh
+PRESHIP_CRITICAL_PATH seconds=496.08 wallSeconds=1787.48 utilisation=12.7% executions=30 chain=build/tools/test_provider_qualification_release.mjs,build/tools/test_provider_revalidation.mjs poolSeconds=2357.85
+PRESHIP_PHASE test_pool seconds=2425
+VALIDATION_RECORDED preship engineTreeHash=82f81c4d03ab35caf639aa3a869fb892746d265039e1adbab11925fc6e1dd82c
+PRESHIP_PHASE validation_recorded seconds=50
+PRESHIP_REUSE_SUMMARY {"total":130030,"steps":{"selected-test":{"total":129309,"hit":75820,"miss":341,"ran":53148,"refused":0,"hitRate":0.5863474313466194},"preship-install":{"total":154,"hit":154,"miss":0,"ran":0,"refused":0,"hitRate":1},"preship-suite":{"total":270,"hit":0,"miss":80,"ran":190,"refused":0,"hitRate":0},"preship-suite-inputs":{"total":297,"hit":14,"miss":63,"ran":220,"refused":0,"hitRate":0.04713804713804714}}}
