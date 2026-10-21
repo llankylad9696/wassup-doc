@@ -6583,3 +6583,19 @@ UNCOMMITTED (commit after ship n; dispatch after it): plan/orders/W705b/W705b.md
   names changed files) and plan/orders/W705d/W705d.md (H+L: tests never read live state). Disjoint write sets (W705d's registry row
   goes in its report).
 NEXT: ship n adopts -> rerun authoring (A04 onward) + bridge-author answers -> pilot; commit + dispatch W705b/W705d.
+
+## UPDATE 515 (2026-10-22 01:40, Opus) - fixes SHIPPED (ae33e16); EP001 A04 running on the bridge; W705b/W705d lanes running
+- Ship n failed at the release index check (exact staged==expected; 407 trace sets already tracked from the prior release stage
+  nothing). Fixed 9d8bbca8f (subset + every-expected-tracked; rehearsed on the real staged state, positive and negative).
+- Ship 20261022a PASSED (59 min): release ae33e16 adopted in titanic-works (974881d74). Contains the A04 research-slug fix, the
+  issuedAt-stable qualification export, the tagged-trace-set verifier, stdin classification.
+- shadow_a04_inputs PASS on adopted state; authoring rerun -> .tmp/ep001_authoring2.log (A01-A03 reused).
+- A04 bridge: request 1 (script-brief) answered by a bridge-author agent and submitted. Its note: all 40 audience-insight
+  questions come from competitor videos on other topics (trams, Three Gorges, Libya, Dubai, beavers), so viewerQuestions is empty.
+  Backlog (product quality): topic-filter audience insights to comments on topic-relevant videos.
+- Lanes RUNNING: W705b (trace ignores memo caches + RERUN_CHANGED), W705d (tests never read live state); collect with
+  collect_lane.sh, then add W705d's registry row from its report.
+- Lesson: three of four failed ships tonight failed in the release-commit section, which no test exercises. Add a scratch-repo
+  rehearsal test of that whole section to W705 (with the pilot-fix batch).
+RUNNING: bridge watch -> .tmp/bridge_watch.log; on pending: pending-groups --max-requests 4 -> bridge-author agents -> submit-answers -> re-arm.
+NEXT: A04 drafts (many Opus requests) -> A05/A06 -> pilot_episode.sh right after A04 writes the package.
