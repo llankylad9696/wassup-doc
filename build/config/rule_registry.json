@@ -8034,6 +8034,18 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "ship-fast-path-deferred-full-suite",
+      "statement": "Eligible small engine changes may defer the offline all suite until after adoption; the deferred receipt must pass before P13 finalizes delivery, while critical validation remains synchronous.",
+      "source": "W701c implementation order (2026-10-21)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/ship_fast_path.mjs","symbol":"classifyShipChangeSet"},
+        {"kind":"validator","file":"build/tools/lib/engine_deferred_validation.mjs","symbol":"assertEngineFullyValidated"},
+        {"kind":"validator","file":"build/tools/p13_finalize.mjs","symbol":"finalizeEpisode"},
+        {"kind":"test","file":"build/tools/test_ship_fast_path.mjs","symbol":"fastPathClassifierAndDeferredReceipts","assertion":"assert.deepEqual(assertEngineFullyValidated(passed.channel), {fastPath: true, status: \"passed\"});"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

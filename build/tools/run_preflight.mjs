@@ -12,6 +12,7 @@ import {checkStageStorage} from "./lib/production_storage.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
 import {validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
+import {engineFullSuiteStatus} from "./lib/engine_deferred_validation.mjs";
 import {redactPersistedSecrets, redactSecretText} from "./lib/secret_redaction.mjs";
 import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
 
@@ -428,6 +429,9 @@ export async function main(argv = process.argv.slice(2), {root = process.cwd(), 
   if (requireContext) requireStageContext("run_preflight.mjs", {episode});
   const result = await runPreflight({episode, root, liveProbes, checks});
   printPreflightReport(result.report, writeLine);
+  let fullSuiteStatus = null;
+  try { fullSuiteStatus = engineFullSuiteStatus(path.resolve(root)); } catch { /* the engine-release check reports malformed adoption evidence */ }
+  if (fullSuiteStatus) (writeLine || (line => process.stdout.write(`${line}\n`)))(`PREFLIGHT engine-full-suite ${fullSuiteStatus}`);
   return result.exitCode;
 }
 

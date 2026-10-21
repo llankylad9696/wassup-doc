@@ -17,6 +17,8 @@ const TOOLS = path.join(ROOT, "build", "tools");
 const args = process.argv.slice(2);
 const mode = args.includes("--stress") ? "stress" : args.includes("--critical") ? "critical" : "all";
 const includeLive = args.includes("--include-live");
+const fastPreship = args.includes("--fast");
+if (fastPreship && !args.includes("--preship-pool")) throw new Error("--fast is available only with --preship-pool");
 const computedTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
 const CANDIDATE_TREE_HASH = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computedTreeHash;
 if (CANDIDATE_TREE_HASH !== computedTreeHash) throw new Error("canonical test cache candidate tree hash does not match HEAD");
@@ -332,11 +334,13 @@ ${batchStatus}`);
 
 if (args.includes("--preship-pool")) {
   (() => {
-  if (args.includes("--stress") || args.includes("--critical") || includeLive) throw new Error("preship pool accepts only the offline all suite");
+  if (args.includes("--stress") || args.includes("--critical") || includeLive) throw new Error("preship pool accepts only offline suites");
+  if (fastPreship && process.env.PRESHIP_MODE !== "fast") throw new Error("--fast preship pool requires PRESHIP_MODE=fast");
   const baseIndex = args.indexOf("--base"), base = baseIndex < 0 ? "HEAD" : args[baseIndex + 1];
   if (!base || base.startsWith("--")) throw new Error("preship pool requires a valid --base");
   const excludedTests = excludedTestSet(), keep = name => !isExcluded(name, excludedTests);
-  const planned = planPreshipPool(selectPreshipTests(ROOT, {base, head: "HEAD"}), planHardeningSuite(ROOT, "all"));
+  const protectedSuiteMode = fastPreship ? "critical" : "all";
+  const planned = planPreshipPool(selectPreshipTests(ROOT, {base, head: "HEAD"}), planHardeningSuite(ROOT, protectedSuiteMode));
   const suites = {affectedTests: planned.affectedTests.filter(keep), allTests: planned.allTests.filter(keep), poolTests: planned.poolTests.filter(keep)};
   assertPresent(suites.poolTests);
   process.env.TQP_QUIET = "1";
@@ -375,11 +379,11 @@ if (args.includes("--preship-pool")) {
     if (row.output) process.stderr.write(`${row.output}\n`);
   }
   const affectedRows = evidence("affected-tests", suites.affectedTests);
-  const allRows = evidence("full-hardening", suites.allTests);
+  const allRows = evidence(fastPreship ? "critical-tests" : "full-hardening", suites.allTests);
   for (const row of results.filter(row => row.status === "passed")) console.log(`${row.reused ? "REUSED " : ""}PASS ${row.test} outputBytes=${row.outputBytes ?? 0}`);
   const countFresh = rows => rows.filter(row => !row.reused).length;
   console.log(`AFFECTED_TESTS_SUMMARY passed=${affectedRows.filter(row => row.status === "passed").length} failed=${affectedRows.filter(row => row.status !== "passed").length}`);
-  console.log(`HARDENING_SUMMARY mode=all executions=${countFresh(allRows)} reused=${allRows.length - countFresh(allRows)} total=${allRows.length} passed=${allRows.filter(row => row.status === "passed").length} failed=${allRows.filter(row => row.status !== "passed").length}`);
+  console.log(`HARDENING_SUMMARY mode=${fastPreship ? "fast-critical" : "all"} executions=${countFresh(allRows)} reused=${allRows.length - countFresh(allRows)} total=${allRows.length} passed=${allRows.filter(row => row.status === "passed").length} failed=${allRows.filter(row => row.status !== "passed").length}`);
   for (const row of [...results].sort((left, right) => (Number(right.durationMs) || 0) - (Number(left.durationMs) || 0) || Number(Boolean(left.reused)) - Number(Boolean(right.reused)) || left.test.localeCompare(right.test)).slice(0, 25)) {
     console.log(`PRESHIP_SLOWEST ${(Number(row.durationMs) / 1000).toFixed(2)} ${row.test} ${row.reused ? "reused" : "fresh"}`);
   }

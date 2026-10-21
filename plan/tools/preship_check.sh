@@ -86,9 +86,19 @@ phase_name=test_pool
 # Affected and all-suite tests share one scheduled pool. Every successful child
 # is cached even when another child fails, so a retry executes only misses.
 # Critical is covered by all. Stress remains a multi-round engine:release gate.
-node build/tools/verify_project_hardening.mjs --preship-pool --base "$base"; rc=$?
+fast_mode=0
+hardening_args=(--preship-pool --base "$base")
+if [ "${PRESHIP_MODE:-}" = fast ]; then
+  fast_mode=1
+  hardening_args+=(--fast)
+fi
+node build/tools/verify_project_hardening.mjs "${hardening_args[@]}"; rc=$?
 ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
-ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
+if [ "$fast_mode" -eq 1 ]; then
+  ledger_suite critical-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
+else
+  ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
+fi
 [ "$rc" -eq 0 ] || exit "$rc"
 echo "PRESHIP_PHASE test_pool seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
@@ -105,17 +115,28 @@ import {stableStringify} from "./build/tools/protected_validation_evidence.mjs";
 const root = process.argv[2], sourceCommit = String(execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"})).trim();
 const engineTreeHash = computeEngineTreeHash(root, sourceCommit).hash, suites = {};
 process.env.TEST_PLAN_CANDIDATE_TREE_HASH = engineTreeHash;
-const allTests = planHardeningSuite(root, "all").map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
-const allEvidence = canonicalTestEvidence(root, allTests, {candidateTreeHash: engineTreeHash});
+const fastPathMode = process.env.PRESHIP_MODE === "fast";
+const inventoryMode = fastPathMode ? "critical" : "all";
+const inventoryTests = planHardeningSuite(root, inventoryMode).map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
+const allEvidence = canonicalTestEvidence(root, inventoryTests, {candidateTreeHash: engineTreeHash});
 const byTest = new Map(allEvidence.results.map(row => [row.test, row]));
-for (const mode of ["critical", "all"]) {
+for (const mode of fastPathMode ? ["critical"] : ["critical", "all"]) {
   const tests = planHardeningSuite(root, mode).map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
   const rows = tests.map(test => { const row = byTest.get(test); if (!row) throw new Error(`preship evidence omits ${test}`); return row; });
   suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(rows.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
 }
 const tableBody = {schemaVersion: 1, engineTreeHash, inputs: allEvidence.inputs, externalInputs: allEvidence.externalInputs, results: allEvidence.results};
 const identityTable = {...tableBody, sha256: crypto.createHash("sha256").update(stableStringify(tableBody)).digest("hex")};
-const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites, identityTable};
+let fastPath = null;
+if (fastPathMode) {
+  const serialized = process.env.PRESHIP_FAST_PATH_JSON;
+  let parsed;
+  try { parsed = JSON.parse(serialized || ""); } catch { throw new Error("fast preship requires PRESHIP_FAST_PATH_JSON"); }
+  if (!Array.isArray(parsed.changedPaths) || !/^[0-9a-f]{64}$/i.test(String(parsed.classifierSha256 || ""))) throw new Error("fast preship classifier evidence is malformed");
+  fastPath = {changedPaths: parsed.changedPaths, classifierSha256: parsed.classifierSha256};
+}
+const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites,
+  ...(fastPathMode ? {deferredSuites: ["all"], fastPath} : {}), identityTable};
 const file = path.join(root, "build/runtime/validation_recorded.json"), temp = `${file}.${process.pid}.tmp`;
 fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temp, file);
 console.log(`VALIDATION_RECORDED preship engineTreeHash=${engineTreeHash}`);
