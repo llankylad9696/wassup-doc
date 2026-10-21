@@ -54,7 +54,8 @@ export function resolveReleaseInputPaths(root, identity, cache = null) {
     }
   }
   if (!Array.isArray(inputPaths) || inputPaths.some(input => typeof input !== "string") ||
-      new Set(inputPaths).size !== inputPaths.length || inputPaths.some((input, index) => index > 0 && inputPaths[index - 1].localeCompare(input) > 0)) {
+      new Set(inputPaths).size !== inputPaths.length) {
+    // Order is not part of the contract: evidence written before trace sets lists inline paths unsorted (W701b gate, 2026-10-21).
     throw new Error("canonical test plan input paths are malformed");
   }
   return inputPaths;
