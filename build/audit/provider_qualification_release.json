@@ -5,11 +5,11 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 66,
+  "generation": 67,
   "predecessor": {
-    "generation": 65,
-    "digest": "84d10870b75a818f5d457378289359b46c958bc53725e46e62302b3bc1f51c5a",
-    "adoptionDigest": "14b5faf5b79586379ce89da0dd2ad00ede6804886bac119da41b4b1998788ba8"
+    "generation": 66,
+    "digest": "0f2c7a47ccf014cd1030206dc339625ae8f836558cd12e16ffd95d25355825e1",
+    "adoptionDigest": "5c4782a760e383f6a028c4ace5753bd2dbeb367db0f6ff86fd49933a4a9ec4a1"
   },
   "inventoryHash": "4e01495c9fdabe6ef371d96d580fac5cf80a905fac1c0e2e344646801303a550",
   "sourceHashes": {
@@ -19,8 +19,8 @@
     "receipts": "2349c64b85c8da9c681788be877fdb871099e8d93fcc24150154e9c0bef904d5"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "24b40c7eff0fa879d0c176d86f0c7f6daf7e4158c05039afb5b92340fc832347",
-  "issuedAt": "2026-10-21T09:36:57.479Z",
+  "validatorEngineTreeHash": "82f81c4d03ab35caf639aa3a869fb892746d265039e1adbab11925fc6e1dd82c",
+  "issuedAt": "2026-10-21T19:06:05.201Z",
   "rows": [
     {
       "providerId": "agent-space",
@@ -61,16 +61,9 @@
     },
     {
       "providerId": "commons-agency",
-      "status": "qualified",
+      "status": "stale",
       "contractHash": "73567e18ac3d8f7734f79a8091db34b6b7461ebd86ffa3323f9deb52b0086fd6",
-      "receiptHash": "baa0737c31eaaba5cf57e71c58341bce5c9e994e8fad2ed642d8f3294f375f62",
-      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
-      "requestHash": "d41c32ed03add380b539c050aed15e5ffb1e3a4dd22d3817cc2e0e2b1b171fb6",
-      "responseHash": "c1028c8a5a0a629556d5e0b1bc63058af51ffd330605c858f54c84334c040d32",
-      "observedAt": "2026-10-20T14:36:19.890Z",
-      "expiresAt": "2026-10-27T14:36:19.890Z",
-      "protectedContext": null,
-      "credentialFingerprint": "da9efdeda941383081732d31a63dd0bf78b0fde2a71aafcc86db435c27fc158d"
+      "reason": "expired"
     },
     {
       "providerId": "deepseek",
@@ -335,16 +328,9 @@
     },
     {
       "providerId": "wikimedia",
-      "status": "qualified",
+      "status": "stale",
       "contractHash": "0c10c4755c441a94e4869a39dab1fa10fbf118d3de94a55bb67223344351a2a2",
-      "receiptHash": "a3a0b61cc12dd6a2872d9d0f6b28789cd8af29f1154c4de6057677ff5790f232",
-      "docsHash": "8988fa7483c7598f89ef0bc8101819971b65362c8f01788185fba3791934b727",
-      "requestHash": "19810dd63fb7568c93f19c8557fc6e363b32166bdf93e9112947f266d56c3a34",
-      "responseHash": "3097d9cc304aa2ce1f18d2d6cf45cbeeae46afbeea8c428fb863444d782c3166",
-      "observedAt": "2026-10-20T14:36:24.035Z",
-      "expiresAt": "2026-10-27T14:36:24.035Z",
-      "protectedContext": null,
-      "credentialFingerprint": "72577a0f0723cbf393a5cf90ab1bf23b9522a6feae87cf10281d759a71656709"
+      "reason": "expired"
     },
     {
       "providerId": "youtube",

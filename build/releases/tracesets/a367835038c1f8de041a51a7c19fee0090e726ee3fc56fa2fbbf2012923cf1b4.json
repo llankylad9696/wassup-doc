@@ -1,0 +1,1 @@
+{"schemaVersion":1,"inputPaths":["@probe/assets/fixtures/corpus/index.json","@probe/build/tools/test_corpus_identity.mjs","assets/fixtures/corpus/index.json","build/tools/lib/contained_temp.mjs","build/tools/lib/test_input_trace.mjs","build/tools/test_corpus_identity.mjs","node_modules/.package-lock.json","package-lock.json"]}

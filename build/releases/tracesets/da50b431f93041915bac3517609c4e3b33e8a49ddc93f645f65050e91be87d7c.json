@@ -1,0 +1,1 @@
+{"schemaVersion":1,"inputPaths":["@probe/build/tools/control_plane_writer.mjs","@probe/build/tools/tests/control_plane_writer.test.mjs","build/tools/control_plane_writer.mjs","build/tools/lib/contained_temp.mjs","build/tools/lib/test_input_trace.mjs","build/tools/tests/control_plane_writer.test.mjs","node_modules/.package-lock.json","package-lock.json"]}
