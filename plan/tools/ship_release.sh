@@ -246,8 +246,10 @@ import {classifyShipChangeSet} from "./build/tools/lib/ship_fast_path.mjs";
 console.log(JSON.stringify(classifyShipChangeSet({root: process.cwd(), base: process.argv[2]})));
 NODE
 )"
-  ship_fast_eligible="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(row.eligible)' "$ship_class_json")"
-  ship_fast_reasons="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(row.reasons.join(",")||"none")' "$ship_class_json")"
+  # The classification can list hundreds of paths (a release commit adds ~600 trace sets); pass it on stdin, never argv
+  # (2026-10-21 ship m: "Argument list too long" on Windows).
+  ship_fast_eligible="$(printf '%s' "$ship_class_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).eligible))')"
+  ship_fast_reasons="$(printf '%s' "$ship_class_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).reasons.join(",")||"none"))')"
 }
 classify_ship_change_set
 deferred_waited=0
@@ -261,7 +263,7 @@ ship_fast_mode=0
 if [ "$ship_fast_eligible" = true ] && [ "$full" -eq 0 ]; then
   ship_fast_mode=1
   PRESHIP_MODE=fast
-  PRESHIP_FAST_PATH_JSON="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(JSON.stringify({changedPaths:row.changedPaths,classifierSha256:row.classifierSha256}))' "$ship_class_json")"
+  PRESHIP_FAST_PATH_JSON="$(printf '%s' "$ship_class_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const row=JSON.parse(s);console.log(JSON.stringify({changedPaths:row.changedPaths,classifierSha256:row.classifierSha256}))})')"
   export PRESHIP_MODE PRESHIP_FAST_PATH_JSON
   say "SHIP_MODE fast"
 else

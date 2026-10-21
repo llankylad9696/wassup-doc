@@ -6556,3 +6556,19 @@ RUNNING: authoring `node build/tools/author_episode.mjs --episode EP001 --channe
   Bridge registered until 06:40Z; `claude_bridge.mjs watch` -> .tmp/bridge_watch.log (exits when A04 files a request).
 NEXT: bridge request pending -> `node plan/tools/claude_bridge.mjs pending-groups --max-requests 4` -> bridge-author agents (3-6
   prompts each) -> submit-answers; re-arm watch. After A04: `bash plan/tools/pilot_episode.sh ../channels/titanic-works EP001`.
+
+## UPDATE 513 (2026-10-21 23:35, Opus) - EP001 A04 failed on input loading; fix shipping (ship m)
+- Real EP001 authoring: A01 reused, A02 PASS (56 claims), A03 PASS (400-item shot bank, 15 min), A04 FAILED before any Opus call:
+  "authorScript audienceInsights do not match AudienceInsightsV1 or the active channel" - author_script loads insights by the
+  research slug (engineering-megaprojects) but script_authoring compared them with channel_id (titanic-works). Fixture tests used
+  titanic-works, hiding it. Fix 813da99c1 (authorScript researchSlug, required with the writers' room; tests use the real shape).
+- New pre-ship check: plan/tools/shadow_a04_inputs.mjs (run from the channel root) runs the real A04 CLI with the engine's code and
+  stops at the first model call. PASS on the real channel with the fix (first call script-brief).
+- Also in ship m: ca611dde1 (qualification re-export keeps bytes when only issuedAt differs; registry
+  qualification-projection-stable) and eedb191b1 (tag verifier uses tagged trace sets). W705c facts collected; W705 design H-M.
+- Main-root affected run of the verifier change: 380 pass, 7 fail, all environment/load (live W287 receipts in main, cwd-relative
+  channel paths, CPU-ratio test); all passed in ship l's clean ENG-rel. Listed in W705 H.
+RUNNING: ship `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
+  -> plan/orders/W449/ship_20261021m_runner.out (started 23:33). Bridge watch still armed (.tmp/bridge_watch.log).
+NEXT: ship m adopts -> rerun authoring in the channel (same command as UPDATE 512; A01-A03 reuse) -> answer A04 bridge requests
+  -> pilot_episode.sh after A04. W705 implementation orders after the ship (no commits/tests during it).
