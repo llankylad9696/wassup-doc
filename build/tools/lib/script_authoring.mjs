@@ -164,6 +164,10 @@ function priorEpisodeExclusions(memory) {
   }));
 }
 
+export function quoteKey(value) {
+  return String(value ?? "").normalize("NFKC").replace(/\s+/gu, " ").trim();
+}
+
 function exactKeys(value, keys) {
   return value && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
@@ -208,7 +212,7 @@ function validateAudienceInsights(value, channelSlug) {
 function uniqueAudienceQuestions(insights) {
   const seen = new Set();
   return (insights?.questions || []).filter(row => {
-    const text = String(row?.text ?? "").trim();
+    const text = quoteKey(row?.text);
     if (!text || seen.has(text)) return false;
     seen.add(text);
     return true;
@@ -223,22 +227,24 @@ function validateAudienceBrief(brief, {research, competitors, memory, audienceIn
     if (!Array.isArray(brief[key])) throw new Error(`script-brief ${key} must be an array`);
   }
   const verifiedClaimIds = new Set(research.claims.filter(row => row?.status === "verified").map(row => String(row.id ?? row.claimId ?? "")));
-  const sourceQuestions = new Set((audienceInsights?.questions || []).map(row => String(row?.text ?? "").trim()).filter(Boolean));
+  // Quotes are compared after Unicode NFKC and whitespace collapse: comments carry invisible characters (U+00A0) that a model
+  // cannot reproduce byte for byte (2026-10-22 real EP001 A04: nine exact quotes refused for a non-breaking space).
+  const sourceQuestions = new Set((audienceInsights?.questions || []).map(row => quoteKey(row?.text)).filter(Boolean));
   const classifiedQuestions = new Set();
   for (const [index, row] of brief.viewerQuestions.entries()) {
     if (!exactKeys(row, ["question", "answerClaimIds"]) || typeof row.question !== "string" || !row.question.trim() || !Array.isArray(row.answerClaimIds) || !row.answerClaimIds.length) {
       throw new Error(`script-brief viewerQuestions[${index}] has an invalid shape`);
     }
-    const question = row.question.trim();
+    const question = quoteKey(row.question);
     if (!sourceQuestions.has(question)) throw new Error(`script-brief viewerQuestions[${index}] must quote a question from audience insights`);
     if (classifiedQuestions.has(question)) throw new Error(`script-brief question is classified more than once: ${question}`);
     classifiedQuestions.add(question);
     if (row.answerClaimIds.some(id => !verifiedClaimIds.has(String(id)))) throw new Error(`script-brief viewerQuestions[${index}] contains an unverified answerClaimId`);
   }
   for (const [index, questionValue] of brief.outOfScope.entries()) {
-    if (typeof questionValue !== "string" || !questionValue.trim() || !sourceQuestions.has(questionValue.trim())) throw new Error(`script-brief outOfScope[${index}] must quote an audience insight question`);
-    if (classifiedQuestions.has(questionValue.trim())) throw new Error(`script-brief question is classified more than once: ${questionValue}`);
-    classifiedQuestions.add(questionValue.trim());
+    if (typeof questionValue !== "string" || !questionValue.trim() || !sourceQuestions.has(quoteKey(questionValue))) throw new Error(`script-brief outOfScope[${index}] must quote an audience insight question`);
+    if (classifiedQuestions.has(quoteKey(questionValue))) throw new Error(`script-brief question is classified more than once: ${questionValue}`);
+    classifiedQuestions.add(quoteKey(questionValue));
   }
   if (classifiedQuestions.size !== sourceQuestions.size || [...sourceQuestions].some(question => !classifiedQuestions.has(question))) {
     throw new Error("script-brief must classify every audience insight question as answerable or out of scope");
