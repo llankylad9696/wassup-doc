@@ -127,10 +127,15 @@ function makeCallModel() {
 }
 
 function fixtureRoot() {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "w704-standards-"));
+  // W704_FIXTURE_DIR keeps the authored fixture (used to prove plan/tools/pilot_trim.mjs on a real-shape A04 package).
+  const keep = process.env.W704_FIXTURE_DIR;
+  const temp = keep ? (fs.mkdirSync(keep, {recursive: true}), keep) : fs.mkdtempSync(path.join(os.tmpdir(), "w704-standards-"));
   const put = (relative, value) => { const file = path.join(temp, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value, null, 2)); };
   put(standardsRelative, fs.readFileSync(path.join(root, standardsRelative), "utf8"));
-  put("build/intelligence/channel_profile.json", {channel_id: "titanic-works", channel_standards_file: standardsRelative});
+  put("build/intelligence/channel_profile.json", {channel_id: "titanic-works", channel_standards_file: standardsRelative,
+    research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"}});
+  put("research/episodes/EP902/claims.json", {claims: research.claims});
+  put("research/episodes/EP902/sources.json", {sources: research.sources});
   put("research/EP902/evidence_queries.json", {schemaVersion: 1, episode: "EP902", items: []});
   put("research/EP902/evidence_research.json", {schemaVersion: 1, episode: "EP902", results: []});
   return temp;
@@ -161,7 +166,7 @@ async function testWritersRoomMeetsChannelStandards() {
     const beatsDoc = JSON.parse(fs.readFileSync(path.join(temp, "scripts/EP902/beats.json"), "utf8"));
     assert.equal(beatsDoc.directorStructure?.path, "scripts/EP902/structure.json", "the package gate binds the authored declaration");
     assert.equal(beatsDoc.channelStandards.rehooks.length, 7);
-  } finally { fs.rmSync(temp, {recursive: true, force: true}); }
+  } finally { if (!process.env.W704_FIXTURE_DIR) fs.rmSync(temp, {recursive: true, force: true}); }
 }
 
 function testAnchorsMustBeSpoken() {
