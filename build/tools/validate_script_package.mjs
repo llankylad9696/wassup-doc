@@ -126,7 +126,16 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const declarationPath = structureDeclarationPath({root, episode, profile});
   if (!declarationPath) return {beatsDoc: boundBeatsDoc, declarationPath: null, sha256: null, sectionBindingChanged};
   const file = path.join(root, declarationPath), declaration = readJson(file);
-  if (!declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
+  const bound = bindStructureDeclaration({beatsDoc: boundBeatsDoc, beats, declaration, declarationPath, declarationSha256: sha256File(file)});
+  return {...bound, declarationPath, sha256: sha256File(file), sectionBindingChanged};
+}
+
+// Binds a director structure declaration (hook phrases, payoff anchor, re-hooks, open loops) to authored beats: every anchor
+// must match exactly one narration span. Pure, so the A04 writers' room scores a draft against the same binding the package
+// gate uses (W704).
+export function bindStructureDeclaration({beatsDoc, beats, declaration, declarationPath = null, declarationSha256 = null} = {}) {
+  const boundBeatsDoc = beatsDoc;
+  if (!declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath || "in-memory declaration"}`);
   const anchors = Object.fromEntries(narrationAnchors(declaration).map(([label, anchor]) => [label, exactAnchorBeat(beats, anchor, label)]));
   const contradictionBeat = anchors["hook physical contradiction"];
   const stakeBeat = anchors["hook stake"];
@@ -180,10 +189,10 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
     rehooks,
     openLoops,
   };
-  const result = {...boundBeatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
+  const result = {...boundBeatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: declarationSha256, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
   const declared = new Set(anchorBeatIds);
   for (const beat of beats) if ((beat.rehook === true) && !declared.has(beat.id)) throw new Error(`authored beat ${beat.id} declares an undeclared re-hook`);
-  return {beatsDoc: result, declarationPath, sha256: sha256File(file), sectionBindingChanged, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
+  return {beatsDoc: result, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
 }
 
 export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
