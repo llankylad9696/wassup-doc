@@ -6519,3 +6519,23 @@ RUNNING: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP00
   -> plan/orders/W449/ship_20261021j_runner.out (started ~19:08).
 UNCOMMITTED: this UPDATE (commit after the ship).
 NEXT: unchanged from UPDATE 509 (authoring A01-A04 in the channel after the ship passes, then pilot_episode.sh).
+
+## UPDATE 511 (2026-10-21 21:13, Opus) - preship passed; release tag verify-ordering fixed; resumed ship reusing the release
+- Ship 20261021j: only test_ship_fast_path failed (fixture repo release-tag ref lock passed MAX_PATH under the pool temp root);
+  fixed with core.longpaths in d47a7463a (verified through the pool runner).
+- Ship 20261021k: preship PASSED; engine:release PASSED and committed+tagged
+  engine-release-82f81c4d...-032a80fc... (ENG-rel commit e524880c0); then verify_release_tag failed: the verifier reads trace
+  sets from the main working tree, which the root copy fills only after verification.
+  - Ship fix (plan/** only, engine hash unchanged 82f81c4d...): verify_release_tag first `git archive`s the tag's
+    build/releases/tracesets into the root (b8b3f0ab6; test_release_traceset_paths; rehearsed with the old verifier on the real tag).
+  - Engine fix UNCOMMITTED in main (on purpose, to keep this release reusable): build/tools/protected_validation_evidence.mjs
+    verifyAnnotatedReleaseEvidence passes the trace sets it read from the tag (traceSets option). Verified on the real tag with
+    zero trace sets on disk. Commit it with the pilot-fix ship.
+- User rule (DECISIONS 2026-10-21): every long process resumes from its failure point; reuse defects fixed same day.
+  Found: aggregate preship reuse never fires (ship_validation_record reusable=false while any test is untraceable), so every
+  ship reruns the pool; 51 reuse defects in ship k. W705a facts lane dispatched (inventory + root causes).
+- Lapse: committed the W705a order (plan/** only) while ship l was mid-run; harmless to the release, but against the rule.
+RUNNING: ship `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261021l_runner.out
+  (preship reruns, then reuses the tag). Lane W705a -> plan/orders/W705a/report.md (collect with collect_lane.sh).
+NEXT: ship l passes -> authoring A01-A04 in the channel (UPDATE 509 command) + bridge -> pilot; in parallel W705 resumability
+  fixes from the W705a report (ship resume, untraceable tests, cache misses, registry row every-long-process-resumable).
