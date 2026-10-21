@@ -246,3 +246,17 @@ and highly repetitive (small compressed pack delta), so plan/tools/blob_guard.sh
 cap (below GitHub's 50 MB warning); every other blob keeps 20 MiB (test_storage_guard.mjs covers both). After EP001: compact the
 evidence so results reference the existing content-addressed trace sets (affected_tests.mjs writeTraceSet) instead of inlining
 paths (engine_release.mjs is HARDCODED, so that change goes through the delegated reapproval route with its own tests).
+
+## 2026-10-21 Fast ship path for small fixes; full suite after adoption blocks delivery (user)
+
+User, verbatim: "Yes: merge W701a/W701b into the next ship and build the fast path for small fixes, with the full suite running
+after adoption and blocking delivery if it fails."
+- Fast path (W701c): a change set since the previous release that touches only AUTO-tier engine files, tests or registry rows (no
+  HARDCODED file, no stress path, no release/ship/test-selection machinery, at most 15 paths) ships on affected tests plus the
+  protected critical suite. The release evidence records the "all" suite as deferred; adoption proceeds.
+- After adoption the full "all" suite runs in the background in its own worktree at reduced concurrency. Its receipt is copied to
+  the channel. P13 delivery refuses while the adopted release has a deferred suite that has not passed; the next ship takes the
+  fast path only when every earlier deferred suite passed (it waits for a running one; a failed one forces the full path).
+- W701a (untraceable release-train test) is pulled forward into the next ship. W701b (trace-set release evidence) stays in its
+  worktree until after EP001 (director): it needs every evidence reader (8 call sites, channel side included) to resolve trace
+  sets, which is too wide to merge mid-episode, and it reduces evidence size, not ship time; the 48 MiB cap covers EP001.
