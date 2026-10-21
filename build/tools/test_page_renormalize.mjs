@@ -9,9 +9,11 @@ import {normalizeCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {getPageCheckpointCore, openProviderFrontier, preW561PageIdentity, runDiscoveryFrontier} from "./lib/provider_frontier.mjs";
 import {providerAdapterFingerprint, preW561ProviderAdapterFingerprint} from "./lib/provider_clients.mjs";
 import zlib from "node:zlib";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const testRoot = fs.mkdtempSync(path.join(root, "build", ".tmp-page-renormalize-"));
+const testRoot = makeTestTempDir("page-renormalize-");
+const sharedCacheDir = path.join(testRoot, "shared-provider-cache");
 fs.mkdirSync(path.join(testRoot, "build/config"), {recursive: true});
 for (const name of ["maintenance_policy.json", "provider_registry.json", "provider_contracts.json"])
   fs.copyFileSync(path.join(root, "build/config", name), path.join(testRoot, "build/config", name));
@@ -40,7 +42,7 @@ const execute = (normalizerFingerprint, adapterFingerprint, activeRunId = runId)
   resolvedRequest.requestKey = pProviderRequestKey(resolvedRequest);
   return runDiscoveryFrontier({
   root: testRoot, runId: activeRunId, reuseIdentity: hash("stable-page-semantics"), normalizerFingerprint,
-  sharedCacheDir: path.join(testRoot, "shared-cache"),
+  sharedCacheDir,
   requirements: [{requirementId: "visual-one"}], queries: [{queryVariant: query, resolvedRequest}],
   providers: {"fixture-local": {adapterFingerprint, corpusFingerprint: hash("fixed-corpus"),
     searchPage: async () => { calls++; return {rawResponseHash: hash("provider-response"),
@@ -87,7 +89,7 @@ try {
     .pageResponse.projectionReuse.reason, "page-cache-saved-normalizer-input");
   let oldPageCalls = 0;
   const oldQuery = buildQueryVariant({contract, query: "legacy metadata", requirementId: "visual-legacy"});
-  const oldPage = normalizerFingerprint => runDiscoveryFrontier({root: testRoot,
+  const oldPage = normalizerFingerprint => runDiscoveryFrontier({root: testRoot, sharedCacheDir,
     runId: `run-v1-${"e".repeat(64)}`, reuseIdentity: hash("stable-page-semantics"), normalizerFingerprint,
     requirements: [{requirementId: "visual-legacy"}], queries: [oldQuery],
     providers: {"fixture-local": {adapterFingerprint: hash("adapter-one"), corpusFingerprint: hash("fixed-corpus"),
@@ -111,14 +113,14 @@ try {
     const store = {readCheckpoint: id => saved.get(id) || null};
     const configured = {credentialFingerprint: hash("fixture-credential"), corpusFingerprint: hash("fixture-corpus")};
     const adapter = {configured, adapterFingerprint: providerAdapterFingerprint(fixture.providerId), corpusFingerprint: configured.corpusFingerprint};
-    const recorded = openProviderFrontier({root: testRoot, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
+    const recorded = openProviderFrontier({root: testRoot, sharedCacheDir, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
       reuseIdentity: hash("stable-page-semantics"), requirements: [fixture.requirement],
       queries: [{queryVariant: fixture.queryVariant, resolvedRequest: fixture.resolvedRequest}],
       providers: {[fixture.providerId]: configured}, checkpointStore: store});
     assert.equal(preW561PageIdentity(recorded, recorded.queries[0], null, adapter), null,
       "a recorded legacy request from an older normalizer cannot claim a legacy hit");
     const rebased = {...fixture.resolvedRequest, normalizerHash: hash(normalizeCandidateV2.toString())};
-    const options = {root: testRoot, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
+    const options = {root: testRoot, sharedCacheDir, runId: `run-v1-${"a".repeat(64)}`, episodeId: "EP001",
       reuseIdentity: hash("stable-page-semantics"), requirements: [fixture.requirement],
       queries: [{queryVariant: fixture.queryVariant, resolvedRequest: rebased}],
       providers: {[fixture.providerId]: configured}, checkpointStore: store};
@@ -148,7 +150,7 @@ try {
   cacheResolved.requestKey = pProviderRequestKey(cacheResolved);
   const cacheProvider = {adapterFingerprint: cacheAdapterHash, corpusFingerprint: hash("cache-corpus"),
     searchPage: async () => { calls++; throw new Error("legacy cache unexpectedly missed"); }};
-  const cacheConfig = {root: testRoot, runId: cacheRunId, reuseIdentity: hash("cache-reuse"),
+  const cacheConfig = {root: testRoot, sharedCacheDir, runId: cacheRunId, reuseIdentity: hash("cache-reuse"),
     requirements: [cacheRequirement], queries: [{queryVariant: cacheQuery, resolvedRequest: cacheResolved}],
     providers: {"fixture-local": cacheProvider}};
   const cacheFrontier = openProviderFrontier(cacheConfig);
@@ -166,5 +168,5 @@ try {
   assert.equal(cachedReplay.projectionReuse.events.find(row => row.reason === "legacy-identity")?.result, "hit");
   console.log("PAGE RENORMALIZE PASS: current and legacy checkpoints/cache replay without provider calls; normalizer mismatch misses; gzip input round trips");
 } finally {
-  fs.rmSync(testRoot, {recursive: true, force: true});
+  removeTempDirSafe(testRoot);
 }

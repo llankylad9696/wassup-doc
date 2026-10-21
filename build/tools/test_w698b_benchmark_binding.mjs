@@ -85,6 +85,14 @@ function setupAuthoringRoot() {
   return root;
 }
 
+function absoluteGitDir(root) {
+  const marker = path.join(root, ".git");
+  if (fs.statSync(marker).isDirectory()) return marker;
+  const match = /^gitdir:\s*(.+)$/mu.exec(fs.readFileSync(marker, "utf8"));
+  if (!match) throw new Error("worktree .git marker is malformed");
+  return path.resolve(root, match[1].trim());
+}
+
 function writeStageOutputs(root, stageId, outputs) {
   for (const relative of outputs) {
     if (stageId === "A01" && relative.endsWith("topic_decision.json")) {
@@ -115,7 +123,9 @@ test("P00 freezes only an existing valid channel BenchmarkV1", () => {
     const relative = "research/channels/x/benchmark/benchmark.json";
     const file = path.join(root, relative);
     assert.equal(channelBenchmarkPath(root), relative);
-    const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], {cwd: ROOT, encoding: "utf8"}).trim();
+    const gitCwd = makeTestTempDir("w698b-git-cwd-");
+    const gitDir = execFileSync("git", [`--git-dir=${absoluteGitDir(ROOT)}`, `--work-tree=${ROOT}`, "rev-parse", "--absolute-git-dir"], {cwd: gitCwd, encoding: "utf8"}).trim();
+    removeTempDirSafe(gitCwd);
     const previousGitDir = process.env.GIT_DIR, previousGitWorkTree = process.env.GIT_WORK_TREE;
     process.env.GIT_DIR = gitDir;
     process.env.GIT_WORK_TREE = root;

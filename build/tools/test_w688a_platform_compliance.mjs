@@ -10,6 +10,7 @@ import {
 } from "./lib/platform_compliance.mjs";
 import {approvalContentHash, approveChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const profile = {channelId: "titanic-works"};
@@ -19,7 +20,7 @@ assert.equal(resolved.channelId, "titanic-works");
 assert.equal(resolved.policyHash, lockFile.locks[profile.channelId].policyHash);
 assert.throws(() => loadPlatformCompliance({root: ROOT, profile: {channelId: "not-listed"}}), error => error.code === "PLATFORM_COMPLIANCE_MISSING");
 
-const temp = path.join(ROOT, `.tmp-w688a-platform-compliance-${process.pid}`);
+const temp = makeTestTempDir("w688a-platform-compliance-");
 const configDir = path.join(temp, "build", "config");
 try {
   fs.mkdirSync(configDir, {recursive: true});
@@ -31,9 +32,7 @@ try {
   fs.copyFileSync(locksPath, path.join(configDir, "platform_compliance_locks.json"));
   assert.throws(() => loadPlatformCompliance({root: temp, profile}), error => error.code === "PLATFORM_COMPLIANCE_LOCK_MISMATCH");
 } finally {
-  const resolvedTemp = path.resolve(temp);
-  assert.ok(resolvedTemp.startsWith(`${ROOT}${path.sep}`), "test cleanup remains inside this worktree");
-  fs.rmSync(resolvedTemp, {recursive: true, force: true});
+  removeTempDirSafe(temp);
 }
 
 const fullNarration = [{startMs: 0, endMs: 100000}];

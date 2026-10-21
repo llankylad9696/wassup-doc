@@ -133,7 +133,7 @@ function validateReleaseEvidenceUncached(root,target,evidence){
   if(projection?.missing||releaseObject?.missing||projection?.type!=="blob"||releaseObject?.type!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
   let release;try{release=JSON.parse(releaseObject.bytes.toString("utf8"));}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
   if(release.releaseIdentityHash!==evidence.releaseIdentityHash||release.tagName!==evidence.tag||release.qualificationBinding?.target?.slug!==target.slug||release.qualificationBinding?.target?.episodeId!==target.episodeId||release.engineTreeHash!==tree[0]||release.qualificationBinding?.projectionDigest!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence identity does not match target");
-  try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true,cache:"bypass"});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
+  try{validateProtectedValidationEvidence(release,{root,engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true,cache:"bypass"});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
   if(exactDigest(projection.bytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
   return {projectionOid,evidenceOid,release};
 }
@@ -507,7 +507,7 @@ function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Dat
     let release=cache==="bypass"?null:releaseHit?.release||null;
     if(!release){
       release=parse(path.join(root,releaseFile));
-      validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
+      validateProtectedValidationEvidence(release,{root,engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
       verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true,cache});
       verifiedLineageMemo.set(releaseKey,{release});
     }

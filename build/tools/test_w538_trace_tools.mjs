@@ -47,9 +47,8 @@ childProcess.execFileSync("git", ["-C", "sub", "ls-files", "--others", "-z", "--
 `);
 const tracer = new URL("./lib/test_input_trace.mjs", import.meta.url).href;
 const childEnv = {...process.env, TQP_TEST_TRACE_ROOT: root, TQP_TEST_TRACE_DIR: traceDir, NODE_OPTIONS: `--import=${tracer}`};
-delete childEnv.TQP_TEST_TRACE_PARENT_DIRS; delete childEnv.TQP_TEST_TRACE_GENERATED_DIRS;
 if (pathsOnly) childEnv.TQP_TEST_TRACE_PATHS_ONLY = "1"; else delete childEnv.TQP_TEST_TRACE_PATHS_ONLY;
-const child = childProcess.spawnSync(process.execPath, ["child.mjs"], {cwd: root, env: childEnv, shell: false, encoding: "utf8"});
+const child = childProcess.spawnSync(process.execPath, [path.join(root, "child.mjs")], {cwd: root, env: childEnv, shell: false, encoding: "utf8"});
 assert.equal(child.status, 0, child.stderr);
 process.on("exit", () => {
   try {

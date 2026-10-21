@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import {createTestRuntime} from "../lib/contained_temp.mjs";
+import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {makeTestTempDir, removeTempDirSafe} from "../lib/test_temp.mjs";
 import {runEngineRelease} from "../engine_release.mjs";
 import {discoverHardeningTests} from "../lib/hardening_test_catalog.mjs";
 import {affectedTestArguments, recordCanonicalTestResults, selectAffectedTests} from "../affected_tests.mjs";
@@ -29,8 +30,7 @@ import {createReleaseTrainFixture} from "../lib/release_train_fixture.mjs";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const unitGroup = process.env.W533_UNIT_GROUP;
 const suiteStartedAt = Date.now();
-const trainRuntime = createTestRuntime(repoRoot, "engine-release-train-units");
-const tempRoot = trainRuntime.directory;
+const tempRoot = makeTestTempDir("engine-release-train-units-");
 const {engineRoot, channelRoot, testsRun, qualificationInputPaths, fixtureEpisode, priorFixtureEpisode, git, gitBytes, write, commit, tagRelease, commitRelease, fetchExactReleaseTag, seedSyntheticQualificationGenesis, recordRun, adoptReleaseWithStageContext, runRelease, seedEngineRepo} = createReleaseTrainFixture({repoRoot, tempRoot});
 
 function testHardeningTestCatalog() {
@@ -268,5 +268,5 @@ try {
   if (unitGroup.startsWith("failure_")) runSection("testFailureClassification", testFailureClassification);
   console.log(`test_engine_release_train_units ${unitGroup}: PASS (wallMs=${Date.now() - suiteStartedAt})`);
 } finally {
-  trainRuntime.finish(true);
+  removeTempDirSafe(tempRoot, {allowedRoot: process.env.TQP_TEST_TEMP_ROOT || os.tmpdir()});
 }

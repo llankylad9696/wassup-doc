@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath, pathToFileURL} from "node:url";
 import {classifyShots, detectCuts, shotStats, shotTypeMix, sampleShotFrames, SHOT_LABELS, SHOT_SECTIONS} from "./lib/shot_measure.mjs";
-import {runCli} from "./competitor_benchmark.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -33,6 +32,11 @@ assert.deepEqual(stats.wholeVideo, {shots: 8, medianShotMs: 10_000}, "whole-vide
 
 const tempDir = makeTestTempDir("w692-shot-measure");
 try {
+  const benchmarkScript = path.join(tempDir, "build", "tools", "competitor_benchmark.mjs");
+  fs.mkdirSync(path.dirname(benchmarkScript), {recursive: true});
+  fs.copyFileSync(path.join(projectRoot, "build", "tools", "competitor_benchmark.mjs"), benchmarkScript);
+  fs.symlinkSync(path.join(projectRoot, "build", "tools", "lib"), path.join(tempDir, "build", "tools", "lib"), process.platform === "win32" ? "junction" : "dir");
+  const {runCli} = await import(pathToFileURL(benchmarkScript).href);
   const sampledDir = path.join(tempDir, "sampled");
   const frameCalls = [];
   const frames = sampleShotFrames({
@@ -158,8 +162,8 @@ try {
   assert.equal(successResult.permissionAttestedBy, "user (DECISIONS 2026-10-20)", "benchmark records the permission attestation");
   assert.equal(successResult.cutCadence.hook_0_30s.source, "W49-VISCOMP", "fewer than five videos keep inherited cut cadence");
   assert.ok(fs.existsSync(path.join(success.benchmarkDir, "raw", videoIds[0], "shots.json")), "shot measurement cache is written");
-  const successRef = path.join(projectRoot, "build", "runtime", "evidence", "W692", "ref", `${videoIds[0]}.mp4`);
-  const successFrames = path.join(projectRoot, "build", "runtime", "evidence", "W692", "frames", videoIds[0]);
+  const successRef = path.join(tempDir, "build", "runtime", "evidence", "W692", "ref", `${videoIds[0]}.mp4`);
+  const successFrames = path.join(tempDir, "build", "runtime", "evidence", "W692", "frames", videoIds[0]);
   assert.ok(!fs.existsSync(successRef) && !fs.existsSync(successFrames), "temporary media cleanup after success");
 
   const failure = writeBenchmarkFixture([videoIds[1]]);
@@ -176,8 +180,8 @@ try {
     },
     callModel: async () => { throw new Error("classifier fixture failure"); },
   }), /classifier fixture failure/u, "classifier errors propagate");
-  const failureRef = path.join(projectRoot, "build", "runtime", "evidence", "W692", "ref", `${videoIds[1]}.mp4`);
-  const failureFrames = path.join(projectRoot, "build", "runtime", "evidence", "W692", "frames", videoIds[1]);
+  const failureRef = path.join(tempDir, "build", "runtime", "evidence", "W692", "ref", `${videoIds[1]}.mp4`);
+  const failureFrames = path.join(tempDir, "build", "runtime", "evidence", "W692", "frames", videoIds[1]);
   assert.ok(!fs.existsSync(failureRef) && !fs.existsSync(failureFrames), "temporary media cleanup after classifier failure");
 
   const cacheRows = ["cached-one", "cached-two", "cached-three", "cached-four", "cached-five"].map((id, index) => [id, artifactFor(index + 1)]);
