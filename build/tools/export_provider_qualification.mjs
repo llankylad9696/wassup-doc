@@ -110,7 +110,16 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));
   const bytes=snapshotBytes(snapshot),latest=readQualificationPredecessor({root:resolved.root,target:resolved.target}),again=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
   if(latest.anchorOid!==initialAnchor||again.registryIdentityDigest!==initialRegistry)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
+  // A re-export whose content equals the installed projection except issuedAt keeps the installed bytes: issuedAt alone must not
+  // change the release identity (2026-10-21: one timestamp re-ran a 28-minute engine:release for an unchanged engine).
+  if(!sameProjectionExceptIssuedAt(outputFile,snapshot)){
   const tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);
+  }
   const reuse=providerPreflightReuseIdentity({root,step:"qualification-export",providerId:`${targetSlug}-${targetEpisode}`,credentialFingerprint:sha(JSON.stringify([...fingerprints].sort())),route:"qualification-export",adapter:"export-provider-qualification-v1",validatorFiles:["build/tools/export_provider_qualification.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{target:resolved.target,engineTreeHash:snapshot.validatorEngineTreeHash,registryHash:snapshot.sourceHashes.registry,contractsHash:snapshot.sourceHashes.contracts,docsHash:snapshot.sourceHashes.docs,policyHash:snapshot.policyHash,receiptsHash:snapshot.sourceHashes.receipts}});recordProviderReuse({root,identity:reuse,outcome:"ran"});return snapshot;
+}
+export function sameProjectionExceptIssuedAt(file,snapshot){
+  let bytes,installed;try{bytes=fs.readFileSync(file);installed=JSON.parse(bytes.toString("utf8"));}catch{return false;}
+  if(!installed||typeof installed!=="object"||Array.isArray(installed)||!Number.isFinite(Date.parse(installed.issuedAt)))return false;
+  return snapshotBytes({...snapshot,issuedAt:installed.issuedAt}).equals(bytes);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))try{if(args.includes("--genesis")&&args[args.indexOf("--genesis")+1]&&!args[args.indexOf("--genesis")+1].startsWith("--"))throw Object.assign(new Error("genesis flag takes no value"),{code:"QUALIFICATION_GENESIS_REFUSED"});exportProviderQualification({root:process.cwd(),engineRoot:value("--engine-root"),sourceRoot:value("--source-root"),sourceReceipts:value("--source-receipts"),targetRoot:value("--target-root"),targetSlug:value("--target-slug"),targetEpisode:value("--target-episode"),predecessorFile:value("--predecessor"),genesis:args.includes("--genesis"),outputFile:value("--output")});}catch(error){console.error(`qualification export refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;}

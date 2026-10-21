@@ -1074,6 +1074,16 @@
       "status": "enforced"
     },
     {
+      "id": "qualification-projection-stable",
+      "statement": "A provider qualification re-export whose content equals the installed projection except issuedAt keeps the installed bytes, so an unchanged qualification state never changes the release identity.",
+      "source": "2026-10-21 ship l: the projection differed from ship k only in issuedAt, the release tag name changed and engine:release re-ran 28 minutes for an unchanged engine (user rule: every long process resumes; DECISIONS 2026-10-21)",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/export_provider_qualification.mjs", "symbol": "sameProjectionExceptIssuedAt"},
+        {"kind": "test", "file": "build/tools/test_qualification_export_stable.mjs", "symbol": "test_qualification_export_stable", "assertion": "only issuedAt differs: keep the installed bytes"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-discovery-anchored",
       "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
       "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
