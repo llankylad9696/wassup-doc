@@ -6428,3 +6428,16 @@ Bridge: `node plan/tools/claude_bridge.mjs watch --interval 15 --max-minutes 240
 parallel), then `submit-answers`, re-register `--minutes 600`, re-arm watch. Lanes W701a (ship speed) / W701b (trace-set release
 evidence) dispatched - merge ONLY after EP001. NEXT: after A06 publishes authoring-ep001: run_preflight, start the supervisor
 (P00-P13), run rehearse_ep001_downstream on a copy while P05 sources.
+
+## UPDATE 505 - 2026-10-21 ~11:50 (A02 schema fix shipping; fast ship path ordered)
+
+EP001 A02 failed: one flash-lite extraction reply was a bare JSON array -> invalid-structured-completion aborted the stage.
+Fix 33a5629cb (registry authoring-structured-reply-schema-retry): extraction sends RESEARCH_EXTRACT_SCHEMA as the native response
+schema; research_retrieve + author_script retry one malformed/truncated bulk (Gemini) reply within the ceiling. Live probe passed.
+RUNNING: ship_release.sh titanic-works EP001 --no-restart (plan/orders/W449/ship_20261021g_runner.out, started 11:36).
+User decision (DECISIONS 2026-10-21 Fast ship path): W701c dispatched (lane, .worktrees/W701c) - fast ship path, full suite after
+adoption blocks P13. W701a (release-train test traceable) running - collect W701a + W701c into the NEXT ship. W701b is partial
+(needs all 8 evidence readers to resolve trace sets) - stays in .worktrees/W701b until after EP001.
+NEXT: when the ship ends -> rerun EP001 authoring in the channel (same command as UPDATE 504; A01 + 20 queries reused), keep the
+bridge loop going; collect W701a/W701c when their reports land (scratchpad batch_collect2.sh), one ship between authoring stages.
+Storage: .tmp is 13 GB (old lane logs W20-W90) - prune after EP001 under the retention policy.
