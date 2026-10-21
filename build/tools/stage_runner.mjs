@@ -9,6 +9,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {jobDirectoryForEpisode} from "./lib/job_store.mjs";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
+import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
 import {stageIdForRunner} from "./lib/stage_timing.mjs";
 import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
@@ -29,7 +30,15 @@ const values=flag=>meta.flatMap((value,index)=>value===flag ? [meta[index+1]] : 
 const next=values("--next").at(-1) || "Read build/STAGE_STATUS.md and continue the next incomplete pipeline stage.";
 const explicitEpisode=childArgv.find(value=>/^EP\d{3}$/i.test(value));
 const environmentEpisode=process.env.EPISODE_ID||"";
-const resolveRunnerEpisode=()=>episodeFrom(process.cwd(),explicitEpisode||"",environmentEpisode);
+// production-mode may declare a fresh episode that has no job yet (authoring precedes intake); every other stage keeps the
+// job/reservation/cursor authority rule.
+const resolveRunnerEpisode=()=>{
+  try { return episodeFrom(process.cwd(),explicitEpisode||"",environmentEpisode); }
+  catch (error) {
+    if (stage!=="production-mode"||!explicitEpisode) throw error;
+    return resolveEpisodeAuthority(process.cwd(),{explicit:explicitEpisode,source:"new-authoring"}).episode;
+  }
+};
 if (!childArgv.length) throw new Error("No child command supplied");
 assertNoExternalPublication(childArgv[0],childArgv.slice(1));
 

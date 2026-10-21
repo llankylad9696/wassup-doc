@@ -186,6 +186,9 @@ export function resolveEpisodeAuthority(root = process.cwd(), {explicit = "", ad
       return {episode: requested, authority: "reservation", jobId: reserved.jobId};
     }
     if (source === "claim" && jobs.length === 0 && !cursorEpisode && reservations.length === 0) return {episode: requested, authority: "new-intake", jobId};
+    // A fresh episode is authored (A01-A06) before its job exists; its production mode is declared under the same nothing-active
+    // condition intake uses (2026-10-21: authoring A02 needs the mode, and the mode needed a job only A06 publishes).
+    if (source === "new-authoring" && jobs.length === 0 && !cursorEpisode && reservations.length === 0) return {episode: requested, authority: "new-authoring", jobId: null};
     throw new Error(`explicit episode ${requested} has no active job, reservation, or cursor authority`);
   }
   if (reservations.length === 1) return {episode: reservations[0].episode, authority: "reservation", jobId: reservations[0].row.jobId};
