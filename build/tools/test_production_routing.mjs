@@ -78,7 +78,7 @@ const realProducers={P00:produceP00,P01:produceP01,P02:produceP02,P03:produceP03
 assert.deepEqual(Object.keys(realProducers),stageIds,"every production boundary has a real producer entrypoint");assert.ok(Object.values(realProducers).every(value=>typeof value==="function"),"producer registry contains no synthetic iterator");
 assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,"production routing selects only the ordered P00-P13 graph");
 const stageRunnerKeys=Object.entries(JSON.parse(fs.readFileSync("package.json","utf8")).scripts).filter(([,command])=>String(command).includes("stage_runner.mjs")).map(([key])=>key);
-assert.deepEqual(stageRunnerKeys.filter(key=>!stageIds.map(id=>id.toLowerCase()).includes(key)&&!new Set(["autopilot","autopilot:status","mode","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","stage:timing","episode:clear","preflight:run"]).has(key)),[],"no historical S runner remains publicly reachable through package scripts");
+assert.deepEqual(stageRunnerKeys.filter(key=>!stageIds.map(id=>id.toLowerCase()).includes(key)&&!new Set(["autopilot","autopilot:status","mode","intake:authored","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","stage:timing","episode:clear","preflight:run"]).has(key)),[],"no historical S runner remains publicly reachable through package scripts");
 const p00=pStageInvocation({stage:executionMap.stages[0],episode:fixtureEpisode,job:"production/jobs/fixture-routing"});
 assert.equal(p00.packageScript,"p00","the first supervisor-owned dispatch is P00");
 assert.deepEqual(p00.args,["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"]);

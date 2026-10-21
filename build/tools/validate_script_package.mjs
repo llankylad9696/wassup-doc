@@ -23,10 +23,10 @@ const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "p
 const AUTHORING_MANIFEST = "authoring_manifest.json";
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonEmptyString = value => typeof value === "string" && value.trim().length > 0;
+// Authoring (A04) precedes narration audio (A05) and its transcript (authored intake), so no post-audio file is an
+// authoring input (W703; a fresh channel has no videos/EP###/build when A04 writes its package).
 const BASE_AUTHORING_INPUTS = episode => [
   `scripts/${episode}/script.md`,
-  `videos/${episode}/build/transcript/audio.json`,
-  `videos/${episode}/build/transcript/narration_alignment.v1.json`,
   "build/intelligence/channel_profile.json",
   `research/${episode}/evidence_queries.json`,
   `research/${episode}/evidence_research.json`,
@@ -58,6 +58,12 @@ function structureDeclarationPath({root, episode, profile = null} = {}) {
     const binding=validateCurrentInputBinding(readJson(path.join(root,"build","intake","current_input_binding.json")));
     if(binding.episode===episode&&binding.structure?.path===`scripts/${episode}/structure.json`&&fs.existsSync(jobStructure)&&sha256File(jobStructure)===binding.structure.sha256)return `scripts/${episode}/structure.json`;
   } catch { /* Intake validation reports a missing or malformed canonical binding separately. */ }
+  // W704: A04 writes its own declaration (kind A04-authored-structure, this episode); a hand-written legacy file without that
+  // kind is never picked up implicitly.
+  try {
+    const authored = fs.existsSync(jobStructure) ? readJson(jobStructure) : null;
+    if (authored?.kind === "A04-authored-structure" && String(authored.episode || "").toUpperCase() === episode) return `scripts/${episode}/structure.json`;
+  } catch { /* an unreadable authored declaration is reported by the binding that reads it */ }
   const research = profile?.research || {};
   if (research.structureFile) source = safeProfileResearchPath(root, research.structureFile, "research.structureFile");
   if (!source) {
@@ -126,7 +132,16 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const declarationPath = structureDeclarationPath({root, episode, profile});
   if (!declarationPath) return {beatsDoc: boundBeatsDoc, declarationPath: null, sha256: null, sectionBindingChanged};
   const file = path.join(root, declarationPath), declaration = readJson(file);
-  if (!declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
+  const bound = bindStructureDeclaration({beatsDoc: boundBeatsDoc, beats, declaration, declarationPath, declarationSha256: sha256File(file)});
+  return {...bound, declarationPath, sha256: sha256File(file), sectionBindingChanged};
+}
+
+// Binds a director structure declaration (hook phrases, payoff anchor, re-hooks, open loops) to authored beats: every anchor
+// must match exactly one narration span. Pure, so the A04 writers' room scores a draft against the same binding the package
+// gate uses (W704).
+export function bindStructureDeclaration({beatsDoc, beats, declaration, declarationPath = null, declarationSha256 = null} = {}) {
+  const boundBeatsDoc = beatsDoc;
+  if (!declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath || "in-memory declaration"}`);
   const anchors = Object.fromEntries(narrationAnchors(declaration).map(([label, anchor]) => [label, exactAnchorBeat(beats, anchor, label)]));
   const contradictionBeat = anchors["hook physical contradiction"];
   const stakeBeat = anchors["hook stake"];
@@ -180,10 +195,10 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
     rehooks,
     openLoops,
   };
-  const result = {...boundBeatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
+  const result = {...boundBeatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: declarationSha256, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
   const declared = new Set(anchorBeatIds);
   for (const beat of beats) if ((beat.rehook === true) && !declared.has(beat.id)) throw new Error(`authored beat ${beat.id} declares an undeclared re-hook`);
-  return {beatsDoc: result, declarationPath, sha256: sha256File(file), sectionBindingChanged, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
+  return {beatsDoc: result, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
 }
 
 export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
@@ -413,10 +428,20 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
       reason: String(row?.reason || ""),
     })).filter(row => row.queryId);
   } catch { /* authoring identity reports missing/stale research inputs separately */ }
+  // W703 (DECISIONS 2026-10-21 "Unanswered research questions"): a research question no beat relies on is a recorded gap,
+  // not uncited narration. Authored packages list it in unresolvedEvidenceQueries (visible, never an error); every factual
+  // beat must still cite verified claims (validateScriptStructure / claim bindings), and unmatchedFactualSentences rows
+  // (uncited factual narration) still fail.
+  if (sources.unresolvedEvidenceQueries !== undefined && !Array.isArray(sources.unresolvedEvidenceQueries)) errors.push("sources.json unresolvedEvidenceQueries must be an array");
+  const recordedGapIds = new Set((Array.isArray(sources.unresolvedEvidenceQueries) ? sources.unresolvedEvidenceQueries : []).map(row => String(row?.queryId || "")).filter(Boolean));
+  for (const row of Array.isArray(sources.unresolvedEvidenceQueries) ? sources.unresolvedEvidenceQueries : []) {
+    if (!row?.queryId || !queryIds.has(String(row.queryId))) errors.push(`recorded research gap ${row?.queryId || "?"} is absent from the current evidence query plan`);
+    else if (!unresolvedResearchQueries.some(unresolved => unresolved.queryId === String(row.queryId))) errors.push(`recorded research gap ${row.queryId} is not unresolved in evidence_research.json`);
+  }
   const unmatchedQueryIds = new Set((Array.isArray(sources.unmatchedFactualSentences) ? sources.unmatchedFactualSentences : []).map(row => String(row?.queryId || "")).filter(Boolean));
   for (const row of unresolvedResearchQueries) {
     if (!queryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} is absent from the current evidence query plan`);
-    if (!unmatchedQueryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} (${row.status}) must remain in sources.json unmatchedFactualSentences${row.reason ? `: ${row.reason}` : ""}`);
+    if (!unmatchedQueryIds.has(row.queryId) && !recordedGapIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} (${row.status}) must remain in sources.json unmatchedFactualSentences${row.reason ? `: ${row.reason}` : ""}`);
   }
   if (Array.isArray(sources.unmatchedFactualSentences)) {
     for (const row of sources.unmatchedFactualSentences) {
@@ -494,7 +519,12 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     if (standards) {
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
       // The S05 transcript times re-hook anchors where they are actually spoken (beat starts overstated gaps).
-      const transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode});
+      // Authoring (A04) precedes narration audio, so before A05 there is no alignment yet: the evaluator then times anchors
+      // from beat estimates, exactly as the A04 draft loop does (W703). Only a missing alignment falls back; a present but
+      // invalid one still fails.
+      let transcript = null;
+      try { transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode}); }
+      catch (error) { if (error?.code !== "NARRATION_ALIGNMENT_MISSING") throw error; }
       const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true, transcript});
       const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
       const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));

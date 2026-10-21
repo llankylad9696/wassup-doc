@@ -441,7 +441,7 @@
     },
     {
       "id": "claims-two-independent-sources-and-encoding",
-      "statement": "Every verified script claim cites two independent publishers, or one publisher named in every binding beat when explicitly attributed; damaged text encoding in script-package prose and source labels fails validation.",
+      "statement": "Every verified claim the script cites rests on two independent publishers, or on official primary (Tier 1) sources only (uncontested, credited in the description and credits doc, never named aloud; user 2026-10-21), or on one publisher named in every binding beat when explicitly attributed; ledger claims no beat cites are not script claims; damaged text encoding in script-package prose and source labels fails validation.",
       "source": "DECISIONS 2026-10-20 (charter: \"two-source fact checks\"); W690f implementation order",
       "enforcement": [
         {
@@ -1038,6 +1038,28 @@
       "enforcement": [
         {"kind": "guard", "file": "build/tools/lib/http.mjs", "symbol": "requestUserAgent"},
         {"kind": "test", "file": "build/tools/test_http_user_agent.mjs", "symbol": "test_http_user_agent", "assertion": "requests without their own agent carry the configured one"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "authored-job-handoff",
+      "statement": "An authored episode reaches P00 on a fresh channel: A04 needs no post-audio file, the A06 job declares pipelineId p00-p13-v1 and its authored origin, the claim reserves the episode only when the publish receipt binds this job and the authored script and nothing else owns it, and the supervisor binds the S04 intake (authored narration verified against authoring_manifest, never overwritten) and the AssemblyAI transcript before P00.",
+      "source": "W703 2026-10-21: the pilot build found the A06 to P00 hand-off was designed (W690) but never built; the real EP001 authoring run would have failed at the end of A04 and again at the claim",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/authored_intake.mjs", "symbol": "runAuthoredIntake"},
+        {"kind": "guard", "file": "build/tools/lib/autopilot_supervisor.mjs", "symbol": "authoredEpisodeUnreserved"},
+        {"kind": "test", "file": "build/tools/test_authored_handoff.mjs", "symbol": "test_authored_handoff", "assertion": "authored episode is reservable although scripts/EP exists"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "authoring-one-retention-system",
+      "statement": "A04 writes chapters of paragraph beats (exactly the channel's target chapter count) with a declared retention structure whose every phrase is spoken exactly once; the writers' room scores each draft against the same channel hard standards the package gate enforces, only a draft meeting all of them can be selected, the package binds the authored structure declaration, narration never names its sources, and P02 binds the chapter count to the channel band.",
+      "source": "User 2026-10-21: this must feel like they are watching a high quality show; W704 found the A04 loop and the package gate measured retention differently",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/authored_structure.mjs", "symbol": "standardsChecks"},
+        {"kind": "guard", "file": "build/tools/lib/script_authoring.mjs", "symbol": "eligibleDraftsForSelection"},
+        {"kind": "test", "file": "build/tools/test_w704_authoring_standards.mjs", "symbol": "test_w704_authoring_standards", "assertion": "only a draft meeting every channel hard standard is selected"}
       ],
       "status": "enforced"
     },

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {transcriptMetrics} from "./transcript_metrics.mjs";
 import {findMojibake} from "./claim_sources.mjs";
+import {flattenChapterDraft, isChapterDraft, standardsChecks, structureDeclaration, targetChapterCount} from "./authored_structure.mjs";
 import {validateSpokenText} from "./spoken_text.mjs";
 import {languageFindings, originalityFindings, superlativeFindings} from "./script_language.mjs";
 import {priorEpisodes, recordEpisode} from "./episode_memory.mjs";
@@ -78,14 +79,14 @@ function check(id, ok, actual, target) {
 }
 
 const WRITERS_ROOM_PASSES = Object.freeze([
-  {id: "R1", name: "structure-retention", instructions: "Fix failed retention bands, close every open loop with its promised payoff, add a re-hook at each chapter boundary, and bring chapter lengths toward benchmark chapters.meanMs."},
+  {id: "R1", name: "structure-retention", instructions: "Meet every failed channel hard standard (standards.* checks) inside its band, keeping each declared structure phrase verbatim in exactly one paragraph. Fix failed retention bands, close every open loop with its promised payoff, add a re-hook at each chapter boundary, and bring chapter lengths toward benchmark chapters.meanMs."},
   {id: "R2", name: "facts-specificity", instructions: "Improve verified factual coverage and concrete specifics, support every superlative, answer every audience-brief question with its listed claims, and avoid the mistakes flagged by viewers."},
   {id: "R3", name: "voice-language", instructions: "Fix language-policy findings, vary sentence lengths, make every line easy to speak aloud, and write numbers, dates, measurements, and percentages as spoken words."},
   {id: "R4", name: "originality-policy", instructions: "Fix originality findings, treat deaths and disasters factually without graphic detail, remove misleading teases, and check title and hook terms against policy."},
 ]);
 
 function passForCheck(checkId) {
-  if (/^(hook\.|package-promise-opening$|openLoopsPerMin|patternInterruptsPerMin|sentenceWords\.|totalWords\.|structure\.)/.test(checkId)) return "R1";
+  if (/^(hook\.|package-promise-opening$|openLoopsPerMin|patternInterruptsPerMin|sentenceWords\.|totalWords\.|structure\.|standards\.)/.test(checkId)) return "R1";
   if (/^(factualCoverage\.|claims\.|audience\.)/.test(checkId)) return "R2";
   if (/^(narration\.|language\.|text\.)/.test(checkId)) return "R3";
   if (/^(titleAndHook\.|originality\.|policy\.)/.test(checkId)) return "R4";
@@ -362,7 +363,7 @@ function assertDraftStartsWithHook(beats, hook) {
 
 /** Deterministically score one model draft against the frozen channel benchmark and research ledger. */
 export function scoreDraft({
-  draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief,
+  draft, benchmark, research, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief, standards = null,
 } = {}) {
   if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw new TypeError("scoreDraft requires a draft object");
   if (!benchmark || typeof benchmark !== "object" || !benchmark.bands) throw new TypeError("scoreDraft requires BenchmarkV1 bands");
@@ -387,7 +388,9 @@ export function scoreDraft({
   const terms = forbiddenTerms(policy);
   const forbiddenMatches = terms.filter(term => new RegExp(`(?:^|[^\\p{L}\\p{N}])${regexEscape(term)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(titleAndHook));
   const mojibake = findMojibake(`${String(draft.title ?? "")}\n${timing.narration}`);
-  const numericNotation = validateSpokenText(timing.narration, {
+  // W704: chapter titles become script.md headings, which the package gate reads as spoken text.
+  const chapterTitles = beats.map(beat => typeof beat?.title === "string" ? beat.title : "").filter(Boolean).join("\n");
+  const numericNotation = validateSpokenText(chapterTitles ? `${timing.narration}\n${chapterTitles}` : timing.narration, {
     locale: channel?.locale || channel?.language || "en-US",
     abbreviations: channel?.spokenTextAbbreviations,
   }).filter(finding => finding.type !== "abbreviation");
@@ -484,6 +487,15 @@ export function scoreDraft({
       check("originality.selfRepetition", selfRepetition.length === 0, selfRepetition, languagePolicy.originality?.self),
     );
   }
+  // W704: the channel hard standards the package gate enforces are scored here too, on the paragraph-level package beats.
+  if (standards && isChapterDraft(beats)) {
+    const claimSources = new Map(research.claims.map(claim => [String(claim?.id ?? claim?.claimId ?? ""), claimSourceIds(claim)]));
+    const flatBeats = flattenChapterDraft(beats, {targetWpm: Number(channel?.targetWpm) || 150}).map(beat => ({
+      ...beat, claimType: "factual", sourceIds: [...new Set(beat.claimIds.flatMap(id => claimSources.get(String(id)) || []))],
+    }));
+    checks.push(...standardsChecks({standards, title: String(draft.title ?? ""), flatBeats,
+      declaration: structureDeclaration(draft.structure), sources: research.sources || []}));
+  }
   const passed = checks.filter(row => row.status === "PASS").length;
   return {draftIndex, metrics, checks, score: Math.round(100 * passed / checks.length)};
 }
@@ -516,6 +528,44 @@ function validateOutline(outline, research, shotBank) {
   return outline;
 }
 
+// W704 chapter draft contract: chapters of paragraph beats plus the declared retention structure (see lib/authored_structure.mjs).
+const CHAPTER_DRAFT_SHAPE = '{"title":"...","structure":{"hookContradiction":"...","hookStake":"...","promisePhrase":"...","firstMechanismPayoff":"...","rehooks":["..."],"openLoops":[{"open":"...","payoff":"..."}]},"beats":[{"beatId":"<outline beatId>","title":"<chapter title>","paragraphs":[{"narration":"...","claimIds":["..."],"shotBankIds":["..."]}]}]}';
+const CHAPTER_DRAFT_RULES = "Write every chapter as paragraphs of two to four sentences (about twenty to thirty seconds spoken); each paragraph carries its own verified claim IDs and the shot-bank IDs that picture it. " +
+  "structure values are copied verbatim from your narration and each appears in exactly one paragraph: hookContradiction and hookStake sit inside the first thirty words of the opening paragraph (a physical contradiction the viewer can see, and what is at stake now); " +
+  "promisePhrase is the title's promise as it is spoken; firstMechanismPayoff is the sentence where the first how-it-works answer lands; rehooks holds one question or turn per later chapter, each the opening words of that chapter's first paragraph (the outline rehook); " +
+  "openLoops pairs each question you open with the later sentence that pays it off. End the final paragraph with a natural one-line tease of the next story. Chapter titles are short evocative phrases written in words (no digits); they become on-screen chapter titles. " +
+  "Never name a source, publisher or agency as the source of a fact in the narration (no 'according to'); sources are credited in the description, as top documentaries do. Meet every channel hard standard listed.";
+
+function chapterStandardsBrief(standards) {
+  // Both bands are enforced at the gate (a variation-band miss fails like a hard-gate miss), and the title standards apply too.
+  return Object.fromEntries(Object.entries(standards?.metrics || {})
+    .filter(([name]) => (name.startsWith("script.") && name !== "script.spokenWpm") || name.startsWith("packaging.title"))
+    .map(([name, row]) => [name, {target: row.target, hardGate: row.hardGate, variationBand: row.variationBand, unit: row.unit}]));
+}
+
+/** W704: normalise a chapter draft (paragraphs) so the chapter-level loop keeps working on chapter beats. */
+function normalizeChapterDraft(generated) {
+  if (!Array.isArray(generated?.beats) || !generated.beats.length) throw new Error("chapter draft requires beats[]");
+  const beats = generated.beats.map((chapter, index) => {
+    if (!Array.isArray(chapter?.paragraphs) || !chapter.paragraphs.length) throw new Error(`chapter ${chapter?.beatId ?? index} requires paragraphs[]`);
+    for (const [paragraphIndex, paragraph] of chapter.paragraphs.entries()) {
+      if (typeof paragraph?.narration !== "string" || !paragraph.narration.trim()) throw new Error(`chapter ${chapter.beatId} paragraph ${paragraphIndex + 1} requires narration`);
+    }
+    return {
+      ...chapter,
+      narration: chapter.paragraphs.map(row => row.narration.trim()).join("\n\n"),
+      claimIds: [...new Set(chapter.paragraphs.flatMap(row => Array.isArray(row?.claimIds) ? row.claimIds.map(String) : []))],
+      shotBankIds: [...new Set(chapter.paragraphs.flatMap(row => Array.isArray(row?.shotBankIds) ? row.shotBankIds.map(String) : []))],
+    };
+  });
+  if (!generated.structure || typeof generated.structure !== "object") throw new Error("chapter draft requires structure");
+  return {...generated, beats};
+}
+
+function promptChapters(beats) {
+  return beats.map(beat => ({beatId: beat.beatId, title: beat.title, paragraphs: (beat.paragraphs || []).map(row => ({narration: row.narration, claimIds: row.claimIds, shotBankIds: row.shotBankIds}))}));
+}
+
 function attachShotBankItems(draft, shotBank) {
   if (typeof draft.title !== "string" || !draft.title.trim()) throw new Error("script draft requires a non-empty title");
   if (!Array.isArray(draft.beats) || !draft.beats.length) throw new Error("script draft requires beats[]");
@@ -528,6 +578,16 @@ function attachShotBankItems(draft, shotBank) {
     if (!Array.isArray(beat.shotBankIds) || !beat.shotBankIds.length) throw new Error(`draft beat ${beatId} requires shotBankIds[]`);
     const shotBankItems = beat.shotBankIds.map(id => byId.get(String(id)));
     if (shotBankItems.some(item => !item)) throw new Error(`draft beat ${beatId} references an unknown shotBankId`);
+    if (Array.isArray(beat.paragraphs)) {
+      const paragraphs = beat.paragraphs.map((paragraph, index) => {
+        if (!Array.isArray(paragraph?.claimIds) || !paragraph.claimIds.length) throw new Error(`draft beat ${beatId} paragraph ${index + 1} requires claimIds[]`);
+        if (!Array.isArray(paragraph?.shotBankIds) || !paragraph.shotBankIds.length) throw new Error(`draft beat ${beatId} paragraph ${index + 1} requires shotBankIds[]`);
+        const items = paragraph.shotBankIds.map(id => byId.get(String(id)));
+        if (items.some(item => !item)) throw new Error(`draft beat ${beatId} paragraph ${index + 1} references an unknown shotBankId`);
+        return {...paragraph, shotBankItems: items};
+      });
+      return {...beat, beatId, shotBankItems, paragraphs};
+    }
     return {...beat, beatId, shotBankItems};
   });
 }
@@ -816,7 +876,7 @@ export async function createPackageBrief({
 }
 
 function validateCompletedDraftRows(rows, {
-  inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief,
+  inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy, competitorTexts = [], memory = null, episodeInputs = {}, packageBrief, standards = null,
 }) {
   if (!Array.isArray(rows)) throw new TypeError("completedDrafts must be an array");
   const ordered = rows.slice().sort((a, b) => Number(a?.draftIndex) - Number(b?.draftIndex));
@@ -825,8 +885,8 @@ function validateCompletedDraftRows(rows, {
     if (row?.draftIndex !== index + 1 || !Array.isArray(row.beats) || !row.score || !row.review || !Array.isArray(row.pairwise)) throw new Error("completed draft checkpoints must be contiguous and complete");
     if (row.inputIdentitySha256 && row.inputIdentitySha256 !== inputIdentitySha256) throw new Error("draft checkpoint input identity does not match current authoring inputs");
     const recomputed = scoreDraft({
-      draft: {draftIndex: row.draftIndex, title: row.title, beats: row.beats},
-      benchmark, research, policy, channel, languagePolicy, competitorTexts, memory, episodeInputs, packageBrief,
+      draft: {draftIndex: row.draftIndex, title: row.title, beats: row.beats, structure: row.structure},
+      benchmark, research, policy, channel, languagePolicy, competitorTexts, memory, episodeInputs, packageBrief, standards,
     });
     if (compactJson(recomputed) !== compactJson(row.score)) throw new Error(`draft ${row.draftIndex} checkpoint score does not match current inputs`);
     attachShotBankItems({title: row.title, beats: row.beats}, shotBank);
@@ -837,6 +897,8 @@ function validateCompletedDraftRows(rows, {
 export function eligibleDraftsForSelection(drafts, minRevisions = 3, packageBrief) {
   return (Array.isArray(drafts) ? drafts : []).filter(row => {
     if (Number(row?.draftIndex) < 1 + minRevisions) return false;
+    // W704: a draft that fails a channel hard standard can never become the package.
+    if (row?.score?.checks?.some(item => item?.id === "standards.channelHard" && item.status !== "PASS")) return false;
     if (packageBrief === undefined) return true;
     return row?.score?.checks?.some(item => item?.id === "package-promise-opening" && item.status === "PASS") === true;
   });
@@ -865,6 +927,7 @@ export async function authorScript({
   topic, research, shotBank, benchmark, policy, channel, competitorTranscripts = [], callModel,
   languagePolicy, memory = null, episodeInputs = {}, audienceInsights, improvementRules, root = process.cwd(),
   minRevisions = 3, maxRevisions = 6, seed = "script-authoring-v1", completedDrafts = [], onDraftComplete = null, packagingPatterns,
+  standards = null,
 } = {}) {
   if (typeof callModel !== "function") throw new TypeError("authorScript requires injected callModel(task, {system, user})");
   if (!Array.isArray(competitorTranscripts) || competitorTranscripts.length !== 2) throw new Error("authorScript requires exactly two competitor transcripts");
@@ -930,7 +993,7 @@ export async function authorScript({
   }
   let drafts = validateCompletedDraftRows(completedDrafts, {
     inputIdentitySha256, research, shotBank, benchmark, policy, channel, languagePolicy,
-    competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief,
+    competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief, standards,
   });
   if (drafts.length > maxRevisions + 1) throw new Error("draft checkpoints exceed maxRevisions");
 
@@ -938,7 +1001,15 @@ export async function authorScript({
   if (!outline) {
     const system = "You are Claude Opus 5.5, the documentary script architect. Create a source-led, retention-aware outline against the supplied competitor benchmark. Every beat must carry verified claim IDs and real shot-bank IDs. Return only a strict JSON object with beats[].";
     const user = `Create an outline for this topic. The opening must state the package promise and pay it off by ${packageBrief?.payoffBySec ?? "the specified deadline"} seconds; every promise term must appear in the opening. Set a clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
-    outline = validateOutline(parseJson(await callModel("script-outline", {system, user}), "script-outline"), research, shotBank);
+    // W704: one outline beat per chapter, exactly the channel's target chapter count (P02 and the standards bind chapters).
+    const chapterTarget = targetChapterCount(standards);
+    let outlineUser = chapterTarget ? `${user}\n\nCHAPTERS: return exactly ${chapterTarget} beats, one per chapter, each a distinct stage of the story.` : user;
+    for (let attempt = 1; ; attempt += 1) {
+      outline = validateOutline(parseJson(await callModel("script-outline", {system, user: outlineUser}), "script-outline"), research, shotBank);
+      if (!chapterTarget || outline.beats.length === chapterTarget) break;
+      if (attempt >= 2) throw new Error(`script-outline returned ${outline.beats.length} chapters; the channel standard requires exactly ${chapterTarget}`);
+      outlineUser = `${outlineUser}\n\nYour previous outline had ${outline.beats.length} beats. Return exactly ${chapterTarget}.`;
+    }
   }
   if (audienceBrief) outline = {...outline, audienceBrief};
   if (!Array.isArray(scoringEpisodeInputs.chapterTitles)) {
@@ -972,6 +1043,12 @@ export async function authorScript({
     const gain = Number(drafts[index].score.score) - Number(drafts[index - 1].score.score);
     plateauStreak = gain < 2 ? plateauStreak + 1 : 0;
   }
+  // W704: with channel standards the draft is chapters of paragraph beats plus a declared retention structure.
+  const chapterMode = Boolean(standards);
+  const draftReturn = chapterMode
+    ? `Return ${CHAPTER_DRAFT_SHAPE} with no extra keys. ${CHAPTER_DRAFT_RULES}`
+    : 'Return {"title":"...","beats":[{"beatId":"...","narration":"...","claimIds":["..."],"shotBankIds":["..."]}]} with no extra keys.';
+  const standardsBrief = chapterMode ? `\n\nCHANNEL HARD STANDARDS:\n${json(chapterStandardsBrief(standards))}` : "";
   let stopReason = drafts.at(-1)?.stopReason || null;
   const maximumDraftIndex = maxRevisions + 1;
   while (!stopReason && drafts.length < maximumDraftIndex) {
@@ -984,7 +1061,7 @@ export async function authorScript({
       authoringTask = "script-draft";
       const system = "You are Claude Opus 5.5, the documentary script author. Write a complete, engaging, source-grounded narration. Use numbers, dates, measurements, and percentages only as spoken words. Every beat must use verified claim IDs and shot-bank IDs. Return only strict JSON.";
       draftPass = hookLab ? "locked-hook" : "initial";
-      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. ${packagePromiseInstruction}Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys. The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}`;
+      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. ${packagePromiseInstruction}${draftReturn} The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}${standardsBrief}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     } else {
       authoringTask = "script-revise";
@@ -999,10 +1076,11 @@ export async function authorScript({
       const reviewFindings = prior.review.findings.filter(row => relevantCheckIds.has(row.failedCheckId));
       const pairwiseReasons = prior.pairwise.map(row => ({competitorId: row.competitorId, result: row.result, reason: row.reason}));
       const system = `You are Claude Opus 5.5 revising a documentary script for the ${pass.name} specialist pass. ${pass.instructions} Keep every factual claim within the verified ledger and every beat tied to existing shot-bank IDs. Return only strict JSON.`;
-      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. ${packagePromiseInstruction}Return {\"title\":\"...\",\"beats\":[{\"beatId\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"]}]} with no extra keys.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json({title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}`;
+      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. ${packagePromiseInstruction}${draftReturn}\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json(chapterMode ? {title: prior.title, structure: prior.structure, beats: promptChapters(prior.beats)} : {title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}${standardsBrief}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     }
 
+    if (chapterMode) generated = normalizeChapterDraft(generated);
     const beats = attachShotBankItems(generated, shotBank);
     if (beats.length !== outline.beats.length || beats.some((beat, beatIndex) => beat.beatId !== String(outline.beats[beatIndex]?.beatId))) {
       throw new Error(`draft ${draftIndex} beat order must preserve the approved outline`);
@@ -1010,8 +1088,8 @@ export async function authorScript({
     if (draftIndex === 1 && hookLab) assertDraftStartsWithHook(beats, hookLab.winner);
     const structuralChecks = writersRoomEnabled ? outlineStructureChecks(outline, beats, benchmark, channel) : undefined;
     const score = scoreDraft({
-      draft: {draftIndex, title: generated.title, beats}, benchmark, research, policy, channel,
-      languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief,
+      draft: {draftIndex, title: generated.title, beats, structure: generated.structure}, benchmark, research, policy, channel,
+      languagePolicy, competitorTexts: competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, packageBrief, standards,
     });
     const text = buildScriptText(generated.title, beats);
     const independentSystem = "You are an independent script reviewer. Do not rewrite. Rank findings by expected viewer-retention impact, cite the exact failed check and the relevant benchmark band, and distinguish factual or policy issues. Return only strict JSON.";
@@ -1060,6 +1138,7 @@ export async function authorScript({
       pass: draftPass,
       ...(structuralChecks ? {structureChecks: structuralChecks} : {}),
       title: generated.title.trim(),
+      ...(chapterMode ? {structure: generated.structure} : {}),
       text,
       beats,
       score,
@@ -1078,7 +1157,8 @@ export async function authorScript({
     const allChecksPass = score.checks.every(row => row.status === "PASS");
     const pairwiseWins = pairwise.filter(row => row.result === "win").length;
     if (revisions >= minRevisions && allChecksPass && pairwiseWins >= 1) row.stopReason = "all-checks-pass-and-pairwise-win-after-minimum";
-    else if (revisions >= minRevisions && plateauStreak >= 2) row.stopReason = "score-plateau-after-minimum";
+    // W704: a plateau never stops the room while a channel hard standard still fails (the draft could not be selected).
+    else if (revisions >= minRevisions && plateauStreak >= 2 && !score.checks.some(item => item.id === "standards.channelHard" && item.status !== "PASS")) row.stopReason = "score-plateau-after-minimum";
     else if (draftIndex === maximumDraftIndex) row.stopReason = "max-revisions-reached";
     drafts.push(row);
     if (typeof onDraftComplete === "function") await onDraftComplete(row);
@@ -1086,6 +1166,8 @@ export async function authorScript({
   }
   if (!stopReason) stopReason = "max-revisions-reached";
   const eligible = eligibleDraftsForSelection(drafts, minRevisions, packageBrief);
+  const hardFailures = drafts.at(-1)?.score?.checks?.filter(item => item.id.startsWith("standards.") && item.status !== "PASS").map(item => `${item.id}: ${JSON.stringify(item.actual).slice(0, 200)}`) || [];
+  if (!eligible.length && hardFailures.length) throw new Error(`authorScript produced no draft that meets the channel hard standards after ${drafts.length} drafts: ${hardFailures.join("; ")}`);
   if (!eligible.length) throw new Error(packageBrief
     ? "authorScript produced no revised draft that delivers every package promise term within the payoff window"
     : "authorScript did not produce the required minimum revisions");
@@ -1161,6 +1243,17 @@ function fileHash(root, relative) {
 }
 
 /** Materialize the retained script inputs and require the current P01 package validator to pass. */
+// Research questions A02 could not verify (evidence_research.json results not "verified"). The script cites only verified
+// claims, so these are recorded gaps carried visibly into sources.json (W703), never narration.
+function unresolvedEvidenceQueries(root, episode) {
+  const file = path.join(root, "research", episode, "evidence_research.json");
+  if (!fs.existsSync(file)) return [];
+  const research = JSON.parse(fs.readFileSync(file, "utf8"));
+  return (research.results || []).filter(row => row?.status !== "verified").map(row => ({
+    queryId: String(row?.queryId || row?.item?.id || ""), status: String(row?.status || "unresolved"), reason: String(row?.reason || ""),
+  })).filter(row => row.queryId);
+}
+
 export function writeP01Package({root = process.cwd(), episode, final, research, channel, episodeInputs = {}} = {}) {
   const normalizedEpisode = String(episode ?? "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("writeP01Package requires episode EP###");
@@ -1171,8 +1264,17 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
   const metadataFile = path.join(root, "metadata", normalizedEpisode, "youtube.md");
   const title = String(final.title ?? "").trim();
   if (!title) throw new Error("final script title is missing");
-  const beats = final.beats.map((beat, index) => p01Beat(beat, index, research, channel));
-  const text = typeof final.text === "string" && /^\s*(?:#\s|title\s*:)/i.test(final.text)
+  // W704: a chapter draft becomes paragraph-level package beats (sectionStart on each chapter's first paragraph), and its
+  // declared retention structure is written as the authored structure declaration the package gate binds.
+  const chapterDraft = isChapterDraft(final.beats);
+  const packageBeats = chapterDraft ? flattenChapterDraft(final.beats, {targetWpm: Number(channel?.targetWpm) || 150}) : final.beats;
+  const beats = packageBeats.map((beat, index) => p01Beat(beat, index, research, channel));
+  if (chapterDraft) {
+    if (!final.structure) throw new Error("writeP01Package chapter draft requires its declared structure");
+    writeAtomic(path.join(dir, "structure.json"), `${json(structureDeclaration(final.structure, {episode: normalizedEpisode}))}
+`);
+  }
+  const text = !chapterDraft && typeof final.text === "string" && /^\s*(?:#\s|title\s*:)/i.test(final.text)
     ? `${final.text.trim()}\n`
     : buildScriptText(title, beats);
   const narration = beats.map(beat => beat.narration).join("\n\n");
@@ -1183,6 +1285,7 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
     claims: research.claims,
     claimBindings: beats.map(beat => ({beatId: beat.id, claimIds: beat.claimIds, sourceIds: beat.sourceIds})),
     unmatchedFactualSentences: [],
+    unresolvedEvidenceQueries: unresolvedEvidenceQueries(root, normalizedEpisode),
   };
   const beatsDoc = {...(final.beatsDoc || {}), schemaVersion: 1, episode: normalizedEpisode, beats};
   const pronunciations = {schemaVersion: 1, episode: normalizedEpisode, entries: []};

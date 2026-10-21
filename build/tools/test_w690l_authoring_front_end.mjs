@@ -89,9 +89,9 @@ function writeStageOutputs(root, stageId, count, outputs) {
     } else if (stageId === "A01" && relative.endsWith("topic_decision.json")) {
       put(root, relative, {schemaVersion: "TopicDecisionV1", winner: {id: "fixture-topic", title: "Fixture topic"}, runnersUp: []});
     } else if (stageId === "A02" && relative.endsWith("claims.json")) {
-      put(root, relative, {schemaVersion: "ClaimLedgerV1", claims: [{id: "claim-one", status: "verified"}]});
+      put(root, relative, {schemaVersion: "ClaimLedgerV1", claims: [{id: "claim-one", status: "verified", support: [{source_id: "source-one"}]}]});
     } else if (stageId === "A02" && relative.endsWith("sources.json")) {
-      put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source"}]});
+      put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source", accessed: "2026-10-20"}]});
     } else if (stageId === "A02" && !relative.endsWith("authoring_research.json")) {
       put(root, relative, {schemaVersion: 1, items: []});
     } else if (stageId === "A04" && relative.endsWith("/beats.json")) {
@@ -194,7 +194,7 @@ function testInboxPublication() {
     const first = publishInboxJob({root, episode});
     assert.equal(first.reused, false);
     const jobDir = path.join(root, "production/inbox", first.jobId);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(jobDir, "job.json"), "utf8")), {jobId: first.jobId, episode, inputs: {audio: "narration.mp3", script: "script.md"}});
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(jobDir, "job.json"), "utf8")), {jobId: first.jobId, episode, pipelineId: "p00-p13-v1", origin: {kind: "authored", publishReceipt: `research/${episode}/inbox_publish.json`}, inputs: {audio: "narration.mp3", script: "script.md"}});
     assert.equal(fs.readFileSync(path.join(jobDir, "script.md"), "utf8"), "# Script\n\nNarration.\n");
     assert.ok(!fs.readdirSync(path.join(root, "production/inbox")).some(name => name.startsWith(".incoming-")), "no staging directory remains");
     // The supervisor moves a claimed job; the receipt still makes an identical re-publish a reuse, not a duplicate job.

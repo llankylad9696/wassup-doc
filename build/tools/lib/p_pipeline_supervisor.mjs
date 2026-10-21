@@ -3,6 +3,7 @@ import path from "node:path";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {loadExecutionMap,validateExecutionMap} from "../execution_map.mjs";
 import {resolvePRecovery,pStageInvocation} from "./p_recovery_resolver.mjs";
+import {isAuthoredJob} from "./authored_intake.mjs";
 
 const P_STAGE_IDS = Array.from({length: 14}, (_, index) => `P${String(index).padStart(2, "0")}`);
 const hasPipelineIdentity = map => Boolean(map && map.pipelineId === "p00-p13-v1" && map.entryStage === "P00" && map.terminalStage === "P13");
@@ -92,6 +93,13 @@ export function pipelineStartup({root=process.cwd(),job,launcher}={}) {
   const map=loadExecutionMap(root);
   if(!isPipelineMap(map)) return {pipeline:false};
   const p00=map.stages.find(stage=>stage.id==="P00");
+  // W703: an authored (A06) job has no S04 intake or S05 transcript yet; bind them first (idempotent, reused when current).
+  if(isAuthoredJob(job)){
+    if(!launcher||typeof launcher.run!=="function") throw new TypeError("canonical npm package launcher is required for authored intake");
+    const jobDir=path.relative(root,jobDirectoryForEpisode(root,job.episode,job.jobId)).replaceAll("\\","/");
+    const intake=launcher.run({packageScript:"intake:authored",argv:["--job",jobDir]});
+    if(!intake||intake.status!==0) return {pipeline:true,ok:false,classification:"episode-repairable",error:intake?.error?.message||intake?.stderr||"authored intake did not complete (see the intake:authored log)",result:intake};
+  }
   const outcome=invokePipelineStage({root,stage:p00,job,launcher});
   if(!outcome||outcome.status!==0) return {pipeline:true,ok:false,classification:"episode-repairable",error:outcome?.error||outcome?.stderr||"P00 startup stage did not complete",result:outcome};
   return {pipeline:true,ok:true,result:outcome};

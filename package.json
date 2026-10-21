@@ -15,6 +15,7 @@
     "p09": "node build/tools/stage_runner.mjs P09 --evidence build/runtime/pipeline/EP###/receipts/P09.json -- node build/tools/p09_audio_plan.mjs",
     "p10": "node build/tools/stage_runner.mjs P10 --evidence build/runtime/pipeline/EP###/receipts/P10.json -- node build/tools/p10_lock_compile.mjs",
     "p11": "node build/tools/stage_runner.mjs P11 --evidence build/runtime/pipeline/EP###/receipts/P11.json -- node build/tools/p11_render_chapters.mjs",
+    "intake:authored": "node build/tools/stage_runner.mjs authored-intake --next \"the supervisor starts P00\" -- node build/tools/authored_intake.mjs",
     "pipeline:migrate": "node build/tools/stage_runner.mjs pipeline-migration --next \"review the migration receipt; the supervisor then starts at P00\" -- node build/tools/migrate_p_pipeline.mjs",
     "credentials": "powershell -NoProfile -ExecutionPolicy Bypass -File build/tools/configure_credentials.ps1",
     "credentials:wikimedia": "powershell -NoProfile -ExecutionPolicy Bypass -File build/tools/configure_credentials.ps1 -RefreshWikimedia",

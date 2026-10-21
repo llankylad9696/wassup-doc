@@ -38,6 +38,13 @@ function addViolation(violations, claimId, rule, detail) {
  * Check source independence for verified package claims.
  * `sources` is the parsed sources.json document so claimBindings remain available.
  */
+// User 2026-10-21 (DECISIONS "Official single-source facts"): an uncontested fact (ledger status verified, not disputed)
+// whose every cited source is Tier 1 (primary government, statute, treaty, official data or official archival record) is
+// verified without a second publisher and without spoken attribution; it is credited in the description and credits doc.
+export function officialPrimarySource(source) {
+  return /^Tier 1(?![0-9])/u.test(String(source?.tier ?? ""));
+}
+
 export function assessClaimSources({claims, sources, beats} = {}) {
   const violations = [];
   const sourceDoc = Array.isArray(sources) ? {sources} : (sources && typeof sources === "object" ? sources : {});
@@ -49,9 +56,12 @@ export function assessClaimSources({claims, sources, beats} = {}) {
     if (source?.id !== undefined && !sourceById.has(String(source.id))) sourceById.set(String(source.id), source);
   }
 
+  // Only claims the script cites are script claims; a ledger claim no beat binds is never narrated.
+  const boundClaimIds = new Set(bindingRows.flatMap(row => Array.isArray(row?.claimIds) ? row.claimIds.map(String) : []));
   for (const claim of Array.isArray(claims) ? claims : []) {
     if (claim?.status !== "verified") continue;
     const claimId = claim.id ?? claim.claimId;
+    if (bindingRows.length && !boundClaimIds.has(String(claimId))) continue;
     const sourceIds = [...new Set((Array.isArray(claim.sourceIds) ? claim.sourceIds : []).filter(id => typeof id === "string" && id.trim()).map(String))];
     const referencedSources = sourceIds.map(id => sourceById.get(id)).filter(Boolean);
     const independenceKeys = new Set();
@@ -65,6 +75,7 @@ export function assessClaimSources({claims, sources, beats} = {}) {
       }
     }
     if (independenceKeys.size >= 2) continue;
+    if (sourceIds.length > 0 && referencedSources.length === sourceIds.length && referencedSources.every(officialPrimarySource)) continue;
 
     if (sourceIds.length === 1 && claim.attribution === true) {
       const source = referencedSources[0];
