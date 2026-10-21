@@ -128,7 +128,7 @@ try {
   const baselineEvidence = createProtectedValidationEvidence({sourceCommit, engineTreeHash: baselineTree, protectedFiles: {}, suites: suiteRows,
     stressRequired: false, testPlan, generatedAt: "2026-09-27T00:00:00.000Z"});
   baselineEvidence.tagName = "engine-release-" + baselineTree;
-  assert.equal(validateProtectedValidationEvidence(baselineEvidence, {engineTreeHash: baselineTree}), baselineEvidence, "canonical test plan validates against the candidate hash");
+  assert.equal(validateProtectedValidationEvidence(baselineEvidence, {root, engineTreeHash: baselineTree}), baselineEvidence, "canonical test plan validates against the candidate hash");
   assert.equal(seedCanonicalTestCache(root, baselineEvidence), 1, "a validated result can seed the next candidate cache");
   assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: candidateTree, allowBaseline: true})?.reused, "input-closure",
     "cross-release reuse requires matching test, dependency closure, runtime and environment identities");
@@ -142,7 +142,7 @@ try {
   corruptEvidence.testPlan.results[0].inputIdentity.inputClosureSha256 = "d".repeat(64);
   const {planSha256: _discardedPlanHash, ...corruptPlanBody} = corruptEvidence.testPlan;
   corruptEvidence.testPlan.planSha256 = crypto.createHash("sha256").update(stableStringify(corruptPlanBody)).digest("hex");
-  assert.throws(() => validateProtectedValidationEvidence(corruptEvidence, {engineTreeHash: baselineTree}), /input closure hash is invalid/,
+  assert.throws(() => validateProtectedValidationEvidence(corruptEvidence, {root, engineTreeHash: baselineTree}), /input closure hash is invalid/,
     "re-hashing a tampered plan cannot hide an incomplete or altered input proof");
   write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [{path: "build/tools/producer.mjs", tests: [identityTest]}]}));
   const mappedTree = "5".repeat(64);

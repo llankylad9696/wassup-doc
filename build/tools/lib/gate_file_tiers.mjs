@@ -135,6 +135,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/channel_runtime_state.mjs",
   "build/tools/protected_validation_evidence.mjs",
   "build/tools/engine_release.mjs",
+  "build/tools/test_engine_release_evidence_compact.mjs",
   "build/tools/test_engine_release_comparison_reuse.mjs",
   "build/tools/affected_tests.mjs",
   "build/tools/lib/test_input_trace.mjs",

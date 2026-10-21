@@ -26,6 +26,40 @@ export function stableStringify(value) {
 export function sha256(value) {
   return crypto.createHash("sha256").update(typeof value === "string" ? value : stableStringify(value)).digest("hex");
 }
+function sha256Bytes(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
+
+export function resolveReleaseInputPaths(root, identity, cache = null) {
+  if (!identity || typeof identity !== "object" || Array.isArray(identity)) throw new Error("canonical test plan input identity is malformed");
+  const hasInlinePaths = Object.hasOwn(identity, "inputPaths");
+  const hasTraceSet = Object.hasOwn(identity, "traceSetSha256");
+  if (hasInlinePaths === hasTraceSet) throw new Error("canonical test plan input identity must use exactly one input path representation");
+  let inputPaths;
+  if (hasInlinePaths) inputPaths = identity.inputPaths;
+  else {
+    const digest = identity.traceSetSha256;
+    if (!SHA256.test(String(digest || ""))) throw new Error("canonical test plan trace-set digest is malformed");
+    inputPaths = cache?.get(digest);
+    if (!inputPaths) {
+      const file = path.join(root, "build/releases/tracesets", `${digest}.json`);
+      let bytes;
+      try { bytes = fs.readFileSync(file); }
+      catch { throw new Error(`canonical test plan trace set is missing: ${digest}`); }
+      if (sha256Bytes(bytes) !== digest) throw new Error(`canonical test plan trace set digest is invalid: ${digest}`);
+      let record;
+      try { record = JSON.parse(bytes.toString("utf8")); }
+      catch { throw new Error(`canonical test plan trace set is malformed: ${digest}`); }
+      if (!record || record.schemaVersion !== 1 || !Array.isArray(record.inputPaths)) throw new Error(`canonical test plan trace set is malformed: ${digest}`);
+      inputPaths = record.inputPaths;
+      if (cache) cache.set(digest, inputPaths);
+    }
+  }
+  if (!Array.isArray(inputPaths) || inputPaths.some(input => typeof input !== "string") ||
+      new Set(inputPaths).size !== inputPaths.length) {
+    // Order is not part of the contract: evidence written before trace sets lists inline paths unsorted (W701b gate, 2026-10-21).
+    throw new Error("canonical test plan input paths are malformed");
+  }
+  return inputPaths;
+}
 
 export function protectedSuiteOutputEvidence(output) {
   const rows = String(output || "").split(/\r?\n/).flatMap(line => {
@@ -47,6 +81,7 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
   const byTest = new Map(plan.results.map(row => [row.test, row]));
   const inputByPath = new Map([...(Array.isArray(plan.inputs) ? plan.inputs : []), ...(Array.isArray(plan.externalInputs) ? plan.externalInputs : [])].map(row => [row.path, row.sha256]));
   const observedInputs = new Map();
+  const traceSetCache = new Map();
   const rows = [];
   {
   for (const test of plan.suites.critical) {
@@ -62,8 +97,10 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
     // turn harmless process identity noise into a second protected execution. Verify
     // the content closure directly; the stored identity remains authenticated by the
     // release evidence validator above.
-    const inputPaths = row.inputIdentity.inputPaths;
-    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete", {test, input: Array.isArray(inputPaths) ? inputPaths.find(input => !inputByPath.has(input)) ?? null : null});
+    let inputPaths;
+    try { inputPaths = resolveReleaseInputPaths(root, row.inputIdentity, traceSetCache); }
+    catch (error) { return miss("critical-input-manifest-incomplete", {test, error: String(error?.message || error).slice(0, 200)}); }
+    if (inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete", {test, input: inputPaths.find(input => !inputByPath.has(input)) ?? null});
     try {
       for (const input of inputPaths) {
         // Same digest function the release recorded with: it encodes an absent file (build/channel_project.json in the
@@ -273,6 +310,7 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
 }
 
 export function createProtectedValidationEvidence({
+  root = process.cwd(),
   sourceCommit,
   engineTreeHash,
   protectedFiles,
@@ -305,11 +343,12 @@ export function createProtectedValidationEvidence({
     ...(testPlan ? {testPlan} : {}),
   };
   evidence.suiteResultsHash = sha256(evidence.suites);
-  validateProtectedValidationEvidence(evidence, {engineTreeHash});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash});
   return evidence;
 }
 
 export function validateProtectedValidationEvidence(evidence, {
+  root = process.cwd(),
   engineTreeHash,
   protectedFiles = null,
   requireReleaseRecord = false,
@@ -381,19 +420,20 @@ export function validateProtectedValidationEvidence(evidence, {
     const inputByPath = validateCanonicalTestInputManifest(plan);
     const expectedTests = new Set([...plan.suites.targeted, ...plan.suites.critical, ...plan.suites.all, ...(plan.stressRequired ? plan.suites.stress : [])]);
     const seenTests = new Set();
+    const traceSetCache = new Map();
     for (const row of plan.results) {
       if (!row || typeof row.test !== "string" || !expectedTests.has(row.test) || seenTests.has(row.test) || !["passed", "failed"].includes(row.status) ||
           row.sourceIsolation !== true || !SHA256.test(String(row.outputSha256 || "")) || !SHA256.test(String(row.resultSha256 || "")) ||
           !row.inputIdentity || !["executed", "reused"].includes(row.execution) || !SHA1.test(String(row.sourceCommit || "")) ||
           !SHA256.test(String(row.sourceEngineTreeHash || ""))) throw new Error("canonical test plan result row is malformed or outside declared coverage");
       const identity = row.inputIdentity;
-      if (!Array.isArray(identity.inputPaths) || new Set(identity.inputPaths).size !== identity.inputPaths.length ||
-          !SHA256.test(String(identity.inputClosureSha256 || "")) || !SHA256.test(String(identity.environmentSha256 || "")) ||
+      if (!SHA256.test(String(identity.inputClosureSha256 || "")) || !SHA256.test(String(identity.environmentSha256 || "")) ||
           !SHA256.test(String(identity.identitySha256 || "")) || !Array.isArray(identity.command) ||
           !identity.runtime || typeof identity.runtime.node !== "string" || typeof identity.runtime.platform !== "string" ||
           typeof identity.runtime.arch !== "string" || typeof identity.runtime.executable !== "string" ||
           !["input-closure", "candidate", "traced"].includes(identity.cacheScope)) throw new Error("canonical test plan input identity is malformed for " + row.test);
-      const closureRows = identity.inputPaths.map(inputPath => {
+      const inputPaths = resolveReleaseInputPaths(root, identity, traceSetCache);
+      const closureRows = inputPaths.map(inputPath => {
         const inputHash = inputByPath.get(inputPath);
         if (!inputHash) throw new Error("canonical test plan omits " + inputPath + ", an input to " + row.test);
         return {path: inputPath, sha256: inputHash};
@@ -499,7 +539,10 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   const evidencePath = evidence.releaseFile||`build/releases/${evidence.engineTreeHash}.json`;
   const projectionPath="build/audit/provider_qualification_release.json";
   const sourceCommit = String(evidence.sourceCommit || "");
-  const specs=[tagRef,revisionSpec,atTag("build/config/engine_release_policy.json"),atTag("build/config/provider_qualification_policy.json"),atTag("build/config/provider_registry.json"),atTag("build/config/provider_contracts.json"),atTag(evidencePath),atTag(projectionPath),...(SHA1.test(sourceCommit)?[`${sourceCommit}^{commit}`]:[])];
+  const traceSetDigests = [...new Set((evidence.testPlan?.results || []).map(row => row?.inputIdentity?.traceSetSha256).filter(value => value !== undefined))];
+  if (traceSetDigests.some(digest => !SHA256.test(String(digest)))) throw new Error("release evidence contains a malformed trace-set reference");
+  const traceSetPaths = traceSetDigests.map(digest => `build/releases/tracesets/${digest}.json`);
+  const specs=[tagRef,revisionSpec,atTag("build/config/engine_release_policy.json"),atTag("build/config/provider_qualification_policy.json"),atTag("build/config/provider_registry.json"),atTag("build/config/provider_contracts.json"),atTag(evidencePath),atTag(projectionPath),...traceSetPaths.map(atTag),...(SHA1.test(sourceCommit)?[`${sourceCommit}^{commit}`]:[])];
   const objects=readGitObjects(root,specs);
   const required=(spec,expectedType)=>{
     const object=objects.get(spec);
@@ -527,6 +570,9 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   validateQualificationInventory(JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8")),qualificationRegistry,qualificationContracts);
   const taggedEvidence = JSON.parse(required(atTag(evidencePath),"blob").bytes.toString("utf8"));
   if (stableStringify(taggedEvidence) !== stableStringify(evidence)) throw new Error("working release evidence differs from the evidence committed by its annotated tag");
+  for (const [index, digest] of traceSetDigests.entries()) {
+    if (sha256Bytes(required(atTag(traceSetPaths[index]), "blob").bytes) !== digest) throw new Error(`tagged release trace set does not match its content address: ${digest}`);
+  }
   const projectionTree=git(root,["ls-tree","-z",tagRevision,"--",projectionPath]).stdout.split("\0").filter(Boolean);
   if(projectionTree.length!==1||!/^100(?:644|755) blob [0-9a-f]{40}\tbuild\/audit\/provider_qualification_release\.json$/i.test(projectionTree[0])) throw new Error("tagged provider qualification projection is missing or is not a regular blob");
   const packagedProjection=Buffer.from(evidence.qualificationProjection,"base64"),taggedProjection=required(atTag(projectionPath),"blob").bytes;
@@ -535,6 +581,6 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   if (computeEngineTreeHash(root, sourceCommit, {cache}).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");
   if (git(root, ["merge-base", "--is-ancestor", sourceCommit, tagCommit], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is not an ancestor of its release tag");
   if (requireAncestor && git(root, ["merge-base", "--is-ancestor", tagCommit, targetRef], {allowFailure: true}).status !== 0) throw new Error("release tag has not been merged into the target checkout");
-  validateProtectedValidationEvidence(evidence, {engineTreeHash: evidence.engineTreeHash, requireReleaseRecord: true});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: evidence.engineTreeHash, requireReleaseRecord: true});
   return {tagName: evidence.tagName, tagCommit, engineTreeHash: evidence.engineTreeHash, evidencePath};
 }

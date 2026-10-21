@@ -115,8 +115,10 @@ function tagRelease(root, release) {
 
 function commitRelease(root,release,message) {
   const projection="build/audit/provider_qualification_release.json";
-  git(root,"add","-f","--",projection,release.releaseFile);
-  git(root,"commit","-m",message,"--",projection,release.releaseFile);
+  const traceSets=[...new Set((release.evidence.testPlan?.results||[]).map(row=>row?.inputIdentity?.traceSetSha256).filter(Boolean))]
+    .map(digest=>`build/releases/tracesets/${digest}.json`);
+  git(root,"add","-f","--",projection,release.releaseFile,...traceSets);
+  git(root,"commit","-m",message,"--",projection,release.releaseFile,...traceSets);
 }
 
 function fetchExactReleaseTag(root, sourceRoot, tagName) {
