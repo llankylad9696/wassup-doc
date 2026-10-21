@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// The release commit carries every trace set its evidence references (2026-10-21: a tag without them failed verification).
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {referencedTraceSets, verifiedTraceSetPaths} from "./release_traceset_paths.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "release-tracesets-"));
+try {
+  const write = (relative, text) => { const file = path.join(temp, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, text); };
+  const body = `${JSON.stringify({schemaVersion: 1, inputPaths: ["build/tools/a.mjs"]})}\n`;
+  const digest = crypto.createHash("sha256").update(body).digest("hex");
+  write(`build/releases/tracesets/${digest}.json`, body);
+  const evidence = {testPlan: {results: [{inputIdentity: {traceSetSha256: digest}}, {inputIdentity: {traceSetSha256: digest}}, {inputIdentity: {inputPaths: ["x"]}}]}};
+  write("build/releases/e.json", JSON.stringify(evidence));
+  assert.deepEqual(referencedTraceSets(evidence), [`build/releases/tracesets/${digest}.json`], "each referenced trace set is listed once");
+  assert.deepEqual(verifiedTraceSetPaths(temp, "build/releases/e.json"), [`build/releases/tracesets/${digest}.json`]);
+  write("build/releases/missing.json", JSON.stringify({testPlan: {results: [{inputIdentity: {traceSetSha256: "a".repeat(64)}}]}}));
+  assert.throws(() => verifiedTraceSetPaths(temp, "build/releases/missing.json"), /missing trace set/u, "a referenced but absent trace set fails");
+  write(`build/releases/tracesets/${digest}.json`, `${body} `);
+  assert.throws(() => verifiedTraceSetPaths(temp, "build/releases/e.json"), /do not match their digest/u, "a corrupt trace set fails");
+  const ship = fs.readFileSync(path.join(here, "ship_release.sh"), "utf8");
+  assert.match(ship, /release_traceset_paths\.mjs" "\$rel" "\$release_path"/u, "ship_release lists the evidence trace sets");
+  assert.match(ship, /git -C "\$rel" add -f --pathspec-from-file="\$release_paths_file"/u, "ship_release stages them with the evidence");
+  assert.doesNotMatch(ship, /commit -q -m "release: engine \$hash from \$\{head:0:7\}" -m "Co-Authored-By: Claude Opus 5\.5 <noreply@anthropic\.com>" -- "\$projection_path" "\$release_path"/u, "the release commit is not limited to two paths");
+} finally { fs.rmSync(temp, {recursive: true, force: true}); }
+console.log("test_release_traceset_paths: PASS");

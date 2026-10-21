@@ -323,12 +323,18 @@ else
   (cd "$rel" && node build/tools/engine_release.mjs --episode "$episode" --engine-root "$root" --target-root "$channel" --timing-root "$channel" > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
   # ENG-rel and tagged there, so the main branch may advance (even with engine edits) while a release runs.
-  git -C "$rel" add -f -- "$projection_path" "$release_path"
+  # The evidence references content-addressed trace sets (W701b); they are committed with it or the tag cannot verify
+  # (2026-10-21: a tag without its 604 trace sets failed verifyAnnotatedReleaseEvidence). Paths go via a file: Windows
+  # command lines cannot carry ~600 paths.
+  trace_paths="$(node "$root/plan/tools/release_traceset_paths.mjs" "$rel" "$release_path")" || { say "release evidence trace sets are missing or corrupt"; exit 8; }
+  release_paths_file="$(mktemp "${TMPDIR:-/tmp}/release_paths.XXXXXX")"
+  { printf '%s\n%s\n' "$projection_path" "$release_path"; [ -z "$trace_paths" ] || printf '%s\n' "$trace_paths"; } | sort -u > "$release_paths_file"
+  git -C "$rel" add -f --pathspec-from-file="$release_paths_file"
   staged_paths="$(git -C "$rel" diff --cached --name-only | sort)"
-  expected_paths="$(printf '%s\n%s' "$projection_path" "$release_path" | sort)"
-  [ "$staged_paths" = "$expected_paths" ] || { say "release index does not contain exactly the qualification projection and protected evidence"; exit 8; }
+  expected_paths="$(cat "$release_paths_file")"
+  [ "$staged_paths" = "$expected_paths" ] || { say "release index does not contain exactly the qualification projection, protected evidence and its trace sets"; exit 8; }
   verify_projection_bytes ""
-  git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "$projection_path" "$release_path"
+  git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   relcommit="$(git -C "$rel" rev-parse HEAD)"
   verify_projection_bytes "$relcommit"
   git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash" -m "qualificationProjectionDigest=$projection_digest" "$relcommit"
@@ -337,8 +343,11 @@ else
     mkdir -p "$root/build/audit" "$root/build/releases"
     git -C "$rel" show "$relcommit:$projection_path" > "$root/$projection_path"
     git -C "$rel" show "$relcommit:$release_path" > "$root/$release_path"
-    git -C "$root" add -f -- "$projection_path" "$release_path"
-    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "$projection_path" "$release_path"
+    while IFS= read -r trace_path; do
+      case "$trace_path" in build/releases/tracesets/*) mkdir -p "$root/build/releases/tracesets"; git -C "$rel" show "$relcommit:$trace_path" > "$root/$trace_path" ;; esac
+    done < "$release_paths_file"
+    git -C "$root" add -f --pathspec-from-file="$release_paths_file"
+    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" --pathspec-from-file="$release_paths_file"
   fi
 fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }

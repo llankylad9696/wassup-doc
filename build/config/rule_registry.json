@@ -1042,6 +1042,16 @@
       "status": "enforced"
     },
     {
+      "id": "release-commits-trace-sets",
+      "statement": "The release commit carries the qualification projection, the protected evidence and every trace set that evidence references (verified by digest), so the annotated tag always verifies.",
+      "source": "2026-10-21 ship failure: W701b evidence referenced 604 trace sets that ship_release.sh never committed; verifyAnnotatedReleaseEvidence refused the tag after a 113-minute ship",
+      "enforcement": [
+        {"kind": "guard", "file": "plan/tools/release_traceset_paths.mjs", "symbol": "verifiedTraceSetPaths"},
+        {"kind": "test", "file": "plan/tools/test_release_traceset_paths.mjs", "symbol": "test_release_traceset_paths", "assertion": "ship_release stages them with the evidence"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-discovery-anchored",
       "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
       "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
