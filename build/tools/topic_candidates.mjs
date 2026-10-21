@@ -95,7 +95,8 @@ export async function runTopicCandidatesCli(argv = process.argv.slice(2), root =
       userText: user,
       jsonMode: true,
       episode,
-      providerMaxOutputTokens: route.maxTokens,
+      // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
+      // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
       creativeCallBudget: {taskName: task, maxCalls},
     });
     if (!response || response.fallback || typeof response.text !== "string" || !response.text.trim()) {

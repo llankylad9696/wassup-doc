@@ -168,7 +168,8 @@ function createModelCaller({root, episode, routing, supervisorPolicy}) {
       userText: user,
       jsonMode: true,
       episode,
-      providerMaxOutputTokens: route.maxTokens,
+      // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
+      // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
       ...(route.provider === "claude-local" ? {creativeCallBudget: {taskName: task, maxCalls}} : {}),
     });
     if (!result || result.fallback || typeof result.text !== "string" || !result.text.trim()) {

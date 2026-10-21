@@ -383,7 +383,7 @@
     "onExhausted": "PAUSE_CHECKPOINT"
   },
   "claudeDesktop": {"maxInputTokensPerRequest": 90000, "haikuModel": "claude-haiku-5-5"},
-  "providerOutputLimits": {"claude-local": {"claude-haiku-5-5": {"maxOutputTokens": 32000, "source": "conservative floor below the published Claude Haiku output cap; the semantic-review tie-break asks for at most 6000 (2026-10-17)"}}},
+  "providerOutputLimits": {"claude-local": {"claude-opus-5-5": {"maxOutputTokens": 32000, "source": "conservative floor below the published Claude Opus output cap; authoring routes ask for at most 16000 (2026-10-21)"}, "claude-haiku-5-5": {"maxOutputTokens": 32000, "source": "conservative floor below the published Claude Haiku output cap; the semantic-review tie-break asks for at most 6000 (2026-10-17)"}}},
   "pMediaEscalation": {
     "schemaVersion": 1,
     "id": "p09-p12-media-escalation-v1",
