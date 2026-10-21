@@ -6415,3 +6415,16 @@ NEXT (blocked on the user): `npm run episode:clear -- EP001 --statement "<verbat
 old titanic-works-v1 job (asked 2026-10-21; the tool needs the user's own words), then preflight, then EP001 A01-A06 in the channel,
 downstream rehearsal, P00-P13. After EP001 queue: compact release evidence (trace-set refs), channel_doctor rewrite for P00-P13,
 failed-adoption rollback must remove its gate_evidence file, provider_probe labels timeouts as shape errors, ship preship ~30 min.
+
+## UPDATE 504 - 2026-10-21 ~09:30 (old EP001 retired; EP001 authoring A01-A06 running in the channel)
+
+User statement "EP001 old job is safe to clear" -> old job retired via `episode:clear -- EP001 --undelivered` (new single-use
+retire record, registry episode-retire-undelivered-single-use). Fixes shipped (releases 7ea6cc7, 7948c6c, adopted): production-mode
+may declare a fresh episode when nothing is active (new-authoring, registry fresh-episode-mode-declaration); authoring routes take
+output capacity from llm_routing providerOutputLimits (claude-opus-5-5 32000), never route.maxTokens (A02 was rejected pre-dispatch).
+Channel research (topic Hoover Dam, archive_terms.json, benchmark, competitor_set, comments) committed in the channel.
+RUNNING: author_episode.mjs EP001 in ../channels/titanic-works (log .tmp/ep001_authoring.log); first A02 Opus answer submitted.
+Bridge: `node plan/tools/claude_bridge.mjs watch --interval 15 --max-minutes 240`; on exit dispatch bridge-author (3-6 prompts each,
+parallel), then `submit-answers`, re-register `--minutes 600`, re-arm watch. Lanes W701a (ship speed) / W701b (trace-set release
+evidence) dispatched - merge ONLY after EP001. NEXT: after A06 publishes authoring-ep001: run_preflight, start the supervisor
+(P00-P13), run rehearse_ep001_downstream on a copy while P05 sources.
