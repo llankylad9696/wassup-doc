@@ -86,13 +86,9 @@ phase_name=test_pool
 # Affected and all-suite tests share one scheduled pool. Every successful child
 # is cached even when another child fails, so a retry executes only misses.
 # Critical is covered by all. Stress remains a multi-round engine:release gate.
-fast_mode=0
-hardening_args=(--preship-pool --base "$base")
-if [ "${PRESHIP_MODE:-}" = fast ]; then
-  fast_mode=1
-  hardening_args+=(--fast)
-fi
-node build/tools/verify_project_hardening.mjs "${hardening_args[@]}"; rc=$?
+fast_mode=0; fast_flag=()
+if [ "${PRESHIP_MODE:-}" = fast ]; then fast_mode=1; fast_flag=(--fast); fi
+node build/tools/verify_project_hardening.mjs --preship-pool --base "$base" "${fast_flag[@]}"; rc=$?
 ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?
 if [ "$fast_mode" -eq 1 ]; then
   ledger_suite critical-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?

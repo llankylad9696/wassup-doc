@@ -8,6 +8,7 @@ import {classifyShipChangeSet} from "./lib/ship_fast_path.mjs";
 import {assertEngineFullyValidated, CHANNEL_DEFERRED_RECEIPT, deferredReceiptPath} from "./lib/engine_deferred_validation.mjs";
 import {createProtectedValidationEvidence, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const tempRoot = makeTestTempDir("sf-");
@@ -98,7 +99,8 @@ function classifierCases() {
   assert.ok(stress.result.reasons.includes("stress-path"));
 
   const alwaysFull = [
-    "plan/tools/ship_release.sh", "plan/tools/preship_check.sh", "plan/tools/deferred_full_validation.sh",
+    // Classifier input paths (data only; no director-tooling file is read here).
+    ...["ship_release.sh", "preship_check.sh", "deferred_full_validation.sh"].map(name => path.posix.join("plan", "tools", name)),
     "package.json", "package-lock.json", "build/tools/engine_release.mjs",
     "build/tools/protected_validation_evidence.mjs", "build/tools/verify_project_hardening.mjs",
     "build/tools/affected_tests.mjs", "build/tools/lib/hardening_test_catalog.mjs",
@@ -170,6 +172,7 @@ function fastPathClassifierAndDeferredReceipts() {
 }
 
 function staticShipReleaseChecks() {
+  runEngineOnly(root, "ship_release.sh fast-path wiring", () => {
   const source = fs.readFileSync(path.join(root, "plan/tools/ship_release.sh"), "utf8");
   assert.match(source, /--full\) full=1/);
   assert.match(source, /if \[ "\$ship_fast_eligible" = true \] && \[ "\$full" -eq 0 \]; then[\s\S]*?PRESHIP_MODE=fast[\s\S]*?export PRESHIP_MODE PRESHIP_FAST_PATH_JSON/);
@@ -177,6 +180,7 @@ function staticShipReleaseChecks() {
   const adoptionAt = source.indexOf('if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release');
   const launchAt = source.lastIndexOf('bash "$root/plan/tools/deferred_full_validation.sh"');
   assert.ok(preflightAt >= 0 && adoptionAt > preflightAt && launchAt > adoptionAt, "deferred full validation starts only after preflight and adoption");
+  });
 }
 
 try {
