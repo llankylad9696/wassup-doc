@@ -6474,3 +6474,33 @@ RUNNING: collect gate W701Z (W701a+c+b+d; collect_lane.sh --merge, plan/orders/W
 NEXT: gate pass -> ONE ship `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` alone -> copy shadow research_cache
 into channel -> rerun authoring + bridge register/watch -> W702a report -> build trim-to-N-beats pilot -> pilot P00-P13 in scratch
 copy -> one fast-path ship of all findings -> full EP001 P00-P13.
+
+## UPDATE 509 - 2026-10-21 ~18:40 (A->P hand-off and one retention system built; combined ship running)
+
+Ship 20261021h (W701a-d + A02 fixes) FAILED at the release tag after 113 min: W701b evidence references 604 trace sets that
+ship_release.sh never committed. Fixed b45ea53fa (plan/tools/release_traceset_paths.mjs + ship_release.sh stages them; test
+plan/tools/test_release_traceset_paths.mjs; registry release-commits-trace-sets). Broken local tag engine-release-8b74b36b...
+deleted (never pushed).
+Shadowing A04 on REAL channel data (plan/tools/pilot_trim.mjs harness) found the authored path could never reach P00 and that
+A04 could never pass the package gate. Built and merged (65e37af43, lane/W703):
+- W703 (plan/orders/W703/W703.opus.md): A04 needs no post-audio files; A06 job declares pipelineId + authored origin; claim
+  reserves an authored episode (receipt-verified); supervisor runs `npm run intake:authored` (intake + AssemblyAI transcript)
+  before P00; ledger support[].source_id -> sourceIds and accessed -> accessedAt at the A02->A04 boundary; unanswered research
+  questions are recorded gaps (sources.json unresolvedEvidenceQueries); uncitable claims withheld from drafting; pre-audio
+  standards use beat timing. Tests: test_authored_handoff (fresh channel A04 -> P00), w690f/w690l updates.
+- User decision (DECISIONS 2026-10-21 "Official single-source facts"): official Tier 1 single-source facts are stated plainly,
+  NEVER attributed aloud; sources credited in the description/credits doc. 55/56 ledger claims citable.
+- W704 (plan/orders/W704/W704.opus.md; facts plan/orders/W704a/report.md): A04 drafts = 8 chapters (channel target) of
+  paragraph beats + declared retention structure; the writers' room scores the REAL channel hard standards (same function as
+  the gate, lib/authored_structure.mjs); only passing drafts selectable; package writes scripts/EP/structure.json (kind
+  A04-authored-structure); P02 chapter count follows the channel band. Test: test_w704_authoring_standards (real standards).
+- Lane storage check capped at 60 s (a hung check blocked W704a for 35 min).
+RUNNING: combined ship `ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261021i_runner.out.
+UNCOMMITTED (commit after ship): this UPDATE, plan/tools/pilot_episode.sh (pilot runner).
+NEXT: ship passes -> copy .worktrees/shadow-A02 research_cache into channel -> authoring A01-A04 in the channel
+(`node build/tools/author_episode.mjs --episode EP001 --channel titanic-works --research research/EP001 --terms
+research/EP001/archive_terms.json --competitors OGKViT_d1jo,wHBULELTH4s`), bridge register + watch, answer A04 Opus with
+bridge-author agents -> right after A04: `bash plan/tools/pilot_episode.sh ../channels/titanic-works EP001` (real P00-P13 on the
+trimmed pilot; watch the render as a viewer) while real A05/A06 run (supervisor stays stopped) -> fix all pilot findings in one
+ship -> full EP001 P00-P13. Ship wall-clock review: last preship 84 min (full mode, 66 paths, my concurrent tests, release-train
+REUSE_DEFECT); engine:release 18 min vs 1.5 baseline - check on this ship.
