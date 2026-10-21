@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, RESEARCH_EXTRACT_SCHEMA, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
-import {createModelCaller, STRUCTURED_REPLY_ATTEMPTS} from "./research_retrieve.mjs";
+import {createModelCaller, parseRetryAfterMs, STRUCTURED_REPLY_ATTEMPTS, TRANSIENT_FETCH_DELAYS_MS, withTransientRetry} from "./research_retrieve.mjs";
 import {validateStructuredSchema, validateStructuredValue} from "./lib/llm_limits.mjs";
 import {assessClaimSources} from "./lib/claim_sources.mjs";
 import {verifyAndMergeResearchDelta} from "./lib/research_evidence.mjs";
@@ -105,6 +105,22 @@ export async function testResearchRetrieval() {
   const creative = callerFor([{fallback: true, errorClass: "invalid-structured-completion"}, {text: "{}"}]);
   await assert.rejects(creative.caller("research-queries", {}), /invalid-structured-completion/u);
   assert.equal(creative.seen.length, 1, "creative Opus calls are never retried here (their budget is per call)");
+  // A burst 429 from a discovery endpoint is waited out (Retry-After honoured) instead of aborting A02 (EP001 2026-10-21).
+  {
+    const waits = [];
+    const replies = [{ok: false, status: 429, retryAfterMs: 20_000}, {ok: false, status: 503}, {ok: true, status: 200, text: "{}"}];
+    const fetchText = withTransientRetry(async () => replies.shift(), {sleep: async ms => { waits.push(ms); }});
+    assert.equal((await fetchText("https://en.wikipedia.org/w/api.php")).ok, true);
+    assert.deepEqual(waits, [20_000, TRANSIENT_FETCH_DELAYS_MS[1]], "Retry-After wins when longer than the backoff step");
+    const persistent = withTransientRetry(async () => ({ok: false, status: 429}), {sleep: async () => {}});
+    assert.equal((await persistent("https://archive.org/advancedsearch.php")).status, 429, "a persistent limit still surfaces as the typed retryable stop");
+    let calls = 0;
+    const notFound = withTransientRetry(async () => { calls += 1; return {ok: false, status: 404}; }, {sleep: async () => {}});
+    await notFound("https://example.com/x");
+    assert.equal(calls, 1, "non-transient statuses are not retried");
+    assert.equal(parseRetryAfterMs("7"), 7000);
+    assert.equal(parseRetryAfterMs(""), null);
+  }
   const discoverCalls = [];
   const discovered = await discoverSources({
     query: {query: "Hoover Dam crest dimensions", sourceUrls: ["https://www.usbr.gov/projects/hoover"]},

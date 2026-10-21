@@ -105,6 +105,34 @@ function contentAsText(response, body) {
   return null;
 }
 
+// Transient source/endpoint failures (rate limits, gateway errors, dropped connections) are waited out before they can fail
+// A02: one Wikimedia burst 429 aborted all of EP001 A02 (2026-10-21). Retry-After is honoured within bounds; the last result is
+// returned unchanged, so a persistent failure still surfaces as the typed retryable stop.
+export const TRANSIENT_FETCH_STATUSES = new Set([0, 408, 425, 429, 500, 502, 503, 504]);
+export const TRANSIENT_FETCH_DELAYS_MS = Object.freeze([5_000, 15_000, 45_000]);
+const MAX_RETRY_AFTER_MS = 120_000;
+
+export function parseRetryAfterMs(value, now = Date.now()) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  if (/^\d+$/u.test(raw)) return Number(raw) * 1000;
+  const at = Date.parse(raw);
+  return Number.isFinite(at) ? Math.max(0, at - now) : null;
+}
+
+export function withTransientRetry(fetchText, {sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), delays = TRANSIENT_FETCH_DELAYS_MS} = {}) {
+  return async function fetchTextWithRetry(url) {
+    let result = await fetchText(url);
+    for (const delay of delays) {
+      if (result?.ok || !TRANSIENT_FETCH_STATUSES.has(Number(result?.status || 0))) return result;
+      const hinted = Number.isFinite(result?.retryAfterMs) ? Math.min(MAX_RETRY_AFTER_MS, Math.max(delay, result.retryAfterMs)) : delay;
+      await sleep(hinted);
+      result = await fetchText(url);
+    }
+    return result;
+  };
+}
+
 function createTextFetcher(politeRequest) {
   return async function fetchText(url) {
     let current;
@@ -137,7 +165,10 @@ function createTextFetcher(politeRequest) {
           continue;
         } catch { return {ok: false, status, text: "", finalUrl: current.href}; }
       }
-      if (status < 200 || status >= 300) return {ok: false, status, text: "", finalUrl: current.href};
+      if (status < 200 || status >= 300) {
+        const retryAfterMs = parseRetryAfterMs(response.headers?.get?.("retry-after"));
+        return {ok: false, status, text: "", finalUrl: current.href, ...(retryAfterMs == null ? {} : {retryAfterMs})};
+      }
       const contentType = String(response.headers?.get?.("content-type") || "text/html").toLowerCase();
       if (!(contentType.includes("text/html") || contentType.includes("application/xhtml+xml") || contentType.includes("text/plain") || contentType.includes("application/json") || contentType.includes("text/json")))
         return {ok: false, status, text: "", finalUrl: current.href};
@@ -293,7 +324,7 @@ export async function runResearchRetrieveCli(argv = process.argv.slice(2), {root
   const supervisorPolicy = readJson(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
   const callModel = createModelCaller({root, episode, routing, supervisorPolicy});
   const politeRequest = createPoliteRequest(fetchImpl);
-  const fetchText = createTextFetcher(politeRequest);
+  const fetchText = withTransientRetry(createTextFetcher(politeRequest));
   let pagesFetched = 0;
   let cacheHits = 0;
   const perQueryResults = await mapLimit(currentPlan.items, 4, async query => {
