@@ -107,7 +107,7 @@ function engineReleaseCheck({root}) {
   if (evidence.engineTreeHash !== adoption.engineTreeHash || evidence.releaseFile !== releaseFile || evidence.releaseIdentityHash !== adoption.releaseIdentityHash) {
     throw new Error("adoption manifest and release evidence identity differ");
   }
-  validateProtectedValidationEvidence(evidence, {engineTreeHash: treeHash, requireReleaseRecord: true});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: treeHash, requireReleaseRecord: true});
   verifyAnnotatedReleaseEvidence(engineRoot, evidence, {targetRef: evidence.tagName, requireAncestor: false});
   return reportResult("PASS", `channel_doctor PASS${legacySkipped ? ` (${legacySkipped} S-era stage-registry checks not applicable to P00-P13)` : ""}; adopted release ${treeHash} and annotated evidence resolve`);
 }
