@@ -284,3 +284,14 @@ officialPrimarySource / assessClaimSources; test_w690f_claim_sources; registry r
 A02 can rarely double-source new claims (EP001 shadow: 20 of 20 queries unverifiable). A question no beat relies on is listed in
 sources.json unresolvedEvidenceQueries (visible); every factual beat still cites verified claims and uncited factual narration
 (unmatchedFactualSentences) still fails. Corroboration across pages stays in POST_VIDEO1_BACKLOG.
+
+## 2026-10-21 Every long process resumes from its failure point; reuse defects are fixed, not queued (user)
+User 2026-10-21: "there should be resume capability throughout the entirety of this project ships stages pre ships every long
+process should have resumability ... how would a top professional ensure the entire system during the build and during
+production is always at its fastest". Rule: every process over about two minutes (ship phases, preship pool, release, sync/adopt,
+preflight, provider qualification, authoring A01-A06, P00-P13 and their inner units, renders, bridge batches) is a set of units
+with identity-bound receipts; a rerun skips every unit whose identity is unchanged and reruns only failed units and their real
+dependents. A unit rerun with unchanged identity (REUSE_DEFECT / REUSE_MISS) blocks the next ship as a defect to fix that day,
+not a backlog row. Enforcement: a resumability inventory (every long process, its unit, receipt and resume entry point) with a
+test that fails when a long process has no resume path; registry row "every-long-process-resumable". A failed ship resumes:
+the next ship reruns only the failed tests plus tests whose traced inputs changed, then continues to release.

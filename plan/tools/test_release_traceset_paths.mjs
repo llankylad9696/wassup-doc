@@ -26,6 +26,8 @@ try {
   const ship = fs.readFileSync(path.join(here, "ship_release.sh"), "utf8");
   assert.match(ship, /release_traceset_paths\.mjs" "\$rel" "\$release_path"/u, "ship_release lists the evidence trace sets");
   assert.match(ship, /git -C "\$rel" add -f --pathspec-from-file="\$release_paths_file"/u, "ship_release stages them with the evidence");
+  const verifier = ship.slice(ship.indexOf("verify_release_tag() {"), ship.indexOf("node --input-type=module", ship.indexOf("verify_release_tag() {")));
+  assert.match(verifier, /git -C "\$root" archive --format=tar "refs\/tags\/\$1\^\{commit\}" -- build\/releases\/tracesets \| tar -x -C "\$root"/u, "the tag verifier first writes the tag's trace sets into the engine root");
   assert.doesNotMatch(ship, /commit -q -m "release: engine \$hash from \$\{head:0:7\}" -m "Co-Authored-By: Claude Opus 5\.5 <noreply@anthropic\.com>" -- "\$projection_path" "\$release_path"/u, "the release commit is not limited to two paths");
 } finally { fs.rmSync(temp, {recursive: true, force: true}); }
 console.log("test_release_traceset_paths: PASS");
