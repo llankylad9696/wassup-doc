@@ -260,3 +260,13 @@ after adoption and blocking delivery if it fails."
 - W701a (untraceable release-train test) is pulled forward into the next ship. W701b (trace-set release evidence) stays in its
   worktree until after EP001 (director): it needs every evidence reader (8 call sites, channel side included) to resolve trace
   sets, which is too wide to merge mid-episode, and it reduces evidence size, not ship time; the 48 MiB cap covers EP001.
+
+## 2026-10-21 Pilot rehearsal before the full EP001 run (user)
+
+User, verbatim: "Yes: build the trim-to-N-beats pilot while authoring runs, run P00-P13 on the pilot in a scratch copy, fix
+everything in one ship, then run full EP001."
+- After the final batch ship, real authoring A02-A06 runs once in the channel (its outputs are the real episode inputs).
+- A pilot tool trims the real authored episode to its first N beats (about 90 s) in a disposable scratch copy of the channel
+  (.tmp/rehearsal, no links), and P00-P13 run there end to end on the shipped engine.
+- Every pilot finding is fixed in one batch and one ship; then the full EP001 P00-P13 run starts.
+- Full-length shadow runs are rejected: they double render hours, AI33 credits and Opus quota for the same code paths.
