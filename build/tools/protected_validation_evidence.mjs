@@ -352,6 +352,7 @@ export function validateProtectedValidationEvidence(evidence, {
   engineTreeHash,
   protectedFiles = null,
   requireReleaseRecord = false,
+  traceSets = null,
 } = {}) {
   if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error("delegated gate re-pin requires protected validation evidence");
   if (evidence.schemaVersion !== 2) throw new Error("delegated validation evidence has an unsupported schemaVersion");
@@ -420,7 +421,8 @@ export function validateProtectedValidationEvidence(evidence, {
     const inputByPath = validateCanonicalTestInputManifest(plan);
     const expectedTests = new Set([...plan.suites.targeted, ...plan.suites.critical, ...plan.suites.all, ...(plan.stressRequired ? plan.suites.stress : [])]);
     const seenTests = new Set();
-    const traceSetCache = new Map();
+    // A tag verifier passes the trace sets it read from the tag itself; the working tree may not hold them yet (2026-10-21 ship).
+    const traceSetCache = new Map(traceSets instanceof Map ? traceSets : []);
     for (const row of plan.results) {
       if (!row || typeof row.test !== "string" || !expectedTests.has(row.test) || seenTests.has(row.test) || !["passed", "failed"].includes(row.status) ||
           row.sourceIsolation !== true || !SHA256.test(String(row.outputSha256 || "")) || !SHA256.test(String(row.resultSha256 || "")) ||
@@ -570,8 +572,15 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   validateQualificationInventory(JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8")),qualificationRegistry,qualificationContracts);
   const taggedEvidence = JSON.parse(required(atTag(evidencePath),"blob").bytes.toString("utf8"));
   if (stableStringify(taggedEvidence) !== stableStringify(evidence)) throw new Error("working release evidence differs from the evidence committed by its annotated tag");
+  const taggedTraceSets = new Map();
   for (const [index, digest] of traceSetDigests.entries()) {
-    if (sha256Bytes(required(atTag(traceSetPaths[index]), "blob").bytes) !== digest) throw new Error(`tagged release trace set does not match its content address: ${digest}`);
+    const bytes = required(atTag(traceSetPaths[index]), "blob").bytes;
+    if (sha256Bytes(bytes) !== digest) throw new Error(`tagged release trace set does not match its content address: ${digest}`);
+    let record;
+    try { record = JSON.parse(bytes.toString("utf8")); }
+    catch { throw new Error(`tagged release trace set is malformed: ${digest}`); }
+    if (!record || record.schemaVersion !== 1 || !Array.isArray(record.inputPaths)) throw new Error(`tagged release trace set is malformed: ${digest}`);
+    taggedTraceSets.set(digest, record.inputPaths);
   }
   const projectionTree=git(root,["ls-tree","-z",tagRevision,"--",projectionPath]).stdout.split("\0").filter(Boolean);
   if(projectionTree.length!==1||!/^100(?:644|755) blob [0-9a-f]{40}\tbuild\/audit\/provider_qualification_release\.json$/i.test(projectionTree[0])) throw new Error("tagged provider qualification projection is missing or is not a regular blob");
@@ -581,6 +590,6 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   if (computeEngineTreeHash(root, sourceCommit, {cache}).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");
   if (git(root, ["merge-base", "--is-ancestor", sourceCommit, tagCommit], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is not an ancestor of its release tag");
   if (requireAncestor && git(root, ["merge-base", "--is-ancestor", tagCommit, targetRef], {allowFailure: true}).status !== 0) throw new Error("release tag has not been merged into the target checkout");
-  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: evidence.engineTreeHash, requireReleaseRecord: true});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: evidence.engineTreeHash, requireReleaseRecord: true, traceSets: taggedTraceSets});
   return {tagName: evidence.tagName, tagCommit, engineTreeHash: evidence.engineTreeHash, evidencePath};
 }

@@ -6539,3 +6539,20 @@ RUNNING: ship `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
   (preship reruns, then reuses the tag). Lane W705a -> plan/orders/W705a/report.md (collect with collect_lane.sh).
 NEXT: ship l passes -> authoring A01-A04 in the channel (UPDATE 509 command) + bridge -> pilot; in parallel W705 resumability
   fixes from the W705a report (ship resume, untraceable tests, cache misses, registry row every-long-process-resumable).
+
+## UPDATE 512 (2026-10-21 22:55, Opus) - W701/W703/W704 SHIPPED + adopted (82f81c4); EP001 authoring running
+- Ship 20261021l PASSED: release engine-release-82f81c4...-3957ef0..., channel adopt 5050b3aee. 100 min (preship 42, engine:release
+  28 rerun because the qualification projection differed from ship k ONLY in issuedAt, adopt 19, preflight 7).
+- Fix for that (UNCOMMITTED, tests pending): build/tools/export_provider_qualification.mjs keeps the installed projection bytes when
+  only issuedAt differs (sameProjectionExceptIssuedAt); test build/tools/test_qualification_export_stable.mjs; registry row
+  qualification-projection-stable. Also uncommitted: protected_validation_evidence.mjs tag verifier uses tagged trace sets
+  (affected tests running -> .tmp/w705_verifier_tests.log). Commit both once their affected tests pass.
+- W705 design committed (plan/orders/W705/W705.opus.md, items A-J). W705a facts collected (report committed).
+  W705c facts lane RUNNING -> plan/orders/W705c/report.md (exact changed input behind each ship l rerun).
+- Research cache copied from .worktrees/shadow-A02 into the channel (74 entries).
+RUNNING: authoring `node build/tools/author_episode.mjs --episode EP001 --channel titanic-works --research research/EP001
+  --terms research/EP001/archive_terms.json --competitors OGKViT_d1jo,wHBULELTH4s` in ../channels/titanic-works
+  (log .tmp/ep001_authoring.log; A01 reused, A02 PASS 56 claims, A03 archive pull running since 22:41).
+  Bridge registered until 06:40Z; `claude_bridge.mjs watch` -> .tmp/bridge_watch.log (exits when A04 files a request).
+NEXT: bridge request pending -> `node plan/tools/claude_bridge.mjs pending-groups --max-requests 4` -> bridge-author agents (3-6
+  prompts each) -> submit-answers; re-arm watch. After A04: `bash plan/tools/pilot_episode.sh ../channels/titanic-works EP001`.
