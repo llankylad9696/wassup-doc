@@ -320,8 +320,6 @@ function testPackageMemoryHook() {
       fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
     };
     writeJson("build/intelligence/channel_profile.json", {});
-    writeJson("videos/EP002/build/transcript/audio.json", {schemaVersion: 1, episode: "EP002"});
-    writeJson("videos/EP002/build/transcript/narration_alignment.v1.json", {schemaVersion: 1, episode: "EP002"});
     writeJson("research/EP002/evidence_queries.json", {schemaVersion: 1, episode: "EP002", items: []});
     writeJson("research/EP002/evidence_research.json", {schemaVersion: 1, episode: "EP002", results: []});
     const narration = "The record shows how crews changed the river crossing for nearby workers.";

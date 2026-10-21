@@ -154,13 +154,23 @@ function ensureGlobalAudio(root,paths,identity) {
   return {action:"handover",binding};
 }
 
-export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,sotSource=null,structureSource=null,transcriptSource=null,channel,replace=false,supervisor=null}) {
+// authoredNarration (W703): an A06 authored job carries the spoken narration A04 wrote and bound in authoring_manifest.json;
+// it differs from script.md by design, so intake verifies it against that binding and never overwrites it.
+export function authoredNarrationBound(root,episode) {
+  const narration=path.join(root,"scripts",episode,"narration.txt"),manifestFile=path.join(root,"scripts",episode,"authoring_manifest.json");
+  if(!fs.existsSync(narration)||!fs.existsSync(manifestFile))return false;
+  let manifest;try{manifest=readJson(manifestFile);}catch{return false;}
+  const expected=manifest?.outputs?.[`scripts/${episode}/narration.txt`];
+  return validHash(expected)&&existingHash(narration)===expected;
+}
+export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,sotSource=null,structureSource=null,transcriptSource=null,channel,replace=false,supervisor=null,authoredNarration=false}) {
   const audioSha=hash(audioSource),scriptSha=hash(scriptSource),scriptText=fs.readFileSync(scriptSource,"utf8").trim();
   if(scriptText.length<500)throw new Error(`script is too short to be a final long-form package (${scriptText.length} characters)`);
   if(/\[(?:placeholder|host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<[^>\r\n]{2,80}>/i.test(scriptText))throw new Error("script contains unresolved placeholders; final intake must be production-ready");
   const paths={audio:path.join(root,"assets","TH_Converted.mp3"),script:path.join(root,"scripts",episode,"script.md"),narration:path.join(root,"scripts",episode,"narration.txt"),sot:path.join(root,"scripts",episode,"sot.json"),structure:path.join(root,"scripts",episode,"structure.json"),intake:path.join(root,"build","intake",`${episode}.json`),binding:path.join(root,CURRENT_INPUT_BINDING)};
   const controlled=validateSupervisor(root,episode,supervisor?{...supervisor,audioSource,scriptSource,sotSource,structureSource,transcriptSource}:null);
   const isRevision=controlled?.revision===true;
+  if(authoredNarration&&!controlled)throw new Error("authored intake requires supervisor job provenance");
   if(isRevision&&!transcriptSource)throw new Error("revision intake requires the published ASR transcript for script/audio alignment");
   if(transcriptSource){let transcript;try{transcript=readJson(transcriptSource);}catch{transcript=fs.readFileSync(transcriptSource,"utf8");}if(isRevision||typeof transcript==="object"){const transcriptSha=hash(transcriptSource);if(isRevision||transcript.audioSha256||transcript.audio?.sha256||transcript.sourceAudioSha256||transcript.source?.audioSha256)validateTranscriptAudioBinding(transcript,{audioSha256:audioSha,transcriptSha256:transcriptSha});}const {locale,abbreviations}=revisionSpeechConfig(root),alignment=validateScriptAudioAlignment({scriptText,transcriptText:extractAsrText(transcript),locale,abbreviations});if(!alignment.passed)throw new Error(`script/audio alignment is ${(alignment.score*100).toFixed(2)}%; at least 98.00% is required`);}
   if(structureSource)validateStructureDeclarationFile(structureSource,scriptText);
@@ -171,7 +181,8 @@ export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,sotS
     atomicCopy(audioSource,paths.audio); atomicCopy(scriptSource,paths.script); atomicCopy(scriptSource,paths.narration);
   } else {
     const structureSha=structureSource?hash(structureSource):null, identity={episode,supervisor:controlled,audioSha,scriptSha,structureSha};
-    if(!isRevision&&(!equalOrMissing(paths.script,scriptSha)||!equalOrMissing(paths.narration,scriptSha)))throw new Error("hash-conflict: partial intake script or narration differs; matching components were preserved");
+    if(authoredNarration&&(isRevision||existingHash(paths.script)!==scriptSha||!authoredNarrationBound(root,episode)))throw new Error("hash-conflict: authored intake requires scripts/EP/script.md equal to the job script and narration.txt bound by authoring_manifest.json");
+    if(!isRevision&&!authoredNarration&&(!equalOrMissing(paths.script,scriptSha)||!equalOrMissing(paths.narration,scriptSha)))throw new Error("hash-conflict: partial intake script or narration differs; matching components were preserved");
     const global=ensureGlobalAudio(root,paths,identity);
    if(global.action==="handover"||global.action==="job-revision"&&global.binding?.status==="bound") {
       const pending=bindingFor({...identity,audioPath:rel(root,paths.audio),scriptPath:rel(root,paths.script),status:"handover-pending",pending:{from:{episode:global.binding.episode,jobId:global.binding.jobId,audioSha256:global.binding.audio.sha256,scriptSha256:global.binding.script.sha256},startedAt:new Date().toISOString()}});
@@ -180,7 +191,7 @@ export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,sotS
     if(isRevision&&(!equalOrMissing(paths.script,scriptSha)||!equalOrMissing(paths.narration,scriptSha))){atomicCopy(scriptSource,paths.script);atomicCopy(scriptSource,paths.narration);}
     if(global.action==="copy"||global.action==="handover"||global.action==="resume-handover"||global.action==="job-revision")atomicCopy(audioSource,paths.audio);
     if(existingHash(paths.audio)!==audioSha)throw new Error("hash-conflict: global audio did not materialize as requested");
-    if(!isRevision){copyIfMissing(scriptSource,paths.script,scriptSha);copyIfMissing(scriptSource,paths.narration,scriptSha);}
+    if(!isRevision&&!authoredNarration){copyIfMissing(scriptSource,paths.script,scriptSha);copyIfMissing(scriptSource,paths.narration,scriptSha);}
     if(structureSource){if(!isRevision&&!equalOrMissing(paths.structure,structureSha))throw new Error("hash-conflict: episode structure differs from its requested input");if(existingHash(paths.structure)!==structureSha)atomicCopy(structureSource,paths.structure);}
     else if(isRevision&&fs.existsSync(paths.structure))fs.rmSync(paths.structure);
     const record=bindingFor({...identity,structureSha,audioPath:rel(root,paths.audio),scriptPath:rel(root,paths.script),preparedAt:new Date().toISOString()});

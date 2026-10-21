@@ -64,6 +64,7 @@ import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
 import {openStageRetryStore,computePStageInputIdentity,stageRouteHealthHash} from "./stage_retry_store.mjs";
 import {collectPReadiness} from "./p_readiness.mjs";
+import {isAuthoredJob, verifyAuthoredJob} from "./authored_intake.mjs";
 import {appendStageTimingEvents} from "./stage_timing.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
@@ -6928,22 +6929,51 @@ export class AutopilotSupervisor {
     atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
     return release;
   }
-  explicitEpisodeUnreserved(policy, job) {
+  explicitEpisodeUnreserved(policy, job, dir = null) {
     if (!job.episode) return false;
     const id = job.episode.toUpperCase();
+    if (isAuthoredJob(job) && dir) return this.authoredEpisodeUnreserved(policy, job, dir);
     return ![
       path.join(this.paths(policy).reservations, id),
       path.join(this.root, "scripts", id),
       path.join(this.root, "videos", id),
     ].some((dir) => fs.existsSync(dir));
   }
-  reserve(policy, job) {
+  // W703: A04 writes scripts/EP### before its A06 job is claimed, so an authored job reserves its episode when its publish
+  // receipt binds this job and the authored script, and nothing else owns the episode. Any other state is a collision.
+  authoredEpisodeUnreserved(policy, job, dir) {
+    const p = this.paths(policy), id = job.episode.toUpperCase();
+    if (fs.existsSync(path.join(p.reservations, id))) {
+      const reservation = path.join(p.reservations, id, "reservation.json");
+      let owner = null; try { owner = json(reservation).jobId; } catch {}
+      if (owner === job.jobId) return false;
+      throw new Error(`episode reservation collision: ${id} is reserved by ${owner || "an unreadable reservation"}`);
+    }
+    const {receipt} = verifyAuthoredJob({root: this.root, jobDir: dir, job});
+    const script = path.join(this.root, "scripts", id, "script.md");
+    if (!fs.existsSync(script) || crypto.createHash("sha256").update(fs.readFileSync(script)).digest("hex") !== receipt.scriptSha256)
+      throw new Error(`authored job ${job.jobId} script differs from scripts/${id}/script.md`);
+    const videos = path.join(this.root, "videos", id);
+    if (fs.existsSync(videos) && fs.readdirSync(videos).some(name => name !== "CLAUDE.md"))
+      throw new Error(`episode ${id} already has production output under videos/${id}`);
+    for (const base of [p.active, p.completed]) {
+      for (const entry of fs.existsSync(base) ? fs.readdirSync(base, {withFileTypes: true}) : []) {
+        if (!entry.isDirectory() || path.resolve(base, entry.name) === path.resolve(dir)) continue;
+        let other = null; try { other = json(path.join(base, entry.name, "job.json")); } catch {}
+        if (other && String(other.episode || "").toUpperCase() === id && other.jobId !== job.jobId)
+          throw new Error(`episode ${id} is already owned by job ${other.jobId}`);
+      }
+    }
+    return true;
+  }
+  reserve(policy, job, {authoredVerified = false} = {}) {
     const p = this.paths(policy);
     fs.mkdirSync(p.reservations, { recursive: true });
+    // authoredVerified: authoredEpisodeUnreserved already proved the authored folders belong to this job (W703).
     const used = (id) =>
       fs.existsSync(path.join(p.reservations, id)) ||
-      fs.existsSync(path.join(this.root, "scripts", id)) ||
-      fs.existsSync(path.join(this.root, "videos", id));
+      (!authoredVerified && fs.existsSync(path.join(this.root, "scripts", id))) ||
+      (!authoredVerified && fs.existsSync(path.join(this.root, "videos", id)));
     const explicit = job.episode?.toUpperCase();
     let candidate = explicit || `EP${String(1).padStart(3, "0")}`,
       n = 1;
@@ -7999,7 +8029,7 @@ export class AutopilotSupervisor {
     try {
       // A job may name a fresh episode; intake still requires this job's reservation, so reserve an
       // explicit id that nothing uses yet. An existing episode (resume) keeps the prior behaviour.
-      if (!job.episode || this.explicitEpisodeUnreserved(policy, job)) job.episode = this.reserve(policy, job);
+      if (!job.episode || this.explicitEpisodeUnreserved(policy, job, dir)) job.episode = this.reserve(policy, job, {authoredVerified: Boolean(job.episode) && isAuthoredJob(job)});
       this.persist(dir, job, {
         status: "claimed",
         leaseOwner: { instanceId: this.instanceId, pid: process.pid },

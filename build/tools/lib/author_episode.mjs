@@ -45,7 +45,9 @@ const jobIdFor = episode => `authoring-${episode.toLowerCase()}`;
 export function publishInboxJob({root, episode, audioFile = AUDIO_FILE(episode), scriptFile = SCRIPT_FILE(episode)}) {
   const jobId = jobIdFor(episode);
   const audio = insideRoot(root, audioFile, "narration audio"), script = insideRoot(root, scriptFile, "authored script");
-  const manifest = {jobId, episode, inputs: {audio: "narration.mp3", script: "script.md"}};
+  // W703: the job declares its P pipeline and its authored origin, so the claim reserves the episode A04 already
+  // populated and the authored intake (build/tools/lib/authored_intake.mjs) binds it before P00.
+  const manifest = {jobId, episode, pipelineId: "p00-p13-v1", origin: {kind: "authored", publishReceipt: PUBLISH_RECEIPT(episode)}, inputs: {audio: "narration.mp3", script: "script.md"}};
   const inbox = path.join(root, INBOX), finalDir = path.join(inbox, jobId);
   const want = {audioSha256: sha256File(audio), scriptSha256: sha256File(script)};
   // The supervisor moves a claimed job out of the inbox, so the receipt (not the inbox folder) is the publication record.

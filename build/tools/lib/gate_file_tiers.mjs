@@ -550,6 +550,9 @@ export const GATE_FILES_HARDCODED = [
   // control-plane correctness code: changing any of them must fail closed.
   "build/tools/lib/episode_intake.mjs",
   "build/tools/test_episode_intake.mjs",
+  // W703 authored job hand-off (A06 -> intake -> P00) is the same intake ownership boundary.
+  "build/tools/lib/authored_intake.mjs",
+  "build/tools/test_authored_handoff.mjs",
   "build/config/image_treatment_policy.json",
   "build/tools/lib/image_treatment.mjs",
   "build/tools/lib/depth_map.mjs",
@@ -981,6 +984,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/author_media_plan_generic.mjs",
   "build/tools/research_evidence_generic.mjs",
   "build/tools/prepare_episode.mjs",
+  "build/tools/authored_intake.mjs",
   "build/tools/storyboard.mjs",
   "build/tools/storyboard_advisor.mjs",
   "build/tools/study_competitor.mjs",

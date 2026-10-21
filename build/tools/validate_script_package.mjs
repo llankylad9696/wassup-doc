@@ -23,10 +23,10 @@ const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "p
 const AUTHORING_MANIFEST = "authoring_manifest.json";
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonEmptyString = value => typeof value === "string" && value.trim().length > 0;
+// Authoring (A04) precedes narration audio (A05) and its transcript (authored intake), so no post-audio file is an
+// authoring input (W703; a fresh channel has no videos/EP###/build when A04 writes its package).
 const BASE_AUTHORING_INPUTS = episode => [
   `scripts/${episode}/script.md`,
-  `videos/${episode}/build/transcript/audio.json`,
-  `videos/${episode}/build/transcript/narration_alignment.v1.json`,
   "build/intelligence/channel_profile.json",
   `research/${episode}/evidence_queries.json`,
   `research/${episode}/evidence_research.json`,

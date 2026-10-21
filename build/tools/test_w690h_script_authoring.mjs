@@ -200,8 +200,6 @@ function testPackageWriter() {
       fs.writeFileSync(file, JSON.stringify(value, null, 2));
     };
     makeJson("build/intelligence/channel_profile.json", {});
-    makeJson("videos/EP002/build/transcript/audio.json", {schemaVersion: 1, episode: "EP002"});
-    makeJson("videos/EP002/build/transcript/narration_alignment.v1.json", {schemaVersion: 1, episode: "EP002"});
     makeJson("research/EP002/evidence_queries.json", {schemaVersion: 1, episode: "EP002", items: []});
     makeJson("research/EP002/evidence_research.json", {schemaVersion: 1, episode: "EP002", results: []});
     const narration = "The record shows how engineers changed the river crossing for nearby workers. Their decision kept the project moving while the water continued downstream.";

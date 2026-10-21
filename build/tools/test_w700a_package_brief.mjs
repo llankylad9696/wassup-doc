@@ -148,8 +148,6 @@ function testManifest(packageBrief) {
       fs.writeFileSync(file, JSON.stringify(value, null, 2));
     };
     putJson("build/intelligence/channel_profile.json", {});
-    putJson("videos/EP902/build/transcript/audio.json", {schemaVersion: 1, episode: "EP902"});
-    putJson("videos/EP902/build/transcript/narration_alignment.v1.json", {schemaVersion: 1, episode: "EP902"});
     putJson("research/EP902/evidence_queries.json", {schemaVersion: 1, episode: "EP902", items: []});
     putJson("research/EP902/evidence_research.json", {schemaVersion: 1, episode: "EP902", results: []});
     const narration = "Engineers rerouted the river through a documented channel beside the work site.";

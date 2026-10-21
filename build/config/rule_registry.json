@@ -1042,6 +1042,17 @@
       "status": "enforced"
     },
     {
+      "id": "authored-job-handoff",
+      "statement": "An authored episode reaches P00 on a fresh channel: A04 needs no post-audio file, the A06 job declares pipelineId p00-p13-v1 and its authored origin, the claim reserves the episode only when the publish receipt binds this job and the authored script and nothing else owns it, and the supervisor binds the S04 intake (authored narration verified against authoring_manifest, never overwritten) and the AssemblyAI transcript before P00.",
+      "source": "W703 2026-10-21: the pilot build found the A06 to P00 hand-off was designed (W690) but never built; the real EP001 authoring run would have failed at the end of A04 and again at the claim",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/authored_intake.mjs", "symbol": "runAuthoredIntake"},
+        {"kind": "guard", "file": "build/tools/lib/autopilot_supervisor.mjs", "symbol": "authoredEpisodeUnreserved"},
+        {"kind": "test", "file": "build/tools/test_authored_handoff.mjs", "symbol": "test_authored_handoff", "assertion": "authored episode is reservable although scripts/EP exists"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-discovery-anchored",
       "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
       "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
