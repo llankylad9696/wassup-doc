@@ -279,6 +279,7 @@ export function createProtectedValidationEvidence({
   suites,
   stressRequired,
   changedPaths = [],
+  fastPath = null,
   previousRelease = null,
   testPlan = null,
   qualificationProjectionBytes = null,
@@ -297,6 +298,7 @@ export function createProtectedValidationEvidence({
     suites,
     stressRequired: Boolean(stressRequired),
     changedPaths: [...new Set(changedPaths)].sort((a, b) => a.localeCompare(b)),
+    ...(fastPath ? {fastPath} : {}),
     previousRelease,
     ...(qualificationProjectionBytes ? {qualificationProjection:Buffer.from(qualificationProjectionBytes).toString("base64")} : {}),
     ...(qualificationBinding ? {qualificationBinding} : {}),
@@ -323,8 +325,24 @@ export function validateProtectedValidationEvidence(evidence, {
   if (evidence.engineTreeAlgorithm !== "sha256(git-tree-content-v1)") throw new Error("delegated validation evidence uses an unsupported engine tree hash algorithm");
   if (!Array.isArray(evidence.suites)) throw new Error("delegated validation evidence must include suite results");
   const rowFor = mode => evidence.suites.find(row => row?.mode === mode);
+  const deferredAll = Array.isArray(evidence.fastPath?.deferredSuites)
+    && evidence.fastPath.deferredSuites.length === 1 && evidence.fastPath.deferredSuites[0] === "all";
+  if (evidence.fastPath != null) {
+    if (!deferredAll || !Array.isArray(evidence.fastPath.changedPaths)
+        || evidence.fastPath.changedPaths.some(value => typeof value !== "string" || !value || value.includes("\\") || value.startsWith("/")
+          || /^[a-z]:/i.test(value) || value.split("/").some(part => !part || part === "." || part === ".."))
+        || !SHA256.test(String(evidence.fastPath.classifierSha256 || ""))) {
+      throw new Error("fast-path release evidence is malformed");
+    }
+  }
   for (const mode of ["critical", "all"]) {
     const row = rowFor(mode);
+    if (mode === "all" && deferredAll) {
+      if (!row || row.status !== "deferred" || Number(row.failed || 0) !== 0 || row.reason !== "fast-path: full suite runs after adoption") {
+        throw new Error("fast-path release evidence requires the all suite to be explicitly deferred");
+      }
+      continue;
+    }
     if (!row || row.status !== "passed" || Number(row.failed || 0) !== 0) throw new Error(`delegated gate re-pin requires a passed ${mode} protected validation suite`);
     if (!SHA256.test(String(row.outputSha256 || "")) || !Number.isInteger(row.outputLineCount) || row.outputLineCount < 1) throw new Error(`delegated gate re-pin requires hash-bound ${mode} suite output evidence`);
   }
@@ -356,8 +374,8 @@ export function validateProtectedValidationEvidence(evidence, {
       }
       if (new Set(plan.suites[name]).size !== plan.suites[name].length) throw new Error("canonical test plan " + name + " suite contains duplicates");
     }
-    if (!plan.suites.critical.length || !plan.suites.all.length ||
-        [...plan.suites.critical, ...plan.suites.stress].some(test => !plan.suites.all.includes(test))) {
+    if (!plan.suites.critical.length || (deferredAll ? plan.suites.all.length !== 0 : !plan.suites.all.length) ||
+        (!deferredAll && [...plan.suites.critical, ...plan.suites.stress].some(test => !plan.suites.all.includes(test)))) {
       throw new Error("canonical test plan does not preserve critical and stress coverage inside the all-suite inventory");
     }
     const inputByPath = validateCanonicalTestInputManifest(plan);

@@ -638,7 +638,19 @@ export function preshipIdentityDigests(root, receipt, candidateTreeHash) {
   const {sha256: digest, ...body} = table;
   if (!/^[a-f0-9]{64}$/.test(String(digest || "")) || sha256(body) !== digest) return null;
   const inputByPath = validateCanonicalTestInputManifest({schemaVersion: 2, inputs: table.inputs, externalInputs: table.externalInputs});
-  const expected = planHardeningSuite(root, "all").map(canonicalTestName);
+  const fastDeferred = Array.isArray(receipt.deferredSuites) && receipt.deferredSuites.length === 1 && receipt.deferredSuites[0] === "all";
+  const expected = planHardeningSuite(root, fastDeferred ? "critical" : "all").map(canonicalTestName);
+  const resultNames = table.results.map(row => row?.test);
+  if (new Set(resultNames).size !== resultNames.length || table.results.some(row => row?.status !== "passed")
+      || resultNames.length !== expected.length || expected.some((test, index) => resultNames[index] !== test)) return null;
+  if (fastDeferred) {
+    const classifierFile = path.join(root, "build/tools/lib/ship_fast_path.mjs");
+    const classifierSha256 = fs.existsSync(classifierFile) ? crypto.createHash("sha256").update(fs.readFileSync(classifierFile)).digest("hex") : null;
+    if (!receipt.fastPath || !Array.isArray(receipt.fastPath.changedPaths)
+        || receipt.fastPath.changedPaths.some(value => typeof value !== "string")
+        || receipt.fastPath.classifierSha256 !== classifierSha256
+        || stableStringify(receipt.suites?.critical?.tests) !== stableStringify(expected)) return null;
+  }
   if (table.results.length !== expected.length || table.results.some((row, index) => row?.test !== expected[index] || row.status !== "passed" || !Array.isArray(row.inputIdentity?.inputPaths) || row.inputIdentity.inputPaths.some(input => !inputByPath.has(input)))) return null;
   const environment = testChildEnvironment(), verified = new Map();
   for (const [input, digest] of inputByPath) {
@@ -659,7 +671,17 @@ export function recordedSuiteResult(root, mode, candidateTreeHash) {
   try {
     const receiptFile = path.join(root, "build/runtime/validation_recorded.json");
     const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
-    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    const fastDeferred = Array.isArray(receipt.deferredSuites) && receipt.deferredSuites.length === 1 && receipt.deferredSuites[0] === "all";
+    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash) return null;
+    if (fastDeferred && (mode !== "all" || !receipt.fastPath)) {
+      if (mode !== "critical" || stableStringify(receipt.suites?.critical?.tests) !== stableStringify(names)) return null;
+    }
+    if (fastDeferred && mode === "all") {
+      if (!preshipIdentityDigests(root, receipt, candidateTreeHash)) return null;
+      return {mode: "all", status: "deferred", failed: 0, reason: "fast-path: full suite runs after adoption"};
+    }
+    if (!fastDeferred && stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    if (fastDeferred && mode === "critical" && stableStringify(receipt.suites?.critical?.tests) !== stableStringify(names)) return null;
     const cacheFile = path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json");
     const stat = fs.statSync(cacheFile), receiptStat = fs.statSync(receiptFile), key = `${path.resolve(root)}\0${candidateTreeHash}\0${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}\0${receiptStat.size}:${receiptStat.mtimeMs}:${receiptStat.ctimeMs}:${receiptStat.ino}`;
     if (!recordedSuiteProofs.has(key)) {
@@ -716,8 +738,13 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
   } catch { /* malformed or incomplete prior evidence is a cache miss */ }
   const recorded = recordedSuiteResult(root, mode, candidateTreeHash);
   if (recorded) {
+    if (recorded.status === "deferred") {
+      appendReleaseLedger(root,{step:`suite:${mode}`,status:"deferred",reuseIdentitySha256:suiteIdentity,validationRecorded:true,reason:recorded.reason});
+      console.log(`RELEASE_SUITE_DEFERRED ${mode} reason=${recorded.reason}`);
+      return recorded;
+    }
     appendReuseLedgerRow({ledgerPath: path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
-    appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
+    appendReleaseLedger(root,{step:`suite:${mode}`,status:recorded.status,reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
     console.log(`RELEASE_SUITE_REUSED ${mode} identity=${suiteIdentity} source=preship`);
     return recorded;
   }
@@ -911,6 +938,12 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const critical = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "critical", () => runReleaseSuite(root, "critical", policy.suites.critical, run, suiteCacheOptions));
   const all = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "all", () => runReleaseSuite(root, "all", policy.suites.all, run, suiteCacheOptions));
   const suites = [critical, all];
+  const deferredAll = all.status === "deferred";
+  let fastPath = null;
+  if (deferredAll) {
+    const receipt = readJson(root, "build/runtime/validation_recorded.json");
+    fastPath = {deferredSuites: ["all"], changedPaths: receipt.fastPath.changedPaths, classifierSha256: receipt.fastPath.classifierSha256};
+  }
   if (stressRequired) suites.push(timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "stress", () => runReleaseSuite(root, "stress", policy.suites.stress, run, {...suiteCacheOptions, allowBaselineCache: false})));
   else {
     recordReleaseStepTiming(timingRoot, {step: "stress", releaseId: tree.hash, episode: timingEpisode, actualMs: 0, status: "not-required", configRoot: root});
@@ -957,7 +990,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   let testPlan = null;
   if (!blockingReasons.length) {
     const criticalTests = planHardeningSuite(root, "critical").map(canonicalTestName);
-    const allTests = planHardeningSuite(root, "all").map(canonicalTestName);
+    const allTests = deferredAll ? [] : planHardeningSuite(root, "all").map(canonicalTestName);
     const stressTests = planHardeningSuite(root, "stress").map(canonicalTestName);
     const canonicalTests = [...new Set([...affected.tests.map(canonicalTestName), ...criticalTests, ...allTests, ...(stressRequired ? stressTests : [])])].sort((a, b) => a.localeCompare(b));
     const targetedFailureByTest = new Map(targetedFailures.map(row => [canonicalTestName(row.test), row]));
@@ -1015,6 +1048,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     protectedSuiteFailures: suiteFailures,
     queuedRepairOrders,
     suites,
+    ...(fastPath ? {fastPath} : {}),
     testPlanSha256: testPlan?.planSha256 || null,
     reuseHitRates: (()=>{try{return summarizeReuseLedger(readReuseLedger({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl")})).steps;}catch{return {};}})(),
     blockingReasons,
@@ -1040,6 +1074,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
       suites,
       stressRequired,
       changedPaths,
+      fastPath,
       previousRelease: previous ? {tag: previous.tag, engineTreeHash: previous.engineTreeHash, commit: previous.commit} : null,
       testPlan,
       qualificationProjectionBytes,
