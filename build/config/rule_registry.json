@@ -1032,6 +1032,18 @@
       "status": "enforced"
     },
     {
+      "id": "authoring-structured-reply-schema-retry",
+      "statement": "Authoring research extraction sends its reply schema to the provider; a malformed or truncated structured reply from a bulk (non-creative) authoring route is retried once on the same route within the episode call ceiling, and a second failure fails closed. Creative Opus calls are never retried this way.",
+      "source": "Director 2026-10-21: one free-tier flash-lite reply that was a bare JSON array aborted all of EP001 A02",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/research_retrieve.mjs", "symbol": "STRUCTURED_REPLY_ATTEMPTS"},
+        {"kind": "guard", "file": "build/tools/author_script.mjs", "symbol": "STRUCTURED_REPLY_ATTEMPTS"},
+        {"kind": "test", "file": "build/tools/test_w690n_research_retrieval.mjs", "symbol": "testResearchRetrieval", "assertion": "a malformed bulk reply is retried once on the same route"},
+        {"kind": "test", "file": "build/tools/test_authoring_route_budget.mjs", "symbol": "test_authoring_route_budget", "assertion": "never retries creative Opus calls"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "fresh-episode-mode-declaration",
       "statement": "A fresh episode production mode can be declared before its job exists (authoring precedes intake), only when no job, cursor episode or reservation is active; every other stage keeps the job/reservation/cursor authority rule.",
       "source": "Director 2026-10-21: EP001 authoring A02 needed the production mode, and declaring the mode needed a job that only A06 publishes",

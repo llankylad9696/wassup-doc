@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
+import {buildDelta, authorQueries, classifyResearchSource, discoverSources, extractClaims, fetchCachedText, RESEARCH_EXTRACT_SCHEMA, selectCandidatePageUrls} from "./lib/research_retrieval.mjs";
+import {createModelCaller, STRUCTURED_REPLY_ATTEMPTS} from "./research_retrieve.mjs";
+import {validateStructuredSchema, validateStructuredValue} from "./lib/llm_limits.mjs";
 import {assessClaimSources} from "./lib/claim_sources.mjs";
 import {verifyAndMergeResearchDelta} from "./lib/research_evidence.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -67,8 +69,9 @@ export async function testResearchRetrieval() {
   const extracted = await extractClaims({
     query: {id: "q-crest", query: "How many feet long is the crest?", evidenceIntent: "Record the crest length."},
     page: {url: "https://www.usbr.gov/projects/hoover", text: `Facts: ${exactQuote} More text.`},
-    callModel: async task => {
+    callModel: async (task, payload) => {
       assert.equal(task, "research-extract");
+      assert.equal(payload.responseJsonSchema, RESEARCH_EXTRACT_SCHEMA, "extraction sends its reply schema to the provider");
       return JSON.stringify({claims: [
         {claim: exactQuote, quoted_passage: exactQuote, locator: "Facts, paragraph one", confidence: "high"},
         {claim: "Unsupported alteration", quoted_passage: "This altered sentence is not present.", locator: "Facts", confidence: "high"},
@@ -78,6 +81,30 @@ export async function testResearchRetrieval() {
   assert.equal(extracted.length, 1, "non-substring model quotations are dropped before return");
   assert.equal(extracted[0].quoted_passage, exactQuote);
 
+  // A bare array reply (free-tier flash-lite, EP001 2026-10-21) fails the schema; the object shape passes.
+  assert.equal(validateStructuredSchema(RESEARCH_EXTRACT_SCHEMA).ok, true);
+  assert.equal(validateStructuredValue([], RESEARCH_EXTRACT_SCHEMA).ok, false);
+  assert.equal(validateStructuredValue({claims: []}, RESEARCH_EXTRACT_SCHEMA).ok, true);
+  const callerFor = replies => {
+    const seen = [];
+    const caller = createModelCaller({root: ".", episode: "EP900", routing: {tasks: {"research-extract": {provider: "gemini", model: "m"}, "research-queries": {provider: "claude-local", model: "o"}}},
+      supervisorPolicy: {creativeAuthor: {maxCallsPerEpisode: {"research-extract": 3, "research-queries": 2}}},
+      runTask: async (_root, task, input) => { seen.push({task, input}); return replies.shift(); }});
+    return {caller, seen};
+  };
+  const retried = callerFor([{fallback: true, errorClass: "invalid-structured-completion"}, {text: '{"claims":[]}'}]);
+  assert.equal(await retried.caller("research-extract", {system: "s", user: "u", responseJsonSchema: RESEARCH_EXTRACT_SCHEMA}), '{"claims":[]}');
+  assert.equal(retried.seen.length, STRUCTURED_REPLY_ATTEMPTS, "a malformed bulk reply is retried once on the same route");
+  assert.equal(retried.seen[0].input.responseJsonSchema, RESEARCH_EXTRACT_SCHEMA);
+  const twice = callerFor([{fallback: true, errorClass: "invalid-structured-completion"}, {fallback: true, errorClass: "invalid-structured-completion"}]);
+  await assert.rejects(twice.caller("research-extract", {system: "s", user: "u"}), /invalid-structured-completion/u, "a second malformed reply fails closed");
+  const ceiling = callerFor([{fallback: true, errorClass: "invalid-structured-completion"}, {fallback: true, errorClass: "invalid-structured-completion"}]);
+  await ceiling.caller("research-extract", {}).catch(() => {});
+  await assert.rejects(ceiling.caller("research-extract", {}), /configured route/u);
+  await assert.rejects(ceiling.caller("research-extract", {}), /call ceiling/u, "retries count against the episode call ceiling");
+  const creative = callerFor([{fallback: true, errorClass: "invalid-structured-completion"}, {text: "{}"}]);
+  await assert.rejects(creative.caller("research-queries", {}), /invalid-structured-completion/u);
+  assert.equal(creative.seen.length, 1, "creative Opus calls are never retried here (their budget is per call)");
   const discoverCalls = [];
   const discovered = await discoverSources({
     query: {query: "Hoover Dam crest dimensions", sourceUrls: ["https://www.usbr.gov/projects/hoover"]},

@@ -222,6 +222,28 @@ function confidenceLabel(value) {
   return ["high", "medium", "low"].includes(label) ? label : "";
 }
 
+// The extraction reply contract, sent to the provider as its native response schema. Plain JSON mode let free-tier
+// flash-lite answer with a bare array ([]), which the strict object check rejected and which aborted all of A02 (EP001 2026-10-21).
+export const RESEARCH_EXTRACT_SCHEMA = Object.freeze({
+  type: "object",
+  required: ["claims"],
+  properties: {
+    claims: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["claim", "quoted_passage", "locator", "confidence"],
+        properties: {
+          claim: {type: "string"},
+          quoted_passage: {type: "string"},
+          locator: {type: "string"},
+          confidence: {type: "string", enum: ["high", "medium", "low"]},
+        },
+      },
+    },
+  },
+});
+
 /** Extract candidates and retain only quotes that occur literally in the supplied page text. */
 export async function extractClaims({query, page, callModel} = {}) {
   if (typeof callModel !== "function") throw new Error("extractClaims requires an injected callModel");
@@ -236,7 +258,7 @@ export async function extractClaims({query, page, callModel} = {}) {
     "If no factual claim is directly supported, return {\"claims\":[]}.",
   ].join(" ");
   const user = JSON.stringify({query: queryRow, pageUrl: page.url, pageText});
-  const response = await callModel("research-extract", {system, user});
+  const response = await callModel("research-extract", {system, user, responseJsonSchema: RESEARCH_EXTRACT_SCHEMA});
   const parsed = parseModelJson(response);
   const candidates = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.claims) ? parsed.claims : null;
   if (!candidates) throw new Error("research-extract response requires claims[]");

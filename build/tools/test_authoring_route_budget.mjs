@@ -19,4 +19,12 @@ for (const task of tasks) {
 for (const file of ["build/tools/author_script.mjs", "build/tools/research_retrieve.mjs", "build/tools/topic_candidates.mjs"]) {
   assert.doesNotMatch(fs.readFileSync(file, "utf8"), /providerMaxOutputTokens:\s*route\.maxTokens/u, `${file} must not pass the task ceiling as provider capacity`);
 }
-console.log("test_authoring_route_budget: PASS (authoring routes admitted with provider capacity)");
+// Bulk Gemini authoring calls retry one malformed/truncated structured reply on the same route (within the ceiling); creative
+// Opus calls do not (behaviour for research_retrieve is exercised in test_w690n_research_retrieval.mjs).
+for (const file of ["build/tools/author_script.mjs", "build/tools/research_retrieve.mjs"]) {
+  const source = fs.readFileSync(file, "utf8");
+  assert.match(source, /export const STRUCTURED_REPLY_ATTEMPTS = 2;/u, `${file} declares one structured-reply retry`);
+  assert.match(source, /route\.provider === "claude-local" \? 1 : STRUCTURED_REPLY_ATTEMPTS/u, `${file} never retries creative Opus calls`);
+  assert.match(source, /"invalid-structured-completion", "truncated-completion"/u, `${file} retries only malformed or truncated replies`);
+}
+console.log("test_authoring_route_budget: PASS (authoring routes admitted with provider capacity; bulk structured replies retried once)");

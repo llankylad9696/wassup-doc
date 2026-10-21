@@ -11,6 +11,7 @@ import {validatePackagingPatterns} from "./lib/youtube_packaging.mjs";
 import {parseVttWords} from "./lib/transcript_metrics.mjs";
 import {priorEpisodes, readEpisodeMemory} from "./lib/episode_memory.mjs";
 
+export const STRUCTURED_REPLY_ATTEMPTS = 2;
 function argument(argv, name, fallback = null) {
   const index = argv.indexOf(name);
   return index < 0 ? fallback : (argv[index + 1] ?? fallback);
@@ -176,20 +177,27 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const callModel = async (task, {system, user} = {}) => {
     const route = routing.tasks?.[task];
     const maxCalls = task === "script-package-brief" ? 2 : authoringCallCeiling(supervisorPolicy, task);
-    const used = taskCalls.get(task) || 0;
     if (!route || !Number.isInteger(maxCalls) || maxCalls < 1) throw new Error(`${task} route or SUPERVISOR_POLICY ceiling is missing`);
-    if (used >= maxCalls) throw new Error(`${task} exceeded its SUPERVISOR_POLICY call ceiling`);
-    taskCalls.set(task, used + 1);
     routeEvidence[task] = {provider: route.provider, model: route.model, fallbackModels: route.fallbackModels || [], maxTokens: route.maxTokens, reasoningEffort: route.reasoningEffort || null, mayAccept: route.mayAccept};
-    const result = await runTask(root, task, {
-      systemText: system,
-      userText: user,
-      jsonMode: true,
-      episode,
-      // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
-      // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
-      ...(route.provider === "claude-local" ? {creativeCallBudget: {taskName: task, maxCalls}} : {}),
-    });
+    let result = null;
+    // A malformed or truncated structured reply from a bulk review route (Gemini) is retried once on the same route, each
+    // attempt counted against the SUPERVISOR_POLICY ceiling; a second failure fails closed. Creative Opus calls are not retried.
+    const attempts = route.provider === "claude-local" ? 1 : STRUCTURED_REPLY_ATTEMPTS;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const used = taskCalls.get(task) || 0;
+      if (used >= maxCalls) throw new Error(`${task} exceeded its SUPERVISOR_POLICY call ceiling`);
+      taskCalls.set(task, used + 1);
+      result = await runTask(root, task, {
+        systemText: system,
+        userText: user,
+        jsonMode: true,
+        episode,
+        // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
+        // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
+        ...(route.provider === "claude-local" ? {creativeCallBudget: {taskName: task, maxCalls}} : {}),
+      });
+      if (!["invalid-structured-completion", "truncated-completion"].includes(String(result?.errorClass || ""))) break;
+    }
     if (!result || result.fallback || typeof result.text !== "string" || !result.text.trim()) {
       throw new Error(`${task} failed on its configured route (${result?.errorClass || "no completion"})`);
     }

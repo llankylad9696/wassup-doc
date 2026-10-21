@@ -27,6 +27,8 @@ const MIN_HOST_INTERVAL_MS = 1000;
 const SOURCE_TIMEOUT_MS = 15_000;
 const MAX_QUERY_CALLS = 3;
 const MAX_EXTRACT_CALLS = 400;
+export const STRUCTURED_REPLY_ATTEMPTS = 2;
+const STRUCTURED_REPLY_RETRY_CLASSES = new Set(["invalid-structured-completion", "truncated-completion"]);
 
 function argument(argv, name, fallback = null) {
   const index = argv.indexOf(name);
@@ -153,25 +155,33 @@ function createTextFetcher(politeRequest) {
   };
 }
 
-function createModelCaller({root, episode, routing, supervisorPolicy}) {
+export function createModelCaller({root, episode, routing, supervisorPolicy, runTask = runLlmTask}) {
   const used = new Map();
-  return async function callModel(task, {system, user} = {}) {
+  return async function callModel(task, {system, user, responseJsonSchema = null} = {}) {
     const route = routing.tasks?.[task];
     const maxCalls = authoringCallCeiling(supervisorPolicy, task);
-    const usedCount = used.get(task) || 0;
     const expectedLimit = task === "research-queries" ? MAX_QUERY_CALLS : MAX_EXTRACT_CALLS;
     if (!route || !Number.isInteger(maxCalls) || maxCalls < 1 || maxCalls > expectedLimit) throw new Error(`${task} route or call ceiling is missing or invalid`);
-    if (usedCount >= maxCalls) throw new Error(`${task} exceeded its configured episode call ceiling`);
-    used.set(task, usedCount + 1);
-    const result = await runLlmTask(root, task, {
-      systemText: system,
-      userText: user,
-      jsonMode: true,
-      episode,
-      // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
-      // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
-      ...(route.provider === "claude-local" ? {creativeCallBudget: {taskName: task, maxCalls}} : {}),
-    });
+    let result = null;
+    // A malformed or truncated structured reply from a bulk (non-creative) route is retried once on the same route; each
+    // attempt counts against the episode call ceiling. A second failure still fails closed.
+    const attempts = route.provider === "claude-local" ? 1 : STRUCTURED_REPLY_ATTEMPTS;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const usedCount = used.get(task) || 0;
+      if (usedCount >= maxCalls) throw new Error(`${task} exceeded its configured episode call ceiling`);
+      used.set(task, usedCount + 1);
+      result = await runTask(root, task, {
+        systemText: system,
+        userText: user,
+        jsonMode: true,
+        ...(responseJsonSchema ? {responseJsonSchema} : {}),
+        episode,
+        // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
+        // task's own maxTokens: passing it here left no room for the 35% headroom and rejected every call (EP001 A02 2026-10-21).
+        ...(route.provider === "claude-local" ? {creativeCallBudget: {taskName: task, maxCalls}} : {}),
+      });
+      if (!STRUCTURED_REPLY_RETRY_CLASSES.has(String(result?.errorClass || ""))) break;
+    }
     if (!result || result.fallback || typeof result.text !== "string" || !result.text.trim()) {
       const failure = String(result?.errorClass || result?.code || "no completion").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 80);
       throw new Error(`${task} failed on its configured route (${failure})`);
