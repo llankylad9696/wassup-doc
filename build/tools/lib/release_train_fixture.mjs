@@ -23,6 +23,23 @@ import {snapshotBytes, inventoryBindings, makeQualificationSuccessor, exactDiges
 import {sha256 as providerContractSha256} from "./provider_contracts.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./fixture_episode.mjs";
 
+function resolveExecutable(name) {
+  const suffixes = process.platform === "win32" ? [".exe", ".com", ".bat", ".cmd", ""] : [""];
+  for (const directory of (process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
+    for (const suffix of suffixes) {
+      const candidate = path.resolve(directory, `${name}${suffix}`);
+      try {
+        if (!fs.statSync(candidate).isFile()) continue;
+        if (process.platform !== "win32") fs.accessSync(candidate, fs.constants.X_OK);
+        return candidate;
+      } catch {}
+    }
+  }
+  throw new Error(`required fixture tool is unavailable: ${name}`);
+}
+
+const gitExecutable = resolveExecutable("git");
+
 export function createReleaseTrainFixture({repoRoot, tempRoot}) {
   const engineRoot = path.join(tempRoot, "engine");
   const channelRoot = path.join(tempRoot, "channels", "fixture");
@@ -57,7 +74,7 @@ function git(root, ...args) {
   const command=String(args[0]||""),mutating=gitMutators.has(command)&&!(command==="config"&&args.includes("--get"))&&!(command==="branch"&&args.includes("--show-current"));
   const cacheable=!mutating&&(command==="rev-parse"||command==="config"&&args.includes("--get"));
   if(cacheable){const key=gitKey(root,args),entry=gitReadCache.get(key),token=gitStateToken(root);if(entry?.epoch===gitEpoch.get(path.resolve(root))&&entry.token===token)return entry.value;}
-  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024});
+  const result = spawnSync(gitExecutable, args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024});
   if (result.error || result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
   const value=String(result.stdout || "").trim(),resolved=path.resolve(root);
   if(mutating){gitEpoch.set(resolved,(gitEpoch.get(resolved)||0)+1);for(const key of gitReadCache.keys())if(key.startsWith(`${resolved}\0`))gitReadCache.delete(key);}
@@ -66,7 +83,7 @@ function git(root, ...args) {
 }
 
 function gitBytes(root, ...args) {
-  const result=spawnSync("git",args,{cwd:root,encoding:null,windowsHide:true,shell:false,maxBuffer:32*1024*1024});
+  const result=spawnSync(gitExecutable,args,{cwd:root,encoding:null,windowsHide:true,shell:false,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0)throw new Error(`git ${args.join(" ")} failed: ${result.error?.message||result.status}`);
   return Buffer.from(result.stdout||[]);
 }
@@ -141,7 +158,7 @@ function seedSyntheticQualificationGenesis(root, release, peeledCommit) {
     ledgerSha256: exactDigest(ledgerBytes),
   };
   const anchorBytes = Buffer.concat([Buffer.from("wassup-doc:provider-qualification-anchor:v1\n"), canonicalQualificationBytes(anchor), Buffer.from("\n")]);
-  const written = spawnSync("git", ["hash-object", "-w", "--stdin"], {cwd: root, input: anchorBytes, encoding: "utf8", windowsHide: true, shell: false});
+  const written = spawnSync(gitExecutable, ["hash-object", "-w", "--stdin"], {cwd: root, input: anchorBytes, encoding: "utf8", windowsHide: true, shell: false});
   if (written.error || written.status !== 0) throw new Error(`git hash-object qualification fixture anchor failed: ${written.error?.message || written.stderr || written.status}`);
   const oid = String(written.stdout || "").trim();
   const objectFormat = git(root, "rev-parse", "--show-object-format");
