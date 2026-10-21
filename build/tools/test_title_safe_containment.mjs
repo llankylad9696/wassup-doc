@@ -7,8 +7,19 @@ import {titleSafeInsets} from "./lib/adaptive_contract.mjs";
 import {auditPChapterComposition} from "./lib/p_chapter_audit.mjs";
 import {pTitleSafeZoneCss} from "./lib/p_render_adapters.mjs";
 import {runPinnedCompositionCheck} from "./p11_render_chapters.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
+const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
+const root=makeTestTempDir("title-safe-containment-");
+const previousUserProfile=process.env.USERPROFILE,previousHome=process.env.HOME,previousBrowser=process.env.HYPERFRAMES_BROWSER_PATH;
+const pinnedBrowser=resolveHyperframesBinaries().browserPath;
+const isolatedHome=path.join(root,"user-home");
+fs.mkdirSync(isolatedHome,{recursive:true});
+fs.symlinkSync(path.join(repoRoot,"node_modules"),path.join(root,"node_modules"),process.platform==="win32"?"junction":"dir");
+process.env.USERPROFILE=isolatedHome;
+process.env.HOME=isolatedHome;
+process.env.HYPERFRAMES_BROWSER_PATH=pinnedBrowser;
 let episode;
 do{episode=`EP${crypto.randomInt(100000,999999)}`;}while(fs.existsSync(path.join(root,"videos",episode)));
 const chapterRoot=path.join(root,"videos",episode,"chapters");
@@ -46,7 +57,10 @@ try{
     }
   }
 }finally{
-  fs.rmSync(path.join(root,"videos",episode),{recursive:true,force:true});
+  if(previousUserProfile===undefined)delete process.env.USERPROFILE;else process.env.USERPROFILE=previousUserProfile;
+  if(previousHome===undefined)delete process.env.HOME;else process.env.HOME=previousHome;
+  if(previousBrowser===undefined)delete process.env.HYPERFRAMES_BROWSER_PATH;else process.env.HYPERFRAMES_BROWSER_PATH=previousBrowser;
+  removeTempDirSafe(root);
 }
 
 console.log("title-safe containment passed");

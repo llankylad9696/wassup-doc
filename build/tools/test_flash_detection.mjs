@@ -23,7 +23,7 @@ test("P12 flash detector measures steady and flashing lavfi clips and fails clos
   const root=makeTestTempDir("w634-flash-detection-"),steady=path.join(root,"steady.mp4"),flashing=path.join(root,"flashing.mp4");
   try{
     run(["-hide_banner","-y","-f","lavfi","-i","color=c=gray:s=320x180:r=25:d=3","-an","-c:v","libx264","-pix_fmt","yuv420p",steady],"steady fixture encode");
-    run(["-hide_banner","-y","-f","lavfi","-i","nullsrc=size=320x180:rate=25:duration=3,geq=lum='if(lt(mod(N,8),4),0,255)':cb=128:cr=128","-an","-c:v","libx264","-pix_fmt","yuv420p",flashing],"flashing fixture encode");
+    run(["-hide_banner","-y","-f","lavfi","-i","nullsrc=size=320x180:rate=25:duration=3,geq=lum='ceil(sin(N))*255':cb=128:cr=128","-an","-c:v","libx264","-pix_fmt","yuv420p",flashing],"flashing fixture encode");
     const inspect=file=>run(["-hide_banner","-nostats","-i",file,"-vf",analysisChain,"-an","-f","null","-"],"fixture flash analysis").stderr;
     const steadyResult=parseFlashes(inspect(steady),profile.quality),flashingResult=parseFlashes(inspect(flashing),profile.quality);
     assert.equal(steadyResult.status,"measured");assert.equal(steadyResult.frameCount,75);assert.deepEqual(steadyResult.defects,[]);

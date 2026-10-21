@@ -14,9 +14,10 @@ try {
   fs.mkdirSync(path.join(root, "build/tools"), {recursive: true});
   fs.writeFileSync(path.join(root, "build/tools/data.json"), "{\"x\":1}\n");
   // The spawn covers spawn-side digests (tool binary, @git query): production P00 spent ~34% of its CPU on them (2026-10-15).
-  const script = "import fs from \"node:fs\"; import {spawnSync} from \"node:child_process\"; fs.readFileSync(\"build/tools/data.json\", \"utf8\"); fs.statSync(\"build/tools/data.json\"); spawnSync(\"git\", [\"--version\"], {shell: false, windowsHide: true});";
+  const script = path.join(root, "trace-child.mjs");
+  fs.writeFileSync(script, "import fs from \"node:fs\"; import {spawnSync} from \"node:child_process\"; fs.readFileSync(\"build/tools/data.json\", \"utf8\"); fs.statSync(\"build/tools/data.json\"); spawnSync(\"git\", [\"--version\"], {shell: false, windowsHide: true});\n");
   const run = env => {
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
+    const result = spawnSync(process.execPath, [script], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
     assert.equal(result.status, 0, result.stderr);
     const files = fs.readdirSync(env.TQP_TEST_TRACE_DIR).filter(name => name.endsWith(".json"));
     return files.map(name => JSON.parse(fs.readFileSync(path.join(env.TQP_TEST_TRACE_DIR, name), "utf8"))).find(body => body.reads.includes("build/tools/data.json"));
@@ -31,9 +32,10 @@ try {
 
   fs.writeFileSync(path.join(root, "build/tools/pinned.json"), "{\"pinned\":true}\n");
   fs.writeFileSync(path.join(root, "build/tools/used.json"), "{\"used\":true}\n");
-  const integrityTraceScript = `import fs from "node:fs"; import {withIntegrityReads} from ${JSON.stringify(pathToFileURL(path.resolve("build/tools/lib/test_input_trace.mjs")).href)}; withIntegrityReads(() => { fs.existsSync("build/tools/pinned.json"); fs.readFileSync("build/tools/pinned.json"); }); fs.readFileSync("build/tools/used.json");`;
+  const integrityTraceScript = path.join(root, "integrity-trace-child.mjs");
+  fs.writeFileSync(integrityTraceScript, `import fs from "node:fs"; import {withIntegrityReads} from ${JSON.stringify(pathToFileURL(path.resolve("build/tools/lib/test_input_trace.mjs")).href)}; withIntegrityReads(() => { fs.existsSync("build/tools/pinned.json"); fs.readFileSync("build/tools/pinned.json"); }); fs.readFileSync("build/tools/used.json");\n`);
   const integrityRun = env => {
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", integrityTraceScript], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
+    const result = spawnSync(process.execPath, [integrityTraceScript], {cwd: root, env: {...process.env, ...env}, encoding: "utf8", shell: false, windowsHide: true});
     assert.equal(result.status, 0, result.stderr);
     const files = fs.readdirSync(env.TQP_TEST_TRACE_DIR).filter(name => name.endsWith(".json"));
     return files.map(name => JSON.parse(fs.readFileSync(path.join(env.TQP_TEST_TRACE_DIR, name), "utf8"))).find(body => body.reads.includes("build/tools/used.json"));
@@ -44,6 +46,12 @@ try {
   assert.ok(!integrityPathsOnly.reads.includes("build/tools/pinned.json") && !integrityPathsOnly.probes.includes("build/tools/pinned.json"), "integrity reads and probes are excluded from paths-only identity");
   const integrityFull = integrityRun({...launch.env, [TRACE_PATHS_ONLY_ENV]: "0", TQP_TEST_TRACE_DIR: fs.mkdtempSync(path.join(root, "trace-integrity-full-"))});
   assert.ok(integrityFull?.reads.includes("build/tools/pinned.json"), "full tracing conservatively records integrity reads");
+  const parentTraceDir = process.env.TQP_TEST_TRACE_DIR;
+  if (parentTraceDir && path.resolve(parentTraceDir) !== path.resolve(launch.traceDir)) {
+    fs.mkdirSync(parentTraceDir, {recursive: true});
+    for (const name of fs.readdirSync(launch.traceDir).filter(name => name.endsWith(".json")))
+      fs.copyFileSync(path.join(launch.traceDir, name), path.join(parentTraceDir, name));
+  }
   fs.rmSync(launch.traceDir, {recursive: true, force: true});
   console.log("test_p_stage_trace_paths_only: PASS");
 } finally { removeTempDirSafe(root); }

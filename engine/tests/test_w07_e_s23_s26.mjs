@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { resolveExactHead } from "./support/exact_head.mjs";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import {makeTestTempDir} from "../../build/tools/lib/test_temp.mjs";
 
 import { runCompositionGeneration, runCompositionGenerationStream, validateCompositionOutput } from "../stages/S23/composition-generation/index.mjs";
 import { runSliceAndAudit, validateSliceAuditOutput } from "../stages/S24/slice-and-audit/index.mjs";
@@ -10,7 +11,12 @@ import { runGuardedAssembly, validateAssemblyOutput } from "../stages/S25/autono
 import { runSummaryRouting, validateRunSummaryRoutingOutput, ROUTE_TYPES } from "../stages/S26/run-summary-routing/index.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { exactHead, exactHeadSource } = resolveExactHead(root);
+const gitMarker = path.join(root, ".git");
+const gitDir = fs.statSync(gitMarker).isDirectory() ? gitMarker : path.resolve(root, fs.readFileSync(gitMarker, "utf8").replace(/^gitdir:\s*/u, "").trim());
+const gitCwd = makeTestTempDir("w07-s23-s26-git-");
+const gitArgs = args => [`--git-dir=${gitDir}`, `--work-tree=${root}`, ...args];
+const exactHead = execFileSync("git", gitArgs(["rev-parse", "--verify", "HEAD"]), {cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]}).trim();
+const exactHeadSource = /^[0-9a-f]{40}$/iu.test(exactHead) ? "git-rev-parse" : "unresolved";
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-e-run", projectIdentity: "demo-project", episodeIdentity: "EP900" };
 const sha = (char) => char.repeat(64);
 
@@ -117,13 +123,17 @@ const lineageStageFiles = new Set([
   "engine/stages/S23/composition-generation/index.mjs",
 ]);
 for (const relative of relativeFiles) {
-  execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
+  const absolute = path.join(root, ...relative.split("/"));
+  execFileSync(process.execPath, ["--check", absolute], { cwd: gitCwd, stdio: "pipe" });
   let tracked = "";
-  try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), relative, `${relative} must be tracked at HEAD`);
+  try { tracked = execFileSync("git", gitArgs(["ls-files", "--error-unmatch", "--", `:(top,literal)${relative}`]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
+  const rawTrackedPath = tracked.trim().replaceAll("\\", "/");
+  const resolvedTrackedPath = path.relative(root, path.resolve(gitCwd, rawTrackedPath)).replaceAll("\\", "/");
+  const trackedPath = resolvedTrackedPath === relative ? resolvedTrackedPath : rawTrackedPath;
+  assert.equal(trackedPath, relative, `${relative} must be tracked at HEAD`);
   if (relative !== "engine/tests/test_w07_e_s23_s26.mjs") {
-    const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const headBlob = execFileSync("git", gitArgs(["rev-parse", `HEAD:${relative}`]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const worktreeBlob = execFileSync("git", gitArgs(["hash-object", "--", absolute]), { cwd: gitCwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     if (lineageStageFiles.has(relative)) {
       assert.equal(typeof runCompositionGenerationStream, "function", "the released S23 API retains the chapter stream entrypoint");
       continue;
