@@ -68,10 +68,10 @@ function userStatementBinding(value) {
   return {userStatement: value, userStatementSha256: sha(value)};
 }
 
-export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null, engineTreeHash = null} = {}) {
+export function validateDelegatedValidationEvidence(evidence, commit, {root = process.cwd(), protectedFiles = null, engineTreeHash = null} = {}) {
   if (!/^[0-9a-f]{40}$/i.test(String(commit || ""))) throw new Error("delegated gate target requires a full committed HEAD hash");
-  const expectedTree = engineTreeHash || computeEngineTreeHash(process.cwd(), "HEAD").hash;
-  return validateProtectedValidationEvidence(evidence, {engineTreeHash: expectedTree, protectedFiles});
+  const expectedTree = engineTreeHash || computeEngineTreeHash(root, "HEAD").hash;
+  return validateProtectedValidationEvidence(evidence, {root, engineTreeHash: expectedTree, protectedFiles});
 }
 
 function atomicWrite(file, value) {
@@ -411,7 +411,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
     if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
       throw new Error("delegated approval must name changed protected state");
     const engineTreeHash = computeEngineTreeHash(root, "HEAD").hash;
-    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit, {engineTreeHash});
+    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit, {root, engineTreeHash});
     const validationEvidenceHash = storeGateEvidence(root, approval.validationEvidence);
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {

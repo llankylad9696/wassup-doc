@@ -7,9 +7,11 @@ import { renderTreatmentFragment } from "./lib/treatment_registry.mjs";
 import { resolveTurntableBrowser, renderTurntableContactSheet } from "./lib/model3d_turntable.mjs";
 import * as THREE from "three";
 import { TREATMENT_ID, PARAMS_SCHEMA, MODEL3D_LIMITS, validateParams, cameraForProgress, computeScaleLayout, render } from "../treatments/object-3d.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(process.cwd());
-const FIXTURE_DIR = path.join(ROOT, "build", "fixtures", "model3d");
+const TEST_ROOT = makeTestTempDir("object-3d-test-");
+const FIXTURE_DIR = path.join(TEST_ROOT, "build", "fixtures", "model3d");
 const FIXTURE = path.join(FIXTURE_DIR, "tiny-triangle.glb");
 fs.mkdirSync(FIXTURE_DIR, { recursive: true });
 
@@ -161,11 +163,18 @@ const browser = resolveTurntableBrowser();
 if (!browser) {
   console.log("OBJECT-3D TEST PASS: renderer/limits/determinism/contract; contact-sheet skipped (no installed Chrome)");
 } else {
+  fs.mkdirSync(path.join(TEST_ROOT, "node_modules"), {recursive: true});
+  fs.symlinkSync(path.join(ROOT, "node_modules", "three"), path.join(TEST_ROOT, "node_modules", "three"), process.platform === "win32" ? "junction" : "dir");
   const output = path.join(FIXTURE_DIR, "tiny-triangle-turntable.png");
-  const result = await renderTurntableContactSheet({ modelFile: FIXTURE, outputFile: output, root: ROOT, angles: 8, columns: 4, tileWidth: 160, tileHeight: 90 });
-  const metadata = await sharp(output).metadata();
-  assert.deepEqual({ width: metadata.width, height: metadata.height }, { width: 640, height: 180 });
-  assert.equal(result.angles, 8);
-  assert.equal(result.triangles, 12);
-  console.log(`OBJECT-3D TEST PASS: renderer/limits/determinism/contract/contact-sheet ${metadata.width}x${metadata.height} via ${browser.source}`);
+  const previousCwd = process.cwd();
+  process.chdir(TEST_ROOT);
+  try {
+    const result = await renderTurntableContactSheet({ modelFile: FIXTURE, outputFile: output, root: TEST_ROOT, angles: 8, columns: 4, tileWidth: 160, tileHeight: 90 });
+    const metadata = await sharp(output).metadata();
+    assert.deepEqual({ width: metadata.width, height: metadata.height }, { width: 640, height: 180 });
+    assert.equal(result.angles, 8);
+    assert.equal(result.triangles, 12);
+    console.log(`OBJECT-3D TEST PASS: renderer/limits/determinism/contract/contact-sheet ${metadata.width}x${metadata.height} via ${browser.source}`);
+  } finally { process.chdir(previousCwd); }
 }
+removeTempDirSafe(TEST_ROOT);

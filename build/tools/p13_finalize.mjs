@@ -7,6 +7,7 @@ import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage} from "./lib/p_stage_runtime.mjs";
 import {produceP13 as produceP13Stage} from "./lib/p_delivery_adapters.mjs";
+import {assertEngineFullyValidated} from "./lib/engine_deferred_validation.mjs";
 
 const retentionReceiptPath = episode => `build/retention/receipts/${episode}.json`;
 
@@ -49,6 +50,7 @@ export function writeRetentionReceipt({root = process.cwd(), episode, verificati
 
 /** Finish the P13 run-scoped retention leg after P12 has persisted completion. */
 export function finalizeP13Retention({root=process.cwd(),episode,runId,verification,completion,paths}={}){
+  assertEngineFullyValidated(root);
   const ep=String(episode||"").toUpperCase();
   if(!/^EP\d{3}$/.test(ep)||verification?.episode!==ep||completion?.episode!==ep||completion?.status!=="production-delivery-complete"||!runId)throw new TypeError("P13 retention requires current P12 verification/completion and run identity");
   const persisted=readJson(root,DELIVERY_FILES.complete);
@@ -59,6 +61,7 @@ export function finalizeP13Retention({root=process.cwd(),episode,runId,verificat
 }
 
 export function finalizeEpisode({verification, retention = {retainFinalVideo: true}, root = process.cwd()} = {}) {
+  assertEngineFullyValidated(root);
   const ep = String(verification?.episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(ep)) throw new TypeError("current delivery verification is required");
   if (retention?.retainFinalVideo === false) throw new Error("final video retention is mandatory");
@@ -78,9 +81,12 @@ export function finalizeEpisode({verification, retention = {retainFinalVideo: tr
   return {completion: complete, retentionReceipt: receipt};
 }
 
-export const produceP13 = produceP13Stage;
+export async function produceP13(context, services) {
+  assertEngineFullyValidated(context?.root || process.cwd());
+  return produceP13Stage(context, services);
+}
 export async function main(argv = process.argv.slice(2)) {
-  const result = await runPStage({stageId: "P13", argv, produce: produceP13Stage});
+  const result = await runPStage({stageId: "P13", argv, produce: produceP13});
   return result.status === "COMPLETE" ? 0 : result.status === "DEFERRED" || result.status === "BACKOFF" ? 75 : 1;
 }
 // No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);

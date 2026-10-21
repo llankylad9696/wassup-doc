@@ -74,7 +74,7 @@ if (argv.includes("--adopt-release")) {
     shipSubstep("protected-critical-suite");
     const gateHashes = hashGateFiles(ROOT);
     const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
-    validateProtectedValidationEvidence(evidence, {engineTreeHash, protectedFiles, requireReleaseRecord: true});
+    validateProtectedValidationEvidence(evidence, {root: ROOT, engineTreeHash, protectedFiles, requireReleaseRecord: true});
     shipSubstep("protected-hashes");
     const adoptionPath=path.join(ROOT,"build/runtime/engine_release_adoption.json");
     qualificationLockPath=`${adoptionPath}.qualification.lock`;

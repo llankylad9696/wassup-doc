@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import {createTestRuntime} from "./lib/contained_temp.mjs";
+import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {runEngineRelease} from "./engine_release.mjs";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
 import {affectedTestArguments, recordCanonicalTestResults, selectAffectedTests} from "./affected_tests.mjs";
@@ -27,14 +28,27 @@ import {createReleaseTrainFixture} from "./lib/release_train_fixture.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const suiteStartedAt = Date.now();
-const trainRuntime = createTestRuntime(repoRoot, "engine-release-train");
-const tempRoot = trainRuntime.directory;
+const tempRoot = makeTestTempDir("engine-release-train-");
 const {setAdoptedQualification, preserveQualificationFixtureBytes, engineRoot, channelRoot, testsRun, qualificationInputPaths, fixtureEpisode, priorFixtureEpisode, git, gitBytes, write, commit, tagRelease, commitRelease, fetchExactReleaseTag, seedSyntheticQualificationGenesis, recordRun, adoptReleaseWithStageContext: adoptReleaseWithStageContextRaw, runRelease: runReleaseRaw, seedEngineRepo} = createReleaseTrainFixture({repoRoot, tempRoot});
 
 let runReleaseCount = 0;
 function runRelease(options) {
   const started = Date.now();
   try { return runReleaseRaw(options); } finally { console.log(`SECTION runRelease:${++runReleaseCount} ${Date.now() - started}`); }
+}
+function inlineReleaseTraceSets(root, evidence) {
+  const legacy = structuredClone(evidence);
+  const {planSha256: _oldPlanSha256, ...planBody} = legacy.testPlan;
+  const results = planBody.results.map(row => {
+    const identity = row.inputIdentity;
+    if (!identity || !Object.hasOwn(identity, "traceSetSha256")) return row;
+    const traceSet = JSON.parse(fs.readFileSync(path.join(root, "build/releases/tracesets", `${identity.traceSetSha256}.json`), "utf8"));
+    const {traceSetSha256: _traceSetSha256, ...legacyIdentity} = identity;
+    return {...row, inputIdentity: {...legacyIdentity, inputPaths: traceSet.inputPaths}};
+  });
+  const inlinePlanBody = {...planBody, results};
+  legacy.testPlan = {...inlinePlanBody, planSha256: sha256(inlinePlanBody)};
+  return legacy;
 }
 let adoptionCount = 0;
 function adoptReleaseWithStageContext(...args) {
@@ -55,6 +69,12 @@ try {
   assert.match(first.tagCommand, /^git tag -a engine-release-[0-9a-f]{64}-[0-9a-f]{64} -m/);
   assert.ok(testsRun.some(row => row.args.some(value => value.endsWith("test_fixture.mjs"))), "change-targeted tests run before protected suites");
   assert.ok(testsRun.some(row => row.args.includes("--stress")), "the initial release runs the baseline stress suite");
+  const firstTraceSetDigests = [...new Set(first.evidence.testPlan.results.map(row => row.inputIdentity?.traceSetSha256).filter(Boolean))];
+  first.evidence = inlineReleaseTraceSets(engineRoot, first.evidence);
+  for (const digest of firstTraceSetDigests) fs.rmSync(path.join(engineRoot, "build/releases/tracesets", `${digest}.json`), {force: true});
+  write(engineRoot, first.releaseFile, `${JSON.stringify(first.evidence, null, 2)}\n`);
+  assert(first.evidence.testPlan.results.every(row => Array.isArray(row.inputIdentity.inputPaths) && !Object.hasOwn(row.inputIdentity, "traceSetSha256")),
+    "the generation-zero channel release exercises legacy inline test input paths");
   commitRelease(engineRoot, first, "record fixture release evidence");
   assert.throws(() => runRelease(), /release tag .* is missing or is not annotated/, "committed suite-shaped evidence is not reusable until its annotated tag validates it");
   tagRelease(engineRoot, first);
@@ -159,7 +179,7 @@ try {
   commit(engineRoot, "engine source update");
   const changedHash = computeEngineTreeHash(engineRoot, "HEAD").hash;
   assert.notEqual(changedHash, baselineHash);
-  assert.throws(() => validateProtectedValidationEvidence(first.evidence, {engineTreeHash: changedHash}), /engine tree hash does not match/);
+  assert.throws(() => validateProtectedValidationEvidence(first.evidence, {root: engineRoot, engineTreeHash: changedHash}), /engine tree hash does not match/);
   testsRun.length = 0;
   write(engineRoot, "build/runtime/provider_watch/conflict.json", "engine runtime value\n");
   git(engineRoot, "add", "-f", "build/runtime/provider_watch/conflict.json");
@@ -260,7 +280,10 @@ try {
   const channelSuccessorSync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", sameEngineSuccessor.tagName, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.equal(channelSuccessorSync.status, 0, `${channelSuccessorSync.stdout}\n${channelSuccessorSync.stderr}`);
   const channelSuccessorCommit = git(engineRoot, "rev-parse", `${sameEngineSuccessor.tagName}^{commit}`);
-  for (const relative of [sameEngineSuccessor.releaseFile, "build/audit/provider_qualification_release.json"]) {
+  const successorTraceSets = [...new Set(sameEngineSuccessor.evidence.testPlan.results.map(row => row.inputIdentity?.traceSetSha256).filter(Boolean))]
+    .map(digest => `build/releases/tracesets/${digest}.json`);
+  assert(successorTraceSets.length > 0, "trace-set release contains content-addressed test input paths");
+  for (const relative of [sameEngineSuccessor.releaseFile, "build/audit/provider_qualification_release.json", ...successorTraceSets]) {
     assert.deepEqual(fs.readFileSync(path.join(channelRoot, relative)), gitBytes(engineRoot, "show", `${channelSuccessorCommit}:${relative}`), `generation-one channel sync preserves exact tagged bytes for ${relative}`);
   }
   const channelGenerationOneAdoption = adoptReleaseWithStageContext(channelRoot);
@@ -569,5 +592,5 @@ try {
   assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");
   console.log(`test_engine_release_train: PASS (wallMs=${Date.now() - suiteStartedAt}; content-addressed reuse, validate-once adoption, stress gating, release tag sync, runtime isolation, affected tests)`);
 } finally {
-  trainRuntime.finish(true);
+  removeTempDirSafe(tempRoot, {allowedRoot: process.env.TQP_TEST_TEMP_ROOT || os.tmpdir()});
 }

@@ -210,7 +210,7 @@ export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = 
     const projectionDigest = qualification.binding.projectionDigest;
     const evidence = readReleaseEvidence(root, engineTreeHash, projectionDigest);
     if (!isDeepStrictEqual(evidence.qualificationBinding, qualification.binding) || evidence.releaseIdentityHash !== qualification.acceptedIdentity.releaseIdentityHash) return null;
-    validateProtectedValidationEvidence(evidence, {engineTreeHash, requireReleaseRecord: true});
+    validateProtectedValidationEvidence(evidence, {root, engineTreeHash, requireReleaseRecord: true});
     verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true,cache});
     const manifest = readJson(path.join(root, "build/gate_manifest.json"));
     if (!manifest?.files || typeof manifest.files !== "object") return null;

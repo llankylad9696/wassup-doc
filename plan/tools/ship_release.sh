@@ -4,7 +4,7 @@
 #   tested commit and annotate-tag it there (main may advance meanwhile; main also gets the evidence file)
 #   -> channel_sync --release from the tagged commit -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
-# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--then-invalidate-s12 "reason"] [--genesis-release]
+# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--full] [--then-invalidate-s12 "reason"] [--genesis-release]
 #   An existing annotated release tag for the current engine and qualification projection is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
 #   --genesis-release: W449 bootstrap only - for a target with NO qualification lineage, export the generation-0 projection (zero qualified providers), release and tag it, then stop (no autopilot stop, sync or adopt).
@@ -18,7 +18,7 @@ if [ -z "${SHIP_SNAPSHOT:-}" ]; then
 fi
 trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; only_restart=0; rehearse=0; replace_rehearsal_scratch=0; genesis=0
+restart=1; only_restart=0; rehearse=0; replace_rehearsal_scratch=0; genesis=0; full=0
 invalidate_s12_reason=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -27,6 +27,7 @@ while [ "$#" -gt 0 ]; do
     --replace-rehearsal-scratch) replace_rehearsal_scratch=1; shift ;;
     --reuse-release) shift ;;
     --restart-only) only_restart=1; shift ;;
+    --full) full=1; shift ;;
     --genesis-release) genesis=1; shift ;;
     --then-invalidate-s12)
       [ "$#" -ge 2 ] && [ -n "${2//[[:space:]]/}" ] && [[ "$2" != --* ]] || { echo "--then-invalidate-s12 requires a non-empty reason value" >&2; exit 2; }
@@ -34,6 +35,7 @@ while [ "$#" -gt 0 ]; do
     *) echo "unknown ship option: $1" >&2; exit 2 ;;
   esac
 done
+unset PRESHIP_MODE PRESHIP_FAST_PATH_JSON
 [ "$only_restart" = 0 ] || [ -z "$invalidate_s12_reason" ] || { echo "--then-invalidate-s12 requires a normal release ship" >&2; exit 2; }
 [ "$replace_rehearsal_scratch" = 0 ] || [ "$rehearse" = 1 ] || { echo "--replace-rehearsal-scratch requires --rehearse" >&2; exit 2; }
 [ "$genesis" = 0 ] || { [ "$only_restart" = 0 ] && [ "$rehearse" = 0 ] && [ -z "$invalidate_s12_reason" ]; } || { echo "--genesis-release cannot be combined with --restart-only, --rehearse or --then-invalidate-s12" >&2; exit 2; }
@@ -194,6 +196,9 @@ fi
 if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
+# Use the exact base selection performed by preship_check.sh so classification and test selection share one change set.
+ship_base="$(git -C "$root" log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')"
+[ -n "$ship_base" ] || ship_base=HEAD
 [ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
 node "$root/build/tools/storage_preflight.mjs" --root "$rel" --sweep --before-ms "$ship_started_at"
 rel_head="$(git -C "$rel" rev-parse HEAD 2>/dev/null || true)"
@@ -231,6 +236,39 @@ if [[ "$snapshot_result" != SHIP_PHASE_REUSED* ]]; then
 fi
 exported_tree="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$exported_tree" = "$hash" ] || { say "qualification export changed engine identity unexpectedly"; exit 8; }
+
+classify_ship_change_set() {
+  local line
+  line="$(cd "$root" && node build/tools/lib/ship_fast_path.mjs --base "$ship_base")"
+  echo "$line"
+  ship_class_json="$(cd "$root" && node --input-type=module - "$ship_base" <<'NODE'
+import {classifyShipChangeSet} from "./build/tools/lib/ship_fast_path.mjs";
+console.log(JSON.stringify(classifyShipChangeSet({root: process.cwd(), base: process.argv[2]})));
+NODE
+)"
+  ship_fast_eligible="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(row.eligible)' "$ship_class_json")"
+  ship_fast_reasons="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(row.reasons.join(",")||"none")' "$ship_class_json")"
+}
+classify_ship_change_set
+deferred_waited=0
+while [[ ",$ship_fast_reasons," == *,deferred-running,* && "$deferred_waited" -lt 3600 ]]; do
+  say "waiting for the earlier deferred full suite (elapsed ${deferred_waited}s)"
+  sleep 30
+  deferred_waited=$((deferred_waited+30))
+  classify_ship_change_set
+done
+ship_fast_mode=0
+if [ "$ship_fast_eligible" = true ] && [ "$full" -eq 0 ]; then
+  ship_fast_mode=1
+  PRESHIP_MODE=fast
+  PRESHIP_FAST_PATH_JSON="$(node -e 'const row=JSON.parse(process.argv[1]); console.log(JSON.stringify({changedPaths:row.changedPaths,classifierSha256:row.classifierSha256}))' "$ship_class_json")"
+  export PRESHIP_MODE PRESHIP_FAST_PATH_JSON
+  say "SHIP_MODE fast"
+else
+  full_reasons="$ship_fast_reasons"
+  [ "$full" -eq 0 ] || full_reasons=--full
+  say "SHIP_MODE full reasons=$full_reasons"
+fi
 projection_path="build/audit/provider_qualification_release.json"
 projection_digest="$(cd "$rel" && node --input-type=module -e 'import fs from "node:fs"; import {exactDigest} from "./build/tools/lib/provider_qualification_release.mjs"; console.log(exactDigest(fs.readFileSync(process.argv[1])))' "$projection_path")"
 release_path="build/releases/$hash.$projection_digest.json"
@@ -246,7 +284,7 @@ verify_release_tag() {
 # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
 say "preship check"
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
+if [ "$ship_fast_mode" -eq 0 ] && preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
   record_release_step preship "$step_started_ms" "$step_started_at" not-required
   say "preship reused (validate-once identity unchanged): $preship_reuse"
   preship_identity="${preship_reuse#*identity=}"
@@ -254,7 +292,7 @@ if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --k
   echo "SHIP_PHASE_REUSED bootstrap $preship_identity"
   echo "SHIP_PHASE_REUSED test_pool $preship_identity"
 # Run preship from a private copy: bash reads incrementally, and a lane merge edited it mid-run (2026-10-09).
-elif preship_snap="$(mktemp "${TMPDIR:-/tmp}/preship_check.XXXXXX.sh")" && cp "$root/plan/tools/preship_check.sh" "$preship_snap" &&   PRESHIP_ROOT="$rel" bash "$preship_snap" > "$root/.tmp/preship.log" 2>&1; then
+elif preship_snap="$(mktemp "${TMPDIR:-/tmp}/preship_check.XXXXXX.sh")" && cp "$root/plan/tools/preship_check.sh" "$preship_snap" &&   PRESHIP_ROOT="$rel" bash "$preship_snap" "$ship_base" > "$root/.tmp/preship.log" 2>&1; then
   rm -f "$preship_snap"
   record_release_step preship "$step_started_ms" "$step_started_at" completed
   node "$root/plan/tools/ship_validation_record.mjs" record --kind preship --engine-root "$root" --release-root "$rel" || say "note: preship pass record failed (non-blocking)"
@@ -443,3 +481,26 @@ node "$root/build/tools/lib/pending_adoption.mjs" --clear --channel-root "$chann
 say "resume audit (advisory)"
 (cd "$channel" && npm.cmd run resume:audit -- --episode "$episode") || say "resume audit reports upcoming stops; see the stage/gate rows above"
 if [ "$restart" = 1 ]; then start_autopilot; fi
+if [ "$ship_fast_mode" -eq 1 ]; then
+  deferred_state="$(node --input-type=module - "$channel" "$hash" <<'NODE'
+import fs from "node:fs";
+import path from "node:path";
+const [channelRoot, expectedHash] = process.argv.slice(2);
+try {
+  const adoption = JSON.parse(fs.readFileSync(path.join(channelRoot, "build/runtime/engine_release_adoption.json"), "utf8"));
+  if (adoption.engineTreeHash !== expectedHash) process.exit(3);
+  const evidence = JSON.parse(fs.readFileSync(path.join(channelRoot, adoption.releaseFile), "utf8"));
+  if (!evidence.fastPath) process.exit(4);
+  const receipt = JSON.parse(fs.readFileSync(path.join(channelRoot, "build/runtime/engine_deferred_validation.json"), "utf8"));
+  if (receipt.engineTreeHash === expectedHash && ["running", "passed", "failed"].includes(receipt.status)) console.log(receipt.status);
+  else console.log("pending");
+} catch { console.log("pending"); }
+NODE
+)"
+  if [ "$deferred_state" = pending ]; then
+    deferred_log="$root/.tmp/deferred_full_${hash:0:12}.log"
+    mkdir -p "$root/.tmp"
+    nohup bash "$root/plan/tools/deferred_full_validation.sh" "$hash" "$head" "$channel" >> "$deferred_log" 2>&1 </dev/null &
+    echo "SHIP_DEFERRED_FULL_SUITE started ${hash:0:12}"
+  fi
+fi

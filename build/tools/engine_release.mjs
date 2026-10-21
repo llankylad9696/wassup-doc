@@ -10,8 +10,8 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, staleCanonicalTests, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
-import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, staleCanonicalTests, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, writeTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
+import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, resolveReleaseInputPaths, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {canonicalTestInputManifest, testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
@@ -22,6 +22,64 @@ import {appendReuseLedgerRow, readReuseLedger, reuseComponentDigests, reuseIdent
 export function buildCanonicalTestPlan({candidateEngineTreeHash, stressRequired, suites, inputs, externalInputs = [], results}) {
   const body = {schemaVersion: 2, candidateEngineTreeHash, stressRequired, suites, inputs, externalInputs, results};
   return {...body, planSha256: sha256(stableStringify(body))};
+}
+
+function writeReleaseTraceSet(root, digest, inputPaths) {
+  const canonicalPaths = readTraceSet(root, digest);
+  if (!canonicalPaths || stableStringify(canonicalPaths) !== stableStringify(inputPaths)) throw new Error(`canonical test trace set could not be read after writing: ${digest}`);
+  const bytes = Buffer.from(`${JSON.stringify({schemaVersion: 1, inputPaths: canonicalPaths})}\n`, "utf8");
+  if (crypto.createHash("sha256").update(bytes).digest("hex") !== digest) throw new Error(`canonical test trace set bytes do not match their digest: ${digest}`);
+  const file = path.join(root, "build/releases/tracesets", `${digest}.json`);
+  const valid = () => {
+    try { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") === digest; }
+    catch { return false; }
+  };
+  if (!valid()) {
+    try { fs.accessSync(file); throw new Error(`existing release trace set is corrupt: ${digest}`); }
+    catch (error) { if (error?.code !== "ENOENT") throw error; }
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, bytes, {flag: "wx"});
+    try { fs.renameSync(temp, file); }
+    catch (error) {
+      fs.rmSync(temp, {force: true});
+      if (!valid()) throw error;
+    }
+  }
+  return digest;
+}
+
+export function compactReleaseTestPlan(root, testPlan) {
+  if (!testPlan || !Array.isArray(testPlan.results)) throw new Error("canonical test plan results are unavailable for trace-set compaction");
+  const {planSha256, ...planBody} = testPlan;
+  if (!/^[a-f0-9]{64}$/.test(String(planSha256 || "")) || sha256(stableStringify(planBody)) !== planSha256) throw new Error("canonical test plan hash is invalid before trace-set compaction");
+  const results = planBody.results.map(row => {
+    const identity = row?.inputIdentity;
+    if (!identity || typeof identity !== "object" || !Array.isArray(identity.inputPaths)) throw new Error(`canonical test plan input paths are unavailable for ${row?.test || "unknown test"}`);
+    const digest = writeTraceSet(root, identity.inputPaths);
+    writeReleaseTraceSet(root, digest, identity.inputPaths);
+    const {inputPaths, ...compactIdentity} = identity;
+    return {...row, inputIdentity: {...compactIdentity, traceSetSha256: digest}};
+  });
+  const compactBody = {...planBody, results};
+  return {...compactBody, planSha256: sha256(stableStringify(compactBody))};
+}
+
+function expandReleaseTestPlan(root, testPlan) {
+  if (!testPlan || !Array.isArray(testPlan.results)) return testPlan;
+  let changed = false;
+  const results = testPlan.results.map(row => {
+    const identity = row?.inputIdentity;
+    if (!identity || !Object.hasOwn(identity, "traceSetSha256")) return row;
+    const inputPaths = resolveReleaseInputPaths(root, identity);
+    const {traceSetSha256, ...expandedIdentity} = identity;
+    changed = true;
+    return {...row, inputIdentity: {...expandedIdentity, inputPaths}};
+  });
+  if (!changed) return testPlan;
+  const {planSha256, ...planBody} = testPlan;
+  const expandedBody = {...planBody, results};
+  return {...expandedBody, planSha256: sha256(stableStringify(expandedBody))};
 }
 
 function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
@@ -95,7 +153,7 @@ export function findPreviousRelease(root, head = "HEAD", policy = readJson(root,
     const actual = computeEngineTreeHash(root, metadata.commit).hash;
     if (metadata.engineTreeHash !== actual || evidence.engineTreeHash !== actual || evidence.releaseRecordVersion !== 1) continue;
     try {
-      validateProtectedValidationEvidence(evidence, {engineTreeHash: actual, requireReleaseRecord: true});
+      validateProtectedValidationEvidence(evidence, {root, engineTreeHash: actual, requireReleaseRecord: true});
       verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: tag, requireAncestor: false,cache:"bypass"});
     }
     catch { continue; }
@@ -621,7 +679,7 @@ function validateReusableRelease(root, file, expectedTreeHash) {
   let evidence;
   try { evidence = JSON.parse(fs.readFileSync(file, "utf8")); }
   catch (error) { throw new Error(`existing release evidence is unreadable: ${error.message}`); }
-  validateProtectedValidationEvidence(evidence, {engineTreeHash: expectedTreeHash, protectedFiles: currentEngineProtectedHashes(root), requireReleaseRecord: true});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: expectedTreeHash, protectedFiles: currentEngineProtectedHashes(root), requireReleaseRecord: true});
   if (evidence.sourceCommit !== git(root, ["rev-parse", `${evidence.sourceCommit}^{commit}`]).stdout) throw new Error("release evidence source commit is unavailable");
   if (computeEngineTreeHash(root, evidence.sourceCommit).hash !== expectedTreeHash) throw new Error("release evidence source commit does not have the recorded engine tree hash");
   verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true,cache:"bypass"});
@@ -638,7 +696,19 @@ export function preshipIdentityDigests(root, receipt, candidateTreeHash) {
   const {sha256: digest, ...body} = table;
   if (!/^[a-f0-9]{64}$/.test(String(digest || "")) || sha256(body) !== digest) return null;
   const inputByPath = validateCanonicalTestInputManifest({schemaVersion: 2, inputs: table.inputs, externalInputs: table.externalInputs});
-  const expected = planHardeningSuite(root, "all").map(canonicalTestName);
+  const fastDeferred = Array.isArray(receipt.deferredSuites) && receipt.deferredSuites.length === 1 && receipt.deferredSuites[0] === "all";
+  const expected = planHardeningSuite(root, fastDeferred ? "critical" : "all").map(canonicalTestName);
+  const resultNames = table.results.map(row => row?.test);
+  if (new Set(resultNames).size !== resultNames.length || table.results.some(row => row?.status !== "passed")
+      || resultNames.length !== expected.length || expected.some((test, index) => resultNames[index] !== test)) return null;
+  if (fastDeferred) {
+    const classifierFile = path.join(root, "build/tools/lib/ship_fast_path.mjs");
+    const classifierSha256 = fs.existsSync(classifierFile) ? crypto.createHash("sha256").update(fs.readFileSync(classifierFile)).digest("hex") : null;
+    if (!receipt.fastPath || !Array.isArray(receipt.fastPath.changedPaths)
+        || receipt.fastPath.changedPaths.some(value => typeof value !== "string")
+        || receipt.fastPath.classifierSha256 !== classifierSha256
+        || stableStringify(receipt.suites?.critical?.tests) !== stableStringify(expected)) return null;
+  }
   if (table.results.length !== expected.length || table.results.some((row, index) => row?.test !== expected[index] || row.status !== "passed" || !Array.isArray(row.inputIdentity?.inputPaths) || row.inputIdentity.inputPaths.some(input => !inputByPath.has(input)))) return null;
   const environment = testChildEnvironment(), verified = new Map();
   for (const [input, digest] of inputByPath) {
@@ -659,7 +729,17 @@ export function recordedSuiteResult(root, mode, candidateTreeHash) {
   try {
     const receiptFile = path.join(root, "build/runtime/validation_recorded.json");
     const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
-    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    const fastDeferred = Array.isArray(receipt.deferredSuites) && receipt.deferredSuites.length === 1 && receipt.deferredSuites[0] === "all";
+    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash) return null;
+    if (fastDeferred && (mode !== "all" || !receipt.fastPath)) {
+      if (mode !== "critical" || stableStringify(receipt.suites?.critical?.tests) !== stableStringify(names)) return null;
+    }
+    if (fastDeferred && mode === "all") {
+      if (!preshipIdentityDigests(root, receipt, candidateTreeHash)) return null;
+      return {mode: "all", status: "deferred", failed: 0, reason: "fast-path: full suite runs after adoption"};
+    }
+    if (!fastDeferred && stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    if (fastDeferred && mode === "critical" && stableStringify(receipt.suites?.critical?.tests) !== stableStringify(names)) return null;
     const cacheFile = path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json");
     const stat = fs.statSync(cacheFile), receiptStat = fs.statSync(receiptFile), key = `${path.resolve(root)}\0${candidateTreeHash}\0${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}\0${receiptStat.size}:${receiptStat.mtimeMs}:${receiptStat.ctimeMs}:${receiptStat.ino}`;
     if (!recordedSuiteProofs.has(key)) {
@@ -716,8 +796,13 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
   } catch { /* malformed or incomplete prior evidence is a cache miss */ }
   const recorded = recordedSuiteResult(root, mode, candidateTreeHash);
   if (recorded) {
+    if (recorded.status === "deferred") {
+      appendReleaseLedger(root,{step:`suite:${mode}`,status:"deferred",reuseIdentitySha256:suiteIdentity,validationRecorded:true,reason:recorded.reason});
+      console.log(`RELEASE_SUITE_DEFERRED ${mode} reason=${recorded.reason}`);
+      return recorded;
+    }
     appendReuseLedgerRow({ledgerPath: path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
-    appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
+    appendReleaseLedger(root,{step:`suite:${mode}`,status:recorded.status,reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
     console.log(`RELEASE_SUITE_REUSED ${mode} identity=${suiteIdentity} source=preship`);
     return recorded;
   }
@@ -778,11 +863,13 @@ function timedReleaseStep(root, timingRoot, timingEpisode, releaseId, step, oper
 
 const QUALIFICATION_CANDIDATE_PATH = "build/audit/provider_qualification_release.json";
 
-export function qualificationCandidateStatus(root, expectedBytes = null, generatedRepairOrders = new Map()) {
+export function qualificationCandidateStatus(root, expectedBytes = null, generatedRepairOrders = new Map(), generatedTraceSetDigests = []) {
   const staged = git(root, ["diff", "--cached", "--quiet"], {allowFailure: true});
   if (staged.error || staged.status !== 0) throw new Error("engine:release refuses staged changes; the Git index must equal HEAD");
   const generatedFailure = message => { throw new Error(`engine:release generated repair order validation failed: ${message}`); };
   if (!(generatedRepairOrders instanceof Map)) generatedFailure("invocation allowlist must be a Map");
+  if (!Array.isArray(generatedTraceSetDigests) || generatedTraceSetDigests.some(digest => !/^[a-f0-9]{64}$/.test(String(digest)))) throw new Error("engine:release generated trace-set validation failed: invalid invocation allowlist");
+  const traceSetPaths = new Set(generatedTraceSetDigests.map(digest => `build/releases/tracesets/${digest}.json`));
   const orderPattern = /^plan\/orders\/auto\/\d{4}-\d{2}-\d{2}-[A-Za-z0-9_-]+-[0-9a-f]{12}\.md$/;
   for (const [relative, descriptor] of generatedRepairOrders) {
     if (typeof relative !== "string" || !orderPattern.test(relative)) generatedFailure(`invalid generated repair order path ${String(relative)}`);
@@ -811,6 +898,7 @@ export function qualificationCandidateStatus(root, expectedBytes = null, generat
   }
   const status = git(root, ["status", "--porcelain=v1", "--untracked-files=all"], {rawStdout: true}).stdout.replaceAll("\r\n", "\n").split("\n").filter(Boolean);
   const generatedStatusCounts = new Map();
+  const traceSetStatusCounts = new Map();
   for (const line of status) {
     const code = line.slice(0, 2), relative = line.slice(3).replace(/^\"|\"$/g, "").replaceAll("\\", "/");
     if (generatedRepairOrders.has(relative)) {
@@ -818,11 +906,23 @@ export function qualificationCandidateStatus(root, expectedBytes = null, generat
       generatedStatusCounts.set(relative, (generatedStatusCounts.get(relative) || 0) + 1);
       continue;
     }
+    if (traceSetPaths.has(relative)) {
+      if (code !== "??") throw new Error(`engine:release generated trace set must remain untracked: ${relative}`);
+      const file = path.join(root, relative);
+      let stat, bytes;
+      try { stat = fs.lstatSync(file); } catch { throw new Error(`engine:release generated trace set is missing: ${relative}`); }
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`engine:release generated trace set is not a regular file: ${relative}`);
+      try { bytes = fs.readFileSync(file); } catch { throw new Error(`engine:release generated trace set cannot be read: ${relative}`); }
+      if (crypto.createHash("sha256").update(bytes).digest("hex") !== path.basename(relative, ".json")) throw new Error(`engine:release generated trace set bytes changed: ${relative}`);
+      traceSetStatusCounts.set(relative, (traceSetStatusCounts.get(relative) || 0) + 1);
+      continue;
+    }
     if (relative !== QUALIFICATION_CANDIDATE_PATH || (code !== " M" && code !== "??")) {
       throw new Error(`engine:release permits only the qualification projection candidate as a working-tree change; found ${line}`);
     }
   }
   for (const relative of generatedRepairOrders.keys()) if (generatedStatusCounts.get(relative) !== 1) generatedFailure(`generated order must appear exactly once as untracked: ${relative}`);
+  for (const relative of traceSetPaths) if ((traceSetStatusCounts.get(relative) || 0) > 1) throw new Error(`engine:release generated trace set appears more than once: ${relative}`);
   const candidate = path.join(root, QUALIFICATION_CANDIDATE_PATH);
   let stat;
   try { stat = fs.lstatSync(candidate); } catch { throw new Error("engine:release qualification projection candidate is missing"); }
@@ -874,7 +974,9 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
 
   const affected = selectAffectedTests(root, changedPaths);
   const hotfixAdmission = assessHotfixAdmission(root, {head, previousRelease: previous, changedPaths, affected});
-  const seededBaselineResults = previous?.evidence ? seedCanonicalTestCache(root, previous.evidence) : 0;
+  const previousForCache = previous?.evidence?.testPlan
+    ? {...previous.evidence, testPlan: expandReleaseTestPlan(root, previous.evidence.testPlan)} : previous?.evidence;
+  const seededBaselineResults = previousForCache ? seedCanonicalTestCache(root, previousForCache) : 0;
   shipSubstep("select-and-seed-affected-tests");
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
@@ -911,6 +1013,12 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const critical = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "critical", () => runReleaseSuite(root, "critical", policy.suites.critical, run, suiteCacheOptions));
   const all = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "all", () => runReleaseSuite(root, "all", policy.suites.all, run, suiteCacheOptions));
   const suites = [critical, all];
+  const deferredAll = all.status === "deferred";
+  let fastPath = null;
+  if (deferredAll) {
+    const receipt = readJson(root, "build/runtime/validation_recorded.json");
+    fastPath = {deferredSuites: ["all"], changedPaths: receipt.fastPath.changedPaths, classifierSha256: receipt.fastPath.classifierSha256};
+  }
   if (stressRequired) suites.push(timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "stress", () => runReleaseSuite(root, "stress", policy.suites.stress, run, {...suiteCacheOptions, allowBaselineCache: false})));
   else {
     recordReleaseStepTiming(timingRoot, {step: "stress", releaseId: tree.hash, episode: timingEpisode, actualMs: 0, status: "not-required", configRoot: root});
@@ -957,7 +1065,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   let testPlan = null;
   if (!blockingReasons.length) {
     const criticalTests = planHardeningSuite(root, "critical").map(canonicalTestName);
-    const allTests = planHardeningSuite(root, "all").map(canonicalTestName);
+    const allTests = deferredAll ? [] : planHardeningSuite(root, "all").map(canonicalTestName);
     const stressTests = planHardeningSuite(root, "stress").map(canonicalTestName);
     const canonicalTests = [...new Set([...affected.tests.map(canonicalTestName), ...criticalTests, ...allTests, ...(stressRequired ? stressTests : [])])].sort((a, b) => a.localeCompare(b));
     const targetedFailureByTest = new Map(targetedFailures.map(row => [canonicalTestName(row.test), row]));
@@ -990,7 +1098,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     canonicalEvidence.results.push(...failedRows);
     canonicalEvidence.results.sort((a, b) => a.test.localeCompare(b.test));
     const manifest = canonicalTestInputManifest([...inputByPath.values()].sort((a, b) => a.path.localeCompare(b.path)));
-    testPlan = buildCanonicalTestPlan({
+    testPlan = compactReleaseTestPlan(root, buildCanonicalTestPlan({
       candidateEngineTreeHash: tree.hash,
       stressRequired,
       suites: {
@@ -1001,7 +1109,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
       },
       ...manifest,
       results: canonicalEvidence.results,
-    });
+    }));
     appendReleaseLedger(root, {step: "validation:canonical-plan", status: "complete", planSha256: testPlan.planSha256, logicalTestCount: canonicalTests.length});
   }
   const releaseReport = {
@@ -1015,6 +1123,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     protectedSuiteFailures: suiteFailures,
     queuedRepairOrders,
     suites,
+    ...(fastPath ? {fastPath} : {}),
     testPlanSha256: testPlan?.planSha256 || null,
     reuseHitRates: (()=>{try{return summarizeReuseLedger(readReuseLedger({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl")})).steps;}catch{return {};}})(),
     blockingReasons,
@@ -1034,12 +1143,14 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   ];
   const evidence = {
     ...createProtectedValidationEvidence({
+      root,
       sourceCommit: head,
       engineTreeHash: tree.hash,
       protectedFiles: currentProtectedHashes(root),
       suites,
       stressRequired,
       changedPaths,
+      fastPath,
       previousRelease: previous ? {tag: previous.tag, engineTreeHash: previous.engineTreeHash, commit: previous.commit} : null,
       testPlan,
       qualificationProjectionBytes,
@@ -1061,9 +1172,10 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     releaseIdentityHash,
     releaseFile:releaseRelative,
   };
-  validateProtectedValidationEvidence(evidence, {engineTreeHash: tree.hash, protectedFiles: currentProtectedHashes(root), requireReleaseRecord: true});
+  validateProtectedValidationEvidence(evidence, {root, engineTreeHash: tree.hash, protectedFiles: currentProtectedHashes(root), requireReleaseRecord: true});
   if (git(root, ["rev-parse", "HEAD"]).stdout !== head) throw new Error("engine:release baseline changed during validation; release evidence was not written");
-  qualificationCandidateStatus(root, qualificationProjectionBytes, generatedRepairOrders);
+  const generatedTraceSetDigests = [...new Set((testPlan?.results || []).map(row => row?.inputIdentity?.traceSetSha256).filter(Boolean))];
+  qualificationCandidateStatus(root, qualificationProjectionBytes, generatedRepairOrders, generatedTraceSetDigests);
   writeJsonAtomic(releaseFile, evidence);
   shipSubstep("validate-and-write-release-evidence");
   releaseReport.status = "passed";
