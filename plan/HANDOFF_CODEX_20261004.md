@@ -6441,3 +6441,12 @@ adoption blocks P13. W701a (release-train test traceable) running - collect W701
 NEXT: when the ship ends -> rerun EP001 authoring in the channel (same command as UPDATE 504; A01 + 20 queries reused), keep the
 bridge loop going; collect W701a/W701c when their reports land (scratchpad batch_collect2.sh), one ship between authoring stages.
 Storage: .tmp is 13 GB (old lane logs W20-W90) - prune after EP001 under the retention policy.
+
+## UPDATE 506 - 2026-10-21 ~12:45 (A02 fix adopted; authoring rerunning; next batch W701a/b/c/d)
+
+Ship 20261021g adopted (68 min; lane CPU contention made preship 58 min). EP001 authoring rerunning in the channel (same command;
+log .tmp/ep001_authoring.log); bridge watcher armed, registration until 20:43 UTC.
+Next batch (one ship between authoring stages): W701a committed 382a151d1 in .worktrees/W701a; W701c committed 67be18d1e in
+.worktrees/W701c (director fix: deferred runner without set -e); W701d running (16 untraceable tests); W701b re-dispatched with all
+evidence readers (user: ship it now too, only if the release train passes). Collect order a -> c -> d -> b (b and a both touch
+build/tools/lib/release_train_fixture.mjs).
