@@ -8022,6 +8022,30 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "release-evidence-trace-set-refs",
+      "statement": "Release validation evidence stores test input paths through content-addressed trace sets, verifies every referenced set, and continues to validate legacy inline path records.",
+      "source": "plan/orders/W701b/report.md: W701b requires content-addressed release trace-set references",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/engine_release.mjs",
+          "symbol": "compactReleaseTestPlan"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/protected_validation_evidence.mjs",
+          "symbol": "resolveReleaseInputPaths"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_engine_release_evidence_compact.mjs",
+          "symbol": "release evidence stores 600 shared test path sets compactly",
+          "assertion": "release evidence stores 600 shared test path sets compactly"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
