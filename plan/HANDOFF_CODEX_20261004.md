@@ -6504,3 +6504,18 @@ bridge-author agents -> right after A04: `bash plan/tools/pilot_episode.sh ../ch
 trimmed pilot; watch the render as a viewer) while real A05/A06 run (supervisor stays stopped) -> fix all pilot findings in one
 ship -> full EP001 P00-P13. Ship wall-clock review: last preship 84 min (full mode, 66 paths, my concurrent tests, release-train
 REUSE_DEFECT); engine:release 18 min vs 1.5 baseline - check on this ship.
+
+## UPDATE 510 (2026-10-21 19:15, Opus) - ship 20261021i failed in preship; fixed; reship 20261021j running
+- Ship 20261021i: preship wave 1 failed after 42 min (release never started). Two real failures from W703/W704:
+  test_w698b_benchmark_binding (fixture ledger claim had no support/source; A02 materialize now refuses it) and
+  test_execution_blueprint (intake:authored is a stage_runner package route; added to the active set). Third,
+  test_ship_fast_path, does not reproduce in main or ENG-rel (pool contention flake; watch it).
+- Fixed in df241444b (also commits plan/tools/pilot_episode.sh and UPDATE 509).
+- Lesson (process): I merged W703/W704 on hand-picked tests. Before any merge to main, run the tool's own selection
+  `node build/tools/affected_tests.mjs --base <main-before-merge>` in the lane worktree; it would have caught both.
+- "SHIP_WALLCLOCK_REVIEW REUSE_DEFECT <n>s ... test_engine_release_train" is ship wall + top critical-path test, not that
+  test's runtime; the verdict comes from the 3 untraceable tests (backlog). Preship 2506 s vs 554 s baseline: review on 20261021j.
+RUNNING: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
+  -> plan/orders/W449/ship_20261021j_runner.out (started ~19:08).
+UNCOMMITTED: this UPDATE (commit after the ship).
+NEXT: unchanged from UPDATE 509 (authoring A01-A04 in the channel after the ship passes, then pilot_episode.sh).

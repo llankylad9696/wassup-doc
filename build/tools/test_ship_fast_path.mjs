@@ -53,6 +53,8 @@ function initRepo(name) {
   const repo = path.join(tempRoot, name);
   fs.mkdirSync(repo, {recursive: true});
   git(repo, "init", "--quiet");
+  // Release tags are 64+64 hex chars; under the preship pool temp root the ref lock path passes MAX_PATH without long paths.
+  git(repo, "config", "core.longpaths", "true");
   git(repo, "config", "user.name", "W701c test");
   git(repo, "config", "user.email", "w701c@example.invalid");
   writeJson(repo, "build/config/engine_release_policy.json", {schemaVersion: 1, stressPaths: ["build/tools/autopilot.mjs", "build/tools/lib/autopilot_supervisor.mjs"]});
