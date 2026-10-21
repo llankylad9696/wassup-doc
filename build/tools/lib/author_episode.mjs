@@ -9,6 +9,7 @@ import {writeJson, sha256File} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {beginStage} from "./stage_journal.mjs";
 import {channelBenchmarkPath} from "./p_stage_runtime.mjs";
+import {officialPrimarySource, sourceIndependenceKey} from "./claim_sources.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const canonical = value => Array.isArray(value) ? value.map(canonical)
@@ -190,6 +191,12 @@ function materializeWinner(root, episode) {
 // The channel claim ledger cites its sources as support[].source_id; A04 and the P01 package bind claim.sourceIds.
 // This is the one declared conversion between the two shapes (W703: the fixtures used sourceIds, so the real ledger
 // would have failed every beat with "no source IDs" at the end of A04). An explicit sourceIds list wins.
+function claimCitable(sources) {
+  const keys = new Set();
+  for (const source of sources) { try { keys.add(sourceIndependenceKey(source)); } catch { return false; } }
+  return keys.size >= 2 || (sources.length > 0 && sources.every(officialPrimarySource));
+}
+
 export function ledgerClaimSourceIds(claim) {
   if (Array.isArray(claim?.sourceIds)) return [...new Set(claim.sourceIds.map(String).filter(Boolean))];
   const support = Array.isArray(claim?.support) ? claim.support : [];
@@ -202,15 +209,22 @@ export function materializeResearchInput(root, episode) {
   const sourceDoc = readJson(insideRoot(root, sources, "source ledger"), "source ledger");
   if (!Array.isArray(claimDoc.claims) || !Array.isArray(sourceDoc.sources)) throw new Error("A02 claim and source ledgers must contain claims[] and sources[]");
   const sourceIds = new Set(sourceDoc.sources.map(source => String(source?.id ?? "")));
+  const sourceById = new Map(sourceDoc.sources.map(source => [String(source?.id ?? ""), source]));
   const normalized = claimDoc.claims.map(claim => {
     const ids = ledgerClaimSourceIds(claim);
     if (claim?.status === "verified" && !ids.length) throw new Error(`verified ledger claim ${claim?.id} cites no source`);
     const unknown = ids.filter(id => !sourceIds.has(id));
     if (unknown.length) throw new Error(`ledger claim ${claim?.id} cites sources missing from the source ledger: ${unknown.join(", ")}`);
+    // A verified claim the package rule cannot accept (one secondary publisher) is withheld from drafting, so A04 never
+    // writes a script that fails validation at its last step (W703; user 2026-10-21: no spoken source attribution).
+    if (claim?.status === "verified" && !claimCitable(ids.map(id => sourceById.get(id)))) return {...claim, sourceIds: ids, status: "uncitable", statusReason: "rests on a single non-official publisher"};
     return {...claim, sourceIds: ids};
   });
   const output = path.join(root, RESEARCH_FILE(episode));
-  writeJsonAtomic(output, {schemaVersion: "ClaimLedgerV1", claims: normalized, sources: sourceDoc.sources});
+  // The ledger records the access date as source.accessed (or the ledger-level access_date); the package binds accessedAt.
+  const packagedSources = sourceDoc.sources.map(source => source?.accessedAt ? source : {...source, accessedAt: source?.accessed || sourceDoc.access_date || claimDoc.access_date || null});
+  for (const source of packagedSources) if (!source.accessedAt) throw new Error(`ledger source ${source?.id} has no access date`);
+  writeJsonAtomic(output, {schemaVersion: "ClaimLedgerV1", claims: normalized, sources: packagedSources});
   return output;
 }
 

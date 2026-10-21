@@ -504,7 +504,12 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     if (standards) {
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
       // The S05 transcript times re-hook anchors where they are actually spoken (beat starts overstated gaps).
-      const transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode});
+      // Authoring (A04) precedes narration audio, so before A05 there is no alignment yet: the evaluator then times anchors
+      // from beat estimates, exactly as the A04 draft loop does (W703). Only a missing alignment falls back; a present but
+      // invalid one still fails.
+      let transcript = null;
+      try { transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode}); }
+      catch (error) { if (error?.code !== "NARRATION_ALIGNMENT_MISSING") throw error; }
       const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true, transcript});
       const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
       const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));

@@ -77,7 +77,7 @@ for (let perSection = 1; perSection <= maxPerSection; perSection++) {
     process.exit(0);
   } catch (error) {
     lastError = error;
-    console.log(`PILOT_TRIM perSection=${perSection} rejected: ${String(error.message).slice(0, 600)}`);
+    console.log(`PILOT_TRIM perSection=${perSection} rejected: ${String(error.message).slice(0, Number(process.env.PILOT_TRIM_ERROR_CHARS || 600))}`);
     restore();
   }
 }
