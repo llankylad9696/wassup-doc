@@ -6400,3 +6400,18 @@ research/channels/engineering-megaprojects/benchmark --cuts --i-have-permission 
 RUNNING: ship_release.sh titanic-works EP001 --no-restart (nothing else running). Next: run_preflight in the channel; retire old
 channel EP001 job (production/jobs/titanic-works-v1 + inbox rev-1); EP001 A01-A06 in the channel; downstream rehearsal; P00-P13.
 Leftover dir .worktrees/W698c (busy at retire) - remove with plan/tools/retire_worktrees.sh.
+
+## UPDATE 503 - 2026-10-21 ~02:35 (final release adopted; EP001 preflight PASS; waiting on the user's clear statement)
+
+ADOPTED in titanic-works: release 50f98a7 (engine da6586b..ship d). Fixes found by the first live EP001 preflight and the ships,
+all on main with tests: P12 mix refused the user-locked voice (narration_profile.mjs normalises legacy selectedBy:user); preflight
+used a 24 h receipt window (now the 7-day validate-once window) and blocked on any provider (now only an image/video class with no
+qualified provider blocks; unavailable ones are listed); channel_doctor's S-era stage-registry checks declared not applicable;
+gate re-pin built a delegated approval for AUTO-only drift (adoption failure after writing the manifest - fixed in gate_integrity);
+blob guard gives release evidence a 48 MiB cap; qualification refresh re-probes FAIL receipts after an hour; shot classifier waits
+out free-tier Gemini 503 load shedding; benchmark.json now has measured competitor shot pacing (hook p50 2.9 s); yt-dlp uses Node.
+My own error: a `git commit -am` swept in uncommitted W287 live receipts (restored 286f5d187; memory feedback_no_commit_all).
+NEXT (blocked on the user): `npm run episode:clear -- EP001 --statement "<verbatim user statement>"` in the channel to retire the
+old titanic-works-v1 job (asked 2026-10-21; the tool needs the user's own words), then preflight, then EP001 A01-A06 in the channel,
+downstream rehearsal, P00-P13. After EP001 queue: compact release evidence (trace-set refs), channel_doctor rewrite for P00-P13,
+failed-adoption rollback must remove its gate_evidence file, provider_probe labels timeouts as shape errors, ship preship ~30 min.
