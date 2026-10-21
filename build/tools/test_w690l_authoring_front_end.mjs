@@ -91,7 +91,7 @@ function writeStageOutputs(root, stageId, count, outputs) {
     } else if (stageId === "A02" && relative.endsWith("claims.json")) {
       put(root, relative, {schemaVersion: "ClaimLedgerV1", claims: [{id: "claim-one", status: "verified", support: [{source_id: "source-one"}]}]});
     } else if (stageId === "A02" && relative.endsWith("sources.json")) {
-      put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source"}]});
+      put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source", accessed: "2026-10-20"}]});
     } else if (stageId === "A02" && !relative.endsWith("authoring_research.json")) {
       put(root, relative, {schemaVersion: 1, items: []});
     } else if (stageId === "A04" && relative.endsWith("/beats.json")) {
