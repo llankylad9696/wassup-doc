@@ -11,7 +11,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {createRequire} from "node:module";
 import {writeP01Package} from "./lib/script_authoring.mjs";
-import {publishInboxJob} from "./lib/author_episode.mjs";
+import {materializeResearchInput, publishInboxJob} from "./lib/author_episode.mjs";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {runAuthoredIntake, transcriptCurrent, verifyAuthoredJob} from "./lib/authored_intake.mjs";
 import {pipelineStartup} from "./lib/p_pipeline_supervisor.mjs";
@@ -21,9 +21,10 @@ const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const episode = "EP902";
 const ffmpeg = process.env.FFMPEG_PATH || createRequire(import.meta.url)("ffmpeg-static");
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const research = {
-  schemaVersion: "ClaimLedgerV1",
-  claims: [{id: "C1", status: "verified", text: "Engineers rerouted the river through a documented channel beside the work site.", sourceIds: ["S1", "S2"]}],
+// The channel ledger shape (support[].source_id, as research/episodes/EP###/claims.json stores it), not the A04 shape.
+const ledgerClaims = {claims: [{id: "C1", status: "verified", claim: "Engineers rerouted the river through a documented channel beside the work site.",
+  support: [{source_id: "S1", quoted_passage: "rerouted the river"}, {source_id: "S2", quoted_passage: "a documented channel"}]}]};
+const ledgerSources = {
   sources: [
     {id: "S1", title: "Primary record", url: "https://example.org/primary", accessedAt: "2026-10-20", publisher: "Primary Archive"},
     {id: "S2", title: "Independent account", url: "https://example.net/independent", accessedAt: "2026-10-20", publisher: "Independent Archive"},
@@ -45,9 +46,12 @@ function fixture() {
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value, null, 2));
   };
-  put("build/intelligence/channel_profile.json", {});
-  put(`research/${episode}/evidence_queries.json`, {schemaVersion: 1, episode, items: []});
-  put(`research/${episode}/evidence_research.json`, {schemaVersion: 1, episode, results: []});
+  put("build/intelligence/channel_profile.json", {research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"}});
+  put(`research/episodes/${episode}/claims.json`, ledgerClaims);
+  put(`research/episodes/${episode}/sources.json`, ledgerSources);
+  // Real A02 leaves questions it cannot double-source as "unverifiable" (EP001 shadow: 20 of 20).
+  put(`research/${episode}/evidence_queries.json`, {schemaVersion: 1, episode, items: [{id: "q01", query: "Why was the river rerouted before the dam rose?"}]});
+  put(`research/${episode}/evidence_research.json`, {schemaVersion: 1, episode, results: [{queryId: "q01", status: "unverifiable", reason: "no second independent primary source"}]});
   put("production/CHANNEL_PROFILE.md", "# Channel\n\n- Name: Fixture Channel\n");
   const map = fs.readFileSync(path.join(engineRoot, "production/EXECUTION_MAP.json"), "utf8");
   put("production/EXECUTION_MAP.json", map);
@@ -66,9 +70,13 @@ function authorPackage(root) {
   }));
   const final = {draftIndex: 4, title: "How Engineers Rerouted the River", beats,
     authoringDrafts: [{draftIndex: 1, score: {draftIndex: 1, metrics: {}, checks: [], score: 0}, routes: {authoring: "script-draft"}, hashes: {outputSha256: "fixture"}}]};
+  const research = JSON.parse(fs.readFileSync(materializeResearchInput(root, episode), "utf8"));
+  assert.deepEqual(research.claims[0].sourceIds, ["S1", "S2"], "ledger support[].source_id becomes the claim sourceIds A04 binds");
   const result = writeP01Package({root, episode, final, research, channel: {targetWpm: 145}});
   assert.equal(result.validation.ok, true, result.validation.errors.join("; "));
   assert.equal(fs.existsSync(path.join(root, "videos", episode, "build")), false, "A04 must not need any post-audio file");
+  const packaged = JSON.parse(fs.readFileSync(path.join(root, "scripts", episode, "sources.json"), "utf8"));
+  assert.deepEqual(packaged.unresolvedEvidenceQueries.map(row => row.queryId), ["q01"], "an unanswered research question is a recorded gap, not a blocker");
 }
 
 function makeAudio(root) {

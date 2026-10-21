@@ -187,13 +187,30 @@ function materializeWinner(root, episode) {
   return file;
 }
 
-function materializeResearchInput(root, episode) {
+// The channel claim ledger cites its sources as support[].source_id; A04 and the P01 package bind claim.sourceIds.
+// This is the one declared conversion between the two shapes (W703: the fixtures used sourceIds, so the real ledger
+// would have failed every beat with "no source IDs" at the end of A04). An explicit sourceIds list wins.
+export function ledgerClaimSourceIds(claim) {
+  if (Array.isArray(claim?.sourceIds)) return [...new Set(claim.sourceIds.map(String).filter(Boolean))];
+  const support = Array.isArray(claim?.support) ? claim.support : [];
+  return [...new Set(support.map(row => String(row?.source_id ?? row?.sourceId ?? "")).filter(Boolean))];
+}
+
+export function materializeResearchInput(root, episode) {
   const {claims, sources} = researchLedgerPaths(root, episode);
   const claimDoc = readJson(insideRoot(root, claims, "claim ledger"), "claim ledger");
   const sourceDoc = readJson(insideRoot(root, sources, "source ledger"), "source ledger");
   if (!Array.isArray(claimDoc.claims) || !Array.isArray(sourceDoc.sources)) throw new Error("A02 claim and source ledgers must contain claims[] and sources[]");
+  const sourceIds = new Set(sourceDoc.sources.map(source => String(source?.id ?? "")));
+  const normalized = claimDoc.claims.map(claim => {
+    const ids = ledgerClaimSourceIds(claim);
+    if (claim?.status === "verified" && !ids.length) throw new Error(`verified ledger claim ${claim?.id} cites no source`);
+    const unknown = ids.filter(id => !sourceIds.has(id));
+    if (unknown.length) throw new Error(`ledger claim ${claim?.id} cites sources missing from the source ledger: ${unknown.join(", ")}`);
+    return {...claim, sourceIds: ids};
+  });
   const output = path.join(root, RESEARCH_FILE(episode));
-  writeJsonAtomic(output, {schemaVersion: "ClaimLedgerV1", claims: claimDoc.claims, sources: sourceDoc.sources});
+  writeJsonAtomic(output, {schemaVersion: "ClaimLedgerV1", claims: normalized, sources: sourceDoc.sources});
   return output;
 }
 

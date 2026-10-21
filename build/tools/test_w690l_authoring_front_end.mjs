@@ -89,7 +89,7 @@ function writeStageOutputs(root, stageId, count, outputs) {
     } else if (stageId === "A01" && relative.endsWith("topic_decision.json")) {
       put(root, relative, {schemaVersion: "TopicDecisionV1", winner: {id: "fixture-topic", title: "Fixture topic"}, runnersUp: []});
     } else if (stageId === "A02" && relative.endsWith("claims.json")) {
-      put(root, relative, {schemaVersion: "ClaimLedgerV1", claims: [{id: "claim-one", status: "verified"}]});
+      put(root, relative, {schemaVersion: "ClaimLedgerV1", claims: [{id: "claim-one", status: "verified", support: [{source_id: "source-one"}]}]});
     } else if (stageId === "A02" && relative.endsWith("sources.json")) {
       put(root, relative, {schemaVersion: "SourceLedgerV1", sources: [{id: "source-one", url: "https://example.test/source"}]});
     } else if (stageId === "A02" && !relative.endsWith("authoring_research.json")) {

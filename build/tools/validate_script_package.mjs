@@ -413,10 +413,20 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
       reason: String(row?.reason || ""),
     })).filter(row => row.queryId);
   } catch { /* authoring identity reports missing/stale research inputs separately */ }
+  // W703 (DECISIONS 2026-10-21 "Unanswered research questions"): a research question no beat relies on is a recorded gap,
+  // not uncited narration. Authored packages list it in unresolvedEvidenceQueries (visible, never an error); every factual
+  // beat must still cite verified claims (validateScriptStructure / claim bindings), and unmatchedFactualSentences rows
+  // (uncited factual narration) still fail.
+  if (sources.unresolvedEvidenceQueries !== undefined && !Array.isArray(sources.unresolvedEvidenceQueries)) errors.push("sources.json unresolvedEvidenceQueries must be an array");
+  const recordedGapIds = new Set((Array.isArray(sources.unresolvedEvidenceQueries) ? sources.unresolvedEvidenceQueries : []).map(row => String(row?.queryId || "")).filter(Boolean));
+  for (const row of Array.isArray(sources.unresolvedEvidenceQueries) ? sources.unresolvedEvidenceQueries : []) {
+    if (!row?.queryId || !queryIds.has(String(row.queryId))) errors.push(`recorded research gap ${row?.queryId || "?"} is absent from the current evidence query plan`);
+    else if (!unresolvedResearchQueries.some(unresolved => unresolved.queryId === String(row.queryId))) errors.push(`recorded research gap ${row.queryId} is not unresolved in evidence_research.json`);
+  }
   const unmatchedQueryIds = new Set((Array.isArray(sources.unmatchedFactualSentences) ? sources.unmatchedFactualSentences : []).map(row => String(row?.queryId || "")).filter(Boolean));
   for (const row of unresolvedResearchQueries) {
     if (!queryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} is absent from the current evidence query plan`);
-    if (!unmatchedQueryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} (${row.status}) must remain in sources.json unmatchedFactualSentences${row.reason ? `: ${row.reason}` : ""}`);
+    if (!unmatchedQueryIds.has(row.queryId) && !recordedGapIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} (${row.status}) must remain in sources.json unmatchedFactualSentences${row.reason ? `: ${row.reason}` : ""}`);
   }
   if (Array.isArray(sources.unmatchedFactualSentences)) {
     for (const row of sources.unmatchedFactualSentences) {

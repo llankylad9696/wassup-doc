@@ -1161,6 +1161,17 @@ function fileHash(root, relative) {
 }
 
 /** Materialize the retained script inputs and require the current P01 package validator to pass. */
+// Research questions A02 could not verify (evidence_research.json results not "verified"). The script cites only verified
+// claims, so these are recorded gaps carried visibly into sources.json (W703), never narration.
+function unresolvedEvidenceQueries(root, episode) {
+  const file = path.join(root, "research", episode, "evidence_research.json");
+  if (!fs.existsSync(file)) return [];
+  const research = JSON.parse(fs.readFileSync(file, "utf8"));
+  return (research.results || []).filter(row => row?.status !== "verified").map(row => ({
+    queryId: String(row?.queryId || row?.item?.id || ""), status: String(row?.status || "unresolved"), reason: String(row?.reason || ""),
+  })).filter(row => row.queryId);
+}
+
 export function writeP01Package({root = process.cwd(), episode, final, research, channel, episodeInputs = {}} = {}) {
   const normalizedEpisode = String(episode ?? "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("writeP01Package requires episode EP###");
@@ -1183,6 +1194,7 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
     claims: research.claims,
     claimBindings: beats.map(beat => ({beatId: beat.id, claimIds: beat.claimIds, sourceIds: beat.sourceIds})),
     unmatchedFactualSentences: [],
+    unresolvedEvidenceQueries: unresolvedEvidenceQueries(root, normalizedEpisode),
   };
   const beatsDoc = {...(final.beatsDoc || {}), schemaVersion: 1, episode: normalizedEpisode, beats};
   const pronunciations = {schemaVersion: 1, episode: normalizedEpisode, entries: []};
