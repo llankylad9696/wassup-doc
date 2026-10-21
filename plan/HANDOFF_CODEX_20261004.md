@@ -6462,3 +6462,15 @@ RUNNING: collect gate W701X (W701a + W701c) -> merges to main; W701d lane (lane2
 (shadow_a02.mjs, library entry, no gate pins). W701b complete + committed 863a4020a in .worktrees/W701b.
 NEXT: after W701X merges and W701d lands -> batch W701Y (W701b, W701d) gate -> ONE ship (all) -> copy shadow research_cache into
 the channel -> rerun authoring (A02 reuses queries) -> bridge answers A04 -> A06 -> preflight -> supervisor P00-P13.
+
+## UPDATE 508 - 2026-10-21 ~15:58 (final gate rerun; pilot facts lane actually running now)
+
+Since 507: A02 discovery fix 9de56cc8a (anchored search, ledger seeds, relevance gate); shadow A02+A03 pass in .worktrees/shadow-A02
+(44 pages, 29 candidates, 0 verified = design limit, backlog 5e0a4c83f; archive pull 1,685, shot bank 400). User approved pilot
+rehearsal (DECISIONS 480ca9de2). W701b fixed 373abca4e (inline input paths unique, any order) after W701Z gate failed 1/407.
+LAPSE FOUND: W702a was refused at dispatch (Kind line had trailing text) and never ran; fixed the Kind line, redispatched 15:57.
+RUNNING: collect gate W701Z (W701a+c+b+d; collect_lane.sh --merge, plan/orders/W701Z/collect_gate.log); W702a facts lane
+(plan/orders/W702a/lane.log, worktree .worktrees/W702a). Authoring NOT running; bridge watcher exited idle (nothing pending).
+NEXT: gate pass -> ONE ship `bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` alone -> copy shadow research_cache
+into channel -> rerun authoring + bridge register/watch -> W702a report -> build trim-to-N-beats pilot -> pilot P00-P13 in scratch
+copy -> one fast-path ship of all findings -> full EP001 P00-P13.
