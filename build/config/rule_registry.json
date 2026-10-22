@@ -8145,6 +8145,16 @@
         {"kind":"test","file":"build/tools/test_ship_fast_path.mjs","symbol":"fastPathClassifierAndDeferredReceipts","assertion":"assert.deepEqual(assertEngineFullyValidated(passed.channel), {fastPath: true, status: \"passed\"});"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "test-identity-ignores-memo-caches",
+      "statement": "Test input identity excludes the repository's verified memo caches (content-keyed results of pure functions) and every rerun prints the files whose hashes changed.",
+      "source": "W705c: probes of digest-named cache files re-ran five tests on every engine change; 13 ship-l reruns were unattributable",
+      "enforcement": [
+        {"kind":"guard","file":"build/tools/lib/test_input_trace.mjs","symbol":"verifiedCacheIgnoreDirectories"},
+        {"kind":"test","file":"build/tools/test_w705b_trace_cache_ignore.mjs","symbol":"verified memo cache observations do not enter trace input identity","assertion":"verified memo cache observations do not enter trace input identity"}
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {
