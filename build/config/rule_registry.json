@@ -1089,7 +1089,7 @@
       "source": "W705c and the 2026-10-21 main-root run: live-state reads failed tests in main and re-ran the slowest tests on every receipt refresh (user rule: every long process resumes; DECISIONS 2026-10-21)",
       "enforcement": [
         {"kind": "guard", "file": "build/tools/lib/test_live_state_guard.mjs", "symbol": "liveStateReads"},
-        {"kind": "test", "file": "build/tools/test_w705d_no_live_state.mjs", "symbol": "test_w705d_no_live_state", "assertion": "read live mutable state"}
+        {"kind": "test", "file": "build/tools/test_w705d_no_live_state.mjs", "symbol": "test_w705d_no_live_state", "assertion": "listing or reading .tmp is a read of live mutable state"}
       ],
       "status": "enforced"
     },
