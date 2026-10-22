@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {typedAnchorReply} from "./fixtures/typed_anchor_responder.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import {loadDraftCheckpoints} from "./author_script.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const policy = {sensitive: {titleThumbnailForbiddenTerms: ["gore", "murder", "dead body"]}};
-const claim = {id: "C1", status: "verified", claim: "A fully sourced claim.", sourceIds: ["S1", "S2"]};
+const claim = {id: "C1", status: "verified", claim: "A fully sourced claim from 1931.", sourceIds: ["S1", "S2"]};
 const research = {schemaVersion: "ClaimLedgerV1", claims: [claim], sources: [{id: "S1", title: "Primary record", url: "https://example.org/one", accessedAt: "2026-10-20", publisher: "Example Archive"}, {id: "S2", title: "Independent record", url: "https://example.net/two", accessedAt: "2026-10-20", publisher: "Independent Archive"}]};
 const shotBank = {schemaVersion: "ShotBankV1", items: [{id: "B1", title: "Canyon construction record", description: "A documented construction scene in the canyon.", visualIntent: "Show the canyon construction site and the recorded work.", visualAnchors: ["Canyon construction site", "Workers beside the river"], queryFamilies: ["archival canyon construction", "river diversion engineering record"], anchors: {orgs: [], people: [], places: ["Black Canyon"], dates: [], objects: ["construction site"], actions: ["diverting a river"]}}]};
 
@@ -85,6 +86,7 @@ function fakeModel({pairwiseWins = true} = {}) {
       });
       return JSON.stringify({comparisons: rows});
     }
+    if (task === "script-anchors") return typedAnchorReply(input.user);
     throw new Error(`unexpected task ${task}`);
   };
   return {callModel, calls};

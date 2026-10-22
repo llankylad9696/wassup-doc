@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {typedAnchorReply} from "./fixtures/typed_anchor_responder.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ import {GATE_FILES_AUTO, GATE_FILES_HARDCODED} from "./lib/gate_file_tiers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/script_language_policy.json"), "utf8"));
-const claim = {id: "C1", status: "verified", claim: "A documented fact with independent support.", sourceIds: ["S1", "S2"]};
+const claim = {id: "C1", status: "verified", claim: "A documented fact from 1931 with independent support.", sourceIds: ["S1", "S2"]};
 const research = {
   claims: [claim, {id: "C2", status: "verified", claim: "A second documented fact.", sourceIds: ["S1", "S2"]}],
 };
@@ -250,7 +251,7 @@ async function testAuthorScriptPassThrough() {
       {beatId: "b", narration: "Workers trace another route. The record answers why.", claimIds: ["C2"], shotBankIds: ["B2"]},
     ],
   };
-  const callModel = async task => {
+  const callModel = async (task, input) => {
     if (task === "script-outline") return JSON.stringify({beats: [
       {beatId: "a", purpose: "The bridge records", claimIds: ["C1"], shotBankIds: ["B1"]},
       {beatId: "b", purpose: "The route records", claimIds: ["C2"], shotBankIds: ["B2"]},
@@ -263,6 +264,7 @@ async function testAuthorScriptPassThrough() {
       {comparisonId: "comparison-1", winner: "A", reason: "The opening makes a clear promise."},
       {comparisonId: "comparison-2", winner: "A", reason: "The opening is specific."},
     ]});
+    if (task === "script-anchors") return typedAnchorReply(input.user);
     throw new Error(`unexpected authoring task ${task}`);
   };
   const result = await authorScript({

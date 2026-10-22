@@ -902,6 +902,50 @@
       "status": "enforced"
     },
     {
+      "id": "authoring-typed-anchors-grounded",
+      "statement": "Every authored package beat carries typed anchors (orgs, people, places, dates, objects, actions) from the grounded script-anchors pass: each label's content words appear in the beat narration or its cited claims, dates carry a year the cited claims state, and the episode has at least one grounded place, date, action and entity so P01 can bind and inherit context. There is no shot-bank fallback. A narration part is re-synthesized only when its text, voice, speed or locked profile changed.",
+      "source": "Director fix 2026-10-22 (EP001 P01 KEYWORD_ONLY_CONTEXT: shot-bank titles were the only anchors)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "attachTypedAnchors"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/script_authoring.mjs",
+          "symbol": "groundTypedAnchors"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "reusableNarrationPart"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w704_authoring_standards.mjs",
+          "symbol": "groundTypedAnchors",
+          "assertion": "assert.deepEqual(grounded.rejected.map(row => row.label), [\"Mars\", \"1999\"], \"invented place and an unstated year are rejected\")",
+          "assertions": [
+            "ungrounded labels dropped",
+            "episode coverage fails closed",
+            "skipped beat refused"
+          ]
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698a_beat_pauses.mjs",
+          "symbol": "reusableNarrationPart",
+          "assertion": "assert.deepEqual(reusableNarrationPart(base), {file, taskId: \"t1\", taskRecord: `${file}.task.json`}, \"an identical part is reused\")",
+          "assertions": [
+            "identical part reused",
+            "any changed input re-synthesizes"
+          ]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "supervisor-policy-real-config-valid",
       "statement": "The committed SUPERVISOR_POLICY.json passes the supervisor start-up validators: creativeAuthor ceilings list only allowlisted creative-author routes (<= 100); review, extraction and classification tasks on other providers live in authoringReviewCalls (<= 1000, routed, never also in creativeAuthor) and are read only through authoringCallCeiling.",
       "source": "Director fix 2026-10-20 after W690h/W690n made the real policy invalid while fixture tests passed",
