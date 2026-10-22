@@ -6860,3 +6860,26 @@ NEXT: adopt -> refresh channel packet -> channel authoring from A05 (A01-A04 reu
   p_pipeline_supervisor pipelineAuthoredIntake split out of pipelineStartup; autopilot executor.pipelineIntake;
   test_authored_handoff testPBranchStartup. Old stderr EBUSY/ENOENT sweep errors are from 11:35, not this run.
 NEXT: focused tests -> commit -> ship j (titanic-works EP001 --no-restart) -> restart-only -> watch P00..P13 (watch_p_job).
+
+## UPDATE 529 (2026-10-22 ~17:05, Opus) - ship j running (P startup fix); ship-speed root causes found + fixed on codex/scc-break
+- Ship j (3081b47) preship 47 min (71 reruns / 161 reused wave 1; ~10 min of it silent recordTestReuse), engine:release split
+  timing: affected-tests 489 s with a 26 s verify -> ~460 s = recordTestReuse building a FRESH proof context per run (re-reads the
+  61 MB result cache, re-hashes every input incl. git listings per test). Same as ship i's 611 s gap.
+- Measured, not guessed (trace store): real reruns per change = tests whose runtime trace read the file: P stage 26-76, supervisor
+  ~60, p_stage_runtime 159, llm_client 216, affected_tests 413, protected_validation_evidence 398, gate_integrity 332. The 68-file
+  static import SCC only inflates selection (selected-but-untouched tests are trace-reused).
+- Branch codex/scc-break (worktree .worktrees/scc-break, NOT merged yet):
+  8560af291 gate_integrity no longer loads affected_tests/protected_validation_evidence at runtime (182 -> 14 modules):
+    lib/repository_status.mjs (classifyPoolFailure, repositoryStatus); build_delegation lazy-requires the evidence validator;
+    runtime-closure guard in test_build_delegation.
+  f00d74ed7 recordTestReuse + hardening suite share ONE proof context (guard in test_affected_tests_memo).
+  UNCOMMITTED in the worktree: memory-aware pool cap (test_timeouts memoryAwareTestConcurrency, used by affected_tests pool and
+    verify_project_hardening; explicit concurrency never capped) - calibrate TEST_WORKER_MEMORY_BYTES with an 8-vs-capped A/B after
+    ship j (a release marker forces foreign pools to 1 while a ship runs).
+- Host facts: i5-1334U (2P+8E, 12 threads, 15 W), 16 GB; SearchIndexer held 16 GB commit, 2.5 GB available -> pooled tests ran
+  4-11x slower than alone (p_readiness 15 s vs 173 s). User excluded the project folder from Windows Search + Defender
+  (search restart failed; a reboot releases the indexer - only between ships/stages).
+- Whole-tree tests (read every P stage file; ~33 test-min pooled; rerun on ANY P fix): engine_release_train, affected_tests_pool*,
+  p_recovery_memo* (resolver common guard walks build/tools - deliberate memo safety), reuse_guard_hardening, p_supervisor...
+  Next lever after env fixes: point them at fixture trees (memo fixture already has makeSyntheticResolver).
+NEXT: ship j adopt -> restart-only -> watch P00 -> A/B calibrate pool cap -> merge codex/scc-break -> ship k at a stage boundary.
