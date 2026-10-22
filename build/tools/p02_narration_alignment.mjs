@@ -18,15 +18,23 @@ const isNumericLiteral = value => /^\d+(?:\.\d+)?$/u.test(value);
 const isYearJoiner = (tokens,index) => [19,20].includes(NUMBER_WORDS.get(tokens[index-3]?.value))
   && NUMBER_WORDS.get(tokens[index-2]?.value)>=20 && NUMBER_WORDS.get(tokens[index-2]?.value)<100
   && NUMBER_WORDS.get(tokens[index-1]?.value)<10 && [19,20].includes(NUMBER_WORDS.get(tokens[index+1]?.value));
+const NUMBER_BREAK = "qqnumberbreakqq", DECADE_DIGITS = {twenties: 2, thirties: 3, forties: 4, fifties: 5, sixties: 6, seventies: 7, eighties: 8, nineties: 9};
+const fractionDigits = words => words.trim().split(/\s+/u).map(word => NUMBER_WORDS.get(word.toLowerCase())).join("");
 export function comparableWords(rows) {
   const raw = rows.flatMap((row, rowIndex) => wordsOf(String(row.text || "")
     .replace(/\$([\d,]+(?:\.\d{1,2})?)/gu, (_match, amount) => `${amount}${/\b(?:million|billion|trillion)\b/iu.test(String(rows[rowIndex + 1]?.text || "")) ? "" : " dollars"}`)
-    .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (zero|one|two|three|four|five|six|seven|eight|nine) point (zero|one|two|three|four|five|six|seven|eight|nine)\b/giu, (_match, tens, units, fraction) => `${NUMBER_WORDS.get(tens.toLowerCase()) + NUMBER_WORDS.get(units.toLowerCase())}.${NUMBER_WORDS.get(fraction.toLowerCase())}`)
-    .replace(/\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) point (zero|one|two|three|four|five|six|seven|eight|nine)\b/giu, (_match, whole, fraction) => `${NUMBER_WORDS.get(whole.toLowerCase()) ?? whole}.${NUMBER_WORDS.get(fraction.toLowerCase())}`)
+    // Every fraction digit counts: "one point zero four billion" is 1.04 billion (EP001 2026-10-22 parsed it as 5 billion).
+    .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (zero|one|two|three|four|five|six|seven|eight|nine) point((?: (?:zero|one|two|three|four|five|six|seven|eight|nine))+)\b/giu, (_match, tens, units, fraction) => `${NUMBER_WORDS.get(tens.toLowerCase()) + NUMBER_WORDS.get(units.toLowerCase())}.${fractionDigits(fraction)}`)
+    .replace(/\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) point((?: (?:zero|one|two|three|four|five|six|seven|eight|nine))+)\b/giu, (_match, whole, fraction) => `${NUMBER_WORDS.get(whole.toLowerCase()) ?? whole}.${fractionDigits(fraction)}`)
+    // "the nineteen thirties" is what a recogniser writes as "1930s".
+    .replace(/\b(eighteen|nineteen|twenty) (twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b/giu, (_match, century, decade) => `${NUMBER_WORDS.get(century.toLowerCase())}${DECADE_DIGITS[decade.toLowerCase()]}0s`)
     .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten) and a quarter\b/giu, (_match, whole) => `${NUMBER_WORDS.get(whole.toLowerCase())}.25`)
     .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten) and a half\b/giu, (_match, whole) => `${NUMBER_WORDS.get(whole.toLowerCase())}.5`)
     .replace(/\b(\d+)(?:st|nd|rd|th)\b/gu, "$1")
-    .replace(/(?<=\d),(?=\d{3}\b)/gu, "").replace(/(?<=\d)(?=\p{L})|(?<=\p{L})(?=\d)/gu, " ").replace(/%/gu, " percent ")).flatMap(sourceWord => {
+    .replace(/(?<=\d),(?=\d{3}\b)/gu, "")
+    // Spoken punctuation ends a number: "June nineteen thirty-four, five thousand two hundred eighteen" is 1934 then 5218 (one group gave 3059).
+    .replace(/[,;:!?]+(?=\s|$)|\.(?=\s|$)/gu, ` ${NUMBER_BREAK} `)
+    .replace(/(?<=\d)(?=\p{L})|(?<=\p{L})(?=\d)/gu, " ").replace(/%/gu, " percent ")).flatMap(sourceWord => {
     const source = sourceWord.replace(/['’]/gu, "");
     const normalizedSource = ({center:"centre", centers:"centres", centered:"centred", centering:"centring", color:"colour", colors:"colours", colored:"coloured", coloring:"colouring", honor:"honour", honored:"honoured", honoring:"honouring", labor:"labour", traveled:"travelled", traveling:"travelling", theater:"theatre", theaters:"theatres", ton:"tonne", tons:"tonnes", crow:"crowe", powerplant:"power plant", nonindustrial:"non industrial", storey:"story", storeys:"stories", authorized:"authorised", authorizes:"authorises", authorization:"authorisation"})[source] || source;
     const normalized = normalizedSource.split(/\s+/u).map(word => /^\d+(?:st|nd|rd|th)$/u.test(word) ? word.replace(/(?:st|nd|rd|th)$/u, "") : word);
@@ -34,6 +42,7 @@ export function comparableWords(rows) {
   }));
   const normalized = [];
   for (let index = 0; index < raw.length;) {
+    if (raw[index].value === NUMBER_BREAK) { index++; continue; }
     if (raw[index].value === "and" && isNumberToken(raw[index - 1]?.value) && isNumberToken(raw[index + 1]?.value)
       && !(isNumericLiteral(raw[index - 1].value) && isNumericLiteral(raw[index + 1].value)) && !isYearJoiner(raw,index)) { index++; continue; }
     if (!isNumberToken(raw[index].value)) { normalized.push({value:raw[index].value,startIndex:raw[index].rowIndex,endIndex:raw[index].rowIndex}); index++; continue; }
@@ -42,10 +51,12 @@ export function comparableWords(rows) {
     const groupStart = index;
     const startIndex = raw[index].rowIndex;
     while (index < raw.length && (isNumberToken(raw[index].value) || raw[index].value === "and" && isNumberToken(raw[index - 1]?.value) && isNumberToken(raw[index + 1]?.value)
-      && !(isNumericLiteral(raw[index - 1].value) && isNumericLiteral(raw[index + 1].value)) && !isYearJoiner(raw,index))) {
+      && !(isNumericLiteral(raw[index - 1].value) && isNumericLiteral(raw[index + 1].value)) && !isYearJoiner(raw,index)
+      // A comma after a scale word continues the number: "forty-eight million, eight hundred ninety thousand, ..." is one amount.
+      || raw[index].value === NUMBER_BREAK && ["thousand", "million", "billion"].includes(raw[index - 1]?.value) && isNumberToken(raw[index + 1]?.value || ""))) {
       const prior = raw[index - 1];
       if (group.length > 0 && /^\d+$/u.test(raw[index].value) && /^\d+$/u.test(prior?.value || "") && raw[index].rowIndex !== prior.rowIndex) break;
-      if (raw[index].value !== "and") group.push(NUMBER_WORDS.get(raw[index].value) ?? Number(raw[index].value));
+      if (raw[index].value !== "and" && raw[index].value !== NUMBER_BREAK) group.push(NUMBER_WORDS.get(raw[index].value) ?? Number(raw[index].value));
       index++;
     }
     if (raw[groupStart - 1]?.value === "minute" && group.length === 3) {
@@ -98,8 +109,46 @@ function matchBeatAt(byText,expected,start){
   }
   return {inputIndex,expectedIndex};
 }
-export function mapBeatSpans(pkg, alignment) {
-  const byText=comparableWords(alignment.words);
+// ASR tolerance (EP001 2026-10-22: nine false mismatches sent P02 into futile AI33 re-reads of unchanged audio; the number parser
+// fixes above removed six, "damsite" heard "dam site" and "wait" heard "weight" remained). Used only when the exact ordered match
+// fails: a numeric run matches only an equal run or one with the same total ("15946" heard "15000 946"), so a wrong number still
+// fails; a compound may match two heard words; and at most floor(6%) other word errors per beat, never more than two in a row, are
+// accepted (a short beat gets none). A wrong, missing or extra sentence still fails (long error runs, unassigned words).
+const NUMERIC_TOKEN=/^\d+(?:\.\d+)?$/u;
+export const ASR_TOLERANCE=Object.freeze({errorRate:0.06,maxConsecutiveErrors:2,searchStarts:8});
+function collapseNumericRuns(values){
+  const out=[];
+  values.forEach((value,index)=>{const num=NUMERIC_TOKEN.test(value),prior=out.at(-1);if(num&&prior?.num&&prior.to===index-1){prior.to=index;prior.value+=` ${value}`;}else out.push({value,num,from:index,to:index});});
+  return out;
+}
+function alignBeatTolerant(heard,expected,start){
+  const m=expected.length,n=Math.min(heard.length-start,Math.ceil(m*1.25)+6);
+  if(m===0||n<=0)return null;
+  const total=run=>run.value.split(" ").reduce((sum,value)=>sum+Number(value),0);
+  const same=(h,e)=>h.num&&e.num?h.value===e.value||Math.abs(total(h)-total(e))<1e-9:!h.num&&!e.num&&sameNarrationWord(h.value,e.value);
+  const INF=Number.POSITIVE_INFINITY,cost=Array.from({length:m+1},()=>new Array(n+1).fill(INF)),move=Array.from({length:m+1},()=>new Array(n+1).fill(null));
+  cost[0][0]=0;
+  for(let i=0;i<=m;i++)for(let j=0;j<=n;j++){
+    const here=cost[i][j];if(here===INF)continue;
+    const relax=(ni,nj,add,op)=>{if(ni<=m&&nj<=n&&here+add<cost[ni][nj]){cost[ni][nj]=here+add;move[ni][nj]={i,j,op};}};
+    // A number is never a tolerated error: no numeric substitution, deletion or insertion (a wrong year still fails).
+    if(i<m&&j<n){const matched=same(heard[start+j],expected[i]);if(matched||!(heard[start+j].num&&expected[i].num))relax(i+1,j+1,matched?0:1,matched?"match":"sub");}
+    if(i<m&&j+1<n&&!expected[i].num&&!heard[start+j].num&&!heard[start+j+1].num&&`${heard[start+j].value}${heard[start+j+1].value}`===expected[i].value)relax(i+1,j+2,0,"compound");
+    if(i<m&&j>0&&!expected[i].num)relax(i+1,j,1,"del");
+    if(j<n&&i>0&&!heard[start+j].num)relax(i,j+1,1,"ins");
+  }
+  const budget=Math.floor(m*ASR_TOLERANCE.errorRate);let best=null;
+  for(let j=1;j<=n;j++)if(cost[m][j]<=budget&&(!best||cost[m][j]<best.cost))best={cost:cost[m][j],end:j};
+  if(!best)return null;
+  const ops=[];for(let i=m,j=best.end;i>0||j>0;){const step=move[i][j];if(!step)return null;ops.unshift({op:step.op,expected:step.i<i?expected[step.i]:null,heard:step.j<j?heard[start+step.j]:null});i=step.i;j=step.j;}
+  let run=0,maxRun=0;for(const row of ops){run=["sub","del","ins"].includes(row.op)?run+1:0;maxRun=Math.max(maxRun,run);}
+  if(maxRun>ASR_TOLERANCE.maxConsecutiveErrors)return null;
+  if(ops[0]?.op!=="match"&&ops[0]?.op!=="compound")return null;
+  const differences=ops.filter(row=>row.op!=="match"||row.expected?.num&&row.heard?.num&&row.expected.value!==row.heard.value).map(row=>({op:row.op,expected:row.expected?.value??null,heard:row.heard?.value??null}));
+  return {endRun:start+best.end-1,cost:best.cost,differences};
+}
+export function mapBeatSpans(pkg, alignment, {onTolerated=row=>process.stderr.write(`P02_ASR_TOLERATED ${JSON.stringify(row)}\n`)}={}) {
+  const byText=comparableWords(alignment.words),heardRuns=collapseNumericRuns(byText.map(row=>row.value));
   const spans=[],mismatches=[];let cursor=0;
   for (const beat of pkg.beats) {
     const expected=comparableWords([{text:beat.narration}]).map(row=>row.value);
@@ -110,6 +159,13 @@ export function mapBeatSpans(pkg, alignment) {
       const match=matchBeatAt(byText,expected,start);
       if(match.expectedIndex===expected.length){found=start;foundEnd=match.inputIndex-1;break;}
       if(match.expectedIndex>best.matched)best={matched:match.expectedIndex,inputIndex:match.inputIndex};
+    }
+    if(found<0){
+      const firstRun=heardRuns.findIndex(run=>byText[run.from].startIndex>=cursor),expectedRuns=collapseNumericRuns(expected);
+      for(let run=Math.max(0,firstRun);firstRun>=0&&run<Math.min(heardRuns.length,firstRun+ASR_TOLERANCE.searchStarts);run++){
+        const tolerant=alignBeatTolerant(heardRuns,expectedRuns,run);
+        if(tolerant){found=heardRuns[run].from;foundEnd=heardRuns[tolerant.endRun].to;onTolerated({beatId:beat.beatId,cost:tolerant.cost,differences:tolerant.differences});break;}
+      }
     }
     if(found<0){const heard=best.inputIndex>=0?byText[best.inputIndex]:undefined,index=Math.max(0,best.matched);mismatches.push({beatId:beat.beatId,expectedWordIndex:index,expectedWord:expected[index]??null,heardWord:heard?.value??null,heardAtMs:heard?alignment.words[heard.startIndex].startMs:null,narration:String(beat.narration??"")});continue;}
     const start=alignment.words[byText[found].startIndex],end=alignment.words[byText[foundEnd].endIndex];
