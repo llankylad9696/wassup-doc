@@ -69,3 +69,23 @@ test("an append-only ledger is parsed incrementally; a rewrite or malformed tail
     assert.equal(readReuseLedger({ledgerPath}).length, 150000);
   } finally { fs.readSync = originalRead; fs.rmSync(root, {recursive: true, force: true}); }
 });
+
+test("a ledger past its size bound keeps the last two rows per unit plus the recent window", async () => {
+  const {compactReuseLedgerRows} = await import("./lib/reuse_ledger.mjs");
+  const row = (unitId, identity) => ({step: "selected-test", unitId, identitySha256: identity.repeat(64), outcome: "ran", missReason: null, componentDigests: {source: "b".repeat(64)}});
+  const rows = [row("a", "1"), row("b", "1"), row("a", "2"), row("a", "3"), row("c", "1"), row("a", "4")];
+  assert.deepEqual(compactReuseLedgerRows(rows, 1).map(value => `${value.unitId}${value.identitySha256[0]}`), ["b1", "a3", "c1", "a4"]);
+  assert.equal(compactReuseLedgerRows(rows, 10).length, rows.length, "rows inside the recent window are all kept");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reuse-ledger-compact-")), ledgerPath = path.join(root, "ledger.jsonl");
+  try {
+    for (const value of rows) appendReuseLedgerRow({ledgerPath, row: value});
+    const before = readReuseLedger({ledgerPath}).length;
+    const {previous} = appendReuseLedgerRow({ledgerPath, row: row("a", "5"), compactBytes: 1, recentRows: 1});
+    assert.equal(previous.identitySha256, "4".repeat(64));
+    const after = readReuseLedger({ledgerPath});
+    assert.equal(before, 6);
+    assert.deepEqual(after.filter(value => value.unitId === "a").map(value => value.identitySha256[0]), ["4", "5"], "the audit still sees last and previous");
+    assert.ok(after.some(value => value.unitId === "b") && after.some(value => value.unitId === "c"));
+    assert.deepEqual(fs.readdirSync(root).sort(), ["ledger.jsonl"], "no temp or lock file is left behind");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});

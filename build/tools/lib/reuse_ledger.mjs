@@ -108,7 +108,21 @@ export function readReuseLedger({ledgerPath}) {
   return ledgerRows(path.resolve(ledgerPath));
 }
 
-export function appendReuseLedgerRow({ledgerPath, row}) {
+// Retention (storage): consumers read the last two rows per step/unit (the reuse audit compares last with previous) and
+// recent hit rates, so a ledger past COMPACT_BYTES keeps exactly those plus the newest RECENT_ROWS rows (the shared ledger
+// reached 105 MB / 141k rows by 2026-10-22).
+export const REUSE_LEDGER_COMPACT_BYTES = 32 * 1024 * 1024, REUSE_LEDGER_RECENT_ROWS = 20000;
+export function compactReuseLedgerRows(rows, recentRows = REUSE_LEDGER_RECENT_ROWS) {
+  const seen = new Map(), keep = new Array(rows.length).fill(false);
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const key = `${rows[index].step}\0${rows[index].unitId}`, count = seen.get(key) || 0;
+    keep[index] = index >= rows.length - recentRows || count < 2;
+    seen.set(key, count + 1);
+  }
+  return rows.filter((_, index) => keep[index]);
+}
+
+export function appendReuseLedgerRow({ledgerPath, row, compactBytes = REUSE_LEDGER_COMPACT_BYTES, recentRows = REUSE_LEDGER_RECENT_ROWS}) {
   if (typeof ledgerPath !== "string" || !path.isAbsolute(ledgerPath)) throw new TypeError("ledgerPath must be an absolute caller-supplied path");
   const clean = validateReuseLedgerRow(row), file = path.resolve(ledgerPath);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -118,7 +132,15 @@ export function appendReuseLedgerRow({ledgerPath, row}) {
     for (let index = before.length - 1; index >= 0 && !last; index--) if (before[index].step === clean.step && before[index].unitId === clean.unitId) last = before[index];
     // Append a complete serialized row with one write while holding the cooperative lock.
     const fd = fs.openSync(file, "a", 0o600);
-    try { fs.writeSync(fd, `${JSON.stringify(clean)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    let size;
+    try { fs.writeSync(fd, `${JSON.stringify(clean)}\n`); fs.fsyncSync(fd); size = fs.fstatSync(fd).size; } finally { fs.closeSync(fd); }
+    if (size > compactBytes) {
+      // Still under the lock; temp file + rename never exposes a partial ledger, and the new inode makes readers re-read.
+      const kept = compactReuseLedgerRows(readReuseLedger({ledgerPath: file}), recentRows), temporary = `${file}.${process.pid}.compact`;
+      fs.writeFileSync(temporary, kept.map(value => `${JSON.stringify(value)}\n`).join(""), {flag: "wx", mode: 0o600});
+      try { fs.renameSync(temporary, file); } catch (error) { fs.rmSync(temporary, {force: true}); throw error; }
+      process.stderr.write(`REUSE_LEDGER_COMPACTED bytes=${size} rows=${kept.length}\n`);
+    }
     return {row: clean, previous: last || null};
   });
 }
