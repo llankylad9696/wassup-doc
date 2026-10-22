@@ -188,7 +188,10 @@ export async function produceP05(context){
     const dispatchSearch=context.services?.p05SearchDispatch??dispatchProviderSearch;
     let result;
     try{
-      result=await dispatchSearch({context,plan:searchPlan,queries:steps.map(step=>step.query),pagesPerQuery:Math.max(...steps.map(step=>step.page)),allowQuery:value=>{const query=value?.queryVariant||value;return allow.has(`${query.requirementId}\0${query.providerId}\0${query.variantId}`)&&p05DispatchAllowed(context.root,budget);}});
+      // One query can be stepped at two pages in a round; the frontier pages by pagesPerQuery and refuses a repeated query
+      // identity (EP001 P05 SCHEMA_MISMATCH "duplicate query variant identity", 2026-10-22), so each query is sent once.
+      const queries=[...new Map(steps.map(step=>{const query=step.query?.queryVariant||step.query;return [`${query.requirementId} ${query.providerId} ${query.canonicalKey}`,step.query];})).values()];
+      result=await dispatchSearch({context,plan:searchPlan,queries,pagesPerQuery:Math.max(...steps.map(step=>step.page)),allowQuery:value=>{const query=value?.queryVariant||value;return allow.has(`${query.requirementId}\0${query.providerId}\0${query.variantId}`)&&p05DispatchAllowed(context.root,budget);}});
     }catch(error){budget.save();throw error;}
     budget.save();pauseAtBoundary();
     const incomingQueries=result?.queryLedger||[],incomingCandidatesLedger=result?.candidateLedger||[],incomingRecords=(result?.candidateRecords||[]).map(reprojectCandidateRights);

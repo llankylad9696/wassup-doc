@@ -117,6 +117,9 @@ async function runFixture({requirements,seedMediaType="image",extraSeeds={},judg
     const context={root,episode,runId,jobId:"job-w683-fixture",stageId:"P05",paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")},profile:cap.profile,channelProfile:cap.profile,capabilitySnapshot:cap.snapshot,
       policy:{productionLunaTransport:{policyHash:"fixture"}},services:{...(wallClock?{p05WallClock:wallClock}:{}),p05SearchPlan:async()=>({providers:{},queryRows:searchRowsFor(requirements)}),
         p05SearchDispatch:async({queries})=>{
+          // The real frontier refuses a repeated query identity (EP001 P05 2026-10-22): every dispatch carries each query once.
+          const identities=queries.map(value=>{const query=value.queryVariant||value;return `${query.requirementId} ${query.providerId} ${query.canonicalKey}`;});
+          assert.equal(new Set(identities).size,identities.length,"P05 dispatched a query identity twice");
           const queryLedger=[],candidateLedger=[],candidateRecords=[];
           for(const value of queries){const query=value.queryVariant||value,mediaType=value.resolvedRequest?.mediaType||"image",candidateId=`found-${query.requirementId.slice(-4)}-${query.variantId}`;const row=queryRow(query.requirementId,query.providerId,query.variantId,[candidateId],mediaType);
             queryLedger.push(row.query);candidateLedger.push(row.candidate);candidateRecords.push(candidate(candidateId,query.providerId,mediaType,query.variantId));}
