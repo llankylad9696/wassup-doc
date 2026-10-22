@@ -8,6 +8,9 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {authorScript, scoreDraft, writeP01Package} from "./lib/script_authoring.mjs";
 import {loadDraftCheckpoints} from "./author_script.mjs";
+import {spawnSync} from "node:child_process";
+import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
+import {preflightNarrationTiming} from "./validate_script_package.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const policy = {sensitive: {titleThumbnailForbiddenTerms: ["gore", "murder", "dead body"]}};
@@ -233,6 +236,22 @@ function testPackageWriter() {
     const manifest = JSON.parse(fs.readFileSync(path.join(packageDir, "authoring_manifest.json"), "utf8"));
     assert.equal(manifest.drafts[0].score.score, 0);
     assert.deepEqual(manifest.routes.tasks, ["script-draft"]);
+
+    // Re-authoring keeps the previous run's narration alignment, which any engine release makes stale (EP001 A04 re-run
+    // 2026-10-22 failed channel-standards-unavailable). A04 precedes A05, so stale times re-hooks from beat estimates, recorded.
+    const gitRun = (...args) => { const run = spawnSync("git", args, {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false}); assert.equal(run.status, 0, run.stderr); };
+    gitRun("init", "-q"); gitRun("-c", "user.email=t@example.test", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "engine");
+    assert.deepEqual(preflightNarrationTiming({root: tempRoot, episodeId: "EP002"}), {transcript: null, timingFallback: "NARRATION_ALIGNMENT_MISSING"});
+    const audioFile = path.join(tempRoot, "fixture-voice.mp3"); fs.writeFileSync(audioFile, "fixture narration audio bytes");
+    const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
+    const transcript = {audioSha256: audioHash, audioDurationMs: 1000, sampleRateHz: 48000, audioFile: "fixture-voice.mp3", words: [{text: "Engineers", start: 0, end: 0.3, confidence: 0.99}]};
+    fs.mkdirSync(path.join(tempRoot, "videos", "EP002", "build", "transcript"), {recursive: true});
+    fs.writeFileSync(path.join(tempRoot, "videos", "EP002", "build", "transcript", "audio.json"), JSON.stringify(transcript));
+    writeNarrationAlignmentArtifact({root: tempRoot, episode: "EP002", artifact: adaptRetainedS05({transcript, audio: {sha256: audioHash, durationMs: 1000, sampleRateHz: 48000}, chapters: [], episodeId: "EP002", engineCommit: "a".repeat(40)})});
+    assert.deepEqual(preflightNarrationTiming({root: tempRoot, episodeId: "EP002"}), {transcript: null, timingFallback: "NARRATION_ALIGNMENT_STALE"});
+    // Only missing/stale fall back: an alignment that disagrees with its retained transcript still fails.
+    fs.writeFileSync(path.join(tempRoot, "videos", "EP002", "build", "transcript", "audio.json"), "{not json");
+    assert.throws(() => preflightNarrationTiming({root: tempRoot, episodeId: "EP002"}), error => error.code === "NARRATION_ALIGNMENT_SCHEMA");
   } finally {
     fs.rmSync(tempRoot, {recursive: true, force: true});
   }

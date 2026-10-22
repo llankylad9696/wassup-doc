@@ -903,7 +903,7 @@
     },
     {
       "id": "authoring-typed-anchors-grounded",
-      "statement": "Every authored package beat carries typed anchors (orgs, people, places, dates, objects, actions) from the grounded script-anchors pass: each label's content words appear in the beat narration or its cited claims, dates carry a year the cited claims state, and the episode has at least one grounded place, date, action and entity so P01 can bind and inherit context. There is no shot-bank fallback. A narration part is re-synthesized only when its text, voice, speed or locked profile changed.",
+      "statement": "Every authored package beat carries typed anchors (orgs, people, places, dates, objects, actions) from the grounded script-anchors pass: each label's content words appear in the beat narration or its cited claims, dates carry a year the cited claims state, and the episode has at least one grounded place, date, action and entity so P01 can bind and inherit context. A reflective beat with no concrete subject keeps honestly empty anchor arrays (P01 inherits each kind from the nearest anchored beat, same chapter first); every chapter needs at least one anchored beat. There is no shot-bank fallback. A narration part is re-synthesized only when its text, voice, speed or locked profile changed.",
       "source": "Director fix 2026-10-22 (EP001 P01 KEYWORD_ONLY_CONTEXT: shot-bank titles were the only anchors)",
       "enforcement": [
         {
@@ -920,6 +920,17 @@
           "kind": "validator",
           "file": "build/tools/tts_ai33.mjs",
           "symbol": "reusableNarrationPart"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_script_package.mjs",
+          "symbol": "validateScriptPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_spoken_text.mjs",
+          "symbol": "writeChapter",
+          "assertion": "no beat in the chapter has a typed anchor to inherit"
         },
         {
           "kind": "test",

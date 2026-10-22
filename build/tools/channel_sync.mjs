@@ -54,15 +54,22 @@ function overlayEngineRelease(root, releaseRef) {
   for (const record of String(git(root, ["ls-files", "-s", "-z"]).stdout).split("\0").filter(Boolean)) {
     const tab = record.indexOf("\t"); index.set(record.slice(tab + 1).replaceAll("\\", "/"), record.slice(0, tab).split(" ")[1]);
   }
+  // Indexed release artifacts are re-hashed from disk in ONE git process: a hash-object spawn per file (1658 release
+  // artifacts, mostly trace sets) was 193 s of a 208 s ship l sync (2026-10-22).
+  const onDisk = expected.filter(row => index.get(row.path) === row.objectId && (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, row.path)) && (() => {
+    try { const stat = fs.lstatSync(path.join(root, row.path)); return stat.isFile() && !stat.isSymbolicLink(); } catch { return false; }
+  })());
+  const diskHashes = new Map();
+  if (onDisk.length) {
+    const hashed = spawnSync("git", ["hash-object", "--no-filters", "--stdin-paths"], {cwd: root, input: onDisk.map(row => path.join(root, row.path)).join("\n") + "\n", encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024});
+    const lines = String(hashed.stdout || "").trim().split(/\r?\n/);
+    if (hashed.error || hashed.status !== 0 || lines.length !== onDisk.length) throw new Error(`git hash-object --stdin-paths failed for ${onDisk.length} release artifact(s): ${hashed.error?.message || String(hashed.stderr || "").trim() || `${lines.length} hashes`}`);
+    onDisk.forEach((row, position) => diskHashes.set(row.path, lines[position]));
+  }
   const restore = expected.filter(row => {
     if (index.get(row.path) !== row.objectId) return true;
     if (!(policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, row.path))) return false;
-    const file = path.join(root, row.path);
-    try {
-      const stat = fs.lstatSync(file);
-      if (!stat.isFile() || stat.isSymbolicLink()) return true;
-    } catch { return true; }
-    return git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId;
+    return diskHashes.get(row.path) !== row.objectId;
   }).map(row => row.path);
   const remove = [...index.keys()].filter(relative => engineOwnedUnder(policy, relative) && !expectedPaths.has(relative));
   // Fail closed on a suspicious mass removal (a policy that stopped classifying channel files as channel-owned).

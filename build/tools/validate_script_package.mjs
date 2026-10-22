@@ -330,6 +330,14 @@ function beatNarrationLine(beatsText, beatId) {
 }
 
 /** Pure contract check shared by script-loop fixtures and the stage entrypoint. */
+export function preflightNarrationTiming({root, episodeId}) {
+  try { return {transcript: loadNarrationTimingSource({root, episodeId}), timingFallback: null}; }
+  catch (error) {
+    if (error?.code !== "NARRATION_ALIGNMENT_MISSING" && error?.code !== "NARRATION_ALIGNMENT_STALE") throw error;
+    return {transcript: null, timingFallback: error.code};
+  }
+}
+
 export function validateScriptPackage({root = process.cwd(), episode, locale, abbreviations} = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) return {ok: false, errors: ["episode must match EP###"]};
@@ -492,10 +500,14 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     if (!Array.isArray(beat.visualAnchors) || beat.visualAnchors.length < 2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);
     if (!Array.isArray(beat.queryFamilies) || beat.queryFamilies.length < 2) errors.push(`${beat.id}: at least two queryFamilies required`);
     if (!beat.visualIntent || typeof beat.visualIntent !== "string") errors.push(`${beat.id}: visualIntent missing`);
-    if (!beat.anchors || typeof beat.anchors !== "object" || Array.isArray(beat.anchors) || !Object.values(beat.anchors).some(value => Array.isArray(value) && value.length)) errors.push(`${beat.id}: typed anchors object missing or empty`);
+    if (!beat.anchors || typeof beat.anchors !== "object" || Array.isArray(beat.anchors) || !Object.values(beat.anchors).every(Array.isArray)) errors.push(`${beat.id}: typed anchors object missing or malformed`);
     if (!Array.isArray(beat.sourceIds) || !beat.sourceIds.length) errors.push(`${beat.id}: sourceIds missing`);
     for (const id of beat.sourceIds || []) if (!sourceIds.has(id)) errors.push(`${beat.id}: unknown source ${id}`);
   }
+  // A reflective beat with no concrete who/where/when keeps honestly empty anchors (EP001 b07-p3 "ninety-six is a floor, not a
+  // ceiling"): P01 inherits each kind from the nearest anchored beat, same chapter first. A whole chapter without one cannot.
+  const anchoredChapters = new Set(beatsList.filter(beat => beat.anchors && typeof beat.anchors === "object" && Object.values(beat.anchors).some(value => Array.isArray(value) && value.length)).map(beat => beat.chapterBeatId || beat.id));
+  for (const chapter of new Set(beatsList.map(beat => beat.chapterBeatId || beat.id))) if (!anchoredChapters.has(chapter)) errors.push(`${chapter}: no beat in the chapter has a typed anchor to inherit`);
   for (const source of sourcesList) {
     if (!source.id || !source.url || !source.title || !source.accessedAt) errors.push(`source ${source.id || "?"}: requires id,url,title,accessedAt`);
     if (!/^https?:\/\//i.test(source.url || "")) errors.push(`source ${source.id}: invalid URL`);
@@ -520,11 +532,10 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
       // The S05 transcript times re-hook anchors where they are actually spoken (beat starts overstated gaps).
       // Authoring (A04) precedes narration audio, so before A05 there is no alignment yet: the evaluator then times anchors
-      // from beat estimates, exactly as the A04 draft loop does (W703). Only a missing alignment falls back; a present but
-      // invalid one still fails.
-      let transcript = null;
-      try { transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode}); }
-      catch (error) { if (error?.code !== "NARRATION_ALIGNMENT_MISSING") throw error; }
+      // from beat estimates, exactly as the A04 draft loop does (W703). A re-authored episode keeps the previous run's
+      // alignment, which every engine release marks stale (EP001 re-author 2026-10-22); A05/P00 rebuild it, so stale also falls
+      // back, recorded below. A schema-invalid or audio-mismatched alignment still fails.
+      const {transcript, timingFallback} = preflightNarrationTiming({root, episodeId: normalizedEpisode});
       const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true, transcript});
       const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
       const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));
@@ -536,6 +547,7 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
       standardsAudit.findings.push(...similarity.errors.map(message => ({type: "hard-fail", code: "CHANNEL_SCRIPT_SIMILARITY", message})));
       errors.push(...similarity.errors.map(message => "channel-script-similarity-fail: " + message));
       standardsAudit.warnings.push(...checked.warnings);
+      if (timingFallback) standardsAudit.warnings.push(`re-hook timing from beat estimates: ${timingFallback}`);
     }
   } catch (error) {
     standardsAudit = {schemaVersion: 1, episode: normalizedEpisode, status: "FAIL", findings: [{type: "hard-fail", code: "CHANNEL_STANDARDS_UNAVAILABLE", message: error.message}]};

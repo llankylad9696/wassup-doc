@@ -145,6 +145,23 @@ try {
   writeScriptAuthoringManifest({root: tempRoot, episode: fixtureEpisode});
   const accepted = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
   assert.equal(accepted.ok, true, accepted.errors.join("\n"));
+
+  // A reflective beat with no concrete who/where/when keeps honestly empty anchors when its chapter has one to inherit
+  // (P01 inherits per kind, same chapter first; EP001 b07-p3 2026-10-22). A chapter with no anchor at all still fails.
+  const chapterBeats = anchors => [{...makeBeat("The bridge opened to the public in nineteen thirty-one."), chapterBeatId: "bridge"},
+    {...makeBeat("Why does that matter to anyone today?"), id: "bridge_reflection", chapterBeatId: "bridge", anchors}];
+  const writeChapter = beatsList => {
+    const prose = `${beatsList.map(beat => beat.narration).join("\n\n")}\n`;
+    fs.writeFileSync(path.join(episodeDir, "script.md"), prose);
+    fs.writeFileSync(path.join(episodeDir, "narration.txt"), prose);
+    fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: beatsList}, null, 2));
+    fs.writeFileSync(path.join(episodeDir, "sources.json"), JSON.stringify({sources: [source], claims: [], claimBindings: beatsList.map(beat => ({beatId: beat.id, claimIds: [], sourceIds: [source.id]})), unmatchedFactualSentences: []}, null, 2));
+    writeScriptAuthoringManifest({root: tempRoot, episode: fixtureEpisode});
+    return validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"}).errors.filter(error => /anchor/.test(error));
+  };
+  assert.deepEqual(writeChapter(chapterBeats({objects: [], places: []})), [], "an empty beat inherits from its anchored chapter");
+  assert.ok(writeChapter(chapterBeats({objects: "bridge"})).includes("bridge_reflection: typed anchors object missing or malformed"));
+  assert.deepEqual(writeChapter(chapterBeats({objects: []}).map(beat => ({...beat, anchors: {objects: []}}))), ["bridge: no beat in the chapter has a typed anchor to inherit"]);
 } finally {
   const tempPath = path.resolve(tempRoot), tempBase = path.resolve(os.tmpdir()) + path.sep;
   if (!tempPath.startsWith(tempBase)) throw new Error(`refusing to remove test directory outside temp root: ${tempPath}`);
