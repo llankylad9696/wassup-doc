@@ -6599,3 +6599,20 @@ NEXT: ship n adopts -> rerun authoring (A04 onward) + bridge-author answers -> p
   rehearsal test of that whole section to W705 (with the pilot-fix batch).
 RUNNING: bridge watch -> .tmp/bridge_watch.log; on pending: pending-groups --max-requests 4 -> bridge-author agents -> submit-answers -> re-arm.
 NEXT: A04 drafts (many Opus requests) -> A05/A06 -> pilot_episode.sh right after A04 writes the package.
+
+## UPDATE 516 (2026-10-22 ~04:00, Opus) - A04 rehearsal in scratch (no ship per defect); 8 A04 defects fixed in main
+- Real EP001 A04 in the channel failed on script-brief quotes (U+00A0 in comments vs ordinary spaces). Fixed the class (quoteKey,
+  6e266a56f) and corrected our own bridge answer + the llm-cache entry (renamed the stale one *.rejected-nbsp; AppData, no deletes).
+  Then script-outline hit the 90k-token bridge ceiling (raw research + shot bank in every prompt).
+- New approach (no ship per defect): plan/tools/rehearse_a04.mjs runs the real A04 (main engine code, real routes, Opus via bridge)
+  on a scratch copy .tmp/rehearsal/titanic-works-a04; claude_bridge serves rehearsal roots; --fresh keeps bridge answers;
+  .tmp/reuse_answers.mjs + .tmp/bridge_next.sh replay identical requests. Fixed in main (9afda0b71): compact prompt projections;
+  hook lab states+enforces word/number/sentence limits with one bounded repair; outline enforces one-sentence rehooks <= 26 words
+  and paid loops with one bounded repair; draft rules state re-hook spacing from the standard (106-178 words); review findings bind
+  their band from the score card. Rehearsal reached draft two before the outline-level defects forced a new outline.
+- Bridge wait is 20 min; Opus drafts by bridge-author take ~35 min, so the rehearsal times out and is resumed (same request IDs).
+- W705b/W705d were refused (Design line had trailing text); fixed and redispatched (running, worktrees at 93023998d).
+RUNNING: rehearse_a04 (log .tmp/rehearse_a04.log); outline request 6a7888566addf89306dfdb354d5c8ab0 being answered; lanes W705b/W705d.
+NEXT: drive the rehearsal to REHEARSE_A04 PASS (answer each pending request; resume after bridge timeouts) -> ship once with all A04
+  fixes + W705b/d -> real channel A04 (answers replayed: same prompts) -> A05/A06 -> pilot.
+Backlog: creative-call ceiling blocks resume after a failed validation; llm-cache replays invalid outputs; topic-filter audience insights.
