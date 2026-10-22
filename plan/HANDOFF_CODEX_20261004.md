@@ -7006,3 +7006,18 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - Next batch also: P02 publish script-text word layer (P03 prompts show ASR digits "582 miles"); bridge-expiry should be
   typed/surfaced (not QUOTA_EXHAUSTED) and the director watch loop must keep registration renewed; supervisor status fix
   443d7282c; P01 place tagging picks comparison cities (San Francisco/NYC); speed backlog from UPDATE 536.
+
+## UPDATE 538 (2026-10-22 ~22:20Z, Opus) - ship p started (batch: captions, providers, supervisor, watcher, bridge, P03)
+- EP001: P03 PASSED (67/67 visual plans via bridge), P04 PASSED, P05 running at ship start (ship drains it).
+- P04 finding: Wikimedia + commons-agency excluded from live search ("qualification-stale"): their receipts are
+  credential-changed, which the export refuses, but the refresh planner judged age only and never re-probed them.
+  LoC/USGS/NOAA/freesound/klipy/logo-dev are route-not-qualified (contract routeState) - backlog, fix providers.
+  Shot-bank archive items still seed 1-2 per shot; live search reached only pexels/pixabay/usgs-3dep in the 10-min
+  budget (CPU 727 s; profile P04 demand loop - backlog). P04 demand report counts have=0 where recompute gives 1-2.
+- Ship p cherry-picks: 443d7282c supervisor status, 8ffbc2b08 captions (P12 blocker), 79fc1ee39 bridge-expiry
+  messages, a4970beab watcher elapsed defer, 9ebd48847 P03 concurrency 128, 88e9cd71b qualification refresh uses
+  export reuse window + ship refreshes 48 h ahead. Log: plan/orders/W449/ship_20261022p_runner.out.
+- After adopt: P04 inputs change (qualification snapshot) -> P04 re-runs with Wikimedia/commons; P05 reuses reviews.
+- Open: p12-watchthrough-image route requalify exit 75 (ship o) - must be qualified before P12. P01 place tags pick
+  comparison cities. P02 script-word layer post-EP001.
+- Bridge: registered to 07:18Z 2026-10-23; P05 Haiku visual-judge requests -> bridge-haiku agents (HAIKU_BRIEF lines).
