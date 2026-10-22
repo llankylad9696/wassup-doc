@@ -200,7 +200,11 @@ export async function dispatchProviderSearch({context,plan,queries,pagesPerQuery
   const {runDiscoveryFrontier}=await import("./provider_frontier.mjs");
   const requirements=providerSearchPlanRequirements.get(plan);
   if(!Array.isArray(requirements))throw Object.assign(new TypeError("provider search plan was not created by planProviderSearch"),{code:"STALE_CHECKPOINT"});
-  const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
+  // The frontier keys provider pages as P04 work so a later stage reuses what P04 searched; a stage-bound store refused those
+  // records ("stored checkpoint stage differs", EP001 P05 2026-10-22 23:30Z), so the shared frontier gets a stage-neutral store.
+  const {openCheckpointStore}=await import("./checkpoint_store.mjs");
+  const frontierStore=context.checkpointStore?.stageId?openCheckpointStore({root:context.root,runId:context.runId}):context.checkpointStore;
+  const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:frontierStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
   return {queryLedger:result.queryLedger,candidateLedger:result.candidateLedger,candidateRecords:result.candidateRecords};
 }
 
