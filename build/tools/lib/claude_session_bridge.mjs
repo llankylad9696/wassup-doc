@@ -67,9 +67,18 @@ function toEnvelope(request, response, {extractJsonPayload}) {
     rawEnvelope: {session_id: response.sessionId, transportDetail: "claude-desktop-session", host: response.host, answeredAt: response.answeredAt}};
 }
 
+function unavailableReason(root, now) {
+  if (!root) return "Claude desktop session is unavailable: no channel root";
+  if (bridgeRegistration(root, {now})) return "Claude desktop session did not answer in time";
+  const expiresAt = readJson(path.join(bridgeDirectory(root), "registration.json"))?.expiresAt;
+  return `Claude desktop session is unavailable: bridge registration ${expiresAt ? `expired ${expiresAt}` : "missing"}; renew with plan/tools/claude_bridge.mjs register or watch`;
+}
+
 export async function completeViaBridge({root, model, systemText = "", userText = "", jsonMode = false, maxOutputTokens = null, waitMs = 20 * 60_000,
   imageAttachments = [], pollMs = 2000, extractJsonPayload, now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
-  const unavailable = requestId => fail("claude-desktop-unavailable", "Claude desktop session is unavailable", {retryable: true, accepted: false, retryAfterMs: 5 * 60_000,
+  // The message names why: an expired registration needs the director watch loop (claude_bridge.mjs register/watch), a
+  // timeout means the answerer is registered but slow (EP001 2026-10-22: an expired registration read as "QUOTA_EXHAUSTED").
+  const unavailable = requestId => fail("claude-desktop-unavailable", unavailableReason(root, now()), {retryable: true, accepted: false, retryAfterMs: 5 * 60_000,
     retryAfterAt: new Date(now() + 5 * 60_000).toISOString(), bridgeRequestId: requestId});
   if (!root) throw unavailable(bridgeRequestId({model, systemText, userText, jsonMode, maxOutputTokens, imageAttachments}));
   const attachments = checkedAttachments(root, imageAttachments);
