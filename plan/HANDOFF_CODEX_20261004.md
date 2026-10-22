@@ -6937,3 +6937,12 @@ NEXT: ship k adopt -> cherry-pick 72bb0c198 + 84f53dfbb into root -> ship l (--n
   code], sync 212 s, adopt 61 s). 18 FLAKY_UNDER_LOAD solo reruns (my concurrent profiling added host load - no heavy work
   during ship pools from now). Reuse audit defects (pre-existing, untraceable tests): p_stage_trace_paths_only, title_safe_containment,
   still_motion, w538_trace_tools. Ship l = cherry-pick 72bb0c198 84f53dfbb 1e98196d6 -> plan/orders/W449/ship_20261022l_runner.out.
+
+## UPDATE 533 (2026-10-22 ~20:45, Opus) - ship l ADOPTED c000c09 (31 min vs ship k 2h28); EP001 authoring re-run in channel
+- Ship l = typed anchors + reuse speed fixes + ledger retention. Preship 22.5 min (ship k 111 min, similar 380 vs 416 runs):
+  reuse verify 30 s (was 464 s), FLAKY_UNDER_LOAD 3 (was 18, quiet host), pool utilisation 40% (was 11%), ledger compacted
+  111 MB -> 20k rows on first append. engine:release 58 s (was 1014 s). Sync 208 s vs 34 s baseline = next ship-speed target.
+- Channel dry-run: A01-A03 reuse, A04 run (inputs changed). Pre-run narration sha = receipt 825a7541...
+RUNNING: channel author_episode -> plan/orders/W449/author_ep001_anchors.out (A04 drafts replay + script-anchors; A05 should
+  reuse all 67 parts; A06 publish job).
+NEXT: verify audio sha unchanged + anchors coverage in scripts/EP001/beats.json -> ship_release.sh --restart-only -> watch P00, P01.
