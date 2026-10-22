@@ -6976,3 +6976,18 @@ NEXT: P00 -> P01 (6 chapter checkpoints carry if their inputs hold; else re-extr
   test_w358_p04_p06_real -> test_provider_qualification_genesis -> _release, ~550 s); P00 lineage re-verification;
   P00 OVERBROAD_IDENTITY on script-anchors route.
 RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
+
+## UPDATE 536 (2026-10-22 ~23:20, Opus) - ship o adopted d83dec29; EP001 P02 PASSED; P03 running
+- Ship o (P02 number parsing + bounded ASR tolerance, 0bf6991f7) adopted engine d83dec29 (release 629da02e8), exit 0.
+  Autopilot restarted pid 20596. My pause request e8f0d1aa is gone (cleared on drain ack). Watcher: lastValidCompleted=P02,
+  firstRequired=P03, ACTIVE.
+- Ship o wall clock: preship 613 s (baseline 554), engine:release 61 s vs 3.5 s baseline, adopt/preflight/restart slower than
+  baseline; 4 SHIP_REUSE_DEFECT untraceable tests (test_p_stage_trace_paths_only, test_still_motion python reads,
+  test_title_safe_containment shell-exec, test_w538_trace_tools). Backlog for the next batched ship.
+- User design question (numbers spelled out in script; ASR "weight" vs "wait"): decided script = source of truth, ASR = timing
+  only. Next batch: provenance-aware P02 (engine TTS audio hash-bound to the script text -> snap every word to the script, keep
+  only a coarse structural check; strict checks + re-read only for unproven audio); verify alignment word text = script text for
+  captions; log every snapped word.
+- Next batch also: supervisor status fix (branch 443d7282c), P00 lineage re-verification cost, preship git-heavy serial chain,
+  watcher stale-FAILED terminal, stale A04 bridge request 4a1626d2.
+- NEXT: watch P03 -> P13 with plan/tools/watch_p_job.mjs ../channels/titanic-works --episode EP001 --until P13; fix forward.
