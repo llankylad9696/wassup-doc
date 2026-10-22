@@ -11,7 +11,7 @@ import {testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonic
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 import {hardeningTestCommand} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {classifyPoolFailure, repositoryStatus} from "./affected_tests.mjs";
+import {classifyPoolFailure, repositoryStatus} from "./lib/repository_status.mjs";
 import {redactSecretText} from "./lib/secret_redaction.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
