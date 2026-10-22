@@ -174,7 +174,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const supervisorPolicy = readJsonFile(path.join(root, "production", "SUPERVISOR_POLICY.json"), "supervisor policy");
   const taskCalls = new Map();
   const routeEvidence = {};
-  for (const task of ["script-brief", "script-package-brief", "script-hook-variants", "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review"]) {
+  for (const task of ["script-brief", "script-package-brief", "script-hook-variants", "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review", "script-anchors"]) {
     const route = routing.tasks?.[task];
     if (!route) throw new Error(`${task} route is missing from llm_routing.json`);
     routeEvidence[task] = {provider: route.provider, model: route.model, fallbackModels: route.fallbackModels || [], maxTokens: route.maxTokens, reasoningEffort: route.reasoningEffort || null, mayAccept: route.mayAccept};

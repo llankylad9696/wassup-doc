@@ -7,7 +7,7 @@ import {admitOutputBudget} from "./lib/llm_limits.mjs";
 
 const routing = JSON.parse(fs.readFileSync("build/config/llm_routing.json", "utf8"));
 const tasks = ["topic-candidates", "research-queries", "research-extract", "script-brief", "script-package-brief", "script-hook-variants",
-  "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review", "benchmark-shot-classify"];
+  "script-hook-tournament", "script-outline", "script-draft", "script-revise", "script-independent-review", "script-pairwise-review", "script-anchors", "benchmark-shot-classify"];
 for (const task of tasks) {
   const route = routing.tasks[task];
   if (!route) { assert.notEqual(task, "research-queries", "research-queries route exists"); continue; }

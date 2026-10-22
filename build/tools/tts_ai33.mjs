@@ -145,6 +145,17 @@ export function resolveNarrationPauses(root,profile) {
   return {pauses:doc.pauses,source:"build/config/narration_pauses.json"};
 }
 
+// Part reuse (2026-10-22): a part is reused only when the previous run's manifest proves the same voice, speed and locked
+// narration profile, and the part's AI33 task record holds exactly the text this run would send. A beats.json change that
+// does not touch narration (typed anchors) or a crash mid-run then re-synthesizes nothing that is already correct.
+export function reusableNarrationPart({out,index,text,speed,voiceId,narrationProfileSha256,priorManifest}){
+  if(!priorManifest||priorManifest.dialogue===true||priorManifest.voiceId!==voiceId||priorManifest.speed!==speed||priorManifest.narrationProfileSha256!==narrationProfileSha256)return null;
+  const file=path.join(path.dirname(out),`${path.basename(out,".mp3")}.part${String(index).padStart(3,"0")}.mp3`),taskRecord=`${file}.task.json`;
+  let record;try{record=readJson(taskRecord);}catch{return null;}
+  if(!fs.existsSync(file)||!fs.statSync(file).size||record?.task?.status!=="done"||record.task.text!==text||record.task.metadata?.voice_setting?.voice_id!==voiceId)return null;
+  if(!(priorManifest.parts||[]).some(part=>part.taskId===record.taskId))return null;
+  return {file,taskId:record.taskId,taskRecord};
+}
 export async function synthesizePlannedNarration({text,maxChars,maxSentenceWords=Infinity,beats=null,pauses=null,legacyPauseMs=180,pauseScale=1,synth,concat}) {
   if(typeof synth!=="function"||typeof concat!=="function") throw new TypeError("narration requires injected synth and concat functions");
   const chunkRows=planNarrationChunks(text,maxChars,maxSentenceWords,beats);
@@ -201,6 +212,17 @@ async function synth(fields,index) {
 
 let parts=[];
 let pausePlan=[];
+// Part reuse (2026-10-22): a part is reused only when the previous run's manifest proves the same voice, speed and locked
+// narration profile, and the part's AI33 task record holds exactly the text this run would send. A beats.json change that
+// does not touch narration (typed anchors) or a crash mid-run then re-synthesizes nothing that is already correct.
+const priorManifest=(()=>{try{return readJson(`${out}.manifest.json`);}catch{return null;}})();
+const reusedParts=[];
+const narrationProfileSha256=sha256File(path.join(ROOT,"build","config","narration_profile.json"));
+function reusablePart({text,index,speed}){
+  const part=reusableNarrationPart({out,index,text,speed,voiceId:profile.voiceId,narrationProfileSha256,priorManifest});
+  if(part)reusedParts.push(index);
+  return part;
+}
 let transcriptText="";
 const sectionVoice=adaptiveContract?.values?.sections?.body?.voice||null;
 const voiceWpm=sectionVoice?.wordsPerMinute;
@@ -226,7 +248,7 @@ if(dialogueArg) {
   const rendered=await synthesizePlannedNarration({
     text:transcriptText,maxChars:profile.chunkMaxChars,maxSentenceWords,beats:beatsProvided?beatsDoc.beats:null,
     pauses:beatsProvided?(narrationPauses=resolveNarrationPauses(ROOT,profile)).pauses:profile.pauses,legacyPauseMs:profile.interChunkPauseMs??180,pauseScale,
-    synth:({text,index})=>synth({voice_id:profile.voiceId,text,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index),
+    synth:({text,index})=>reusablePart({text,index,speed:adaptiveSpeed})||synth({voice_id:profile.voiceId,text,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index),
     concat:async({parts:audioParts,pausePlan:plannedPauses})=>{
       if(audioParts.length===1) fs.copyFileSync(audioParts[0].file,out);
       else {
@@ -237,6 +259,7 @@ if(dialogueArg) {
   });
   parts=rendered.parts;pausePlan=rendered.pausePlan;
 }
+if(reusedParts.length)console.log(`NARRATION_PARTS_REUSED ${reusedParts.length}/${parts.length}`);
 const probe=spawnSync(ffprobeBin,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8",shell:false,windowsHide:true});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
 writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,speedPolicy:profile.speedPolicy||"adaptive",transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,pauseSource:narrationPauses.source,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
 console.log(`Narration created: ${path.relative(ROOT,out)} (${Number(probe.stdout.trim()).toFixed(1)}s). Listen-through remains mandatory.`);

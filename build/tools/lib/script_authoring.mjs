@@ -1265,8 +1265,57 @@ export async function authorScript({
     ? "authorScript produced no revised draft that delivers every package promise term within the payoff window"
     : "authorScript did not produce the required minimum revisions");
   const finalDraft = eligible.reduce((best, row) => row.score.score >= best.score.score ? row : best);
-  const final = {...finalDraft, ...(packageBrief ? {packageBrief} : {}), authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
+  // Typed anchors are extracted for the package beats writeP01Package will emit (a chapter draft's paragraphs) and keyed by
+  // their package beat id.
+  const anchorBeats = isChapterDraft(finalDraft.beats) ? flattenChapterDraft(finalDraft.beats, {targetWpm: Number(channel?.targetWpm) || 150}) : finalDraft.beats;
+  const typedAnchors = Object.fromEntries((await attachTypedAnchors({beats: anchorBeats, research, callModel})).map(beat => [String(beat.id ?? beat.beatId), beat.anchors]));
+  const final = {...finalDraft, typedAnchors, ...(packageBrief ? {packageBrief} : {}), authoringDrafts: drafts.map(row => ({...row, outline: undefined}))};
   return {drafts, final, stopReason, episodeInputs: scoringEpisodeInputs, audienceBrief, packageBrief, hookLab, inputIdentitySha256};
+}
+
+export const TYPED_ANCHOR_FIELDS = ["orgs", "people", "places", "dates", "objects", "actions"];
+const anchorStem = token => token.replace(/(?:ing|ed|es|s)$/u, "").slice(0, 5);
+const anchorTokens = value => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim().split(" ").filter(Boolean);
+// A label is grounded when every content word (4+ characters, compared by a light stem: -ing/-ed/-es/-s removed, first five letters, so "poured"/"pouring" match)
+// occurs in the beat narration or its cited claims. Dates also need a four-digit year that the cited claims state (narration
+// spells numbers as words; P01 binds dates by year).
+export function groundTypedAnchors(raw, {narration, claimText}) {
+  const vocabulary = new Set([...anchorTokens(narration), ...anchorTokens(claimText)].filter(token => token.length >= 4).map(anchorStem));
+  const claimYears = new Set(String(claimText ?? "").match(/\b[12]\d{3}\b/gu) || []);
+  const grounded = {}, rejected = [];
+  for (const field of TYPED_ANCHOR_FIELDS) {
+    grounded[field] = [];
+    for (const label of Array.isArray(raw?.[field]) ? raw[field] : []) {
+      const text = typeof label === "string" ? label.trim() : "";
+      const words = anchorTokens(text).filter(token => token.length >= 4 && !/^\d+$/u.test(token));
+      const years = text.match(/\b[12]\d{3}\b/gu) || [];
+      const ok = text.length > 0 && text.length <= 80 && (field === "dates" ? years.length > 0 && years.every(year => claimYears.has(year)) : words.length > 0 && words.every(token => vocabulary.has(anchorStem(token))));
+      if (ok && !grounded[field].includes(text) && grounded[field].length < 6) grounded[field].push(text); else if (!ok) rejected.push({field, label: text});
+    }
+  }
+  return {anchors: grounded, rejected};
+}
+
+// Typed visual-search anchors per beat (who, where, when, what, action), extracted from the final narration and the beat's
+// cited claims in chunks and grounded by groundTypedAnchors. P01 binds them as entity/place/date/action context and inherits
+// gaps from the nearest anchored beat, so the episode must carry at least one of each kind.
+export async function attachTypedAnchors({beats, research, callModel, chunkSize = 12}) {
+  const claimsById = new Map((research?.claims || []).map(claim => [String(claim.id ?? claim.claimId), claim]));
+  const claimTextFor = beat => (Array.isArray(beat.claimIds) ? beat.claimIds : []).map(id => claimsById.get(String(id))).filter(Boolean).map(claim => [claim.claim, claim.text, claim.safe_wording, claim.safeWording].filter(value => typeof value === "string" && value).join(" ")).join(" ");
+  const system = "You extract typed visual-search anchors for documentary beats. Use only people, organizations, places, dated events, physical objects and on-screen actions that the beat narration or its cited claims state. Never invent or generalize. Return JSON only.";
+  const result = [];
+  for (let start = 0; start < beats.length; start += chunkSize) {
+    const chunk = beats.slice(start, start + chunkSize);
+    const rows = chunk.map(beat => ({beatId: String(beat.id ?? beat.beatId), narration: beat.narration, citedClaims: claimTextFor(beat)}));
+    const user = JSON.stringify({instructions: "Return {\"beats\":[{\"beatId\":\"...\",\"orgs\":[],\"people\":[],\"places\":[],\"dates\":[],\"objects\":[],\"actions\":[]}]} with exactly one row per input beat, in input order. Each list holds up to six short labels (80 characters max). dates must include the four-digit year from the cited claims (for example \"June 1933\"). actions are short verb phrases for what happens on screen. Leave a list empty when the beat states nothing of that kind.", beats: rows});
+    const parsed = parseJson(await callModel("script-anchors", {system, user}), "script-anchors");
+    const answered = Array.isArray(parsed?.beats) ? parsed.beats : [];
+    if (answered.length !== rows.length || answered.some((row, index) => String(row?.beatId) !== rows[index].beatId)) throw new Error(`script-anchors returned ${answered.length} rows for beats ${rows[0].beatId}..${rows.at(-1).beatId} (expected the same beat IDs in order)`);
+    chunk.forEach((beat, index) => result.push({...beat, anchors: groundTypedAnchors(answered[index], {narration: beat.narration, claimText: rows[index].citedClaims}).anchors}));
+  }
+  const missing = [["places"], ["dates"], ["actions"], ["orgs", "people", "objects"]].filter(fields => !result.some(beat => fields.some(field => beat.anchors[field].length))).map(fields => fields.join("/"));
+  if (missing.length) throw new Error(`typed-anchor pass found no grounded ${missing.join(", ")} anywhere in the episode; P01 cannot bind that context`);
+  return result;
 }
 
 function claimSourceIds(claim) {
@@ -1295,18 +1344,14 @@ function p01Beat(beat, index, research, channel) {
   const cleanTitle = value => String(value ?? "").replace(/\.(?:jpe?g|png|gif|tiff?|webm|mp4|ogv|pdf)$/iu, "").replace(/["“”]/gu, "").replace(/\s+/gu, " ").trim().slice(0, 90).trim();
   const queryFamilies = Array.isArray(beat.queryFamilies) ? beat.queryFamilies : [...new Set(shotItems.flatMap(item => Array.isArray(item.queryFamilies) ? item.queryFamilies : Array.isArray(item.searchFamilies) ? item.searchFamilies
     : [...(Array.isArray(item.matchedTerms) ? item.matchedTerms : []), cleanTitle(item.title)]).filter(value => typeof value === "string" && value.trim()))];
-  const anchors = beat.anchors && typeof beat.anchors === "object" && !Array.isArray(beat.anchors)
-    ? beat.anchors
-    : shotItems.find(item => item.anchors && typeof item.anchors === "object" && !Array.isArray(item.anchors))?.anchors || {
-      orgs: [], people: [], places: shotItems.flatMap(item => Array.isArray(item.places) ? item.places : []),
-      dates: [], objects: shotItems.map(item => item.title ?? item.label).filter(value => typeof value === "string" && value.trim()),
-      actions: shotItems.flatMap(item => Array.isArray(item.actions) ? item.actions : []),
-    };
-  const nonEmptyAnchor = Object.values(anchors).some(value => Array.isArray(value) && value.length);
+  // Typed anchors come only from the grounded typed-anchor pass (attachTypedAnchors). The old fallback (shot-bank file titles as
+  // "objects", every other kind empty) silently starved P01: EP001 2026-10-22 had no place, date or action anywhere.
+  const anchors = beat.anchors && typeof beat.anchors === "object" && !Array.isArray(beat.anchors) ? beat.anchors : null;
+  if (!anchors || TYPED_ANCHOR_FIELDS.some(field => !Array.isArray(anchors[field]))) throw new Error(`final beat ${id} has no typed anchors from the typed-anchor pass`);
   const visualIntent = String(beat.visualIntent ?? shotItems.map(item => item.visualIntent || item.description || cleanTitle(item.title) || item.label || "").filter(Boolean).join("; ")).trim();
   const wpm = Number(channel?.targetWpm);
   const approxDurationSec = Number(beat.approxDurationSec) > 0 ? Number(beat.approxDurationSec) : wordTokens(narration).length * 60 / (finite(wpm) && wpm > 0 ? wpm : 150);
-  if (!visualIntent || visualAnchors.length < 2 || queryFamilies.length < 2 || !nonEmptyAnchor) throw new Error(`final beat ${id} lacks P01 visual intent, two visual anchors, two query families, or typed anchors`);
+  if (!visualIntent || visualAnchors.length < 2 || queryFamilies.length < 2) throw new Error(`final beat ${id} lacks P01 visual intent, two visual anchors, or two query families`);
   const {shotBankItems: _shotBankItems, ...retainedBeat} = beat;
   return {
     ...retainedBeat,
@@ -1367,8 +1412,11 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
   const packageBeats = chapterDraft ? flattenChapterDraft(final.beats, {targetWpm: Number(channel?.targetWpm) || 150}) : final.beats;
   // Package beats take their visual seeds from the full A03 shot bank (matchedTerms = the archive search terms that found each
   // item); the draft cites items by id from the slim prompt bank (2026-10-22 rehearsal: no beat had two query families).
+  // A06/P01 typed anchors come from authorScript's grounded typed-anchor pass (final.typedAnchors); a direct caller may supply
+  // beat.anchors itself. A pass result that misses a package beat leaves it without anchors, and p01Beat fails closed.
+  const anchoredBeats = final.typedAnchors ? packageBeats.map(beat => ({...beat, anchors: final.typedAnchors[String(beat.id ?? beat.beatId)]})) : packageBeats;
   const fullItems = new Map((shotBankItems ? shotRows(shotBankItems) : []).map(item => [String(item.id ?? item.shotBankId), item]));
-  const enriched = fullItems.size ? packageBeats.map(beat => ({...beat, shotBankItems: (beat.shotBankItems || (beat.shotBankIds || []).map(id => ({id}))).map(item => ({...fullItems.get(String(item.id ?? item.shotBankId)), ...item, matchedTerms: fullItems.get(String(item.id ?? item.shotBankId))?.matchedTerms ?? item.matchedTerms}))})) : packageBeats;
+  const enriched = fullItems.size ? anchoredBeats.map(beat => ({...beat, shotBankItems: (beat.shotBankItems || (beat.shotBankIds || []).map(id => ({id}))).map(item => ({...fullItems.get(String(item.id ?? item.shotBankId)), ...item, matchedTerms: fullItems.get(String(item.id ?? item.shotBankId))?.matchedTerms ?? item.matchedTerms}))})) : anchoredBeats;
   const beats = enriched.map((beat, index) => p01Beat(beat, index, research, channel));
   if (chapterDraft) {
     if (!final.structure) throw new Error("writeP01Package chapter draft requires its declared structure");

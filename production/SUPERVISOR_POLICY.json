@@ -48,6 +48,7 @@
     "maxCallsPerEpisode": {
       "script-independent-review": 10,
       "script-pairwise-review": 10,
+      "script-anchors": 24,
       "script-hook-tournament": 6,
       "research-extract": 400,
       "benchmark-shot-classify": 200

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildConcatArgs, narrationSpeed, planNarrationChunks, resolveNarrationPauses, synthesizePlannedNarration} from "./tts_ai33.mjs";
+import {buildConcatArgs, narrationSpeed, planNarrationChunks, resolveNarrationPauses, reusableNarrationPart, synthesizePlannedNarration} from "./tts_ai33.mjs";
 import {stageCommands, stageInputHash} from "./lib/author_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -174,4 +174,24 @@ console.log("W698a beat pause checks passed");
   assert.throws(() => narrationSpeed({speedPolicy: "fast", speed: 1}, 125), /must be "fixed" or "adaptive"/u);
   assert.equal(narrationSpeed({speed: 1}, 125.775).toFixed(4), (125.775 / 145).toFixed(4), "adaptive policy is unchanged");
   assert.equal(narrationSpeed({speed: 1, speedPolicy: "adaptive"}, null), 1);
+}
+
+// 2026-10-22: a narration part is reused only on proof - same voice, speed and locked profile in the prior manifest, the part's
+// task record holding exactly the text this run sends, and the task listed by that manifest.
+{
+  const dir = makeTestTempDir("tts-part-reuse-");
+  try {
+    const out = path.join(dir, "EP900.mp3"), file = path.join(dir, "EP900.part001.mp3");
+    fs.writeFileSync(file, "mp3-bytes");
+    fs.writeFileSync(`${file}.task.json`, JSON.stringify({taskId: "t1", task: {status: "done", text: "First sentence.", metadata: {voice_setting: {voice_id: "voice-a"}}}}));
+    const priorManifest = {voiceId: "voice-a", speed: 1, narrationProfileSha256: "p1", parts: [{taskId: "t1"}]};
+    const base = {out, index: 1, text: "First sentence.", speed: 1, voiceId: "voice-a", narrationProfileSha256: "p1", priorManifest};
+    assert.deepEqual(reusableNarrationPart(base), {file, taskId: "t1", taskRecord: `${file}.task.json`}, "an identical part is reused");
+    for (const [label, change] of [["text", {text: "Changed sentence."}], ["speed", {speed: 1.1}], ["voice", {voiceId: "voice-b"}], ["profile", {narrationProfileSha256: "p2"}],
+      ["no manifest", {priorManifest: null}], ["unlisted task", {priorManifest: {...priorManifest, parts: [{taskId: "other"}]}}], ["dialogue", {priorManifest: {...priorManifest, dialogue: true}}]])
+      assert.equal(reusableNarrationPart({...base, ...change}), null, `${label} change re-synthesizes`);
+    fs.writeFileSync(file, "");
+    assert.equal(reusableNarrationPart(base), null, "an empty part file re-synthesizes");
+  } finally { removeTempDirSafe(dir); }
+  console.log("test_w698a_beat_pauses: narration part reuse PASS");
 }

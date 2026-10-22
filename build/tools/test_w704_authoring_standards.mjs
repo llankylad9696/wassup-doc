@@ -2,12 +2,13 @@
 // W704: the A04 writers' room scores drafts against the REAL channel hard standards (research/channels/engineering-megaprojects/
 // channel_standards.json), revises failures in the structure-retention pass, and only a passing draft becomes the package, which
 // then passes the package gate with the same standards. P02 binds the chapter count to the channel band, not a literal.
+import {typedAnchorReply} from "./fixtures/typed_anchor_responder.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {authorScript, writeP01Package} from "./lib/script_authoring.mjs";
+import {attachTypedAnchors, authorScript, groundTypedAnchors, writeP01Package} from "./lib/script_authoring.mjs";
 import {flattenChapterDraft, standardsChecks, structureDeclaration} from "./lib/authored_structure.mjs";
 import {validateP02} from "./lib/p_stage_gates/P02.mjs";
 
@@ -17,7 +18,7 @@ const standards = JSON.parse(fs.readFileSync(path.join(root, standardsRelative),
 const languagePolicy = JSON.parse(fs.readFileSync(path.join(root, "build/config/script_language_policy.json"), "utf8"));
 const research = {
   schemaVersion: "ClaimLedgerV1",
-  claims: [{id: "C1", status: "verified", claim: "Engineers diverted the river through tunnels before the dam rose.", sourceIds: ["S1", "S2"]}],
+  claims: [{id: "C1", status: "verified", claim: "Engineers diverted the river through tunnels in 1931 before the dam rose.", sourceIds: ["S1", "S2"]}],
   sources: [
     {id: "S1", title: "Primary record", url: "https://example.org/primary", accessedAt: "2026-10-20", publisher: "Primary Archive"},
     {id: "S2", title: "Independent account", url: "https://example.net/independent", accessedAt: "2026-10-20", publisher: "Independent Archive"},
@@ -121,6 +122,7 @@ function makeCallModel() {
       const payload = JSON.parse(input.user.split("COMPARISONS:\n")[1]);
       return JSON.stringify({comparisons: payload.map(row => ({comparisonId: row.comparisonId, winner: "A", reason: "Clearer question."}))});
     }
+    if (task === "script-anchors") return typedAnchorReply(input.user);
     throw new Error(`unexpected task ${task}`);
   };
   return {callModel, calls};
@@ -200,3 +202,19 @@ testAnchorsMustBeSpoken();
 testP02ChapterBand();
 await testWritersRoomMeetsChannelStandards();
 console.log("test_w704_authoring_standards: all assertions passed");
+
+// 2026-10-22 EP001: typed anchors are grounded model output (no shot-bank fallback); an ungrounded label is dropped, an episode
+// without any grounded place/date/action/entity fails closed, and a reply that skips a beat is refused.
+{
+  const grounded = groundTypedAnchors({places: ["Black Canyon", "Mars"], dates: ["June 1933", "1999"], actions: ["pouring concrete"], people: ["Frank Crowe"]},
+    {narration: "Crews poured concrete into Black Canyon.", claimText: "From June 1933 Frank Crowe led the work."});
+  assert.deepEqual(grounded.anchors, {orgs: [], people: ["Frank Crowe"], places: ["Black Canyon"], dates: ["June 1933"], objects: [], actions: ["pouring concrete"]});
+  assert.deepEqual(grounded.rejected.map(row => row.label), ["Mars", "1999"], "invented place and an unstated year are rejected");
+  const beatsIn = [{id: "b1", narration: "Crews poured concrete into Black Canyon.", claimIds: ["C1"]}], researchIn = {claims: [{id: "C1", claim: "From June 1933 Frank Crowe led the work."}]};
+  const reply = rows => async (task, {user}) => { assert.equal(task, "script-anchors"); return JSON.stringify({beats: rows(JSON.parse(user).beats)}); };
+  const anchored = await attachTypedAnchors({beats: beatsIn, research: researchIn, callModel: reply(beats => beats.map(beat => ({beatId: beat.beatId, orgs: [], people: ["Frank Crowe"], places: ["Black Canyon"], dates: ["June 1933"], objects: ["concrete"], actions: ["pouring concrete"]})))});
+  assert.deepEqual(anchored[0].anchors.places, ["Black Canyon"]);
+  await assert.rejects(attachTypedAnchors({beats: beatsIn, research: researchIn, callModel: reply(beats => beats.map(beat => ({beatId: beat.beatId, orgs: [], people: [], places: ["Mars"], dates: [], objects: [], actions: []})))}), /no grounded places, dates, actions/);
+  await assert.rejects(attachTypedAnchors({beats: beatsIn, research: researchIn, callModel: reply(() => [])}), /returned 0 rows/);
+  console.log("test_w704_authoring_standards: typed anchors PASS");
+}

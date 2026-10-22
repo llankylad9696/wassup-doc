@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {typedAnchorReply} from "./fixtures/typed_anchor_responder.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +13,7 @@ const languagePolicy = JSON.parse(fs.readFileSync(path.join(root, "build/config/
 const research = {
   schemaVersion: "ClaimLedgerV1",
   claims: [
-    {id: "C1", status: "verified", text: "Engineers routed the river around the work site.", sourceIds: ["S1", "S2"]},
+    {id: "C1", status: "verified", text: "Engineers routed the river around the work site in 1931.", sourceIds: ["S1", "S2"]},
     {id: "C2", status: "unverified", text: "A disputed project detail.", sourceIds: []},
   ],
   sources: [{id: "S1"}, {id: "S2"}],
@@ -160,6 +161,7 @@ function makeCallModel({revisionPlan = null} = {}) {
       const payload = JSON.parse(input.user.split("COMPARISONS:\n")[1]);
       return JSON.stringify({comparisons: payload.map(row => ({comparisonId: row.comparisonId, winner: "A", reason: "Opening A presents a clearer question."}))});
     }
+    if (task === "script-anchors") return typedAnchorReply(input.user);
     throw new Error(`unexpected task ${task}`);
   };
   return {callModel, calls};
