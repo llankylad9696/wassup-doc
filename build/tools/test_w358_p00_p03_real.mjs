@@ -63,6 +63,18 @@ try {
     `videos/${episode}/build/transcript/audio.json`,
   ];
   for (const relative of declared) copy(fixtureRoot, relative);
+  // Real A04 sources.json also carries the research ledger's unverifiable questions, unsourced and cited by no beat
+  // (EP001 2026-10-22: 12 of 97 failed P01's final-claim source rule). The fixture held only verified claims.
+  const sourcesRelative = `scripts/${episode}/sources.json`, retainedSources = read(temp, sourcesRelative);
+  const researchQuestions = [{id: "RQ-unsourced-1", status: "unverifiable", claim: "How deep was the excavation to bedrock?", safe_wording: "How deep was the excavation to bedrock?", support: [], sourceIds: []},
+    {id: "RQ-unsourced-2", status: "unverifiable", claim: "What grouting sealed the foundation rock?", safe_wording: "What grouting sealed the foundation rock?", support: [], sourceIds: []}];
+  fs.writeFileSync(path.join(temp, sourcesRelative), `${JSON.stringify({...retainedSources, claims: [...retainedSources.claims, ...researchQuestions]}, null, 2)}\n`);
+  const sourcesDigest = crypto.createHash("sha256").update(fs.readFileSync(path.join(temp, sourcesRelative))).digest("hex");
+  for (const [relative, sections] of [[`scripts/${episode}/authoring_manifest.json`, ["inputs", "outputs"]], [`scripts/${episode}/standards_preflight.json`, ["inputHashes"]]]) {
+    const record = read(temp, relative);
+    for (const section of sections) if (record[section]?.[sourcesRelative]) record[section][sourcesRelative] = sourcesDigest;
+    fs.writeFileSync(path.join(temp, relative), `${JSON.stringify(record, null, 2)}\n`);
+  }
   let binding = read(temp, "build/intake/current_input_binding.json");
   assert.equal(binding.episode, episode);
   assert.match(episode, /^EP\d{3}$/);
@@ -201,6 +213,9 @@ try {
   context.services.opusClient={call:async()=>{throw new Error("unexpected editorial adjudication in deterministic rehearsal");}};
 
   const p01 = await produceP01(context);
+  { const scriptPackage = p01.outputs.find(output => output.role === "script-package").payload, cited = new Set(read(temp, `scripts/${episode}/beats.json`).beats.flatMap(beat => beat.claimIds || []));
+    assert.deepEqual(scriptPackage.claims.map(claim => claim.claimId ?? claim.id).sort(), [...cited].sort(), "the package carries exactly the claims the script cites");
+    assert.ok(!scriptPackage.claims.some(claim => String(claim.claimId ?? claim.id).startsWith("RQ-unsourced")), "uncited research questions stay out of the package"); }
   const p01Rows = await persist("P01",p01.outputs);
   { const gate=(await validatePxx.P01({context,outputs:p01Rows,phase:"post"})); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate)); }
   const changedDuration = {...transcript,audioDurationMs:transcript.audioDurationMs+1};
