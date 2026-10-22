@@ -1,101 +1,9 @@
 {
   "schemaVersion": 1,
-  "status": "QUALIFIED",
-  "source": "live",
+  "status": "DEFERRED",
+  "source": "sandbox-probe",
   "model": "gpt-6-luna",
   "reasoningEffort": "high",
-  "accountId": "codex-a",
-  "implementationHashes": {
-    "formatVersion": 2,
-    "build/tools/lib/codex_bounded_response.mjs": {
-      "assertBoundedEvidence": "770d60cf0579e54ff903fb84b14a7d1ee27d7a59005f1c882ddf16d83683596e",
-      "byteLength": "4bb2c567330e55f95ef0379410ad80ed1a548799471c9fce3f295e7dd98d41c5",
-      "CODEX_CLI_OVERHEAD_TOKENS": "1c5309298e5a8f95346bd59b166a511278cca03156d4a3891d39c9d74739968f",
-      "createBoundedRequest": "c682cb61211d0d768928f7c3ac274e0bb9d94c55f1aaad7df7dd15f53b0da110",
-      "error": "5d4a72a3281ee8a618ed0da22729977f32269574eb0a584d065b5d75a53c609f",
-      "HASH": "dcaf1b386da5a4db739d0c86b717982d751bbb8cb6da45d6214f37546ce06c76",
-      "P00_CONTEXT_HASH": "024024b9ec52f505da92deb77a60339fd8ba90ab0acda9fb441043da3f858910",
-      "requestBody": "c48d2c09091e95a416036f4fe8bc41e762a7a956713081e9698d0b0ec4eaf80d",
-      "sameValue": "54bbd717126cca9e042810210e49f44a82f1b9a46d4ec6635354a13faaffc363",
-      "schemaOf": "411062c08476e5ff7ab81e222e3628ca488361d0d8637dabc725d55449ac0733",
-      "sha": "b9d0a7ae1a9689d931a5cfcf37426d74b53a57a917059f9ce35a02d1ab1254f3",
-      "strictSchema": "6b99960e86ed54794cecbd701ff9c460ef4756f13a97674d49b60a37dce187d9",
-      "validateBoundedCompletion": "ad75dd2bcc047bdcbd602137740b53331a33d535fccdb28b70fe36281294d35b",
-      "validateBoundedWireResponse": "c88d341b874beca2a4c9d6ce2bbf4f63cc82f33ff0f71874aa9e24fa29b1f2c4",
-      "validateContract": "cbcd0acb4a9bed405024337ae84489766781c356a5ab2e6b18fac3ba2309f2b3",
-      "validatePayload": "d418679c622daba09b9936d637b7ae7af7f6bc581150504bddb3d1289eddf7f5",
-      "verifyBoundedRequest": "691180d373185013679bd7d13791b86603f07bb9f1b5d69ee653d7129e768e16"
-    },
-    "build/tools/lib/codex_text_client.mjs": {
-      "allowed": "e8d931a15960a258db18cb7fa33be551b44206f677a7d7c0ac210905cbbab6cb",
-      "callCodexText": "0e84ea4a76695fc76faa877b982fcef7815dbe1709bcb1022bb0f98954f8c786",
-      "classifyCodex": "0f202d1af97591dfb85c0c1b27f01afcdff6171f0821383ef0f5cbb056acf8fe",
-      "cooldownUntil": "e55d8cfa1177cdcbff6fbbbdac0152ad7bb7b019f84562fe403032dc2d38ec4a",
-      "eligible": "a422354f3674a3eed293e1d08ed58e473697a297b717988f5d4a857be974b2c0",
-      "launcherInfo": "0aa646f77bb128901e0b148bcfad8f428aa4298e9d47ee5ae1e4052c96153476",
-      "selectCodexAccounts": "bef2a994a8e671e6cd60625d759697267633365551e34e2cc9398457ffaea011",
-      "validHome": "4b83890ace82575957270b46bd76d538f088bec65ba8c6e254e1ca8b4ec52cf9"
-    },
-    "build/tools/lib/luna_image_watchthrough_qualification.mjs": {
-      "canonical": "5340c95c3471b1a75cef28037f0641048a7cd0770c96c06f40401f1d3bfc19f2",
-      "FRAMES": "6d72d6e7bd7067eef4f33b8ec4e7fb15bf886749042a374a697ff387ab97e7ed",
-      "imageFile": "156292db367e260286780eb478c68ad08edb5cf8d611fdd0c5d10ff46ba8766e",
-      "implementationHashes": "ce14343ca99930af939d5c6cc7d5cde50f9f24e077170e54d32b9c2a631d8874",
-      "invoke": "2ba57c31c00ce7fad541e17441febcfff161088bf31e8d2b4c9c7c67619c84ad",
-      "lunaImageWatchthroughImplementationHashes": "72386a7570b3a033ea4378b4eb674c377d33958bcfc471ac2ec5b42d1c565243",
-      "qualifyLunaImageWatchthrough": "9918dde9fc0eace841e5c20572a34767bd17477a1147f188dd9ad746b7961742",
-      "RELATIVE": "abd24d971747c087fee4076e2c5582c0e7b5c399b9b43120a9190669acb7a72d",
-      "sha": "4a600425a7d688313993f75c054f1663b9337775d39f714b492b10218a7b983d"
-    },
-    "build/tools/lib/p_actual_media_review.mjs": {
-      "canonical": "fd0e25eae7f0c774c3516b594f707b10b10c40ff593dce3fa0bfef1ff8cf1371",
-      "currentWatchMedia": "be5431ec36d06f3a8de7e73eec8df74073f77803c519c7b6531bf9f60635be28",
-      "FRAME_RESPONSE_SCHEMA": "371f75933ffb1b3b6f3d5a29a9c3e1e81db9a290e600c47252fdf8308c049457",
-      "hashValue": "9780a9a06ee872daee5ed10877e1568e7e31de8ffae8d63155c10b986b6f0456",
-      "imagePrompt": "c9b0c415b79c0ec34c31ffbf52ed203bbf34b736097c260ec3e95366c07e181f",
-      "inspectPFinalWatchthroughCapability": "08945ce7b828c6467de80252bbb77ba58a6e51a3008240f6db146682dd33fabd",
-      "packetFile": "046fd14a9e5e3e92e14d638f8d7f317bfed3d238a73b1ce59abcbd14ae7577f9",
-      "readJson": "6b08fdebd24a1db4ae8c2005601af7ccd86d8bc14c59bf8553a43dd5cd685a1f",
-      "readWatchCache": "2312e3424c70297156c351955e395f4a0f74ac52fd993c174a2ca3dbd0bd3692",
-      "safeFile": "3df0875b3133b5131ba00a4ad13155c6067c35b9a00eeaf602074a4223c3e796",
-      "sha": "59b299aab24d9526d35a3fa27e1c2288f8d12e1874daf7282cd9d858ad4a85a4",
-      "validImageCache": "292853c5f6b79857d10f98016515456c6b08c48cd089473083426dfe01368a66",
-      "watchCacheFile": "0388196771074a61c9812731e385bac4356c6c025f902948b9018f73e997fd06",
-      "watchHash": "0f1b068f1e12657c09d627b7b282801823ab5cb1c12056a06b34293aa130d4fc",
-      "writeWatchCache": "353db3db4370ea7f98016daa6cc782d4f16b31cc5c84786bf61acf3fa9df112f",
-      "watchthroughImagePhase": "3dde6d534cccca7afdfad4ee80b13f2bf75460217a67123875511087297e19f6"
-    },
-    "build/tools/lib/p_codex_admission_services.mjs": {
-      "cachePut": "7ecbb6a590782c7e355e41647f68466685f4e20dc43e875b81594fad427efda6",
-      "capabilityCache": "5fe9640c2964a837e13614bbcc63e93dd63653f3de8fa140f0f47ed22643c98b",
-      "createProductionCodexAdmissionServices": "de0db2b402625c18d147109fb4d44ffe684b5fa946a57d655567502442ce33a0",
-      "deepFreeze": "d3bd23e3fde04c03c55ea8cabca6522228b76d443c46b2ef04fc11e9e2b663f1",
-      "HASH": "dcaf1b386da5a4db739d0c86b717982d751bbb8cb6da45d6214f37546ce06c76",
-      "identityKey": "41599d0d7aa5ec7ab99e4a93ca18ce095bf0f6eac10fa5d8b3d2949f2e2842c6",
-      "inflight": "3609122aeea94dcbaba8d6850f7b80d1115946bbff44730825dbece631ebe523",
-      "prepared": "6f5a42d20ba02965ae1a0ad2cd83a4cb6f0d8e2407b6320b734defab5f068ffe",
-      "refuse": "20d325b86a003396a97c036145269f67c67210f775bf73073be30b4f70737a84",
-      "unsupportedCache": "26ede35d9b4c04a1f54daa131010f53d16ab9539cc348dec5bf2eae48e43893b",
-      "validateCapability": "dc5217e00ae5db95f7ba84ecae3ee9b6f083fae19c2a9e91c1eaf30a3709d05b"
-    },
-    "build/tools/lib/p_luna_routes.mjs": {
-      "admitLunaOutputBudget": "3b98095a8ed5e36b799f14cdb68a81c432193efccaa65d615f1bba153f62260c",
-      "BILLING_KEYS": "7e7eb15dd981d9f953211461ce3bcaadc01adb17a9b439b71908744fa6ade839",
-      "billingObservedDuringCall": "b12f017d8e158d45af33dfb4b7a57709ff45febafd1f1513c723fe40384e3022",
-      "canonical": "d1d544a6921853cd11119c8c51107dd1c9d0496f737394e9aee5af5e6282efb5",
-      "fail": "a0dbcccd2cebf102fa30a3014f90ac4e55ba5fa376a391896103aa7e1b2865a4",
-      "journalFile": "1c233a34d24ab0d32abe71b4f4edf05d36afed8fc94a766c50e8d5fa341855c5",
-      "lunaPolicyHash": "64eab0a7ec9693ab6184c7953770ac27e103cffa15473f7a1641b0b2057908a6",
-      "P_LUNA_TASKS": "0627a7c2d289884cea8705be99656898b6b20aeeb62e2f447f87c366e6d9c1b9",
-      "runLunaCompletion": "e1392dcd97f5c72dc257533e81735cbbd233528b766548bda96451fd3e0cedae",
-      "safeCause": "43c231f0f1f2ad27f565a5cb8cd3ca7d338120b936753e5886ae4e5b68957720",
-      "sha": "862ef8ce4b34ebe2661d9f9933feaa1510458f37ae1ab26621309ca31c630915",
-      "validateBillingEvidence": "8b5831682586ca99127c39484d25136f182f02dcfbc16bada3f2931e11f5305d",
-      "validateLunaReceipt": "a194d237dc4854a6fe6e9f85681e6fec1e2948e8bdd51e12781240ccbb19d7b7",
-      "validateProductionLunaPolicy": "898a0a1277d679a058bc393b9fe9c79a34a4c9fb22f22300b1555d5294bf3dfb",
-      "writeJournal": "65bbc474c496943b2ac3d48a0666c4b970e016c38547de5aa84ef6ff569df44a"
-    }
-  },
   "images": [
     {
       "path": "plan/orders/W524/frame-one.jpg",
@@ -108,27 +16,7 @@
       "byteLength": 293
     }
   ],
-  "cases": [
-    {
-      "id": "description",
-      "promptSha256": "0e6b6195ad5acb2bdea8f84881e0c7c9ba120393d7002287cd5590b965df9262",
-      "answer": "Image one is a muted medium blue, and image two is a muted deep magenta.",
-      "probeId": "w525-description-9f890a3c-18d7-4573-b64b-6a4a4eb1e698",
-      "cliSessionId": null,
-      "responseSha256": "44b683857e8de19b3c62a1e7d6b4f21a837e6608cf1b18d3f25d02d28252c20f",
-      "pass": true
-    },
-    {
-      "id": "mismatch",
-      "promptSha256": "af6a7e0919f5e3c0ee09c0953ef6794714eb97ce33e1d7c151c34e2150c6c826",
-      "answer": "FALSE — the first image is blue, and the second is magenta.",
-      "probeId": "w525-mismatch-34df5293-c641-452a-9432-92ab7e42bac7",
-      "cliSessionId": null,
-      "responseSha256": "df0e4115fb19678a164f1f225f26faf05921887fd33542735dcf6b0cf79655d1",
-      "pass": true
-    }
-  ],
-  "createdAt": "2026-10-18T20:24:13.573Z",
-  "expiresAt": "2026-12-31T00:00:00.000Z",
-  "evidenceHash": "08b05eb17cc413dd5d124228c54bb81740182d1b89a13a925a59d8ed86e690ca"
+  "code": "1",
+  "observedAt": "2026-10-22T15:50:18.321Z",
+  "evidenceHash": "c3382b051a87b3c780b302f34d59c2f42c4c5a77e9b5391043cad701aea17896"
 }
