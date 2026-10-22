@@ -178,6 +178,12 @@ function upperEnvironment(source) {
   for (const [key, value] of Object.entries(source || {})) { const name = key.toUpperCase(); if (!upper.has(name)) upper.set(name, String(value)); }
   return upper;
 }
+// A binary inside a checkout's node_modules is identified by its package-relative path; any other path stays as given.
+export function bundledBinaryIdentity(value) {
+  const normalized = String(value).replaceAll("\\", "/");
+  const index = normalized.toLowerCase().lastIndexOf("/node_modules/");
+  return index >= 0 ? `<node_modules>${normalized.slice(index + "/node_modules".length)}` : String(value);
+}
 export function canonicalTestEnvironment(source = process.env) {
   const values = {}, upper = upperEnvironment(source);
   for (const key of TEST_ENVIRONMENT_ALLOWLIST) {
@@ -187,6 +193,9 @@ export function canonicalTestEnvironment(source = process.env) {
     if (key === "NODE_NO_WARNINGS") value = "1";
     if (key === "TQP_QUIET") value = "1";
     if (key === "NODE_OPTIONS" && value) value = value.split(/\s+/).filter(token => token && token !== traceImportFlag()).join(" ");
+    // stage_runner points these at the running checkout's bundled binaries, so the same binary had a different absolute path
+    // in the release worktree and the engine root and their cache rows never matched (ship f 2026-10-22: 39 reruns).
+    if ((key === "FFMPEG_PATH" || key === "FFPROBE_PATH") && value) value = bundledBinaryIdentity(value);
     if (value !== undefined && value !== "") values[key] = value;
   }
   return Object.fromEntries(Object.entries(values).sort(([a], [b]) => a.localeCompare(b)));

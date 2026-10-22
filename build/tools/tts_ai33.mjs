@@ -10,7 +10,7 @@ import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
 import {requireAi33NarrationProfile, loadLockedAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {requireProviderUseQualification, invalidateProviderUseQualification} from "./lib/provider_use_qualification.mjs";
-import {episodeFrom} from "./lib/stage_journal.mjs";
+import {authoringEpisodeFrom} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd();
 
@@ -172,7 +172,7 @@ await requireProviderUseQualification({root:ROOT,providerId:"ai33",subject:{voic
   if(!ai33VoiceListed(await client.get(ai33VoiceLookupPath(profile.voiceId)),profile.voiceId)) throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});
   return {voiceListed:true};
 }});
-const episode=episodeFrom(ROOT);
+const episode=authoringEpisodeFrom(ROOT,value("--episode"));
 const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
 const spokenLocale=profile.locale||profile.language||"en-US";
 const spokenAbbreviations=profile.spokenTextAbbreviations||profile.spokenText?.abbreviations;

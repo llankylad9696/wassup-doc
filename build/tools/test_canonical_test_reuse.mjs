@@ -418,3 +418,15 @@ test("identity table rows that read a working-tree-modified path are not reused"
 });
 
 test.after(() => removeTempDirSafe(root));
+
+test("bundled ffmpeg/ffprobe paths bind identity by package path, not by checkout location", () => {
+  // Ship f 2026-10-22: stage_runner's absolute FFMPEG_PATH differed between the release worktree and the engine root, so
+  // 39 tests reran with only identity-changed:allowedEnvironment.
+  const at = base => ({FFMPEG_PATH: String.raw`${base}\node_modules\ffmpeg-static\ffmpeg.exe`, FFPROBE_PATH: `${base}/node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe`});
+  const release = canonicalTestEnvironment(at(String.raw`C:\repo\.worktrees\ENG-rel`)), engine = canonicalTestEnvironment(at(String.raw`C:\repo`));
+  assert.deepEqual(release, engine);
+  assert.equal(release.FFMPEG_PATH, "<node_modules>/ffmpeg-static/ffmpeg.exe");
+  assert.equal(release.FFPROBE_PATH, "<node_modules>/ffprobe-static/bin/win32/x64/ffprobe.exe");
+  assert.equal(canonicalTestEnvironment({FFMPEG_PATH: "C:/tools/ffmpeg.exe"}).FFMPEG_PATH, "C:/tools/ffmpeg.exe", "a non-bundled binary keeps its path");
+  assert.equal(canonicalTestEnvironment({}).FFMPEG_PATH, undefined, "unset stays unset (tools then fall back differently)");
+});

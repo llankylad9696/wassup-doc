@@ -54,7 +54,15 @@ rm -rf "${scratch:?}/production/reservations/$episode"
 step trim node "$root/plan/tools/pilot_trim.mjs" --episode "$episode" || { say "PILOT FAIL at trim"; exit 1; }
 say "$(grep -h PILOT_TRIM "$root/.tmp/rehearsal/$slug.trim.log" | tail -1)"
 export PRODUCTION_AGENT=agent
-step adopt npm.cmd run mode -- --adopt-release --episode "$episode" || { say "PILOT FAIL at adopt"; exit 1; }
+# The supervisor's stale-state sweep acts only on registered channel roots: register the clone as a temporary rehearsal
+# channel and remove the entry whenever the pilot exits (2026-10-22: claim refused on an unregistered clone).
+node "$root/plan/tools/pilot_registry.mjs" register "$(basename "$channel")" "$scratch" >> "$report" || { say "PILOT FAIL registering the clone"; exit 1; }
+trap 'node "$root/plan/tools/pilot_registry.mjs" unregister "$(basename "$channel")" >> "$report" 2>&1' EXIT
+# P readiness requires the HEAD-tracking control packet to match the checkout (2026-10-22: stale after post-adopt commits).
+step packet env PACKET_SYNC_BRANCH="$(git -C "$scratch" symbolic-ref --short -q HEAD)" node "$root/plan/tools/packet_sync.mjs" --root "$scratch" --quiet || { say "PILOT FAIL at packet refresh"; exit 1; }
+# The clone mirrors a channel that already adopted its release; re-adopting is refused there ("target root is not the
+# registered channel for this engine", 2026-10-22) and cost 8 min. Require the copied gate baseline to be clean instead.
+step gates node --input-type=module -e 'import {inspectGateIntegrity} from "./build/tools/lib/gate_integrity.mjs"; const r=inspectGateIntegrity(process.cwd()); if(!r.ok){console.error(`gate drift: ${[...r.driftedHardcoded,...r.driftedAuto].join(", ")} (${r.reason})`);process.exit(1);} console.log("gates clean")' || { say "PILOT FAIL at gates (adopt the release in the real channel first)"; exit 1; }
 research_dirs="research/$episode"
 step a05-a06 node build/tools/author_episode.mjs --episode "$episode" --channel "$(basename "$channel")" --research "$research_dirs" \
   --terms "research/$episode/archive_terms.json" --from A05 || { say "PILOT FAIL at A05/A06"; exit 1; }

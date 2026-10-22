@@ -173,6 +173,17 @@ export function episodeFrom(root,explicit="",additionalExplicit=[]) {
   return resolveEpisodeAuthority(root,{explicit,additionalExplicit:[...(Array.isArray(additionalExplicit)?additionalExplicit:[additionalExplicit]),process.env.EPISODE_ID||""],source:"stage"}).episode;
 }
 
+// Authoring tools (A05 narration) run before A06 publishes the episode's job, so job/reservation/cursor authority cannot exist
+// yet; with nothing active they bind the explicit episode under the declared "new-authoring" authority (as production-mode does
+// in stage_runner). Once a job exists the normal rule applies (2026-10-22: A05 could never run in a channel).
+export function authoringEpisodeFrom(root,explicit){
+  try { return episodeFrom(root,explicit); }
+  catch (error) {
+    if(!/^EP\d{3}$/i.test(String(explicit||"")))throw error;
+    return resolveEpisodeAuthority(root,{explicit:String(explicit).toUpperCase(),source:"new-authoring"}).episode;
+  }
+}
+
 function journalEpisodeAuthority(root,episode) {
   const normalized=String(episode||"").toUpperCase();
   try {

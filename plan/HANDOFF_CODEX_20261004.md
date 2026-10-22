@@ -6824,3 +6824,21 @@ NEXT: ship g adopts (expect adopt ~1-2 min) -> user reruns the re-pin command in
 NEXT: user runs (interactive PowerShell, channel root) `$env:PRODUCTION_AGENT="user"; npm.cmd run mode -- --reapprove-gates --reason "..."`
   -> verify inspectGateIntegrity ok -> authoring from A05 (A01-A04 reuse) -> A06 -> rehearse the whole remaining path (pilot P00-P13)
   and batch every finding + ship-speed fixes into ONE ship.
+
+## UPDATE 527 (2026-10-22 ~14:55, Opus) - user re-pinned F1; A05 authority defect fixed + proven in a faithful clone; ship i
+- User re-pinned the gate (F1): channel gates clean, pinned by user; gate manifest committed in the channel (3864e1063).
+- Channel A05 then failed: tts_ai33 episodeFrom() needs job/reservation/cursor authority, but authoring runs before A06 creates the
+  job -> A05 could never run in a channel (the stripped A05 smoke scratch had no production mode, so it hid this). Fix:
+  stage_journal authoringEpisodeFrom (explicit episode under the declared "new-authoring" authority only when nothing is active);
+  tts_ai33 uses it with --episode. test_episode_new_authoring.
+- Faithful pilot clone (.tmp/rehearsal/titanic-works-pilot, trimmed 40/67 beats): A05 with main code PASS (712 s, speed 1 fixed,
+  engine pauses, 40 parts); A06 publish PASS. Supervisor findings: (1) pilot adopt step refused in a clone -> replaced by a gate check;
+  (2) unregistered clone -> stale-state sweep refuses the claim -> plan/tools/pilot_registry.mjs register/unregister (+trap);
+  (3) control packet stale after post-adopt channel commits (REAL channel too: aa32de0 vs HEAD 3864e106) -> packet_sync refreshed in
+  both; pilot runs packet_sync; (4) a crash inside claim() leaves a moved job without state (JOB_IDENTITY_MISMATCH) - resumability
+  gap (backlog); (5) in the clone adoptedEngineRelease is null ("fatal: Needed a single revision") while the real channel passes -
+  clone fidelity gap (separate repo, not an engine worktree); NOT a production defect. P00 readiness in the clone also listed all
+  providers unqualified + retained intake files missing - likely cascades of (5)/(4); re-check on the real channel.
+- Also in ship i: affected_tests bundledBinaryIdentity (test cache split), pilot_episode.sh fixes.
+RUNNING: ship i -> plan/orders/W449/ship_20261022i_runner.out
+NEXT: adopt -> refresh channel packet -> channel authoring from A05 (A01-A04 reuse) -> A06 -> P00-P13 (pilot vs direct: asked the user).
