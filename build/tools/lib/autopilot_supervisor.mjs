@@ -6929,6 +6929,29 @@ export class AutopilotSupervisor {
     atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
     return release;
   }
+  // P-branch counterpart of the legacy claim startup (2026-10-22 EP001: an A06 job reached P00 readiness with no state,
+  // reservation or bound intake, so readiness could never pass). Reserve the job's episode, persist the claimed state, run
+  // the authored intake, then mark startup complete; P00 itself runs through normal P dispatch. Returns null when complete.
+  pPipelineStartup({dir, job, policy}) {
+    // Same ownership and drain recheck as the dispatch boundary: a lost lease must not mutate the job (W309 v2 4.3).
+    this.heartbeat(dir);
+    let leaseOwner = null; try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
+    if (leaseOwner?.instanceId !== this.instanceId || leaseOwner?.pid !== this.processId || leaseOwner?.released) return {status: "leased", jobId: job.jobId, episode: job.episode};
+    if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
+    if (this.explicitEpisodeUnreserved(policy, job, dir)) job.episode = this.reserve(policy, job, {authoredVerified: isAuthoredJob(job)});
+    this.persist(dir, job, {status: "claimed", leaseOwner: {instanceId: this.instanceId, pid: process.pid}});
+    const evidence = this.executor.startupFingerprint?.({root: this.root, jobDir: dir, job, policy}) || null, previous = job.state?.startupFailure;
+    if (previous && (!previous.fingerprint || !evidence?.fingerprint || evidence.fingerprint === previous.fingerprint))
+      return {status: statusForFailure(job.state?.failure?.classification || previous.classification), reason: "unchanged-startup-failure", jobId: job.jobId, episode: job.episode};
+    const start = this.executor.pipelineIntake ? this.executor.pipelineIntake({root: this.root, jobDir: dir, job, policy}) : {ok: true};
+    if (!start?.ok) {
+      const disposition = startupFailureDisposition(start, evidence, this.now());
+      this.persist(dir, job, disposition.patch);
+      return {status: disposition.status, reason: start?.error || "P startup failed", jobId: job.jobId, episode: job.episode};
+    }
+    this.persist(dir, job, {startupComplete: true, ...(job.state?.startupFailure ? {startupFailure: null} : {}), ...(job.state?.failure ? {failure: null} : {})});
+    return null;
+  }
   explicitEpisodeUnreserved(policy, job, dir = null) {
     if (!job.episode) return false;
     const id = job.episode.toUpperCase();
@@ -7675,6 +7698,11 @@ export class AutopilotSupervisor {
         const pRevision=this.adoptPublishedRevision({dir,job,policy});
         if(!pRevision.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:pRevision.reason,revision:pRevision.revision||null};}
         if(pRevision.adopted)job=json(path.join(dir,"job.json"));
+        if(!dryRun&&job.state?.startupComplete!==true){
+          const started=measure("p-startup",()=>this.pPipelineStartup({dir,job,policy}));
+          if(started)return started;
+          job=json(path.join(dir,"job.json"));
+        }
         if(!dryRun){measure("engine-rebind",()=>{try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before */}});}
         const selected=measure("recovery-boundary",()=>resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()}));
         phaseStage=selected.boundary?.id||"P13";

@@ -168,6 +168,50 @@ function testRefusals() {
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 }
 
+// 2026-10-22 EP001: the P branch of runStageBoundary went straight to P00 readiness, so a fresh A06 job never got its state,
+// reservation or bound intake and readiness could never pass. pPipelineStartup runs that startup before readiness.
+function testPBranchStartup() {
+  const {root} = fixture();
+  try {
+    authorPackage(root);
+    makeAudio(root);
+    const {job, jobDir, supervisor} = claim(root);
+    const patches = [], intakes = [];
+    supervisor.instanceId = "fixture";
+    supervisor.processId = process.pid;
+    fs.mkdirSync(path.join(jobDir, ".supervisor-lease"), {recursive: true});
+    fs.writeFileSync(path.join(jobDir, ".supervisor-lease", "owner.json"), JSON.stringify({instanceId: "fixture", pid: process.pid, heartbeatAt: "2026-10-21T00:00:00.000Z"}));
+    supervisor.now = () => Date.parse("2026-10-21T00:00:00.000Z");
+    supervisor.persist = (dir, value, patch) => { patches.push(patch); value.state = {...(value.state || {}), ...patch}; };
+    supervisor.executor = {pipelineIntake: args => { intakes.push(args.job.jobId); return {ok: true, intake: "bound"}; }};
+    assert.equal(supervisor.pPipelineStartup({dir: jobDir, job, policy: {}}), null, "startup completes");
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, "production", "reservations", episode, "reservation.json"), "utf8")).jobId, job.jobId, "the authored episode is reserved");
+    assert.deepEqual(intakes, [job.jobId], "the authored intake runs once");
+    assert.equal(patches[0].status, "claimed", "the claimed state exists before readiness");
+    assert.equal(job.state.startupComplete, true);
+    assert.equal("failure" in job.state, false, "a clean startup writes no failure field");
+
+    const failing = {...job, state: {}}, failedPatches = [];
+    supervisor.persist = (dir, value, patch) => { failedPatches.push(patch); value.state = {...(value.state || {}), ...patch}; };
+    supervisor.executor = {pipelineIntake: () => ({ok: false, classification: "episode-repairable", error: "transcription failed"})};
+    const failed = supervisor.pPipelineStartup({dir: jobDir, job: failing, policy: {}});
+    assert.equal(failed.reason, "transcription failed");
+    assert.notEqual(failing.state.startupComplete, true, "a failed intake never marks startup complete");
+    supervisor.executor = {pipelineIntake: () => { throw new Error("an unchanged startup failure must not retry"); }};
+    assert.equal(supervisor.pPipelineStartup({dir: jobDir, job: failing, policy: {}}).reason, "unchanged-startup-failure");
+
+    fs.writeFileSync(path.join(jobDir, ".supervisor-lease", "owner.json"), JSON.stringify({instanceId: "peer", pid: 404, heartbeatAt: "2026-10-21T00:00:00.000Z"}));
+    const before = patches.length + failedPatches.length;
+    assert.equal(supervisor.pPipelineStartup({dir: jobDir, job: {...job, state: {}}, policy: {}}).status, "leased", "a lost lease stops startup");
+    assert.equal(patches.length + failedPatches.length, before, "a lost lease mutates nothing");
+
+    const source = fs.readFileSync(path.join(engineRoot, "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
+    const startupAt = source.indexOf("this.pPipelineStartup({dir,job,policy})"), readinessAt = source.indexOf("this.inspectPReadiness({root:this.root,episode:job.episode");
+    assert.ok(startupAt > 0 && readinessAt > startupAt, "the P branch runs startup before P00 readiness");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
 testHappyPath();
 testRefusals();
+testPBranchStartup();
 console.log("test_authored_handoff: all assertions passed");

@@ -24,7 +24,7 @@ import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
 import {appendReleaseTimingEvents,appendStageTimingEvents} from "./lib/stage_timing.mjs";
 import {reviewWatcherRestart} from "./lib/ship_wallclock_review.mjs";
-import {isPipelineMap,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
+import {isPipelineMap,pipelineAuthoredIntake,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
 import {loadExecutionMap} from "./execution_map.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mjs";
 import {bindPAudioRevision} from "./lib/p_input_revision.mjs";
@@ -49,6 +49,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{
  return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};
 };
   return {
+   pipelineIntake: ({job}) => pipelineAuthoredIntake({root,job,launcher:npmLauncher}),
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
    reviseIntake: ({jobDir,job,revision}) => {
      if(job?.pipelineId==="p00-p13-v1"){try{return bindPAudioRevision({root,jobDir,job,revision});}catch(error){return {ok:false,classification:"episode-repairable",error:`P input revision binding refused: ${error.message}`};}}

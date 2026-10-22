@@ -6842,3 +6842,21 @@ NEXT: user runs (interactive PowerShell, channel root) `$env:PRODUCTION_AGENT="u
 - Also in ship i: affected_tests bundledBinaryIdentity (test cache split), pilot_episode.sh fixes.
 RUNNING: ship i -> plan/orders/W449/ship_20261022i_runner.out
 NEXT: adopt -> refresh channel packet -> channel authoring from A05 (A01-A04 reuse) -> A06 -> P00-P13 (pilot vs direct: asked the user).
+
+## UPDATE 528 (2026-10-22 ~16:20, Opus) - ship i adopted; EP001 authored with F1; P branch startup defect found + fixed (ship j next)
+- Ship i adopted 22900b4 (79 min: preship 37 min / 421 reruns from the affected_tests import chain; engine:release 16 min of
+  which 611 s sat in "affected-tests-and-classification" with all 412 tests reused - warm replay of runAffectedTests is 52 s, so
+  the rest is classification/qualification-status/ledger; engine_release.mjs now logs split substeps to pinpoint it next ship).
+- Committed ef0772cb7: PreshipIdentityV3 (content-only preship identity) + DECISIONS "EP001 production run" row.
+- Channel authoring EP001 (real channel, PRODUCTION_AGENT=agent): A01-A04 reused in 6 s; A05 F1 full read 1152.3 s, 3249 words,
+  67 parts, speed 1 fixed, engine pauses -> MEASURED 169.2 wpm (EP002 script length basis); A06 published authoring-ep001.
+- Watcher started (restart-only, pid 14728): claimed authoring-ep001, then P_PREREQUISITES_UNREADY forever: identity.job (no
+  state), reservation/intake/TH_Converted/transcript missing. ROOT CAUSE: the P00-P13 branch of runStageBoundary goes straight to
+  readiness and never runs the fresh-job startup the legacy branch had (reserve, persist claimed, authored intake). An A06 job
+  could never reach P00 (test_authored_handoff only covered pipelineStartup in isolation). Same blockers the pilot clone showed
+  (they were real, not clone fidelity).
+- FIX (ship j): supervisor pPipelineStartup (lease+drain recheck -> reserve -> persist claimed -> executor.pipelineIntake ->
+  startupComplete; legacy failure disposition + unchanged-failure guard) called in the P branch before readiness;
+  p_pipeline_supervisor pipelineAuthoredIntake split out of pipelineStartup; autopilot executor.pipelineIntake;
+  test_authored_handoff testPBranchStartup. Old stderr EBUSY/ENOENT sweep errors are from 11:35, not this run.
+NEXT: focused tests -> commit -> ship j (titanic-works EP001 --no-restart) -> restart-only -> watch P00..P13 (watch_p_job).

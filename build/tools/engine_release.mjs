@@ -1002,11 +1002,14 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     appendReuseLedgerRow({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:"release-suite:affected",unitId:affectedUnitId,identitySha256:affectedIdentity.identitySha256,outcome:"ran",missReason:null,componentDigests:affectedIdentity.components}});
     appendReleaseLedger(root, {step:"validation:affected-tests",status:targetStatus,tests:affected.tests,unmappedEnginePaths:affected.unmappedFiles,reuseIdentitySha256:affectedIdentity.identitySha256,results:targetedResults});
   }
+  // Split timing (2026-10-22 ship i: 611 s in this block with all 412 tests reused and a 15 s verify).
+  shipSubstep("affected-tests");
   const targetedFailures = targetedResults.filter(row => row.status === "failed");
   const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
   appendReleaseLedger(root, {step: "validation:affected-classification", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test),reuseIdentitySha256:affectedIdentity.identitySha256});
+  shipSubstep("affected-classification");
   qualificationCandidateStatus(root, qualificationProjectionBytes);
-  shipSubstep("affected-tests-and-classification");
+  shipSubstep("affected-qualification-status");
 
   const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
   if (hotfixAdmission.eligible) appendReleaseLedger(root, {step: "validation:hotfix-admission", status: "admitted", ...hotfixAdmission});
