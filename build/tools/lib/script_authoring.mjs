@@ -5,6 +5,7 @@ import {transcriptMetrics} from "./transcript_metrics.mjs";
 import {findMojibake} from "./claim_sources.mjs";
 import {flattenChapterDraft, isChapterDraft, standardsChecks, structureDeclaration, targetChapterCount} from "./authored_structure.mjs";
 import {validateSpokenText} from "./spoken_text.mjs";
+import {hookNumberMentions} from "./channel_standards.mjs";
 import {languageFindings, originalityFindings, superlativeFindings} from "./script_language.mjs";
 import {priorEpisodes, recordEpisode} from "./episode_memory.mjs";
 import {bindDirectorStructure, scriptAuthoringPaths, validateScriptPackage} from "../validate_script_package.mjs";
@@ -518,7 +519,7 @@ function shotRows(shotBank) {
   return rows;
 }
 
-function validateOutline(outline, research, shotBank) {
+function validateOutline(outline, research, shotBank, {maxSentenceWords = null, requirePaidLoops = false} = {}) {
   if (!Array.isArray(outline?.beats) || !outline.beats.length) throw new Error("script-outline must return beats[]");
   const claimById = new Map((research.claims || []).map(claim => [String(claim?.id ?? claim?.claimId ?? ""), claim]));
   const shotIds = new Set(shotRows(shotBank).map(row => String(row.id ?? row.shotBankId)));
@@ -530,6 +531,17 @@ function validateOutline(outline, research, shotBank) {
     if (typeof beat.purpose !== "string" || !beat.purpose.trim()) throw new Error(`script-outline beat ${beatId} requires purpose`);
     if (!Array.isArray(beat.claimIds) || !beat.claimIds.length || beat.claimIds.some(id => claimById.get(String(id))?.status !== "verified")) throw new Error(`script-outline beat ${beatId} must cite verified research claimIds`);
     if (!Array.isArray(beat.shotBankIds) || !beat.shotBankIds.length || beat.shotBankIds.some(id => !shotIds.has(String(id)))) throw new Error(`script-outline beat ${beatId} must cite existing shotBankIds`);
+    // The draft opens each later chapter with this rehook as its first sentence, so the rehook must itself be one sentence within
+    // the channel sentence limit (2026-10-22 rehearsal: 28-30 word rehooks made every draft fail one check or the other).
+    if (index > 0 && Number.isFinite(maxSentenceWords)) {
+      const rehook = String(beat.rehook ?? "").trim(), sentences = rehook.split(/(?<=[.!?])\s+/u).filter(Boolean);
+      if (!rehook || sentences.length !== 1 || wordTokens(rehook).length > maxSentenceWords) throw new Error(`script-outline beat ${beatId} rehook must be one sentence of at most ${maxSentenceWords} words`);
+    }
+  }
+  // Open loops are scored from the outline (structure.openLoopsPaid), which no draft can change: refuse an unpaid loop here.
+  for (const [index, opener] of requirePaidLoops ? outline.beats.entries() : []) {
+    if (typeof opener?.openLoop !== "string" || !opener.openLoop.trim()) continue;
+    if (!outline.beats.slice(index + 1).some(row => String(row?.payoffOf ?? "").trim() === String(opener.beatId))) throw new Error(`script-outline beat ${opener.beatId} opens a loop that no later beat pays off (payoffOf)`);
   }
   return outline;
 }
@@ -538,9 +550,19 @@ function validateOutline(outline, research, shotBank) {
 const CHAPTER_DRAFT_SHAPE = '{"title":"...","structure":{"hookContradiction":"...","hookStake":"...","promisePhrase":"...","firstMechanismPayoff":"...","rehooks":["..."],"openLoops":[{"open":"...","payoff":"..."}]},"beats":[{"beatId":"<outline beatId>","title":"<chapter title>","paragraphs":[{"narration":"...","claimIds":["..."],"shotBankIds":["..."]}]}]}';
 const CHAPTER_DRAFT_RULES = "Write every chapter as paragraphs of two to four sentences (about twenty to thirty seconds spoken); each paragraph carries its own verified claim IDs and the shot-bank IDs that picture it. " +
   "structure values are copied verbatim from your narration and each appears in exactly one paragraph: hookContradiction and hookStake sit inside the first thirty words of the opening paragraph (a physical contradiction the viewer can see, and what is at stake now); " +
-  "promisePhrase is the title's promise as it is spoken; firstMechanismPayoff is the sentence where the first how-it-works answer lands; rehooks holds one question or turn per later chapter, each the opening words of that chapter's first paragraph (the outline rehook); " +
+  "promisePhrase is the title's promise as it is spoken; firstMechanismPayoff is the sentence where the first how-it-works answer lands; rehooks lists every re-hook in narration order: the opening words of each later chapter's first paragraph (the outline rehook) plus the mid-chapter questions or turns needed to meet REHOOK SPACING; " +
   "openLoops pairs each question you open with the later sentence that pays it off. End the final paragraph with a natural one-line tease of the next story. Chapter titles are short evocative phrases written in words (no digits); they become on-screen chapter titles. " +
   "Never name a source, publisher or agency as the source of a fact in the narration (no 'according to'); sources are credited in the description, as top documentaries do. Meet every channel hard standard listed.";
+
+// The re-hook band (seconds between consecutive declared re-hooks) stated in words at the channel's target pace (2026-10-22 rehearsal:
+// "one re-hook per chapter" gave three-minute gaps against a ninety-second hard ceiling).
+export function rehookSpacingRule(standards, channel) {
+  const metric = standards?.metrics?.["script.rehookMaxGapSec"], wpm = Number(channel?.targetWpm);
+  const band = metric?.variationBand || metric?.hardGate;
+  if (!band || !Number.isFinite(Number(band.ceiling)) || !Number.isFinite(wpm) || wpm <= 0) return "";
+  const words = seconds => Math.floor(Number(seconds) * wpm / 60);
+  return ` REHOOK SPACING: consecutive declared re-hooks are ${words(band.floor)} to ${words(band.ceiling)} words of narration apart (${band.floor} to ${band.ceiling} seconds at the target pace), never more than ${words(band.ceiling)}; the longest gap must still be at least ${words(band.floor)} words.`;
+}
 
 function chapterStandardsBrief(standards) {
   // Both bands are enforced at the gate (a variation-band miss fails like a hard-gate miss), and the title standards apply too.
@@ -566,6 +588,25 @@ function normalizeChapterDraft(generated) {
   });
   if (!generated.structure || typeof generated.structure !== "object") throw new Error("chapter draft requires structure");
   return {...generated, beats};
+}
+
+// Prompts carry what the writer needs, not raw ledger records: verified claims (id, wording, sources) and source identities.
+// The raw ledger (quoted support excerpts, URLs, locators, notes, unverified rows) made the real EP001 outline prompt exceed the
+// 90k-token request ceiling (2026-10-22). Validation still runs against the full research.
+export function promptResearch(research) {
+  return {
+    claims: (research?.claims || []).filter(claim => claim?.status === "verified").map(claim => ({
+      id: String(claim.id ?? claim.claimId ?? ""), claim: String(claim.claim ?? claim.text ?? ""),
+      ...(claim.safe_wording ? {safe_wording: String(claim.safe_wording)} : {}), sourceIds: Array.isArray(claim.sourceIds) ? claim.sourceIds : [],
+    })),
+    sources: (research?.sources || []).map(source => ({id: String(source?.id ?? ""), title: String(source?.title ?? ""), publisher: String(source?.publisher ?? ""), tier: String(source?.tier ?? "")})),
+  };
+}
+
+const SHOT_PROMPT_TEXT_CHARS = 200;
+export function promptShotBank(shotBank) {
+  const clip = value => { const text = String(value ?? "").replace(/\s+/gu, " ").trim(); return text.length > SHOT_PROMPT_TEXT_CHARS ? `${text.slice(0, SHOT_PROMPT_TEXT_CHARS - 1)}…` : text; };
+  return {items: (shotBank?.items || []).map(item => ({...item, title: clip(item?.title), description: clip(item?.description)}))};
 }
 
 function promptChapters(beats) {
@@ -618,6 +659,10 @@ function first60Seconds(text, channel, benchmark) {
   return wordTokens(text).slice(0, secondsToWordCount(60, channel, benchmark)).join(" ");
 }
 
+export function hookWordLimit(channel, benchmark) {
+  return Math.floor(Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50"));
+}
+
 function secondsToWordCount(seconds, channel, benchmark) {
   const wpm = Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50");
   if (!finite(wpm) || wpm <= 0) throw new Error("script timing requires a positive target WPM");
@@ -640,25 +685,52 @@ function containsForbiddenTerm(text, terms) {
   return terms.filter(term => new RegExp(`(?:^|[^\\p{L}\\p{N}])${regexEscape(term)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text));
 }
 
-async function createHookLab({callModel, topicText, outline, audienceBrief, packageBrief, research, benchmark, policy, channel, languagePolicy, competitors, memory, episodeInputs, seed}) {
+async function createHookLab({callModel, topicText, outline, audienceBrief, packageBrief, research, benchmark, policy, channel, languagePolicy, competitors, memory, episodeInputs, seed, standards = null}) {
+  // The locked opening becomes the hook paragraph, so it must already meet the channel hook number ceiling (spelled-out numbers count).
+  const hookNumberCeiling = Number(standards?.metrics?.["script.hook.numberCount"]?.hardGate?.ceiling);
   const system = "You are a documentary hook writer. Produce five distinct, source-grounded openings, each designed to last no more than sixty seconds when spoken. Use only verified claim IDs, write all numbers as spoken words, treat deaths and disasters factually without graphic detail, avoid misleading teases and copied competitor wording, and return only strict JSON.";
-  const user = `Write exactly one opening for each device: present-day-stake, mystery-question, human-story, scale-shock, reversal. Return {\"variants\":[{\"device\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"]}]} with exactly five variants and no extra keys. Each opening must make sense as the first narration of the approved outline, state the package promise, and pay it off by ${packageBrief?.payoffBySec ?? 60} seconds. Include every package promise term in the opening by that deadline.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nOUTLINE:\n${json(outline)}\n\nTOPIC:\n${topicText}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nCOMPETITOR OPENINGS (for learning, never copying):\n${json(competitors.map(row => ({id: row.id, opening: row.opening || row.transcript})))}`;
-  const response = parseJson(await callModel("script-hook-variants", {system, user}), "script-hook-variants");
-  if (!Array.isArray(response.variants) || response.variants.length !== HOOK_DEVICES.length) throw new Error("script-hook-variants must return exactly five variants");
-  const byDevice = new Map();
+  const user = `Write exactly one opening for each device: present-day-stake, mystery-question, human-story, scale-shock, reversal. Return {\"variants\":[{\"device\":\"...\",\"narration\":\"...\",\"claimIds\":[\"...\"]}]} with exactly five variants and no extra keys. Each opening must make sense as the first narration of the approved outline, state the package promise, and pay it off by ${packageBrief?.payoffBySec ?? 60} seconds. Include every package promise term in the opening by that deadline.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nOUTLINE:\n${json(outline)}\n\nTOPIC:\n${topicText}\n\nVERIFIED RESEARCH:\n${json(promptResearch(research))}\n\nCOMPETITOR OPENINGS (for learning, never copying):\n${json(competitors.map(row => ({id: row.id, opening: row.opening || row.transcript})))}`;
+  // The prompt states the exact limit the validator applies (2026-10-22 rehearsal: "no more than sixty seconds" alone gave 136-143
+  // word openings against a 142-word limit that counts each hyphen-joined part).
+  const lengthRule = `
+
+LENGTH: each narration must be at most ${hookWordLimit(channel, benchmark)} words; every hyphen-joined part counts as a word. Aim about ten percent under the limit.${Number.isFinite(hookNumberCeiling) ? ` NUMBERS: each narration may mention at most ${hookNumberCeiling} number (digits or number words such as one, two, ten, hundred, thousand, million all count, including "one" used as a pronoun); convey scale with images and comparisons instead. Within the first thirty words state a physical contradiction and the stake.` : ""}`;
+  // The winning opening becomes the hook paragraph verbatim, so it must already meet the channel sentence ceiling too.
+  const sentenceMetric = standards?.metrics?.["script.sentenceLengthMaxWords"];
+  const hookSentenceCeiling = Number(sentenceMetric?.variationBand?.ceiling ?? sentenceMetric?.hardGate?.ceiling);
+  const sentenceRule = Number.isFinite(hookSentenceCeiling) ? ` SENTENCES: no sentence over ${hookSentenceCeiling} words.` : "";
   const verifiedIds = verifiedClaimIds(research);
+  const checkVariants = candidate => {
+    if (!Array.isArray(candidate.variants) || candidate.variants.length !== HOOK_DEVICES.length) throw new Error("script-hook-variants must return exactly five variants");
+    const devices = new Set();
+    for (const [index, variant] of candidate.variants.entries()) {
+      if (!exactKeys(variant, ["device", "narration", "claimIds"]) || !HOOK_DEVICES.includes(variant.device) || devices.has(variant.device)) {
+        throw new Error(`script-hook-variants variant ${index} has an invalid or duplicate device`);
+      }
+      devices.add(variant.device);
+      if (typeof variant.narration !== "string" || !variant.narration.trim() || !Array.isArray(variant.claimIds) || !variant.claimIds.length) {
+        throw new Error(`script-hook-variants ${variant.device} requires narration and claimIds[]`);
+      }
+      if (variant.claimIds.some(id => !verifiedIds.has(String(id)))) throw new Error(`script-hook-variants ${variant.device} contains an unverified claimId`);
+      const wordLimit = hookWordLimit(channel, benchmark);
+      if (!Number.isFinite(wordLimit) || wordLimit <= 0 || wordTokens(variant.narration).length > wordLimit) {
+        throw new Error(`script-hook-variants ${variant.device} exceeds the first-sixty-second opening limit`);
+      }
+      if (Number.isFinite(hookNumberCeiling) && hookNumberMentions(variant.narration) > hookNumberCeiling) throw new Error(`script-hook-variants ${variant.device} mentions ${hookNumberMentions(variant.narration)} numbers; the channel hook allows at most ${hookNumberCeiling}`);
+      const longest = Math.max(0, ...variant.narration.split(/(?<=[.!?])\s+/u).filter(Boolean).map(sentence => wordTokens(sentence).length));
+      if (Number.isFinite(hookSentenceCeiling) && longest > hookSentenceCeiling) throw new Error(`script-hook-variants ${variant.device} has a ${longest}-word sentence; the channel limit is ${hookSentenceCeiling}`);
+    }
+  };
+  // One bounded repair: openings that break a deterministic rule are asked again once with the exact refusal.
+  let response, refusal = null;
+  for (let attempt = 1; ; attempt += 1) {
+    const repair = refusal ? `\n\nYour previous openings were refused: ${refusal}. Fix that and return all five.` : "";
+    response = parseJson(await callModel("script-hook-variants", {system, user: `${user}${lengthRule}${sentenceRule}${repair}`}), "script-hook-variants");
+    try { checkVariants(response); break; }
+    catch (error) { if (attempt >= 2) throw error; refusal = error.message; }
+  }
+  const byDevice = new Map();
   for (const [index, variant] of response.variants.entries()) {
-    if (!exactKeys(variant, ["device", "narration", "claimIds"]) || !HOOK_DEVICES.includes(variant.device) || byDevice.has(variant.device)) {
-      throw new Error(`script-hook-variants variant ${index} has an invalid or duplicate device`);
-    }
-    if (typeof variant.narration !== "string" || !variant.narration.trim() || !Array.isArray(variant.claimIds) || !variant.claimIds.length) {
-      throw new Error(`script-hook-variants ${variant.device} requires narration and claimIds[]`);
-    }
-    if (variant.claimIds.some(id => !verifiedIds.has(String(id)))) throw new Error(`script-hook-variants ${variant.device} contains an unverified claimId`);
-    const wordLimit = Math.floor(Number(channel?.targetWpm) || requireBand(benchmark, "wpm.overall", "p50"));
-    if (!Number.isFinite(wordLimit) || wordLimit <= 0 || wordTokens(variant.narration).length > wordLimit) {
-      throw new Error(`script-hook-variants ${variant.device} exceeds the first-sixty-second opening limit`);
-    }
     const score = scoreDraft({
       draft: {draftIndex: 1, title: "", beats: [{beatId: `hook-${variant.device}`, narration: variant.narration, claimIds: variant.claimIds}]},
       benchmark, research, policy, channel, languagePolicy, competitorTexts: competitors, memory,
@@ -920,6 +992,11 @@ function validateIndependentReview(review, score) {
     if (finding.rank !== expectedRank++) throw new Error("script-independent-review findings must be ranked consecutively from one");
     if (!["high", "medium", "low"].includes(finding.retentionImpact)) throw new Error(`script-independent-review finding ${index} requires retentionImpact high, medium, or low`);
     if (!failedChecks.has(String(finding.failedCheckId ?? ""))) throw new Error(`script-independent-review finding ${index} must cite an exact failed check`);
+    // The band a finding cites is the cited check's own target in the score card; bind it from there instead of trusting the
+    // reviewer to copy it (2026-10-22 rehearsal: the bulk reviewer left it empty for standards.* checks and copied a term list
+    // for claims.superlativesSupported).
+    const citedTarget = failedChecks.get(String(finding.failedCheckId)).target;
+    finding.benchmark = citedTarget && typeof citedTarget === "object" && !Array.isArray(citedTarget) ? citedTarget : {target: citedTarget};
     if (!finding.benchmark || typeof finding.benchmark !== "object" || Array.isArray(finding.benchmark) || !Object.keys(finding.benchmark).length) throw new Error(`script-independent-review finding ${index} must cite a benchmark band`);
     if (typeof finding.reason !== "string" || !finding.reason.trim() || typeof finding.recommendedChange !== "string" || !finding.recommendedChange.trim()) {
       throw new Error(`script-independent-review finding ${index} requires reason and recommendedChange`);
@@ -1009,15 +1086,22 @@ export async function authorScript({
   let outline = drafts[0]?.outline ?? null;
   if (!outline) {
     const system = "You are Claude Opus 5.5, the documentary script architect. Create a source-led, retention-aware outline against the supplied competitor benchmark. Every beat must carry verified claim IDs and real shot-bank IDs. Return only a strict JSON object with beats[].";
-    const user = `Create an outline for this topic. The opening must state the package promise and pay it off by ${packageBrief?.payoffBySec ?? "the specified deadline"} seconds; every promise term must appear in the opening. Set a clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}`;
+    const user = `Create an outline for this topic. The opening must state the package promise and pay it off by ${packageBrief?.payoffBySec ?? "the specified deadline"} seconds; every promise term must appear in the opening. Set a clear narrative progression, open loops with later payoffOf links, a specific re-hook at every later chapter boundary, and a resolved ending. Each later beat must include a rehook string that its draft narration will begin with. Each payoffOf value must name the earlier opener beatId exactly. Return {\"beats\":[{\"beatId\":\"...\",\"purpose\":\"...\",\"claimIds\":[\"...\"],\"shotBankIds\":[\"...\"],\"openLoop\":\"...\",\"payoffOf\":\"...\",\"rehook\":\"...\"}]} with no extra keys. Use the audience brief to answer supported viewer questions and avoid excluded prior-episode material.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}\n\nPACKAGE BRIEF:\n${json(packageBrief)}\n\nTOPIC:\n${topicText}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nVERIFIED RESEARCH:\n${json(promptResearch(research))}\n\nSHOT BANK:\n${json(promptShotBank(shotBank))}`;
     // W704: one outline beat per chapter, exactly the channel's target chapter count (P02 and the standards bind chapters).
     const chapterTarget = targetChapterCount(standards);
+    const sentenceMetric = standards?.metrics?.["script.sentenceLengthMaxWords"];
+    const maxSentenceWords = Number(sentenceMetric?.variationBand?.ceiling ?? sentenceMetric?.hardGate?.ceiling);
     let outlineUser = chapterTarget ? `${user}\n\nCHAPTERS: return exactly ${chapterTarget} beats, one per chapter, each a distinct stage of the story.` : user;
+    if (Number.isFinite(maxSentenceWords)) outlineUser = `${outlineUser}\n\nREHOOKS: every later beat's rehook is ONE sentence of at most ${maxSentenceWords} words (it opens that chapter verbatim). LOOPS: every openLoop is paid off by a later beat whose payoffOf names the opener beatId; leave openLoop empty on a beat whose question no later beat answers.`;
     for (let attempt = 1; ; attempt += 1) {
-      outline = validateOutline(parseJson(await callModel("script-outline", {system, user: outlineUser}), "script-outline"), research, shotBank);
-      if (!chapterTarget || outline.beats.length === chapterTarget) break;
+      // One bounded repair: a refused outline is asked again once with the exact refusal, so a creative reply that breaks a
+      // deterministic rule is repaired instead of failing A04 hours later.
+      let refusal = null;
+      try { outline = validateOutline(parseJson(await callModel("script-outline", {system, user: outlineUser}), "script-outline"), research, shotBank, {maxSentenceWords, requirePaidLoops: Boolean(standards)}); }
+      catch (error) { if (attempt >= 2) throw error; refusal = error.message; }
+      if (!refusal && (!chapterTarget || outline.beats.length === chapterTarget)) break;
       if (attempt >= 2) throw new Error(`script-outline returned ${outline.beats.length} chapters; the channel standard requires exactly ${chapterTarget}`);
-      outlineUser = `${outlineUser}\n\nYour previous outline had ${outline.beats.length} beats. Return exactly ${chapterTarget}.`;
+      outlineUser = `${outlineUser}\n\nYour previous outline was refused: ${refusal || `it had ${outline.beats.length} beats; return exactly ${chapterTarget}`}. Fix only that and return the full outline.`;
     }
   }
   if (audienceBrief) outline = {...outline, audienceBrief};
@@ -1040,7 +1124,7 @@ export async function authorScript({
     } else {
       hookLab = await createHookLab({
         callModel, topicText, outline, audienceBrief, packageBrief, research, benchmark, policy, channel, languagePolicy,
-        competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, seed,
+        competitors, memory: effectiveMemory, episodeInputs: scoringEpisodeInputs, seed, standards,
       });
       writeCheckpointArtifact(hookLabFile, episode, hookInputIdentitySha256, "hookLab", hookLab);
     }
@@ -1055,7 +1139,7 @@ export async function authorScript({
   // W704: with channel standards the draft is chapters of paragraph beats plus a declared retention structure.
   const chapterMode = Boolean(standards);
   const draftReturn = chapterMode
-    ? `Return ${CHAPTER_DRAFT_SHAPE} with no extra keys. ${CHAPTER_DRAFT_RULES}`
+    ? `Return ${CHAPTER_DRAFT_SHAPE} with no extra keys. ${CHAPTER_DRAFT_RULES}${rehookSpacingRule(standards, channel)}`
     : 'Return {"title":"...","beats":[{"beatId":"...","narration":"...","claimIds":["..."],"shotBankIds":["..."]}]} with no extra keys.';
   const standardsBrief = chapterMode ? `\n\nCHANNEL HARD STANDARDS:\n${json(chapterStandardsBrief(standards))}` : "";
   let stopReason = drafts.at(-1)?.stopReason || null;
@@ -1070,7 +1154,7 @@ export async function authorScript({
       authoringTask = "script-draft";
       const system = "You are Claude Opus 5.5, the documentary script author. Write a complete, engaging, source-grounded narration. Use numbers, dates, measurements, and percentages only as spoken words. Every beat must use verified claim IDs and shot-bank IDs. Return only strict JSON.";
       draftPass = hookLab ? "locked-hook" : "initial";
-      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. ${packagePromiseInstruction}${draftReturn} The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}${standardsBrief}`;
+      authorPrompt = `Write draft one from this outline. Match the benchmark pacing and target length, keep the first moments compelling, and preserve factual precision. ${packagePromiseInstruction}${draftReturn} The first narration must begin verbatim with the winning hook-lab opening; keep all of its verified claim IDs in the first beat. The audience brief is binding for every beat.\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nLOCKED COLD OPEN:\n${json(hookLab?.winner ?? null)}\n\nTOPIC:\n${topicText}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(promptResearch(research))}\n\nSHOT BANK:\n${json(promptShotBank(shotBank))}\n\nCHANNEL TARGETS:\n${json(channel)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}${standardsBrief}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     } else {
       authoringTask = "script-revise";
@@ -1085,7 +1169,7 @@ export async function authorScript({
       const reviewFindings = prior.review.findings.filter(row => relevantCheckIds.has(row.failedCheckId));
       const pairwiseReasons = prior.pairwise.map(row => ({competitorId: row.competitorId, result: row.result, reason: row.reason}));
       const system = `You are Claude Opus 5.5 revising a documentary script for the ${pass.name} specialist pass. ${pass.instructions} Keep every factual claim within the verified ledger and every beat tied to existing shot-bank IDs. Return only strict JSON.`;
-      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. ${packagePromiseInstruction}${draftReturn}\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json(chapterMode ? {title: prior.title, structure: prior.structure, beats: promptChapters(prior.beats)} : {title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(research)}\n\nSHOT BANK:\n${json(shotBank)}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}${standardsBrief}`;
+      authorPrompt = `Revise draft ${prior.draftIndex} into draft ${draftIndex} for pass ${pass.id} (${pass.name}). Resolve only this pass's failed checks and its independent findings, use pairwise reasons as context, and do not add unsupported claims. ${packagePromiseInstruction}${draftReturn}\n\nAUDIENCE BRIEF:\n${json(audienceBrief)}${packageBriefPrompt}\n\nFAILED CHECKS FOR THIS PASS ONLY:\n${json(failedChecks)}\n\nINDEPENDENT FINDINGS FOR THIS PASS ONLY:\n${json(reviewFindings)}\n\nBLIND PAIRWISE REASONS:\n${json(pairwiseReasons)}\n\nLOCKED COLD OPEN REFERENCE:\n${json(hookLab?.winner ?? null)}\n\nCURRENT DRAFT:\n${json(chapterMode ? {title: prior.title, structure: prior.structure, beats: promptChapters(prior.beats)} : {title: prior.title, beats: prior.beats})}\n\nOUTLINE:\n${json(outline)}\n\nVERIFIED RESEARCH:\n${json(promptResearch(research))}\n\nSHOT BANK:\n${json(promptShotBank(shotBank))}\n\nCHANNEL TARGETS AND BENCHMARK BANDS:\n${json({channel, bands: benchmark.bands})}${standardsBrief}`;
       generated = parseJson(await callModel(authoringTask, {system, user: authorPrompt}), authoringTask);
     }
 
@@ -1102,7 +1186,7 @@ export async function authorScript({
     });
     const text = buildScriptText(generated.title, beats);
     const independentSystem = "You are an independent script reviewer. Do not rewrite. Rank findings by expected viewer-retention impact, cite the exact failed check and the relevant benchmark band, and distinguish factual or policy issues. Return only strict JSON.";
-    const independentUser = `Review draft ${draftIndex}. Return {\"findings\":[{\"rank\":1,\"retentionImpact\":\"high|medium|low\",\"failedCheckId\":\"...\",\"benchmark\":{},\"reason\":\"...\",\"recommendedChange\":\"...\"}],\"summary\":\"...\"}. Every finding must cite a failed check; use an empty findings array when none fail.\n\nSCORE CARD:\n${json(score)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nDRAFT:\n${text}`;
+    const independentUser = `Review draft ${draftIndex}. Return {\"findings\":[{\"rank\":1,\"retentionImpact\":\"high|medium|low\",\"failedCheckId\":\"...\",\"benchmark\":{},\"reason\":\"...\",\"recommendedChange\":\"...\"}],\"summary\":\"...\"}. Every finding must cite a failed check; use an empty findings array when none fail. The benchmark of a finding is the cited check's own target in the score card.\n\nSCORE CARD:\n${json(score)}\n\nBENCHMARK BANDS:\n${json(benchmark.bands)}\n\nDRAFT:\n${text}`;
     const review = validateIndependentReview(
       parseJson(await callModel("script-independent-review", {system: independentSystem, user: independentUser}), "script-independent-review"),
       score,

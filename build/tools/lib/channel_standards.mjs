@@ -254,6 +254,9 @@ const metadata = doc => doc.channelStandards||doc.standards||{};
 // An explicit next-episode cue spoken in the final beat is an ending tease even when the author did not flag it
 // (Video 1's recorded ending "In the next story, we follow another American river..." was reported absent, 2026-09-26).
 const NEXT_EPISODE_CUE=/\b(?:in|on)\s+(?:the|our)\s+next\s+(?:story|episode|video|film|chapter)\b|\bnext\s+(?:time|week)\s+(?:we|on)\b|\bcoming\s+up\s+next\b/i;
+// One counter for the hook number standard, shared by the writers' room hook lab (2026-10-22: the hook lab locked openings
+// with several numbers that no revision could remove).
+export function hookNumberMentions(text){return (String(text??"").match(/\b\d+(?:[.,]\d+)?\b|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b/gi)||[]).length;}
 export function evaluateScriptStandards({standards,scriptText="",narrationText="",beatsDoc={},sourcesDoc={},title="",deferMeasuredWpm=true,deferPackaging=false,transcript=null}={}) {
   const spokenWords=transcript?transcriptWords(transcript):[];
   const beats=Array.isArray(beatsDoc)?beatsDoc:beatsDoc.beats||[],meta=metadata(beatsDoc),hook=meta.hook||beatsDoc.hook||{};
@@ -283,7 +286,7 @@ export function evaluateScriptStandards({standards,scriptText="",narrationText="
   const anatomy=contradiction!=null&&stake!=null&&contradiction<=maxStake&&stake<=maxStake,promise=hook.promisePhrase||meta.promisePhrase||"";
   const fullRead=Number(meta.voiceMeasurement?.fullReadWpm||beatsDoc.voiceMeasurement?.fullReadWpm||NaN),sectionCount=Math.max(roles(beats).length,sectionSizes.length);
   const observed={
-    "script.hook.firstStakeWords":stake,"script.hook.numberCount":(hookText.match(/\b\d+(?:[.,]\d+)?\b|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b/gi)||[]).length,
+    "script.hook.firstStakeWords":stake,"script.hook.numberCount":hookNumberMentions(hookText),
     "script.hook.anatomyPass":anatomy?1:0,"script.hook.titlePromiseOverlap":overlap(promise,title),
     "script.firstMechanismPayoffSec":Number.isFinite(payoff)?payoff:null,"script.rehookMaxGapSec":gap,
     "script.openLoopCount":loops.length,"script.openLoopClosureRate":loops.length?closed.length/loops.length:0,
