@@ -1084,6 +1084,16 @@
       "status": "enforced"
     },
     {
+      "id": "tests-read-no-live-state",
+      "statement": "Tests build their fixtures in their own temp roots and never read live repository or channel state (live W287 receipts, .tmp, build/runtime, audit inventories, channel directories).",
+      "source": "W705c and the 2026-10-21 main-root run: live-state reads failed tests in main and re-ran the slowest tests on every receipt refresh (user rule: every long process resumes; DECISIONS 2026-10-21)",
+      "enforcement": [
+        {"kind": "guard", "file": "build/tools/lib/test_live_state_guard.mjs", "symbol": "liveStateReads"},
+        {"kind": "test", "file": "build/tools/test_w705d_no_live_state.mjs", "symbol": "test_w705d_no_live_state", "assertion": "read live mutable state"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "research-discovery-anchored",
       "statement": "A02 discovery searches with the topic anchor (from topic_winner.json) plus each query subject, seeds each query with matching primary sources from the episode verified ledger, classifies Wayback copies by the page they archived, and extracts only from pages that name the topic.",
       "source": "Director 2026-10-21: EP001 shadow A02 fetched 47 mostly unrelated pages (full-sentence Wikipedia searches) and verified no new claims",
