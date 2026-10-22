@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "loc",
+  "probeType": "live",
+  "endpointLabel": "www.loc.gov",
+  "contractHash": "5b1e51396b256bafe9efd8321a41fdbc2d98b4a38b901cee3512feebb7fdeb24",
+  "requestHash": "855ceefd2eb89a26cbf77aade9a9c72f232a86f836c8b8f8e0cd958c26ab1b4e",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 100,
+    "maxPageSize": 100
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-19T04:52:57.032Z"
+}

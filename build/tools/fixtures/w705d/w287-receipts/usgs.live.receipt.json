@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "usgs",
+  "probeType": "live",
+  "endpointLabel": "www.sciencebase.gov",
+  "contractHash": "a7dee6669f8b67dfce2615060b962cd4fb99a3c2a2d2d6af95abc355c15de0d1",
+  "requestHash": "bf7e22c25f1a2565329734d5946fc6c183fbc4cc7464a015614eff0303d26f8d",
+  "responseHash": "629a8113645dca2d9bc51c8b5b2947ece70ea144e941aef3ba5257ce243e44ac",
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "DEFERRED",
+  "error": {
+    "code": "TRANSPORT_FAILURE",
+    "message": "provider request could not be completed"
+  },
+  "recordedAt": "2026-10-19T04:52:59.480Z"
+}

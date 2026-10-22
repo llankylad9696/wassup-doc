@@ -10,11 +10,11 @@ import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {exactDigest, inventoryBindings, readQualificationLineage, readQualificationPredecessor, resolveQualificationLineageLocation, snapshotBytes, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 import {planQualificationMigrationRoot, commitQualificationMigrationRoot} from "./lib/provider_qualification_migration_root.mjs";
 import {exportProviderQualification, assertQualificationLineageAbsent, validateGenesisProjection, GENESIS_PREDECESSOR} from "./export_provider_qualification.mjs";
-import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {createW705dAdoptedProviderChannelFixture} from "./fixtures/w705d/adopted_provider_channel.mjs";
 import {probeLineageState} from "./supervisor_probe.mjs";
 
 let fixture, fresh, genesisTagE = null;
-before(() => { fixture = createAdoptedProviderChannelFixture(); fresh = createAdoptedProviderChannelFixture({seedLineage: false}); });
+before(() => { fixture = createW705dAdoptedProviderChannelFixture(); fresh = createW705dAdoptedProviderChannelFixture({seedLineage: false}); });
 after(() => { fresh?.cleanup(); fixture?.cleanup(); });
 const ep = n => assertFixtureEpisode(["EP", "9", String(n)].join(""), "exercise W449 genesis fixtures");
 const sha = text => crypto.createHash("sha256").update(text).digest("hex");

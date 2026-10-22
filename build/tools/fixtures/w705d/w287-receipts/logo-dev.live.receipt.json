@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "logo-dev",
+  "probeType": "live",
+  "endpointLabel": "api.logo.dev",
+  "contractHash": "60efe9d84c5ed779171b13e784871efbae5713152d6de39d1a934529adae9228",
+  "requestHash": "e0cd9c061ce32e1eac56ce8a4550e7f7a2fd56308d78fa708d5cbe8c0c3ee024",
+  "responseHash": "1fb8ac7e8f056dadb4ccf3c1f62d8c9edf30d2c6047420ab4fe329f911261b68",
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 253,
+    "engineSafetyCap": 253,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-09T18:52:55.227Z"
+}

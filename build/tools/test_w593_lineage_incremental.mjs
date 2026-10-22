@@ -5,7 +5,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {performance} from "node:perf_hooks";
 import {acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,exactDigest,qualificationBinding,qualificationDomainDigest,snapshotBytes} from "./lib/provider_qualification_release.mjs";
-import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {createW705dAdoptedProviderChannelFixture} from "./fixtures/w705d/adopted_provider_channel.mjs";
 import {readQualificationLineage} from "./lib/provider_qualification_release.mjs";
 import {createProtectedValidationEvidence,sha256} from "./protected_validation_evidence.mjs";
 
@@ -44,7 +44,7 @@ function extendLineage(fixture,first,last){
 // 1/5/12 releases: each fixture release is a real commit + annotated tag (150 took 606 s alone; 30 replayed the old full read in
 // 221 s under preship pool load and timed out ship 132). Twelve already separates the tail-only warm read from the full read.
 test("qualification lineage warm reads stay near constant cost at one, five and twelve releases",{timeout:300000},()=>{
-  const fixture=createAdoptedProviderChannelFixture();
+  const fixture=createW705dAdoptedProviderChannelFixture();
   try{
     let count=1;
     for(const next of [1,5,12]){
@@ -61,7 +61,7 @@ test("qualification lineage warm reads stay near constant cost at one, five and 
 });
 
 test("qualification lineage records only a verified anchored prefix and rejects stale cache state",{timeout:180000},()=>{
-  const fixture=createAdoptedProviderChannelFixture();
+  const fixture=createW705dAdoptedProviderChannelFixture();
   try{
     const {channelRoot:root,target}=fixture;
     const cacheFile=path.join(root,"build/runtime/qualification_lineage_verified",`${target.slug}-${target.episodeId}.json`);

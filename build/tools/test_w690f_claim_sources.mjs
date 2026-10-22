@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {assessClaimSources, findMojibake, sourceIndependenceKey} from "./lib/claim_sources.mjs";
 import {validateScriptPackage} from "./validate_script_package.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -83,15 +84,29 @@ try {
   removeTempDirSafe(resolved);
 }
 
-const ep001Root = path.resolve(process.cwd(), "../../../channels/titanic-works/scripts/EP001");
+const ep001FixtureRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures/w705d/ep001-package");
+const ep001FixtureManifest = JSON.parse(fs.readFileSync(path.join(path.dirname(ep001FixtureRoot), "manifest.json"), "utf8"));
 const ep001Files = ["sources.json", "beats.json", "narration.txt", "script.md"];
-assert(ep001Files.every(name => fs.existsSync(path.join(ep001Root, name))), `retained EP001 package must be available read-only at ${ep001Root}`);
-const ep001Hashes = Object.fromEntries(ep001Files.map(name => [name, crypto.createHash("sha256").update(fs.readFileSync(path.join(ep001Root, name))).digest("hex")]));
-const ep001Sources = JSON.parse(fs.readFileSync(path.join(ep001Root, "sources.json"), "utf8"));
-const ep001Beats = JSON.parse(fs.readFileSync(path.join(ep001Root, "beats.json"), "utf8"));
-const ep001Audit = assessClaimSources({claims: ep001Sources.claims, sources: ep001Sources, beats: ep001Beats.beats});
-const ep001Counts = Object.fromEntries(["two-independent-sources", "attributed-single-source-not-named", "source-missing-publisher-and-url"].map(rule => [rule, ep001Audit.violations.filter(row => row.rule === rule).length]));
-assert(ep001Audit.violations.length > 0, "the retained EP001 script is the old package and is expected to fail this rule");
-assert.deepEqual(Object.fromEntries(ep001Files.map(name => [name, crypto.createHash("sha256").update(fs.readFileSync(path.join(ep001Root, name))).digest("hex")])), ep001Hashes, "the retained EP001 package is read-only during this test");
-console.log(`EP001 read-only audit: ${ep001Sources.claims.filter(claim => claim.status === "verified").length} verified claims; ${ep001Audit.violations.length} violations; ${JSON.stringify(ep001Counts)}`);
+const ep001FixtureHashes = new Map(ep001FixtureManifest.ep001Package.map(row => [path.basename(row.file), row.sha256]));
+const ep001TempRoot = makeTestTempDir("w690f-ep001-fixture-");
+const ep001Root = path.join(ep001TempRoot, "scripts", "EP001");
+fs.mkdirSync(ep001Root, {recursive: true});
+for (const name of ep001Files) {
+  const source = path.join(ep001FixtureRoot, name), bytes = fs.readFileSync(source);
+  assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"), ep001FixtureHashes.get(name), `frozen EP001 fixture hash matches ${name}`);
+  fs.copyFileSync(source, path.join(ep001Root, name));
+}
+try {
+  assert(ep001Files.every(name => fs.existsSync(path.join(ep001Root, name))), `retained EP001 fixture must contain the minimal package at ${ep001Root}`);
+  const ep001Hashes = Object.fromEntries(ep001Files.map(name => [name, crypto.createHash("sha256").update(fs.readFileSync(path.join(ep001Root, name))).digest("hex")]));
+  const ep001Sources = JSON.parse(fs.readFileSync(path.join(ep001Root, "sources.json"), "utf8"));
+  const ep001Beats = JSON.parse(fs.readFileSync(path.join(ep001Root, "beats.json"), "utf8"));
+  const ep001Audit = assessClaimSources({claims: ep001Sources.claims, sources: ep001Sources, beats: ep001Beats.beats});
+  const ep001Counts = Object.fromEntries(["two-independent-sources", "attributed-single-source-not-named", "source-missing-publisher-and-url"].map(rule => [rule, ep001Audit.violations.filter(row => row.rule === rule).length]));
+  assert(ep001Audit.violations.length > 0, "the retained EP001 script is the old package and is expected to fail this rule");
+  assert.deepEqual(Object.fromEntries(ep001Files.map(name => [name, crypto.createHash("sha256").update(fs.readFileSync(path.join(ep001Root, name))).digest("hex")])), ep001Hashes, "the retained EP001 fixture is read-only during this test");
+  console.log(`EP001 fixture audit: ${ep001Sources.claims.filter(claim => claim.status === "verified").length} verified claims; ${ep001Audit.violations.length} violations; ${JSON.stringify(ep001Counts)}`);
+} finally {
+  removeTempDirSafe(ep001TempRoot);
+}
 console.log("test_w690f_claim_sources: PASS");

@@ -2,14 +2,14 @@ import {test,before,after} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {createW705dAdoptedProviderChannelFixture} from "./fixtures/w705d/adopted_provider_channel.mjs";
 import {exportProviderQualification} from "./export_provider_qualification.mjs";
 import {currentProviderCredentialFingerprints,receiptIdentityFor,RECEIPT_IDENTITY_SUFFIX,VALIDATE_ONCE_CEILING_MS} from "./lib/provider_qualification_release.mjs";
 import {qualifyProviderRoutes,pProviderPreflightFromQualification} from "./lib/p_media_adapters.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 let fixture;
-before(()=>{fixture=createAdoptedProviderChannelFixture();});
+before(()=>{fixture=createW705dAdoptedProviderChannelFixture();});
 after(()=>fixture?.cleanup());
 
 function exportFor(){

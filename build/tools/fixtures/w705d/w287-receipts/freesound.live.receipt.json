@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "freesound",
+  "probeType": "live",
+  "endpointLabel": "freesound.org",
+  "contractHash": "56ff2a142ed2940d59d2b2d87a5b1b42d290ca4d4fff99e39be80db2181444be",
+  "requestHash": "429940d808faf310169b7b36afd2851251a492d36ebd9d4b496d34ccbc3d1887",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
+    "engineSafetyCap": 80,
+    "pageSize": 150,
+    "maxPageSize": 150
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-13T05:50:36.962Z"
+}

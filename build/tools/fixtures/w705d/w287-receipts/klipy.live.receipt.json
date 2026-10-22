@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "klipy",
+  "probeType": "live",
+  "endpointLabel": "api.klipy.com",
+  "contractHash": "1a3f5131c6b64118d450099a6b7e9bed5bcaef32e572de0903c25600c89c7b9f",
+  "requestHash": "58013fec4513ebf8274c3764bc5c655bb8832af8193ccc7b92fc8a7de46cffc0",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
+    "engineSafetyCap": 80,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-09T18:52:52.507Z"
+}

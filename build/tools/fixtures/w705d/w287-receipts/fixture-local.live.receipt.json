@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "fixture-local",
+  "probeType": "live",
+  "endpointLabel": "local-fixture",
+  "contractHash": "143579cf8e6cbb81f07fefda49594dc6cf653aa97d875e8d44776de6fab08495",
+  "requestHash": "0e4ee62757448155ab26a907c1bb14f2df6e2206d4e9e8affeb784ccdcb1cadc",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T13:55:46.806Z"
+}

@@ -1,0 +1,1294 @@
+{
+    "schemaVersion":  1,
+    "episode":  "EP001",
+    "sources":  [
+                    {
+                        "id":  "S64",
+                        "url":  "https://earthobservatory.nasa.gov/images/150111/lake-mead-keeps-dropping",
+                        "title":  "Lake Mead Keeps Dropping",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "NASA Earth Observatory"
+                    },
+                    {
+                        "id":  "S66",
+                        "url":  "https://www.snwa.com/water-resources/where-water-comes-from/",
+                        "title":  "Where Your Water Comes From",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Southern Nevada Water Authority"
+                    },
+                    {
+                        "id":  "S65",
+                        "url":  "https://www.snwa.com/where-southern-nevada-gets-its-water/our-regional-water-system/intake-no-3.html",
+                        "title":  "Intake No. 3",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Southern Nevada Water Authority"
+                    },
+                    {
+                        "id":  "S71",
+                        "url":  "https://public-inspection.federalregister.gov/2025-07270.pdf",
+                        "title":  "Boulder Canyon Project Rates â€” FY 2026 Federal Register notice",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Western Area Power Administration and Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S24",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/powerfaq.html",
+                        "title":  "Hoover Powerplant FAQs",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S74",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5211",
+                        "title":  "Reclamation Announces 2026 Operating Conditions for Lake Powell and Lake Mead",
+                        "accessedAt":  "2026-09-26",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S75",
+                        "url":  "https://www.cap-az.com/water/water-supply/colorado-river-operations-2/",
+                        "title":  "Colorado River Operations",
+                        "accessedAt":  "2026-09-26",
+                        "publisher":  "Central Arizona Project"
+                    },
+                    {
+                        "id":  "S01",
+                        "url":  "https://www.usbr.gov/projects/index.php?id=122",
+                        "title":  "Hoover Dam | Projects \u0026 Facilities",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S59",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/hscaler.html",
+                        "title":  "High Scalers",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S03",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                        "title":  "Hoover Dam FAQs: tunnels, towers, penstocks and spillways",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S55",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/tunnels.html",
+                        "title":  "Tunnels",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S56",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fat1931.html",
+                        "title":  "Fatalities at Hoover Dam: 1931 and Earlier",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S52",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/films/hoover/",
+                        "title":  "Hoover Dam â€” American Experience transcript",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "PBS, American Experience"
+                    },
+                    {
+                        "id":  "S51",
+                        "url":  "https://home.nps.gov/articles/-the-greatest-dam-in-the-world-building-hoover-dam-teaching-with-historic-places.htm",
+                        "title":  "The Greatest Dam in the World: Building Hoover Dam â€” Teaching with Historic Places",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "National Park Service"
+                    },
+                    {
+                        "id":  "S53",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-african-americans/",
+                        "title":  "Hiring African Americans",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "PBS, American Experience"
+                    },
+                    {
+                        "id":  "S05",
+                        "url":  "https://www.usbr.gov/history/hoover.html",
+                        "title":  "Hoover Dam project history",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S76",
+                        "url":  "https://www.nps.gov/lake/learn/historyculture/hoover-and-davis-dams.htm",
+                        "title":  "Hoover and Davis Dams - Lake Mead National Recreation Area",
+                        "accessedAt":  "2026-09-27",
+                        "publisher":  "National Park Service"
+                    },
+                    {
+                        "id":  "S77",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/wages.html",
+                        "title":  "Hoover Dam",
+                        "accessedAt":  "2026-09-27",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S38",
+                        "url":  "https://hoover.archives.gov/galleries/pouring-concrete",
+                        "title":  "Pouring the Concrete â€” Herbert Hoover Presidential Library and Museum",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Herbert Hoover Presidential Library and Museum / NARA"
+                    },
+                    {
+                        "id":  "S54",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/police/history.html",
+                        "title":  "Hoover Dam Police Department â€” History and Background",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S57",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-workers-strike/",
+                        "title":  "Workers\u0027 Strike at Hoover Dam",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "PBS, American Experience"
+                    },
+                    {
+                        "id":  "S58",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-crowe/",
+                        "title":  "Chief Engineer: Frank Crowe",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "PBS, American Experience"
+                    },
+                    {
+                        "id":  "S02",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                        "title":  "Hoover Dam FAQs: dam construction",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S60",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/concrete.html",
+                        "title":  "Concrete",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S16",
+                        "url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                        "title":  "The Colorado River and Hoover Dam Facts and Figures",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S17",
+                        "url":  "https://www.usbr.gov/lc/region/g1000/pdfiles/bcpact.pdf",
+                        "title":  "Boulder Canyon Project Act",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "U.S. Congress (statute), hosted by Reclamation"
+                    },
+                    {
+                        "id":  "S04",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                        "title":  "Fatalities at Hoover Dam",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S62",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/75thanniversary.html",
+                        "title":  "Hoover Dam Celebrates 75 Years!",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S61",
+                        "url":  "https://www.presidency.ucsb.edu/documents/address-the-dedication-boulder-dam",
+                        "title":  "Address at the Dedication of Boulder Dam",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "The American Presidency Project, University of California, Santa Barbara"
+                    },
+                    {
+                        "id":  "S25",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5340",
+                        "title":  "Enhancing Hoover Damâ€™s Infrastructure and Energy Reliability",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S07",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                        "title":  "Lake Mead Reservoir Capacity Allocation (2022)",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S13",
+                        "url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                        "title":  "Colorado River Guidelines for Coordinated Operations of Lake Powell and Lake Mead: Operating Years 2027 and 2028",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Department of the Interior / Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S26",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/lakefaqs.html",
+                        "title":  "Hoover Dam FAQs: Lake Mead",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S70",
+                        "url":  "https://pubs.usgs.gov/fs/2004/3062/",
+                        "title":  "Climatic Fluctuations, Drought, and Flow in the Colorado River Basin",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "U.S. Geological Survey"
+                    },
+                    {
+                        "id":  "S29",
+                        "url":  "https://home.nps.gov/articles/000/home-malinda-powskey.htm",
+                        "title":  "Mescal Agave Knife and Malinda Powskey",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "National Park Service"
+                    },
+                    {
+                        "id":  "S30",
+                        "url":  "https://www.nps.gov/lake/learn/historyculture/index.htm",
+                        "title":  "History \u0026 Culture â€” Lake Mead National Recreation Area",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "National Park Service"
+                    },
+                    {
+                        "id":  "S19",
+                        "url":  "https://www.ibwc.gov/wp-content/uploads/2022/11/1944Treaty.pdf",
+                        "title":  "Treaty between the United States and Mexico for the Utilization of Waters of the Colorado and Tijuana Rivers and of the Rio Grande (1944)",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "International Boundary and Water Commission"
+                    },
+                    {
+                        "id":  "S28",
+                        "url":  "https://www.usbr.gov/lc/region/programs/crbstudy/TechMemoC/TMCreport.pdf",
+                        "title":  "Colorado River Basin Water Supply and Demand Study: Technical Memo C",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S78",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/riverfaq.html",
+                        "title":  "Hoover Dam",
+                        "accessedAt":  "2026-09-27",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S08",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
+                        "title":  "Lake Mead Annual High and Low Elevations (1935â€“2025)",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S09",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
+                        "title":  "Lake Mead current-year daily end-of-period elevation",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S67",
+                        "url":  "https://www.leg.state.nv.us/App/InterimCommittee/REL/Document/28298",
+                        "title":  "Nevada Legislature Subcommittee on Public Lands â€” Water Issues Concerning the Colorado River",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Nevada Legislative Counsel Bureau"
+                    },
+                    {
+                        "id":  "S72",
+                        "url":  "https://www.ksat.com/business/2022/04/30/vegas-water-intake-now-visible-at-drought-stricken-lake-mead/",
+                        "title":  "Vegas water intake now visible at drought-stricken Lake Mead",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "KSAT / Associated Press"
+                    },
+                    {
+                        "id":  "S68",
+                        "url":  "https://www.clarkcountynv.gov/government/departments/coroner_medical_examiner/",
+                        "title":  "Coroner/Medical Examiner â€” Lake Mead Remains Case Updates",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Clark County Office of the Coroner/Medical Examiner"
+                    },
+                    {
+                        "id":  "S69",
+                        "url":  "https://www.latimes.com/california/story/2022-08-17/fifth-set-of-human-remains-found-at-diminishing-lake-mead",
+                        "title":  "Fifth set of human remains found at diminishing Lake Mead",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Los Angeles Times"
+                    },
+                    {
+                        "id":  "S12",
+                        "url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/P26_RecordofDecision_Final.pdf",
+                        "title":  "Record of Decision: Decision Framework for Colorado River Guidelines (2027â€“2036)",
+                        "accessedAt":  "2026-09-24",
+                        "publisher":  "Department of the Interior / Bureau of Reclamation"
+                    },
+                    {
+                        "id":  "S80",
+                        "url":  "https://www.ibwc.gov/wp-content/uploads/2026/09/US-and-Mexico-announce-Colorado-River-cooperative-agreement.pdf",
+                        "title":  "United States and Mexico announce Colorado River cooperative agreement",
+                        "accessedAt":  "2026-09-27",
+                        "publisher":  "International Boundary and Water Commission, United States and Mexico"
+                    }
+                ],
+    "claims":  [
+                   {
+                       "id":  "C48",
+                       "status":  "verified",
+                       "claim":  "NASA describes the mineralized shoreline band left by previously submerged parts of Lake Mead as a â€œbathtub ring.â€",
+                       "sourceIds":  [
+                                         "S64"
+                                     ]
+                   },
+                   {
+                       "id":  "C50",
+                       "status":  "verified",
+                       "claim":  "Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built a third drinking-water intake that can draw water below elevation 1,000 feet.",
+                       "sourceIds":  [
+                                         "S66",
+                                         "S65"
+                                     ]
+                   },
+                   {
+                       "id":  "C54",
+                       "status":  "verified",
+                       "claim":  "WAPA and Reclamation market Hoover hydropower to customers in Arizona, Southern California, and Southern Nevada; Reclamation\u0027s principal-contractor list names Arizona and Nevada, Los Angeles, Southern California Edison, and the Metropolitan Water District of Southern California.",
+                       "sourceIds":  [
+                                         "S71",
+                                         "S24"
+                                     ]
+                   },
+                   {
+                       "id":  "C58",
+                       "status":  "verified",
+                       "claim":  "Lake Meadâ€™s level drives effects beyond the dam: Reclamation sets Lower Basin shortage conditions from projected Lake Mead elevation, cutting Arizona, Nevada and Mexico deliveries; Arizonaâ€™s cuts fall on Central Arizona Project users, reducing water for central Arizona agriculture; Southern Nevadaâ€™s water utility draws about 90 percent of its supply from the Colorado River, primarily from Lake Mead.",
+                       "sourceIds":  [
+                                         "S74",
+                                         "S75",
+                                         "S66"
+                                     ]
+                   },
+                   {
+                       "id":  "C44",
+                       "status":  "verified",
+                       "claim":  "High scalers descended Black Canyon walls on ropes and used jackhammers and dynamite to remove loose rock before dam construction.",
+                       "sourceIds":  [
+                                         "S59"
+                                     ]
+                   },
+                   {
+                       "id":  "C04",
+                       "status":  "verified",
+                       "claim":  "Four diversion tunnels were excavated to 56 ft and lined to a 50-ft diameter; their combined length is 15,946 ft; diversion began through the two Arizona tunnels on November 14, 1932.",
+                       "sourceIds":  [
+                                         "S03"
+                                     ]
+                   },
+                   {
+                       "id":  "C42",
+                       "status":  "verified",
+                       "claim":  "Reclamation says temperatures in Hoover Dam tunnel workings reached 140Â°F in summer 1931; its project tally through December 31, 1931 records 47 fatalities, including 16 heat-prostration deaths, separate in scope from the 96 on-site industrial count.",
+                       "sourceIds":  [
+                                         "S55",
+                                         "S56"
+                                     ]
+                   },
+                   {
+                       "id":  "C38",
+                       "status":  "verified",
+                       "claim":  "PBS\u0027s American Experience transcript reports that the Hoover Dam employment office received 12,000 letters of inquiry in its first three weeks; NPS identifies an August 1931 photograph of men seeking work at the site.",
+                       "sourceIds":  [
+                                         "S52",
+                                         "S51"
+                                     ]
+                   },
+                   {
+                       "id":  "C39",
+                       "status":  "verified",
+                       "claim":  "A May 1931 Las Vegas Black civic association complained that none of the first 1,000 workers placed on Six Companies\u0027 payroll were African American; Reclamation also records common race-based hiring discrimination and Black residents\u0027 exclusion from Boulder City.",
+                       "sourceIds":  [
+                                         "S53",
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C60",
+                       "status":  "verified",
+                       "claim":  "During the Great Depression, people traveled to the Hoover Dam area seeking construction work for which the project paid wages.",
+                       "sourceIds":  [
+                                         "S76",
+                                         "S77"
+                                     ]
+                   },
+                   {
+                       "id":  "C40",
+                       "status":  "verified",
+                       "claim":  "Before Boulder City housing was ready, workers\u0027 families lived in the temporary Ragtown camp, where Reclamation records no fresh water, sanitary facilities, or meaningful shade.",
+                       "sourceIds":  [
+                                         "S51",
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C41",
+                       "status":  "verified",
+                       "claim":  "The Government designed and built Boulder City to house an estimated 5,000 Hoover Dam workers and officials; a Six Companies subsidiary managed the town for the Government.",
+                       "sourceIds":  [
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C43",
+                       "status":  "verified",
+                       "claim":  "In August 1931, Six Companies\u0027 reassignment of diversion-tunnel workers to lower-paying jobs preceded a workers\u0027 strike; Reclamation says the strike prompted a larger federal security force.",
+                       "sourceIds":  [
+                                         "S54",
+                                         "S57"
+                                     ]
+                   },
+                   {
+                       "id":  "C07",
+                       "status":  "verified",
+                       "claim":  "John L. Savage was chief design engineer; Walker R. Young was the Reclamation construction engineer; Frank T. Crowe was the Six Companies construction superintendent.",
+                       "sourceIds":  [
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C46",
+                       "status":  "verified",
+                       "claim":  "PBS\u0027s American Experience account says Frank Crowe developed a reputation as the government\u0027s best construction man.",
+                       "sourceIds":  [
+                                         "S58"
+                                     ]
+                   },
+                   {
+                       "id":  "C03",
+                       "status":  "verified",
+                       "claim":  "The first concrete was placed June 6, 1933; the last concrete in the dam was placed May 29, 1935.",
+                       "sourceIds":  [
+                                         "S02"
+                                     ]
+                   },
+                   {
+                       "id":  "C45",
+                       "status":  "verified",
+                       "claim":  "The first concrete was placed in Hoover Dam on June 6, 1933; Reclamation locates the first bucket in block J-3, the third block from the upstream face on the Arizona side of the cooling slot.",
+                       "sourceIds":  [
+                                         "S02",
+                                         "S60",
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C61",
+                       "status":  "verified",
+                       "claim":  "Hoover Dam concrete was placed in individual columns, in part so heat from curing concrete could dissipate.",
+                       "sourceIds":  [
+                                         "S60"
+                                     ]
+                   },
+                   {
+                       "id":  "C01",
+                       "status":  "verified",
+                       "claim":  "Hoover Dam is 726.4 ft structural height, 1,244 ft long along the crest, and 660 ft wide at the base.",
+                       "sourceIds":  [
+                                         "S01"
+                                     ]
+                   },
+                   {
+                       "id":  "C05",
+                       "status":  "verified",
+                       "claim":  "Concrete heat was removed through more than 582 miles of embedded 1-in steel pipe; the refrigeration plant could produce 1,000 tons of ice per 24 hours.",
+                       "sourceIds":  [
+                                         "S02"
+                                     ]
+                   },
+                   {
+                       "id":  "C02",
+                       "status":  "verified",
+                       "claim":  "The dam contains about 3.25 million cubic yards of concrete; the dam plus powerplant and appurtenant works used about 4.36 million cubic yards (rounded to 4.4 million in a newer Reclamation sheet).",
+                       "sourceIds":  [
+                                         "S16",
+                                         "S01"
+                                     ]
+                   },
+                   {
+                       "id":  "C55",
+                       "status":  "verified",
+                       "claim":  "Reclamation\u0027s concrete essay says the dam contains enough concrete to pave a strip 16 feet wide and 8 inches thick from San Francisco to New York City.",
+                       "sourceIds":  [
+                                         "S60"
+                                     ]
+                   },
+                   {
+                       "id":  "C06",
+                       "status":  "verified",
+                       "claim":  "Reclamation reports 21,000 total workers over the job, averaging 3,500, with a peak daily workforce of 5,218 in June 1934.",
+                       "sourceIds":  [
+                                         "S02"
+                                     ]
+                   },
+                   {
+                       "id":  "C11",
+                       "status":  "verified",
+                       "claim":  "Six Companies submitted the winning construction contract bid of $48,890,995.",
+                       "sourceIds":  [
+                                         "S05"
+                                     ]
+                   },
+                   {
+                       "id":  "C12",
+                       "status":  "verified",
+                       "claim":  "The Boulder Canyon Project Act authorized aggregate appropriations not exceeding $165 million for the purposes of the Act.",
+                       "sourceIds":  [
+                                         "S17"
+                                     ]
+                   },
+                   {
+                       "id":  "C08",
+                       "status":  "verified",
+                       "claim":  "Reclamationâ€™s specific on-site industrial-fatality count is 96, excluding illness deaths such as heat, pneumonia, or heart trouble.",
+                       "sourceIds":  [
+                                         "S04"
+                                     ]
+                   },
+                   {
+                       "id":  "C10",
+                       "status":  "verified",
+                       "claim":  "No workers are buried in the damâ€™s concrete; Reclamation states that none are buried there and describes monitored block placement that made this virtually impossible.",
+                       "sourceIds":  [
+                                         "S04"
+                                     ]
+                   },
+                   {
+                       "id":  "C47",
+                       "status":  "verified",
+                       "claim":  "President Franklin D. Roosevelt dedicated Hoover Dam on September 30, 1935. The American Presidency Project transcript gives his opening line as: â€œThis morning I came, I saw and I was conquered, as everyone would be who sees for the first time this great feat of mankind.â€",
+                       "sourceIds":  [
+                                         "S62",
+                                         "S61"
+                                     ]
+                   },
+                   {
+                       "id":  "C49",
+                       "status":  "verified",
+                       "claim":  "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA\u0027s drinking-water intakes for Las Vegas.",
+                       "sourceIds":  [
+                                         "S05",
+                                         "S03"
+                                     ]
+                   },
+                   {
+                       "id":  "C14",
+                       "status":  "verified",
+                       "claim":  "The facility has 17 main turbines; Reclamation describes historical capacity up to 2,074 MW, with drought having reduced generation by about 30% in its 2026 release.",
+                       "sourceIds":  [
+                                         "S24",
+                                         "S25"
+                                     ]
+                   },
+                   {
+                       "id":  "C19",
+                       "status":  "verified",
+                       "claim":  "The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027â€“28 guidelines say hydropower cannot be produced below that elevation.",
+                       "sourceIds":  [
+                                         "S07",
+                                         "S13"
+                                     ]
+                   },
+                   {
+                       "id":  "C20",
+                       "status":  "verified",
+                       "claim":  "Reclamation lists the top of Lake Mead dead storage at elevation 895 ft; this is not the same as the 950-ft estimated minimum power pool.",
+                       "sourceIds":  [
+                                         "S07"
+                                     ]
+                   },
+                   {
+                       "id":  "C15",
+                       "status":  "verified",
+                       "claim":  "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ.",
+                       "sourceIds":  [
+                                         "S07",
+                                         "S26"
+                                     ]
+                   },
+                   {
+                       "id":  "C21",
+                       "status":  "verified",
+                       "claim":  "The 1922 Compact divides consumptive use between Upper and Lower Basins at 7.5 MAF each, and does not allocate fixed amounts to individual states.",
+                       "sourceIds":  [
+                                         "S16"
+                                     ]
+                   },
+                   {
+                       "id":  "C53",
+                       "status":  "verified",
+                       "claim":  "The Colorado River Compact was negotiated during a period described by SNWA as the wettest in the river\u0027s recorded history; USGS identifies 1905â€“1922 as the highest long-term annual-flow period of the twentieth century, averaging 16.1 MAF at Lee\u0027s Ferry.",
+                       "sourceIds":  [
+                                         "S66",
+                                         "S70"
+                                     ]
+                   },
+                   {
+                       "id":  "C33",
+                       "status":  "verified",
+                       "claim":  "NPS states that part of Hualapai ancestral homelands lies within what is now Lake Mead National Recreation Area.",
+                       "sourceIds":  [
+                                         "S29"
+                                     ]
+                   },
+                   {
+                       "id":  "C34",
+                       "status":  "verified",
+                       "claim":  "NPS describes archaeological evidence of Native American cultures in the Lake Mead NRA region 8,000â€“10,000 years ago; use this as regional archaeological evidence, not a claim that one present-day tribe alone occupied the whole area.",
+                       "sourceIds":  [
+                                         "S30"
+                                     ]
+                   },
+                   {
+                       "id":  "C22",
+                       "status":  "verified",
+                       "claim":  "The 1928 Actâ€™s lower-basin arrangement and later Supreme Court decree produce baseline mainstem quantities of California 4.4 MAF, Arizona 2.8 MAF, and Nevada 0.3 MAF, subject to the governing laws and shortage rules.",
+                       "sourceIds":  [
+                                         "S16",
+                                         "S17"
+                                     ]
+                   },
+                   {
+                       "id":  "C24",
+                       "status":  "verified",
+                       "claim":  "The 1944 U.S.â€“Mexico Water Treaty guarantees Mexico 1.5 MAF annually and permits additional surplus deliveries to a maximum total of 1.7 MAF under the treatyâ€™s conditions.",
+                       "sourceIds":  [
+                                         "S19"
+                                     ]
+                   },
+                   {
+                       "id":  "C32",
+                       "status":  "verified",
+                       "claim":  "Reclamation documents that some Colorado River Basin tribes have unquantified rights and claims, and that specific quantities may be unavailable for technical and political reasons; they must not be treated as zero.",
+                       "sourceIds":  [
+                                         "S28"
+                                     ]
+                   },
+                   {
+                       "id":  "C63",
+                       "status":  "verified",
+                       "claim":  "The Boulder Canyon Project Act and the 1964 Arizona v. California decree underpin the Lower Basin mainstem baseline figures of 4.4 million acre-feet for California, 2.8 million for Arizona, and 300,000 for Nevada.",
+                       "sourceIds":  [
+                                         "S78"
+                                     ]
+                   },
+                   {
+                       "id":  "C16",
+                       "status":  "verified",
+                       "claim":  "Reclamationâ€™s annual high/low table lists Lake Meadâ€™s highest annual elevation as 1,225.85 ft on July 24, 1983.",
+                       "sourceIds":  [
+                                         "S08"
+                                     ]
+                   },
+                   {
+                       "id":  "C18",
+                       "status":  "verified",
+                       "claim":  "Reclamationâ€™s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final.",
+                       "sourceIds":  [
+                                         "S09"
+                                     ]
+                   },
+                   {
+                       "id":  "C57",
+                       "status":  "verified",
+                       "claim":  "Reclamationâ€™s current Lake Mead annual high/low elevation table lists the 2022 low as 1,040.50 ft (July 28, 2022, 2300 hours).",
+                       "sourceIds":  [
+                                         "S08"
+                                     ]
+                   },
+                   {
+                       "id":  "C51",
+                       "status":  "verified",
+                       "claim":  "In testimony on May 23, 2022, SNWA\u0027s general manager said the federal drinking-water intake that first served Las Vegas from Lake Mead stood about seven feet above the water.",
+                       "sourceIds":  [
+                                         "S67",
+                                         "S72"
+                                     ]
+                   },
+                   {
+                       "id":  "C52",
+                       "status":  "verified",
+                       "claim":  "Clark County reports that the three skeletal-remains discoveries at Boulder Beach on July 25, August 6, and August 16, 2022, belonged to one person, Claude Russell Pensinger, whose cause and manner of death remain undetermined.",
+                       "sourceIds":  [
+                                         "S68",
+                                         "S69"
+                                     ]
+                   },
+                   {
+                       "id":  "C25",
+                       "status":  "verified",
+                       "claim":  "On August 21, 2026, Interior issued a 2027â€“36 adaptive Decision Framework after the seven Basin States failed to reach consensus on long-term operations.",
+                       "sourceIds":  [
+                                         "S12"
+                                     ]
+                   },
+                   {
+                       "id":  "C26",
+                       "status":  "verified",
+                       "claim":  "The 2027â€“36 ROD does not set specific shortage volumes, distributions, or conservation activities without consensus; these are to be established through subsequent operating guidelines.",
+                       "sourceIds":  [
+                                         "S12"
+                                     ]
+                   },
+                   {
+                       "id":  "C27",
+                       "status":  "verified",
+                       "claim":  "Separate final 2027â€“28 guidelines provide 6.25 MAF/year for Lower Division consumptive use, a 1.25 MAF reduction from normal, with AZ 2.04 MAF, CA 3.96 MAF, NV 250,000 acre-feet and respective cuts of 760,000 / 440,000 / 50,000 acre-feet; state figures depend on implementing agreement(s), with federal fallback under applicable law.",
+                       "sourceIds":  [
+                                         "S13"
+                                     ]
+                   },
+                   {
+                       "id":  "C66",
+                       "status":  "verified",
+                       "claim":  "IBWC Minute 334 (signed September 2, 2026) sets Colorado River cooperative measures through December 31, 2028: reduced deliveries to Mexico of 250,000 acre-feet per year in 2027 and 2028 alongside Lower Basin U.S. reductions, a Salinity Pilot Program for 2027-2028, and continued studies on new water sources and desalination.",
+                       "sourceIds":  [
+                                         "S80"
+                                     ]
+                   }
+               ],
+    "claimBindings":  [
+                          {
+                              "beatId":  "b_c0a8e6db2954",
+                              "claimIds":  [
+                                               "C48"
+                                           ],
+                              "sourceIds":  [
+                                                "S64"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_318dc18ca406",
+                              "claimIds":  [
+                                               "C50",
+                                               "C54",
+                                               "C58"
+                                           ],
+                              "sourceIds":  [
+                                                "S66",
+                                                "S65",
+                                                "S71",
+                                                "S24",
+                                                "S74",
+                                                "S75"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_7770a2dba6a7",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_093c3716f073",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_0999bff40d62",
+                              "claimIds":  [
+                                               "C44"
+                                           ],
+                              "sourceIds":  [
+                                                "S59"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_c0906bc9e972",
+                              "claimIds":  [
+                                               "C04"
+                                           ],
+                              "sourceIds":  [
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_eb2d91f779ad",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_27917392c4ea",
+                              "claimIds":  [
+                                               "C42",
+                                               "C44"
+                                           ],
+                              "sourceIds":  [
+                                                "S55",
+                                                "S56",
+                                                "S59"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_b0c578fda00f",
+                              "claimIds":  [
+                                               "C38",
+                                               "C39",
+                                               "C60"
+                                           ],
+                              "sourceIds":  [
+                                                "S52",
+                                                "S51",
+                                                "S53",
+                                                "S05",
+                                                "S76",
+                                                "S77"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_0ffcc0d25b97",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S38"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_e8bb4080260f",
+                              "claimIds":  [
+                                               "C40",
+                                               "C41"
+                                           ],
+                              "sourceIds":  [
+                                                "S51",
+                                                "S05"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_2ab712e29f08",
+                              "claimIds":  [
+                                               "C42",
+                                               "C43"
+                                           ],
+                              "sourceIds":  [
+                                                "S55",
+                                                "S56",
+                                                "S54",
+                                                "S57"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_7eee45ada7db",
+                              "claimIds":  [
+                                               "C43"
+                                           ],
+                              "sourceIds":  [
+                                                "S54",
+                                                "S57"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_5b14de0d4604",
+                              "claimIds":  [
+                                               "C07",
+                                               "C46"
+                                           ],
+                              "sourceIds":  [
+                                                "S05",
+                                                "S58"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_a4443549ff83",
+                              "claimIds":  [
+                                               "C03",
+                                               "C45",
+                                               "C61"
+                                           ],
+                              "sourceIds":  [
+                                                "S02",
+                                                "S60",
+                                                "S05"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_5ff647fc46de",
+                              "claimIds":  [
+                                               "C01"
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_1264c36ccc67",
+                              "claimIds":  [
+                                               "C05"
+                                           ],
+                              "sourceIds":  [
+                                                "S02"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_feeae4660443",
+                              "claimIds":  [
+                                               "C02",
+                                               "C03",
+                                               "C55"
+                                           ],
+                              "sourceIds":  [
+                                                "S16",
+                                                "S01",
+                                                "S02",
+                                                "S60"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_ae0aef714ca1",
+                              "claimIds":  [
+                                               "C06",
+                                               "C11"
+                                           ],
+                              "sourceIds":  [
+                                                "S02",
+                                                "S05"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_19c0ef4fae51",
+                              "claimIds":  [
+                                               "C06",
+                                               "C12",
+                                               "C45"
+                                           ],
+                              "sourceIds":  [
+                                                "S02",
+                                                "S17",
+                                                "S60",
+                                                "S05"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_0ccca476f54d",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S38"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_662e45ad2e4f",
+                              "claimIds":  [
+                                               "C08",
+                                               "C10"
+                                           ],
+                              "sourceIds":  [
+                                                "S04"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_b27a5e84c1ab",
+                              "claimIds":  [
+                                               "C47"
+                                           ],
+                              "sourceIds":  [
+                                                "S62",
+                                                "S61"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_dc292c12e229",
+                              "claimIds":  [
+                                               "C49"
+                                           ],
+                              "sourceIds":  [
+                                                "S05",
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_6f9592bb0ee1",
+                              "claimIds":  [
+                                               "C14"
+                                           ],
+                              "sourceIds":  [
+                                                "S24",
+                                                "S25"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_e43f31cb565c",
+                              "claimIds":  [
+                                               "C19",
+                                               "C20"
+                                           ],
+                              "sourceIds":  [
+                                                "S07",
+                                                "S13"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_71bb0714a8fe",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_485ec51ccbef",
+                              "claimIds":  [
+                                               "C49"
+                                           ],
+                              "sourceIds":  [
+                                                "S05",
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_1e08632ce9e8",
+                              "claimIds":  [
+                                               "C15",
+                                               "C50"
+                                           ],
+                              "sourceIds":  [
+                                                "S07",
+                                                "S26",
+                                                "S66",
+                                                "S65"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_d11da22753c7",
+                              "claimIds":  [
+                                               "C21"
+                                           ],
+                              "sourceIds":  [
+                                                "S16"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_bee1a83091cf",
+                              "claimIds":  [
+                                               "C53"
+                                           ],
+                              "sourceIds":  [
+                                                "S66",
+                                                "S70"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_5bf1513a715b",
+                              "claimIds":  [
+                                               "C33",
+                                               "C34"
+                                           ],
+                              "sourceIds":  [
+                                                "S29",
+                                                "S30"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_a940af03ff12",
+                              "claimIds":  [
+                                               "C22",
+                                               "C24",
+                                               "C32",
+                                               "C63"
+                                           ],
+                              "sourceIds":  [
+                                                "S16",
+                                                "S17",
+                                                "S19",
+                                                "S28",
+                                                "S78"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_a8711cfd63fe",
+                              "claimIds":  [
+                                               "C16",
+                                               "C48"
+                                           ],
+                              "sourceIds":  [
+                                                "S08",
+                                                "S64"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_2b1763eed902",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S08"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_c560adbf4f35",
+                              "claimIds":  [
+                                               "C18",
+                                               "C19",
+                                               "C57"
+                                           ],
+                              "sourceIds":  [
+                                                "S09",
+                                                "S07",
+                                                "S13",
+                                                "S08"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_0abcd621cfda",
+                              "claimIds":  [
+                                               "C49",
+                                               "C50",
+                                               "C51"
+                                           ],
+                              "sourceIds":  [
+                                                "S05",
+                                                "S03",
+                                                "S66",
+                                                "S65",
+                                                "S67",
+                                                "S72"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_de178d18a6b6",
+                              "claimIds":  [
+                                               "C52"
+                                           ],
+                              "sourceIds":  [
+                                                "S68",
+                                                "S69"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_f095f8044291",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S08"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_8032fd538064",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S08"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_d3cbe3bb62ab",
+                              "claimIds":  [
+                                               "C25",
+                                               "C26"
+                                           ],
+                              "sourceIds":  [
+                                                "S12"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_c78732661969",
+                              "claimIds":  [
+                                               "C27"
+                                           ],
+                              "sourceIds":  [
+                                                "S13"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_4bb30f9d30e6",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_f4693fb77543",
+                              "claimIds":  [
+                                               "C66"
+                                           ],
+                              "sourceIds":  [
+                                                "S80"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_ba25a9df99d0",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_3b046e83d036",
+                              "claimIds":  [
+                                               "C32"
+                                           ],
+                              "sourceIds":  [
+                                                "S28"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_164285e4ec59",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S01"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_43d0b00fd010",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S03"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_b4c045404c8d",
+                              "claimIds":  [
+                                               "C40"
+                                           ],
+                              "sourceIds":  [
+                                                "S51",
+                                                "S05"
+                                            ]
+                          },
+                          {
+                              "beatId":  "b_0b5d143614a3",
+                              "claimIds":  [
+
+                                           ],
+                              "sourceIds":  [
+                                                "S03"
+                                            ]
+                          }
+                      ],
+    "unmatchedFactualSentences":  [
+
+                                  ]
+}

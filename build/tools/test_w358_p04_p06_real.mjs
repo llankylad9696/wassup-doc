@@ -8,7 +8,7 @@ import {fileURLToPath} from "node:url";
 import {isFixtureEpisode,assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {qualifyProviderRoutes} from "./lib/p_media_adapters.mjs";
 import {loadProviderContract,validateProviderContract} from "./lib/provider_contracts.mjs";
-import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {createW705dAdoptedProviderChannelFixture} from "./fixtures/w705d/adopted_provider_channel.mjs";
 
 const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const fixtureEpisode=Array.from({length:1000},(_,index)=>`EP${String(index).padStart(3,"0")}`).find(isFixtureEpisode);
@@ -24,7 +24,7 @@ function enabledRealCensus(fixture){
 }
 
 test("adopted qualification controls provider routes through an independent channel fixture",async t=>{
-  const fixture=createAdoptedProviderChannelFixture();
+  const fixture=createW705dAdoptedProviderChannelFixture();
   t.after(fixture.cleanup);
   const unavailableRows=fixture.snapshot.rows.filter(row=>row.contractHash===null);
   assert.deepEqual(unavailableRows.map(row=>row.providerId).sort(),unavailableContracts);
