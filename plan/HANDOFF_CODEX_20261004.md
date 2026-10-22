@@ -6883,3 +6883,57 @@ NEXT: focused tests -> commit -> ship j (titanic-works EP001 --no-restart) -> re
   p_recovery_memo* (resolver common guard walks build/tools - deliberate memo safety), reuse_guard_hardening, p_supervisor...
   Next lever after env fixes: point them at fixture trees (memo fixture already has makeSyntheticResolver).
 NEXT: ship j adopt -> restart-only -> watch P00 -> A/B calibrate pool cap -> merge codex/scc-break -> ship k at a stage boundary.
+
+## UPDATE 530 (2026-10-22 ~17:45, Opus) - ship j adopted, EP001 P00 PASSED; P01 bounded-Codex defect fixed; ship k running
+- Ship j adopted cdb0040 (17:11). restart-only -> P-branch startup worked live: reservation EP001, intake bound, AssemblyAI
+  transcript, startupComplete; P00 PASSED 17:23.
+- P01 deferred TRANSPORT_FAILURE "Codex bounded completion did not end with one authoritative successful terminal event"
+  (per-chapter; 6 chapter checkpoints kept). Diagnosis: all 3 Codex accounts healthy; minimal bounded call OK; Luna runs
+  PowerShell in the read-only sandbox during bounded calls and any failed command item trips the strict bounded guard.
+  Fix 7d8044962: bounded calls pass -c features.shell_tool=false -c features.unified_exec=false (input is self-contained on
+  stdin; verified live: no tool calls) + redacted failure.json per rejected bounded call. Test in test_codex_text_client.
+- Pool A/B (same 12 slow tests, after the user's Search/Defender exclusions): 8 workers 140 s vs 3 workers 286 s -> memory cap
+  REJECTED (reverted, never committed). Whole-tree test trace origin for engine_release_train still unexplained (static closure
+  87 modules, no stage imports, no fs reads of repo stage files found) - open item.
+- Ship k (HEAD 7d8044962 = decoupling 30b9cd9d6 + shared proof 5e7d40cc2 + bounded fix) RUNNING ->
+  plan/orders/W449/ship_20261022k_runner.out. Expect one long preship (runner/evidence/gate libs changed), then fast ships.
+- Untracked reports/ and research_notes/ ("3D what if channel launch") in the engine root are NOT ours - left untouched.
+NEXT: ship k adopt -> restart-only -> P01 resumes from its chapter checkpoints -> watch P02..P13; measure ship k phases.
+
+## UPDATE 531 (2026-10-22 ~18:15, Opus) - P01 root cause #2 (no typed anchors) fixed on branch; ship k running; ship l next
+- P01 (old code) then failed nonretryable SCHEMA_MISMATCH ScriptPackageV2 KEYWORD_ONLY_CONTEXT x~200. Root cause: A04 never asked
+  for typed anchors; script_authoring silently fell back to shot-bank file titles as "objects" and empty orgs/people/places/
+  dates/actions -> EP001 had zero place/date/action anchors, so P01 could not bind or inherit context (and P03/P04 queries lose
+  the who/where/when). The authored-handoff fixture supplied anchors by hand, hiding it.
+- Fix on codex/scc-break 72bb0c198 (cherry-pick ONLY this one; 1d2957615 + aeb08390d cancel out):
+  attachTypedAnchors (script-anchors route, Gemini flash-lite, 12-beat chunks, keyed by PACKAGE beat id incl. chapter
+  paragraphs) + groundTypedAnchors (content words via light stem in narration/cited claims; dates need a year the cited claims
+  state) + episode coverage fails closed; fallback removed; route/ceiling/route-identity registered; tts_ai33
+  reusableNarrationPart (reuse a part only on proof: same text/voice/speed/profile + task listed in prior manifest; verified all
+  67 EP001 parts match); registry row authoring-typed-anchors-grounded; tests (w704 anchors, w698a reuse, 4 authoring mocks via
+  fixtures/typed_anchor_responder.mjs).
+- Drafts stay valid (authorScriptInputIdentity uses the channel script policy, not SUPERVISOR_POLICY); A04 re-runs because its
+  inputs include llm_routing.json + SUPERVISOR_POLICY.json -> replays drafts, only script-anchors calls are new.
+RUNNING: ship k -> plan/orders/W449/ship_20261022k_runner.out (preship verify alone 464 s for 403 tests - next speed target).
+NEXT: ship k adopt -> cherry-pick 72bb0c198 -> ship l (--no-restart) -> in channel: author_episode (A04 replay+anchors, A05 part
+  reuse -> check audio sha == receipt 825a7541..., A06 reuse) -> restart-only -> P00 re-run (beats changed) -> P01 terminal repair.
+
+## UPDATE 532 (2026-10-22 ~19:45, Opus) - reuse verify/recording root causes fixed on branch (84f53dfbb); ship l = anchors + speed
+- Profiled ship k: PRESHIP_REUSE_VERIFY 464 s/403 tests, then ~2.2 s PER TEST recording reuse (~15 min). Causes:
+  (1) proof digest re-stat per reference: a test's ~100 historical trace sets share inputs -> 23 of 37 s of the worst lookups;
+  (2) readTraceSet re-read/hashed per row (3 s); (3) appendReuseLedgerRow + per-test readReuseLedger re-parsed the whole
+  105 MB / 141k-row .git/reuse_ledger.jsonl every call (~2.4 s each).
+- Fix 84f53dfbb (codex/scc-break): proof.snapshot() (one stat per file per pass, revalidated at the end, re-runs per reference
+  + PROOF_SNAPSHOT_RERUN if a file changed); trace-set memo bound to stat identity (tamper still refused); incremental
+  append-only ledger reader with head/tail fingerprints (17 ms/append on a copy of the real file); recordTestReuse computes
+  identities in one snapshot then logs. A/B 120 cold lookups under ship load 32 s vs 51-71 s. Tests: canonical_test_reuse
+  (+snapshot test), reuse_ledger (+incremental/rewrite/malformed/150k-row test), all ledger/pool/harness/release-train tests pass.
+- Trace census for ship l planning: p_route_identity.mjs is in 238 test traces, reuse_ledger.mjs in 349 -> anchors+speed in ONE
+  ship (~379 reruns) instead of two near-full ships; ship l also runs the faster recording itself.
+- Backlog: reuse_ledger.jsonl is 105 MB and unbounded (storage) - needs a retention rule (keep last row per step/unit + recent
+  window) with summarizeReuseLedger consumers checked; test_engine_release_train 417 s under load (pool long pole candidate).
+NEXT: ship k adopt -> cherry-pick 72bb0c198 + 84f53dfbb into root -> ship l (--no-restart) -> channel author_episode -> restart-only.
+- 20:06 ship k ADOPTED f074cc8 (preflight 759 s, preship 6677 s, release 1014 s [affected-tests 885 s = old verify/recording
+  code], sync 212 s, adopt 61 s). 18 FLAKY_UNDER_LOAD solo reruns (my concurrent profiling added host load - no heavy work
+  during ship pools from now). Reuse audit defects (pre-existing, untraceable tests): p_stage_trace_paths_only, title_safe_containment,
+  still_motion, w538_trace_tools. Ship l = cherry-pick 72bb0c198 84f53dfbb 1e98196d6 -> plan/orders/W449/ship_20261022l_runner.out.
