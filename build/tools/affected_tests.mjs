@@ -727,9 +727,11 @@ function changedTraceInputPaths(previousHashes, currentHashes) {
   const inputs = new Set([...Object.keys(previousHashes), ...Object.keys(currentHashes)]);
   return [...inputs].filter(input => previousHashes[input] !== currentHashes[input]).sort((left, right) => left.localeCompare(right));
 }
-export function recordTestReuse(root, tests, results, candidateTreeHash, previousTraces = previousPassingTraceRows(root, tests)) {
+export function recordTestReuse(root, tests, results, candidateTreeHash, previousTraces = previousPassingTraceRows(root, tests), {proof: sharedProof = null} = {}) {
   const ledgerPath = reuseLedgerPath(root), old = readReuseLedger({ledgerPath});
-  const proof = createCanonicalProofContext(root);
+  // Reuse the verify pass's proof context: a fresh one re-read the cache and re-hashed every input (git listings included)
+  // for every reused test - 611 s in the 2026-10-22 ship i release step and ~10 min of the same preship.
+  const proof = sharedProof?.root === path.resolve(root) ? sharedProof : createCanonicalProofContext(root);
   const byTest = new Map(results.map(row => [normalize(row.test), row]));
   for (const test of tests) {
     const name = normalize(test), row = byTest.get(name);
@@ -1353,7 +1355,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
         const row = freshByTest.get(test);
         return {...row, cacheScope: scopeByTest.get(normalize(test)) || null};
       });
-      if (recordLedger) recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces);
+      if (recordLedger) recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces, {proof});
       const failed = results.find(row => row?.status !== "passed");
       if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed?.test || "unknown"} (exit ${failed?.exitCode ?? "unknown"}${failed?.error ? `: ${failed.error}` : ""})`);
       return results;
