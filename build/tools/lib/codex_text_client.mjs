@@ -54,3 +54,6 @@ export async function callCodexText({root,model,reasoningEffort,systemText,userT
 // An account that does not offer the model is unavailable for this model, not a transport
 // failure: callers skip to the next account/model instead of deferring the whole call (2026-10-12; lane.sh bb3ad79 same class).
 function classifyCodex(events){const s=JSON.stringify(events).toLowerCase();if(/model is not supported|model[^"]{0,40}not (?:supported|available)|unsupported model/.test(s))return "AUTH_UNAVAILABLE";if(/quota|usage.?limit|plan.?limit/.test(s))return "QUOTA_EXHAUSTED";if(/rate.?limit|429/.test(s))return "RATE_LIMIT";if(/unauthorized|login|auth/.test(s))return "AUTH_UNAVAILABLE";return "TRANSPORT_FAILURE";}
+// Qualification probes launch exactly what production launches (the repo-pinned CLI through node). The npm PowerShell shim
+// misreads production's lone "-" stdin argument as an empty parameter name (P12 watch-through probe exit 1, 2026-10-22).
+export function codexCliLauncher(root,env,resolveLauncher){return launcherInfo(root,env,resolveLauncher);}

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawn} from "node:child_process";
 import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
-import {selectCodexAccounts} from "./codex_text_client.mjs";
+import {codexCliLauncher,selectCodexAccounts} from "./codex_text_client.mjs";
 import {codexAccountHome} from "./codex_accounts.mjs";
 import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
 
@@ -32,9 +32,9 @@ export function inspectLunaImageWatchthroughQualification({root=process.cwd()}={
 }
 function invoke({root,account,prompt,images}){return new Promise((resolve,reject)=>{
  const args=["exec","-m","gpt-6-luna","-s","read-only","-c","approval_policy=\"never\"","-c","model_reasoning_effort=\"high\"","--image",images.map(row=>row.file).join(","),"-"];
- // Same launcher resolution as the production Luna client (CODEX_CLI_PATH / pinned CLI), so this qualifies the production path.
- const launcher=resolveCodexLauncher();if(!launcher?.runnable)return reject(Object.assign(new Error(launcher?.error||"Codex CLI launcher unavailable"),{code:"AUTH_UNAVAILABLE"}));
- const child=spawn(launcher.executable,[...launcher.prefixArgs,...args],{cwd:root,env:{...process.env,CODEX_HOME:codexAccountHome(account.id)},shell:false,windowsHide:true,stdio:["pipe","pipe","pipe"]});let stdout="",stderr="";
+ // The production Luna client's own launcher (repo-pinned CLI, then CODEX_CLI_PATH), so this qualifies the production path.
+ let cli;try{cli=codexCliLauncher(root,process.env,resolveCodexLauncher);}catch(error){return reject(Object.assign(error,{code:error.code||"AUTH_UNAVAILABLE"}));}
+ const child=spawn(cli.command,[...cli.args,...args],{cwd:root,env:{...process.env,CODEX_HOME:codexAccountHome(account.id)},shell:false,windowsHide:true,stdio:["pipe","pipe","pipe"]});let stdout="",stderr="";
  child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>100000)child.kill();});child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>100000)child.kill();});child.on("error",reject);child.on("close",code=>code===0?resolve({answer:stdout.trim(),stderr:stderr.slice(0,4000)}):reject(Object.assign(new Error(stderr.slice(0,500)||`Codex exited ${code}`),{code})));child.stdin.end(prompt);
  });}
 export async function qualifyLunaImageWatchthrough({root=process.cwd()}={}){
