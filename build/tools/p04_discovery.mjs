@@ -56,10 +56,12 @@ export function deferredForUncovered({degraded = [], uncovered = []} = {}) {
 const deferralError = row => { const cause = row?.errors?.at(-1) || {}; return Object.assign(new Error(cause.message || "provider frontier has unfinished work"), {code: cause.code || "TRANSPORT_FAILURE", nextEligibleAt: cause.nextEligibleAt || undefined}); };
 
 /** Execute the resumable provider/query/page discovery frontier. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, wallClock = Date.now, channelProfile = {}} = {}) {
+const P04_IN_RUN_WAIT_MS=10000;
+
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs, wallClock = Date.now, channelProfile = {}} = {}) {
   if (!fs.existsSync(path.join(root, "build/config/p04_demand.json"))) {
     if (fs.existsSync(path.join(root,"build/channel_project.json"))) throw new TypeError("production P04 demand config is missing");
-    return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir});
+    return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery, sharedCacheDir, runDeadlineMs});
   }
   const config=loadP04DemandConfig(root), memory=readP04DemandMemory(root);
   // W554: the mix projection uses the hard-locked channel targets (lock hash re-checked here, not only at P00).
@@ -80,7 +82,11 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const alreadyExhausted=priorSpentMs>=wall;
   const started=wallClock();
   const elapsed=()=>Math.max(0,wallClock()-started);
-  const base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,runDeadlineMs:0,demandMode:true,stopDispatch:()=>Boolean(stagePauseError(root))||priorSpentMs+elapsed()>=wall};
+  // A batch may wait out a short provider cooldown (a transient failure's retry) so the page is retried in this run; a zero
+  // deadline deferred every retry to no later pass (test_p04_transient_classification, ship p 2026-10-22). Longer windows (a
+  // rate limit) are handed off rather than holding later batches behind one cooled provider. A getter: each batch call spreads
+  // base and reads the budget remaining at that moment.
+  const base={requirements,queries,providers,checkpointStore,root,episodeId,runId,reuseIdentity,now,sharedCacheDir,get runDeadlineMs(){return Math.max(0,Math.min(P04_IN_RUN_WAIT_MS,wall-priorSpentMs-elapsed()));},demandMode:true,stopDispatch:()=>Boolean(stagePauseError(root))||priorSpentMs+elapsed()>=wall};
   let budgetSpentMs=priorSpentMs;
   const saveBudget=()=>{
     if(!alreadyExhausted)budgetSpentMs=Math.max(budgetSpentMs,priorSpentMs+elapsed());

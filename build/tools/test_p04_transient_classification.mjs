@@ -22,8 +22,8 @@ try {
   const queries = requirements.map(row => buildQueryVariant({contract, query: `fixture media ${row.requirementId}`, requirementId: row.requirementId}));
   const failed = new Set();
   const errors = [
-    () => Object.assign(new Error("provider-wide cooldown after transport failure"), {code: "TRANSPORT_FAILURE", retryAfterMs: 1}),
-    () => Object.assign(new Error("provider request deadline exhausted after 30000ms: This operation was aborted"), {retryAfterMs: 1}),
+    () => Object.assign(new Error("provider-wide cooldown after transport failure"), {code: "TRANSPORT_FAILURE", retryAfterMs: 50}),
+    () => Object.assign(new Error("provider request deadline exhausted after 30000ms: This operation was aborted"), {retryAfterMs: 50}),
   ];
   let calls = 0;
   const provider = {adapterFingerprint: hash("fixture adapter v1"), corpusFingerprint: hash("fixture corpus v1"), searchPage: async request => {
@@ -31,7 +31,9 @@ try {
     if (!failed.has(key)) { failed.add(key); throw errors[calls++ % errors.length](); }
     return ok;
   }};
-  const result = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${hash("transient")}`, reuseIdentity: hash("transient"), requirements, queries, providers: {"fixture-local": provider}});
+  // An explicit retry window: without provider_rate_limits.json the run deadline is zero, so the 1 ms retry raced the clock
+  // and failed under host load (ship p preship 2026-10-22).
+  const result = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${hash("transient")}`, reuseIdentity: hash("transient"), requirements, queries, providers: {"fixture-local": provider}, runDeadlineMs: 30000});
   assert.equal(result.queryLedger.length, 6);
   for (const row of result.queryLedger) {
     // The fixture page is empty, so the honest final state is NO_COVERAGE after a successful retry - never a shape error.
