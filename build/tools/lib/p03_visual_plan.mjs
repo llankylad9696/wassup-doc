@@ -115,7 +115,9 @@ export function visualPlanCacheEntry({replan, payload, route = {model: null, pro
 export const visualPlanRequestKind = systemText => systemText === SYSTEM_TEXT ? "base" : systemText === REPLAN_SYSTEM_TEXT ? "replan" : null;
 
 /** Attach visualPlan to every requirement; one cached editorial call per beat, all beats in parallel (bounded). */
-export async function attachVisualPlans({context, requirements, alignment, client, concurrency = 16, cacheDir = null}) {
+// Beats plan independently and the Opus route files bridge requests that are answered in batches, so every beat is filed
+// at once: EP001 2026-10-22 at 16-wide took five answer waves (~25 min) for 67 beats; one wave takes ~2 min.
+export async function attachVisualPlans({context, requirements, alignment, client, concurrency = 128, cacheDir = null}) {
   if (!client || typeof client.call !== "function") return {requirements, planned: 0, failedBeats: []};
   const words = new Map((alignment?.words || []).map(word => [word.wordId, word]));
   const bySpan = new Map();
