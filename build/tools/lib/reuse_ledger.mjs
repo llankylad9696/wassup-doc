@@ -62,16 +62,50 @@ function lock(file, operation) {
   throw new Error("timed out waiting for reuse ledger lock");
 }
 
-export function readReuseLedger({ledgerPath}) {
-  if (typeof ledgerPath !== "string" || !path.isAbsolute(ledgerPath)) throw new TypeError("ledgerPath must be an absolute caller-supplied path");
-  let text;
-  try { text = fs.readFileSync(ledgerPath, "utf8"); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+// The ledger is append-only: a process keeps the rows it validated and parses only bytes appended since (2026-10-22:
+// every append and every per-test reader re-parsed the whole 105 MB / 141k-row ledger, ~2 s per test while preship
+// recorded reuse). The first and last FINGERPRINT bytes of the cached prefix must still match, else the file was
+// rewritten and is read again in full.
+const FINGERPRINT = 4096, ledgerMemo = new Map();
+function readBytes(fd, position, length) {
+  const buffer = Buffer.alloc(length);
+  let done = 0;
+  while (done < length) { const count = fs.readSync(fd, buffer, done, length - done, position + done); if (!count) break; done += count; }
+  return buffer.subarray(0, done);
+}
+const prefixFingerprint = (fd, offset) => Buffer.concat([readBytes(fd, 0, Math.min(FINGERPRINT, offset)), readBytes(fd, Math.max(0, offset - FINGERPRINT), Math.min(FINGERPRINT, offset))]);
+function parseLedgerLines(text) {
   const rows = [];
   for (const line of text.split(/\r?\n/)) if (line.trim()) {
     let row; try { row = JSON.parse(line); } catch { throw new Error("reuse ledger contains malformed JSON"); }
-    rows.push(validateReuseLedgerRow(row));
+    const clean = validateReuseLedgerRow(row);
+    Object.freeze(clean.componentDigests);
+    rows.push(Object.freeze(clean));
   }
   return rows;
+}
+function ledgerRows(file) {
+  let fd;
+  try { fd = fs.openSync(file, "r"); } catch (error) { if (error.code === "ENOENT") { ledgerMemo.delete(file); return []; } throw error; }
+  try {
+    const {size, ino} = fs.fstatSync(fd);
+    let memo = ledgerMemo.get(file);
+    if (!memo || memo.ino !== ino || size < memo.offset || !prefixFingerprint(fd, memo.offset).equals(memo.fingerprint)) memo = {ino, offset: 0, rows: [], fingerprint: Buffer.alloc(0)};
+    const appended = readBytes(fd, memo.offset, size - memo.offset), complete = appended.lastIndexOf(0x0a) + 1;
+    if (complete) {
+      for (const row of parseLedgerLines(appended.subarray(0, complete).toString("utf8"))) memo.rows.push(row);
+      memo.offset += complete;
+      memo.fingerprint = prefixFingerprint(fd, memo.offset);
+    }
+    ledgerMemo.set(file, memo);
+    // An unterminated final line is parsed (and must be valid) but never cached: its writer may still be appending.
+    return [...memo.rows, ...parseLedgerLines(appended.subarray(complete).toString("utf8"))];
+  } finally { fs.closeSync(fd); }
+}
+
+export function readReuseLedger({ledgerPath}) {
+  if (typeof ledgerPath !== "string" || !path.isAbsolute(ledgerPath)) throw new TypeError("ledgerPath must be an absolute caller-supplied path");
+  return ledgerRows(path.resolve(ledgerPath));
 }
 
 export function appendReuseLedgerRow({ledgerPath, row}) {
@@ -80,7 +114,8 @@ export function appendReuseLedgerRow({ledgerPath, row}) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   return lock(file, () => {
     const before = readReuseLedger({ledgerPath: file});
-    const last = [...before].reverse().find(value => value.step === clean.step && value.unitId === clean.unitId);
+    let last = null;
+    for (let index = before.length - 1; index >= 0 && !last; index--) if (before[index].step === clean.step && before[index].unitId === clean.unitId) last = before[index];
     // Append a complete serialized row with one write while holding the cooperative lock.
     const fd = fs.openSync(file, "a", 0o600);
     try { fs.writeSync(fd, `${JSON.stringify(clean)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
