@@ -5,7 +5,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {computeEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
 import {VALIDATE_ONCE_CEILING_MS, qualificationDomainDigest} from "../../build/tools/lib/provider_qualification_release.mjs";
-import {canonicalSuiteIdentity, canonicalTestEnvironment, selectPreshipTests} from "../../build/tools/affected_tests.mjs";
+import {canonicalSuiteIdentity, canonicalTestEnvironment} from "../../build/tools/affected_tests.mjs";
 import {planHardeningSuite} from "../../build/tools/lib/hardening_test_catalog.mjs";
 import {testInputDigest} from "../../build/tools/lib/canonical_test_cache_inputs.mjs";
 import {checkPreshipCommitRange} from "../../build/tools/lib/preship_test_requirement.mjs";
@@ -22,8 +22,10 @@ export function preshipIdentity({engineRoot, releaseRoot}) {
   const log = spawnSync("git", ["log", "--format=%s", "--grep=^release: engine ", "-1"], {cwd: release, encoding: "utf8", shell: false, windowsHide: true});
   if (log.error || log.status !== 0) throw Error("preship comparison base unavailable");
   const base = String(log.stdout).match(/ from ([0-9a-f]{7,40})\s*$/)?.[1] || "HEAD";
+  // Content only (2026-10-22): the "all" suite identity binds every test's closure and the candidate engine tree, so an unchanged
+  // value proves every preship result is reusable. The affected subset and the commit-range path list depended on the comparison
+  // base, which every release commit moves, so a ship with no engine change still re-ran preship (ship h: 27 min).
   const suites = {
-    affected: canonicalSuiteIdentity(release, selectPreshipTests(release, {base, head: "HEAD"}), {candidateTreeHash}),
     all: canonicalSuiteIdentity(release, planHardeningSuite(release, "all").map(name => name.includes("/") ? name : `build/tools/${name}`), {candidateTreeHash}),
   };
   // The shell's non-test steps have a deliberately conservative declared
@@ -37,10 +39,11 @@ export function preshipIdentity({engineRoot, releaseRoot}) {
   const scriptHashes = ["plan/tools/preship_check.sh", "plan/tools/ship_validation_record.mjs"].map(input => ({path: input, sha256: testInputDigest(engine, input)}));
   const requirement = checkPreshipCommitRange({root: release, base, head: "HEAD"}), untracked = checkPreshipUntracked(release);
   if (!requirement.ok || !untracked.ok) throw Error("current preship preconditions failed");
-  return {kind: "PreshipIdentityV2", fileHashes, scriptHashes,
+  // The commit-range rule (engine changes carry a test) is a precondition checked above, not identity.
+  return {kind: "PreshipIdentityV3", fileHashes, scriptHashes,
     suites: Object.fromEntries(Object.entries(suites).map(([name, suite]) => [name, suite?.identitySha256 || null])),
     // A missing/opaque test closure cannot authorize an aggregate cache hit.
-    reusable: Boolean(suites.affected && suites.all), requirement,
+    reusable: Boolean(suites.all),
     environmentSha256: sha256(JSON.stringify(canonicalTestEnvironment())), nodeVersion: process.version, platform: `${process.platform}-${process.arch}`};
 }
 
