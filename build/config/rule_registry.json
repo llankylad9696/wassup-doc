@@ -1561,6 +1561,25 @@
       "status": "enforced"
     },
     {
+      "id": "captions-carry-script-text",
+      "statement": "The script is the source of truth for narrated words; recogniser output only times the script. Captions carry the script's words timed by the heard words; recogniser spellings (homophones, digits for spelled numbers, compounds) are corrected to the script and logged, and accuracy is scored after spoken-number normalisation.",
+      "source": "User 2026-10-22: numbers in the script are typed out in full; recogniser spellings such as weight for wait are corrected to match the script and approved.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/youtube_packaging.mjs",
+          "symbol": "buildCaptionPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_youtube_packaging.mjs",
+          "symbol": "buildCaptionPackage",
+          "assertion": "assert.ok(pkg.cues.every(cue => !/weight|damsite|\\d/.test(cue.text)), \"caption text never carries recogniser spellings\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ai33-user-selected-voice",
       "statement": "AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.",
       "source": "AGENTS.md: HARD RULE: AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.",

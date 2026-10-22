@@ -1,9 +1,12 @@
 import path from "node:path";
 import { fitSourcesCreditsToDescription } from "./clip_credits.mjs";
 import { validateNarrationAlignment } from "./narration_alignment.mjs";
+import { comparableWords } from "../p02_narration_alignment.mjs";
 
 const CAPTION_MAX_LINE = 42;
 const CAPTION_MAX_CPS = 20;
+const CAPTION_HARD_MAX_CPS = 25;
+const CAPTION_LINGER_SEC = 1;
 const CAPTION_MAX_DURATION_SEC = 6;
 const CAPTION_ACCURACY_FLOOR = 0.98;
 
@@ -68,9 +71,11 @@ function editDistance(left, right) {
   return previous[right.length];
 }
 
+// Accuracy is measured after P02's spoken-number normalisation: the script spells every number out (user rule) while the
+// recogniser writes digits, so "nineteen thirty-one" against "1931" is the same speech, not two caption errors.
 function validateScriptAccuracy(words, scriptText) {
-  const expected = String(scriptText ?? "").split(/\s+/).map(wordKey).filter(Boolean);
-  const observed = words.flatMap(row => row.text.split(/\s+/)).map(wordKey).filter(Boolean);
+  const expected = comparableWords([{ text: String(scriptText ?? "") }]).map(row => row.value);
+  const observed = comparableWords(words).map(row => row.value);
   if (!expected.length) throw new Error("canonical narration text is required for caption accuracy verification");
   const distance = editDistance(expected, observed);
   const score = 1 - distance / Math.max(expected.length, observed.length, 1);
@@ -86,18 +91,103 @@ function validateScriptAccuracy(words, scriptText) {
   return result;
 }
 
+// Captions carry the script's words, not the recogniser's spelling: narration is synthesised from the script, so "weight"
+// for "wait" or "15000 946" for "fifteen thousand nine hundred forty-six" is a recogniser error (user 2026-10-22). The
+// heard words only time the script: exact matches anchor, each run between anchors shares its heard span by length, and a
+// run the recogniser did not hear at all shares its preceding anchor's span. Banded alignment keeps memory linear.
+function scriptTimedWords(heard, scriptText) {
+  const tokens = [];
+  let lead = "";
+  for (const raw of String(scriptText ?? "").split(/\s+/)) {
+    if (!raw) continue;
+    const key = wordKey(raw);
+    if (!key) { if (tokens.length) tokens.at(-1).text += ` ${raw}`; else lead += `${raw} `; continue; }
+    tokens.push({ text: `${lead}${raw}`, key });
+    lead = "";
+  }
+  const spoken = heard.map(row => ({ ...row, key: wordKey(row.text) })).filter(row => row.key);
+  const n = tokens.length, m = spoken.length, NONE = 0xffffffff;
+  if (!n || !m) throw new Error("caption timing needs script words and heard words");
+  const band = Math.max(64, Math.abs(n - m) + 64), width = 2 * band + 1;
+  const lo = i => Math.max(0, Math.round(i * m / n) - band);
+  const at = (i, j) => { const k = j - lo(i); return k >= 0 && k < width && j <= m ? i * width + k : -1; };
+  const cost = new Uint32Array((n + 1) * width).fill(NONE), move = new Uint8Array((n + 1) * width);
+  for (let j = 0; j < width && j <= m; j += 1) { cost[at(0, j)] = j; move[at(0, j)] = 2; }
+  for (let i = 1; i <= n; i += 1) {
+    const start = lo(i), end = Math.min(m, start + width - 1);
+    for (let j = start; j <= end; j += 1) {
+      const cell = at(i, j);
+      let best = NONE, dir = 0;
+      const diag = j > 0 ? at(i - 1, j - 1) : -1, up = at(i - 1, j);
+      if (diag >= 0 && cost[diag] !== NONE) { best = cost[diag] + (tokens[i - 1].key === spoken[j - 1].key ? 0 : 1); dir = 0; }
+      if (up >= 0 && cost[up] !== NONE && cost[up] + 1 < best) { best = cost[up] + 1; dir = 1; }
+      if (j > start && cost[cell - 1] !== NONE && cost[cell - 1] + 1 < best) { best = cost[cell - 1] + 1; dir = 2; }
+      cost[cell] = best;
+      move[cell] = dir;
+    }
+  }
+  if (at(n, m) < 0 || cost[at(n, m)] === NONE) throw new Error("caption timing could not align the script to the heard words");
+  const pairs = [];
+  for (let i = n, j = m; i > 0 || j > 0;) {
+    const dir = move[at(i, j)];
+    if (i > 0 && j > 0 && dir === 0) { pairs.push([i - 1, j - 1]); i -= 1; j -= 1; }
+    else if (i > 0 && (dir === 1 || j === 0)) { pairs.push([i - 1, null]); i -= 1; }
+    else { pairs.push([null, j - 1]); j -= 1; }
+  }
+  pairs.reverse();
+  const segments = [];
+  let open = null;
+  for (const [s, h] of pairs) {
+    if (s !== null && h !== null && tokens[s].key === spoken[h].key) { open = null; segments.push({ script: [s], heard: [h], exact: true }); continue; }
+    if (!open) { open = { script: [], heard: [], exact: false }; segments.push(open); }
+    if (s !== null) open.script.push(s);
+    if (h !== null) open.heard.push(h);
+  }
+  const timed = [];
+  let unheard = [];
+  for (const segment of segments) {
+    if (!segment.script.length) continue;
+    if (!segment.heard.length) {
+      if (timed.length) Object.assign(timed.at(-1), { exact: false }).script.push(...segment.script);
+      else unheard.push(...segment.script);
+      continue;
+    }
+    timed.push({ ...segment, script: [...unheard, ...segment.script], exact: segment.exact && !unheard.length });
+    unheard = [];
+  }
+  if (unheard.length || !timed.length) throw new Error("caption timing found no heard word for the script");
+  // Recognisers stamp a long spoken number as one short token ("$48,890,995." for 0.67 s, then 4.6 s of "silence" that is the
+  // number being read, EP001 2026-10-22). A differing run shorter than its script words need at this narrator's measured rate
+  // extends into the following gap, never past the next heard word.
+  const exactRows = timed.filter(segment => segment.exact).map(segment => spoken[segment.heard[0]]).filter(row => row.end > row.start);
+  const exactSeconds = exactRows.reduce((sum, row) => sum + row.end - row.start, 0);
+  const rate = exactSeconds > 0 ? exactRows.reduce((sum, row) => sum + row.key.length, 0) / exactSeconds : 15;
+  const words = [], differences = [];
+  for (const [position, segment] of timed.entries()) {
+    const total = segment.script.reduce((sum, index) => sum + tokens[index].key.length, 0);
+    const start = spoken[segment.heard[0]].start, heardEnd = spoken[segment.heard.at(-1)].end;
+    const nextStart = position + 1 < timed.length ? spoken[timed[position + 1].heard[0]].start : heardEnd;
+    const end = segment.exact ? heardEnd : Math.max(heardEnd, Math.min(nextStart, start + total / rate));
+    let time = start;
+    for (const index of segment.script) {
+      const next = time + (end - start) * tokens[index].key.length / total;
+      words.push({ text: tokens[index].text, start: time, end: next });
+      time = next;
+    }
+    if (!segment.exact) differences.push({ script: segment.script.map(index => tokens[index].text).join(" "), heard: segment.heard.map(index => spoken[index].text).join(" ") });
+  }
+  return { words, differences };
+}
+
+// A cue read faster than the target lingers into the following silence (at most CAPTION_LINGER_SEC past its last word, never
+// into the next cue), as broadcast captioning does; spelled-out script numbers make some cues denser than the recogniser's
+// digits did. A cue still above the target is listed; above the hard ceiling the timing itself is broken and fails.
 function wrapTimedWords(words) {
-  const cues = [];
+  const groups = [];
   let current = [];
   const flush = () => {
     if (!current.length) return;
-    const text = captionText(current), lines = layoutCaption(current.map(row => row.text));
-    const start = current[0].start, end = current.at(-1).end, duration = end - start;
-    if (!(duration > 0)) throw new Error("caption cue has no readable duration");
-    const cps = Array.from(text).length / duration;
-    if (cps > CAPTION_MAX_CPS + 1e-6) throw new Error(`caption cue exceeds ${CAPTION_MAX_CPS} characters per second (${cps.toFixed(2)} cps): ${text}`);
-    if (duration > CAPTION_MAX_DURATION_SEC) throw new Error("caption cue exceeds six seconds");
-    cues.push({ start, end, text: lines.join("\n"), charactersPerSecond: Number(cps.toFixed(2)), wordCount: current.length });
+    groups.push(current);
     current = [];
   };
   for (const word of words) {
@@ -106,12 +196,9 @@ function wrapTimedWords(words) {
       const trial = [...current, word];
       const trialDuration = word.end - current[0].start;
       let fits = gap < 0.55 && trialDuration <= CAPTION_MAX_DURATION_SEC;
+      // Reading speed is not a split criterion: splitting keeps the same characters in the same time and only orphans words.
       if (fits) {
-        try {
-          layoutCaption(trial.map(row => row.text));
-          const visible = Array.from(captionText(trial)).length;
-          fits = visible / trialDuration <= CAPTION_MAX_CPS + 1e-6;
-        } catch { fits = false; }
+        try { layoutCaption(trial.map(row => row.text)); } catch { fits = false; }
       }
       if (!fits) flush();
     }
@@ -119,6 +206,16 @@ function wrapTimedWords(words) {
     if (/[.!?…][”’\"')\]]*$/.test(word.text)) flush();
   }
   flush();
+  const cues = groups.map((group, index) => {
+    const text = captionText(group), lines = layoutCaption(group.map(row => row.text)), characters = Array.from(text).length;
+    const start = group[0].start, spokenEnd = group.at(-1).end, nextStart = groups[index + 1]?.[0].start ?? Infinity;
+    if (!(spokenEnd - start > 0)) throw new Error("caption cue has no readable duration");
+    const end = Math.max(spokenEnd, Math.min(start + characters / CAPTION_MAX_CPS, spokenEnd + CAPTION_LINGER_SEC, nextStart, start + CAPTION_MAX_DURATION_SEC));
+    const duration = end - start, cps = characters / duration;
+    if (cps > CAPTION_HARD_MAX_CPS + 1e-6) throw new Error(`caption cue exceeds ${CAPTION_HARD_MAX_CPS} characters per second (${cps.toFixed(2)} cps): ${text}`);
+    if (duration > CAPTION_MAX_DURATION_SEC + 1e-6) throw new Error("caption cue exceeds six seconds");
+    return { start, end, text: lines.join("\n"), charactersPerSecond: Number(cps.toFixed(2)), wordCount: group.length };
+  });
   for (let index = 1; index < cues.length; index += 1) {
     if (cues[index].start < cues[index - 1].end) throw new Error(`caption cues overlap at cue ${index + 1}`);
   }
@@ -135,8 +232,9 @@ function formatTimestamp(seconds, separator) {
 }
 
 export function buildCaptionPackage({ alignment, scriptText } = {}) {
-  const words = timedWordsFromAlignment(alignment);
-  const accuracy = validateScriptAccuracy(words, scriptText);
+  const heard = timedWordsFromAlignment(alignment);
+  const accuracy = validateScriptAccuracy(heard, scriptText);
+  const { words, differences } = scriptTimedWords(heard, scriptText);
   const cues = wrapTimedWords(words);
   if (!cues.length) throw new Error("caption compiler emitted no cues");
   const srt = `${cues.map((cue, index) => `${index + 1}\n${formatTimestamp(cue.start, ",")} --> ${formatTimestamp(cue.end, ",")}\n${cue.text}\n`).join("\n")}`;
@@ -144,7 +242,10 @@ export function buildCaptionPackage({ alignment, scriptText } = {}) {
   return {
     schemaVersion: 1,
     timingSource: "attested-word-timings",
-    captionRules: { linesMax: 2, charactersPerLineMax: CAPTION_MAX_LINE, targetCps: [15, CAPTION_MAX_CPS], punctuationNormalized: true, overlapChecked: true },
+    textSource: "script",
+    recogniserDifferences: { count: differences.length, rows: differences.slice(0, 200) },
+    captionRules: { linesMax: 2, charactersPerLineMax: CAPTION_MAX_LINE, targetCps: [15, CAPTION_MAX_CPS], hardMaxCps: CAPTION_HARD_MAX_CPS, lingerSec: CAPTION_LINGER_SEC, punctuationNormalized: true, overlapChecked: true },
+    readingSpeedExceptions: cues.filter(cue => cue.charactersPerSecond > CAPTION_MAX_CPS).map(cue => ({ start: cue.start, charactersPerSecond: cue.charactersPerSecond, text: cue.text })),
     accuracy,
     cueCount: cues.length,
     averageCps: Number((cues.reduce((sum, cue) => sum + cue.charactersPerSecond, 0) / cues.length).toFixed(2)),
