@@ -8,7 +8,7 @@ import path from "node:path";
 import {AutopilotSupervisor, createNpmPackageLauncher, gateFailureDiagnostic, readPolicy,
   resolveCodexLauncher, validateManifest, snapshotFiles, changedFiles, isProtectedPath,
   validateReasoningSidecars, reasoningSidecarPaths, removeVerifiedWorkerInfrastructure,
-  removeVerifiedCurrentStageHeartbeat, verifiedCurrentStageHeartbeat, inputEvidenceEnvelope, taskFor, classifyPackageFailure, packageFailure, statusForFailure} from "./lib/autopilot_supervisor.mjs";
+  removeVerifiedCurrentStageHeartbeat, verifiedCurrentStageHeartbeat, inputEvidenceEnvelope, taskFor, classifyPackageFailure, packageFailure, statusForFailure, pStageProgressStatePatch} from "./lib/autopilot_supervisor.mjs";
 import {createAutopilotExecutor, createReasoningAdapter, watchDelayFor, WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {loadExecutionMap} from "./execution_map.mjs";
@@ -838,6 +838,16 @@ await test("G12g eligibility expiration and unknown reset never broaden recovery
 });
 
 // W309 v2 4.3: retained generic helpers; no S package launch. Legacy 840-845.
+await test("G12i a progressed P stage supersedes a recorded failure", () => {
+  // EP001 2026-10-22: P00/P01 ran after a repair while job.state stayed repair-required with the old P01 failure.
+  const failure = {stage: "P01", classification: "nonretryable", code: "SCHEMA_MISMATCH"};
+  assert.deepEqual(pStageProgressStatePatch({status: "repair-required", failure}), {status: "claimed", failure: null});
+  assert.deepEqual(pStageProgressStatePatch({status: "failed-nonretryable", failure, pStageStaleCompletion: {stage: "P00"}}), {pStageStaleCompletion: null, status: "claimed", failure: null});
+  assert.deepEqual(pStageProgressStatePatch({status: "claimed", pStageStaleCompletion: {stage: "P00"}}), {pStageStaleCompletion: null});
+  assert.equal(pStageProgressStatePatch({status: "claimed", failure: null}), null, "a healthy running job needs no write");
+  assert.equal(pStageProgressStatePatch({status: "blocked-infrastructure"}), null, "only failure statuses are superseded by progress");
+});
+
 await test("G12h persistent watcher delays", () => {
 assert.equal(watchDelayFor({status:"progressed"},{nowMs:0}),0,"watcher chains immediately after canonical progress");
 assert.equal(watchDelayFor({status:"blocked-infrastructure",nextEligibleAt:"1970-01-01T00:00:05.000Z"},{nowMs:0}),5000,"watcher honors a concrete provider eligibility time");
