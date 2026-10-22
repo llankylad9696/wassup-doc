@@ -105,13 +105,12 @@ function overlayEngineRelease(root, releaseRef) {
     git(root, ["-c", "core.autocrlf=false", "add", "-f", "--pathspec-from-file", file]);
   });
   if (releaseArtifacts.length) {
-    const staged = new Map();
-    withPathspecFile(releaseArtifacts, file => {
-      for (const record of String(git(root, ["ls-files", "-s", "-z", "--pathspec-from-file", file]).stdout).split("\0").filter(Boolean)) {
-        const tab = record.indexOf("\t"), relative = record.slice(tab + 1).replaceAll("\\", "/");
-        staged.set(relative, staged.has(relative) ? null : record.slice(0, tab).split(" ")[1]);
-      }
-    });
+    // One read of the whole index after the add (ls-files has no --pathspec-from-file); a path staged twice (conflict stages) maps to null.
+    const wanted = new Set(releaseArtifacts), staged = new Map();
+    for (const record of String(git(root, ["ls-files", "-s", "-z"]).stdout).split("\0").filter(Boolean)) {
+      const tab = record.indexOf("\t"), relative = record.slice(tab + 1).replaceAll("\\", "/");
+      if (wanted.has(relative)) staged.set(relative, staged.has(relative) ? null : record.slice(0, tab).split(" ")[1]);
+    }
     const materialized = hashFilesFromDisk(root, releaseArtifacts);
     for (const relative of releaseArtifacts) {
       const row = releaseArtifactRows.get(relative);
