@@ -6991,3 +6991,18 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - Next batch also: supervisor status fix (branch 443d7282c), P00 lineage re-verification cost, preship git-heavy serial chain,
   watcher stale-FAILED terminal, stale A04 bridge request 4a1626d2.
 - NEXT: watch P03 -> P13 with plan/tools/watch_p_job.mjs ../channels/titanic-works --episode EP001 --until P13; fix forward.
+
+## UPDATE 537 (2026-10-22 ~21:45Z, Opus) - P03 visual plan via Claude bridge; caption fix on batch branch
+- P03 paused "QUOTA_EXHAUSTED" = really claude-desktop-unavailable: bridge registration expired 17:56Z. Re-registered
+  (`cd ../channels/titanic-works && node "../../Wassup Doc/plan/tools/claude_bridge.mjs" register --minutes 600`, to 07:18Z
+  2026-10-23). My pause request e8f0d1aa cleared via clearStagePauseRequest.
+- P03 requests arrive in waves of 16 (67 beats): answer each wave with 4 bridge-author agents (4 ids each), then
+  `node plan/tools/claude_bridge.mjs submit-answers`. Waves 1-3 + 4a submitted; 12 of wave 4 being answered. Stale
+  request 4a1626d2 (rehearsal roots) still listed - ignore.
+- Batch branch scc-break 8ffbc2b08: captions carry SCRIPT words timed by ASR (anchor+interpolate, long-number gap
+  extension, 1 s linger, 25 cps hard ceiling), accuracy scored after spoken-number normalisation; registry row
+  captions-carry-script-text. Current engine would FAIL EP001 at P12 (caption accuracy 0.935 < 0.98); new code 0.9975.
+  => this ship must land before P12.
+- Next batch also: P02 publish script-text word layer (P03 prompts show ASR digits "582 miles"); bridge-expiry should be
+  typed/surfaced (not QUOTA_EXHAUSTED) and the director watch loop must keep registration renewed; supervisor status fix
+  443d7282c; P01 place tagging picks comparison cities (San Francisco/NYC); speed backlog from UPDATE 536.
