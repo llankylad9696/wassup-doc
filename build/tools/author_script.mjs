@@ -112,6 +112,9 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   const topic = readJsonArgument(argument(argv, "--topic"), "--topic");
   const research = readJsonFile(path.resolve(argument(argv, "--research", "")), "--research");
   const shotBank = readJsonFile(path.resolve(argument(argv, "--shot-bank", "")), "--shot-bank");
+  // The full A03 shot bank (matchedTerms, source fields) enriches the package beats only; prompts keep the slim prompt bank.
+  const shotBankItemsArg = argument(argv, "--shot-bank-items", "");
+  const shotBankItems = shotBankItemsArg ? readJsonFile(path.resolve(shotBankItemsArg), "--shot-bank-items") : null;
   const benchmarkValue = argument(argv, "--benchmark", "");
   const benchmarkFile = path.resolve(benchmarkValue || ".");
   const benchmark = readJsonFile(benchmarkFile, "--benchmark");
@@ -231,7 +234,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   });
   for (const draft of result.drafts) draft.routes = {...draft.routes, configured: routeEvidence};
   const final = {...result.final, packageBrief: result.packageBrief, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts};
-  const packageResult = writeP01Package({root, episode, final, research, channel, episodeInputs: result.episodeInputs});
+  const packageResult = writeP01Package({root, episode, final, research, channel, episodeInputs: result.episodeInputs, shotBankItems});
   return {episode, stopReason: result.stopReason, drafts: result.drafts.length, finalDraftIndex: final.draftIndex, finalScore: final.score.score, packageResult};
 }
 

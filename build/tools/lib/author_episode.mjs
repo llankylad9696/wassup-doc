@@ -270,7 +270,7 @@ export function stageCommands({root, episode, channel, inputs, stageId}) {
     const benchmark = benchmarkInput(root, inputs);
     const ids = competitorIds(root, inputs);
     if (ids.length !== 2 || new Set(ids).size !== 2) throw new Error("A04 requires exactly two distinct competitor IDs from --competitors or the benchmark");
-    return [{executable: "build/tools/author_script.mjs", args: ["--episode", episode, "--topic", topicWinner, "--research", researchInput, "--shot-bank", shotPrompt, "--benchmark", benchmark, "--competitors", ids.join(",")]}];
+    return [{executable: "build/tools/author_script.mjs", args: ["--episode", episode, "--topic", topicWinner, "--research", researchInput, "--shot-bank", shotPrompt, "--shot-bank-items", SHOT_BANK_FILE(episode), "--benchmark", benchmark, "--competitors", ids.join(",")]}];
   }
   if (stageId === "A05") return [{executable: "build/tools/tts_ai33.mjs", args: ["--episode", episode, "--script", NARRATION_FILE(episode), "--beats", BEATS_FILE(episode), "--out", AUDIO_FILE(episode)]}];
   if (stageId === "A06") return [{executable: INBOX_PUBLISH, args: ["--episode", episode]}];

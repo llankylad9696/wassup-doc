@@ -47,7 +47,7 @@ process.chdir(scratch);
 const {runAuthorScriptCli} = await import(pathToFileURL(path.join(engineRoot, "build/tools/author_script.mjs")));
 const {channelBenchmarkPath} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/p_stage_runtime.mjs")));
 const argv = ["--episode", episode, "--topic", `research/${episode}/topic_winner.json`, "--research", `research/${episode}/authoring_research.json`,
-  "--shot-bank", `research/${episode}/shot_bank_prompt.json`, "--benchmark", channelBenchmarkPath(scratch), "--competitors", competitors];
+  "--shot-bank", `research/${episode}/shot_bank_prompt.json`, "--shot-bank-items", `research/${episode}/shot_bank.json`, "--benchmark", channelBenchmarkPath(scratch), "--competitors", competitors];
 const started = Date.now();
 try {
   await runAuthorScriptCli(argv, {root: scratch});

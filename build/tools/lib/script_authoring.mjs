@@ -1287,10 +1287,14 @@ function p01Beat(beat, index, research, channel) {
   const sourceIdSet = new Set(research.sources.map(source => String(source.id)));
   if (sourceIds.some(sourceId => !sourceIdSet.has(sourceId))) throw new Error(`final beat ${id} cites a source missing from research.sources`);
   const shotItems = Array.isArray(beat.shotBankItems) ? beat.shotBankItems : [];
-  const visualAnchors = Array.isArray(beat.visualAnchors) ? beat.visualAnchors : shotItems.flatMap(item => Array.isArray(item.visualAnchors)
+  const visualAnchors = Array.isArray(beat.visualAnchors) ? beat.visualAnchors : [...new Set(shotItems.flatMap(item => Array.isArray(item.visualAnchors)
     ? item.visualAnchors
-    : [item.visualAnchor ?? item.title ?? item.label ?? item.id]).filter(value => typeof value === "string" && value.trim());
-  const queryFamilies = Array.isArray(beat.queryFamilies) ? beat.queryFamilies : shotItems.flatMap(item => Array.isArray(item.queryFamilies) ? item.queryFamilies : Array.isArray(item.searchFamilies) ? item.searchFamilies : []).filter(value => typeof value === "string" && value.trim());
+    : [item.visualAnchor ?? item.title ?? item.label ?? item.id, ...(Array.isArray(item.matchedTerms) ? item.matchedTerms : [])]).filter(value => typeof value === "string" && value.trim()))];
+  // Without item-level query families, a beat's search seeds are the archive terms that matched its cited items plus those
+  // items' own titles (they describe the real media), cleaned and capped (2026-10-22 rehearsal: matchedTerms alone gave one).
+  const cleanTitle = value => String(value ?? "").replace(/\.(?:jpe?g|png|gif|tiff?|webm|mp4|ogv|pdf)$/iu, "").replace(/["“”]/gu, "").replace(/\s+/gu, " ").trim().slice(0, 90).trim();
+  const queryFamilies = Array.isArray(beat.queryFamilies) ? beat.queryFamilies : [...new Set(shotItems.flatMap(item => Array.isArray(item.queryFamilies) ? item.queryFamilies : Array.isArray(item.searchFamilies) ? item.searchFamilies
+    : [...(Array.isArray(item.matchedTerms) ? item.matchedTerms : []), cleanTitle(item.title)]).filter(value => typeof value === "string" && value.trim()))];
   const anchors = beat.anchors && typeof beat.anchors === "object" && !Array.isArray(beat.anchors)
     ? beat.anchors
     : shotItems.find(item => item.anchors && typeof item.anchors === "object" && !Array.isArray(item.anchors))?.anchors || {
@@ -1299,7 +1303,7 @@ function p01Beat(beat, index, research, channel) {
       actions: shotItems.flatMap(item => Array.isArray(item.actions) ? item.actions : []),
     };
   const nonEmptyAnchor = Object.values(anchors).some(value => Array.isArray(value) && value.length);
-  const visualIntent = String(beat.visualIntent ?? shotItems.map(item => item.visualIntent ?? item.description ?? item.title ?? item.label ?? "").filter(Boolean).join("; ")).trim();
+  const visualIntent = String(beat.visualIntent ?? shotItems.map(item => item.visualIntent || item.description || cleanTitle(item.title) || item.label || "").filter(Boolean).join("; ")).trim();
   const wpm = Number(channel?.targetWpm);
   const approxDurationSec = Number(beat.approxDurationSec) > 0 ? Number(beat.approxDurationSec) : wordTokens(narration).length * 60 / (finite(wpm) && wpm > 0 ? wpm : 150);
   if (!visualIntent || visualAnchors.length < 2 || queryFamilies.length < 2 || !nonEmptyAnchor) throw new Error(`final beat ${id} lacks P01 visual intent, two visual anchors, two query families, or typed anchors`);
@@ -1347,7 +1351,7 @@ function unresolvedEvidenceQueries(root, episode) {
   })).filter(row => row.queryId);
 }
 
-export function writeP01Package({root = process.cwd(), episode, final, research, channel, episodeInputs = {}} = {}) {
+export function writeP01Package({root = process.cwd(), episode, final, research, channel, episodeInputs = {}, shotBankItems = null} = {}) {
   const normalizedEpisode = String(episode ?? "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("writeP01Package requires episode EP###");
   if (!final || typeof final !== "object" || !Array.isArray(final.beats) || final.beats.length === 0) throw new Error("writeP01Package requires a selected final draft with beats[]");
@@ -1361,7 +1365,11 @@ export function writeP01Package({root = process.cwd(), episode, final, research,
   // declared retention structure is written as the authored structure declaration the package gate binds.
   const chapterDraft = isChapterDraft(final.beats);
   const packageBeats = chapterDraft ? flattenChapterDraft(final.beats, {targetWpm: Number(channel?.targetWpm) || 150}) : final.beats;
-  const beats = packageBeats.map((beat, index) => p01Beat(beat, index, research, channel));
+  // Package beats take their visual seeds from the full A03 shot bank (matchedTerms = the archive search terms that found each
+  // item); the draft cites items by id from the slim prompt bank (2026-10-22 rehearsal: no beat had two query families).
+  const fullItems = new Map((shotBankItems ? shotRows(shotBankItems) : []).map(item => [String(item.id ?? item.shotBankId), item]));
+  const enriched = fullItems.size ? packageBeats.map(beat => ({...beat, shotBankItems: (beat.shotBankItems || (beat.shotBankIds || []).map(id => ({id}))).map(item => ({...fullItems.get(String(item.id ?? item.shotBankId)), ...item, matchedTerms: fullItems.get(String(item.id ?? item.shotBankId))?.matchedTerms ?? item.matchedTerms}))})) : packageBeats;
+  const beats = enriched.map((beat, index) => p01Beat(beat, index, research, channel));
   if (chapterDraft) {
     if (!final.structure) throw new Error("writeP01Package chapter draft requires its declared structure");
     writeAtomic(path.join(dir, "structure.json"), `${json(structureDeclaration(final.structure, {episode: normalizedEpisode}))}
