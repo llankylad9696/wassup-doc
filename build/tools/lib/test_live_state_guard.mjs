@@ -55,7 +55,9 @@ export function liveStateReads(inputPaths, {root = process.cwd()} = {}) {
     const folded = relative.toLowerCase();
     if (folded === "plan/orders/w287/receipts" || folded.startsWith("plan/orders/w287/receipts/")) {
       findings.push({path: input, pattern: LIVE_STATE_PATTERNS[0]});
-    } else if ((folded === ".tmp" || folded.startsWith(".tmp/")) && !isHarnessTemp(folded)) {
+    // An existence probe of .tmp itself is the harness preparing its own temp root (.tmp/t), not a read of live state
+    // (2026-10-22 preship: test_w467_p09_readiness traced @probe/.tmp through makeTestTempDir).
+    } else if ((folded === ".tmp" || folded.startsWith(".tmp/")) && !isHarnessTemp(folded) && !(folded === ".tmp" && input.startsWith("@probe/"))) {
       findings.push({path: input, pattern: LIVE_STATE_PATTERNS[1]});
     } else if (folded === "build/runtime" || folded.startsWith("build/runtime/")) {
       findings.push({path: input, pattern: LIVE_STATE_PATTERNS[2]});
