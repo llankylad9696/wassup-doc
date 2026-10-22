@@ -727,7 +727,8 @@
         "build/tools/test_affected_tests_pool.mjs",
         "build/tools/test_affected_tests_pool_identity.mjs",
         "build/tools/test_affected_tests_pool_shared.mjs",
-        "build/tools/test_affected_tests_pool_runner.mjs"
+        "build/tools/test_affected_tests_pool_runner.mjs",
+        "build/tools/test_w705b_trace_cache_ignore.mjs"
       ]
     },
     {
@@ -3509,7 +3510,7 @@
     },
     {
       "path": "build/tools/lib/test_input_trace.mjs",
-      "tests": ["build/tools/test_w696b_archival_conform.mjs"]
+      "tests": ["build/tools/test_w696b_archival_conform.mjs", "build/tools/test_w705b_trace_cache_ignore.mjs"]
     }
   ],
   "excludedTests": []

@@ -9,7 +9,7 @@ import {removeTempDirSafe} from "./lib/test_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag} from "./lib/test_input_trace.mjs";
+import {TRACE_DIR_ENV, TRACE_IGNORED_DIRS_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag, verifiedCacheIgnoreDirectories} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, poolWorkerBudget, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeCurrentEngineTreeHash, computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
@@ -472,6 +472,31 @@ export function writeTraceSet(root, inputPaths) {
   }
   return digest;
 }
+export function writeTraceHashSidecar(root, traceSetSha256, inputHashes) {
+  if (!/^[a-f0-9]{64}$/i.test(String(traceSetSha256 || "")) || !inputHashes || typeof inputHashes !== "object" || Array.isArray(inputHashes)) return null;
+  const entries = Object.entries(inputHashes).sort(([left], [right]) => left.localeCompare(right));
+  if (entries.some(([input, digest]) => typeof input !== "string" || !/^[a-f0-9]{64}$/i.test(String(digest || "")))) return null;
+  const directory = traceSetDirectory(root), file = path.join(directory, `${traceSetSha256}.hashes.json`);
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(directory, {recursive: true});
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  const body = `${JSON.stringify({schemaVersion: 1, inputHashes: Object.fromEntries(entries)})}\n`;
+  try {
+    fs.writeFileSync(temporary, body, {flag: "wx"});
+    try { fs.linkSync(temporary, file); }
+    catch (error) { if (error?.code !== "EEXIST") throw error; }
+  } finally { fs.rmSync(temporary, {force: true}); }
+  return file;
+}
+export function readTraceHashSidecar(root, traceSetSha256) {
+  if (!/^[a-f0-9]{64}$/i.test(String(traceSetSha256 || ""))) return null;
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(traceSetDirectory(root), `${traceSetSha256}.hashes.json`), "utf8"));
+    if (value?.schemaVersion !== 1 || !value.inputHashes || typeof value.inputHashes !== "object" || Array.isArray(value.inputHashes)) return null;
+    for (const [input, digest] of Object.entries(value.inputHashes)) if (typeof input !== "string" || !/^[a-f0-9]{64}$/i.test(String(digest || ""))) return null;
+    return value.inputHashes;
+  } catch { return null; }
+}
 export function readTraceSet(root, digest) {
   if (!/^[a-f0-9]{64}$/.test(String(digest || ""))) return null;
   const file = path.join(traceSetDirectory(root), `${digest}.json`);
@@ -488,6 +513,7 @@ export function tracedTestLaunch(root, baseEnv, testName = "test") {
   const generated = [...JSON.parse(baseEnv.TQP_TEST_TRACE_GENERATED_DIRS || "[]"), runtime.directory];
   return {traceDir, setChildPid: pid => { if (Number.isInteger(pid)) fs.writeFileSync(path.join(path.dirname(runtime.directory), ".child-pid"), String(pid)); }, finish: () => runtime.finish(), env: {
     ...quietTestEnvironment(baseEnv, runtime), [TRACE_ROOT_ENV]: path.resolve(root), [TRACE_DIR_ENV]: traceDir,
+    [TRACE_IGNORED_DIRS_ENV]: JSON.stringify(verifiedCacheIgnoreDirectories(root)),
     TQP_TEST_TEMP_ROOT: runtime.directory, TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify(generated), NODE_OPTIONS: options.includes(traceImportFlag()) ? options : `${options} ${traceImportFlag()}`.trim(),
   }};
 }
@@ -690,7 +716,18 @@ export function reuseLedgerPath(root) {
   if (localRoot && path.isAbsolute(localRoot) && path.resolve(localRoot) === path.resolve(root)) return path.join(root, ".tmp", "reuse_ledger.jsonl");
   return path.join(path.dirname(canonicalTestCachePath(root)), "reuse_ledger.jsonl");
 }
-export function recordTestReuse(root, tests, results, candidateTreeHash) {
+function previousPassingTraceRows(root, tests) {
+  const wanted = new Set(tests.map(normalize)), rows = new Map();
+  for (const record of readTestCache(root).records) {
+    if (wanted.has(record.test) && record.status === "passed" && record.cacheScope === "traced" && record.traceSetSha256) rows.set(record.test, record);
+  }
+  return rows;
+}
+function changedTraceInputPaths(previousHashes, currentHashes) {
+  const inputs = new Set([...Object.keys(previousHashes), ...Object.keys(currentHashes)]);
+  return [...inputs].filter(input => previousHashes[input] !== currentHashes[input]).sort((left, right) => left.localeCompare(right));
+}
+export function recordTestReuse(root, tests, results, candidateTreeHash, previousTraces = previousPassingTraceRows(root, tests)) {
   const ledgerPath = reuseLedgerPath(root), old = readReuseLedger({ledgerPath});
   const proof = createCanonicalProofContext(root);
   const byTest = new Map(results.map(row => [normalize(row.test), row]));
@@ -717,6 +754,16 @@ export function recordTestReuse(root, tests, results, candidateTreeHash) {
       const reason = row?.trace?.complete === false ? `trace-incomplete:${(row.trace.reasons || []).join(",")}`
         : changed.length ? changed.join(",") : previous?.outcome === "ran" || previous?.outcome === "hit" ? "unchanged-identity-cache-miss" : "no-prior-pass";
       console.log(`RERUN_REASON ${name} ${reason}`);
+      const previousTrace = previousTraces.get(name), previousHashes = previousTrace?.traceSetSha256 ? readTraceHashSidecar(root, previousTrace.traceSetSha256) : null;
+      const currentHashes = row?.trace?.inputHashes;
+      let changedInputs;
+      if (!previousHashes) changedInputs = "unknown-no-prior-hashes";
+      else if (!currentHashes || typeof currentHashes !== "object" || Array.isArray(currentHashes)) changedInputs = "unknown-no-current-hashes";
+      else {
+        const paths = changedTraceInputPaths(previousHashes, currentHashes);
+        changedInputs = paths.length > 20 ? `${paths.slice(0, 20).join(",")},+${paths.length - 20} more` : paths.join(",") || "none";
+      }
+      console.log(`RERUN_CHANGED ${name} ${changedInputs}`);
     }
     const missReason = outcome === "miss" ? (/(?:timeout|timed?\s*out|ETIMEDOUT|truncat)/i.test(String(row?.error || "")) ? "truncated-output" : row?.error ? "failed" : changed[0] || "cache-unavailable") : null;
     if (changed.length) console.log(`REUSE_IDENTITY ${name} ${changed.join(",")}`);
@@ -890,10 +937,14 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
       const reasons = ["input-changed-before-publication", ...publicationDrift.slice(0, 4).map(input => `input-changed-before-publication:${input.path}`)];
       console.log(`CACHE_TRACE_INCOMPLETE test=${normalize(test)} reasons=${reasons.join(",")}`);
       trace = {complete: false, reasons};
-    } else return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
-      environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
-      traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
-      sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: "traced", trustedBaseline: false};
+    } else {
+      const traceSetSha256 = writeTraceSet(root, identity.fileHashes.map(row => row.path));
+      writeTraceHashSidecar(root, traceSetSha256, trace.inputHashes);
+      return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
+        environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
+        traceSetSha256, environmentKeyDigests: environmentKeyDigests(), status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
+        sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: "traced", trustedBaseline: false};
+    }
   }
   const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash, forceCandidate: Boolean(trace && trace.complete !== true)});
   if (identity.cacheScope === "none") return null;
@@ -936,7 +987,10 @@ export function seedCanonicalTestCache(root, previousEvidence) {
       durationMs: row.durationMs || null, sourceIsolation: true, sourceEngineTreeHash: previousEvidence.engineTreeHash,
       sourceCommit: previousEvidence.sourceCommit, recordedAt: previousEvidence.generatedAt, cacheScope: identity.cacheScope, trustedBaseline: true,
       baselineRelease: {engineTreeHash: previousEvidence.engineTreeHash, tagName: previousEvidence.tagName, planSha256: plan.planSha256, resultSha256: row.resultSha256}};
-    if (identity.cacheScope === "traced") record.traceSetSha256 = writeTraceSet(root, identity.inputPaths);
+    if (identity.cacheScope === "traced") {
+      record.traceSetSha256 = writeTraceSet(root, identity.inputPaths);
+      writeTraceHashSidecar(root, record.traceSetSha256, Object.fromEntries(fileHashes.map(input => [input.path, input.sha256])));
+    }
     seeded.push(record);
   }
   if (seeded.length) writeTestCache(root, seeded);
@@ -1259,6 +1313,7 @@ function currentTestCandidateTreeHash(root, status = repositoryStatus) {
   return status(root) === "" ? computeEngineTreeHash(root, "HEAD").hash : computeCurrentEngineTreeHash(root).hash;
 }
 export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true, earlyTests = null} = {}) {
+  const priorPassingTraces = previousPassingTraceRows(root, tests);
   if (cache && run === spawnSync && tests.length) {
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
@@ -1298,7 +1353,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
         const row = freshByTest.get(test);
         return {...row, cacheScope: scopeByTest.get(normalize(test)) || null};
       });
-      if (recordLedger) recordTestReuse(root, tests, results, candidateTreeHash);
+      if (recordLedger) recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces);
       const failed = results.find(row => row?.status !== "passed");
       if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed?.test || "unknown"} (exit ${failed?.exitCode ?? "unknown"}${failed?.error ? `: ${failed.error}` : ""})`);
       return results;
@@ -1309,7 +1364,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize, earlyTests});
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
-    if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash);
+    if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash, priorPassingTraces);
     const failed = rows.find(row => row.status !== "passed");
     if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`);
     return rows;
@@ -1353,7 +1408,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     if (!passed && !continueOnFailure) {
       let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
       try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
-      if (recordLedger && candidateTreeHash) recordTestReuse(root, [test], [row], candidateTreeHash);
+      if (recordLedger && candidateTreeHash) recordTestReuse(root, [test], [row], candidateTreeHash, priorPassingTraces);
       throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
     }
     results.push(row);
@@ -1361,7 +1416,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
   }
   let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
   try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
-  if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, results, candidateTreeHash);
+  if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces);
   return results;
 }
 

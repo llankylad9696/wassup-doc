@@ -7,10 +7,12 @@ import childProcess from "node:child_process";
 import workerThreads from "node:worker_threads";
 import {fileURLToPath} from "node:url";
 import {encodeTraceInput, isCanonicalRepoInputPath, isTraceableGitQuery, isTraceablePythonProbe, PYTHON_OPENCV_PROBE, resolveTraceTool, testInputDigest} from "./canonical_test_cache_inputs.mjs";
+import {verifiedCacheDirectory} from "./verified_release_cache.mjs";
 
 export const TRACE_ROOT_ENV = "TQP_TEST_TRACE_ROOT";
 export const TRACE_DIR_ENV = "TQP_TEST_TRACE_DIR";
 export const TRACE_PATHS_ONLY_ENV = "TQP_TEST_TRACE_PATHS_ONLY";
+export const TRACE_IGNORED_DIRS_ENV = "TQP_TEST_TRACE_IGNORED_DIRS";
 // Reads inside this scope verify pinned bytes (gate integrity); P-stage code identity (paths-only mode) does not count them as inputs (W655).
 export const INTEGRITY_READ_SCOPE = Symbol.for("tqp.inputTrace.integrityReadScope");
 export function withIntegrityReads(fn) { globalThis[INTEGRITY_READ_SCOPE] = (globalThis[INTEGRITY_READ_SCOPE] || 0) + 1; try { return fn(); } finally { globalThis[INTEGRITY_READ_SCOPE] -= 1; } }
@@ -19,6 +21,15 @@ export const TRACE_PRELOAD_RELATIVE = "build/tools/lib/test_input_trace.mjs";
 export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
 export const traceImportFlag = () => `--import=${import.meta.url}`;
 export const JOURNAL_SUFFIX = ".journal";
+const verifiedCacheIgnoreMemo = new Map();
+export function verifiedCacheIgnoreDirectories(root) {
+  const absoluteRoot = path.resolve(root);
+  if (!verifiedCacheIgnoreMemo.has(absoluteRoot)) {
+    const directory = verifiedCacheDirectory(absoluteRoot, {create: true});
+    verifiedCacheIgnoreMemo.set(absoluteRoot, directory ? [directory] : []);
+  }
+  return [...verifiedCacheIgnoreMemo.get(absoluteRoot)];
+}
 const JOURNAL_SETS = ["reads", "probes", "lists", "trees", "outside", "reasons", "nodeChildren", "completedNodeChildren", "nodeTestRunners", "inertNodeChildren", "signaledNodeChildren", "workerThreads", "completedWorkerThreads", "nestedTraceDirs", "commands"];
 // Readers can themselves run under the preload. Keep journal housekeeping outside the traced fs wrappers.
 const journalFs = {readdirSync: fs.readdirSync, readFileSync: fs.readFileSync, existsSync: fs.existsSync,
@@ -109,6 +120,15 @@ function install(root, dir) {
   const real = value => { try { return original.realpathSync.native(value); } catch { return value; } };
   const under = (candidate, base) => candidate === base || candidate.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
   const rootKeys = [...new Set([key(root), key(real(root))])];
+  let configuredCacheDirs = null;
+  if (process.env[TRACE_IGNORED_DIRS_ENV] !== undefined) {
+    try {
+      const parsed = JSON.parse(process.env[TRACE_IGNORED_DIRS_ENV]);
+      configuredCacheDirs = Array.isArray(parsed) ? parsed.filter(value => typeof value === "string" && path.isAbsolute(value)) : [];
+    } catch { configuredCacheDirs = []; }
+  }
+  const cacheIgnoreKeys = (configuredCacheDirs ?? verifiedCacheIgnoreDirectories(root)).map(value => key(path.resolve(value)));
+  const cacheContainerProbeKeys = [...new Set(cacheIgnoreKeys.map(value => key(path.dirname(value))))];
   const ignoreKeys = [...new Set([dir, path.dirname(process.execPath)].map(value => key(path.resolve(value))))];
   // An inherited scratch dir that contains the traced root is the parent test's temp, not this run's scratch:
   // keeping it would ignore every read of a nested fixture (W474B moved test temp into the repo, 2026-10-11).
@@ -148,11 +168,13 @@ function install(root, dir) {
   const newSet = tag => pathsOnly ? new Set() : new JournalSet(tag);
   const state = {reads: newSet("reads"), probes: newSet("probes"), lists: newSet("lists"), trees: newSet("trees"), tools: pathsOnly ? new Map() : new JournalMap("tools"), outside: newSet("outside"), reasons: newSet("reasons"), nodeChildren: newSet("nodeChildren"), completedNodeChildren: newSet("completedNodeChildren"), nodeTestRunners: newSet("nodeTestRunners"), inertNodeChildren: newSet("inertNodeChildren"), signaledNodeChildren: newSet("signaledNodeChildren"), workerThreads: newSet("workerThreads"), completedWorkerThreads: newSet("completedWorkerThreads"), nestedTraceDirs: newSet("nestedTraceDirs"), commands: newSet("commands")};
   const toPath = value => value instanceof URL ? (value.protocol === "file:" ? fileURLToPath(value) : null) : Buffer.isBuffer(value) ? value.toString("utf8") : typeof value === "string" && value ? value : null;
-  function classify(value) {
+  function classify(value, kind) {
     const raw = toPath(value);
     if (raw == null) return {kind: "ignore"};
     const absolute = absolutePath(raw), candidate = key(absolute);
     if (generatedFileKeys.has(candidate) || [...generatedKeys].some(base => under(candidate, base)) || (inHarnessTemp && under(candidate, harnessTemp))) return {kind: "ignore"};
+    if (cacheIgnoreKeys.some(base => under(candidate, base))) return {kind: "ignore"};
+    if (kind === "probe" && cacheContainerProbeKeys.includes(candidate)) return {kind: "ignore"};
     for (const base of rootKeys) if (under(candidate, base)) {
       const rel = absolute.slice(base.length).replace(/^[\\/]+/, "").replaceAll("\\", "/");
       // An in-root name a release manifest cannot carry as a repo path (a test stat'ing a message string containing ":" or "\",
@@ -216,7 +238,7 @@ function install(root, dir) {
         if (absolute.startsWith(base + "checkpoints" + path.sep) || absolute.startsWith(base + "provider_pages" + path.sep)) return;
       }
     }
-    const found = classify(value);
+    const found = classify(value, kind);
     if (found.kind === "ignore") return;
     if (found.kind === "outside") {
       // Bind outside reads and directory enumerations to their actual bytes.
