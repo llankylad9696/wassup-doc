@@ -14,9 +14,8 @@ import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeni
 import {computeCurrentEngineTreeHash, computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {repositoryCacheDirectory} from "./lib/verified_release_cache.mjs";
 import {releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
-// The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
-import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
 import {appendReuseLedgerRow, compareReuseComponents, readReuseLedger, reuseComponentDigests} from "./lib/reuse_ledger.mjs";
+import {classifyPoolFailure, repositoryStatus} from "./lib/repository_status.mjs";
 
 
 function git(root, args) {
@@ -27,21 +26,13 @@ function git(root, args) {
 
 function normalize(relative) { return String(relative).replaceAll("\\", "/").replace(/^\.\//, ""); }
 
-// Shared verdict for a failed pooled attempt followed by exactly one isolated attempt.
-export function classifyPoolFailure(poolPassed, soloPassed) {
-  return !poolPassed && soloPassed ? "FLAKY_UNDER_LOAD" : soloPassed ? "passed" : "failed";
-}
+// classifyPoolFailure and repositoryStatus live in lib/repository_status.mjs so release tooling need not load the runner.
+export {classifyPoolFailure, repositoryStatus};
 
 export function affectedTestArguments(test) {
   return hardeningTestArguments(test);
 }
 
-// Work-order logs/reports under plan/orders are written by running lanes during preship; they are not test inputs,
-// so they must not trigger the serial fallback (which stops at the first failure: one failure per ship, 2026-10-01).
-export function repositoryStatus(root = process.cwd()) {
-  return String(git(root, ["status", "--porcelain=v1", "--untracked-files=all"])).replaceAll("\r\n", "\n")
-    .split("\n").filter(line => !/^.. "?plan\/orders\//.test(line) && !/^.. "?\.tmp\/t\//.test(line) && !isReleaseCandidateStatusLine(line)).join("\n").trim();
-}
 
 function walkTests(root) {
   // The catalog lists build/tools tests by bare file name (the hardening runner's canonical form is

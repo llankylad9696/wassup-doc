@@ -145,5 +145,10 @@ try {
     assert.equal(interactiveUserApprovalStdio({...userApproval,...change}),false,`${label} keeps piped, redacted output`);
   const runner=fs.readFileSync(new URL("./stage_runner.mjs",import.meta.url),"utf8");
   assert.ok(runner.includes("stdio:interactiveUserApproval?\"inherit\":[\"inherit\",\"pipe\",\"pipe\"]"),"stage_runner spawns with the interactive-approval stdio choice");
+  // 2026-10-22: gate integrity must not load the test runner or the release-evidence validator at runtime; they put ~400
+  // tests' traces on ship tooling, so every runner edit re-ran them. The evidence validator loads only on the delegated re-pin path.
+  const probe=spawnSync(process.execPath,["--input-type=module","-e",`import m from "node:module";const seen=new Set();m.registerHooks({resolve(s,c,n){const r=n(s,c);seen.add(r.url);return r;}});await import(${JSON.stringify(new URL("./lib/gate_integrity.mjs",import.meta.url).href)});console.log(JSON.stringify([...seen].filter(u=>u.endsWith("/affected_tests.mjs")||u.endsWith("/protected_validation_evidence.mjs"))));`],{encoding:"utf8",shell:false,windowsHide:true});
+  assert.equal(probe.status,0,probe.stderr);
+  assert.deepEqual(JSON.parse(probe.stdout.trim()),[],"gate_integrity's runtime closure excludes the test runner and the evidence validator");
   console.log("test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard)");
 } finally { removeTempDirSafe(root); }

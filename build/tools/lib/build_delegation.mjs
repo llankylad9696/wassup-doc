@@ -5,7 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
-import {validateProtectedValidationEvidence} from "../protected_validation_evidence.mjs";
+import {createRequire} from "node:module";
+// Loaded only on the delegated re-pin path (2026-10-22): a static import put the release-evidence validator and its git/test
+// machinery in the runtime closure of every gate-integrity consumer (~400 tests). The test trace still records the load.
+const requireLocal = createRequire(import.meta.url);
+const validateProtectedValidationEvidence = (...args) => requireLocal("../protected_validation_evidence.mjs").validateProtectedValidationEvidence(...args);
 import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 import {resolveGateEvidence,storeGateEvidence} from "./gate_evidence.mjs";

@@ -138,6 +138,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_engine_release_evidence_compact.mjs",
   "build/tools/test_engine_release_comparison_reuse.mjs",
   "build/tools/affected_tests.mjs",
+  "build/tools/lib/repository_status.mjs",
   "build/tools/lib/test_input_trace.mjs",
   "build/tools/lib/hardening_test_catalog.mjs",
   "build/tools/lib/test_timeouts.mjs",
