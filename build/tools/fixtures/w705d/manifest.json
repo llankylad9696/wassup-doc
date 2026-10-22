@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "source": "W287 receipt files copied from committed HEAD blobs with git show",
+  "w287Receipts": [
+    {
+      "source": "plan/orders/W287/receipts/brandfetch.live.receipt.json",
+      "file": "w287-receipts/brandfetch.live.receipt.json",
+      "sha256": "bcd4d441315782706f5fbf5b2c7ef771823e1b51bdc7de945dcf7c7262d31c47"
+    },
+    {
+      "source": "plan/orders/W287/receipts/commons-agency.live.receipt.json",
+      "file": "w287-receipts/commons-agency.live.receipt.json",
+      "sha256": "886ce6b8709adfebe59cdf641afbe206cbc6ec35fc0fdfcd652d9fe7fcc30aa5"
+    },
+    {
+      "source": "plan/orders/W287/receipts/dpla.live.receipt.json",
+      "file": "w287-receipts/dpla.live.receipt.json",
+      "sha256": "ddd451f9a54fc983faeff296021512682302e1c10603540ebe638881e69e21d4"
+    },
+    {
+      "source": "plan/orders/W287/receipts/europeana.live.receipt.json",
+      "file": "w287-receipts/europeana.live.receipt.json",
+      "sha256": "82d9fac7dfa65c08ac858058701637653d11825d73cc391d04e5e65595eb88f8"
+    },
+    {
+      "source": "plan/orders/W287/receipts/fixture-local.live.receipt.json",
+      "file": "w287-receipts/fixture-local.live.receipt.json",
+      "sha256": "671ce7927d08ed1c8421561359eb8e9237f063aff27f58f50a6702e18b3f2e7d"
+    },
+    {
+      "source": "plan/orders/W287/receipts/freesound.live.receipt.json",
+      "file": "w287-receipts/freesound.live.receipt.json",
+      "sha256": "a6813aa25053e8cfb25c36af563b086ddb1be64835f299b77db671953e76dc4e"
+    },
+    {
+      "source": "plan/orders/W287/receipts/internet-archive.live.receipt.json",
+      "file": "w287-receipts/internet-archive.live.receipt.json",
+      "sha256": "aae095167944e177bd033db6529eb47138fc8bc79399dd4b29b49db1bf543b8d"
+    },
+    {
+      "source": "plan/orders/W287/receipts/klipy.live.receipt.json",
+      "file": "w287-receipts/klipy.live.receipt.json",
+      "sha256": "d9d9e10617a7f24dc2e1d6fd2f2b2ea322b61e1cb4ad2254fd93403a02f1666e"
+    },
+    {
+      "source": "plan/orders/W287/receipts/loc.live.receipt.json",
+      "file": "w287-receipts/loc.live.receipt.json",
+      "sha256": "d1382d35495b0a470812fd6167b9b901bcbb7f3706cc1c96931535dbe17854c7"
+    },
+    {
+      "source": "plan/orders/W287/receipts/logo-dev.live.receipt.json",
+      "file": "w287-receipts/logo-dev.live.receipt.json",
+      "sha256": "871997e940e160719871b2580090630f689648324caabde77fd8b7da914398cc"
+    },
+    {
+      "source": "plan/orders/W287/receipts/nara.live.receipt.json",
+      "file": "w287-receipts/nara.live.receipt.json",
+      "sha256": "60b6efcc13225fdc4f05cf769381a956eb60433ab3212f80f66fb41494911cbe"
+    },
+    {
+      "source": "plan/orders/W287/receipts/nasa-3d.live.receipt.json",
+      "file": "w287-receipts/nasa-3d.live.receipt.json",
+      "sha256": "881bd028ceedf9514f152d46a9af640658a2d249cf483fac76187f554164414e"
+    },
+    {
+      "source": "plan/orders/W287/receipts/nasa-svs.live.receipt.json",
+      "file": "w287-receipts/nasa-svs.live.receipt.json",
+      "sha256": "ba36aa49006370f44a5a2a2e33b13e7f184fe82aae44c2c848a071eb1bd08b49"
+    },
+    {
+      "source": "plan/orders/W287/receipts/nasa.live.receipt.json",
+      "file": "w287-receipts/nasa.live.receipt.json",
+      "sha256": "a73bfd2e7e16ea417ec88ba88173aee791e80100c2d0e33f733fac3733f4bcf1"
+    },
+    {
+      "source": "plan/orders/W287/receipts/noaa-photo.live.receipt.json",
+      "file": "w287-receipts/noaa-photo.live.receipt.json",
+      "sha256": "1409e401eea2758632cb8ac9b6ef48bad0e98dde1dfd6372a26a5f5093de11b6"
+    },
+    {
+      "source": "plan/orders/W287/receipts/openverse.live.receipt.json",
+      "file": "w287-receipts/openverse.live.receipt.json",
+      "sha256": "7a2f0f856ae62d3de75c31d1b50e5306cb7e7159bd2ddda9c39390cbb72fbb80"
+    },
+    {
+      "source": "plan/orders/W287/receipts/pexels.live.receipt.json",
+      "file": "w287-receipts/pexels.live.receipt.json",
+      "sha256": "418d78e741855b752a22254f8b9350c1b4753caf08fc38e9eacb296918b0bc1a"
+    },
+    {
+      "source": "plan/orders/W287/receipts/pixabay.live.receipt.json",
+      "file": "w287-receipts/pixabay.live.receipt.json",
+      "sha256": "071e1ae007d06349eca5ada4816c65437b0da787544168f2488db916577d37c4"
+    },
+    {
+      "source": "plan/orders/W287/receipts/polyhaven.live.receipt.json",
+      "file": "w287-receipts/polyhaven.live.receipt.json",
+      "sha256": "f5a017fa775f1800b2af5a1921627ac9291755ea497c54d97441d185f03b0cf7"
+    },
+    {
+      "source": "plan/orders/W287/receipts/smithsonian.live.receipt.json",
+      "file": "w287-receipts/smithsonian.live.receipt.json",
+      "sha256": "b26b28e5e7a7ccafc88972f184f16c1dd881ed527d3b5a6790565ef1d6430597"
+    },
+    {
+      "source": "plan/orders/W287/receipts/unsplash.live.receipt.json",
+      "file": "w287-receipts/unsplash.live.receipt.json",
+      "sha256": "a1f3e0f379629003aa359838b2dfed5274ed2d945680b9fcbed91d8b46719ce1"
+    },
+    {
+      "source": "plan/orders/W287/receipts/usgs-3dep.live.receipt.json",
+      "file": "w287-receipts/usgs-3dep.live.receipt.json",
+      "sha256": "7e687a20e3ab65822bebb73aa9cb819b2c629137561b2f8c8d2fb5e183be1289"
+    },
+    {
+      "source": "plan/orders/W287/receipts/usgs.live.receipt.json",
+      "file": "w287-receipts/usgs.live.receipt.json",
+      "sha256": "4cfd4bf12f215168d5486609ee87542f41a6392a68bafc5851a4ae44f6690532"
+    },
+    {
+      "source": "plan/orders/W287/receipts/web-discovery.live.receipt.json",
+      "file": "w287-receipts/web-discovery.live.receipt.json",
+      "sha256": "7c5dd88a8091589e9de7c2ed51c7d0816175c9c3a0f17e5a09be5a08d9bd734f"
+    },
+    {
+      "source": "plan/orders/W287/receipts/wikimedia.live.receipt.json",
+      "file": "w287-receipts/wikimedia.live.receipt.json",
+      "sha256": "02e38bb6e4161528274ec2f43cf0cf6326c0f7dfcb9e7f75fd5df5b98a6e3311"
+    },
+    {
+      "source": "plan/orders/W287/receipts/youtube.live.receipt.json",
+      "file": "w287-receipts/youtube.live.receipt.json",
+      "sha256": "e7688a44544b94c00cc3bfdc31c98881ab19f98d9cbad020d448eeb6854596a2"
+    }
+  ],
+  "ep001Package": [
+    {
+      "source": "channels/titanic-works/scripts/EP001/sources.json",
+      "file": "ep001-package/sources.json",
+      "sha256": "2ad9cfc6bd33497794e0fd75954e183a40094c1b605599ce8e8abb5cf39fec04"
+    },
+    {
+      "source": "channels/titanic-works/scripts/EP001/beats.json",
+      "file": "ep001-package/beats.json",
+      "sha256": "a68728eef192efa6b66ce9cfa30759a920e7d8f8021356e9619aa76316967943"
+    },
+    {
+      "source": "channels/titanic-works/scripts/EP001/narration.txt",
+      "file": "ep001-package/narration.txt",
+      "sha256": "f3fa66f0f394213997cc80ad70a441f12816d9d315287a83deee485da5e412ee"
+    },
+    {
+      "source": "channels/titanic-works/scripts/EP001/script.md",
+      "file": "ep001-package/script.md",
+      "sha256": "6de0e30162c61a8d9f73eaf976cd74e60e847d6f849a959cfc5f4219cce94de0"
+    }
+  ]
+}

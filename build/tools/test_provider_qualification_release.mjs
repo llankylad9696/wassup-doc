@@ -10,7 +10,7 @@ import {loadProviderContract,contractHash,sha256} from "./lib/provider_contracts
 import {runFixtureProbe} from "./provider_probe.mjs";
 import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,qualificationDomainDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification,readQualificationLineage} from "./lib/provider_qualification_release.mjs";
-import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {createW705dAdoptedProviderChannelFixture} from "./fixtures/w705d/adopted_provider_channel.mjs";
 import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 import {verifiedCacheDirectory} from "./lib/verified_release_cache.mjs";
 import {after} from "node:test";
@@ -19,7 +19,7 @@ import {after} from "node:test";
 // sequential cases use one fixture and restore the one changed contract before
 // the lineage checks; the final case intentionally corrupts its projection.
 let sharedFixture;
-const fixtureForIntegration = () => sharedFixture ??= createAdoptedProviderChannelFixture();
+const fixtureForIntegration = () => sharedFixture ??= createW705dAdoptedProviderChannelFixture();
 after(() => { sharedFixture?.cleanup(); });
 
 const fixture = `EP${9}00`;
@@ -173,7 +173,7 @@ test("missing contracts have exact null-hash negative rows and malformed present
 });
 
 test("present valid contract bindings use canonical content hashes",()=>{
-  const root=process.cwd(),registry=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8")),contracts=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_contracts.json"),"utf8"));
+  const root=repoRoot,registry=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8")),contracts=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_contracts.json"),"utf8"));
   const providerIds=["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"];
   const bindings=inventoryBindings({providers:registry.providers.filter(row=>providerIds.includes(row.id))},contracts),byId=new Map(bindings.map(row=>[row.providerId,row.contractHash]));
   for(const id of providerIds)assert.equal(byId.get(id),contractHash(contracts.providers[id].contract),`${id} inventory binding matches canonical contract hash`);
@@ -305,7 +305,7 @@ test("batched release lineage reads preserve tag, blob, and ancestry refusals",t
 });
 
 test("W287 receipt validation rejects every mutated proof boundary",()=>{
-  const root=process.cwd(),contract=loadProviderContract(root,"fixture-local");
+  const root=repoRoot,contract=loadProviderContract(root,"fixture-local");
   const fixture=JSON.parse(fs.readFileSync(path.join(root,"build/tools/fixtures/provider-probes/fixture-local.json"),"utf8"));
   const valid=runFixtureProbe({providerId:"fixture-local",contract,fixture});
   assert.equal(validateQualificationReceipt({receipt:valid,contract,now:Date.now()}).ok,true);

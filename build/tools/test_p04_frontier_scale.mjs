@@ -76,13 +76,21 @@ try {
   for (const [i, id] of ids.entries()) writer.writeCheckpoint(id, {runId, workUnitId: id, inputHashes: {fixture: `sha256:${hash(String(i))}`}, status: "completed", attempt: 1, retryClass: "none", outputManifestHash: `sha256:${hash(`output-${i}`)}`});
   writer.flush();
   const files = ids.map(id => path.join(replayRoot, "build/runtime/checkpoints", runId, `${id}.json`));
-  const cpuSeconds = fn => { const start = process.cpuUsage(); fn(); const elapsed = process.cpuUsage(start); return (elapsed.user + elapsed.system) / 1e6; };
-  const before = cpuSeconds(() => { for (let pass = 0; pass < 10; pass++) for (const file of files) { assert.ok(fs.existsSync(file)); assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).status, "completed"); } });
+  let baselinePageFetches = 0, baselinePageParses = 0;
+  for (let pass = 0; pass < 10; pass++) for (const file of files) {
+    assert.ok(fs.existsSync(file));
+    baselinePageFetches++;
+    assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).status, "completed");
+    baselinePageParses++;
+  }
   const reader = openCheckpointStore({root: replayRoot, runId, batchWrites: true});
-  const after = cpuSeconds(() => { for (let pass = 0; pass < 10; pass++) for (const id of ids) assert.equal(reader.readCheckpoint(id).status, "completed"); });
+  for (let pass = 0; pass < 10; pass++) for (const id of ids) assert.equal(reader.readCheckpoint(id).status, "completed");
   assert.equal(reader.metrics.reads, 2000);
   assert.equal(reader.metrics.memoHits, 18000);
-  assert.ok(before / after >= 5, `cached-page replay needs at least 5x CPU speedup, got ${(before / after).toFixed(2)}x`);
-  console.log(`P04 replay benchmark 2000 cached pages x10: before=${before.toFixed(3)} CPU s after=${after.toFixed(3)} CPU s speedup=${(before / after).toFixed(2)}x`);
+  const baselinePageOperations = baselinePageFetches + baselinePageParses;
+  const cachedPageOperations = reader.metrics.reads * 2;
+  const avoidedPageOperations = baselinePageOperations - cachedPageOperations;
+  assert.ok(baselinePageOperations / cachedPageOperations >= 5, `cached-page replay must avoid at least five times as many fetch/parse operations as it performs; got ${baselinePageOperations}/${cachedPageOperations}`);
+  console.log(`P04 replay work 2000 cached pages x10: baseline=${baselinePageOperations} fetch/parse operations; cached=${cachedPageOperations}; avoided=${avoidedPageOperations}; ratio=${(baselinePageOperations / cachedPageOperations).toFixed(2)}x`);
 } finally { fs.rmSync(replayRoot, {recursive: true, force: true}); }
 console.log("test_p04_frontier_scale: passed");

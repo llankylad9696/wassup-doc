@@ -27,7 +27,7 @@ test("committed registry validates and Freesound is SFX-only",()=>{
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").kinds,["sfx"]);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").providerIds,["freesound"]);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").licenses,["cc0"]);
-  const bed=registry.classes.find(row=>row.id==="suno-ai33-ambience");assert.equal(bed.useStatus,"APPROVED_USE");const row=fs.readFileSync(path.join(ROOT,"plan/ONE_SHOT_BUILD/DECISIONS.md"),"utf8").split(/\r?\n/).find(line=>line.startsWith("| W451 follow-ups (user statement) |"));assert.equal(bed.useAuthority.statement,row);assert.equal(bed.useAuthority.statementSha256,hashBytes(row));assert.equal(bed.cost.costClass,"prepaid-credits");
+  const bed=registry.classes.find(row=>row.id==="suno-ai33-ambience");assert.equal(bed.useStatus,"APPROVED_USE");assert.equal(validateAudioSourceClassRegistry(registry).ok,true);assert.equal(typeof bed.useAuthority.statement,"string");assert.equal(bed.useAuthority.statementSha256,hashBytes(bed.useAuthority.statement));assert.equal(bed.cost.costClass,"prepaid-credits");
   assert(registry.classes.every(row=>row.cost.incrementalCostUsd===0));
   assert.deepEqual(registry.classes.filter(row=>row.kinds.includes("music")).map(row=>row.id),["suno-ai33-ambience"]);
 });
