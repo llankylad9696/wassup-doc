@@ -6727,3 +6727,19 @@ BACKLOG (after EP001 unless it blocks)
 RUNNING: ship e `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
   -> plan/orders/W449/ship_20261022e_runner.out (expect preship reuse + "reusing existing release" + root commit + adopt).
 NEXT: unchanged from UPDATE 520 step 2 (channel A04 with replay_loop.sh), then A05/A06, pilot.
+
+## UPDATE 522 (2026-10-22 10:00, Opus) - ship e PASSED + adopted (cf9651c); channel A04 replay RUNNING
+- Ship 20261022e PASSED: tag engine-release-cf9651c6...-806b5111..., adopted in titanic-works 09:55; the new
+  commit_release_to_root committed e58776b5a in the engine root (first real run of the fix: OK). Ship d's tag (...-0e175e80...)
+  is orphaned (projection digest changed between ships); its untracked root evidence file build/releases/cf9651...0e175e80...json
+  is harmless, leave it.
+- Wall clock 59 min (preship 22, engine:release 14 vs 1.5 baseline, sync 2.5, adopt 19 vs 1.5). Adopt replayed the whole
+  protected critical suite (18 min) because canonical test-plan trace set 2f8b80d0... (test_provider_contracts) was missing
+  ("critical-input-manifest-incomplete"). Backlog: find why that trace set is absent from the release (likely the same
+  root-copy/materialize class) -> adopt back to ~1.5 min. Editing plan/tools re-ran preship (preship identity covers plan/**).
+- Voice: titanic-works narration_profile.json is locked to the user's voice elevenlabs_csPujZH2YrfFvthjB8ed (no ask needed).
+RUNNING: channel authoring (A04 onward) -> ../channels/titanic-works/.tmp/ep001_authoring3.log; replay_loop.sh -> .tmp/replay_loop.log
+  (stops on NEEDS_ANSWER <id> -> answer with one bridge-author agent, submit-answers, restart the loop). Bridge registered to 17:56Z.
+NEXT: A04 package gate PASS -> lift A04 freeze -> A05/A06 -> pilot_episode.sh -> one fix ship -> full EP001.
+Backlog adds: memory files feedback_no_commit_all / project_final_system_plan_20261020 / project_overnight_20261020 need a
+  registry row or superseded flag (director_guard ATTENTION).
