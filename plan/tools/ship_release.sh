@@ -50,7 +50,13 @@ export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
 # Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
 # matched fixture repos and unrelated ships, 2026-10-09).
-mkdir -p "$root/.tmp"; ship_lock="$root/.tmp/ship_release.active"; echo "$$" > "$ship_lock"
+mkdir -p "$root/.tmp"; ship_lock="$root/.tmp/ship_release.active"
+# One ship at a time: two concurrent ships raced the release worktree and one exited 1 with no message (2026-10-22 ship r).
+# A marker whose process is gone is stale and replaced.
+if [ -f "$ship_lock" ] && other_ship="$(cat "$ship_lock" 2>/dev/null)" && [ -n "$other_ship" ] && [ "$other_ship" != "$$" ] && kill -0 "$other_ship" 2>/dev/null; then
+  echo "[ship] another ship is running (pid $other_ship, $ship_lock); refusing to start" >&2; exit 11
+fi
+echo "$$" > "$ship_lock"
 ship_exit_review() {
   local rc="$1" final_status=failed
   [ "$rc" -eq 0 ] && final_status=completed
