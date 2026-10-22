@@ -72,7 +72,11 @@ export function classifyWatchSnapshot(s,{targets=["P13"],requireClosedJob=target
     try{const delivery=JSON.parse(fs.readFileSync(deliveryPath,"utf8"));if(sha(deliveryPath)!==c.deliveryComplete.sha256||stable(c.final)!==stable(delivery.final))return terminal("BROKEN",3,"delivery-complete binding is stale or mismatched",s);}catch{return terminal("BROKEN",3,"delivery-complete file is missing or malformed",s);}
   }
   if(!active&&status!=="completed")return terminal("BROKEN",3,`unknown job status ${status}`,s);
-  const d=s.deferred;if(d!==null&&d!==undefined){if(typeof d!=="object"||typeof d.status!=="string"||!d.status)return terminal("BROKEN",3,"malformed defer record",s);if(d.nextEligibleAt!=null&&!validTimestamp(d.nextEligibleAt))return terminal("BROKEN",3,"malformed defer eligibility timestamp",s);return terminal("DEFERRED",75,JSON.stringify({stage:d.stage,code:d.code,reason:d.reason,nextEligibleAt:d.nextEligibleAt??null}),s);}
+  const d=s.deferred;if(d!==null&&d!==undefined){if(typeof d!=="object"||typeof d.status!=="string"||!d.status)return terminal("BROKEN",3,"malformed defer record",s);if(d.nextEligibleAt!=null&&!validTimestamp(d.nextEligibleAt))return terminal("BROKEN",3,"malformed defer eligibility timestamp",s);
+    // An elapsed defer is the supervisor retrying, not a stop (EP001 2026-10-22: the watcher exited on a P03 defer whose retry
+    // was already running); a dead supervisor is still caught by the stall timer.
+    if(d.nextEligibleAt!=null&&Date.parse(d.nextEligibleAt)<=now)return terminal("ACTIVE",10,`defer elapsed at ${d.nextEligibleAt}; supervisor retrying ${d.stage||s.firstRequired}`,s);
+    return terminal("DEFERRED",75,JSON.stringify({stage:d.stage,code:d.code,reason:d.reason,nextEligibleAt:d.nextEligibleAt??null}),s);}
   if(["deferred","backoff"].includes(status)||status.startsWith("deferred-"))return terminal("DEFERRED",75,JSON.stringify({stage:s.firstRequired,nextEligibleAt:s.nextEligibleAt}),s);
   if(status==="paused")return terminal("BLOCKED",2,"paused without a defer record",s);
   if(s.blocker)return terminal(status==="completed"?"BROKEN":"BLOCKED",status==="completed"?3:2,s.blocker,s);
