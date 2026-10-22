@@ -105,6 +105,33 @@ export function buildConcatArgs(parts,out,pausePlan) {
   return [...ffargs,"-filter_complex",`${sequence.join("")}concat=n=${sequence.length}:v=0:a=1[out]`,"-map","[out]","-c:a","libmp3lame","-q:a","2",out];
 }
 
+// AI33 v3 /voices requires `provider` and pages a library of ~20k ElevenLabs voices; the unparameterised list was refused
+// (400 unsupported_voice_provider, 2026-10-22) and its first page never held a library voice. Look the locked voice up by its
+// own provider prefix and search, and accept only an exact voice_id match.
+export const AI33_VOICE_PROVIDERS=["elevenlabs","minimax","clone","edge","kokoro","vbee","fishaudio"];
+export function ai33VoiceLookupPath(voiceId) {
+  const id=String(voiceId||""),provider=id.slice(0,id.indexOf("_"));
+  if(!AI33_VOICE_PROVIDERS.includes(provider)||id.length<=provider.length+1) throw Object.assign(new Error(`AI33 voice id ${JSON.stringify(id)} has no supported provider prefix (${AI33_VOICE_PROVIDERS.join(", ")})`),{code:"VOICE_ID_INVALID"});
+  return `/v3/voices?${new URLSearchParams({provider,search:id.slice(provider.length+1),page_size:"100"})}`;
+}
+export function ai33VoiceListed(response,voiceId) {
+  const list=Array.isArray(response?.data)?response.data:Array.isArray(response?.voices)?response.voices:Array.isArray(response)?response:[];
+  return list.some(voice=>String(voice?.voice_id??voice?.voiceId??"")===String(voiceId));
+}
+
+// Beat-aware pauses are an engine production standard (W698a): build/config/narration_pauses.json declares them and a channel's
+// narration_profile.json `pauses` overrides them. Channels locked before W698a have no pauses in their (user-locked, gate-pinned)
+// profile, so A05 failed for every such channel (titanic-works 2026-10-22). The manifest records which source was used.
+export function resolveNarrationPauses(root,profile) {
+  if(profile?.pauses!=null) return {pauses:profile.pauses,source:"build/config/narration_profile.json"};
+  const file=path.join(root,"build","config","narration_pauses.json");
+  let doc;
+  try { doc=JSON.parse(fs.readFileSync(file,"utf8")); }
+  catch (error) { throw new Error(`beat-aware narration needs pauses: narration_profile.json has none and build/config/narration_pauses.json is unreadable (${error.message})`); }
+  if(doc?.schemaVersion!==1||!doc.pauses||typeof doc.pauses!=="object") throw new Error("build/config/narration_pauses.json must be {schemaVersion:1,pauses:{sentenceMs,beatMs,chapterMs}}");
+  return {pauses:doc.pauses,source:"build/config/narration_pauses.json"};
+}
+
 export async function synthesizePlannedNarration({text,maxChars,maxSentenceWords=Infinity,beats=null,pauses=null,legacyPauseMs=180,pauseScale=1,synth,concat}) {
   if(typeof synth!=="function"||typeof concat!=="function") throw new TypeError("narration requires injected synth and concat functions");
   const chunkRows=planNarrationChunks(text,maxChars,maxSentenceWords,beats);
@@ -129,8 +156,7 @@ if(args.includes("--list-voices")) {
 }
 const profile=loadLockedAi33NarrationProfile(ROOT);
 await requireProviderUseQualification({root:ROOT,providerId:"ai33",subject:{voiceId:profile.voiceId},probe:async()=>{
-  const voices=await client.get("/v3/voices"),list=voices?.data||voices?.voices||voices;
-  if(!JSON.stringify(list??null).includes(JSON.stringify(String(profile.voiceId)))) throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});
+  if(!ai33VoiceListed(await client.get(ai33VoiceLookupPath(profile.voiceId)),profile.voiceId)) throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});
   return {voiceListed:true};
 }});
 const episode=episodeFrom(ROOT);
@@ -168,6 +194,7 @@ const voiceWpm=sectionVoice?.wordsPerMinute;
 const adaptiveTargetWpm=Array.isArray(voiceWpm)?(Number(voiceWpm[0])+Number(voiceWpm[1]))/2:null;
 const adaptiveSpeed=adaptiveTargetWpm===null?Number(profile.speed):Math.max(0.7,Math.min(1.2,Number(profile.speed||1)*adaptiveTargetWpm/145));
 const pauseScale=Number(sectionVoice?.pauseScale||1);
+let narrationPauses={pauses:null,source:null};
 const interChunkPauseMs=Math.round(Number(profile.interChunkPauseMs??180)*pauseScale);
 const maxSentenceWords=Number(sectionVoice?.maxSentenceWords||Infinity);
 if(dialogueArg) {
@@ -185,7 +212,7 @@ if(dialogueArg) {
   if(beatsProvided&&(!beatsDoc||!Array.isArray(beatsDoc.beats))) throw new Error("--beats file requires a beats array");
   const rendered=await synthesizePlannedNarration({
     text:transcriptText,maxChars:profile.chunkMaxChars,maxSentenceWords,beats:beatsProvided?beatsDoc.beats:null,
-    pauses:profile.pauses,legacyPauseMs:profile.interChunkPauseMs??180,pauseScale,
+    pauses:beatsProvided?(narrationPauses=resolveNarrationPauses(ROOT,profile)).pauses:profile.pauses,legacyPauseMs:profile.interChunkPauseMs??180,pauseScale,
     synth:({text,index})=>synth({voice_id:profile.voiceId,text,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index),
     concat:async({parts:audioParts,pausePlan:plannedPauses})=>{
       if(audioParts.length===1) fs.copyFileSync(audioParts[0].file,out);
@@ -198,7 +225,7 @@ if(dialogueArg) {
   parts=rendered.parts;pausePlan=rendered.pausePlan;
 }
 const probe=spawnSync(ffprobeBin,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8",shell:false,windowsHide:true});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
-writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
+writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,pauseSource:narrationPauses.source,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
 console.log(`Narration created: ${path.relative(ROOT,out)} (${Number(probe.stdout.trim()).toFixed(1)}s). Listen-through remains mandatory.`);
 }
 

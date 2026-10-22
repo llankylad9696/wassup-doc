@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pauses": {
+    "sentenceMs": 180,
+    "beatMs": 450,
+    "chapterMs": 900
+  }
+}

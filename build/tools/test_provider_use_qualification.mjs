@@ -54,5 +54,17 @@ test("tts_ai33 uses the identity-bound qualification",()=>{
   assert.ok(tts.includes("loadLockedAi33NarrationProfile(ROOT)"));
   assert.ok(tts.includes('invalidateProviderUseQualification({root:ROOT,providerId:"ai33"'));
   assert.ok(tts.includes("ffmpeg-static"));assert.ok(tts.includes("ffprobe-static"));assert.ok(tts.includes("voice_id:profile.voiceId"));
+  assert.ok(tts.includes("ai33VoiceListed(await client.get(ai33VoiceLookupPath(profile.voiceId)),profile.voiceId)"),"the voice probe looks the locked voice up by provider + search");
   assert.equal(adapters.includes("adaptS08ProviderPreflight"),false);assert.equal(adapters.includes("media_preflight_freshness"),false);
+});
+test("AI33 voice lookup uses the provider prefix + search and needs an exact voice_id",async()=>{
+  const {ai33VoiceLookupPath,ai33VoiceListed}=await import("./tts_ai33.mjs");
+  assert.equal(ai33VoiceLookupPath("elevenlabs_csPujZH2YrfFvthjB8ed"),"/v3/voices?provider=elevenlabs&search=csPujZH2YrfFvthjB8ed&page_size=100");
+  assert.equal(ai33VoiceLookupPath("minimax_male-qn-qingse"),"/v3/voices?provider=minimax&search=male-qn-qingse&page_size=100");
+  for(const bad of ["csPujZH2YrfFvthjB8ed","openai_alloy","elevenlabs_",""]) assert.throws(()=>ai33VoiceLookupPath(bad),/no supported provider prefix/u);
+  const live={success:true,data:[{voice_id:"elevenlabs_csPujZH2YrfFvthjB8ed",name:"Max - Warm Captivating Narrator"}],pagination:{page:1,total:1}};
+  assert.equal(ai33VoiceListed(live,"elevenlabs_csPujZH2YrfFvthjB8ed"),true);
+  assert.equal(ai33VoiceListed(live,"elevenlabs_csPujZH2YrfFvthjB8"),false,"a prefix of the id is not a match");
+  assert.equal(ai33VoiceListed({success:true,data:[{voice_id:"elevenlabs_other",description:"elevenlabs_csPujZH2YrfFvthjB8ed"}]},"elevenlabs_csPujZH2YrfFvthjB8ed"),false,"the id inside another field is not a match");
+  assert.equal(ai33VoiceListed(null,"elevenlabs_x"),false);
 });

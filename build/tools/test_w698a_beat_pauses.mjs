@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildConcatArgs, planNarrationChunks, synthesizePlannedNarration} from "./tts_ai33.mjs";
+import {buildConcatArgs, planNarrationChunks, resolveNarrationPauses, synthesizePlannedNarration} from "./tts_ai33.mjs";
 import {stageCommands, stageInputHash} from "./lib/author_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -148,4 +148,21 @@ console.log("W698a beat pause checks passed");
   const chapterOf = id => planned.find(row => row.beatId === id).chapterId;
   assert.equal(chapterOf(authored[0].id), chapterOf(authored[1].id), "a beat without sectionStart stays in the open chapter");
   assert.notEqual(chapterOf(authored[1].id), chapterOf(authored[2].id), "sectionStart opens the next chapter");
+}
+{
+  // A channel locked before W698a has no pauses in its user-locked profile: the engine default applies and is named
+  // (titanic-works A05, 2026-10-22); a channel's own pauses win; a missing default fails closed.
+  const root = makeTestTempDir("w698a-pauses-");
+  try {
+    const engineDefault = JSON.parse(fs.readFileSync(new URL("../config/narration_pauses.json", import.meta.url), "utf8"));
+    assert.deepEqual(engineDefault, {schemaVersion: 1, pauses: {sentenceMs: 180, beatMs: 450, chapterMs: 900}});
+    assert.throws(() => resolveNarrationPauses(root, {voiceId: "elevenlabs_x"}), /narration_pauses\.json is unreadable/u);
+    fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+    fs.writeFileSync(path.join(root, "build", "config", "narration_pauses.json"), JSON.stringify(engineDefault));
+    assert.deepEqual(resolveNarrationPauses(root, {voiceId: "elevenlabs_x"}), {pauses: engineDefault.pauses, source: "build/config/narration_pauses.json"});
+    const own = {sentenceMs: 100, beatMs: 300, chapterMs: 600};
+    assert.deepEqual(resolveNarrationPauses(root, {pauses: own}), {pauses: own, source: "build/config/narration_profile.json"});
+    fs.writeFileSync(path.join(root, "build", "config", "narration_pauses.json"), JSON.stringify({schemaVersion: 1}));
+    assert.throws(() => resolveNarrationPauses(root, {}), /must be \{schemaVersion:1,pauses/u);
+  } finally { removeTempDirSafe(root); }
 }

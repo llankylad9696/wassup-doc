@@ -6743,3 +6743,27 @@ RUNNING: channel authoring (A04 onward) -> ../channels/titanic-works/.tmp/ep001_
 NEXT: A04 package gate PASS -> lift A04 freeze -> A05/A06 -> pilot_episode.sh -> one fix ship -> full EP001.
 Backlog adds: memory files feedback_no_commit_all / project_final_system_plan_20261020 / project_overnight_20261020 need a
   registry row or superseded flag (director_guard ATTENTION).
+
+## UPDATE 523 (2026-10-22 ~10:50, Opus) - A04 DONE in channel; A05 blocked by 2 engine defects (fixed); ship f; voice change pending
+- Channel A04 PASS: replay answered brief/outline/hooks/draft-two from the rehearsal; draft-three request 4a1626d2... differed (the
+  rehearsal's duplicate-start race had produced two Gemini reviews; the channel got the orphan's). Same input identity cb76cf84...
+  and byte-identical drafts 1-2, so rehearsal draft_3..7 checkpoints were copied into the channel (designed reuse path, identical
+  bytes); author_script then selected draft 7 (95/100), package validator PASS. A04 prompt FREEZE LIFTED.
+- A05 defect 1: AI33 /v3/voices now requires `provider` (400 unsupported_voice_provider) and pages ~20k ElevenLabs voices; the probe
+  read the unparameterised list. Fix: tts_ai33 ai33VoiceLookupPath (provider prefix + search, page_size 100) + ai33VoiceListed (exact
+  voice_id). Live probe PASS.
+- A05 defect 2: channels locked before W698a have no `pauses` in their user-locked, gate-pinned narration_profile.json -> beat-aware
+  A05 always failed. Fix (class): engine default build/config/narration_pauses.json (HARDCODED tier, 180/450/900), channel profile
+  pauses override, manifest records pauseSource. Tests: test_w698a_beat_pauses, test_provider_use_qualification; affected 6/6 PASS.
+- A05 smoke on scratch .tmp/rehearsal/titanic-works-a05smoke (first 2 beats, main code) PASS end to end.
+- USER (2026-10-22, verbatim): "theres this voice under fish audio i think i prefer this voice fishaudio_59b8d12e87724010a34190047391be4f
+  on ai33pro". Voice "F1" (British male documentary) resolves. Findings: AI33 fishaudio + with_transcript=true hangs at 90% (AI33 side;
+  without it done in ~2 min); our P02 alignment uses its own AssemblyAI transcript, so withTranscript:false loses nothing. Speed is
+  honoured: 167 wpm at 1.0, 138 at 0.8 (channel target 114-137, centre ~126 -> speed ~0.75). Samples sent to the user
+  (.tmp/voice_samples/speed_0.8.mp3, speed_1.mp3); WAITING for the user's listen verdict before locking.
+- To lock (after ship f adopts, if the user confirms): channel narration_profile.json voiceId fishaudio_59b8..., voiceName F1,
+  selectedAt 2026-10-22, selectionEvidence = the user statement above, withTranscript false, calibratedWpm 167.4 (speed 1.0, measured);
+  commit in the channel; the file is gate-pinned (HARDCODED) -> re-pin via the USER terminal route
+  (`PRODUCTION_AGENT=user npm.cmd run mode -- --reapprove-gates --reason "..."` in the channel) - give the user the exact command.
+RUNNING: ship f `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261022f_runner.out
+NEXT: ship f adopts -> voice lock (if confirmed) -> rerun authoring (A05 onward; A01-A04 reuse) -> A06 -> pilot.

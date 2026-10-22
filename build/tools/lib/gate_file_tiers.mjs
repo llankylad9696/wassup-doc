@@ -619,6 +619,8 @@ export const GATE_FILES_HARDCODED = [
   // may invoke). Gate DATA that nothing pins is a gate that can be silently weakened.
   "build/config/music_scoring_policy.json",
   "build/config/narration_profile.json",
+  // Engine default beat-aware narration pauses (W698a); a channel narration_profile.json pauses block overrides them.
+  "build/config/narration_pauses.json",
   "build/config/narration_reread_authority.json",
   "build/config/skill_routing.json",
   "build/config/ambience_policy.json",
