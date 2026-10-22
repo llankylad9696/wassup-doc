@@ -10,6 +10,14 @@ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const call = {model: "claude-opus-5-5", systemText: "sys", userText: "user", jsonMode: true};
 const unavailable = error => error.code === "claude-desktop-unavailable" && error.retryable === true && error.retryAfterMs === 300000 && error.bridgeRequestId === bridgeRequestId(call);
 
+test("an expired registration is named in the deferral, not reported as capacity", async () => {
+  const root = makeTestTempDir("bridge-expired-");
+  try {
+    registerBridge(root, {minutes: 1, now: Date.now() - 120_000});
+    await assert.rejects(completeViaBridge({root, ...call, extractJsonPayload, waitMs: 0}), error => unavailable(error) && /bridge registration expired .*claude_bridge\.mjs register/.test(error.message));
+  } finally { removeTempDirSafe(root); }
+});
+
 test("unregistered session defers with a stable request id and files nothing", async () => {
   const root = makeTestTempDir("bridge-none-");
   try {

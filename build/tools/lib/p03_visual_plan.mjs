@@ -248,6 +248,6 @@ export function assertVisualPlanCapacity(failedBeats = []) {
   const blocked = failedBeats.filter(row => VISUAL_PLAN_CAPACITY_CODES.includes(row?.code));
   if (!blocked.length) return;
   const nextEligibleAt = blocked.map(row => row.nextEligibleAt).filter(value => Number.isFinite(Date.parse(value))).sort()[0] || null;
-  throw Object.assign(new Error(`P03 visual plan paused: ${blocked.length} beat(s) have no editorial capacity (${[...new Set(blocked.map(row => row.code))].join(", ")}); finished plans are cached`),
+  throw Object.assign(new Error(`P03 visual plan paused: ${blocked.length} beat(s) have no editorial capacity (${[...new Set(blocked.map(row => row.code))].join(", ")}: ${[...new Set(blocked.map(row => row.reason))].slice(0, 2).join(" | ")}); finished plans are cached`),
     {code: blocked[0].code, errorClass: blocked[0].code, action: "PAUSE_CHECKPOINT", nextEligibleAt, beatIds: blocked.map(row => row.beatId)});
 }
