@@ -35,6 +35,12 @@ if (!fs.existsSync(scratch) || args.includes("--fresh")) {
   for (const relative of COPY) if (fs.existsSync(path.join(channel, relative))) copyTree(path.join(channel, relative), path.join(scratch, relative));
   console.log(`REHEARSE_A04 scratch ${scratch}`);
 }
+// One rehearsal per scratch: a second process would race on the draft checkpoints (2026-10-22: a duplicate start filed an
+// orphan revision request). The lock names the owning pid; a dead owner's lock is replaced.
+const lockFile = path.join(rehearsalRoot, `${path.basename(scratch)}.lock`);
+try { const owner = Number(fs.readFileSync(lockFile, "utf8")); if (owner && owner !== process.pid) { try { process.kill(owner, 0); console.log(`REHEARSE_A04 FAIL another rehearsal (pid ${owner}) owns ${scratch}`); process.exit(3); } catch {} } } catch {}
+fs.writeFileSync(lockFile, String(process.pid));
+process.on("exit", () => { try { if (Number(fs.readFileSync(lockFile, "utf8")) === process.pid) fs.rmSync(lockFile); } catch {} });
 const {registerBridge} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/claude_session_bridge.mjs")));
 registerBridge(scratch, {minutes: 600});
 process.chdir(scratch);
