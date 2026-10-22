@@ -6946,3 +6946,18 @@ NEXT: ship k adopt -> cherry-pick 72bb0c198 + 84f53dfbb into root -> ship l (--n
 RUNNING: channel author_episode -> plan/orders/W449/author_ep001_anchors.out (A04 drafts replay + script-anchors; A05 should
   reuse all 67 parts; A06 publish job).
 NEXT: verify audio sha unchanged + anchors coverage in scripts/EP001/beats.json -> ship_release.sh --restart-only -> watch P00, P01.
+
+## UPDATE 534 (2026-10-22 ~21:20, Opus) - ship m adopted 52d9ba4; EP001 authoring COMPLETED with typed anchors; P00 re-running
+- A04 re-run #1 failed validation (b07-p3/b07-p6 honest reflective lines with no anchors; stale NarrationAlignmentV1 after any
+  release -> channel-standards-unavailable). Fix 945912555 (branch 03ecf858e): per-chapter anchor rule (P01 inherits per kind,
+  same chapter first; registry row updated), stale alignment -> beat-estimate timing recorded in standards_preflight warnings
+  (preflightNarrationTiming), channel_sync batched hash-object for indexed release artifacts. Ship m ~21 min.
+- A04 re-run #2: draft 7 selected (95/100), package validator PASS, NARRATION_PARTS_REUSED 67/67, audio sha UNCHANGED
+  825a7541... (= receipt). Anchors: places 45/67, dates 21, actions 47, orgs 32; empty only b07-p3, b07-p6 (inherit).
+- restart-only 21:15 (autopilot pid 17036): REBIND refreeze -> P00 running. REUSE_AUDIT P00 OVERBROAD_IDENTITY
+  llm_routing.json#task/script-anchors (route-identity entry required by test_p_engine_rebind) - backlog: P00 should not bind
+  authoring-only routes.
+- Backlog (next batched ship): channel_sync still 92 s - post-materialization + final verification loops spawn hash-object per
+  artifact (1658); batch them (branch WIP).
+RUNNING: watcher plan/orders/W449/watch_p00_p02.out (until P02).
+NEXT: P00 -> P01 (6 chapter checkpoints carry if their inputs hold; else re-extract) -> P02 ... watch to P13.
