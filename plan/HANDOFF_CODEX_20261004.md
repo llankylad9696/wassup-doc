@@ -6808,3 +6808,19 @@ EP002 work item: author_script targetWords from the voice's measured wpm (profil
   authoring commits its channel outputs.
 RUNNING: ship g -> plan/orders/W449/ship_20261022g_runner.out
 NEXT: ship g adopts (expect adopt ~1-2 min) -> user reruns the re-pin command in the channel -> authoring from A05 -> A06 -> pilot.
+
+## UPDATE 526 (2026-10-22 ~14:00, Opus) - ships g/h: adopt fix proven (69 s, was 17 min); F1 re-applied; WAITING for user re-pin
+- Ship g built/verified release f756e1e (terminal fix + adopt trace-set fix); adopt reused the critical suite (52 s) but REFUSED:
+  "delegated validation evidence does not match protected file build/config/narration_profile.json" - I had committed the user's
+  voice change in the channel BEFORE the ship; a delegated adopt re-pins every drifted protected file and a channel-owned user file
+  is never in release evidence. RULE: user-owned gate changes (voice, profiles) are committed AFTER a ship and re-pinned by the user
+  before the next ship. Recovered: reverted in channel (8578e0aa6), ship h (reused the tag) adopted f756e1e (adopt 69 s), re-applied
+  F1 (37016f5ed). Only drift now: narration_profile.json.
+- Ship h preship still took 27 min with no engine change: the root release commit moved the preship comparison base, so the
+  aggregate preship record never matches (identity includes the commit range). Top ship-speed item now.
+- W706a facts lane ran but saw no inputs (runtime logs are not in lane worktrees) - order design error; redo analysis directly.
+- Uncommitted, ready for the next ship: affected_tests.mjs bundledBinaryIdentity (FFMPEG/FFPROBE path identity) + its test in
+  test_canonical_test_reuse.mjs.
+NEXT: user runs (interactive PowerShell, channel root) `$env:PRODUCTION_AGENT="user"; npm.cmd run mode -- --reapprove-gates --reason "..."`
+  -> verify inspectGateIntegrity ok -> authoring from A05 (A01-A04 reuse) -> A06 -> rehearse the whole remaining path (pilot P00-P13)
+  and batch every finding + ship-speed fixes into ONE ship.
