@@ -6623,3 +6623,14 @@ RUNNING (may time out; all resumable): rehearse_a04 (.tmp/rehearse_a04.log); lan
 NEXT (exact): `node .tmp/reuse_answers.mjs; bash .tmp/bridge_next.sh` -> answer each PENDING with a bridge-author agent ->
   if REHEARSE_A04 FAIL with a timeout, rerun `node plan/tools/rehearse_a04.mjs --channel ../channels/titanic-works --episode EP001
   --competitors OGKViT_d1jo,wHBULELTH4s` (no --fresh) -> to REHEARSE_A04 PASS -> one ship -> real A04 -> A05/A06 -> pilot.
+
+## UPDATE 518 (2026-10-22 04:30, Opus) - W705b/W705d collected; A04 rehearsal at draft two; FREEZE A04 prompt code
+- W705b (memo caches out of test identity; RERUN_CHANGED) and W705d (tests read frozen fixtures, live-state guard) collected
+  (0075089e4, 945247362) + registry row tests-read-no-live-state (e9b646015). .worktrees/W705d dir left (not a worktree; busy).
+- Rehearsal: outline v2, hooks v3 (<=142 words, 1 number, sentences <=25) and draft one accepted; R1 revision (draft two,
+  request 2536338f5174c7b8aeaffb71400dd0d0) being written. Draft-one R1 failures: first question 55 s (>30), specifics, stake
+  word 30 (>24), title overlap 0.13, payoff at 0 s (60-150), rehook gap 75.8 s (>75), chapter lengths.
+- RULE FOR THIS RUN: do NOT change any A04 prompt-building code (script_authoring/author_script) until the real channel A04 has
+  replayed the rehearsal answers - any prompt change gives new request IDs and every Opus draft would be paid again
+  (each draft ~200k agent tokens; weekly 71% at 04:30). Note follow-ups instead (hook lab: question within 70 words; allow the
+  locked hook to span paragraphs).
