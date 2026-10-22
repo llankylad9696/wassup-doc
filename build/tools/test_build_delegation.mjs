@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,standingMediaReviewAuthority,STANDING_USER_AUTHORIZATIONS_FILE,readBuildDelegation,revokeMediaReviewTransmission} from "./lib/build_delegation.mjs";
-import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
+import {interactiveUserApprovalStdio,resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {protectedSuiteOutputEvidence, sha256} from "./protected_validation_evidence.mjs";
@@ -138,5 +138,12 @@ try {
     } finally { removeTempDirSafe(standingRoot); }
   }
   
+  // 2026-10-22: stage_runner piped stdout, so the user route always failed its TTY check; only an interactive user re-approval inherits.
+  const userApproval={stage:"production-mode",childArgv:["node","build/tools/production_mode.mjs","--reapprove-gates","--reason","x"],agent:"user",stdinTTY:true,stdoutTTY:true};
+  assert.equal(interactiveUserApprovalStdio(userApproval),true,"an interactive user re-approval gets the real terminal");
+  for(const [label,change] of [["agent",{agent:"agent"}],["no stdin TTY",{stdinTTY:undefined}],["no stdout TTY",{stdoutTTY:false}],["other stage",{stage:"P05"}],["not a re-approval",{childArgv:["node","build/tools/production_mode.mjs","--adopt-release"]}]])
+    assert.equal(interactiveUserApprovalStdio({...userApproval,...change}),false,`${label} keeps piped, redacted output`);
+  const runner=fs.readFileSync(new URL("./stage_runner.mjs",import.meta.url),"utf8");
+  assert.ok(runner.includes("stdio:interactiveUserApproval?\"inherit\":[\"inherit\",\"pipe\",\"pipe\"]"),"stage_runner spawns with the interactive-approval stdio choice");
   console.log("test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard)");
 } finally { removeTempDirSafe(root); }

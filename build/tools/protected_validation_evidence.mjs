@@ -28,7 +28,10 @@ export function sha256(value) {
 }
 function sha256Bytes(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
 
-export function resolveReleaseInputPaths(root, identity, cache = null) {
+// traceSetRoots: where content-addressed trace sets may be read (digest-verified). Adoption checks reuse in an isolated source
+// checkout, which lacks the trace sets the release commit added on top of it; it also reads them from the synced root rather
+// than copying them in (copies are untracked files that would change observed git listings; ships e/f 2026-10-22).
+export function resolveReleaseInputPaths(root, identity, cache = null, traceSetRoots = [root]) {
   if (!identity || typeof identity !== "object" || Array.isArray(identity)) throw new Error("canonical test plan input identity is malformed");
   const hasInlinePaths = Object.hasOwn(identity, "inputPaths");
   const hasTraceSet = Object.hasOwn(identity, "traceSetSha256");
@@ -40,10 +43,11 @@ export function resolveReleaseInputPaths(root, identity, cache = null) {
     if (!SHA256.test(String(digest || ""))) throw new Error("canonical test plan trace-set digest is malformed");
     inputPaths = cache?.get(digest);
     if (!inputPaths) {
-      const file = path.join(root, "build/releases/tracesets", `${digest}.json`);
-      let bytes;
-      try { bytes = fs.readFileSync(file); }
-      catch { throw new Error(`canonical test plan trace set is missing: ${digest}`); }
+      let bytes = null;
+      for (const base of traceSetRoots) {
+        try { bytes = fs.readFileSync(path.join(base, "build/releases/tracesets", `${digest}.json`)); break; } catch {}
+      }
+      if (!bytes) throw new Error(`canonical test plan trace set is missing: ${digest}`);
       if (sha256Bytes(bytes) !== digest) throw new Error(`canonical test plan trace set digest is invalid: ${digest}`);
       let record;
       try { record = JSON.parse(bytes.toString("utf8")); }
@@ -73,7 +77,7 @@ export function protectedSuiteOutputEvidence(output) {
   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};
 }
 
-export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = () => {}} = {}) {
+export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = () => {}, traceSetRoots = [root]} = {}) {
   const miss = (reason, detail = null) => { onMiss(reason, detail); return null; };
   const plan = evidence?.testPlan;
   const expected = evidence?.suites?.find(row => row?.mode === "critical");
@@ -98,7 +102,7 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
     // the content closure directly; the stored identity remains authenticated by the
     // release evidence validator above.
     let inputPaths;
-    try { inputPaths = resolveReleaseInputPaths(root, row.inputIdentity, traceSetCache); }
+    try { inputPaths = resolveReleaseInputPaths(root, row.inputIdentity, traceSetCache, traceSetRoots); }
     catch (error) { return miss("critical-input-manifest-incomplete", {test, error: String(error?.message || error).slice(0, 200)}); }
     if (inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete", {test, input: inputPaths.find(input => !inputByPath.has(input)) ?? null});
     try {
@@ -232,7 +236,7 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   // commit's older projection made every adoption miss and replay, ship 79: 491 s).
   if (isolate) { try { installPackagedQualificationProjection(checkout.dir, evidence); materializeRecordedReplayDirectories(checkout.dir, evidence); } catch (error) { checkout.cleanup(); throw error; } }
   let reused = null, missReason = "reuse-unavailable", missDetail = null;
-  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: (reason, detail) => { missReason = reason; missDetail = detail; }}) : null; }
+  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: (reason, detail) => { missReason = reason; missDetail = detail; }, traceSetRoots: [checkout.dir, root]}) : null; }
   catch { missReason = "reuse-check-failed"; }
   if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
     console.error("adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)");

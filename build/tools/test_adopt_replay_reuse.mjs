@@ -173,3 +173,29 @@ test("adoption checkout carries the release's packaged qualification projection;
     assert.equal(cleaned, 2, "a refused projection still removes the checkout");
   } finally { removeTempDirSafe(root); removeTempDirSafe(checkoutDir); }
 });
+
+test("adoption reuse reads trace sets the release commit added from the synced root, never copying them into the checkout", async () => {
+  // Ships e/f 2026-10-22: the isolated source checkout lacked the release's new trace sets, so every adoption replayed (~17 min).
+  const {resolveReleaseInputPaths, verifyProtectedCriticalSuite} = await import("./protected_validation_evidence.mjs");
+  const root = makeTestTempDir("adopt-traceset-root-"), checkoutDir = makeTestTempDir("adopt-traceset-checkout-");
+  try {
+    const body = `${JSON.stringify({schemaVersion: 1, inputPaths: ["build/tools/a.mjs"]})}\n`;
+    const digest = crypto.createHash("sha256").update(body).digest("hex");
+    fs.mkdirSync(path.join(root, "build/releases/tracesets"), {recursive: true});
+    fs.writeFileSync(path.join(root, "build/releases/tracesets", `${digest}.json`), body);
+    assert.throws(() => resolveReleaseInputPaths(checkoutDir, {traceSetSha256: digest}), /trace set is missing/u, "the checkout alone lacks it");
+    assert.deepEqual(resolveReleaseInputPaths(checkoutDir, {traceSetSha256: digest}, null, [checkoutDir, root]), ["build/tools/a.mjs"]);
+    fs.writeFileSync(path.join(root, "build/releases/tracesets", `${digest}.json`), `${body} `);
+    assert.throws(() => resolveReleaseInputPaths(checkoutDir, {traceSetSha256: digest}, null, [checkoutDir, root]), /digest is invalid/u, "a fallback trace set is still digest-verified");
+    let seenRoots = null;
+    const policyDir = path.join(root, "build/config"); fs.mkdirSync(policyDir, {recursive: true});
+    fs.writeFileSync(path.join(policyDir, "engine_release_policy.json"), JSON.stringify({suites: {critical: ["--critical"]}}));
+    const evidence = {suites: [{mode: "critical", outputSha256: "a".repeat(64), outputLineCount: 1}]};
+    const reused = verifyProtectedCriticalSuite(root, evidence, {isolate: () => ({dir: checkoutDir, cleanup() {}}), status: () => "",
+      reuse: (dir, _evidence, options) => { seenRoots = options.traceSetRoots; return {status: "passed", outputSha256: "a".repeat(64), outputLineCount: 1}; },
+      run: () => { throw new Error("replayed"); }});
+    assert.equal(reused.status, "passed");
+    assert.deepEqual(seenRoots, [checkoutDir, root], "reuse reads trace sets from the checkout, then the synced root");
+    assert.equal(fs.existsSync(path.join(checkoutDir, "build/releases/tracesets")), false, "nothing is copied into the checkout");
+  } finally { removeTempDirSafe(root); removeTempDirSafe(checkoutDir); }
+});

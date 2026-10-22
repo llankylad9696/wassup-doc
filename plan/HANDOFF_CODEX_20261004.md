@@ -6787,3 +6787,24 @@ NEXT after adopt: lock voice in the channel narration_profile.json: voiceId fish
   Then authoring from A05 (A01-A04 reuse) -> A06 -> pilot.
 EP002 work item: author_script targetWords from the voice's measured wpm (profile calibratedWpm or measured EP001 full read)
   instead of the channel standard wpm band; write voiceMeasurement.fullReadWpm after A05 so script.spokenWpm is measured.
+
+## UPDATE 525 (2026-10-22 ~12:45, Opus) - ship f adopted (642746e); F1 voice locked in channel; user gate route fixed; adopt-replay fixed; ship g
+- Ship f PASSED, adopted 642746e (engine root release commit 5fdb449de). Channel: F1 voice committed (88459182c); the only gate
+  drift is build/config/narration_profile.json (inspectGateIntegrity).
+- User ran the re-pin: REFUSED "requires an interactive terminal" - stage_runner spawned children with piped stdout, so the user
+  route could NEVER work. Fix: gate_integrity interactiveUserApprovalStdio + stage_runner inherits stdio only for an interactive
+  PRODUCTION_AGENT=user --reapprove-gates on production-mode (test_build_delegation).
+- USER (2026-10-22): ships too slow; reuse everything, redo only what changed. Measured ship f 67 min: preship 41 (test pool 40:
+  83 reruns - 39 allowedEnvironment-only (env split between director runs and the ship), 65 harness/sourceClosure (central
+  gate_file_tiers.mjs fan-out), long poles 7 min each), adopt 17 (pure waste), sync 3.6, release 1.7.
+- Adopt fix (in ship g): adoption checks reuse in an isolated source checkout that lacks the trace sets the release commit added ->
+  "canonical test plan trace set is missing" -> 17-min critical replay every ship. resolveReleaseInputPaths/reuse now take
+  traceSetRoots [checkout, synced root] (digest-verified; copying into the checkout changed git ls-files observations - tried and
+  rejected). REHEARSED on ship f's real evidence: reuse PASS, output digest match, 53 s. test_adopt_replay_reuse 9/9.
+- Ship-speed backlog (next ship, measured against the numbers above): (1) find the allowedEnvironment key that differs between
+  director-run and ship-run tests (environmentDriftKeys) and normalize it, or keep cache rows per identity; (2) a plan/**-only change
+  must reuse the preship record (plan is outside the engine tree); (3) long-pole nested-pool tests (test_affected_tests_pool_runner
+  433 s, recovery memo 343/282 s, release train 339 s) - check why they rerun; (4) A04 writes episode_memory.json untracked ->
+  authoring commits its channel outputs.
+RUNNING: ship g -> plan/orders/W449/ship_20261022g_runner.out
+NEXT: ship g adopts (expect adopt ~1-2 min) -> user reruns the re-pin command in the channel -> authoring from A05 -> A06 -> pilot.

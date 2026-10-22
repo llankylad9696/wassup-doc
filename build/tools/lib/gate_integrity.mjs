@@ -233,6 +233,12 @@ function requireInteractiveUser(action){
   }
 }
 
+// stage_runner gives the child the user's real terminal only for an interactive user gate re-approval (resolveGateAuthority
+// requires stdin and stdout TTYs); every other stage keeps piped, secret-redacted output.
+export function interactiveUserApprovalStdio({stage,childArgv=[],agent="",stdinTTY=false,stdoutTTY=false}={}){
+  return stage==="production-mode"&&String(agent||"").toLowerCase()==="user"&&childArgv.includes("--reapprove-gates")&&stdinTTY===true&&stdoutTTY===true;
+}
+
 export function resolveGateAuthority({root=process.cwd(),actor=process.env.PRODUCTION_AGENT||"",reapprove=false,interactive=(process.stdin.isTTY===true&&process.stdout.isTTY===true),episode=null}={}){
   actor=String(actor||"").toLowerCase();
   if(actor==="user"){

@@ -21,7 +21,8 @@ import {validatePxx} from "./lib/p_stage_gates.mjs";
 import {validatePStageReceipt,validatePStageResult} from "./lib/p_stage_runtime.mjs";
 import {createStageResourceSampler,profileDirectory,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs"
 import {startStageCheckin,STALL_STOP_CHECKINS,STAGE_CHECKIN_INTERVAL_MS} from "./lib/stage_checkin.mjs";
-import {pendingBridgeRequests} from "./lib/claude_session_bridge.mjs";;
+import {pendingBridgeRequests} from "./lib/claude_session_bridge.mjs";
+import {interactiveUserApprovalStdio} from "./lib/gate_integrity.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -233,7 +234,10 @@ const longTimerAudit=pathToFileURL(path.join(process.cwd(),"build","tools","lib"
 if(isPStage){childEnv.TQP_LONG_TIMER_EPISODE=String(runnerEpisode).toUpperCase();childEnv.TQP_LONG_TIMER_STAGE=stage;}
 const profileArgs=isPStage?[`--import=${longTimerAudit}`,`--cpu-prof`,`--cpu-prof-interval=50000`,`--cpu-prof-dir=${profileDirectory(process.cwd(),runnerEpisode,stage)}`,`--cpu-prof-name=${tracker.runId}.cpuprofile`]:[];
 if(isPStage)fs.mkdirSync(profileDirectory(process.cwd(),runnerEpisode,stage),{recursive:true});
-const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
+// A user gate re-approval must see the user's real terminal: production_mode refuses it unless stdin AND stdout are TTYs, and
+// piped output made the user route impossible (2026-10-22, titanic-works voice change). Only that interactive case inherits.
+const interactiveUserApproval=interactiveUserApprovalStdio({stage,childArgv,agent:childEnv.PRODUCTION_AGENT,stdinTTY:process.stdin.isTTY,stdoutTTY:process.stdout.isTTY});
+const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:process.cwd(),stdio:interactiveUserApproval?"inherit":["inherit","pipe","pipe"],shell:false,env:childEnv});
 const resourceSampler=isPStage?createStageResourceSampler(child.pid):null;
 const heartbeatSideLaneRunner=()=>heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{stageRunnerPid:process.pid,journalStage,stageRunId:tracker.runId});
 heartbeatSideLaneRunner();
@@ -249,8 +253,7 @@ const forwardSafeOutput=(source,destination)=>{
   });
   source.on("end",()=>{if(pending)destination.write(redactSecretText(pending,{env:childEnv}));});
 };
-forwardSafeOutput(child.stdout,process.stdout);
-forwardSafeOutput(child.stderr,process.stderr);
+if(!interactiveUserApproval){forwardSafeOutput(child.stdout,process.stdout);forwardSafeOutput(child.stderr,process.stderr);}
 // W575: every P stage is checked at five minutes and every five minutes after; a stage that is measurably idle (no CPU,
 // no output, no pending Claude bridge request) across consecutive check-ins is stopped as STAGE_STALLED and resumes later.
 let stalledStop=null;
