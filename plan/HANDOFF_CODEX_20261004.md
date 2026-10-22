@@ -6616,3 +6616,10 @@ RUNNING: rehearse_a04 (log .tmp/rehearse_a04.log); outline request 6a7888566addf
 NEXT: drive the rehearsal to REHEARSE_A04 PASS (answer each pending request; resume after bridge timeouts) -> ship once with all A04
   fixes + W705b/d -> real channel A04 (answers replayed: same prompts) -> A05/A06 -> pilot.
 Backlog: creative-call ceiling blocks resume after a failed validation; llm-cache replays invalid outputs; topic-filter audience insights.
+
+## UPDATE 517 (2026-10-22, Opus) - STOP: Claude usage limit reached
+- Outline v2 (request 6a7888566addf89306dfdb354d5c8ab0) answered and submitted to the scratch rehearsal.
+RUNNING (may time out; all resumable): rehearse_a04 (.tmp/rehearse_a04.log); lanes W705b/W705d (Codex; collect with collect_lane.sh).
+NEXT (exact): `node .tmp/reuse_answers.mjs; bash .tmp/bridge_next.sh` -> answer each PENDING with a bridge-author agent ->
+  if REHEARSE_A04 FAIL with a timeout, rerun `node plan/tools/rehearse_a04.mjs --channel ../channels/titanic-works --episode EP001
+  --competitors OGKViT_d1jo,wHBULELTH4s` (no --fresh) -> to REHEARSE_A04 PASS -> one ship -> real A04 -> A05/A06 -> pilot.
