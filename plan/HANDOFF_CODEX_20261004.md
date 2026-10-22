@@ -6961,3 +6961,18 @@ NEXT: verify audio sha unchanged + anchors coverage in scripts/EP001/beats.json 
   artifact (1658); batch them (branch WIP).
 RUNNING: watcher plan/orders/W449/watch_p00_p02.out (until P02).
 NEXT: P00 -> P01 (6 chapter checkpoints carry if their inputs hold; else re-extract) -> P02 ... watch to P13.
+
+## UPDATE 535 (2026-10-22 ~22:20, Opus) - ship n adopted 4ee4346; EP001 P01 PASSED (2.8 s, checkpoints reused); P02 running
+- P00 re-ran 21:15-21:22 (394 s: 364 s re-verifying every adopted release in the qualification lineage because ship k touched
+  protected_validation_evidence.mjs, part of the lineage cache key - backlog, grows per release).
+- P01 failed MISSING_FIELD x12: sources.json carries the research ledger's 12 unverifiable, unsourced, uncited questions;
+  P01 copied all 97 claims into ScriptPackageV2. Reproduced offline on the real run with stub model clients (no calls).
+  Fix 4f63527db (branch eec20a664): package carries beat-cited claims only (48, all verified); filter in p01_script_evidence
+  (outside the chapter checkpoint hash) so 8 checkpoints carried; error lists code+path. test_w358 fixture now carries
+  research questions (fails on old code). Ship n also: channel_sync batched verification -> overlay 13.5 s (193 -> 92 -> 13.5).
+- Branch-only (next batched ship): 443d7282c pStageProgressStatePatch (progressed P stage returns job.state to claimed;
+  job read repair-required while P00/P01 ran).
+- Speed backlog: preship critical path = serial provider-qualification test chain (test_provider_revalidation ->
+  test_w358_p04_p06_real -> test_provider_qualification_genesis -> _release, ~550 s); P00 lineage re-verification;
+  P00 OVERBROAD_IDENTITY on script-anchors route.
+RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
