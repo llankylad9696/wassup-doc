@@ -37,3 +37,16 @@ try {
   if (path.dirname(parent) !== path.resolve(os.tmpdir())) throw new Error("test temp escaped os.tmpdir");
   fs.rmSync(parent, {recursive: true, force: true});
 }
+
+// 2026-10-22: reuse recording must share the verify pass's proof context (a fresh context re-read the result cache and
+// re-hashed every input per test: ~10 min of ship i's release step and of ship j's preship).
+{
+  const runner = fs.readFileSync(new URL("./affected_tests.mjs", import.meta.url), "utf8");
+  assert.ok(runner.includes("recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces, {proof});"), "runAffectedTests passes its verify proof to recordTestReuse");
+  assert.ok(runner.includes("const proof = sharedProof?.root === path.resolve(root) ? sharedProof : createCanonicalProofContext(root);"), "recordTestReuse reuses a supplied proof context");
+  const suite = fs.readFileSync(new URL("./verify_project_hardening.mjs", import.meta.url), "utf8");
+  assert.equal((suite.match(/createCanonicalProofContext\(/g) || []).length, 1, "the hardening suite builds exactly one proof context");
+  assert.equal((suite.match(/getCanonicalTestCache\(ROOT, [^\n]*proof: hardeningProof\(\)/g) || []).length, (suite.match(/getCanonicalTestCache\(ROOT,/g) || []).length, "every suite cache lookup shares it");
+  assert.equal((suite.match(/recordTestReuse\(ROOT, [^\n]*\{proof: hardeningProof\(\)\}\)/g) || []).length, (suite.match(/recordTestReuse\(ROOT,/g) || []).length, "every suite reuse record shares it");
+  console.log("test_affected_tests_memo: shared proof context PASS");
+}
