@@ -47,6 +47,13 @@ try {
   const saved = fs.readFileSync(path.join(root, "build", "runtime", "checkpoints", runId, `${workUnitId}.json`), "utf8");
   assert.match(saved, /outputManifestHash/);
   assert.doesNotMatch(saved, /media bytes|sourceUrl|secret/i);
+  // Provider pages are keyed as P04 work so later stages reuse them: a stage-bound P05 store refuses a P04-stamped record, a
+  // stage-neutral store (what dispatchProviderSearch now gives the shared frontier) reads it (EP001 P05 2026-10-22 23:30Z).
+  const pageId = computeWorkUnitKey({runId, stageId: "P04", unitType: "provider-page", unitId: "shared/page-1", producerVersion: "test-v1", inputHashes});
+  openCheckpointStore({root, runId, stageId: "P04"}).writeCheckpoint(pageId, {runId, workUnitId: pageId, inputHashes, status: "running", attempt: 1, retryClass: "transport"});
+  assert.throws(() => openCheckpointStore({root, runId, stageId: "P05"}).readCheckpoint(pageId), /stored checkpoint stage differs/);
+  assert.equal(openCheckpointStore({root, runId}).readCheckpoint(pageId).stageId, "P04");
+  assert.match(fs.readFileSync(new URL("./lib/p_media_adapters.mjs", import.meta.url), "utf8"), /context\.checkpointStore\?\.stageId\?openCheckpointStore\(\{root:context\.root,runId:context\.runId\}\)/);
   console.log("CHECKPOINT STORE PASS: atomic persistence, stable completion reuse, stale rejection, bounded retry, and terminal recovery");
 } finally {
   removeTempDirSafe(root);
