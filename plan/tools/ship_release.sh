@@ -287,6 +287,24 @@ verify_release_tag() {
   fi
   node --input-type=module -e 'import {spawnSync} from "node:child_process"; const {pathToFileURL}=await import("node:url"); const {verifyAnnotatedReleaseEvidence}=await import(pathToFileURL(process.argv[1])); const root=process.argv[2], tag=process.argv[3], ref=`refs/tags/${tag}`; const peeled=spawnSync("git",["rev-parse",`${ref}^{commit}`],{cwd:root,encoding:"utf8",maxBuffer:256*1024*1024}); if(peeled.status!==0) throw new Error("tag does not peel to commit"); const match=tag.match(/^engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/); if(!match) throw new Error("release tag is not canonical dual-digest identity"); const evidencePath=`build/releases/${match[1]}.${match[2]}.json`, raw=spawnSync("git",["show",`${peeled.stdout.trim()}:${evidencePath}`],{cwd:root,encoding:"utf8",maxBuffer:256*1024*1024}); if(raw.status!==0) throw new Error("tagged protected evidence is missing"); const evidence=JSON.parse(raw.stdout); verifyAnnotatedReleaseEvidence(root,evidence,{targetRef:tag,requireAncestor:false});' "$rel/build/tools/protected_validation_evidence.mjs" "$root" "$1"
 }
+commit_release_to_root() {
+  # Idempotent, and run for a new or a reused tag: the root checkout commits what the release commit changed. Trace sets are
+  # content-addressed and verify_release_tag already wrote them, so existing ones are never rewritten (2026-10-22 ship d:
+  # rewriting ~600 just-extracted files hit "Permission denied" on one still held open by another process; a reused tag
+  # skipped this commit entirely).
+  git -C "$root" cat-file -e "HEAD:$release_path" 2>/dev/null && return 0
+  local changed_paths
+  changed_paths="$(mktemp "${TMPDIR:-/tmp}/release_root_paths.XXXXXX")"
+  git -C "$root" diff-tree --no-commit-id --name-only -r "$relcommit" > "$changed_paths"
+  while IFS= read -r changed_path; do
+    case "$changed_path" in build/releases/tracesets/*) [ -f "$root/$changed_path" ] && continue ;; esac
+    mkdir -p "$root/$(dirname "$changed_path")"
+    git -C "$root" show "$relcommit:$changed_path" > "$root/$changed_path"
+  done < "$changed_paths"
+  git -C "$root" add -f --pathspec-from-file="$changed_paths"
+  git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" --pathspec-from-file="$changed_paths" || { say "root checkout could not commit release $tag"; exit 8; }
+  rm -f "$changed_paths"
+}
 # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
 # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
 say "preship check"
@@ -313,6 +331,7 @@ if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
   echo "SHIP_PHASE_REUSED engine:release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
+  commit_release_to_root
   step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
   for step in affected critical all stress; do record_release_step "$step" "$step_now" "$step_at" not-required; done
 else
@@ -348,16 +367,7 @@ else
   verify_projection_bytes "$relcommit"
   git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash" -m "qualificationProjectionDigest=$projection_digest" "$relcommit"
   verify_release_tag "$tag"
-  if [ ! -f "$root/$projection_path" ] || [ ! -f "$root/$release_path" ]; then
-    mkdir -p "$root/build/audit" "$root/build/releases"
-    git -C "$rel" show "$relcommit:$projection_path" > "$root/$projection_path"
-    git -C "$rel" show "$relcommit:$release_path" > "$root/$release_path"
-    while IFS= read -r trace_path; do
-      case "$trace_path" in build/releases/tracesets/*) mkdir -p "$root/build/releases/tracesets"; git -C "$rel" show "$relcommit:$trace_path" > "$root/$trace_path" ;; esac
-    done < "$release_paths_file"
-    git -C "$root" add -f --pathspec-from-file="$release_paths_file"
-    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" --pathspec-from-file="$release_paths_file"
-  fi
+  commit_release_to_root
 fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }
 if [ "$genesis" = 1 ]; then

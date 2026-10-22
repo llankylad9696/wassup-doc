@@ -6645,3 +6645,85 @@ NEXT: ship adopts -> in the channel: `node build/tools/author_episode.mjs ... --
   Gemini review calls should hit the shared cache, keeping revision prompts identical. Then A05/A06, then pilot.
 Backlog: enforce the live-state rule in the test runner's trace classification (not as a pool test); hook lab question within
   70 words; outline rehooks avoid unsupported superlatives; creative-call ceiling vs resume; topic-filter audience insights.
+
+## UPDATE 520 (2026-10-22 08:50, Opus) - ACCOUNT SWITCH HANDOFF: ship d past preship; channel A04 replay is next
+STATE AT SWITCH
+- Engine root checkout is on branch codex/astra (main is an ancestor; ships release the root's committed HEAD). Last engine
+  commit 1a669a849; plan-only commits after it (20cd3e319 UPDATE 519, then this UPDATE).
+- Ship 20261022d RUNNING (started 08:05, background in the old session): preship PASSED 08:36 (30 min, SHIP_MODE full),
+  engine:release started 08:36 at 20cd3e3. Log: plan/orders/W449/ship_20261022d_runner.out. It carries every A04 rehearsal fix
+  (9afda0b71, df6e9a58a, 6e266a56f, quoteKey, prompt projections, hook/outline/rehook/reviewer fixes), W705b/W705d and the
+  live-state guard fixes (b3e034273, 1a669a849).
+- This UPDATE + plan/tools/replay_loop.sh + plan/tools/replay_channel_answers.mjs + the FINAL_SYSTEM_PLAN S5.1 row are committed
+  by a waiter that commits only AFTER the ship process exits (rule: no commits while a ship runs). If `git log -1` does not show
+  "UPDATE 520", commit those four paths yourself (explicit paths; never -a; W287 live receipts stay uncommitted).
+- A04 rehearsal PASS: scratch root .tmp/rehearsal/titanic-works-a04 (PROTECTED, do not delete or --fresh it: its
+  build/runtime/claude_bridge/{responses,answers} hold every paid Opus answer, 15 responses). Package there:
+  scripts/EP001 (standards PASS, 3249 words, 7 drafts).
+- FREEZE (still in force): do NOT change A04 prompt-building code (build/tools/lib/script_authoring.mjs, build/tools/author_script.mjs,
+  build/tools/lib/author_episode.mjs prompt text, channel_standards inputs to prompts) until the channel A04 below has completed.
+  Any change alters request IDs and every Opus draft must be paid again (~200k agent tokens each).
+
+FIRST ACTIONS FOR THE NEXT ACCOUNT (in order)
+1. `tail -30 plan/orders/W449/ship_20261022d_runner.out`.
+   - Still running: wait (do not commit, do not start other heavy work). Check `ps`/the log every few minutes.
+   - FAILED: find the failing phase. Preship failures: `grep -E "FAIL|RERUN_CHANGED|FLAKY" .tmp/preship.log`. Fix the ROOT CAUSE,
+     run that test alone AND through `node build/tools/affected_tests.mjs --file <changed file>` (pool behaviour differs), commit,
+     reship with nothing else running:
+     `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart > plan/orders/W449/ship_20261022e_runner.out 2>&1`
+     (run in background; per-test reuse means only changed/failed tests re-run; an unchanged release identity reuses the tag).
+   - ADOPTED: do the ship wall-clock review (SHIP_PHASE_TREND lines; adopt took 15-19 min in earlier ships - backlog) and go on.
+2. Channel A04 with replay (after adopt only):
+   - `node plan/tools/claude_bridge.mjs register --minutes 600` (from the engine root).
+   - Background: `cd ../channels/titanic-works && node build/tools/author_episode.mjs --episode EP001 --channel titanic-works
+     --research research/EP001 --terms research/EP001/archive_terms.json --competitors OGKViT_d1jo,wHBULELTH4s > ../../"TQP hyper"/...`
+     (any log path; run with the engine's node tools as before - same command as the rehearsal used through runAuthorScriptCli).
+   - In parallel, from the engine root: `bash plan/tools/replay_loop.sh` - answers each pending channel request from the scratch
+     answer to the IDENTICAL requestId and submits it; stops on `NEEDS_ANSWER <id>` or when authoring exits.
+   - On NEEDS_ANSWER: the prompt changed vs the rehearsal (or a new call). Answer it with ONE bridge-author agent (prompt and
+     answer paths from `node plan/tools/claude_bridge.mjs pending`), `submit-answers`, then restart replay_loop.sh.
+   - Bridge wait timeout is 20 min; a long draft can time out the authoring run - just rerun the same command (same IDs resume).
+   - Gemini review/pairwise calls should hit the shared llm-cache (%LOCALAPPDATA%\WassupDoc\llm-cache) only where the route
+     revision matches; misses re-run Gemini (free), fine.
+   - Done when the channel's scripts/EP001 package passes the package gate (standards PASS).
+3. Lift the A04 freeze; then A05/A06 (AI33 narration - user gives the voice id, never pick one; publish package).
+4. Pilot: `bash plan/tools/pilot_episode.sh ../channels/titanic-works EP001` (trimmed P00-P13 in a scratch copy). Watch the render
+   as a viewer (frames + audio), list every finding.
+5. Fix ALL pilot findings in ONE ship, then the full EP001 P00-P13 run, then deliver the package + Studio settings sheet (user
+   uploads manually).
+
+HOW TO WORK (lessons from this account - apply every decision)
+- Resume from the failure point; fix the one thing; never redo whole runs. Every long process must be resumable (DECISIONS
+  2026-10-21).
+- Before any merge/commit of engine code: run the tool's own selection `node build/tools/affected_tests.mjs --base <ref>`, not
+  hand-picked tests.
+- Never commit to the root checkout while a ship runs (I broke this twice with plan-only commits). One ship at a time; ship only
+  when nothing else runs.
+- Rehearse ship-script changes on real state before shipping (three ships failed in the release-commit section, which no test
+  exercises - backlog).
+- Use the Edit tool for exact code edits; shell heredocs mangled \n, \s, \b repeatedly.
+- Always read lane dispatch output; a lane Design line must be exactly `Design: <path>.opus.md`.
+- Subagents Haiku only (Files/Budget/Stop brief); bridge-author Opus agent allowed for bridge answers.
+
+BACKLOG (after EP001 unless it blocks)
+- Enforce the live-state rule in the test runner's trace classification (not only as a pool test).
+- Hook lab: a question within 70 words; let the locked hook span paragraphs. Outline rehooks avoid unsupported superlatives.
+- Creative-call ceiling vs resume (a retry was blocked); llm-cache replays invalid outputs (validate before reuse).
+- Topic-filter audience insights (all 40 questions were off-topic).
+- A test that rehearses ship_release.sh's release-commit section; adopt speed (15-19 min).
+- Remaining W705 items A2, B, C, D, E, F, J (plan/orders/W705/W705.opus.md).
+- Leftovers: .worktrees/W705d directory (not a worktree; retire with safe_remove_tree.mjs when not busy); orphan scratch bridge
+  request 4a1626d267b0ede574eed37a9b66d577; FINAL_SYSTEM_PLAN S0.3/S0.5/S1.7 partials.
+
+## UPDATE 521 (2026-10-22 ~09:15, Opus, new account) - ship d tagged but not adopted; root-copy fix; ship e
+- Ship d: preship PASS, engine:release PASS, tag engine-release-cf9651c6...-0e175e80... created (release commit d39f72f89), then
+  died in the root-copy step: it rewrote ~600 trace sets that verify_release_tag had just tar-extracted; one was still held open
+  (Windows, likely Defender) -> "Permission denied", set -e exit. Second gap: a reused tag skipped the root commit entirely.
+- Fix (plan/ only, outside the engine tree hash, so tag + preship stay valid): ship_release.sh commit_release_to_root() -
+  idempotent (skips when root HEAD has the release evidence), runs for a new AND a reused tag, never rewrites existing
+  content-addressed trace sets, copies exactly the release commit's diff-tree paths. Rehearsed on a scratch clone of the real
+  state: root tree == release tree, clean, second call a no-op. Guard asserts in test_release_traceset_paths; the 14 tests that
+  read ship_release.sh PASS.
+RUNNING: ship e `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart`
+  -> plan/orders/W449/ship_20261022e_runner.out (expect preship reuse + "reusing existing release" + root commit + adopt).
+NEXT: unchanged from UPDATE 520 step 2 (channel A04 with replay_loop.sh), then A05/A06, pilot.
