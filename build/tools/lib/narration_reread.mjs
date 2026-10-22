@@ -190,6 +190,13 @@ export async function rereadMismatchedParagraphs({context, scriptPackage, retain
     if (typeof language !== "string" || !language.trim()) throw rereadError("transcript-language-unavailable", "the retained transcript records no language");
     const tiling = assignBeatsToParagraphs({scriptPackage, comparableWords}), reread = new Set();
     let state = {file: el.currentAudio, sha256: el.sourceSha256, durationMs: retained.audio.durationMs, mismatches: error.narrationMismatches, matched: error.matchedBeatSpans || []}, verified = null;
+    // The reference narration is measured once per file: re-measuring the whole 19-minute narration for every re-read group
+    // took ~5 min per group (EP001 P02 2026-10-22). Parts and matched outputs are new files and are always measured.
+    const referenceLoudness = new Map(), measureOnce = (file, options) => {
+      if (file !== state.file) return measureVoMasterAudio(file, options);
+      if (!referenceLoudness.has(file)) referenceLoudness.set(file, measureVoMasterAudio(file, options));
+      return referenceLoudness.get(file);
+    };
     for (let attempt = 1; attempt <= NARRATION_REREAD_LIMITS.maxAttempts; attempt++) {
       const dir = path.join(context.root, workRel, `attempt-${attempt}`); fs.mkdirSync(dir, {recursive: true});
       const {groups, pauseMs} = buildRereadGroups({...tiling, mismatches: state.mismatches, matchedBeatSpans: state.matched, durationMs: state.durationMs});
@@ -198,7 +205,7 @@ export async function rereadMismatchedParagraphs({context, scriptPackage, retain
         fs.writeFileSync(textFile, `${group.text}\n`);
         const manifest = await s.synth({textFile, outFile: partFile});
         if (manifest?.voiceId !== el.voiceId || manifest?.provider !== "ai33-elevenlabs-v3") throw rereadError("reread-voice-mismatch", "the AI33 re-read did not use the locked narration voice");
-        const matched = s.matchLoudness({ffmpegPath: typeof s.ffmpegPath === "function" ? s.ffmpegPath() : s.ffmpegPath, referenceFile: state.file, partFile, outFile: path.join(dir, `group-${index + 1}.matched.mp3`), sampleRateHz: s.probeSampleRate(state.file), policy: s.voMasterPolicy(), spawn: s.spawn || spawnSync});
+        const matched = s.matchLoudness({ffmpegPath: typeof s.ffmpegPath === "function" ? s.ffmpegPath() : s.ffmpegPath, referenceFile: state.file, partFile, outFile: path.join(dir, `group-${index + 1}.matched.mp3`), sampleRateHz: s.probeSampleRate(state.file), policy: s.voMasterPolicy(), spawn: s.spawn || spawnSync, measure: measureOnce});
         group.partFile = matched.file; group.partSha256 = matched.sha256; group.loudness = {referenceLufs: matched.referenceLufs, partLufs: matched.partLufs, gainDb: matched.gainDb, matchedLufs: matched.matchedLufs}; group.paragraphIndexes.forEach(i => reread.add(i));
       }
       const candidate = spliceRereadAudio({ffmpegPath: typeof s.ffmpegPath === "function" ? s.ffmpegPath() : s.ffmpegPath, sourceFile: state.file, durationMs: state.durationMs, groups, pauseMs, sampleRateHz: s.probeSampleRate(state.file), channels: s.probeChannels(state.file), outFile: path.join(dir, "candidate.mp3"), spawn: s.spawn || spawnSync});

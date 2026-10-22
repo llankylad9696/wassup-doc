@@ -31,3 +31,22 @@ test("unassigned transcript words still block",()=>{
   const pkg={beats:[{beatId:"b1",narration:"The dam rose."}]},alignment=words([["The",0,200],["dam",200,400],["rose.",400,700],["again",1300,1500]]);
   assert.throws(()=>mapBeatSpans(pkg,alignment),error=>error.code==="COVERAGE_BLOCK"&&error.message.includes("unassigned transcript word ranges"));
 });
+test("spoken numbers, compounds and one homophone map; real divergence still fails (EP001 2026-10-22)",()=>{
+  // Nine false mismatches sent P02 into futile AI33 re-reads of unchanged audio. Each case below is a real EP001 beat shape.
+  const heard=text=>words(text.split(/\s+/).map((word,index)=>[word,index*300,index*300+250]));
+  const beat=narration=>({beats:[{beatId:"b1",narration}]});
+  const filler="crews worked through the long summer in the canyon while engineers checked every survey line and every bore";
+  assert.equal(mapBeatSpans(beat("In twenty twenty-five dollars, that bid is worth about one point zero four billion in purchasing power."),heard("In 2025 dollars, that bid is worth about 1.04 billion in purchasing power.")).length,1,"multi-digit decimals");
+  assert.equal(mapBeatSpans(beat("On the peak day, in June nineteen thirty-four, five thousand two hundred eighteen men were on the job."),heard("On the peak day, in June 1934, 5218 men were on the job.")).length,1,"punctuation ends a number");
+  assert.equal(mapBeatSpans(beat("On May twenty-ninth, nineteen thirty-five, the last concrete went in."),heard("On May 29th, 1935, the last concrete went in.")).length,1,"ordinal date then year");
+  assert.equal(mapBeatSpans(beat("In the nineteen thirties, the tunnels solved a problem."),heard("In the 1930s, the tunnels solved a problem.")).length,1,"decades");
+  assert.equal(mapBeatSpans(beat("The total came to forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars."),heard("The total came to $48,890,995.")).length,1,"a comma after a scale word continues the amount");
+  const tolerated=[];
+  assert.equal(mapBeatSpans(beat(`Each one enters the rock upstream of the damsite and the four bores ran fifteen thousand, nine hundred forty-six feet while ${filler}.`),heard(`Each one enters the rock upstream of the dam site and the four bores ran 15,000 946 feet while ${filler}.`),{onTolerated:row=>tolerated.push(row)}).length,1);
+  assert.deepEqual(tolerated[0].differences.map(row=>row.op),["compound","match"],"compound and split number are logged");
+  assert.equal(mapBeatSpans(beat(`The river's diversion, and the whole project, wait on your progress as ${filler}.`),heard(`The river's diversion, and the whole project, weight on your progress as ${filler}.`),{onTolerated:()=>{}}).length,1,"one homophone in a long beat");
+  // Fail closed: a wrong number, a missing clause and a run of errors are still mismatches.
+  assert.throws(()=>mapBeatSpans(beat(`In nineteen thirty-one the work began as ${filler}.`),heard(`In 1913 the work began as ${filler}.`),{onTolerated:()=>{}}),error=>error.narrationMismatches?.length===1,"a wrong year");
+  assert.throws(()=>mapBeatSpans(beat(`The river moved out of its canyon and nothing else could begin until it did, so ${filler}.`),heard(`The river moved out of its canyon so ${filler}.`),{onTolerated:()=>{}}),error=>error.narrationMismatches?.length===1,"a missing clause");
+  assert.throws(()=>mapBeatSpans(beat(`The dam rose over the canyon floor as ${filler}.`),heard(`The damn rows across a canyon floor as ${filler}.`),{onTolerated:()=>{}}),error=>error.narrationMismatches?.length===1,"three errors in a row");
+});
