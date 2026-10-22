@@ -3158,6 +3158,15 @@ export function targetedSourceReplenishmentRecoveryMigrationScope({root, job} = 
 // Once targeted source replenishment has completed, a reviewer-boundary failure must resume
 // the exact new-candidate frontier directly. It must not re-enter S12-S14, mint another recovery
 // receipt, or interpret the completed acquisition as generic S15 replay authority.
+// A progressed P stage means the job is running again. Stage retry holds live in the retry store (keyed by stage input
+// identity), not in job.state, so clearing a superseded failure cannot unlock a futile retry. Keeping repair-required plus the
+// old failure made watchers and operator status report FAILED while EP001 P00/P01 ran after a repair (2026-10-22).
+export function pStageProgressStatePatch(state = {}) {
+  const recovered = state?.status === "repair-required" || String(state?.status || "").startsWith("failed");
+  if (!state?.pStageStaleCompletion && !recovered) return null;
+  return {...(state.pStageStaleCompletion ? {pStageStaleCompletion: null} : {}), ...(recovered ? {status: "claimed", failure: null} : {})};
+}
+
 export function targetedSourceReviewContinuationEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {};
   const progress = state.terminalRecoveryProgress || {};
@@ -7830,7 +7839,8 @@ export class AutopilotSupervisor {
           }
           return {status:paused?"paused-p-stage":deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
         }
-        if(job.state?.pStageStaleCompletion)this.persist(dir,job,{pStageStaleCompletion:null});
+        const progressPatch=pStageProgressStatePatch(job.state);
+        if(progressPatch)this.persist(dir,job,progressPatch);
         return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
         } finally {
           const endedAt=Date.now();
