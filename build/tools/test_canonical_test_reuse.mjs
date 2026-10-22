@@ -106,6 +106,32 @@ test("suite proof memo hashes a shared file once and detects a same-run change",
   } finally { fs.rmSync(file, {force: true}); }
 });
 
+test("a proof snapshot stats each file once and re-runs the pass when a file changed during it", () => {
+  // 2026-10-22: re-statting every reference (one per historical trace set) was 23 of 37 s of the worst lookups.
+  const input = "build/tools/proof_snapshot.txt", file = path.join(root, input);
+  write(input, "first\n");
+  try {
+    const proof = createCanonicalProofContext(root), originalStat = fs.statSync;
+    let stats = 0;
+    fs.statSync = (target, ...rest) => { if (path.resolve(String(target)) === file) stats++; return originalStat(target, ...rest); };
+    let stable;
+    try { stable = proof.snapshot(() => [proof.digest(input, process.env), proof.digest(input, process.env), proof.digest(input, process.env)]); }
+    finally { fs.statSync = originalStat; }
+    assert.equal(stats, 2, "one stat inside the pass plus one revalidation, not one per reference");
+    assert.equal(new Set(stable).size, 1);
+    let runs = 0;
+    const changed = proof.snapshot(() => {
+      runs++;
+      const digest = proof.digest(input, process.env);
+      if (runs === 1) fs.writeFileSync(file, "second with different length\n");
+      return digest;
+    });
+    assert.equal(runs, 2, "a file that changed during the pass invalidates it");
+    assert.notEqual(changed, stable[0], "the re-run digests the current bytes");
+    assert.equal(proof.snapshot(() => proof.snapshot(() => proof.digest(input, process.env))), changed, "nested snapshots join the outer pass");
+  } finally { fs.rmSync(file, {force: true}); }
+});
+
 test("Node test launcher reuses a traced test child", () => {
   const name = "engine/tests/test_fixture_launcher.test.mjs";
   write(name, 'import test from "node:test"; import assert from "node:assert/strict"; test("fixture", () => assert.equal(2 + 2, 4));\n');

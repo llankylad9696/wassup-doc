@@ -424,26 +424,40 @@ export function createCanonicalProofContext(root, verifiedDigests = null) {
     rows.push(row); recordsByTest.set(row.test, rows);
   }
   const metrics = {tests: 0, hashedFiles: 0};
+  const statKey = inputPath => {
+    try {
+      const info = fs.statSync(path.join(resolvedRoot, inputPath));
+      return `${inputPath}\0${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
+    } catch (error) {
+      if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") throw error;
+      return `${inputPath}\0absent`;
+    }
+  };
+  let snapshotKeys = null;
   return {root: resolvedRoot, recordsByTest, metrics, digest(inputPath, environment) {
     // A proof is shared across the suite, but a file may change while the proof
     // is being assembled. Reuse only a digest tied to its current stat identity.
     const ordinary = !inputPath.startsWith("@") && inputPath !== "node_modules/.package-lock.json";
     let key = inputPath;
-    if (ordinary) {
-      try {
-        const info = fs.statSync(path.join(resolvedRoot, inputPath));
-        key += `\0${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
-      } catch (error) {
-        if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") throw error;
-        key += "\0absent";
-      }
-    }
+    if (ordinary && snapshotKeys) { key = snapshotKeys.get(inputPath); if (key === undefined) snapshotKeys.set(inputPath, key = statKey(inputPath)); }
+    else if (ordinary) key = statKey(inputPath);
     if (!digests.has(key)) {
       const digest = verified.has(inputPath) ? verified.get(inputPath) : testInputDigest(root, inputPath, environment, {onHash: () => { metrics.hashedFiles++; }});
       digests.set(key, digest);
       verified.delete(inputPath);
     }
     return digests.get(key);
+  }, snapshot(fn) {
+    // One verify pass stats each file once: re-statting per reference (a test's ~100 historical trace sets share most
+    // inputs) was 23 of 37 s in the 2026-10-22 lookup profile (preship reuse verify 464 s). The pass stands only if every
+    // file still has the stat identity its digest was taken under; otherwise it re-runs with a stat per reference.
+    if (snapshotKeys) return fn();
+    snapshotKeys = new Map();
+    let result, keys;
+    try { result = fn(); } finally { keys = snapshotKeys; snapshotKeys = null; }
+    const changed = [...keys].filter(([inputPath, key]) => statKey(inputPath) !== key).map(([inputPath]) => inputPath);
+    if (changed.length) { console.error(`PROOF_SNAPSHOT_RERUN changed=${changed.length} first=${changed[0]}`); return fn(); }
+    return result;
   }};
 }
 export function tracedTestIdentity(root, test, inputPaths, {proof = null} = {}) {
@@ -497,11 +511,19 @@ export function readTraceHashSidecar(root, traceSetSha256) {
     return value.inputHashes;
   } catch { return null; }
 }
+// A verified trace set is memoized under its file stat identity (re-reading and re-hashing them per lookup was 3 s of a
+// 37 s profile); a rewritten file is read and verified again, so a tampered trace set is still refused.
+const traceSetMemo = new Map();
 export function readTraceSet(root, digest) {
   if (!/^[a-f0-9]{64}$/.test(String(digest || ""))) return null;
   const file = path.join(traceSetDirectory(root), `${digest}.json`);
+  let statKey = null;
+  try { const info = fs.statSync(file); statKey = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`; } catch { return null; }
+  const memo = traceSetMemo.get(file);
+  if (memo?.statKey === statKey) return [...memo.inputPaths];
   let value = null;
   try { const text = fs.readFileSync(file, "utf8"); const body = JSON.parse(text); if (sha256(text) === digest && body.schemaVersion === 1 && Array.isArray(body.inputPaths) && body.inputPaths.every(item => typeof item === "string")) value = body.inputPaths; } catch {}
+  if (value) traceSetMemo.set(file, {statKey, inputPaths: Object.freeze([...value])}); else traceSetMemo.delete(file);
   return value;
 }
 export function tracedTestLaunch(root, baseEnv, testName = "test") {
@@ -679,13 +701,16 @@ export function assertNoUndeclaredCandidateScopes(rows) {
 // stale, failed or non-cacheable member prevents whole-suite reuse.
 export function canonicalSuiteIdentity(root, tests, {candidateTreeHash, allowCrossTree = true} = {}) {
   if (!Array.isArray(tests) || !tests.length || new Set(tests).size !== tests.length) return null;
-  const members = [], proof = createCanonicalProofContext(root);
-  for (const test of tests) {
-    const record = getCanonicalTestCache(root, test, {candidateTreeHash, allowCrossTree, proof});
-    if (!record) return null;
-    members.push({test: normalize(test), identitySha256: record.identitySha256});
-  }
-  return {members, identitySha256: sha256(stable(members))};
+  const proof = createCanonicalProofContext(root);
+  return proof.snapshot(() => {
+    const members = [];
+    for (const test of tests) {
+      const record = getCanonicalTestCache(root, test, {candidateTreeHash, allowCrossTree, proof});
+      if (!record) return null;
+      members.push({test: normalize(test), identitySha256: record.identitySha256});
+    }
+    return {members, identitySha256: sha256(stable(members))};
+  });
 }
 
 export function recordCanonicalSuiteReuse(root, unitId, tests, results, {candidateTreeHash} = {}) {
@@ -733,12 +758,18 @@ export function recordTestReuse(root, tests, results, candidateTreeHash, previou
   // for every reused test - 611 s in the 2026-10-22 ship i release step and ~10 min of the same preship.
   const proof = sharedProof?.root === path.resolve(root) ? sharedProof : createCanonicalProofContext(root);
   const byTest = new Map(results.map(row => [normalize(row.test), row]));
-  for (const test of tests) {
+  const lastSelected = new Map();
+  for (const value of old) if (value.step === "selected-test") lastSelected.set(value.unitId, value);
+  // Identities first, in one stat snapshot (no test runs while reuse is recorded); logging and ledger rows after.
+  const identities = proof.snapshot(() => tests.map(test => {
     const name = normalize(test), row = byTest.get(name);
     const cached = row?.reused ? getCanonicalTestCache(root, name, {candidateTreeHash, proof}) : null;
-    const identity = cached ? identityForRecord(root, cached, candidateTreeHash, proof)
+    return cached ? identityForRecord(root, cached, candidateTreeHash, proof)
       : row?.trace?.complete ? tracedTestIdentity(root, name, row.trace.inputPaths, {proof})
       : canonicalTestInputIdentity(root, name, {candidateTreeHash, forceCandidate: Boolean(row?.trace)});
+  }));
+  for (const [index, test] of tests.entries()) {
+    const name = normalize(test), row = byTest.get(name), identity = identities[index];
     const components = reuseComponentDigests({
       sourceClosure: identity.inputClosureSha256,
       lockfile: identity.fileHashes.find(file => file.path === "package-lock.json")?.sha256 || "absent",
@@ -748,7 +779,7 @@ export function recordTestReuse(root, tests, results, candidateTreeHash, previou
       allowedEnvironment: identity.environmentSha256,
       harness: identity.fileHashes.map(file => [file.path, file.sha256]),
     });
-    const previous = [...old].reverse().find(value => value.step === "selected-test" && value.unitId === name);
+    const previous = lastSelected.get(name);
     const changed = previous ? compareReuseComponents(previous.componentDigests, components) : [];
     const outcome = row?.reused ? "hit" : row?.status === "passed" ? "ran" : "miss";
     if (outcome === "hit") console.log(`REUSED_TEST ${name}`);
@@ -916,10 +947,10 @@ export function getCanonicalTestCache(root, test, {candidateTreeHash = null, all
 }
 export function planCanonicalTestReuse(root, tests, {candidateTreeHash} = {}) {
   const proof = createCanonicalProofContext(root);
-  const results = tests.map(test => {
+  const results = proof.snapshot(() => tests.map(test => {
     const hit = getCanonicalTestCache(root, test, {candidateTreeHash, proof});
     return {test, action: hit ? "reuse" : "execute", cacheScope: hit?.cacheScope || null};
-  });
+  }));
   return {executions: results.filter(row => row.action === "execute").length, reused: results.filter(row => row.action === "reuse").length, results};
 }
 function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null, status, outputSha256, output = "", outputBytes = null, durationMs = null, startedAt = null, endedAt = null, sourceIsolation = false, trace = null} = {}) {
@@ -1022,10 +1053,11 @@ function currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof) {
 // build/runtime listing changed while release stress ran, ship 77 2026-10-12). The release re-executes only these.
 export function staleCanonicalTests(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
   const cacheByTest = canonicalCacheByTest(root);
-  return tests.filter(test => !currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof));
+  return proof.snapshot(() => tests.filter(test => !currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof)));
 }
 export function canonicalTestEvidence(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
   const cacheByTest = canonicalCacheByTest(root);
+  return proof.snapshot(() => {
   const results = [], inputFiles = new Map();
   for (const test of tests) {
     // Only the normalized name was used from a full static-closure identity here (2-3 s per test, ~600 tests per preship).
@@ -1050,6 +1082,7 @@ export function canonicalTestEvidence(root, tests, {candidateTreeHash = null, pr
       execution: sameTree ? "executed" : "reused", reusedResult, resultSha256});
   }
   return {results, ...canonicalTestInputManifest([...inputFiles.values()].sort((a, b) => a.path.localeCompare(b.path)))};
+  });
 }
 
 export function loadAffectedTestMap(root = process.cwd()) {
@@ -1321,10 +1354,10 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
     if (candidateTreeHash) {
       const verifyStarted = performance.now();
-      const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
-      for (const test of tests) {
-        const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof});
-        proof.metrics.tests++;
+      const proof = createCanonicalProofContext(root);
+      const lookups = proof.snapshot(() => tests.map(test => { proof.metrics.tests++; return [test, getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof})]; }));
+      const hits = new Map(), fresh = [];
+      for (const [test, hit] of lookups) {
         if (hit) { hits.set(test, hit); if (earlyTests?.has(normalize(test))) console.log(`EARLY_PASS ${test}`); }
         else fresh.push(test);
       }
