@@ -6634,3 +6634,14 @@ NEXT (exact): `node .tmp/reuse_answers.mjs; bash .tmp/bridge_next.sh` -> answer 
   replayed the rehearsal answers - any prompt change gives new request IDs and every Opus draft would be paid again
   (each draft ~200k agent tokens; weekly 71% at 04:30). Note follow-ups instead (hook lab: question within 70 words; allow the
   locked hook to span paragraphs).
+
+## UPDATE 519 (2026-10-22 08:15, Opus) - A04 REHEARSAL PASS; shipping (ship d)
+- rehearse_a04 PASS: 7 drafts, package at .tmp/rehearsal/titanic-works-a04/scripts/EP001 passed the real package gate
+  (standards PASS, 3249 words). Last fixes: package visual seeds from the full shot bank (--shot-bank-items; df6e9a58a).
+- Ships b and c failed only on the new live-state guard test (harness .tmp probe; then it read the live test cache). Fixed
+  (b3e034273, 1a669a849). Ship 20261022d running -> plan/orders/W449/ship_20261022d_runner.out.
+NEXT: ship adopts -> in the channel: `node build/tools/author_episode.mjs ... --competitors OGKViT_d1jo,wHBULELTH4s` (A04 onward)
+  in background + `bash .tmp/replay_loop.sh` (replays stored rehearsal answers by identical request ID; stops on NEEDS_ANSWER).
+  Gemini review calls should hit the shared cache, keeping revision prompts identical. Then A05/A06, then pilot.
+Backlog: enforce the live-state rule in the test runner's trace classification (not as a pool test); hook lab question within
+  70 words; outline rehooks avoid unsupported superlatives; creative-call ceiling vs resume; topic-filter audience insights.
