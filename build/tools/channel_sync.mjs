@@ -40,6 +40,17 @@ function withPathspecFile(paths, fn) {
   fs.writeFileSync(listFile, `${paths.join("\n")}\n`);
   try { return fn(listFile); } finally { fs.rmSync(listFile, {force: true}); }
 }
+// Release artifacts are hashed from disk in ONE git process: a hash-object spawn per file (1658 release artifacts, mostly
+// trace sets) cost 193 s of ship l's 208 s sync and 92 s of ship m's (2026-10-22).
+function hashFilesFromDisk(root, relatives) {
+  const hashes = new Map();
+  if (!relatives.length) return hashes;
+  const hashed = spawnSync("git", ["hash-object", "--no-filters", "--stdin-paths"], {cwd: root, input: `${relatives.map(relative => path.join(root, relative)).join("\n")}\n`, encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024});
+  const lines = String(hashed.stdout || "").trim().split(/\r?\n/);
+  if (hashed.error || hashed.status !== 0 || lines.length !== relatives.length) throw new Error(`git hash-object --stdin-paths failed for ${relatives.length} release artifact(s): ${hashed.error?.message || String(hashed.stderr || "").trim() || `${lines.length} hashes`}`);
+  relatives.forEach((relative, position) => hashes.set(relative, lines[position]));
+  return hashes;
+}
 function overlayEngineRelease(root, releaseRef) {
   const policy = loadEngineTreePolicy(root, releaseRef);
   const expected = engineTreeEntries(root, releaseRef).filter(row => engineOwnedUnder(policy, row.path));
@@ -59,13 +70,7 @@ function overlayEngineRelease(root, releaseRef) {
   const onDisk = expected.filter(row => index.get(row.path) === row.objectId && (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, row.path)) && (() => {
     try { const stat = fs.lstatSync(path.join(root, row.path)); return stat.isFile() && !stat.isSymbolicLink(); } catch { return false; }
   })());
-  const diskHashes = new Map();
-  if (onDisk.length) {
-    const hashed = spawnSync("git", ["hash-object", "--no-filters", "--stdin-paths"], {cwd: root, input: onDisk.map(row => path.join(root, row.path)).join("\n") + "\n", encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024});
-    const lines = String(hashed.stdout || "").trim().split(/\r?\n/);
-    if (hashed.error || hashed.status !== 0 || lines.length !== onDisk.length) throw new Error(`git hash-object --stdin-paths failed for ${onDisk.length} release artifact(s): ${hashed.error?.message || String(hashed.stderr || "").trim() || `${lines.length} hashes`}`);
-    onDisk.forEach((row, position) => diskHashes.set(row.path, lines[position]));
-  }
+  const diskHashes = hashFilesFromDisk(root, onDisk.map(row => row.path));
   const restore = expected.filter(row => {
     if (index.get(row.path) !== row.objectId) return true;
     if (!(policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, row.path))) return false;
@@ -99,23 +104,29 @@ function overlayEngineRelease(root, releaseRef) {
   if (releaseArtifacts.length) withPathspecFile(releaseArtifacts, file => {
     git(root, ["-c", "core.autocrlf=false", "add", "-f", "--pathspec-from-file", file]);
   });
-  for (const relative of releaseArtifacts) {
-    const row = expected.find(item => item.path === relative), file = path.join(root, relative);
-    const staged = String(git(root, ["ls-files", "-s", "-z", "--", relative]).stdout).split("\0").filter(Boolean);
-    const stagedOid = staged.length === 1 ? staged[0].slice(0, staged[0].indexOf("\t")).split(" ")[1] : null;
-    if (git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId || stagedOid !== row.objectId) {
-      throw new Error(`release artifact ${relative} does not match tagged blob after materialization`);
+  if (releaseArtifacts.length) {
+    const staged = new Map();
+    withPathspecFile(releaseArtifacts, file => {
+      for (const record of String(git(root, ["ls-files", "-s", "-z", "--pathspec-from-file", file]).stdout).split("\0").filter(Boolean)) {
+        const tab = record.indexOf("\t"), relative = record.slice(tab + 1).replaceAll("\\", "/");
+        staged.set(relative, staged.has(relative) ? null : record.slice(0, tab).split(" ")[1]);
+      }
+    });
+    const materialized = hashFilesFromDisk(root, releaseArtifacts);
+    for (const relative of releaseArtifacts) {
+      const row = releaseArtifactRows.get(relative);
+      if (materialized.get(relative) !== row.objectId || staged.get(relative) !== row.objectId) throw new Error(`release artifact ${relative} does not match tagged blob after materialization`);
     }
   }
   if (remove.length) withPathspecFile(remove, file => git(root, ["rm", "-q", "-r", "--pathspec-from-file", file]));
-  for (const row of expected.filter(item => (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, item.path)))) {
-    const file = path.join(root, row.path);
+  const finalArtifacts = expected.filter(item => (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, item.path)));
+  for (const row of finalArtifacts) {
     let stat;
-    try { stat = fs.lstatSync(file); } catch {}
-    if (!stat?.isFile() || stat.isSymbolicLink() || git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId) {
-      throw new Error(`release artifact ${row.path} does not match tagged object ${row.objectId} after overlay`);
-    }
+    try { stat = fs.lstatSync(path.join(root, row.path)); } catch {}
+    if (!stat?.isFile() || stat.isSymbolicLink()) throw new Error(`release artifact ${row.path} does not match tagged object ${row.objectId} after overlay`);
   }
+  const finalHashes = hashFilesFromDisk(root, finalArtifacts.map(row => row.path));
+  for (const row of finalArtifacts) if (finalHashes.get(row.path) !== row.objectId) throw new Error(`release artifact ${row.path} does not match tagged object ${row.objectId} after overlay`);
   return {restored: restore, removed: remove};
 }
 
