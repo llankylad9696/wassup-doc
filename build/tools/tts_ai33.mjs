@@ -119,6 +119,19 @@ export function ai33VoiceListed(response,voiceId) {
   return list.some(voice=>String(voice?.voice_id??voice?.voiceId??"")===String(voiceId));
 }
 
+// speedPolicy "fixed" (a user voice decision recorded in the channel narration profile) reads at profile.speed exactly: the
+// voice is never retimed and script length is sized to the voice's measured rate instead (user 2026-10-22). Otherwise the
+// adaptive contract's section wpm scales profile.speed against the legacy 145 wpm reference.
+export function narrationSpeed(profile,adaptiveTargetWpm) {
+  if(profile?.speedPolicy==="fixed") {
+    const speed=Number(profile.speed);
+    if(!Number.isFinite(speed)||speed<0.5||speed>1.5) throw new Error("narration_profile.json speedPolicy fixed needs speed between 0.5 and 1.5 (AI33 v3 range)");
+    return speed;
+  }
+  if(profile?.speedPolicy!=null&&profile.speedPolicy!=="adaptive") throw new Error(`narration_profile.json speedPolicy must be "fixed" or "adaptive" (got ${JSON.stringify(profile.speedPolicy)})`);
+  return adaptiveTargetWpm===null?Number(profile.speed):Math.max(0.7,Math.min(1.2,Number(profile.speed||1)*adaptiveTargetWpm/145));
+}
+
 // Beat-aware pauses are an engine production standard (W698a): build/config/narration_pauses.json declares them and a channel's
 // narration_profile.json `pauses` overrides them. Channels locked before W698a have no pauses in their (user-locked, gate-pinned)
 // profile, so A05 failed for every such channel (titanic-works 2026-10-22). The manifest records which source was used.
@@ -192,7 +205,7 @@ let transcriptText="";
 const sectionVoice=adaptiveContract?.values?.sections?.body?.voice||null;
 const voiceWpm=sectionVoice?.wordsPerMinute;
 const adaptiveTargetWpm=Array.isArray(voiceWpm)?(Number(voiceWpm[0])+Number(voiceWpm[1]))/2:null;
-const adaptiveSpeed=adaptiveTargetWpm===null?Number(profile.speed):Math.max(0.7,Math.min(1.2,Number(profile.speed||1)*adaptiveTargetWpm/145));
+const adaptiveSpeed=narrationSpeed(profile,adaptiveTargetWpm);
 const pauseScale=Number(sectionVoice?.pauseScale||1);
 let narrationPauses={pauses:null,source:null};
 const interChunkPauseMs=Math.round(Number(profile.interChunkPauseMs??180)*pauseScale);
@@ -225,7 +238,7 @@ if(dialogueArg) {
   parts=rendered.parts;pausePlan=rendered.pausePlan;
 }
 const probe=spawnSync(ffprobeBin,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8",shell:false,windowsHide:true});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
-writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,pauseSource:narrationPauses.source,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
+writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,speedPolicy:profile.speedPolicy||"adaptive",transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},pausePlan,pauseSource:narrationPauses.source,dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
 console.log(`Narration created: ${path.relative(ROOT,out)} (${Number(probe.stdout.trim()).toFixed(1)}s). Listen-through remains mandatory.`);
 }
 

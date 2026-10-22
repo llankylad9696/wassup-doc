@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildConcatArgs, planNarrationChunks, resolveNarrationPauses, synthesizePlannedNarration} from "./tts_ai33.mjs";
+import {buildConcatArgs, narrationSpeed, planNarrationChunks, resolveNarrationPauses, synthesizePlannedNarration} from "./tts_ai33.mjs";
 import {stageCommands, stageInputHash} from "./lib/author_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -165,4 +165,13 @@ console.log("W698a beat pause checks passed");
     fs.writeFileSync(path.join(root, "build", "config", "narration_pauses.json"), JSON.stringify({schemaVersion: 1}));
     assert.throws(() => resolveNarrationPauses(root, {}), /must be \{schemaVersion:1,pauses/u);
   } finally { removeTempDirSafe(root); }
+}
+{
+  // User 2026-10-22: a fixed-speed voice is never retimed by the adaptive contract; script length follows the voice instead.
+  assert.equal(narrationSpeed({speedPolicy: "fixed", speed: 1}, 125.775), 1);
+  assert.equal(narrationSpeed({speedPolicy: "fixed", speed: 1}, null), 1);
+  assert.throws(() => narrationSpeed({speedPolicy: "fixed", speed: 2}, 125), /between 0\.5 and 1\.5/u);
+  assert.throws(() => narrationSpeed({speedPolicy: "fast", speed: 1}, 125), /must be "fixed" or "adaptive"/u);
+  assert.equal(narrationSpeed({speed: 1}, 125.775).toFixed(4), (125.775 / 145).toFixed(4), "adaptive policy is unchanged");
+  assert.equal(narrationSpeed({speed: 1, speedPolicy: "adaptive"}, null), 1);
 }

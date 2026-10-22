@@ -6767,3 +6767,23 @@ Backlog adds: memory files feedback_no_commit_all / project_final_system_plan_20
   (`PRODUCTION_AGENT=user npm.cmd run mode -- --reapprove-gates --reason "..."` in the channel) - give the user the exact command.
 RUNNING: ship f `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261022f_runner.out
 NEXT: ship f adopts -> voice lock (if confirmed) -> rerun authoring (A05 onward; A01-A04 reuse) -> A06 -> pilot.
+
+## UPDATE 524 (2026-10-22 ~11:30, Opus) - user locks Fish Audio F1 at natural speed; speedPolicy fixed; ship f restarted
+- USER decision (verbatim in DECISIONS "Narration speed"): read EP001 with F1 as is, no slowdown; EP002 sizes the script to the
+  voice's real wpm. Code: tts_ai33 narrationSpeed (speedPolicy "fixed" -> profile.speed exactly; "adaptive" unchanged, still uses the
+  legacy 145 wpm reference - backlog: adaptive should use the profile's calibratedWpm); manifest records speedPolicy. Registry rows
+  narration-fixed-speed-and-engine-pauses + config-governance-narration-pauses; test_rule_registry PASS (377), affected PASS.
+- No downstream gate blocks a 167-wpm read: script.spokenWpm measured metric has no writer (voiceMeasurement never set), channel_doctor
+  sanity band 0.55x-1.8x passes, no total-duration gate.
+- Ship f first attempt stopped in preflight: A04 wrote research/channels/titanic-works/episode_memory.json untracked; committed in the
+  channel (57e212eab). Backlog class fix: authoring commits its own channel-owned outputs. Second attempt killed in early preship to
+  include speedPolicy.
+RUNNING: ship f `... ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship_20261022f_runner.out
+NEXT after adopt: lock voice in the channel narration_profile.json: voiceId fishaudio_59b8d12e87724010a34190047391be4f, voiceName
+  "F1 (Fish Audio, British male documentary)", selectedBy user, selectedAt 2026-10-22, selectionEvidence = the two user quotes,
+  speedPolicy fixed, speed 1, withTranscript false, calibratedWpm 167.4 (speed 1.0, single read of 117 words), language en-GB; keep
+  chunkMaxChars/interChunkPauseMs. Commit in the channel, then the USER re-pins the gate from an interactive terminal in the channel:
+  `$env:PRODUCTION_AGENT="user"; npm.cmd run mode -- --reapprove-gates --reason "<voice change reason>"` (verify exact syntax first).
+  Then authoring from A05 (A01-A04 reuse) -> A06 -> pilot.
+EP002 work item: author_script targetWords from the voice's measured wpm (profile calibratedWpm or measured EP001 full read)
+  instead of the channel standard wpm band; write voiceMeasurement.fullReadWpm after A05 so script.spokenWpm is measured.

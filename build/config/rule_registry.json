@@ -229,6 +229,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/narration_pauses.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/narrative_intelligence.json",
       "tier": "HARDCODED"
     },
@@ -858,6 +862,40 @@
             "mismatched beat id",
             "legacy no-beats concat arguments",
             "A05 beat input binding"
+          ]
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "narration-fixed-speed-and-engine-pauses",
+      "statement": "A channel narration profile with speedPolicy \"fixed\" (a user voice decision) is read at profile.speed exactly and never retimed by the adaptive contract; script length is sized to the voice instead. Beat-aware pauses come from the channel profile, else the engine default build/config/narration_pauses.json; the manifest records speedPolicy and pauseSource. The AI33 voice probe looks the locked voice up by provider prefix + search and needs an exact voice_id.",
+      "source": "User 2026-10-22 (fixed-speed Fish Audio voice, DECISIONS Narration speed); director fix for A05 failures 2026-10-22",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "narrationSpeed"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "resolveNarrationPauses"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/tts_ai33.mjs",
+          "symbol": "ai33VoiceLookupPath"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w698a_beat_pauses.mjs",
+          "symbol": "narrationSpeed",
+          "assertion": "assert.equal(narrationSpeed({speedPolicy: \"fixed\", speed: 1}, 125.775), 1)",
+          "assertions": [
+            "fixed speed is never retimed",
+            "engine default pauses",
+            "channel pauses override"
           ]
         }
       ],
@@ -3149,6 +3187,26 @@
       "id": "config-governance-narration-profile",
       "statement": "build/config/narration_profile.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_profile.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-narration-pauses",
+      "statement": "build/config/narration_pauses.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_pauses.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
           "kind": "gate",
