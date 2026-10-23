@@ -7120,3 +7120,21 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - Lesson: ab-ac post-preship phases ran 2-2.5x baseline because director timing runs shared the host. Keep host quiet for
   the WHOLE ship, not only the test pool.
 NEXT: release-train section profile -> trim its slowest sections -> focused tests -> commit -> batch with EP001 fixes -> ship ad.
+
+## UPDATE 546 (2026-10-23 11:35Z): ship ad shipped; EP001 in P05 (bridge waves); handover-ready
+- Ship ad EXIT 0 (13:07-13:32 local): engine-release-56f05b8b... carries 289ba7eea (paired-media fetch retried in-stage
+  then recorded as a miss, never defers P04: three P04 runs were lost to "TRANSIENT_FAILURE for IBWC Minutes"), aa4723ef8
+  (release train no longer import-scans the repo; sparse fixture clones; PRESHIP_ telemetry forwarded), 7851c4c15 (bridge
+  answers with a trailing </content> submit; bridge-haiku told not to write it). Adoption QUEUED for the next stage boundary
+  (P05 keeps running on the prior engine). Preship ad: 454 executed in 1197 s (ac: 54 in 1210 s); release train 708 -> 423 s.
+- EP001: P00-P04 complete (P04 receipt 13:04 local: met 379/379, 90 requests). P05 running; Haiku confirm requests arrive in
+  waves of 2-36 on the bridge. Answered ~230 so far, zero invalid since the fix.
+- HOW TO CONTINUE (any account): node plan/tools/claude_bridge.mjs pending-groups -> give each bridge-haiku agent <=6 ids
+  (brief: Task/Worktree/Files/Budget/Acceptance/Stop; answer files must end at the closing brace) -> node
+  plan/tools/claude_bridge.mjs submit-answers. Skip 4a1626d2 (stale Opus request). Scratchpad helpers job_watch.sh/claim.sh
+  are session-local; the commands above are the durable route. Bridge registration expires 18:25Z (re-register:
+  node plan/tools/claude_bridge.mjs register).
+- Preship next targets: provider-qualification fixture tests (w593/genesis/revalidation/w358/release) read HEAD so never
+  reuse; build the adopted fixture once per preship and copy it. Check how many P05 candidates lack thumbnails (they skip
+  preview-first and download directly).
+NEXT: keep answering P05 waves -> P05 receipt -> adoption applies at the boundary -> watch P06+.
