@@ -252,6 +252,17 @@ export function validateCandidateV2(candidate) {
 }
 
 /** Normalize one provider record without promoting undeclared fields or inferred metadata. */
+// Pixabay's video API no longer returns picture_id; every rendition carries a sibling poster JPG at the same path
+// (videos.<size>.thumbnail, probed 2026-10-23). Saved adapter rows fell back to the MP4 as their preview, which made
+// every Pixabay video read as proxy-only and sent 1,094 EP001 P05 preview downloads over the size cap.
+const PIXABAY_VIDEO_RENDITION = /^(https:\/\/cdn\.pixabay\.com\/video\/.+_(?:large|medium|small|tiny))\.mp4$/;
+function derivedPreview(providerId, directUrl, thumbnailUrl) {
+  if (providerId !== "pixabay" || directUrl.state !== "VALUE") return thumbnailUrl;
+  const rendition = PIXABAY_VIDEO_RENDITION.exec(directUrl.value);
+  if (!rendition || (thumbnailUrl.state === "VALUE" && thumbnailUrl.value !== directUrl.value)) return thumbnailUrl;
+  return {value: `${rendition[1]}.jpg`, state: "VALUE"};
+}
+
 export function normalizeCandidateV2({providerId, raw, contract, requestContext = {}} = {}) {
   if (typeof providerId !== "string" || !providerId.trim()) throw new CandidateNormalizationError(String(providerId || ""), "providerId is required");
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new CandidateNormalizationError(providerId, "provider record must be an object");
@@ -268,7 +279,7 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
   const mediaType = normalizeMediaType(raw);
   const sourceUrl = fieldFromPaths(raw, [...pathList(contract.response.sourcePageUrlPath), "sourceUrl"], (entry) => normalizeUrlField(entry, providerId));
   const directUrl = fieldFromPaths(raw, contract.response.directMediaUrlPaths, (entry) => normalizeUrlField(entry, providerId));
-  const thumbnailUrl = fieldFromPaths(raw, contract.response.thumbnailUrlPaths, (entry) => normalizeUrlField(entry, providerId));
+  const thumbnailUrl = derivedPreview(providerId, directUrl, fieldFromPaths(raw, contract.response.thumbnailUrlPaths, (entry) => normalizeUrlField(entry, providerId)));
   const mimeType = fieldFromPaths(raw, contract.response.mimePaths, normalizeMimeField);
   const codec = makeTechnicalField(raw, contract.response.codecPaths, normalizeTextField, type => MEDIA_TYPES_WITH_CODEC.has(type), mediaType.value);
   const bytes = fieldFromPaths(raw, contract.response.bytesPaths, normalizeNumberField, {integer: true, minimum: 0});
