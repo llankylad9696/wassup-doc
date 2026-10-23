@@ -6614,7 +6614,7 @@
       "enforcement": [
         {
           "kind": "validator",
-          "file": "build/tools/lib/p_media_adapters.mjs",
+          "file": "build/tools/lib/p05_pair_checks.mjs",
           "symbol": "p05RelevanceFromVisual"
         },
         {
@@ -6861,7 +6861,7 @@
       "statement": "P05 judges available preview images before media transfer, rejects preview-proven mismatches without transferring the media, and enforces the configured transfer cap before materialization.",
       "source": "plan/orders/W679/W679.opus.md: preview-first review (frozen 2026-10-19)",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"adaptS13S15CandidateChecks"},
+        {"kind":"validator","file":"build/tools/lib/p05_pair_checks.mjs","symbol":"adaptS13S15CandidateChecks"},
         {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"buildP05JudgeSheet"},
         {"kind":"test","file":"build/tools/test_w682_preview_first.mjs","symbol":"preview reject","assertion":"preview reject closes before full-media transfer"}
       ],
@@ -7107,7 +7107,7 @@
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"selectP05Wave"},
         {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"record"},
-        {"kind":"validator","file":"build/tools/lib/p_media_adapters.mjs","symbol":"adaptS13S15CandidateChecks"},
+        {"kind":"validator","file":"build/tools/lib/p05_pair_checks.mjs","symbol":"adaptS13S15CandidateChecks"},
         {"kind":"validator","file":"build/tools/lib/providers/archival_sources.mjs","symbol":"searchDpla"},
         {"kind":"test","file":"build/tools/test_p05_ladder_retry.mjs","symbol":"P05 ladder retry tests","assertion":"assert.equal(adapter.includes"}
       ],
