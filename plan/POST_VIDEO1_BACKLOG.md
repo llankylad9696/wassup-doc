@@ -234,3 +234,15 @@ claim, ask the next relevant primary page(s) (ledger seeds + discovered) for an 
 Gemini call with the claim in the prompt), then group by claim id, not text. Keep the verbatim-quote and independence checks.
 Also: LOC JSON API is behind a Cloudflare challenge / documented 1 h block; NOAA and ScienceBase block at CDN level (never
 bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is stale (search returns a plain array).
+
+## Still-photo holds across beats (W710 part D v2; deferred 2026-10-23, director)
+- v1 (f9134e996) holds moving footage only. A still cannot hold yet: build/treatments/still-motion.mjs gives every render node its
+  own plate fade-in (intro) and its own sine.inOut move over that node's duration, so a still held over two beats would flash and
+  restart its move at the boundary.
+- Design: P10 passes holdPhase {offsetMs, totalMs, first} in the held nodes' treatment parameters (derived from
+  lib/editorial_shots.mjs, never from the allocation); still-motion computes the whole move over totalMs and each node plays its
+  sub-interval with ease "none" (the shot's first node keeps the fade-in, later nodes start at opacity 1); render_oracle and the P11
+  still checks read the shot length, not the node length. Then add "image" to editorial_hold_policy.json holdableMediaTypes with
+  its own cap (hold table: stills 3-6 s) and still-motion as the only continuous still treatment.
+- Done when: test_editorial_shots covers a held still; a two-node held still renders without a fade or motion discontinuity
+  (frame diff at the boundary below the per-frame motion delta).
