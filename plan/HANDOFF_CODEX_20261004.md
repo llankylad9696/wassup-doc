@@ -7480,3 +7480,11 @@ NEXT: ship ai exit -> adoption -> answer P05 bridge waves -> P05_SECTION_BORROW 
 NEXT: ship aj (W712+W713) -> adoption reopens P05 -> answer bridge waves -> read P05_DEMAND/P05_SECTION_BORROW and P06. If P06 < 0.55
   with P05 budget exhausted: measure where distinct shots are short (per section) and widen P04/P05 sourcing for those sections;
   never lower 0.55.
+
+## UPDATE 564 (2026-10-23 ~22:27Z, Opus): ship aj ADOPTED (engine fdccd0c = W712+W713); autopilot restarted
+- Ship aj EXIT 0 (00:19 local): release fdccd0ca9 adopted in titanic-works; autopilot pid 30896. Wall clock: engine:release 197 s
+  vs 26 s baseline and adopt 75 s vs 39 s (full mode; W530 review pending with the next ship).
+- EP001 still shows the old P06 COVERAGE_BLOCK until the supervisor's resume audit reruns from the changed stages (P05 reopens).
+- Session waiter: scratchpad bridge_wait.sh P07 (exits on titanic-works bridge requests, EP001 failure, or P07).
+NEXT: answer P05 bridge waves (bridge-haiku, 6 ids/agent; node plan/tools/claude_bridge.mjs pending-groups / submit-answers) ->
+  P05_DEMAND + P05_SECTION_BORROW lines -> P06. If < 0.55: per-section distinct-shot shortfall -> widen sourcing; never lower 0.55.
