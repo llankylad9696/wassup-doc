@@ -204,5 +204,5 @@ test("offset resolver ignores rejected, unindexed, stale-hash and too-late momen
 test("P10 feeds moment offsets into chapter excerpt windows (fair-use windows take precedence)",()=>{
   const p10=fs.readFileSync(new URL("./p10_lock_compile.mjs",import.meta.url),"utf8");
   // W710 D: held shots continue from their first unit's window, so the moment windows are wrapped once more by continueHeldShots.
-  assert.match(p10,/excerptWindows=continueHeldShots\(\{[^;]*windows:momentOffsetsForGraph\(\{[^;]*excerptWindows:excerptWindowsForGraph\(/,"P10 must wrap the fair-use windows with momentOffsetsForGraph, then continue held shots");
+  assert.match(p10,/held=continueHeldShots\(\{[^;]*windows:momentOffsetsForGraph\(\{[^;]*excerptWindows:excerptWindowsForGraph\([^;]*excerptWindows=held\.windows;/,"P10 must wrap the fair-use windows with momentOffsetsForGraph, then continue held shots");
 });

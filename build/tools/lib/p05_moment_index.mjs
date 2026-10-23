@@ -189,3 +189,18 @@ export function momentOffsetsForGraph({renderGraph,assetManifest,checks,allocati
   }
   return out;
 }
+
+/**
+ * W711 (2026-10-23): the source spans a requirement's own eligible pair check approved for a candidate: its recorded P05 moments,
+ * merged where they touch. null when the check carries no scene index (the pair was judged on the clip as a whole, the same
+ * standard a single unindexed node plays under). [] when no eligible check exists, so nothing is approved.
+ */
+export function approvedSourceSpans({checks=[],candidateId,requirementIds=[],sourceHash}={}){
+  const rows=checks.filter(row=>row.candidateId===candidateId&&requirementIds.includes(row.requirementId)&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&(!sourceHash||!row.checkedPair?.sourceContentSha256||row.checkedPair.sourceContentSha256===sourceHash));
+  if(!rows.length)return [];
+  const indexed=rows.filter(row=>row.momentIndex?.status==="INDEXED"&&Array.isArray(row.moments));
+  if(!indexed.length)return null;
+  const spans=indexed.flatMap(row=>row.moments).filter(row=>Number.isSafeInteger(row.startMs)&&Number.isSafeInteger(row.endMs)&&row.endMs>row.startMs).map(row=>[row.startMs,row.endMs]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const merged=[];for(const span of spans){const last=merged.at(-1);if(last&&span[0]<=last[1])last[1]=Math.max(last[1],span[1]);else merged.push([...span]);}
+  return merged;
+}
