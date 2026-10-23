@@ -41,8 +41,10 @@ try {
   assert.deepEqual(submitWrittenAnswers(channel), {submitted: [reqId], invalid: [jsonId]}, "valid answers submit; an unparsable JSON answer stays pending");
   assert.ok(fs.existsSync(path.join(channel, `build/runtime/claude_bridge/responses/${reqId}.json`)));
   assert.equal(snap().verdict, "BRIDGE", "the invalid JSON answer returns to the director");
-  write(path.join(channel, `build/runtime/claude_bridge/answers/${jsonId}.txt`), "{\"ok\":true}");
-  submitWrittenAnswers(channel);
+  // EP001 2026-10-23: a subagent's trailing "</content>" artifact is stripped, so the answer submits instead of sitting pending.
+  write(path.join(channel, `build/runtime/claude_bridge/answers/${jsonId}.txt`), "{\"ok\":true}\n</content>\n");
+  assert.deepEqual(submitWrittenAnswers(channel), {submitted: [jsonId], invalid: []});
+  assert.equal(JSON.parse(JSON.parse(fs.readFileSync(path.join(channel, `build/runtime/claude_bridge/responses/${jsonId}.json`), "utf8")).text).ok, true);
   assert.equal(snap().verdict, "OK", "a submitted response is not pending");
   write(path.join(pipeline, "runs", runId, "stages", "P05", "attempts", "p05-a", "result.json"), {status: "DEFERRED", error: {code: "PAUSE_CHECKPOINT", action: "DEFER", message: "STAGE_PAUSED: switch account"}});
   assert.equal(snap({idleMs: 0, now: Date.now() + 1000}).verdict, "PAUSED", "a checkpointed pause is a state line, even past the idle threshold");

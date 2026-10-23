@@ -34,7 +34,9 @@ export function submitWrittenAnswers(root, {sessionId = "desktop-subagent", log 
   for (const request of pendingBridgeRequests(root)) {
     const answerFile = path.join(bridgeDirectory(root), "answers", `${request.requestId}.txt`);
     if (!fs.existsSync(answerFile)) continue;
-    const text = fs.readFileSync(answerFile, "utf8");
+    // EP001 2026-10-23: four Haiku answers ended with a stray "</content>" (a subagent tool-call artifact) and sat INVALID_JSON
+    // for three hours. That trailing tag is never part of an answer, so it is removed before validation and submission.
+    const text = fs.readFileSync(answerFile, "utf8").replace(/\s*<\/content>\s*$/, "\n");
     if (request.jsonMode) { try { JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { invalid.push(request.requestId); log(`INVALID_JSON ${request.requestId}`); continue; } }
     try { submitBridgeResponse(root, request.requestId, text, {sessionId}); submitted.push(request.requestId); log(`submitted ${request.requestId}`); }
     catch (error) { invalid.push(request.requestId); log(`SUBMIT_FAILED ${request.requestId} ${error.code || error.message}`); }
