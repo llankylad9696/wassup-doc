@@ -9,6 +9,9 @@ const supported = new Set(SUPPORTED_LICENSES);
 export const FAIR_USE_RIGHTS_BASIS = "fair-use-transformative-excerpt";
 export const FALLBACK_RIGHTS_BASES = Object.freeze([FAIR_USE_RIGHTS_BASIS]);
 export const KNOWN_RIGHTS_BASES = Object.freeze([...SUPPORTED_LICENSES, ...FALLBACK_RIGHTS_BASES]);
+// A record that forbids reproduction outright is never usable, not even as a fair-use excerpt (user ruling 2026-10-23 keeps it).
+// One copy, read by the candidate normalizer and the archival adapters.
+export const RIGHTS_REPRODUCTION_PROHIBITED_RE = /\bno[\s-]+(?:reuse|reproduction|copying|distribution)\b|\b(?:reuse|reproduction|copying|distribution)\s+(?:is\s+)?(?:prohibited|forbidden)\b|\b(?:not for|do not)\s+(?:reuse|reproduction|reproduce|copy|distribute)\b|\bnot-usable\b/i;
 const fallback = new Set(FALLBACK_RIGHTS_BASES);
 const HASH = /^[a-f0-9]{64}$/;
 

@@ -56,12 +56,13 @@ export function p05YieldTier(rate,tiers){if(!Number.isFinite(rate)||!Array.isArr
 // EP001 P05 2026-10-23: Internet Archive took 831 of 1,092 judgements at a 1.3% accept rate while Commons (11%) and DPLA (37%)
 // waited, and the wall budget ended with 3 of 379 requirements met. `yieldOf` (measured rate with a prior, from the running
 // stage) ranks a provider proven low-yield behind the others before the metadata band does.
-export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBands,yieldOf=null,yieldTiers=null}={}){
+export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBands,yieldOf=null,yieldTiers=null,fallbackLast=true}={}){
   const moving=Number(targets?.minimumMovingFootageShare||0)>0,real=Number(targets?.minimumRealVisualShare||0)>0;
   const visual=candidate=>moving&&video(candidate)?2:real&&["image","open-photo","still","video","open-video"].includes(candidate?.mediaType)?1:0;
   const yieldTier=pair=>typeof yieldOf==="function"?p05YieldTier(yieldOf(pair.candidate,pair.requirement),yieldTiers):0;
   for(const pair of pairs)pair.metadataBand=p05MetadataBand(pair.candidate,metadataBands);
-  return [...pairs].sort((a,b)=>Number(isFallbackRightsBasis(a.candidate.rights?.license))-Number(isFallbackRightsBasis(b.candidate.rights?.license))||yieldTier(a)-yieldTier(b)||bandRank(a.candidate,metadataBands)-bandRank(b.candidate,metadataBands)||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
+  const late=pair=>Number(fallbackLast&&isFallbackRightsBasis(pair.candidate.rights?.license));
+  return [...pairs].sort((a,b)=>late(a)-late(b)||yieldTier(a)-yieldTier(b)||bandRank(a.candidate,metadataBands)-bandRank(b.candidate,metadataBands)||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true}){
   const selected=[];

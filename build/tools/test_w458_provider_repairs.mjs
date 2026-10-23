@@ -42,7 +42,7 @@ const dpla = await searchDpla("Hoover Dam", {
   requestJson: async () => {
     dplaSearches++;
     return {count: 2, docs: [
-      {id: "restricted", object: "https://media.example/restricted.jpg", mediaMaster: "https://media.example/restricted.jpg", rights: "rights status unknown", sourceResource: {type: "image"}},
+      {id: "restricted", object: "https://media.example/restricted.jpg", mediaMaster: "https://media.example/restricted.jpg", rights: "No reproduction without written permission", sourceResource: {type: "image"}},
       {id: "usable", object: "https://media.example/preview.jpg", mediaMaster: "http://media.example/full.jpg", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", sourceResource: {type: "image"}},
     ]};
   },

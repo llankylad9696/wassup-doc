@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "purpose": "Permit short, visibly credited third-party excerpts: owned, licensed, public-domain and legal-reviewed bases, plus the automatic fair-use transformative excerpt fallback (user ruling 2026-10-08) used only where no open-licence candidate covers a requirement. A watermark or credit is never rights clearance.",
+  "purpose": "Permit short, visibly credited third-party excerpts: owned, licensed, public-domain and legal-reviewed bases, plus fair-use transformative excerpts admitted on relevance beside open licences (user ruling 2026-10-23), behind the strike guard. A watermark or credit is never rights clearance.",
   "discovery": {
     "youtubeDataApiMetadataOnly": true,
     "automatedYouTubeAudiovisualDownload": false,
@@ -10,9 +10,9 @@
     },
     "downloadTool": "yt-dlp"
   },
-  "maximumClipSeconds": 10,
-  "maximumTotalSecondsPerSourcePerEpisode": 30,
-  "maximumEpisodeRuntimeShare": 0.10,
+  "maximumClipSeconds": 15,
+  "maximumTotalSecondsPerSourcePerEpisode": 60,
+  "maximumEpisodeRuntimeShare": 0.4,
   "sourceAudioDefault": "strip-always",
   "allowedRightsBasis": [
     "channel-owned",
@@ -28,17 +28,154 @@
   "rightsBasisAllowedToRetainAudio": [],
   "fallbackRightsBasis": {
     "fair-use-transformative-excerpt": {
-      "admission": "no-open-licence-candidate-for-requirement",
-      "mediaTypes": ["video", "open-video"],
+      "admission": "relevance",
+      "mediaTypes": [
+        "video",
+        "open-video"
+      ],
       "legalReviewIdRequired": false,
       "sourceAudio": "strip-always",
       "creditOverlayRequired": true,
-      "requiredRecordFields": ["commentaryPurpose", "claimSupported"],
+      "requiredRecordFields": [
+        "commentaryPurpose",
+        "claimSupported"
+      ],
       "maximumPreviewSeconds": 60,
       "maximumSourceDurationSec": 7200,
       "maximumHeight": 1080,
-      "decision": "user ruling 2026-10-08, plan/ONE_SHOT_BUILD/DECISIONS.md Fair-use excerpts"
+      "decision": "user ruling 2026-10-23, plan/ONE_SHOT_BUILD/DECISIONS.md Fair-use on relevance with strike guard"
     }
+  },
+  "strikeGuard": {
+    "appliesTo": [
+      "fair-use-transformative-excerpt"
+    ],
+    "matchFields": [
+      "title",
+      "creator",
+      "sourceUrl",
+      "rights.statement",
+      "rights.originalRights.creator",
+      "rights.originalRights.institution",
+      "rights.originalRights.originatingAgency",
+      "rights.originalRights.rawRights",
+      "rights.originalRights.rights"
+    ],
+    "matching": "case-insensitive whole-phrase; letters/digits must not touch either end",
+    "classes": [
+      {
+        "id": "tv-network-news",
+        "reason": "broadcast networks and news agencies register their footage with Content ID and file takedowns",
+        "terms": [
+          "CNN",
+          "MSNBC",
+          "CNBC",
+          "Fox News",
+          "FOX Sports",
+          "NBC",
+          "NBC News",
+          "CBS",
+          "CBS News",
+          "ABC News",
+          "BBC",
+          "Sky News",
+          "ITN",
+          "ITN Source",
+          "Al Jazeera",
+          "Bloomberg",
+          "PBS",
+          "American Experience",
+          "History Channel",
+          "Discovery Channel",
+          "National Geographic",
+          "Nat Geo",
+          "Smithsonian Channel",
+          "Vice News",
+          "Reuters",
+          "Associated Press",
+          "AP Archive"
+        ]
+      },
+      {
+        "id": "footage-licensing-house",
+        "reason": "commercial archive footage houses claim even public-domain newsreels through Content ID",
+        "terms": [
+          "British Pathe",
+          "British Pathé",
+          "Pathé",
+          "Pathe News",
+          "CriticalPast",
+          "Critical Past",
+          "Periscope Film",
+          "Huntley Film Archives",
+          "Global ImageWorks",
+          "Producers Library",
+          "Framepool",
+          "Getty Images",
+          "Shutterstock",
+          "Pond5",
+          "Storyblocks",
+          "Alamy",
+          "iStock",
+          "Adobe Stock",
+          "Dreamstime",
+          "Depositphotos"
+        ]
+      },
+      {
+        "id": "film-tv-studio",
+        "reason": "feature films and television series are actively claimed and struck",
+        "terms": [
+          "Warner Bros",
+          "Paramount Pictures",
+          "Universal Pictures",
+          "20th Century Fox",
+          "20th Century Studios",
+          "Walt Disney",
+          "Disney",
+          "Sony Pictures",
+          "Columbia Pictures",
+          "Metro-Goldwyn-Mayer",
+          "MGM",
+          "Lionsgate",
+          "Netflix",
+          "HBO",
+          "Amazon Studios",
+          "Official Trailer"
+        ]
+      },
+      {
+        "id": "sports-league",
+        "reason": "sports leagues and broadcasters strike highlight reuse",
+        "terms": [
+          "NFL",
+          "NBA",
+          "MLB",
+          "NHL",
+          "FIFA",
+          "UEFA",
+          "Premier League",
+          "Olympics",
+          "Olympic Channel",
+          "ESPN"
+        ]
+      },
+      {
+        "id": "commercial-music",
+        "reason": "record labels claim any audible or visual music-video reuse",
+        "terms": [
+          "VEVO",
+          "Universal Music",
+          "Sony Music",
+          "Warner Music",
+          "Warner Records",
+          "Atlantic Records",
+          "Columbia Records",
+          "Official Music Video"
+        ]
+      }
+    ],
+    "decision": "user ruling 2026-10-23, plan/ONE_SHOT_BUILD/DECISIONS.md Fair-use on relevance with strike guard"
   },
   "requiredFields": [
     "episode",
@@ -80,6 +217,6 @@
     "Use a non-contiguous source interval only once per claim and never loop it.",
     "A visible credit is attribution, not permission or an automated fair-use determination.",
     "If no compliant local source and rights record exists, skip this lane and use licensed, open, owned, or designed evidence.",
-    "Fair-use transformative excerpts are an automatic fallback only: admitted for a requirement only when no open-licence candidate covers it, always with narration commentary, the lower-left credit and stripped source audio."
+    "Fair-use transformative excerpts compete with open licences on relevance (an open licence wins only a tie), always with narration commentary, the lower-left credit and stripped source audio, and never from a strike-guard source."
   ]
 }

@@ -210,9 +210,9 @@ if(retired.error?.code==="EPERM"){
 
 const activeExecutionMap=JSON.parse(read("production/EXECUTION_MAP.json"));
 const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
-assert.equal(excerptPolicy.maximumClipSeconds,10,"credited-excerpt cap follows the user decision of 2026-10-16 (DECISIONS: caps raised)");
+assert.equal(excerptPolicy.maximumClipSeconds,15,"credited-excerpt cap follows the user decision of 2026-10-23 (DECISIONS: Fair-use on relevance with strike guard)");
 assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
-assert.equal(excerptPolicy.maximumClipSeconds,10,"the credited-excerpt lane cap stays the decided 10 s, independent of the youtube-transformative lane");
+assert.equal(excerptPolicy.maximumClipSeconds,15,"the credited-excerpt lane cap stays the decided 15 s, independent of the youtube-transformative lane");
 if(activeExecutionMap.pipelineId==="p00-p13-v1"){
   const ids=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`),scripts=JSON.parse(read("package.json")).scripts||{};
   assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.id),ids,"active production map must contain exactly P00-P13");

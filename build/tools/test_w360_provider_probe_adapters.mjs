@@ -38,7 +38,9 @@ globalThis.fetch=async (url,options={})=>{
 try { result=await searchProviderQualificationProbe({providerId:"dpla",contract:dplaContract,env:{DPLA_API_KEY:"fixture-only-not-a-real-key"}}); }
 finally { globalThis.fetch=previous; }
 assert.ok(dplaCalls.length>0&&dplaCalls.length<=6,"DPLA stays inside its six-operation budget while applying exact rights filters");
-assert.ok(dplaCalls.every(({url})=>url.searchParams.get("exact_field_match")==="true"&&url.searchParams.has("rights")));
+// Open-rights passes carry an exact rights filter; the final pass is unfiltered for the fair-use basis (user ruling 2026-10-23).
+assert.ok(dplaCalls.every(({url})=>url.searchParams.get("exact_field_match")==="true"));
+assert.ok(dplaCalls.slice(0,-1).every(({url})=>url.searchParams.has("rights"))&&!dplaCalls.at(-1).url.searchParams.has("rights"));
 assert.equal(result.candidates.length,0,"an empty DPLA response set cannot fabricate a candidate");
 
 const nasaCalls=[];

@@ -6,6 +6,7 @@ import {normalizeToken, DEFAULT_LANGUAGE} from "../lexical_normalization.mjs";
 import {HostRateLimiterError, requestWithHostRateLimit} from "../host_rate_limiter.mjs";
 import {renameWithRetry} from "../files.mjs";
 import {compactProviderQuery} from "../sourcing_query_planner.mjs";
+import {RIGHTS_REPRODUCTION_PROHIBITED_RE} from "../rights_licenses.mjs";
 
 const MEDIA_EXTENSIONS = Object.freeze({
   image: /\.(?:jpe?g|png|gif|webp|tiff?|bmp)(?:[?#].*)?$/i,
@@ -139,11 +140,6 @@ function rightsText(value) {
 
 function rightsUriKey(value) {
   return String(value || "").trim().toLowerCase().replace(/^https?:\/\//, "http://");
-}
-
-function dplaAllowedRights(values) {
-  const allowed = new Set(DPLA_ALLOWED_RIGHTS.map(rightsUriKey));
-  return values.flatMap(value => collectUrls(value)).some(value => allowed.has(rightsUriKey(value)));
 }
 
 function dplaDateText(value) {
@@ -291,7 +287,7 @@ export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain 
     rawRights,
     normalizedClass: license,
     license,
-    rightsStatus: usable ? "machine-recognized" : "not-usable",
+    rightsStatus: usable ? "machine-recognized" : "review-required",
     usable,
     reason: usable ? "explicit-rights-evidence" : rawRights ? "rights-unknown-or-restricted" : "rights-missing",
     provider,
@@ -318,7 +314,11 @@ export function normalizeArchivalCandidate(provider, query, data) {
   const recordUrl = data.recordUrl ?? null;
   if (!providerId) throw new ProviderAdapterError(provider, "candidate-malformed", "candidate needs a provider item id", {providerId});
   const rights = data.rights && typeof data.rights === "object" ? data.rights : normalizeArchivalRights(provider, data.rawRights || (["usgs", "noaa-photo"].includes(provider) ? "public-domain" : ""));
-  if (["usgs", "noaa-photo", "dpla"].includes(provider)) {
+  // DPLA records without open-licence evidence pass as review-required (fair-use basis downstream, user ruling 2026-10-23);
+  // USGS and NOAA stay agency public domain only, and an explicit reproduction prohibition is refused everywhere.
+  if (RIGHTS_REPRODUCTION_PROHIBITED_RE.test(rights.rawRights || "")) throw new ProviderAdapterError(provider, "rights-not-usable", "item rights prohibit reproduction");
+  const fairUseArchival = provider === "dpla" && !rights.usable;
+  if (["usgs", "noaa-photo", "dpla"].includes(provider) && !fairUseArchival) {
     const holder = data.rightsHolder || data.copyrightHolder || data.rights_holder || data.copyright_holder || data.providerMetadata?.rightsHolder;
     const agency = provider === "usgs" ? "USGS" : provider === "noaa-photo" ? "NOAA" : "";
     if (holder && (!agency || !new RegExp(`^(?:${agency}|${agency === "USGS" ? "U.S. Geological Survey|United States Geological Survey" : "National Oceanic and Atmospheric Administration"})$`, "i").test(text(holder))))
@@ -1023,7 +1023,8 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   const resolutionState = {requests: 0, totalRequests: 0};
   const maxProviderRequests = qualificationProbe ? 6 : 12;
   let totalAvailable = 0, next = null;
-  for (const rightsUri of DPLA_FILTER_RIGHTS) {
+  // Open-rights passes first (proven yield), then one unfiltered pass for records the fair-use basis admits (user ruling 2026-10-23).
+  for (const rightsUri of [...DPLA_FILTER_RIGHTS, null]) {
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
     let rightsNext = null;
@@ -1031,7 +1032,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     const requestedPage = Math.max(1, Number(page) || 1) + pageIndex;
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, page: requestedPage, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), ...Object.fromEntries(["sourceResource.subject.name", "sourceResource.spatial"].filter(key => nativeQuery?.params?.[key]).map(key => [key, nativeQuery.params[key]])), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, page: requestedPage, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), ...Object.fromEntries(["sourceResource.subject.name", "sourceResource.spatial"].filter(key => nativeQuery?.params?.[key]).map(key => [key, nativeQuery.params[key]])), ...(rightsUri ? {rights: `"${rightsUri}"`} : {}), exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
     if (pageIndex === 0) totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
@@ -1048,7 +1049,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     const id = item.id || item.uri;
     if (!preview) { reject(diagnostics, "no-preview-or-record-url", id); continue; }
     const rightsRaw = [item.rights, source.rights, item.edmRights, item.useRights].map(rightsText).filter(Boolean).join(" | ");
-    if (!normalizeArchivalRights("dpla", rightsRaw).usable || !dplaAllowedRights([item.rights, source.rights, item.edmRights, item.useRights])) { reject(diagnostics, "rights-not-usable", id); continue; }
+    if (RIGHTS_REPRODUCTION_PROHIBITED_RE.test(rightsRaw)) { reject(diagnostics, "rights-not-usable", id); continue; }
     if (!id) { reject(diagnostics, "missing-provider-id"); continue; }
     if (seen.has(String(id))) { reject(diagnostics, "duplicate-provider-id", id); continue; }
     seen.add(String(id));
@@ -1099,17 +1100,6 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact top-level rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }
 
-// Ask Internet Archive only for records whose licence the rights gate can accept, so every returned row is usable
-// (an unfiltered first page is often all-rights-reserved or non-commercial; one shared clause for search and planner).
-// IA's search backend rejects wildcard licence terms, so the accepted licence URLs are enumerated exactly.
-const IA_ALLOWED_LICENSE_URLS = Object.freeze(["http", "https"].flatMap(scheme => ["publicdomain/mark/1.0/", "publicdomain/zero/1.0/", ...["2.0", "2.5", "3.0", "4.0"].flatMap(version => [`licenses/by/${version}/`, `licenses/by-sa/${version}/`])].map(pathPart => `${scheme}://creativecommons.org/${pathPart}`)));
-export const IA_ALLOWED_RIGHTS_QUERY = `(${IA_ALLOWED_LICENSE_URLS.map(url => `licenseurl:"${url}"`).join(" OR ")} OR possible-copyright-status:NOT_IN_COPYRIGHT)`;
-function iaAllowedRights(value) {
-  const raw = rightsText(value);
-  if (!raw) return false;
-  return /not[_ -]?in[_ -]?copyright|public[ -]?domain|publicdomain|creativecommons\.org\/(?:publicdomain|licenses\/(?:publicdomain|by(?:-sa)?)(?:\/|\b))/i.test(raw)
-    && !/under[_ -]?copyright|copyright status unknown|all rights reserved|restricted/i.test(raw);
-}
 
 export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 80, qualificationProbe = false, page = 1} = {}) {
   const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(20, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
@@ -1127,7 +1117,7 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
   for (let pageIndex = 0; pageIndex < 4 && output.length < wanted && metadataRequests < maxMetadataRequests; pageIndex++) {
   const pageNumber = firstPage + pageIndex;
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: nativeQuery?.params?.q || `(${query}) AND (title:(${query}) OR subject:(${query}) OR description:(${query})) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
+    q: nativeQuery?.params?.q || `(${query}) AND (title:(${query}) OR subject:(${query}) OR description:(${query})) AND mediatype:(${requestedType})`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, page: pageNumber, output: "json",
   }), {requestJson: request});
   totalAvailable = Number(search.response?.numFound ?? totalAvailable);
@@ -1172,7 +1162,7 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
     const thumbnail = files.find(file => /thumbnail|__ia_thumb\.jpg/i.test(`${file.format || ""} ${file.name || ""}`));
     const metadata = meta.metadata || {};
     const rawRights = [metadata.licenseurl, metadata.license, metadata.rights, metadata["possible-copyright-status"], doc.licenseurl, doc["possible-copyright-status"]].map(rightsText).filter(Boolean).join(" | ");
-    if (!iaAllowedRights(rawRights)) { reject(diagnostics, "rights-not-usable", doc.identifier); continue; }
+    if (RIGHTS_REPRODUCTION_PROHIBITED_RE.test(rawRights)) { reject(diagnostics, "rights-not-usable", doc.identifier); continue; }
     const actualSize = Number(direct.size);
     const sizeBytes = Number.isFinite(actualSize) && actualSize > 0 ? actualSize : null;
     const durationValue = Number(direct.duration ?? direct.length);
@@ -1458,9 +1448,9 @@ export const archivalProviderAdapters = Object.freeze({
 export function archivalAdapterFingerprintSource(providerId) {
   const shared = [providerResult, addCandidate, normalizeArchivalCandidate, normalizeArchivalRights, rightsText, mediaUrl, findMediaUrl];
   const specific = providerId === "dpla"
-    ? [searchDpla, resolveDplaFullResolution, dplaAllowedRights, dplaPartnerResolution, iiifImageCandidates]
+    ? [searchDpla, resolveDplaFullResolution, dplaPartnerResolution, iiifImageCandidates]
     : providerId === "internet-archive"
-      ? [searchInternetArchive, iaAllowedRights]
+      ? [searchInternetArchive]
       : providerId === "commons-agency"
         ? [searchCommonsAgency, commonsAgencyForQuery, commonsAgencySearchTerm]
         : [archivalProviderAdapters[providerId]];

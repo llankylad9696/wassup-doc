@@ -5,7 +5,7 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import fs from "node:fs";
-import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
+import {buildFairUseAdmission,fairUseFallbackOnlyAt,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {createP05ClaudeBatchJudge,createP05JudgementCache} from "./lib/p05_claude_judge.mjs";
 import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,requirementNeed,acceptedState,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
@@ -80,11 +80,13 @@ export async function produceP05(context){
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
-  for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
+  // Fair-use admitted on relevance (credited_excerpt_policy admission "relevance") is ordered and dispatched with open licences.
+  const fallbackOnly=fairUseFallbackOnlyAt(context.root);
+  for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly}));
   let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
   // Options are re-ranked by measured provider yield as judgements land (p05_demand.json yieldTiers; untested providers sit at the prior).
-  const orderOptions=()=>({...{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands},yieldTiers:config.yieldTiers?.floors,yieldOf:(candidate,requirement)=>measuredAcceptRate(stats,candidate.providerId,contentClassForRequirement(requirement),{prior:config.replenish?.priorAcceptRate||0,weight:config.replenish?.priorWeight||0})});
+  const orderOptions=()=>({...{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly},yieldTiers:config.yieldTiers?.floors,yieldOf:(candidate,requirement)=>measuredAcceptRate(stats,candidate.providerId,contentClassForRequirement(requirement),{prior:config.replenish?.priorAcceptRate||0,weight:config.replenish?.priorWeight||0})});
   let searchPlan=null,searchStages=null;
   const addRateEvidence=(pair,unit)=>{if(unit.status==="DEFERRED")return;const contentClass=contentClassForRequirement(pair.requirement),key=`${pair.candidate.providerId}\0${contentClass}`,row=stats.get(key)||{reviewed:0,accepted:0};row.reviewed++;if(unit.reviewed?.check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")row.accepted++;stats.set(key,row);};
   const frontierForAccepted=()=>{
@@ -162,7 +164,7 @@ export async function produceP05(context){
   };
   // W679 design: a beat whose queue holds no unreviewed option gets its next search step immediately (not after every other beat's
   // queue is exhausted); the final empty-wave call replenishes every open beat.
-  const starved=id=>!(queues.get(id)||[]).some(pair=>!pair.dispatched&&!isFallbackRightsBasis(pair.candidate.rights?.license));
+  const starved=id=>!(queues.get(id)||[]).some(pair=>!pair.dispatched&&(!fallbackOnly||!isFallbackRightsBasis(pair.candidate.rights?.license)));
   const replenish=async({starvedOnly=false}={})=>{
     pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     if(!searchPlan){
@@ -242,7 +244,7 @@ export async function produceP05(context){
     if(!fallback)await replenish({starvedOnly:true});
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
     for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
-    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
+    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback||!fallbackOnly});
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);
   }
