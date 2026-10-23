@@ -67,7 +67,7 @@ export function applyFairUseFallbackFilter({root,candidates=[],checks=[],opportu
 }
 export function sourceCreditText(candidate){
   if(candidate?.providerId==="youtube"){const parsed=parseYoutubeRightsStatement(candidate.rights?.statement||candidate.rights?.rawRights);if(!parsed)throw fail("MISSING_FIELD","YouTube source credit cannot be derived from the rights statement");return `CREDIT: ${parsed.sourceName} / YouTube`;}
-  const providerId=String(candidate?.providerId||"unknown").trim(),provider=({"internet-archive":"Internet Archive",wikimedia:"Wikimedia Commons",loc:"Library of Congress",smithsonian:"Smithsonian",nara:"National Archives",dpla:"DPLA"})[providerId]||providerId;
+  const providerId=String(candidate?.providerId||"unknown").trim(),provider=({"internet-archive":"Internet Archive",wikimedia:"Wikimedia Commons",loc:"Library of Congress",smithsonian:"Smithsonian",nara:"National Archives",dpla:"DPLA",dvids:"DVIDS"})[providerId]||providerId;
   const raw=candidate?.rights?.originalRights||{};
   const creator=[raw.creator,raw.institution,raw.originatingAgency,candidate?.creator].find(value=>typeof value==="string"&&value.trim()&&value.trim().toLowerCase()!=="unknown");
   return creator?`CREDIT: ${creator.trim().replace(/\s+/g," ").slice(0,96)} / ${provider}`:`CREDIT: ${provider}`;

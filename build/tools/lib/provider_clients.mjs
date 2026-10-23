@@ -17,6 +17,7 @@ import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
 import {archivalAdapterFingerprintSource, archivalProviderAdapters, fetchUsgs3depProfile, searchUsgs3depDemTiles} from "./providers/archival_sources.mjs";
 import {searchWebDiscovery} from "./providers/web_discovery.mjs";
+import {searchDvids} from "./providers/dvids.mjs";
 import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
@@ -1482,7 +1483,7 @@ function fixtureLicenceToken(asset) {
   });
 }
 
-const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, "web-discovery":searchWebDiscovery, "usgs-3dep":usgs3dep, "nasa-svs":nasaSvs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, dvids:searchDvids, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, "web-discovery":searchWebDiscovery, "usgs-3dep":usgs3dep, "nasa-svs":nasaSvs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 
 // CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
 // any change to what the providers can actually return. That was fine while every provider was a

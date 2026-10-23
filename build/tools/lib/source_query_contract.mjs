@@ -29,6 +29,7 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   openverse: contract(["keyword"], "media-search", "https://api.openverse.org/v1/{images|audio}/"),
   nara: contract(["keyword"], "records-search", "https://catalog.archives.gov/api/v2/records/search"),
   dpla: contract(["keyword"], "items-search", "https://api.dp.la/v2/items"),
+  dvids: contract(["keyword"], "search-and-asset", "https://api.dvidshub.net/search"),
   "noaa-photo": contract(["keyword"], "photo-search", "https://www.noaa.gov/digital-library"),
   usgs: contract(["keyword"], "sciencebase-search", "https://www.sciencebase.gov/catalog/items"),
   "usgs-3dep": contract(["spatial"], "terrain-profile-and-dem-tiles", "https://api.water.usgs.gov/nldi/pygeoapi/processes/nldi-xsatendpts/execution"),

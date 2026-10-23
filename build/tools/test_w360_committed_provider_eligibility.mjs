@@ -11,7 +11,7 @@ const registry = JSON.parse(fs.readFileSync(`${root}/build/config/provider_regis
 const contracts = JSON.parse(fs.readFileSync(`${root}/build/config/provider_contracts.json`,"utf8"));
 const audit = JSON.parse(fs.readFileSync(`${root}/build/config/provider_docs_audit.json`,"utf8"));
 const mediaTiers = new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
-const expected = ["brandfetch","commons-agency","dpla","europeana","freesound","internet-archive","klipy","loc","logo-dev","nara","nasa","nasa-3d","nasa-svs","noaa-photo","openverse","pexels","pixabay","polyhaven","smithsonian","unsplash","usgs","usgs-3dep","web-discovery","wikimedia","youtube"].sort();
+const expected = ["brandfetch","commons-agency","dpla","dvids","europeana","freesound","internet-archive","klipy","loc","logo-dev","nara","nasa","nasa-3d","nasa-svs","noaa-photo","openverse","pexels","pixabay","polyhaven","smithsonian","unsplash","usgs","usgs-3dep","web-discovery","wikimedia","youtube"].sort();
 const derivedIds = registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
 assert.deepEqual(derivedIds,expected,"enabled real-provider census changed");
 assert.ok(registry.providers.some(row=>row.id==="trove"&&row.enabled===false),"Trove remains registered and disabled");
