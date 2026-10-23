@@ -56,7 +56,10 @@ export function buildCutReport({allocation, requirements, candidates, chapters =
   });
   const reasons = {};
   for (const row of rows) reasons[row.cutReason] = (reasons[row.cutReason] || 0) + 1;
-  return {rows, chapterRates, reasons, units: (allocation.beats || []).length};
+  // W711: the SELECTED timeline's mix by screen time (P06 only projects what the inventory could support).
+  const totalMs = rows.reduce((sum, row) => sum + row.ms, 0), share = predicate => totalMs ? Number((rows.filter(predicate).reduce((sum, row) => sum + row.ms, 0) / totalMs).toFixed(4)) : 0;
+  const selectedMix = {totalMs, real: share(row => ["video", "open-video", "image", "open-photo", "still", "document"].includes(row.kind)), moving: share(row => ["video", "open-video"].includes(row.kind)), designed: share(row => row.kind === "designed")};
+  return {rows, chapterRates, reasons, selectedMix, units: (allocation.beats || []).length};
 }
 
 export function renderCutReport(report, {episode, stageId, sheets = []}) {
@@ -64,6 +67,7 @@ export function renderCutReport(report, {episode, stageId, sheets = []}) {
   const lines = [`# ${episode} cut report (${stageId} allocation)`, "",
     `${report.units} allocation units -> ${report.rows.length} shots; held shots (one shot over several beats): ${report.rows.filter(row => row.coveredBeatIds.length > 1).length}.`,
     `Cut reasons: ${Object.entries(report.reasons).map(([key, value]) => `${key} ${value}`).join(", ")}.`,
+    `Selected mix by screen time: real ${report.selectedMix.real}, moving footage ${report.selectedMix.moving}, designed ${report.selectedMix.designed} (of ${(report.selectedMix.totalMs / 1000).toFixed(0)} s). Designed shots carrying real footage underneath count as designed here.`,
     `Flagged shots: ${flagged.length} (BRIEF < ${CUT_FLAGS.briefMs / 1000} s, READ_TIME designed < ${CUT_FLAGS.designedReadMs / 1000} s, STILL_LONG > ${CUT_FLAGS.stillHoldMs / 1000} s, QUICK_CALLBACK same media within ${CUT_FLAGS.callbackMs / 1000} s).`,
     ...(sheets.length ? ["", `Contact sheets (one mid-shot frame per shot, in shot order): ${sheets.join(", ")}`] : []),
     "", "## Cut rate by chapter", "", "| Chapter | Shots | Cuts/min | Held shots |", "|---|---|---|---|",

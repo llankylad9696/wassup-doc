@@ -18,6 +18,7 @@ assert.equal(report.rows.length, 5, "the film held over beats a and b is one sho
 assert.deepEqual(report.rows[0].coveredBeatIds, ["a", "b"]);
 assert.deepEqual(report.rows.map(row => row.flags.join(" ")), ["", "BRIEF", "READ_TIME", "STILL_LONG QUICK_CALLBACK", "QUICK_CALLBACK"]);
 assert.deepEqual(report.chapterRates, [{chapterId: "ch-1", shots: 5, cutsPerMinute: 5, held: 1}]);
+assert.deepEqual(report.selectedMix, {totalMs: 20000, real: 0.85, moving: 0.45, designed: 0.15}, "screen time of the selected shots, not inventory");
 const text = renderCutReport(report, {episode: "EP000", stageId: "P08"});
 assert.match(text, /6 allocation units -> 5 shots; held shots \(one shot over several beats\): 1\./);
 assert.match(text, /\| 1 \| 0:00\.0 \| 6\.0 s \| video film \| video \| 2 \| first-shot \|  \|/);
