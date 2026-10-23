@@ -15,6 +15,7 @@ const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../
 const expectedEligible=["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"];
 const unavailableIds=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
 const qualificationInputs=["build/config/provider_registry.json","build/config/provider_contracts.json","build/config/provider_docs_audit.json","build/config/provider_qualification_policy.json"];
+export const FIXTURE_SPARSE_PATTERNS=["/*","!/plan/orders/","/plan/orders/W287/","!/archive/"];
 const hashBytes=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const requireCondition=(condition,message)=>{if(!condition)throw new Error(message);};
 const equalBytes=(left,right,message)=>requireCondition(Buffer.from(left).equals(Buffer.from(right)),message);
@@ -45,6 +46,9 @@ function cloneAtCapturedSource({canonicalRepo,destination,processTemp}){
   requireCondition(after===before,"source HEAD changed during shared fixture clone");
   git(destination,["cat-file","-e",`${before}^{commit}`],{tempRoot:processTemp});
   git(destination,["update-ref","refs/heads/w358-fixture",before,"0".repeat(before.length)],{tempRoot:processTemp});
+  // Half the tracked files are order history and archives no fixture path reads; checking them out twice per fixture was most
+  // of these tests' wall clock. Engine-tree identity reads git objects, so a sparse working tree leaves it unchanged.
+  git(destination,["sparse-checkout","set","--no-cone",...FIXTURE_SPARSE_PATTERNS],{tempRoot:processTemp});
   git(destination,["checkout","w358-fixture"],{tempRoot:processTemp});
   requireCondition(git(destination,["rev-parse","HEAD"],{tempRoot:processTemp})===before,"fixture checkout differs from captured source HEAD");
   git(destination,["config","user.name","Fixture"],{tempRoot:processTemp});

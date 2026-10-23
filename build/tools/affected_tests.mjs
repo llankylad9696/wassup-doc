@@ -1111,9 +1111,10 @@ export function loadAffectedTestMap(root = process.cwd()) {
   return map;
 }
 
-export function selectAffectedTests(root, changedFiles, {testFiles = walkTests(root), map = loadAffectedTestMap(root)} = {}) {
+// closureCache may be shared across calls on one unchanged tree: every call otherwise re-reads and re-parses every test's
+// import closure (four real-repo selections took 152 s).
+export function selectAffectedTests(root, changedFiles, {testFiles = walkTests(root), map = loadAffectedTestMap(root), closureCache = new Map()} = {}) {
   const changed = [...new Set(changedFiles.map(normalize))].sort((a, b) => a.localeCompare(b));
-  const closureCache = new Map();
   const selected = new Set();
   for (const test of testFiles) {
     const closure = dependencyClosure(root, test, closureCache);
@@ -1201,6 +1202,8 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
+  // Piped pool stderr is otherwise dropped; its PRESHIP_ telemetry (memory waits) belongs in the preship log.
+  for (const line of String(child.stderr || "").split(/\r?\n/)) if (line.startsWith("PRESHIP_")) process.stderr.write(`${line}\n`);
   const after = status(root);
   if (after !== before) {
     // W541: no silent serial re-run of the whole pool (ship 102 lost ~35 min that way after one test wrote build/.tmp).
