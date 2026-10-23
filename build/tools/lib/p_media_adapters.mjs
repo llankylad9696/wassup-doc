@@ -181,7 +181,11 @@ export async function planProviderSearch({context, requirements, fillProviders =
           }
         }
       }
-      catch(error){if(error instanceof ReferenceError||error instanceof SyntaxError)throw error;if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
+      catch(error){if(error instanceof ReferenceError||error instanceof SyntaxError)throw error;
+        // One requirement whose variant cannot be built (e.g. its protected anchors do not fit the provider's query) skips that
+        // requirement only, under its real reason. Refusing the whole provider here dropped Wikimedia, NARA, Internet Archive,
+        // DPLA and seven more for every EP001 requirement because 3-34 of 379 failed (P04 2026-10-23).
+        if(structuredContext){skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:error.code||"VARIANT_UNBUILDABLE",reason:`variant-unbuildable:${String(error.message||error).slice(0,160)}`,query:null});continue;}throw error;}
     }
     if(protectedContextRefused)continue;
     eligible.push(providerId);queryRows.push(...providerVariants);
@@ -189,7 +193,7 @@ export async function planProviderSearch({context, requirements, fillProviders =
   }
   const providerIds = allProviderIds;
   const providerPreflight = typeof context?.services?.providerPreflight === "function" ? await context.services.providerPreflight({context, providerIds}) : pProviderPreflightFromQualification({qualification, providerIds, registry, contractDoc});
-  const planningSkips=[...skippedProviders.map(row=>({providerId:row.providerId,requirementId:null,code:row.code||"PROVIDER_SKIPPED",reason:row.reason,query:null})),...skippedVariants.map(row=>({providerId:row.providerId,requirementId:row.requirementId,code:row.code,reason:"variant-context-mismatch",query:row.query??null}))];
+  const planningSkips=[...skippedProviders.map(row=>({providerId:row.providerId,requirementId:null,code:row.code||"PROVIDER_SKIPPED",reason:row.reason,query:null})),...skippedVariants.map(row=>({providerId:row.providerId,requirementId:row.requirementId,code:row.code,reason:row.reason||"variant-context-mismatch",query:row.query??null}))];
   if(planningSkips.length)providerPreflight.planningSkips=planningSkips;
   const plan={providers,queryRows,eligibleProviderIds:eligible,allProviderIds,providerPreflight,coverageBlockers:planningSkips.length?planningSkips:[]};
   providerSearchPlanRequirements.set(plan,requirements);
