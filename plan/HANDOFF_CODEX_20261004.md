@@ -7310,3 +7310,27 @@ NEXT: answer P05 waves -> P05 receipt: compare P05_DEMAND met (was 3/379) and ch
   Nothing implemented until the user answers.
 NEXT: keep answering P05 waves -> P05 receipt (P05_DEMAND met vs 3/379, provider mix) -> P06. In parallel on scc-break:
   DVIDS adapter + tests once the key line is fixed; rights change once decided; one batched ship after P05.
+
+## UPDATE 555 (2026-10-23 ~14:55Z, Opus, new account): rights relaxed (user answered); P05 waves answered; ship pending P05
+- User answered the UPDATE 554 rights question (verbatim in DECISIONS "Fair-use on relevance with strike guard"): relax, keep
+  the guards competitors rely on. Built 983922bd7 (scc-break) = 01d7b2678 (root), NOT shipped:
+  credited_excerpt_policy admission "relevance" (fair-use competes with open licences; P05 orders/dispatches both together; P06
+  fallback filter is a no-op), caps 15 s / 60 s per source / 40% runtime, policy.strikeGuard (networks + news agencies, footage
+  houses incl. British Pathe/CriticalPast/Periscope/Getty/AP/Reuters, studios, leagues, labels) enforced in
+  buildFairUseAdmission; Internet Archive licence allow-list query removed; DPLA open-rights passes + one unfiltered pass;
+  records without open evidence -> fair-use basis; "no reproduction" prohibitions refused (shared
+  RIGHTS_REPRODUCTION_PROHIBITED_RE in rights_licenses.mjs). Registry row fair-use-transformative-excerpt-fallback updated.
+  HARDCODED edits: credited_excerpt_policy.json, rule_registry.json (adopt-release repins).
+  Tests: test:affected --base HEAD 336 pass; the 5 failures fixed (arch regression cap, w360 DPLA pass, P05/P06 fixtures
+  without the policy -> fairUseFallbackOnlyAt) except test_title_safe_containment, which fails only in the scc-break worktree
+  (no node_modules/hyperframes) and passes at root.
+- Not done (decided): pre-1931 public-domain-by-date reclass; USGS/NOAA unchanged; Europeana/Openverse keep open filters;
+  provider_contracts.json youtube rightsPolicy text still says "admitted only when no open-licence" (AUTO snapshot; update via
+  its updater route, descriptive only).
+- EP001: P05 running (engine 68f7653). This account answered ~220 Haiku bridge requests in 7 waves, all submitted, 0 invalid.
+  Bridge re-registered 14:13Z (expires ~15:43Z; re-register before then: node plan/tools/claude_bridge.mjs register).
+  Waiter (session-local scratchpad bridge_wait.sh): loops pending-groups every 30 s, exits 150 s after Haiku requests appear
+  or when watch_p_job's firstRequired leaves P05. Recreate it on a new account.
+- DVIDS still blocked on the user's .env line 163 (DVIDS_KEY=<public key>).
+NEXT: keep answering P05 waves -> P05 receipt (P05_DEMAND met vs 3/379; provider mix) -> ONE batched ship: 01d7b2678 rights
+  (+ DVIDS adapter if the key line is fixed) -> P04 reruns with IA/DPLA widened and P05 judges fair-use on relevance.
