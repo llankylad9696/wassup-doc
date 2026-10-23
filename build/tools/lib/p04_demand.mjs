@@ -10,7 +10,7 @@ const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const idOf = row => row?.opportunityId || row?.requirementId || row?.id;
 const mediaClass = row => row?.mediaType || row?.requestedMediaType || row?.inventoryQuery?.mediaKind || row?.context?.mediaType || "visual";
 const tierClass = row => contentClassFor({...p03PlannerFields(row),...row,visualRole:row?.visualRole||row?.visualPlan?.visualRole});
-const SUBJECT_TIER_CLASSES = new Set(["historical", "named-landmark", "people-events", "maps-documents"]);
+const SUBJECT_TIER_CLASSES = new Set(["historical", "named-landmark", "modern-landmark", "people-events", "maps-documents"]);
 const LAST_RESORT_TIER = 4;
 const KINDS = Object.freeze(["footage","still","designed","generated","evidenceCard"]);
 const visualKind = candidate => {
