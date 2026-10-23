@@ -53,7 +53,12 @@ try {
   openCheckpointStore({root, runId, stageId: "P04"}).writeCheckpoint(pageId, {runId, workUnitId: pageId, inputHashes, status: "running", attempt: 1, retryClass: "transport"});
   assert.throws(() => openCheckpointStore({root, runId, stageId: "P05"}).readCheckpoint(pageId), /stored checkpoint stage differs/);
   assert.equal(openCheckpointStore({root, runId}).readCheckpoint(pageId).stageId, "P04");
-  assert.match(fs.readFileSync(new URL("./lib/p_media_adapters.mjs", import.meta.url), "utf8"), /context\.checkpointStore\?\.stageId\?openCheckpointStore\(\{root:context\.root,runId:context\.runId\}\)/);
+  const adapters = fs.readFileSync(new URL("./lib/p_media_adapters.mjs", import.meta.url), "utf8");
+  assert.equal((adapters.match(/checkpointStore:context\.checkpointStore/g) || []).length, 0, "every provider-frontier entry uses frontierCheckpointStore");
+  const {frontierCheckpointStore} = await import("./lib/p_media_adapters.mjs");
+  const neutral = await frontierCheckpointStore({root, runId, checkpointStore: openCheckpointStore({root, runId, stageId: "P05"})});
+  assert.equal(neutral.stageId, null);
+  assert.equal(neutral.readCheckpoint(pageId).stageId, "P04");
   console.log("CHECKPOINT STORE PASS: atomic persistence, stable completion reuse, stale rejection, bounded retry, and terminal recovery");
 } finally {
   removeTempDirSafe(root);
