@@ -48,7 +48,7 @@ test("rights licences keep fair-use out of the open-licence list",()=>{
 });
 
 test("credited excerpt policy declares the fair-use fallback",()=>{
-  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[15,60,0.40]);assert.equal(policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission,"relevance");assert.deepEqual([policy.maximumYoutubeRuntimeShare,policy.maximumContinuousThirdPartySeconds],[0.15,20]);
+  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],false,"user 2026-10-23: no automated YouTube audiovisual download for any basis");assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[15,60,0.40]);assert.equal(policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission,"relevance");assert.deepEqual([policy.maximumYoutubeRuntimeShare,policy.maximumContinuousThirdPartySeconds],[0.15,20]);
 });
 
 test("fair-use is admitted on relevance beside open-licence candidates; fallback-only mode still denies",()=>{

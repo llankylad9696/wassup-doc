@@ -5163,6 +5163,30 @@
       "status": "enforced"
     },
     {
+      "id": "youtube-no-automated-audiovisual-download",
+      "statement": "User 2026-10-23 (verbatim): \"Turn off automated YouTube audiovisual downloads; keep YouTube for metadata/research only and use creator-permission or licensed YouTube clips only when I supply them.\" The youtube media route is excluded from every automated discovery, recovery and transfer (qualifyProviderRoutes, the shared choke point) unless credited_excerpt_policy.json discovery explicitly permits automated download; a missing policy or permission fails closed. The 15% YouTube / 20 s continuous / 15 s excerpt / 40% fair-use caps stay as internal editorial limits, not a safe harbour.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-23 YouTube downloads off; build/config/credited_excerpt_policy.json discovery",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/fair_use_policy.mjs",
+          "symbol": "automatedDownloadBlockedProviders"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_media_adapters.mjs",
+          "symbol": "qualifyProviderRoutes"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_youtube_download_off.mjs",
+          "symbol": "test_youtube_download_off: PASS",
+          "assertion": "assert.deepEqual(automatedDownloadBlockedProviders(root), [\"youtube\"], \"the committed policy blocks the YouTube media route\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "platform-compliance-p10-hard-check-and-ai-label",
       "statement": "P10 hard-blocks graph originality violations against the P00-frozen platform policy and binds a top-left on-screen reconstruction label to every generated visual asset in its chapter inputs.",
       "source": "plan/orders/W688/W688.opus.md: P10 compile and on-screen reconstruction label requirements",
