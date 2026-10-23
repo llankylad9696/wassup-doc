@@ -66,7 +66,8 @@ async function testInjectedCollectorAndRawCache() {
     assert.equal(collectorCalls, 1);
     assert.ok(fs.existsSync(path.join(tempRoot, "comments", "comments_raw.jsonl")));
 
-    const second = await runAudienceInsightsCli({ argv, root: tempRoot, env: {}, collector, now: "2026-10-22T10:00:00.000Z", printSummary: false });
+    // The raw cache ages against the file's real mtime, so the second run is two days after the wall clock, not a fixed date.
+    const second = await runAudienceInsightsCli({ argv, root: tempRoot, env: {}, collector, now: new Date(Date.now() + 2 * 86400000).toISOString(), printSummary: false });
     assert.equal(second.rawCacheReused, true, "raw rows younger than seven days are reused");
     assert.equal(collectorCalls, 1, "fresh raw cache skips the injected collector");
     assert.equal(second.insights.commentCount, 3);
