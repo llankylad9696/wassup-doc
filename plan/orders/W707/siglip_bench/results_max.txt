@@ -1,0 +1,12 @@
+n 691 metric max
+AUC global IDEAL+SUB vs rest 0.592 | accept(incl GENERIC) vs REJECT 0.596
+AUC centred-in-req IDEAL+SUB 0.529 | accept vs REJECT 0.538
+global keep 1 of accepts: drops 0 / 450 rejects (0.0%), loses IDEAL+SUB 0
+global keep 0.99 of accepts: drops 0 / 450 rejects (0.0%), loses IDEAL+SUB 0
+global keep 0.98 of accepts: drops 4 / 450 rejects (0.9%), loses IDEAL+SUB 1
+global keep 0.95 of accepts: drops 22 / 450 rejects (4.9%), loses IDEAL+SUB 7
+centred keep 1 of accepts: drops 5 / 450 rejects (1.1%), loses IDEAL+SUB 0
+centred keep 0.99 of accepts: drops 16 / 450 rejects (3.6%), loses IDEAL+SUB 2
+centred keep 0.98 of accepts: drops 20 / 450 rejects (4.4%), loses IDEAL+SUB 4
+centred keep 0.95 of accepts: drops 39 / 450 rejects (8.7%), loses IDEAL+SUB 9
+reqs 69 mean judgements to first accept: random 2.12 siglip order 1.97

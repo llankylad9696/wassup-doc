@@ -7207,3 +7207,17 @@ batch into the next ship after P05 completes.
   Lock .tmp/ship_release.active. Keep the host QUIET for the whole ship (director timing runs made ab/ac phases 2-2.5x slower).
 - Stage explicit paths only, never git commit -a. Haiku-only subagents. get_usage at checkpoints; refresh an UPDATE at every
   state change.
+
+## UPDATE 549 (2026-10-23 ~12:50Z, Opus, new account): review-architecture assessment W707; Gemini re-ask fix f5b4a213c
+- New account (5h 2%, weekly 0% at 11:48Z). Answered 4 P05 bridge waves (~100 Haiku requests), all submitted.
+- CORRECTION to UPDATE 547: Haiku does NOT confirm Gemini accepts (P05_CONFIRM_GRADES empty since W607). All 733 Haiku rows are
+  haiku-after-gemini-unknown; 253 of 265 recent ones = "P05 judge answer is not JSON" from Gemini (a live replay parses, so it
+  is intermittent). Fix f5b4a213c (root + scc-break, NOT shipped): whole unparseable Gemini answer re-asked twice 2 s apart,
+  receipt geminiFallbackDetail = finish reason + length. test_p05_claude_judge + test_w688e pass.
+- W707 (plan/orders/W707/assessment.md): user's outside proposal reviewed item by item. Measured SigLIP pre-filter on 691 real
+  pairs: AUC 0.59-0.63, near chance within a requirement -> NO embedding stage (DECISIONS row 2026-10-23). Found an accuracy
+  defect: exact dates (e.g. "June 6, 1933") marked SATISFIED from pixels in 140 cases; the normalizer drops the archive record
+  date, and P06 recovery admits only all-SATISFIED context -> next build item: record-date era gate (design in W707 Finding A).
+- RUNNING: EP001 P05 (autopilot); scratchpad bridge_wait.sh watcher (session-local). Durable route unchanged (UPDATE 548).
+NEXT: keep answering P05 waves -> build record-date era gate on scc-break (focused tests) -> after P05 receipt, ONE ship with
+f5b4a213c + era gate -> watch P06.

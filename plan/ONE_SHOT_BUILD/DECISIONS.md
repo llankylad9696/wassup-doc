@@ -297,3 +297,14 @@ dependents. A unit rerun with unchanged identity (REUSE_DEFECT / REUSE_MISS) blo
 not a backlog row. Enforcement: a resumability inventory (every long process, its unit, receipt and resume entry point) with a
 test that fails when a long process has no resume path; registry row "every-long-process-resumable". A failed ship resumes:
 the next ship reruns only the failed tests plus tests whose traced inputs changed, then continues to release.
+
+## 2026-10-23 P05 review architecture: no embedding pre-filter; record dates date the image (director, W707)
+User 2026-10-23 asked whether an embedding pre-filter -> Flash-Lite -> Haiku review design would help, as a top professional
+would decide. Measured on 691 real EP001 P05 pairs (plan/orders/W707): local SigLIP base separates accepts from rejects at
+AUC 0.59-0.63 globally and 0.53-0.57 within a requirement; it drops at most ~2% of rejects without losing accepts. Rule: no
+embedding pre-filter or embedding ranking stage in P05; a stronger embedder is re-tested on the W707 benchmark before it can
+be proposed again. Scene detection, beat-level structured judging and the separate rights gate already exist and stay.
+Rule: a calendar date or named dated event in a beat is satisfied only by the source record (catalogue date or caption),
+never by visual evidence alone; pixels may only show consistency with the era (W707 Finding A: 140 exact dates were marked
+SATISFIED from images). Haiku judges only what Gemini leaves UNKNOWN (unchanged since W607); an unparseable Gemini answer is
+re-asked before Haiku.
