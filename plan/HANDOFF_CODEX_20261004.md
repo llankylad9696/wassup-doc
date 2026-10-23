@@ -7414,3 +7414,18 @@ NEXT: ship ag (background, plan/orders/W449/ship_20261023ag_runner.out, SHIP_AG_
   after running, or reaching P07), p06_shadow.mjs.
 NEXT: ship ah (D + safeguards + cut report + YouTube off) with the host QUIET -> adoption queues at a stage boundary -> answer
   P05 bridge waves -> P05 receipt (met; provider mix) -> P06 by time -> P07 (holds) -> cut_report after P08 -> render -> review.
+
+## UPDATE 560 (2026-10-23 ~18:30Z, Opus): ship ah RELEASED (engine ed14539, root 8090ea95f, pushed); adoption queued at P05->P06 boundary; EP001 P05 live
+- Ship ah EXIT 0: preship 19:27-20:19, release 8090ea95f "engine ed14539 from 953bee7" = part D v1 hold-or-cut + approved-span
+  continuation + cut_report + YouTube audiovisual downloads OFF + receipt-sync traceable forms. P05 was already running (started
+  20:03 under ag engine d132723), so the ship queued adoption "for next stage boundary" (ship 1792776250063-9608); the supervisor
+  (pid 19572) and P05 (pid 27832) kept running. Root pushed to origin codex/astra (ada1a8946..8090ea95f).
+- EP001 P05 bridge waves 1-2 answered (21 Haiku requests via bridge-haiku subagents, submitted). The old Opus request 4a1626d2
+  (2026-10-22) stays ignored. Waiter: scratchpad bridge_wait.sh P06 (session-local).
+- Ship wall-clock review (W530): preship 3,108 s vs 958 s baseline (host was quiet this time: only bridge reads). The ship
+  review names test_engine_release_train.mjs 3,779 s as REUSE_DEFECT on the critical path. Reuse defects (5):
+  test_p_stage_trace_paths_only + test_w538_trace_tools (trace-foreign/missing-child), test_title_safe_containment (shell-exec),
+  test_still_motion (python untraced reads), test_w705d_receipt_fixture_current (OVERBROAD_IDENTITY candidateEngineTree).
+  To diagnose while P05 runs; fixes ride the next batched ship.
+NEXT: P05 waves -> P05 receipt (P05_DEMAND met?; provider mix) -> boundary adoption of ah -> P06 by narration time -> P07 holds
+  -> cut_report after P08 -> render -> P10_HOLD_NOT_EXTENDED lines -> contact sheets -> side-by-side review of 2-3 sections.
