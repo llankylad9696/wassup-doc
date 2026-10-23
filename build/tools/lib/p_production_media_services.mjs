@@ -172,6 +172,9 @@ export function createProductionMediaServices({context}={}){
   const routes=createPRouteClients({context:routeContext});
   const pAudio=createGeminiPAudioAuditionServices({context:routeContext});
   return {
+    // P05 preview-first review downloads previews through this route; it was built here but never returned, so every preview
+    // candidate deferred CAPABILITY_UNAVAILABLE "preview media download route is unavailable" (EP001 P05 met 3/379, 2026-10-23).
+    downloadMedia,
     audioAuditionTransport:request=>pAudio.observe(request),
     audioAuditionReviewer:request=>pAudio.review(request),
     materializeCandidate:args=>materialize({context:routeContext,...args,runId:args?.runId||frozenContext.runId,expectedMediaKind:args?.expectedMediaKind||kindOf(args?.candidate?.mediaType)}),
