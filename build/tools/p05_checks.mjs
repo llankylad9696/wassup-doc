@@ -25,6 +25,7 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
 export const P05_CONTENT_DEFER_MIN=10;
+export const P05_CAPABILITY_OUTAGE_SHARE=0.25;
 function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
 const requirementId=row=>row?.opportunityId||row?.requirementId||row?.id;
 // Match P04's tierClass exactly: contentClassFor over p03PlannerFields plus the requirement.
@@ -78,7 +79,7 @@ export async function produceP05(context){
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
-  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
+  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
   let searchPlan=null,searchStages=null;
   const addRateEvidence=(pair,unit)=>{if(unit.status==="DEFERRED")return;const contentClass=contentClassForRequirement(pair.requirement),key=`${pair.candidate.providerId}\0${contentClass}`,row=stats.get(key)||{reviewed:0,accepted:0};row.reviewed++;if(unit.reviewed?.check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")row.accepted++;stats.set(key,row);};
@@ -116,6 +117,7 @@ export async function produceP05(context){
     }
   };
   const record=async(pair,unit)=>{
+    checkOutcomes++;if(unit.status==="DEFERRED"&&unit.cause?.code==="CAPABILITY_UNAVAILABLE")capabilityDeferred++;
     if(unit.status==="DEFERRED"&&!candidateContentCodes.has(unit.cause?.code)&&(pair.deferAttempts||0)<2){pair.deferAttempts=(pair.deferAttempts||0)+1;pair.dispatched=false;pair.notBefore=Math.max(Date.now()+5000,Date.parse(unit.cause?.nextEligibleAt||"")||Date.now()+30000);transportRequeued++;return;}
     if(unit.status==="DEFERRED")transportDeferred++;
     addRateEvidence(pair,unit);
@@ -240,6 +242,9 @@ export async function produceP05(context){
   }
   budget.save();
   pauseAtBoundary();
+  // A capability outage is infrastructure, not editorial scarcity: completing would hand P07 an empty pool as if it were
+  // the market (EP001 2026-10-23: 2415 of 2745 checks deferred CAPABILITY_UNAVAILABLE, met 3 of 379, stage COMPLETED_VALID).
+  if(checkOutcomes>=5&&capabilityDeferred/checkOutcomes>P05_CAPABILITY_OUTAGE_SHARE)throw Object.assign(new Error(`P05 capability outage: ${capabilityDeferred} of ${checkOutcomes} candidate check outcomes deferred CAPABILITY_UNAVAILABLE`),{code:"CAPABILITY_UNAVAILABLE"});
   const reason=budget.expired()?"budget":"options-exhausted";
   const demand=p05Handoff(requirements,queues,finished,config,reason);
   const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
