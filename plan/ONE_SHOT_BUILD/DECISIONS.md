@@ -365,3 +365,13 @@ Disposition table: plan/orders/W711/assessment.md (27 items: ADOPT / ALREADY / R
   P06 feasible coverage (projected mix by narration time), P07/P08 selected coverage (plan/tools/cut_report.mjs selected mix by
   screen time, cut reasons), P10 render behaviour (P10_HOLD_NOT_EXTENDED lines), then a side-by-side human review of 2-3 rendered
   sections (W710 F) before W710 is called a quality success.
+
+## 2026-10-23 YouTube downloads off (user; SUPERSEDES the YouTube download parts of "Fair-use YouTube alongside archives" and "Sourcing order: archives, web discovery, fair-use YouTube")
+User 2026-10-23 (verbatim, answering the round-2 question): "Turn off automated YouTube audiovisual downloads; keep YouTube for
+metadata/research only and use creator-permission or licensed YouTube clips only when I supply them."
+Rule: no automated stage discovers, recovers or transfers YouTube audiovisual media (credited_excerpt_policy.json discovery
+automatedYouTubeAudiovisualDownload false and no rights basis permitted; enforced at qualifyProviderRoutes, fails closed).
+YouTube stays for research: Data API metadata, competitor decomposition, vidIQ/NexLev. A clip the user supplies with
+creator-permission or licence evidence enters through the registered-excerpt route with that rights basis. Fair-use stays
+available for archival records (IA, DPLA) behind the strike guard; the YouTube caps remain as internal limits.
+Measured cost for EP001: none (0 YouTube candidates of 1,017 in the last P05 run).
