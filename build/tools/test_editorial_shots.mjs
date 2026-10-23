@@ -51,19 +51,40 @@ test("variety: a hold is not an adjacent repeat; a replay after a cut still is",
   assert.ok(codes([row("a", 0, 3000, "film"), row("b", 3000, 6000, "film"), row("c", 6000, 9000, "film")]).includes("VARIETY_ADJACENT_REPEAT"), "past the hold limit the film restarts: a repeat");
 });
 
-test("P10 continues held footage from the shot's source window and keeps it inside the clip", () => {
+test("P10 continues held footage only inside source the judge approved for each beat (W711)", () => {
   const rows = [row("a", 0, 3000, "film"), row("b", 3000, 6000, "film")];
   const heldUnitMap = heldUnits(buildEditorialShots(rows, holds));
   const renderGraph = {nodes: [{nodeId: "n-a", kind: "visual", beatId: "a", wordStartMs: 0, wordEndMs: 3000, assetId: "asset-film"}, {nodeId: "n-b", kind: "visual", beatId: "b", wordStartMs: 3000, wordEndMs: 6000, assetId: "asset-film"}]};
   const assetManifest = {assets: [{assetId: "asset-film", candidateId: "film", assetKind: "video", sourceOffsetMs: 0}]};
-  let windows = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: new Map([["n-a", {sourceOffsetMs: 20000, score: 0.9}], ["n-b", {sourceOffsetMs: 41000}]])});
-  assert.equal(windows.get("n-b").sourceOffsetMs, 23000, "the second beat plays on from 20 s + 3 s, not a fresh moment");
-  assert.equal(windows.get("n-b").source, "hold-continuation");
-  windows = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: new Map([["n-a", {sourceOffsetMs: 57000}]])});
-  assert.equal(windows.get("n-a").sourceOffsetMs, 54000, "a moment near the clip end starts earlier so the 6 s shot fits");
-  assert.equal(windows.get("n-b").sourceOffsetMs, 57000);
+  const windows = () => new Map([["n-a", {sourceOffsetMs: 20000, score: 0.9}], ["n-b", {sourceOffsetMs: 41000}]]);
+  // Beat b's own check approved 18-30 s: 23-26 s is inside, so the film plays on from 20 s + 3 s.
+  let result = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: windows(), approvedSpans: () => [[18000, 30000]]});
+  assert.equal(result.windows.get("n-b").sourceOffsetMs, 23000);
+  assert.equal(result.windows.get("n-b").source, "hold-continuation");
+  assert.deepEqual(result.extended, ["b@3000"]);
+  // Approved only 40-48 s for beat b: 23-26 s was never checked for it, so b keeps its own judged moment (41 s), no extension.
+  result = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: windows(), approvedSpans: () => [[40000, 48000]]});
+  assert.equal(result.windows.get("n-b").sourceOffsetMs, 41000);
+  assert.deepEqual(result.notExtended.map(row => row.reason), ["outside-approved-moment"]);
+  // Near the clip end the shot is never moved earlier onto unchecked footage: b keeps its own window.
+  result = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: new Map([["n-a", {sourceOffsetMs: 57000}], ["n-b", {sourceOffsetMs: 10000}]])});
+  assert.equal(result.windows.get("n-a").sourceOffsetMs, 57000, "the first unit's judged start is never moved");
+  assert.equal(result.windows.get("n-b").sourceOffsetMs, 10000);
+  assert.deepEqual(result.notExtended.map(row => row.reason), ["past-clip-end"]);
+  // No scene index for the pair (judged whole): the clip itself bounds the continuation.
+  result = continueHeldShots({renderGraph, assetManifest, heldUnitMap, media: holds.media, windows: windows(), approvedSpans: () => null});
+  assert.equal(result.windows.get("n-b").sourceOffsetMs, 23000);
   const stillManifest = {assets: [{assetId: "asset-film", candidateId: "film", assetKind: "image"}]};
   assert.throws(() => continueHeldShots({renderGraph, assetManifest: stillManifest, heldUnitMap, media: holds.media, windows: new Map()}), /not moving footage/);
+});
+
+test("approved spans come from the beat's own eligible checks, merged where moments touch", async () => {
+  const {approvedSourceSpans} = await import("./lib/p05_moment_index.mjs");
+  const check = (requirementId, moments, status = "INDEXED") => ({candidateId: "film", requirementId, decision: "ELIGIBLE_FOR_EDITORIAL_REVIEW", momentIndex: {status}, moments});
+  const checks = [check("op-b", [{startMs: 18000, endMs: 24000}, {startMs: 24000, endMs: 30000}, {startMs: 50000, endMs: 52000}]), check("op-a", [{startMs: 0, endMs: 8000}])];
+  assert.deepEqual(approvedSourceSpans({checks, candidateId: "film", requirementIds: ["op-b"]}), [[18000, 30000], [50000, 52000]]);
+  assert.deepEqual(approvedSourceSpans({checks, candidateId: "film", requirementIds: ["op-z"]}), [], "no eligible check approves nothing");
+  assert.equal(approvedSourceSpans({checks: [check("op-b", [], "UNAVAILABLE")], candidateId: "film", requirementIds: ["op-b"]}), null);
 });
 
 test("the editor prompt states the frozen hold limit", () => {

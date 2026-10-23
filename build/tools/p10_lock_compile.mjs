@@ -14,7 +14,7 @@ import {enforceFairUseCaps,excerptCreditsForGraph,excerptWindowsForGraph} from "
 import {loadPlatformCompliance,segmentsFromGraph,narrationSpans,assessOriginality} from "./lib/platform_compliance.mjs";
 import {syntheticLabelsForGraph} from "./lib/synthetic_labels.mjs";
 import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
-import {momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
+import {approvedSourceSpans,momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
 import {buildEditorialShots,buildHoldContext,continueHeldShots,heldUnits} from "./lib/editorial_shots.mjs";
 import {validateOnScreenNumbers} from "./lib/onscreen_numbers.mjs";
 
@@ -240,7 +240,11 @@ export async function produceP10(context,{generation=null}={}){
   const syntheticLabels=syntheticLabelsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,policy:platformCompliance.policy});
   const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
   // W510: long source videos start at their best-judged moment; fair-use excerpt windows (bound to the original bytes) win.
-  const excerptWindows=continueHeldShots({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,heldUnitMap,media:holdContext.media,windows:momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})})});
+  const unitRows=new Map(boundAllocation.beats.map(row=>[`${row.beatId}@${row.wordStartMs}`,row])),assetOf=new Map(combinedAssets.assets.map(row=>[row.candidateId,row]));
+  const approvedSpansFor=unitKey=>{const row=unitRows.get(unitKey);return approvedSourceSpans({checks,candidateId:row.candidateId,requirementIds:row.opportunityIds,sourceHash:assetOf.get(row.candidateId)?.sourceHash});};
+  const held=continueHeldShots({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,heldUnitMap,media:holdContext.media,approvedSpans:approvedSpansFor,windows:momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})})}),excerptWindows=held.windows;
+  for(const row of held.notExtended)process.stderr.write(`P10_HOLD_NOT_EXTENDED unit=${row.unitKey} shot=${row.shotId} reason=${row.reason}
+`);
   // W513: derivatives (letterbox crop, overlay treatment, archival restore, still upscale). Fair-use windows above are bound to the
   // ORIGINAL source bytes; everything from here on (usage record, chapter inputs, P11) sees the derivative path + sha.
   const framingPolicy=loadFramingPolicy(context.root);

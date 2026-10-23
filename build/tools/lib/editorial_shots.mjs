@@ -100,25 +100,34 @@ export function HOLD_PROMPT_TEXT(policy) {
 }
 
 /**
- * P10: a unit that continues a held video shot plays on from where the shot's first unit started in the source (first window
- * offset + elapsed timeline ms), so the footage never restarts at a beat boundary. Returns a new window map.
+ * P10: a unit that continues a held video shot plays on from where the shot started in the source (first window offset + elapsed
+ * timeline ms), so the footage never restarts at a beat boundary. W711: the continuation must lie inside source the judge approved
+ * for THAT unit's own requirements (`approvedSpans(unitKey)`: merged P05 moments, null = the clip was judged whole) and inside the
+ * clip. Otherwise the unit keeps its own judged window (a cut to another approved moment of the same film), never footage nobody
+ * checked; the shot's start is never moved. Returns {windows, extended, notExtended}.
  */
-export function continueHeldShots({renderGraph, assetManifest, heldUnitMap, windows, media = {}}) {
-  const out = new Map(windows);
+export function continueHeldShots({renderGraph, assetManifest, heldUnitMap, windows, media = {}, approvedSpans = () => null}) {
+  const out = new Map(windows), extended = [], notExtended = [], broken = new Set();
   const assets = new Map((assetManifest?.assets || []).map(row => [row.assetId, row]));
   const nodeByUnit = new Map((renderGraph?.nodes || []).filter(node => node.kind === "visual").map(node => [`${node.beatId}@${node.wordStartMs}`, node]));
-  for (const [unitKey, {holdOffsetMs, firstUnitKey, shotDurationMs}] of heldUnitMap) {
+  const ordered = [...heldUnitMap].sort((a, b) => a[1].holdOffsetMs - b[1].holdOffsetMs);
+  for (const [unitKey, {shotId, holdOffsetMs, firstUnitKey}] of ordered) {
     const node = nodeByUnit.get(unitKey), first = nodeByUnit.get(firstUnitKey);
     if (!node || !first || node.assetId !== first.assetId) throw Object.assign(new Error(`held unit ${unitKey} has no render node continuing ${firstUnitKey}`), {code: "QA_BLOCK"});
     const asset = assets.get(first.assetId);
     if (!["video", "open-video"].includes(asset?.assetKind || asset?.kind)) throw Object.assign(new Error(`held unit ${unitKey} is not moving footage`), {code: "QA_BLOCK"});
-    const base = out.get(first.nodeId), declared = Number.isInteger(base?.sourceOffsetMs) ? base.sourceOffsetMs : Number(asset.sourceOffsetMs || 0);
-    // The whole held shot must fit the source: start earlier when the first unit's moment leaves too little footage after it.
-    const sourceDurationMs = media[asset.candidateId]?.durationMs ?? null;
-    const start = sourceDurationMs !== null && declared + shotDurationMs > sourceDurationMs ? Math.max(0, sourceDurationMs - shotDurationMs) : declared;
-    if (start !== declared) out.set(first.nodeId, {...(base || {}), sourceOffsetMs: start, sourceStartMs: start, sourceEndMs: start + (first.wordEndMs - first.wordStartMs), source: "hold-start"});
-    const span = node.wordEndMs - node.wordStartMs, sourceOffsetMs = start + holdOffsetMs;
-    out.set(node.nodeId, {sourceOffsetMs, sourceStartMs: sourceOffsetMs, sourceEndMs: sourceOffsetMs + span, score: base?.score ?? null, source: "hold-continuation", shotFirstNodeId: first.nodeId});
+    const base = out.get(first.nodeId), start = Number.isInteger(base?.sourceOffsetMs) ? base.sourceOffsetMs : Number(asset.sourceOffsetMs || 0);
+    const span = node.wordEndMs - node.wordStartMs, sourceOffsetMs = start + holdOffsetMs, endMs = sourceOffsetMs + span;
+    const durationMs = media[asset.candidateId]?.durationMs ?? null, approved = approvedSpans(unitKey);
+    const inClip = durationMs === null || endMs <= durationMs;
+    const inApproved = approved === null || approved.some(([from, to]) => from <= sourceOffsetMs && endMs <= to);
+    if (broken.has(shotId) || !inClip || !inApproved) {
+      broken.add(shotId);
+      notExtended.push({unitKey, shotId, sourceOffsetMs, endMs, reason: !inClip ? "past-clip-end" : !inApproved ? "outside-approved-moment" : "earlier-unit-not-extended"});
+      continue;
+    }
+    out.set(node.nodeId, {sourceOffsetMs, sourceStartMs: sourceOffsetMs, sourceEndMs: endMs, score: base?.score ?? null, source: "hold-continuation", shotFirstNodeId: first.nodeId});
+    extended.push(unitKey);
   }
-  return out;
+  return {windows: out, extended, notExtended};
 }
