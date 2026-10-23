@@ -5,10 +5,11 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import fs from "node:fs";
+import {buildCoverageSections} from "./lib/coverage_sections.mjs";
 import {buildFairUseAdmission,fairUseFallbackOnlyAt,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {createP05ClaudeBatchJudge,createP05JudgementCache} from "./lib/p05_claude_judge.mjs";
-import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,requirementNeed,acceptedState,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
+import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,p05CoverageStates,requirementNeed,acceptedState,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {checkpointPair,pairIdentity,candidateContentCodes,closedBeforeContent} from "./lib/p05_pair.mjs";
 import {planProviderSearch,dispatchProviderSearch} from "./lib/p_media_adapters.mjs";
@@ -82,6 +83,8 @@ export async function produceP05(context){
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
   // Fair-use admitted on relevance (credited_excerpt_policy admission "relevance") is ordered and dispatched with open licences.
   const fallbackOnly=fairUseFallbackOnlyAt(context.root);
+  // W710 part B: sections and coverage classes decide when a beat needs no more judging (designed beats never search footage).
+  const coverage=buildCoverageSections(requirements);
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly}));
   let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
@@ -103,6 +106,8 @@ export async function produceP05(context){
   };
   const shareAccepted=async(pair,check)=>{
     if(check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW"||!config.replenish?.shareMaxBeats)return;
+    // Shared offers use each beat's own state: a section-covered context beat still gets the section's accepted shots judged for it
+    // (already downloaded, one judgement) so P07 has a per-beat option until the hold-or-cut allocation pass (W710 D) places spans.
     const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
     const stateById=new Map(states.map(row=>[row.requirementId,row]));let offered=0;
     for(const target of requirements){
@@ -185,7 +190,7 @@ export async function produceP05(context){
         }
       }
     }
-    const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
+    const states=p05CoverageStates(requirements,finished,config,coverage);
     const acceptedFrontier=frontierForAccepted(),mix=projectP04VisualMix(requirements,acceptedFrontier,targets);
     const openStates=states.filter(state=>(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
     if(!openStates.length)return false;
@@ -244,7 +249,7 @@ export async function produceP05(context){
     if(!fallback)await replenish({starvedOnly:true});
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
     for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
-    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback||!fallbackOnly});
+    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback||!fallbackOnly,coverage});
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);
   }
@@ -254,7 +259,7 @@ export async function produceP05(context){
   // the market (EP001 2026-10-23: 2415 of 2745 checks deferred CAPABILITY_UNAVAILABLE, met 3 of 379, stage COMPLETED_VALID).
   if(checkOutcomes>=5&&capabilityDeferred/checkOutcomes>P05_CAPABILITY_OUTAGE_SHARE)throw Object.assign(new Error(`P05 capability outage: ${capabilityDeferred} of ${checkOutcomes} candidate check outcomes deferred CAPABILITY_UNAVAILABLE`),{code:"CAPABILITY_UNAVAILABLE"});
   const reason=budget.expired()?"budget":"options-exhausted";
-  const demand=p05Handoff(requirements,queues,finished,config,reason);
+  const demand=p05Handoff(requirements,queues,finished,config,reason,coverage);
   const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
   const markedOptions=set(context.episode,context.runId,"motionOptions",optionLedgers.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})})));
   const notNeededOptions=markedOptions.items.flatMap(ledger=>ledger.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,status:option.status,reason:option.reason})));

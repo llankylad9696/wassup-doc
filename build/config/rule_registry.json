@@ -5080,6 +5080,30 @@
       "status": "enforced"
     },
     {
+      "id": "coverage-planner-sections-and-coverage",
+      "statement": "W710 Editorial Coverage Planner (user approved 2026-10-23): requirements are grouped into narrative sections (break at chapter, era bucket, subject, narration gap > 3 s, span > 45 s) and classed anchor (own exact media), context (covered by any accepted shot of its section at one shot per 6 s of section span; moving-footage beats count only footage) or designed (data/map: a designed treatment carries the information; P05 never searches literal footage for it). Section-covered beats take no fresh search option but still judge shared section shots so P07 keeps per-beat options until the hold-or-cut pass (part D).",
+      "source": "plan/orders/W710/coverage_planner_design.md; plan/ONE_SHOT_BUILD/DECISIONS.md Editorial coverage planner",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/coverage_sections.mjs",
+          "symbol": "buildCoverageSections"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "p05CoverageStates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_coverage_sections.mjs",
+          "symbol": "P05 coverage: a context beat is covered by its section pool at one shot per hold; designed beats never search",
+          "assertion": "test(\"P05 coverage: a context beat is covered by its section pool at one shot per hold; designed beats never search\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "platform-compliance-p10-hard-check-and-ai-label",
       "statement": "P10 hard-blocks graph originality violations against the P00-frozen platform policy and binds a top-left on-screen reconstruction label to every generated visual asset in its chapter inputs.",
       "source": "plan/orders/W688/W688.opus.md: P10 compile and on-screen reconstruction label requirements",
