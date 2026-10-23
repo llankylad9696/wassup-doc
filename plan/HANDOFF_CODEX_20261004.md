@@ -7253,3 +7253,17 @@ f5b4a213c + era gate -> watch P06.
 - RUNNING: ship ae -> plan/orders/W449/ship_20261023ae_runner.out (SHIP_AE_EXIT). Keep host quiet; do not read the channel
   stdout log while the ship restarts the watcher.
 NEXT: ship ae exit -> verify adoption + autopilot restart -> answer P05 bridge waves -> P05 receipt (met count) -> P06.
+
+## UPDATE 552 (2026-10-23 ~14:20Z, Opus): ship ae preflight FAILED (delegation integrity); repaired; era rule softened; ship ae2
+- Ship ae exit 1 at preflight (96 s, nothing changed): build_delegation.json approval #190 (ship ad's adopt-release for channel
+  commit d030a490, NOT in channel history after the rollback) referenced gate evidence 624f54a3... that the rollback's
+  `git reset --hard` removed (gate_evidence is tracked; build_delegation.json is ignored runtime state, not in the snapshot).
+- Repair (director, exact inverse of appendDelegatedApproval's single push): removed approval #190; backup
+  .tmp/delegation_repair_20261023/build_delegation.before.json; requireActiveBuildDelegation(protected-gate-repin, EP001) OK.
+- Class fix 722d21a2c: pending_adoption snapshots build/runtime/build_delegation.json for rollback.
+- User 2026-10-23 (brainstorm): "what if the image is from 1930 and is relevant ... wouldn't we rather have a 1930 image?"
+  Director decision: yes. A record year outside the beat era never rejects; IDEAL capped at SUBSTITUTE (confirmed in-era ranks
+  first); era term UNKNOWN, never VIOLATED. DECISIONS row amended; registry statement updated.
+- RUNNING: ship ae2 -> plan/orders/W449/ship_20261023ae2_runner.out (SHIP_AE2_EXIT). Channel is on engine ac (aaec198d0);
+  EP001 stalled at P06 since 12:38Z (old watcher reports pending-adoption-failed). Ship stops the watcher, adopts, restarts.
+NEXT: ship ae2 exit -> verify adoption + watcher -> P00..P05 rerun (P04 writes record-evidence; P05 cold once) -> bridge waves.

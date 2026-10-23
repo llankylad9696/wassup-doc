@@ -306,5 +306,7 @@ embedding pre-filter or embedding ranking stage in P05; a stronger embedder is r
 be proposed again. Scene detection, beat-level structured judging and the separate rights gate already exist and stay.
 Rule: a calendar date or named dated event in a beat is satisfied only by the source record (catalogue date or caption),
 never by visual evidence alone; pixels may only show consistency with the era (W707 Finding A: 140 exact dates were marked
-SATISFIED from images). Haiku judges only what Gemini leaves UNKNOWN (unchanged since W607); an unparseable Gemini answer is
+SATISFIED from images). A catalogue year outside the beat era never disqualifies a relevant image (user 2026-10-23: a 1930 photo
+can serve a 1932 beat): it is ranked below record-confirmed in-era shots (IDEAL capped at SUBSTITUTE), and the visual judge
+still rejects visible anachronisms. Haiku judges only what Gemini leaves UNKNOWN (unchanged since W607); an unparseable Gemini answer is
 re-asked before Haiku.
