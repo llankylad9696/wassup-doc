@@ -127,7 +127,11 @@ export async function resolvePDataValues({opportunities, episodeId, runId, chann
     const attempts = transientRows.flatMap(row => row.attempts.filter(attempt => TRANSIENT_ATTEMPT_CODES.includes(attempt.code)));
     const first = attempts[0];
     const nextEligibleAt = attempts.map(row => row.nextEligibleAt).filter(Boolean).sort()[0];
-    throw Object.assign(new Error(`P04 data-source resolution deferred: ${first?.sourceId} ${first?.code} for ${transientRows[0].query.label}`), {code: first?.code === "COOLDOWN" ? "RATE_LIMIT" : first?.code, ...(nextEligibleAt ? {nextEligibleAt} : {})});
+    // A transient row whose attempts carry no transient code (cached or source-level failure) is still transient: an undefined
+    // code was classified SCHEMA_MISMATCH nonretryable and stopped EP001 at P04 ("undefined undefined for IBWC Minutes",
+    // 2026-10-23 02:43Z).
+    const row = transientRows[0], reason = first ? `${first.sourceId} ${first.code}` : `${row.sourceId || "no source"} ${row.code}${row.message ? `: ${row.message}` : ""}`;
+    throw Object.assign(new Error(`P04 data-source resolution deferred: ${reason} for ${row.query.label}`), {code: first?.code === "COOLDOWN" ? "RATE_LIMIT" : first?.code || "TRANSPORT_FAILURE", ...(nextEligibleAt ? {nextEligibleAt} : {})});
   }
   return set;
 }
