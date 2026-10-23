@@ -42,6 +42,7 @@ export function providerFitsContentClass(providerId, item = {}, {declaredProfile
   if (itemClass === "historical") return profile.strengths.includes("historical") && !STOCK_PROVIDERS.has(providerId) && providerId !== "openverse";
   if (itemClass === "modern-generic") return profile.strengths.includes("modern-generic") && ["stock-api", "open-media-api"].includes(profile.tier);
   if (itemClass === "named-landmark") return profile.strengths.includes("named-landmark");
+  if (itemClass === "modern-landmark") return profile.strengths.includes("modern-landmark");
   return profile.strengths.includes(itemClass);
 }
 
@@ -95,6 +96,7 @@ const BROADEST_CLASS_FALLBACKS = Object.freeze({
   historical:["historical"],
   "modern-generic":["modern-generic"],
   "named-landmark":["named-landmark","modern-generic"],
+  "modern-landmark":["modern-landmark","named-landmark","modern-generic"],
   "people-events":["people-events","named-landmark","modern-generic"],
   "scientific-space":["scientific-space"],
   "maps-documents":["maps-documents","named-landmark"],
@@ -114,12 +116,22 @@ export function broadestProviderContentFit(providerId, item = {}) {
   return true;
 }
 
+export const MODERN_SHOT_FROM_YEAR = 2000;
 export function contentClassFor(item = {}) {
   const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
   if (item.brandName || /\b(?:brand|logo)\b/i.test(String(item.visualRole || item.assetClass || ""))) return "brand";
   if (item.mediaType === "model3d" || item.assetClass === "model3d" || /\b(?:hdr[ -]?i|texture|three[ -]?d|3d model|environment map)\b/i.test(intent)) return "model3d";
   if (NASA_INTENT.test(intent)) return "scientific-space";
-  if (["map", "document"].includes(item.mediaType) || /\b(?:map|chart|document|letter|newspaper|record|archive document)\b/i.test(intent)) return "maps-documents";
+  // The P03 shot plan dates the picture, not the narration: a present-day shot of a named place (era from 2000) is sourced from
+  // current media first - Wikimedia, DVIDS, stock video - even when the surrounding narration talks about the 1930s
+  // (EP001 P05 2026-10-23: 246 location checks, 12 accepts, no stock or modern source ever checked).
+  const planFrom = Number(item.visualPlan?.era?.fromYear);
+  if (Number.isFinite(planFrom) && planFrom >= MODERN_SHOT_FROM_YEAR && !["map", "document", "data"].includes(item.visualPlan?.visualRole))
+    return item.entityName || item.subjectName || item.namedEntity || item.queryContext?.subject || entityPhrases(item).length ? "modern-landmark" : "modern-generic";
+  // A P03 shot role decides map/document shots; the keyword heuristic is only for items without one ("record low" is not a record).
+  const planRole = item.visualPlan?.visualRole;
+  if (["map", "document"].includes(planRole)) return "maps-documents";
+  if (["map", "document"].includes(item.mediaType) || ((!planRole || planRole === "data") && /\b(?:map|chart|document|letter|newspaper|record|archive document)\b/i.test(intent))) return "maps-documents";
   const temporal = `${item.queryContext?.era || ""} ${item.visualIntent || ""} ${item.narrativeContext || ""}`;
   // A year marks a beat historical only before 2000: EP001 beats dated 2022/2026 were classed historical, which excluded
   // every stock provider (2026-10-12). Decades (1930s) and the archival vocabulary still do.

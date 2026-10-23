@@ -8198,7 +8198,7 @@
     },
     {
       "id": "sourcing-order-archives-first",
-      "statement": "Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
+      "statement": "Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19), for shots set before 2000; a present-day shot (P03 shot era from 2000) of a named place is class modern-landmark and sources Wikimedia, DVIDS and stock video first, then web discovery, YouTube and Internet Archive, then the other archives (2026-10-23, EP001 P05: 246 location checks, 12 accepts, no modern source checked); a P03 shot role of map or document decides that class over narration keywords.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Sourcing order: archives, web discovery, fair-use YouTube, then everything else (2026-10-19)",
       "enforcement": [
         {
@@ -8211,6 +8211,12 @@
           "file": "build/tools/test_p04_sourcing_order.mjs",
           "symbol": "P04 sourcing tiers put archives before web discovery, YouTube and stock",
           "assertion": "test(\"P04 sourcing tiers put archives before web discovery, YouTube and stock\""
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p04_sourcing_order.mjs",
+          "symbol": "a present-day shot of a named place sources current media first, whatever the narration era (2026-10-23)",
+          "assertion": "test(\"a present-day shot of a named place sources current media first, whatever the narration era (2026-10-23)\""
         }
       ],
       "status": "enforced"
