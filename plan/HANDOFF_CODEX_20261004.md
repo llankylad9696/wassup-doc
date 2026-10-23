@@ -7221,3 +7221,19 @@ batch into the next ship after P05 completes.
 - RUNNING: EP001 P05 (autopilot); scratchpad bridge_wait.sh watcher (session-local). Durable route unchanged (UPDATE 548).
 NEXT: keep answering P05 waves -> build record-date era gate on scc-break (focused tests) -> after P05 receipt, ONE ship with
 f5b4a213c + era gate -> watch P06.
+
+## UPDATE 550 (2026-10-23 ~12:30Z, Opus): P05 ended on budget with 3/379 met; root causes; next ship scope widened
+- P05 receipt 12:07Z: P05_DEMAND met=3 unmet=376 checked=1092 reused=0 (STAGE_WALLCLOCK_REVIEW REUSE_DEFECT, 3,704 s, budget).
+  Engine ad sync d030a490a; its adoption is RUNNING (14:17 local, adopt-replay critical suite), then P06 (expect COVERAGE_BLOCK).
+- Root cause 1 (reuse): P05_PAIR_IMPLEMENTATION_FILES hashed the whole p_media_adapters.mjs, which also holds the P04 planner;
+  four P04 fixes on 10-23 each invalidated every P05 pair, so every rerun started cold. FIXED 0de89db29 (scc-break; root
+  cherry-pick): pair-check code moved to lib/p05_pair_checks.mjs (re-exported), pair identity binds that file. One-time cold.
+- Root cause 2 (budget spent on junk): internet-archive = 831 of 1,092 checks, 11 accepts (1.3%); commons-agency 11/100,
+  wikimedia 7/48; no stock or LoC pairs reached the judge. Ordering ignores measured provider yield. NEXT: order P05 options
+  by measured accept rate per provider/class (providerAcceptRates already logged by P05_LOOP).
+- Root cause 3 (accepts discarded): DPLA 25/68 visually accepted (37%, best yield) but ALL 25 rejected "thumbnail/proxy-only,
+  no independently decodable" media. NEXT: diagnose DPLA object URLs vs holding-institution full-res.
+- Next ship (ONE, after the ad adoption settles): f5b4a213c Gemini re-ask + 0de89db29 pair-identity split + yield ordering +
+  DPLA fix (if bounded) + record-date era gate (user-approved 2026-10-23; side-channel design: raw adapter `date` lives only in
+  saved P04 page checkpoints (normalizerInputsGzip, hash-matched by provenance.rawRecordHash); adding a field to CandidateV2
+  would break every cached protected-context assessment (candidateHash binding)).
