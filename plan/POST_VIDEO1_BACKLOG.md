@@ -234,3 +234,11 @@ claim, ask the next relevant primary page(s) (ledger seeds + discovered) for an 
 Gemini call with the claim in the prompt), then group by claim id, not text. Keep the verbatim-quote and independence checks.
 Also: LOC JSON API is behind a Cloudflare challenge / documented 1 h block; NOAA and ScienceBase block at CDN level (never
 bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is stale (search returns a plain array).
+
+## From EP001 P05 2026-10-23 (UPDATE 543)
+- provider_clients.mjs pixabay adapter still reads the dropped `picture_id`; use `videos.<size>.thumbnail` and consider
+  rejecting `isAiGenerated`/`isLowQuality` hits. Bundled for after EP001 because any provider_clients.mjs edit changes
+  every provider's adapter fingerprint (whole-file hash in adapterFingerprintForSource) and forces a full P04 refetch.
+  Class fix: bind each provider's fingerprint to its own client source + shared helpers, not the whole file.
+- nasa-svs: 24 candidates use the video itself as preview (mp4/mov), so preview review cannot run; derive a poster
+  (SVS media group thumbnail) in the adapter.

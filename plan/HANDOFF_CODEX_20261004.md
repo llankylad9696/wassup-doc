@@ -7062,3 +7062,20 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
   Minutes" (paired-media transient rows record no attempts) and adopted.
 - Next batch (scc-break): b23ed8921 P05 typed failure on capability outage (>25% CAPABILITY_UNAVAILABLE outcomes).
 - Bridge renewed to 12:46Z. Expect much larger P05 Haiku judge volume now that previews download.
+
+## UPDATE 543 (2026-10-23 ~06:05Z, Opus) - P05 TECHNICAL_REJECT root-caused (Pixabay previews); ship x running
+- P05 (run-v1-77680456…) FAILED nonretryable: "closed 1241 of 2122 pairs as unusable media". Unit tally
+  (runs/<run>/checks/units): 1094 PROVIDER_CONTENT_TOO_LARGE + 112 CONTENT_ERROR all cdn.pixabay.com, 35 nasa-svs.
+- Root cause: Pixabay video API dropped picture_id (live probe id=14205: each videos.<size> has url + thumbnail JPG),
+  so the adapter's preview fell back to the MP4 -> technical check read every Pixabay video as proxy-only and preview
+  downloads blew the cap. Fix in candidate_normalizer (derive sibling _<size>.jpg) so saved P04 pages re-project with no
+  refetch (any provider_clients.mjs edit would refetch every provider: whole-file adapter fingerprint -> backlog).
+  Test: test_pixabay_video_preview.mjs (fails before fix).
+- 11 NASA SVS Lake Mead visuals closed on "preview URL must use HTTPS" (SVS gives http://, host serves HTTPS): preview
+  fetch upgrades the scheme; test case in test_w682_preview_first.mjs. 24 SVS rows whose preview is the video: backlog.
+- ADOPTED (exit 0, release 4c5fe6b7c, autopilot restarted 06:30Z, reruns from P00 with reuse): ship x `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` ->
+  plan/orders/W449/ship_20261023x_runner.out (SHIP_X_EXIT line). Carries b23ed8921 outage guard + 1e25e37d6 + d0944a2fa
+  (root 1ac71e819, e9f54edbf, fc4710ccc). plan/POST_VIDEO1_BACKLOG.md edited (uncommitted until ship ends).
+- NEXT: after adoption watch P04 (projection reuse) -> P05; answer bridge Haiku waves (scratchpad bridge_wait.sh loop,
+  bridge-haiku agents <=4 ids); expect Pixabay pairs to reach the judge now. Bridge registration expires 12:46Z.
+- Usage 06:00Z: 5h 84% (reset 07:40Z), weekly 56%.
