@@ -36,7 +36,9 @@ const assetIdentity=row=>({providerId:row?.providerId,providerItemId:row?.provid
 const sameAsset=(a,b)=>sha(assetIdentity(a))===sha(assetIdentity(b));
 function mergeLedgerRows(target,incoming,keyOf,label){
   const indexed=new Map(target.map(row=>[keyOf(row),row]));
-  for(const row of incoming||[]){const key=keyOf(row),prior=indexed.get(key);if(prior){if(!sameBytes(prior,row))throw Object.assign(new Error(`${label} ${key} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});continue;}indexed.set(key,row);target.push(row);}
+  // A page deferred (rate limit, transport) in one round is completed in a later one: its later row supersedes the deferred
+  // one. Only two different completed versions of one page are a conflict.
+  for(const row of incoming||[]){const key=keyOf(row),prior=indexed.get(key);if(prior){if(sameBytes(prior,row))continue;if(prior.status!=="completed"){target[target.indexOf(prior)]=row;indexed.set(key,row);continue;}if(row.status!=="completed")continue;throw Object.assign(new Error(`${label} ${key} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});}indexed.set(key,row);target.push(row);}
 }
 function queueOrder(rows,options){const ordered=orderP05Options(rows,options);return [...ordered.filter(row=>row.shared),...ordered.filter(row=>!row.shared)];}
 function candidateFitsRequirement(candidate,requirement,queryMediaType){
