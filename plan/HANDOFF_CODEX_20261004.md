@@ -7042,3 +7042,13 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - First ship t refused at qualification export (installed projection != lineage) because s's adoption was mid-apply;
   re-run t2 adopted directly (job idle), autopilot pid 27996 restarted 01:12Z; REBIND reopen from P01.
 - Watching P01-P04 replay then P05 on frontierCheckpointStore. Batch branch scc-break pending: f7162b61f.
+
+## UPDATE 541 (2026-10-23 ~02:30Z, Opus) - ship u adopted (P05 asset-identity merge, deferred-page supersede, EBUSY retry)
+- P05 on ship t passed the checkpoint clash and ran ~20 min (7 Haiku waves answered via bridge-haiku agents, ~10 req/wave)
+  then failed STALE_CHECKPOINT "candidate pexels:7623885 conflicts with its checkpointed bytes": candidate records carry
+  query-specific fields, so one asset found by two queries conflicted. Fixed (merge by asset identity); same-class fix for
+  ledger rows (completed supersedes deferred). Test reproduces the EP001 shape.
+- Bridge loop tooling (scratchpad): bridge_wait.sh <scratch> - submits answers, exits on unclaimed requests; claimed.txt.
+  P05 judge = claude-haiku via bridge for every candidate batch (director in loop); Gemini 3.8 Flash tie-break.
+- Noted: shot-bank items attach far beyond their beat (one bus photo judged for 8 unrelated beats) - backlog.
+- Next: P05 rerun on ship u -> answer waves -> P06 onwards.
