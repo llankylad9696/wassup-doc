@@ -30,7 +30,14 @@ assert.equal(variantContextMatchesRequirement({...short,exactQuery:"Vegas"},prot
 const adapterSource=fs.readFileSync(new URL("./lib/p_media_adapters.mjs",import.meta.url),"utf8");
 // p04-variant-fail-narrow-and-footage-queries assertions
 assert.match(adapterSource,/skippedVariants\.push\(\{providerId,requirementId:requirement\.opportunityId,code:"VARIANT_CONTEXT_MISMATCH",query:variant\.query\?\?null\}\);continue/);
-assert.match(adapterSource,/catch\(error\).*if\(error instanceof ReferenceError\|\|error instanceof SyntaxError\)throw error;if\(structuredContext\)/s);
+// EP001 P04 2026-10-23: one requirement whose anchors cannot all fit a provider query (3-34 of 379 per archive) refused the
+// whole provider, so Wikimedia, NARA, Internet Archive, DPLA and seven more were never searched. That requirement alone is
+// skipped, under its real reason; the provider keeps every other requirement.
+const overAnchored={entities:["Central Arizona Project","canal system","river water"],places:["Arizona","Mexico","Nevada","central Arizona"],eras:["May 2022"]};
+const unbuildable={...requirement,opportunityId:"opp-over-anchored",context:{entities:overAnchored.entities.map(name=>({name})),places:overAnchored.places.map(label=>({label})),eras:overAnchored.eras.map(label=>({label}))},inventoryQuery:{...requirement.inventoryQuery,protectedContext:{...protectedContext,...overAnchored}}};
+assert.throws(()=>buildQueryVariants({requirement:unbuildable,providerId:"europeana",contract:loadProviderContract(root,"europeana"),protectedContext:unbuildable.inventoryQuery.protectedContext}),/does not preserve every protected entity, place, and era/);
+assert.match(adapterSource,/catch\(error\)\{if\(error instanceof ReferenceError\|\|error instanceof SyntaxError\)throw error;[\s\S]{0,600}if\(structuredContext\)\{skippedVariants\.push\(\{providerId,requirementId:requirement\.opportunityId,code:error\.code\|\|"VARIANT_UNBUILDABLE"[\s\S]{0,200}?query:null\}\);continue;\}/);
+assert.doesNotMatch(adapterSource,/protected-context-unqualified:\$\{error\.code/,"a variant build failure never refuses the whole provider");
 assert.match(adapterSource,/planningSkips/);
 
 // The footage request uses the regular registered query builder and request resolver.
