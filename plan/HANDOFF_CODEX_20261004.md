@@ -7021,3 +7021,17 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - Open: p12-watchthrough-image route requalify exit 75 (ship o) - must be qualified before P12. P01 place tags pick
   comparison cities. P02 script-word layer post-EP001.
 - Bridge: registered to 07:18Z 2026-10-23; P05 Haiku visual-judge requests -> bridge-haiku agents (HAIKU_BRIEF lines).
+
+## UPDATE 539 (2026-10-23 ~00:10Z, Opus) - ships p-s; P05 blocked by checkpoint stage clash; ship t starting
+- Ship p preship failed on flaky test_p04_transient_classification -> real defect: P04 demand frontier never retried a
+  transient failure in-run (runDeadlineMs 0, wrapper dropped it). Fixed (10 s in-run wait), shipped in q.
+- Ship q adopted: P12 watch-through route QUALIFIED (probe now uses the pinned Codex CLI, not the npm ps1 shim).
+  Wikimedia/commons/NARA/web-discovery requalified (refresh uses export reuse window, ships refresh 48 h ahead).
+- P05 failures: (1) duplicate query variant identity (same query stepped at 2 pages) - fixed in r; (2) STALE_CHECKPOINT
+  "stored checkpoint stage differs": frontier keys pages as P04, stage-bound P05 store refuses them - fix in s covered only
+  dispatchProviderSearch; 1be9f402c covers all entries via frontierCheckpointStore (ship t).
+- Ship r: two ship instances ran concurrently (my mistake: an "&" launch survived) -> one exited 1 silently; the other
+  adopted bc9d8eb2. Ship script now refuses a second live ship (exit 11). Ship s release queued at a stage boundary.
+- Job: FAILED at P05 (nonretryable) awaiting ship t adoption; engine change re-opens with new identity.
+- Backlog: LoC/USGS/NOAA route-not-qualified; P04 CPU hotspot (520-727 s CPU); P04 demand report undercounts have;
+  P01 place tags comparison cities; P02 script-word layer; preship 14-42 min under live load.
