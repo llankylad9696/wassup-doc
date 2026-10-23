@@ -7104,3 +7104,19 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
   P06 COVERAGE_BLOCK (expected from the 4-provider pool). Gemini 429s are quota-less Google free-tier throttling (keys at
   2-33/490 RPD): 24560b80f bounded jittered Gemini retries before Haiku. All 46 tests touching the changed modules pass.
   RUNNING ship z2 -> plan/orders/W449/ship_20261023z2_runner.out (planner + Pexels + judge receipt + Gemini backoff).
+
+## UPDATE 545 (2026-10-23 10:40Z): ships z2/ab/ac; EP001 restarted on engine eeac3ec
+- z2 adopted (P04 per-requirement planner skip, Pexels numeric page cursor, P05 judge reason, Gemini bounded backoff).
+  EP001 then FAILED P04 "shot bank candidate identity has conflicting rights or metadata" -> 223bd6eb9 (same asset merge).
+- Ship ab FAILED preship: test_w694c_audience_insights had a fixed future date that passed today (cache age negative) ->
+  847017061 ages against the wall clock. Ship ac ADOPTED eeac3ec (8b8b19fae): memory-gated preship pool + tqp-tests temp root
+  (450e680a0), P04 shot bank fix, test date fix. EP001 restarted at P00 (reuse to P04 expected); watcher but31j44w answers P05.
+- Preship ac: 54 executed / 856 reused yet test_pool=1210 s. Critical path = test_engine_release_train (708 s): it reran on ANY
+  test-file change because its real-repo affected-map section import-scans every test (152 s alone). Provider-qualification
+  fixture tests (w593/genesis/revalidation/w358/release) read HEAD so never reuse; fixture build = 56 s (2 checkouts 27.5 s).
+- Worktree scc-break (UNCOMMITTED, next ship): test_affected_tests_repo_map.mjs (section moved out of release train),
+  selectAffectedTests closureCache option (152 s -> 35 s), pool PRESHIP_ telemetry forwarded to preship log, fixture sparse
+  checkout (no plan/orders except W287, no archive; 99 -> 89 s). Release train section profile running (.tmp/rt_sections.out).
+- Lesson: ab-ac post-preship phases ran 2-2.5x baseline because director timing runs shared the host. Keep host quiet for
+  the WHOLE ship, not only the test pool.
+NEXT: release-train section profile -> trim its slowest sections -> focused tests -> commit -> batch with EP001 fixes -> ship ad.
