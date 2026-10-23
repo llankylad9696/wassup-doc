@@ -45,6 +45,7 @@ function p05RetryDelayMs(error){
   const retryAfterMs=Number.isFinite(source)?source:eligibleAt?Date.parse(eligibleAt)-Date.now():0;
   return Math.min(Math.max(Number.isFinite(retryAfterMs)?retryAfterMs:0,5000),60000)+Math.floor(Math.random()*2000);
 }
+export const P05_GEMINI_ATTEMPTS=5,P05_GEMINI_RETRY_MAX_DELAY_MS=90000,P05_GEMINI_RETRY_BUDGET_MS=240000;
 function p05Retryable(error){return Number.isFinite(error?.retryAfterMs??error?.cause?.retryAfterMs)||error?.retryable===true||error?.cause?.retryable===true||Boolean(error?.nextEligibleAt??error?.cause?.nextEligibleAt);}
 
 export const P05_JUDGE_SYSTEM=`You are the visual editor for a factual documentary channel. Judge whether each candidate's real media can fill one storyboard beat, using only what is visible in its attached image.
@@ -373,7 +374,16 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       return p05VisualAssessmentFromVerdict({verdict:judged.verdict,sheet:row.sheet,requestId:judged.requestId,judgementKey:row.judgementKey,model:judged.model});
     };
     let first=null,geminiFallback=null;
-    if(gemini){try{first=await geminiJudge(rows);}catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;if(p05Retryable(error)){await (context.services?.p05Sleep||p05Sleep)(p05RetryDelayMs(error));try{first=await geminiJudge(rows);}catch(retryError){if(retryError?.code==="route-config-invalid"||retryError?.errorClass==="route-config-invalid")throw retryError;geminiFallback=String(retryError?.errorClass||retryError?.code||"GEMINI_ERROR");}}else geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");}}
+    // Google's free tier throttles bursts with quota-less 429s and 503s while every key is far inside its own limits (EP001 P05
+    // 2026-10-23: keys at 2-33 of 490 requests/day, 102 such 429s + 67 503s, 410 batches handed to Haiku after one retry).
+    // Back off with jitter and retry Gemini within a bounded wait; Haiku stays the confirmer, not the capacity fallback.
+    if(gemini){const sleep=context.services?.p05Sleep||p05Sleep;let waited=0;
+      for(let attempt=0;;attempt++){
+        try{first=await geminiJudge(rows);break;}
+        catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;
+          const delay=Math.min(P05_GEMINI_RETRY_MAX_DELAY_MS,p05RetryDelayMs(error)*2**attempt);
+          if(!p05Retryable(error)||attempt+1>=P05_GEMINI_ATTEMPTS||waited+delay>P05_GEMINI_RETRY_BUDGET_MS){geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");break;}
+          await sleep(delay);waited+=delay;}}}
     if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback}},gemini?"haiku-after-gemini-failure":"haiku-only"));
     const confirm=first.map((judged,index)=>judged.verdict.status!=="VALUE"||P05_CONFIRM_GRADES.has(judged.verdict.grade)?index:-1).filter(index=>index>=0);
     const second=new Map();let claudeUnavailable=null;
