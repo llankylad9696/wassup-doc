@@ -7035,3 +7035,10 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - Job: FAILED at P05 (nonretryable) awaiting ship t adoption; engine change re-opens with new identity.
 - Backlog: LoC/USGS/NOAA route-not-qualified; P04 CPU hotspot (520-727 s CPU); P04 demand report undercounts have;
   P01 place tags comparison cities; P02 script-word layer; preship 14-42 min under live load.
+
+## UPDATE 540 (2026-10-23 ~01:20Z, Opus) - ship t adopted (frontier store helper + ship lock); rerun reopening from P01
+- Ship s queued its adoption (drain timed out while P05 ran); the queued apply failed EBUSY opening
+  autopilot_watch.stdout.log (old watcher still held it) -> fix f7162b61f on scc-break (retry open 15 s), next batch.
+- First ship t refused at qualification export (installed projection != lineage) because s's adoption was mid-apply;
+  re-run t2 adopted directly (job idle), autopilot pid 27996 restarted 01:12Z; REBIND reopen from P01.
+- Watching P01-P04 replay then P05 on frontierCheckpointStore. Batch branch scc-break pending: f7162b61f.
