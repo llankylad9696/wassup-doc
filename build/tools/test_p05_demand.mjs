@@ -102,4 +102,14 @@ const hostConfig={...config,downloadHostConcurrency:{default:1},modelRouteConcur
 let hostActive=0,hostPeak=0;await Promise.all(["a","b"].map(id=>hostLimit(pair(id,requirement).candidate,async()=>{hostActive++;hostPeak=Math.max(hostPeak,hostActive);await new Promise(resolve=>setTimeout(resolve,5));hostActive--;})));assert.equal(hostPeak,1,"download host cap is read from config");
 const routeLimit=createP05Limiter({...hostConfig,downloadHostConcurrency:{default:2},modelRouteConcurrency:{"p05-relevance":1,"media-triage-visual":2}});
 let routeActive=0,routePeak=0;await Promise.all(["a","b"].map(id=>routeLimit(pair(id,requirement).candidate,async()=>{routeActive++;routePeak=Math.max(routePeak,routeActive);await new Promise(resolve=>setTimeout(resolve,5));routeActive--;})));assert.equal(routePeak,1,"model route cap is read from config");
+// EP001 P05 2026-10-23: Internet Archive took 831 of 1,092 judgements at 1.3% while better providers waited. Measured yield
+// (with the replenish prior for untested providers) ranks ahead of the metadata band; without yieldOf the order is unchanged.
+{const req=row("yield"),stats=new Map([["internet-archive\0historical",{reviewed:60,accepted:1}],["commons-agency\0historical",{reviewed:40,accepted:6}]]);
+  const from=(id,providerId,coverage)=>{const base=pair(id,req);return {...base,candidate:{...base.candidate,providerId,relevance:{score:50,coverage,warning:false}}};};
+  const ia=from("ia-strong","internet-archive",1),commons=from("commons-medium","commons-agency",0.5),fresh=from("dpla-medium","dpla",0.5);
+  const yieldOf=candidate=>measuredAcceptRate(stats,candidate.providerId,"historical",{prior:config.replenish.priorAcceptRate,weight:config.replenish.priorWeight});
+  assert.deepEqual(config.yieldTiers.floors,[0.08,0.03],"yield tiers live in config");
+  const ranked=orderP05Options([ia,commons,fresh],{metadataBands:config.metadataBands,yieldOf,yieldTiers:config.yieldTiers.floors});
+  assert.deepEqual(ranked.map(item=>item.candidate.candidateId),["commons-medium","dpla-medium","ia-strong"],"a proven low-yield provider ranks behind measured and untested ones");
+  assert.deepEqual(orderP05Options([ia,commons,fresh],{metadataBands:config.metadataBands}).map(item=>item.candidate.candidateId)[0],"ia-strong","no yield evidence: band order");}
 console.log("P05 demand tests passed");
