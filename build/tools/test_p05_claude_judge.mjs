@@ -180,6 +180,9 @@ try{
   const partial=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:partialGemini,estimate:()=>1000})(freshRows("-u"));
   assert.equal(confirmCalls.length,1);assert.deepEqual(JSON.parse(confirmCalls[0].userText).candidates.map(row=>row.candidateId),["cand-b"],"Haiku judges only Gemini's UNKNOWN");
   assert.deepEqual(partial.map(row=>row.model),[P05_GEMINI_JUDGE_MODEL,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL]);assert.equal(geminiCache.read(freshRows("-u")[1].judgementKey).receipt.confirmation,"haiku-after-gemini-unknown");
+  // Why Gemini's verdict was unusable is kept on the receipt: EP001 P05 2026-10-23 sent 410 of 1,278 judgements to Haiku with no
+  // recorded cause.
+  assert.match(geminiCache.read(freshRows("-u")[1].judgementKey).receipt.firstPass.reason,/P05 judge/);
   confirmCalls.length=0;
   const geminiDown=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:async()=>({errorClass:"quota-window-exhausted"}),estimate:()=>1000})(freshRows("-d"));
   assert.equal(JSON.parse(confirmCalls[0].userText).candidates.length,3,"Gemini unavailable: Haiku judges the whole batch");

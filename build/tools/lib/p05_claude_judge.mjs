@@ -380,7 +380,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
     if(confirm.length){try{(await haiku(confirm.map(index=>rows[index]))).forEach((judged,k)=>second.set(confirm[k],judged));}
       catch(error){if(!P05_CLAUDE_UNAVAILABLE.has(error?.code)&&!P05_CLAUDE_UNAVAILABLE.has(error?.errorClass))throw error;claudeUnavailable=String(error.code||error.errorClass);}}
     return rows.map((row,index)=>{
-      const g=first[index],h=second.get(index),firstPass={model:g.model,grade:g.verdict.grade??null,requestId:g.requestId};
+      const g=first[index],h=second.get(index),firstPass={model:g.model,grade:g.verdict.grade??null,requestId:g.requestId,...(g.verdict.status!=="VALUE"?{reason:String(g.verdict.reason||"no verdict").slice(0,240)}:{})};
       if(h&&h.verdict.status==="VALUE")return finalize(row,{...h,receipt:{...h.receipt,firstPass}},g.verdict.status!=="VALUE"?"haiku-after-gemini-unknown":h.verdict.grade===g.verdict.grade?"confirmed":"overridden");
       if(g.verdict.status==="VALUE")return finalize(row,{...g,receipt:{...g.receipt,claudeUnavailable}},confirm.includes(index)?"unconfirmed":"gemini-decided");
       return finalize(row,h||g,"unknown");
