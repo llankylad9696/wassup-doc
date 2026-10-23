@@ -1,4 +1,5 @@
 import {mixPriority} from "./p04_demand.mjs";
+import {requirementAnchorNames} from "./coverage_sections.mjs";
 
 const idOf = row => row?.opportunityId || row?.requirementId || row?.id;
 const lookup = (source, id) => source instanceof Map ? source.get(id) : source?.[id];
@@ -60,13 +61,8 @@ export function nextSearchSteps({order = [], stages = [], attempted = new Set(),
   return rows;
 }
 
-const normalized = value => typeof value === "string" ? value.normalize("NFKC").trim().toLocaleLowerCase("en") : "";
 export function anchorOverlap(a, b) {
-  const names = requirement => new Set([
-    ...(requirement?.context?.entities || []).map(row => normalized(row?.name)),
-    ...(requirement?.context?.places || []).map(row => normalized(row?.label)),
-  ].filter(Boolean));
-  const left = names(a);
-  for (const value of names(b)) if (left.has(value)) return true;
+  const left = requirementAnchorNames(a);
+  for (const value of requirementAnchorNames(b)) if (left.has(value)) return true;
   return false;
 }
