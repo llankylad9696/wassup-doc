@@ -227,6 +227,20 @@
       "priority": 5
     },
     {
+      "id": "dvids",
+      "name": "DVIDS (U.S. Department of War visual information)",
+      "host": "api.dvidshub.net",
+      "keys": [
+        "DVIDS_KEY"
+      ],
+      "enabled": true,
+      "required": false,
+      "route": "npm run history",
+      "capabilities": ["image", "video", "public-domain-photo", "primary-source-film"],
+      "tier": "historical-api",
+      "priority": 7
+    },
+    {
       "id": "noaa-photo",
       "name": "NOAA Photo Library / Ocean Exploration",
       "host": "www.noaa.gov",

@@ -618,6 +618,89 @@
         "scope": "API access; item rights independently checked"
       }
     },
+    "dvids": {
+      "status": "healthy",
+      "docs": [
+        "https://api.dvidshub.net/docs/search_api",
+        "https://api.dvidshub.net/docs/asset_api",
+        "https://api.dvidshub.net/docs/authentication",
+        "https://api.dvidshub.net/docs/tos",
+        "https://www.dvidshub.net/about/copyright"
+      ],
+      "rules": [
+        "public API key as api_key on every request (registration at dvidshub.net)",
+        "search: q, type[]=image|video, max_results 1-50, page, sort=score, from_date/to_date",
+        "asset: id=image:N|video:N returns image URL or files[] MP4 renditions",
+        "page * max_results above 1000 repeats the last page",
+        "refresh cached metadata when assets change or are removed (API ToS)",
+        "credit creator/unit; DoW non-endorsement disclaimer; some items are third-party owned"
+      ],
+      "docsUrls": [
+        "https://api.dvidshub.net/docs/search_api",
+        "https://api.dvidshub.net/docs/asset_api",
+        "https://api.dvidshub.net/docs/authentication",
+        "https://api.dvidshub.net/docs/tos",
+        "https://www.dvidshub.net/about/copyright"
+      ],
+      "specUrl": null,
+      "specSha256": "86178bc41a1055b04e6de2b6bf78b82023548a0c0197cca7cf071165d18dc9af",
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedAt": "2026-10-23T14:50:00Z",
+      "verifiedBy": "W709/DVIDS director documentation fetch",
+      "knownBlocks": [],
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.dvidshub.net/search?q=dam&type%5B%5D=image&max_results=1"
+        },
+        "assertions": [
+          {
+            "path": "body.results",
+            "type": "array"
+          }
+        ],
+        "credentialKeyName": "DVIDS_KEY",
+        "queryCredentialParam": "api_key"
+      },
+      "sourceHashes": [
+        {
+          "url": "https://api.dvidshub.net/docs/search_api",
+          "kind": "documentation",
+          "sha256": "86178bc41a1055b04e6de2b6bf78b82023548a0c0197cca7cf071165d18dc9af",
+          "status": "fetched",
+          "fetchedAt": "2026-10-23T14:50:00Z"
+        },
+        {
+          "url": "https://api.dvidshub.net/docs/asset_api",
+          "kind": "documentation",
+          "sha256": "3286f799eb80af1f527ec55d38bf438d257e9014bab7e232aa8ced2d5b88400c",
+          "status": "fetched",
+          "fetchedAt": "2026-10-23T14:50:00Z"
+        },
+        {
+          "url": "https://api.dvidshub.net/docs/authentication",
+          "kind": "documentation",
+          "sha256": "ef1fdb83ccbcbf6f2b86f4826df97a9a207efcb99230e58c62f2c8bf6bb01e28",
+          "status": "fetched",
+          "fetchedAt": "2026-10-23T14:50:00Z"
+        },
+        {
+          "url": "https://api.dvidshub.net/docs/tos",
+          "kind": "documentation",
+          "sha256": "adedf36a5f94b50f4947b84416dc69e7e7da6ac0314647885d09562965a3e89e",
+          "status": "fetched",
+          "fetchedAt": "2026-10-23T14:50:00Z"
+        },
+        {
+          "url": "https://www.dvidshub.net/about/copyright",
+          "kind": "documentation",
+          "sha256": "669a0870156ba1d419f676f9a8e533a415863548a14b3aa387f47ca4a6bd35a5",
+          "status": "fetched",
+          "fetchedAt": "2026-10-23T14:50:00Z"
+        }
+      ]
+    },
     "nara": {
       "status": "healthy",
       "docs": [

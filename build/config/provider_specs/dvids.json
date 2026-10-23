@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "provider": "dvids",
+  "sources": [
+    {
+      "url": "https://api.dvidshub.net/docs/search_api",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "86178bc41a1055b04e6de2b6bf78b82023548a0c0197cca7cf071165d18dc9af",
+      "contentType": "text/html"
+    },
+    {
+      "url": "https://api.dvidshub.net/docs/asset_api",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "3286f799eb80af1f527ec55d38bf438d257e9014bab7e232aa8ced2d5b88400c",
+      "contentType": "text/html"
+    },
+    {
+      "url": "https://api.dvidshub.net/docs/authentication",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "ef1fdb83ccbcbf6f2b86f4826df97a9a207efcb99230e58c62f2c8bf6bb01e28",
+      "contentType": "text/html"
+    },
+    {
+      "url": "https://api.dvidshub.net/docs/tos",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "adedf36a5f94b50f4947b84416dc69e7e7da6ac0314647885d09562965a3e89e",
+      "contentType": "text/html"
+    },
+    {
+      "url": "https://www.dvidshub.net/about/copyright",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "669a0870156ba1d419f676f9a8e533a415863548a14b3aa387f47ca4a6bd35a5",
+      "contentType": "text/html"
+    }
+  ]
+}

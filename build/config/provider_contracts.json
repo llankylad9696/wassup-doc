@@ -3619,6 +3619,352 @@
         }
       }
     },
+    "dvids": {
+      "endpoint": "https://api.dvidshub.net/search",
+      "officialDocs": [
+        "https://api.dvidshub.net/docs/search_api",
+        "https://api.dvidshub.net/docs/asset_api",
+        "https://api.dvidshub.net/docs/authentication"
+      ],
+      "auth": "public API key (DVIDS_KEY) in the api_key query parameter; the http layer redacts it; key-bearing hls_url/caption URLs are never stored",
+      "mediaTypes": [
+        "image",
+        "video",
+        "public-domain-photo",
+        "primary-source-film"
+      ],
+      "responseShape": "search results[] + page_info.total_results (sort=score); per-item /asset for the image URL or files[] MP4 renditions",
+      "pagination": "page + max_results (1-50); page * max_results above 1000 repeats the last page",
+      "directMedia": "asset image URL (photos) or the smallest files[] MP4 rendition at the review height under the transfer cap (video)",
+      "rightsPolicy": "U.S. Department of War visual information produced by government staff is a U.S. Government work (public domain, https://www.dvidshub.net/about/copyright); a record crediting a non-government source is review-required (fair-use basis behind the strike guard); records declaring AI-generated imagery are refused; credit the creator, unit and DVIDS with the DoW non-endorsement disclaimer",
+      "contract": {
+        "providerId": "dvids",
+        "contractVersion": "ProviderContractV2",
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
+        "queryLimitApplies": true,
+        "documentedMaxQueryChars": null,
+        "effectiveMaxQueryChars": 96,
+        "engineSafetyCap": 96,
+        "engineSafetyClass": "archival",
+        "request": {
+          "method": "GET",
+          "endpoint": "https://api.dvidshub.net/search",
+          "authentication": "public API key in the api_key query parameter; live validated 2026-10-23"
+        },
+        "query": {
+          "parameter": "q",
+          "supportedFilters": [
+            "mediaType",
+            "date"
+          ],
+          "acceptedMediaKinds": [
+            "image",
+            "video",
+            "public-domain-photo",
+            "primary-source-film"
+          ],
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
+        },
+        "response": {
+          "itemsPath": "candidates",
+          "recordIdPath": [
+            "providerItemId",
+            "providerAssetId",
+            "providerId"
+          ],
+          "sourcePageUrlPath": [
+            "recordUrl",
+            "sourcePageUrl"
+          ],
+          "directMediaUrlPaths": [
+            "directUrl",
+            "fullResolutionUrl",
+            "downloadUrl"
+          ],
+          "thumbnailUrlPaths": [
+            "thumbnailUrl",
+            "previewUrl"
+          ],
+          "rightsPaths": [
+            "rightsEvidence",
+            "rightsStatement",
+            "rawRights",
+            "rights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "bytes",
+            "sizeBytes"
+          ],
+          "widthPaths": [
+            "technicalEvidence.width",
+            "width"
+          ],
+          "heightPaths": [
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "totalPath": "totalAvailable",
+          "cursorPath": "next",
+          "sourceShape": "search results[] + page_info.total_results; per-item /asset",
+          "allowedFields": [
+            "assetType",
+            "attribution",
+            "audioChannels",
+            "bytes",
+            "codec",
+            "colorSpace",
+            "commonsFilePageUrl",
+            "contentHash",
+            "creator",
+            "credit",
+            "date",
+            "description",
+            "directUrl",
+            "downloadLocation",
+            "downloadUrl",
+            "duration",
+            "durationMs",
+            "fetchedAt",
+            "finalMediaEligible",
+            "format",
+            "frameRate",
+            "fullResolutionRequired",
+            "fullResolutionResolved",
+            "fullResolutionUrl",
+            "height",
+            "hints",
+            "id",
+            "license",
+            "licenseTemplate",
+            "mediaResolutionSource",
+            "mediaType",
+            "mime",
+            "mimeType",
+            "originatingAgency",
+            "polygonCount",
+            "previewOnly",
+            "previewUrl",
+            "provider",
+            "providerAssetId",
+            "providerId",
+            "providerItemId",
+            "providerMetadata",
+            "query",
+            "rawRights",
+            "recordUrl",
+            "relevanceCoverage",
+            "relevanceMatchedTermCount",
+            "relevanceMatchedTerms",
+            "relevanceNormalizedMatches",
+            "relevanceQueryTerms",
+            "relevanceScore",
+            "relevanceTermCount",
+            "relevanceWarning",
+            "resolutionHeight",
+            "resolutionStatus",
+            "resolutionWidth",
+            "reviewable",
+            "rights",
+            "rightsEvidence",
+            "rightsStatement",
+            "rightsStatus",
+            "rightsUri",
+            "sizeBytes",
+            "sourcePackage",
+            "sourcePageUrl",
+            "sourceUrl",
+            "technicalEvidence",
+            "thumbnailUrl",
+            "title",
+            "width"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ]
+        },
+        "pagination": {
+          "style": "page",
+          "pageSize": 10,
+          "maxPageSize": 50,
+          "cursorParameter": "page",
+          "cursorPath": "next",
+          "preservesCompletedCursor": true,
+          "documentedBehavior": "page + max_results (1-50); page * max_results above 1000 repeats the last page"
+        },
+        "filters": {
+          "supported": [
+            "mediaType",
+            "date"
+          ],
+          "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
+        },
+        "rights": {
+          "policy": "U.S. Department of War visual information produced by government staff is a U.S. Government work (public domain, https://www.dvidshub.net/about/copyright); a record crediting a non-government source is review-required (fair-use basis behind the strike guard); records declaring AI-generated imagery are refused; credit the creator, unit and DVIDS with the DoW non-endorsement disclaimer",
+          "evidencePaths": [
+            "rightsEvidence",
+            "rightsStatement",
+            "rawRights",
+            "rights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "unknownRightsState": "UNKNOWN",
+          "unknownRightsPublishable": false
+        },
+        "technical": {
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "bytes",
+            "sizeBytes"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "invalidValuesPublishable": false
+        },
+        "errorClasses": [
+          "SCHEMA_MISMATCH",
+          "MISSING_FIELD",
+          "AUTH_UNAVAILABLE",
+          "RATE_LIMIT",
+          "TRANSPORT_FAILURE",
+          "PROVIDER_SHAPE_ERROR",
+          "UNKNOWN_RIGHTS",
+          "TECHNICAL_REJECT",
+          "RELEVANCE_REJECT",
+          "NO_COVERAGE",
+          "CAPABILITY_UNAVAILABLE",
+          "QUOTA_EXHAUSTED",
+          "RENDER_FAILURE",
+          "QA_FAILURE",
+          "STALE_CHECKPOINT"
+        ],
+        "costPolicy": {
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
+          "currency": "USD",
+          "evidenceRef": "https://api.dvidshub.net/docs/tos"
+        },
+        "queryLimitEvidence": {
+          "status": "not-documented",
+          "evidenceRef": "https://api.dvidshub.net/docs/search_api",
+          "sourceSha256": "86178bc41a1055b04e6de2b6bf78b82023548a0c0197cca7cf071165d18dc9af",
+          "reviewedAt": "2026-10-23T14:50:00Z",
+          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
+          "unit": "characters"
+        },
+        "qualificationProbe": {
+          "query": "Hoover Dam",
+          "queryKind": "keyword",
+          "mediaType": "image",
+          "options": {},
+          "maxRequests": 2,
+          "maxResponseBytes": 262144,
+          "deadlineMs": 30000,
+          "pageSize": 1,
+          "allowedEndpoints": [
+            "https://api.dvidshub.net/search",
+            "https://api.dvidshub.net/asset"
+          ]
+        }
+      }
+    },
     "noaa-photo": {
       "endpoint": "https://www.noaa.gov/noaa-collections/search/photo-library",
       "officialDocs": [
