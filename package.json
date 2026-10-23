@@ -70,7 +70,11 @@
     "p12": "node build/tools/stage_runner.mjs P12 --evidence build/runtime/pipeline/EP###/receipts/P12.json -- node build/tools/p12_delivery.mjs",
     "p13": "node build/tools/stage_runner.mjs P13 --evidence build/runtime/pipeline/EP###/receipts/P13.json -- node build/tools/p13_finalize.mjs",
     "channel:propose": "node build/tools/channel_profile.mjs propose",
-    "channel:approve": "node build/tools/channel_profile.mjs approve"
+    "channel:approve": "node build/tools/channel_profile.mjs approve",
+    "channel:init": "node build/tools/channel_init.mjs",
+    "channel:status": "node build/tools/channel_status.mjs",
+    "channel:doctor": "node build/tools/channel_doctor.mjs",
+    "channel:sync": "node build/tools/channel_sync.mjs"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.79.0",
