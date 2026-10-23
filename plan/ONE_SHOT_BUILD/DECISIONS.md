@@ -351,3 +351,17 @@ Disposition table: plan/orders/W711/assessment.md (27 items: ADOPT / ALREADY / R
   holds, repeats, cut/no-cut transitions) is part D's acceptance suite; a P12 cut-level review + contact sheet follows D.
 - Documented operator commands must exist (test_documented_npm_commands). No CI duplicate of the release train; supervisor split,
   config liveness audit, provider health dashboard, budget calibration and portability proof come after EP001.
+## 2026-10-23 Outside review round 2 (W711): holds stay on approved footage; YouTube limits are internal, not a safe harbour (director)
+- Correction to the director's earlier wording: the 15% YouTube / 20 s continuous / 15 s per excerpt / 40% fair-use caps are
+  internal editorial limits. They are not a YouTube safe harbour: YouTube states that even a few seconds of copyrighted material
+  can draw a claim, and reused-content monetisation review weighs original added value, not clip length. Publication rests on
+  per-asset rights evidence (rights basis, credit, commentary purpose, four factors) plus the strike guard; the caps are extra.
+- Open for the user: automated YouTube audiovisual download (credited_excerpt_policy.json discovery.downloadTool yt-dlp for the
+  fair-use basis) conflicts with YouTube's Terms/API developer policies regardless of fair use. Measured: the last EP001 P05 run had
+  0 YouTube candidates of 1,017 (DPLA 134 eligible, Commons 33, Wikimedia 32, NARA 5, IA 3).
+- Rule (built ccbb11fce): a held shot continues only inside source the judge approved for that beat's own requirements (its P05
+  moments, or the whole clip when judged unindexed) and inside the clip; the shot start is never moved onto unchecked footage.
+- Measurement protocol for EP001 (kept separate, never conflated): P05 accepted yield (receipt P05_DEMAND + checks provider mix),
+  P06 feasible coverage (projected mix by narration time), P07/P08 selected coverage (plan/tools/cut_report.mjs selected mix by
+  screen time, cut reasons), P10 render behaviour (P10_HOLD_NOT_EXTENDED lines), then a side-by-side human review of 2-3 rendered
+  sections (W710 F) before W710 is called a quality success.
