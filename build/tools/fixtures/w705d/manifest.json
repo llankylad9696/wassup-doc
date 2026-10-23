@@ -18,6 +18,11 @@
       "sha256": "ddd451f9a54fc983faeff296021512682302e1c10603540ebe638881e69e21d4"
     },
     {
+      "source": "plan/orders/W287/receipts/dvids.live.receipt.json",
+      "file": "w287-receipts/dvids.live.receipt.json",
+      "sha256": "253f1e453fd5d0a661389b3b542349da49c5d6bb6af03dc624b5d9be56ef466c"
+    },
+    {
       "source": "plan/orders/W287/receipts/europeana.live.receipt.json",
       "file": "w287-receipts/europeana.live.receipt.json",
       "sha256": "82d9fac7dfa65c08ac858058701637653d11825d73cc391d04e5e65595eb88f8"
