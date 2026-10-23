@@ -15,6 +15,7 @@ import {loadPlatformCompliance,segmentsFromGraph,narrationSpans,assessOriginalit
 import {syntheticLabelsForGraph} from "./lib/synthetic_labels.mjs";
 import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
 import {momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
+import {buildEditorialShots,buildHoldContext,continueHeldShots,heldUnits} from "./lib/editorial_shots.mjs";
 import {validateOnScreenNumbers} from "./lib/onscreen_numbers.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -222,7 +223,9 @@ export async function produceP10(context,{generation=null}={}){
   const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const fingerprints=await fingerprintSelectedAssets({root:context.root,assetManifest:combinedAssets});
   const sequencePolicy=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/storyboard_intelligence.json"),"utf8")).timeline||{};
-  requirePVisualSequence(auditPVisualSequence({renderGraph:compiled.renderGraph,allocation:boundAllocation,assetManifest:combinedAssets,candidates,opportunities:p03Opportunities,fingerprints,policy:sequencePolicy,locationKeywords:sequencePolicy.locationKeywords}));
+  // W710 D: units continuing a held shot (same footage across a beat boundary in one section) play on from the shot's source window.
+  const holdContext=buildHoldContext({candidates,requirements:p03Opportunities}),holdShots=buildEditorialShots(boundAllocation.beats,holdContext),heldUnitMap=heldUnits(holdShots);
+  requirePVisualSequence(auditPVisualSequence({heldUnitKeys:new Set(heldUnitMap.keys()),renderGraph:compiled.renderGraph,allocation:boundAllocation,assetManifest:combinedAssets,candidates,opportunities:p03Opportunities,fingerprints,policy:sequencePolicy,locationKeywords:sequencePolicy.locationKeywords}));
   const visual=await bindPVisualIntegrity({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy:loadFramingPolicy(context.root),root:context.root});
   compiled.renderGraph=visual.renderGraph;compiled.assetClosure=visual.assetClosure;
   if(!/^[a-z0-9][a-z0-9-]*$/.test(context.profile?.channelId||""))throw Object.assign(new Error("P10 requires the approved profile channelId"),{code:"MISSING_FIELD"});
@@ -237,7 +240,7 @@ export async function produceP10(context,{generation=null}={}){
   const syntheticLabels=syntheticLabelsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,policy:platformCompliance.policy});
   const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
   // W510: long source videos start at their best-judged moment; fair-use excerpt windows (bound to the original bytes) win.
-  const excerptWindows=momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})});
+  const excerptWindows=continueHeldShots({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,heldUnitMap,media:holdContext.media,windows:momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})})});
   // W513: derivatives (letterbox crop, overlay treatment, archival restore, still upscale). Fair-use windows above are bound to the
   // ORIGINAL source bytes; everything from here on (usage record, chapter inputs, P11) sees the derivative path + sha.
   const framingPolicy=loadFramingPolicy(context.root);

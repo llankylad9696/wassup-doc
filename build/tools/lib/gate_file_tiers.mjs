@@ -128,6 +128,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/p04_demand.json",
   "build/config/p05_demand.json",
   "build/config/record_date_semantics.json",
+  "build/config/editorial_hold_policy.json",
   "build/config/affected_tests.json",
   // Frozen W260 inventory defines the exact historical artifacts admitted to its digest-only baseline.
   "build/config/w260_baseline.json",

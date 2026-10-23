@@ -15,11 +15,12 @@ const visualKind=row=>row?.kind||row?.assetKind||null;
 const safeFile=(root,relative)=>{const base=path.resolve(root);if(typeof relative!=="string"||path.isAbsolute(relative)||path.win32.isAbsolute(relative)||relative.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw typed("MISSING_FIELD","unsafe materialized asset path");const file=path.resolve(base,relative);if(!file.startsWith(base+path.sep))throw typed("MISSING_FIELD","materialized asset path escapes root");return file;};
 const sameIntent=(a,b)=>Boolean(a?.visualPlan?.subject&&b?.visualPlan?.subject&&a.visualPlan.subject===b.visualPlan.subject&&a.visualPlan.visualRole&&a.visualPlan.visualRole===b.visualPlan.visualRole);
 
-export function auditPVisualSequence({renderGraph,allocation,assetManifest,candidates=[],opportunities=[],fingerprints=new Map(),policy={},locationKeywords=DEFAULT_LOCATIONS}={}){
+export function auditPVisualSequence({renderGraph,allocation,assetManifest,candidates=[],opportunities=[],fingerprints=new Map(),policy={},locationKeywords=DEFAULT_LOCATIONS,heldUnitKeys=new Set()}={}){
   if(!Array.isArray(renderGraph?.nodes)||!Array.isArray(allocation?.beats)||!Array.isArray(assetManifest?.assets)||!Array.isArray(candidates)||!Array.isArray(opportunities))throw typed("MISSING_FIELD","P10 sequence audit inputs are malformed");
   if(!Array.isArray(locationKeywords)||!locationKeywords.length||locationKeywords.some(w=>typeof w!=="string"||!w.trim()))throw typed("MISSING_FIELD","sequence location keywords are malformed");
   const assets=new Map(assetManifest.assets.map(a=>[a.assetId,a])),candidateById=new Map(candidates.map(c=>[c.candidateId,c])),opById=new Map(opportunities.map(o=>[o.opportunityId,o]));
-  const rows=renderGraph.nodes.filter(n=>n.kind==="visual").map(n=>{
+  // W710 D: a node that continues a held shot (lib/editorial_shots.mjs) is the same shot as its first node, not a reuse or a run.
+  const rows=renderGraph.nodes.filter(n=>n.kind==="visual"&&!heldUnitKeys.has(`${n.beatId}@${n.wordStartMs}`)).map(n=>{
     const asset=assets.get(n.assetId);if(!asset)throw typed("MISSING_FIELD",`P10 sequence asset ${n.assetId} is absent`);
     const beat=allocation.beats.find(b=>b.beatId===n.beatId&&b.wordStartMs<=n.wordStartMs&&b.wordEndMs>=n.wordEndMs)||allocation.beats.find(b=>b.beatId===n.beatId);
     const opportunity=(beat?.opportunityIds||[]).map(id=>opById.get(id)).find(Boolean);
