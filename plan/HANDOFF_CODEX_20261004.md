@@ -7237,3 +7237,19 @@ f5b4a213c + era gate -> watch P06.
   DPLA fix (if bounded) + record-date era gate (user-approved 2026-10-23; side-channel design: raw adapter `date` lives only in
   saved P04 page checkpoints (normalizerInputsGzip, hash-matched by provenance.rawRecordHash); adding a field to CandidateV2
   would break every cached protected-context assessment (candidateHash binding)).
+
+## UPDATE 551 (2026-10-23 ~13:45Z, Opus): ship ae STARTED (P05 yield + access copies + era gate + reuse split + adoption log fix)
+- Ship ad's queued adoption FAILED 12:38Z (PENDING_ADOPTION_APPLY_FAILED, EBUSY autopilot_watch.stdout.log): the applying
+  watcher's parent cmd chain (ship_release `1>>log`) holds the log without write sharing. EP001 stalled at P06 (old watcher
+  logs pending-adoption-failed each cycle). Fixed 2faf11c59: replacement opens a dated sibling log when the shared one is held.
+- Ship ae = root HEAD (after this UPDATE): f5b4a213c Gemini malformed re-ask; 8bd14b491 P05 pair identity split
+  (lib/p05_pair_checks.mjs); a4eed5d40 access copy (decodable >=600 px still whose direct==thumbnail is not a proxy: NARA
+  RG-115 series via DPLA, 25 accepts recovered); 7f60d5be5 yield-tier ordering (p05_demand.json yieldTiers, re-ranked each
+  wave); 4a8ccd77b record-date era gate (P04 record-evidence role + RecordEvidenceSetV1, record_era.mjs,
+  record_date_semantics.json, registry rows p05-record-date-satisfies-era + config-governance-record-date-semantics);
+  2faf11c59 adoption log fix. HARDCODED edits: p05_demand.json, record_date_semantics.json (adopt-release repins).
+- Expected after adoption: P04 reruns (non-reusable) and writes record-evidence; P05 runs cold ONCE (pair identity changed),
+  then reuses across runs. Watch P05_DEMAND met and the provider mix in checks.json.
+- RUNNING: ship ae -> plan/orders/W449/ship_20261023ae_runner.out (SHIP_AE_EXIT). Keep host quiet; do not read the channel
+  stdout log while the ship restarts the watcher.
+NEXT: ship ae exit -> verify adoption + autopilot restart -> answer P05 bridge waves -> P05 receipt (met count) -> P06.
