@@ -109,7 +109,7 @@ function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMedi
 }
 const set=(kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId:episode,runId,kind,items});
 
-async function runFixture({requirements,seedMediaType="image",extraSeeds={},judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null}={}){
+async function runFixture({requirements,seedMediaType="image",extraSeeds={},judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null,checksOutage=false}={}){
   const root=makeTestTempDir("p05-sourcing-loop-"),cap=fixtureCapability(profileId);
   try{
     installConfigs(root,{wallMs,profiles:{[channelId]:channelId==="mix-floor"?0.8:channelId==="mix-met"?0:0}});
@@ -129,6 +129,7 @@ async function runFixture({requirements,seedMediaType="image",extraSeeds={},judg
           return {queryLedger,candidateLedger,candidateRecords};
         },
         candidateChecks:async({candidate:current,requirement})=>{
+          if(checksOutage)throw Object.assign(new Error("preview media download route is unavailable"),{code:"CAPABILITY_UNAVAILABLE"});
           const checkContext=buildCandidateCheckContext({requirement,rubric:{minimumScore:0,minimumCoverage:0}}),decision=judgeDecision({candidate:current,requirement});
           const check={schemaVersion:"CandidateCheckV1",candidateId:current.candidateId,candidateHash:digest(current),requirementId:requirement.opportunityId,requirementHash:digest(requirement),checkContextHash:checkContext.contextHash,
             checks:[{type:"technical",status:"PASS",reason:"fixture media passes",evidenceRef:{kind:"fixture",sha256:hex(`tech:${current.candidateId}`),source:"fixture"}}],luna:{score:95,coverage:1,matchedTerms:["subject"]},geminiObservationRef:null,geminiStatus:"UNKNOWN",opusAdjudicationReceipt:null,decision};
@@ -217,4 +218,7 @@ const beats=[requirement(1),requirement(2),requirement(3)];
   assert(firstFound>=0&&firstFound<lastSeed52,`the starved beat is replenished before the other beat's seed queue is exhausted: ${reviewed.join(", ")}`);
 }
 
+// A capability outage fails the stage typed instead of completing with an empty pool (EP001 P05 2026-10-23: met 3 of 379).
+await assert.rejects(runFixture({requirements:[requirement(1),requirement(2),requirement(3)],extraSeeds:{"beat-1":3,"beat-2":3,"beat-3":3},searchRowsFor:rows=>planRows(rows),checksOutage:true}),
+  error=>error.code==="CAPABILITY_UNAVAILABLE"&&/P05 capability outage/.test(error.message));
 console.log("P05 sourcing loop tests passed");
