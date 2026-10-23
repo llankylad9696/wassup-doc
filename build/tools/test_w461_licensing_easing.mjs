@@ -19,9 +19,12 @@ for (const provider of ["usgs", "noaa-photo", "dpla"]) {
     assert.equal(disqualify({mediaType: "image"}, row), null);
   }
   for (const rawRights of refused) {
+    // DPLA records without open-licence evidence stay candidates for the fair-use basis (user ruling 2026-10-23); agencies do not.
+    if (provider === "dpla") { const row = normalizeArchivalCandidate(provider, "image", {...base, rawRights}); assert.equal(row.rightsStatus, "review-required", rawRights); assert.equal(row.rights.usable, false); continue; }
     assert.throws(() => normalizeArchivalCandidate(provider, "image", {...base, rawRights}), /rights-not-usable/);
     assert.match(disqualify({}, {...base, provider, rawRights, license: "public-domain"}), /rights not usable/);
   }
+  assert.throws(() => normalizeArchivalCandidate(provider, "image", {...base, rawRights: "No reproduction without written permission"}), /rights-not-usable/);
   assert.throws(() => normalizeArchivalCandidate(provider, "image", {...base, rawRights: "CC0", rightsHolder: "Third Party Inc"}), /third-party/);
   assert.throws(() => normalizeArchivalCandidate(provider, "image", {...base, rawRights: "CC-BY", creator: ""}), /creator and source/);
 }

@@ -13,13 +13,29 @@ const hashBytes=value=>crypto.createHash("sha256").update(value).digest("hex");
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const policyFile="build/config/credited_excerpt_policy.json";
 const bounds=policy=>policy?.fallbackRightsBasis?.[FAIR_USE_RIGHTS_BASIS];
+// "relevance" (user ruling 2026-10-23): fair-use competes with open licences on the judge grade. The earlier mode admitted it
+// only where no open-licence candidate covered the requirement. Every reader asks fairUseFallbackOnly so the modes never mix.
+export const FAIR_USE_ADMISSION_MODES=Object.freeze(["relevance","no-open-licence-candidate-for-requirement"]);
+export const fairUseFallbackOnly=policy=>bounds(policy)?.admission==="no-open-licence-candidate-for-requirement";
+// A root without the policy cannot admit any fair-use pair (buildFairUseAdmission fails closed), so the strict order applies.
+export const fairUseFallbackOnlyAt=root=>!fs.existsSync(path.resolve(root,policyFile))||fairUseFallbackOnly(loadFairUsePolicy(root).policy);
+const pick=(value,dotted)=>dotted.split(".").reduce((row,key)=>row?.[key],value);
+const escapeRe=value=>value.replace(/[.*+?^${}()|[\]\\]/g,match=>"\\"+match);
+// Strike guard: claimant identities whose footage draws Content ID claims or takedowns (networks, footage houses, studios,
+// leagues, labels). A match refuses the fair-use basis; open-licence and public-domain records are never touched.
+export function strikeGuardMatch(candidate,policy){
+  const guard=policy?.strikeGuard;if(!guard||!guard.appliesTo?.includes(String(candidate?.rights?.license||"").toLowerCase()))return null;
+  const text=(guard.matchFields||[]).map(field=>pick(candidate,field)).filter(value=>typeof value==="string"&&value.trim()).join("\n");
+  for(const row of guard.classes||[])for(const term of row.terms||[])if(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(term)}(?![\\p{L}\\p{N}])`,"iu").test(text))return {classId:row.id,term,reason:row.reason};
+  return null;
+}
 
 export function loadFairUsePolicy(root) {
   const bytes=fs.readFileSync(path.resolve(root,policyFile)),policy=JSON.parse(bytes.toString("utf8")),row=bounds(policy);
-  if(!policy.allowedRightsBasis?.includes(FAIR_USE_RIGHTS_BASIS)||row?.admission!=="no-open-licence-candidate-for-requirement"||!Array.isArray(row.mediaTypes)||!row.mediaTypes.length||[policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare,row.maximumPreviewSeconds,row.maximumSourceDurationSec,row.maximumHeight].some(value=>!Number.isFinite(value)||value<=0))throw fail("SCHEMA_MISMATCH","credited excerpt policy does not declare valid fair-use fallback bounds");
+  if(!policy.allowedRightsBasis?.includes(FAIR_USE_RIGHTS_BASIS)||!FAIR_USE_ADMISSION_MODES.includes(row?.admission)||!Array.isArray(policy.strikeGuard?.classes)||!policy.strikeGuard.classes.length||policy.strikeGuard.classes.some(row=>!row?.id||!Array.isArray(row.terms)||!row.terms.length)||!Array.isArray(row.mediaTypes)||!row.mediaTypes.length||[policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare,row.maximumPreviewSeconds,row.maximumSourceDurationSec,row.maximumHeight].some(value=>!Number.isFinite(value)||value<=0))throw fail("SCHEMA_MISMATCH","credited excerpt policy does not declare valid fair-use fallback bounds");
   return {policy,sha256:hashBytes(bytes)};
 }
-export function orderFallbackLast(items,licenseOf=value=>value?.rights?.license){return [...items].sort((a,b)=>Number(isFallbackRightsBasis(licenseOf(a)))-Number(isFallbackRightsBasis(licenseOf(b))));}
+export function orderFallbackLast(items,licenseOf=value=>value?.rights?.license,{fallbackOnly=true}={}){if(!fallbackOnly)return [...items];return [...items].sort((a,b)=>Number(isFallbackRightsBasis(licenseOf(a)))-Number(isFallbackRightsBasis(licenseOf(b))));}
 export function openEligibleCandidateIds({checks=[],candidatesById,requirementId}={}){
   return [...new Set(checks.filter(row=>row?.requirementId===requirementId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&coversWithoutFallback(candidatesById?.get?.(row.candidateId))).map(row=>row.candidateId))].sort();
 }
@@ -31,7 +47,8 @@ export function buildFairUseAdmission({root,candidate,requirement,openEligibleCa
   if(!isFallbackRightsBasis(candidate?.rights?.license))return reason(1,"candidate is not a fair-use fallback candidate");
   if(candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return reason(2,"fair-use candidate lacks a rights statement or source URL");
   if(!row.mediaTypes.includes(candidate.mediaType)&&!STILL_MEDIA_TYPES.has(candidate.mediaType))return reason(3,"fair-use fallback admits video and still-image excerpts only");
-  if(!Array.isArray(openIds)||openIds.length)return reason(4,`fair-use fallback denied: open-licence candidates ${[...(openIds||[])].sort().join(", ")} cover requirement ${requirement?.opportunityId}`);
+  const guarded=strikeGuardMatch(candidate,policy);if(guarded)return reason(8,`fair-use denied by the strike guard: ${guarded.classId} "${guarded.term}"`);
+  if(fairUseFallbackOnly(policy)&&(!Array.isArray(openIds)||openIds.length))return reason(4,`fair-use fallback denied: open-licence candidates ${[...(openIds||[])].sort().join(", ")} cover requirement ${requirement?.opportunityId}`);
   const ms=requirement?.timing?.durationMs,cap=policy.maximumClipSeconds*1000;
   if(!Number.isSafeInteger(ms)||ms<=0||ms>cap)return reason(5,`fair-use fallback denied: requirement span ${ms} ms exceeds the ${cap} ms excerpt cap`);
   if(!requirement?.sourceSpan?.claimIds?.length)return reason(6,"fair-use fallback denied: requirement supports no script claim");
@@ -39,7 +56,8 @@ export function buildFairUseAdmission({root,candidate,requirement,openEligibleCa
   const admission={schemaVersion:"FairUseAdmissionV1",rightsBasis:FAIR_USE_RIGHTS_BASIS,candidateId:candidate.candidateId,requirementId:requirement.opportunityId,candidateRightsHash:hash(candidate.rights),requirementHash:hash(requirement),openLicenceCandidateIds:[],requirementSpanMs:ms,policySha256};
   admission.admissionHash=fairUseAdmissionHash(admission);return {admitted:true,admission};
 }
-export function applyFairUseFallbackFilter({candidates=[],checks=[],opportunities=[],capabilitySnapshot,checkContexts,summarize=buildInventorySummary}={}){
+export function applyFairUseFallbackFilter({root,candidates=[],checks=[],opportunities=[],capabilitySnapshot,checkContexts,summarize=buildInventorySummary}={}){
+  if(!fairUseFallbackOnlyAt(root))return {checks:[...checks],denied:[],openCoveredRequirementIds:[]};
   const byId=new Map(candidates.map(row=>[row.candidateId,row])),openChecks=checks.filter(row=>coversWithoutFallback(byId.get(row.candidateId)));
   const openSummary=summarize({candidates,checks:openChecks,opportunities,capabilitySnapshot,checkContexts});
   const openCovered=new Set((openSummary.usable||[]).map(row=>row.opportunityId));

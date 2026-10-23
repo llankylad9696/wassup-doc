@@ -6,7 +6,7 @@ import {contractHash, sha256, validateProviderContract} from "./provider_contrac
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {redactSensitiveText} from "./http.mjs";
-import {FAIR_USE_RIGHTS_BASIS, KNOWN_RIGHTS_BASES} from "./rights_licenses.mjs";
+import {FAIR_USE_RIGHTS_BASIS, KNOWN_RIGHTS_BASES, RIGHTS_REPRODUCTION_PROHIBITED_RE} from "./rights_licenses.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CANDIDATE_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateV2.schema.json"), "utf8"));
@@ -168,8 +168,7 @@ function rightsData(raw, contract, providerId, sourceUrl) {
   const rightsUriEntry = firstUsablePath(raw, ["rightsUri", "rights.uri", "rights.url", "rightsUrl"]);
   const evidenceUri = normalizeUrlField(rightsUriEntry, providerId);
   const noRightsInputs = !evidenceEntry.present && !licenseEntry.present && !rightsUriEntry.present;
-  const prohibited=/\bno[\s-]+(?:reuse|reproduction|copying|distribution)\b|\b(?:reuse|reproduction|copying|distribution)\s+(?:is\s+)?(?:prohibited|forbidden)\b|\b(?:not for|do not)\s+(?:reuse|reproduction|reproduce|copy|distribute)\b|\bnot-usable\b/i;
-  const licenseIsExplicitlyInvalid = prohibited.test([licenseRaw,evidenceText,raw.rightsStatus].filter(Boolean).join(" "));
+  const licenseIsExplicitlyInvalid = RIGHTS_REPRODUCTION_PROHIBITED_RE.test([licenseRaw,evidenceText,raw.rightsStatus].filter(Boolean).join(" "));
   const evidenceState = !evidenceEntry.present ? "ABSENT"
     : evidenceText ? "VALUE"
       : evidenceValue === null || evidenceValue === "" || (evidenceValue && typeof evidenceValue === "object") ? "UNKNOWN"

@@ -28,7 +28,7 @@ AUTO-tier paths are listed in `lib/gate_file_tiers.mjs`; no other config may be 
 - Verify JSON parses after every edit:
   `node -e "JSON.parse(require('fs').readFileSync('<file>','utf8'))"`.
 - Never relax a threshold, floor, or `mandatory: true` to make a failing run pass. Fix the run.
-- `credited_excerpt_policy.json` (6s lane) and `youtube_transformative_policy.json` (9s lane) are separate
+- `credited_excerpt_policy.json` (15 s fair-use lane since 2026-10-23) and `youtube_transformative_policy.json` (9s lane) are separate
   and deliberately different. Never edit one to match the other.
 - Values that exist in more than one place must have one source of truth. Prefer deriving from
   `provider_registry.json`'s `policy.fallbackOrder` over restating a tier list.

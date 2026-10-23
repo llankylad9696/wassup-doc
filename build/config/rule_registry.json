@@ -5003,8 +5003,8 @@
     },
     {
       "id": "fair-use-transformative-excerpt-fallback",
-      "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
-      "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",
+      "statement": "HARD RULE (user ruling 2026-10-23, supersedes the 2026-10-08 fallback-only rule): the fair-use-transformative-excerpt rights basis is admitted on relevance beside open licences (admission \"relevance\"; archival records without open-licence evidence, In-Copyright DPLA and every Internet Archive record are candidates for it); a record that prohibits reproduction is never usable; the strike guard refuses fair-use from TV networks and news agencies, footage-licensing houses, film/TV studios, sports leagues and record labels; caps 15 s per excerpt, 60 s per source per episode, 40% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
+      "source": "build/config/credited_excerpt_policy.json: \"admission\": \"relevance\"",
       "enforcement": [
         {
           "kind": "validator",
@@ -5039,8 +5039,25 @@
         {
           "kind": "test",
           "file": "build/tools/test_fair_use_fallback.mjs",
-          "symbol": "fair-use fallback is denied when an open-licence candidate covers the requirement",
-          "assertion": "test(\"fair-use fallback is denied when an open-licence candidate covers the requirement\",()=>{"
+          "symbol": "fair-use is admitted on relevance beside open-licence candidates; fallback-only mode still denies",
+          "assertion": "test(\"fair-use is admitted on relevance beside open-licence candidates; fallback-only mode still denies\",()=>{"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/fair_use_fallback.mjs",
+          "symbol": "strikeGuardMatch"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_fair_use_fallback.mjs",
+          "symbol": "strike guard refuses fair-use from networks, footage houses, studios, leagues and labels",
+          "assertion": "test(\"strike guard refuses fair-use from networks, footage houses, studios, leagues and labels\",()=>{"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_archival_sources.mjs",
+          "symbol": "the unfiltered pass admits In-Copyright records for the fair-use basis",
+          "assertion": "assert.ok(!dplaWide.candidates.some(row => row.providerId === \"dpla-prohibited\"), \"a record that prohibits reproduction is never a candidate\");"
         },
         {
           "kind": "test",

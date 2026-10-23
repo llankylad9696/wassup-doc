@@ -26,7 +26,7 @@ import {ARCHIVAL_PROVIDER_IDS,
   fetchLocIiifInfo,
   searchLocDocumentText,
   fetchUsgs3depProfile,
-  searchUsgs3depDemTiles, IA_ALLOWED_RIGHTS_QUERY} from "./lib/providers/archival_sources.mjs";
+  searchUsgs3depDemTiles} from "./lib/providers/archival_sources.mjs";
 import {searchProvider, supportedProviderIds} from "./lib/provider_clients.mjs";
 import {SOURCE_QUERY_CONTRACTS} from "./lib/source_query_contract.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -282,19 +282,26 @@ assert.equal(dpla.candidates[0].finalMediaEligible, true);
 assert.equal(dpla.candidates[0].rawRights, "http://rightsstatements.org/vocab/NoC-US/1.0/");
 assert.ok(dpla.candidates.every(item => item.previewOnly === false && item.finalMediaEligible === true), "DPLA preview-only records are not candidates (W671)");
 assert.equal(dpla.diagnostics.returnedDocs, 4);
-assert.equal(dpla.diagnostics.fullResolutionResolved, 2);
-const dplaRightsBoundary = await searchDpla("rights boundary", {limit: 1, env, requestJson: async () => ({
-  count: 3,
-  start: 0,
-  limit: 25,
-  docs: [
+// The In-Copyright record (dpla-2) is now a candidate for the fair-use basis (user ruling 2026-10-23), so three records resolve.
+assert.equal(dpla.diagnostics.fullResolutionResolved, 3);
+assert.equal(dpla.candidates.find(row => row.providerId === "dpla-2")?.rightsStatus, "review-required", "In-Copyright DPLA records stay candidates for the fair-use basis");
+// The open-rights passes ask DPLA for one rights URI each; the final unfiltered pass returns every record. The mock honours that.
+const boundaryDocs = [
     {id: "dpla-missing-rights", object: "https://example.test/dpla/missing.jpg", isShownAt: "https://example.test/dpla/missing", sourceResource: {type: "image"}},
     {id: "dpla-unknown-rights", object: "https://example.test/dpla/unknown.jpg", isShownAt: "https://example.test/dpla/unknown", rights: "rights status unknown", sourceResource: {type: "image"}},
     {id: "dpla-explicit-rights", object: "https://example.test/dpla/explicit.jpg", isShownAt: "https://example.test/dpla/explicit", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", mediaMaster: "https://example.test/dpla/explicit-full.jpg", sourceResource: {type: "image"}},
-  ],
-})});
-assert.deepEqual(dplaRightsBoundary.candidates.map(candidate => candidate.providerId), ["dpla-explicit-rights"], "DPLA rejects missing and unknown top-level rights while accepting explicit permitted rights");
-assert.equal(dplaRightsBoundary.diagnostics.rejectionReasons["rights-not-usable"], 2);
+    {id: "dpla-prohibited", object: "https://example.test/dpla/prohibited.jpg", isShownAt: "https://example.test/dpla/prohibited", rights: "No reproduction without written permission", mediaMaster: "https://example.test/dpla/prohibited-full.jpg", sourceResource: {type: "image"}},
+    {id: "dpla-in-copyright", object: "https://example.test/dpla/inc.jpg", isShownAt: "https://example.test/dpla/inc", rights: "http://rightsstatements.org/vocab/InC/1.0/", mediaMaster: "https://example.test/dpla/inc-full.jpg", sourceResource: {type: "image"}},
+];
+const boundaryCalls = [];
+const dplaBoundaryRequest = async url => { boundaryCalls.push(String(url)); const rights = new URL(url).searchParams.get("rights"); const docs = rights ? boundaryDocs.filter(doc => `"${doc.rights}"` === rights) : boundaryDocs; return {count: docs.length, start: 0, limit: 25, docs}; };
+const dplaRightsBoundary = await searchDpla("rights boundary", {limit: 1, env, requestJson: dplaBoundaryRequest});
+assert.deepEqual(dplaRightsBoundary.candidates.map(candidate => candidate.providerId), ["dpla-explicit-rights"], "open-rights passes run first, so an explicit permitted record fills a small request");
+const dplaWide = await searchDpla("rights boundary", {limit: 5, env, requestJson: dplaBoundaryRequest});
+assert.ok(dplaWide.candidates.some(row => row.providerId === "dpla-in-copyright" && row.rightsStatus === "review-required"), "the unfiltered pass admits In-Copyright records for the fair-use basis");
+assert.ok(!dplaWide.candidates.some(row => row.providerId === "dpla-prohibited"), "a record that prohibits reproduction is never a candidate");
+assert.equal(dplaWide.diagnostics.rejectionReasons["rights-not-usable"], 1);
+assert.ok(boundaryCalls.some(url => !new URL(url).searchParams.has("rights")), "DPLA runs one pass without a rights filter");
 assert.equal(dplaRightsBoundary.candidates[0].mediaResolutionSource, "dpla-mediaMaster", "DPLA reads the top-level mediaMaster asset");
 // One partner manifest host answering with a bot challenge leaves that item pending; the page still returns (2026-10-13).
 const dplaPartnerChallenge = await searchDpla("partner challenge", {limit: 2, env, requestJson: async url => {
@@ -305,10 +312,11 @@ const dplaPartnerChallenge = await searchDpla("partner challenge", {limit: 2, en
   throw new ProviderAdapterError("dpla", "provider-blocked-bot-challenge", "provider returned a bot-protection challenge", {url});
 }});
 assert.ok(dplaPartnerChallenge.candidates.some(candidate => candidate.providerId === "dpla-direct"), "a partner challenge does not fail the DPLA page");
-const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 3, env, requestJson: mockRequest});
+// Three fixture records resolve (dpla-2 joined on the fair-use basis, 2026-10-23), so asking for four forces paging.
+const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 4, env, requestJson: mockRequest});
 // W671: unresolved previews are skipped, so a short page keeps paging (bounded by maxProviderRequests) for resolvable items.
 assert.ok(dplaIiif.diagnostics.returnedDocs > 4 && dplaIiif.diagnostics.returnedDocs <= 12 * 4, "DPLA pages past unresolved previews within its request cap");
-assert.ok(dplaIiif.candidates.length <= 3 && dplaIiif.candidates.every(candidate => candidate.finalMediaEligible === true));
+assert.ok(dplaIiif.candidates.length <= 4 && dplaIiif.candidates.every(candidate => candidate.finalMediaEligible === true));
 assert.equal(dplaIiif.candidates.find(candidate => candidate.providerId === "dpla-4").mediaResolutionSource, "iiif-manifest");
 const partnerDocs = [
   {id: "partner-contentdm", object: "https://example.test/contentdm-thumb.jpg", isShownAt: "https://library.contentdm.example/digital/collection/photos/id/42", width: 2400, height: 1600, rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},
@@ -337,8 +345,7 @@ const iaQuery = new URL(iaCall).searchParams.get("q");
 assert.doesNotMatch(iaQuery, /collection:/, "Internet Archive does not constrain useful records to two collections");
 assert.match(iaQuery, /mediatype:\(movies\)/);
 assert.match(iaQuery, /\(title:\(Hoover Dam construction\) OR subject:\(Hoover Dam construction\) OR description:\(Hoover Dam construction\)\)/);
-assert.ok(iaQuery.includes(IA_ALLOWED_RIGHTS_QUERY), "Internet Archive asks only for licences the rights gate accepts");
-assert.doesNotMatch(iaQuery, /licenseurl:\*/,"IA search backend rejects wildcard licence terms");
+assert.doesNotMatch(iaQuery, /licenseurl:|possible-copyright-status:/, "Internet Archive searches every record; CandidateV2 assigns open or fair-use rights (user ruling 2026-10-23)");
 let recordedIaSearchUrl = "";
 const recordedIa = await searchInternetArchive(recordedArchiveAdapters.internetArchive.query, {
   limit: 2,

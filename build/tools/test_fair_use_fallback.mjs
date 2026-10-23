@@ -11,7 +11,7 @@ import {orderP05Options} from "./lib/p05_demand.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {buildCandidateCheckContext,runCandidateChecks} from "./lib/candidate_checks.mjs";
 import {buildPCheckedPair,validatePCheckedPair} from "./lib/p_candidate_evidence.mjs";
-import {buildFairUseAdmission,applyFairUseFallbackFilter,buildFairUseClipFields,chooseExcerptWindow,enforceFairUseCaps,excerptCreditsForGraph,fairUseExcerptWindowHash,loadFairUsePolicy,observeFairUseExcerptWindow,sourceCreditText,validateFairUseExcerptWindow} from "./lib/fair_use_fallback.mjs";
+import {buildFairUseAdmission,applyFairUseFallbackFilter,strikeGuardMatch,buildFairUseClipFields,chooseExcerptWindow,enforceFairUseCaps,excerptCreditsForGraph,fairUseExcerptWindowHash,loadFairUsePolicy,observeFairUseExcerptWindow,sourceCreditText,validateFairUseExcerptWindow} from "./lib/fair_use_fallback.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {auditPChapterComposition} from "./lib/p_chapter_audit.mjs";
@@ -34,6 +34,8 @@ function providerCandidate(providerId,overrides={}){
   return normalizeCandidateV2({providerId,raw,contract:loadProviderContract(ROOT,providerId),requestContext:{query:"fixture",queryVariantId:"fixture-query",mediaType:raw.mediaType}});
 }
 function requirement(overrides={}){return {opportunityId:"requirement-a",purpose:"Comment on the construction method",mediaType:"video",timing:{startMs:1000,endMs:6000,durationMs:5000},sourceSpan:{claimIds:["claim-a"],wordIds:["word-a"]},candidateTreatmentIds:["video-evidence"],...overrides};}
+// The pre-2026-10-23 fallback-only mode stays selectable by policy; this root carries that policy so the mode stays tested.
+function fallbackOnlyRoot(){const dir=temp(),{policy}=loadFairUsePolicy(ROOT);policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission="no-open-licence-candidate-for-requirement";fs.mkdirSync(path.join(dir,"build","config"),{recursive:true});fs.writeFileSync(path.join(dir,"build","config","credited_excerpt_policy.json"),JSON.stringify(policy));return dir;}
 function admissionFor(c,req){const result=buildFairUseAdmission({root:ROOT,candidate:c,requirement:req,openEligibleCandidateIds:[]});assert.equal(result.admitted,true,result.reason);return result.admission;}
 function windowFor(c,req,admission,opts={}){const frameScores=opts.frameScores||Array(20).fill(10).map((v,i)=>i>=7&&i<=11?90:v),chosen=chooseExcerptWindow({frameScores,spanMs:opts.spanMs||req.timing.durationMs,previewMs:opts.previewMs||20000,minimumScore:60});assert.equal(chosen.ok,true);const window={schemaVersion:"FairUseExcerptWindowV1",candidateId:c.candidateId,requirementId:req.opportunityId,admissionHash:admission.admissionHash,sourceContentSha256:opts.sourceContentSha256||"b".repeat(64),previewMs:opts.previewMs||20000,spanMs:opts.spanMs||req.timing.durationMs,frameStepMs:1000,frameScores,minimumScore:60,sourceStartMs:chosen.sourceStartMs,sourceEndMs:chosen.sourceEndMs,scoreSum:chosen.scoreSum,frameCount:chosen.frameCount,observation:{task:"semantic-frame-review",provider:"fixture-observer",model:"gemma-fixture",requestId:"fixture-request",responseSha256:"c".repeat(64),sheetSha256s:["d".repeat(64)]}};window.windowHash=fairUseExcerptWindowHash(window);return window;}
 const capability={schemaVersion:"CapabilitySnapshotV1",registryHash:"e".repeat(64),treatments:[{id:"video-evidence",status:"qualified",qualificationRefs:["fixture"],requiredDataKinds:["media-candidate"],rendererDependencies:[],fallbackTreatmentIds:[]}]};
@@ -45,11 +47,12 @@ test("rights licences keep fair-use out of the open-licence list",()=>{
 });
 
 test("credited excerpt policy declares the fair-use fallback",()=>{
-  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[10,30,0.10]);
+  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[15,60,0.40]);assert.equal(policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission,"relevance");
 });
 
-test("fair-use fallback is denied when an open-licence candidate covers the requirement",()=>{
-  const c=candidate(),req=requirement(),denied=buildFairUseAdmission({root:ROOT,candidate:c,requirement:req,openEligibleCandidateIds:["open:one"]});assert.equal(denied.admitted,false);assert.equal(denied.reason,"fair-use fallback denied: open-licence candidates open:one cover requirement requirement-a");
+test("fair-use is admitted on relevance beside open-licence candidates; fallback-only mode still denies",()=>{
+  const c=candidate(),req=requirement(),beside=buildFairUseAdmission({root:ROOT,candidate:c,requirement:req,openEligibleCandidateIds:["open:one"]});assert.equal(beside.admitted,true,beside.reason);
+  const denied=buildFairUseAdmission({root:fallbackOnlyRoot(),candidate:c,requirement:req,openEligibleCandidateIds:["open:one"]});assert.equal(denied.admitted,false);assert.equal(denied.reason,"fair-use fallback denied: open-licence candidates open:one cover requirement requirement-a");
   const admission=admissionFor(c,req);assert.equal(validateFairUseAdmission(admission,{candidateId:c.candidateId,requirementId:req.opportunityId,candidateRights:c.rights}).ok,true);assert.equal(validateFairUseAdmission({...admission,admissionHash:"f".repeat(64)},{candidateId:c.candidateId}).ok,false);
 });
 
@@ -68,9 +71,10 @@ test("non-open provider records use the fallback basis, retain raw rights, and k
   const open=providerCandidate("wikimedia",{rawRights:"Creative Commons Attribution",license:"cc-by",rightsUri:"https://wikimedia.example.test/rights"});assert.equal(open.rights.status,"KNOWN");assert.equal(open.rights.license,"cc-by");assert.equal(open.rights.statement,"Creative Commons Attribution");assert.equal(open.rights.evidenceUri,"https://wikimedia.example.test/rights");assert.equal(Object.hasOwn(open.rights,"originalRights"),false);
 });
 
-test("non-free stills require no open coverage and their on-screen time consumes the shared caps",()=>{
+test("non-free stills are admitted on relevance and their on-screen time consumes the shared caps",()=>{
   const image=providerCandidate("wikimedia",{rawRights:"non-free",license:"non-free"}),req=requirement({mediaType:"image"});
-  assert.equal(buildFairUseAdmission({root:ROOT,candidate:image,requirement:req,openEligibleCandidateIds:["open:image"]}).admitted,false);
+  assert.equal(buildFairUseAdmission({root:ROOT,candidate:image,requirement:req,openEligibleCandidateIds:["open:image"]}).admitted,true);
+  assert.equal(buildFairUseAdmission({root:fallbackOnlyRoot(),candidate:image,requirement:req,openEligibleCandidateIds:["open:image"]}).admitted,false);
   assert.equal(buildFairUseAdmission({root:ROOT,candidate:image,requirement:req,openEligibleCandidateIds:[]}).admitted,true);
   const asset={assetId:"asset-image",candidateId:image.candidateId,assetKind:"image"},graph={nodes:[{nodeId:"still-1",assetId:asset.assetId,kind:"visual",wordStartMs:0,wordEndMs:5000}]};
   assert.equal(enforceFairUseCaps({root:ROOT,renderGraph:graph,assetManifest:{assets:[asset]},candidates:[image],alignment:{audio:{durationMs:600000}}}).totalMs,5000);
@@ -88,9 +92,22 @@ test("candidate checks pass fair-use rights only with a bound admission and exce
   assert.equal(runCandidateChecks({...base}).checks.find(row=>row.type==="rights").status,"REJECT");const checked=runCandidateChecks({...base,fairUseAdmission:admission,fairUseWindow:window});assert.equal(checked.checks.find(row=>row.type==="rights").status,"PASS",checked.checks.find(row=>row.type==="rights").reason);assert.equal(checked.checks.find(row=>row.type==="rights").evidenceRef.sha256.length,64);
 });
 
-test("P06 filter drops fair-use pairs when open-licence coverage exists",()=>{
+test("strike guard refuses fair-use from networks, footage houses, studios, leagues and labels",()=>{
+  const {policy}=loadFairUsePolicy(ROOT),req=requirement();
+  const network=candidate({rawRights:"fair-use-transformative-excerpt; source: CNN; handle: @cnn; observed licence: standard YouTube licence; YouTube Terms of Service apply"});
+  assert.match(buildFairUseAdmission({root:ROOT,candidate:network,requirement:req}).reason,/strike guard: tv-network-news "CNN"/);
+  const pathe=providerCandidate("internet-archive",{mediaType:"video",downloadUrl:"https://archive.example.test/media/fixture-item.mp4",rawRights:"",creator:"British Pathé"});
+  assert.equal(pathe.rights.license,FAIR_USE_RIGHTS_BASIS);assert.match(buildFairUseAdmission({root:ROOT,candidate:pathe,requirement:req}).reason,/strike guard: footage-licensing-house/);
+  for(const title of ["Desert fox near Lake Mead","Disneyland opening day","Abc construction crew"])assert.equal(strikeGuardMatch({...candidate(),title},policy),null,title);
+  assert.equal(strikeGuardMatch({...candidate(),title:"NBC newsreel"},policy).classId,"tv-network-news");
+  const open=providerCandidate("wikimedia",{rawRights:"Creative Commons Attribution",license:"cc-by",rightsUri:"https://wikimedia.example.test/rights",creator:"BBC"});assert.equal(strikeGuardMatch(open,policy),null);
+  assert.equal(buildFairUseAdmission({root:ROOT,candidate:candidate(),requirement:req}).admitted,true);
+});
+
+test("P06 filter keeps fair-use pairs on relevance and drops them in fallback-only mode",()=>{
   const c=candidate({license:"cc-by",rawRights:"Creative Commons Attribution license; source: Fixture Archive; handle: @fixturearchive; observed licence: Creative Commons Attribution; YouTube Terms of Service apply"}),rows=[{candidateId:c.candidateId,requirementId:"a",decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW"},{candidateId:"fallback-b",requirementId:"a"},{candidateId:"fallback-b",requirementId:"b"}],byId=new Map([[c.candidateId,c],...["fallback-b"].map(id=>[id,{candidateId:id,rights:{license:FAIR_USE_RIGHTS_BASIS}}])]);
-  const result=applyFairUseFallbackFilter({candidates:[...byId.values()],checks:rows,opportunities:[{opportunityId:"a"},{opportunityId:"b"}],capabilitySnapshot:capability,summarize:({checks})=>({usable:checks.some(row=>row.requirementId==="a")?[{opportunityId:"a",candidateId:c.candidateId}]:[]})});assert.deepEqual(result.checks.map(row=>row.requirementId),["a","b"],JSON.stringify(result));assert.deepEqual(result.denied,[{candidateId:"fallback-b",requirementId:"a",openCandidateIds:[c.candidateId]}]);
+  const kept=applyFairUseFallbackFilter({root:ROOT,candidates:[...byId.values()],checks:rows,opportunities:[{opportunityId:"a"},{opportunityId:"b"}],capabilitySnapshot:capability,summarize:()=>{throw new Error("relevance mode never summarises");}});assert.deepEqual(kept.checks,rows);assert.deepEqual(kept.denied,[]);
+  const result=applyFairUseFallbackFilter({root:fallbackOnlyRoot(),candidates:[...byId.values()],checks:rows,opportunities:[{opportunityId:"a"},{opportunityId:"b"}],capabilitySnapshot:capability,summarize:({checks})=>({usable:checks.some(row=>row.requirementId==="a")?[{opportunityId:"a",candidateId:c.candidateId}]:[]})});assert.deepEqual(result.checks.map(row=>row.requirementId),["a","b"],JSON.stringify(result));assert.deepEqual(result.denied,[{candidateId:"fallback-b",requirementId:"a",openCandidateIds:[c.candidateId]}]);
 });
 
 test("P10 enforces fair-use excerpt caps",()=>{
