@@ -23,6 +23,11 @@ export const requirementAnchorNames = requirement => new Set([
 const idOf = requirement => requirement?.opportunityId || requirement?.requirementId || requirement?.id || null;
 const startOf = requirement => Number(requirement?.timing?.startMs ?? requirement?.sourceSpan?.startMs);
 const endOf = requirement => Number(requirement?.timing?.endMs ?? requirement?.sourceSpan?.endMs);
+/** Narration span of a requirement, or null when its timing is missing or empty (one definition for P05 and P06). */
+export function requirementSpanMs(requirement) {
+  const startMs = startOf(requirement), endMs = endOf(requirement);
+  return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? {startMs, endMs} : null;
+}
 
 export function coverageClassOf(requirement) {
   if (requirement?.kind === "data" || DESIGNED_ROLES.has(roleOf(requirement))) return "designed";

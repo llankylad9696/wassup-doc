@@ -60,4 +60,25 @@ assert.deepEqual(projectInventoryMix(balanced.summary, targets), {
   violations: [],
 });
 assert.equal(validateInventoryGate({...balanced, mixTargets: targets}).status, "PASS");
+
+// W710 part C: with narration spans the mix is weighted by time. Two long real beats outweigh eight short designed ones.
+const timedOpportunities = Array.from({length: 10}, (_, index) => {
+  const startMs = index < 2 ? index * 12000 : 24000 + (index - 2) * 1500;
+  return {opportunityId: `base-${index}`, timing: {startMs, endMs: startMs + (index < 2 ? 12000 : 1500)}};
+});
+const timed = projectInventoryMix(dominated.summary, targets, {opportunities: timedOpportunities});
+assert.equal(timed.basis, "narration-time");
+assert.equal(timed.totalMs, 36000);
+assert.equal(timed.realShare, 0.6667);
+assert.equal(timed.designedOnlyShare, 0.3333);
+assert.deepEqual(timed.violations, []);
+assert.equal(timed.designedOnlySpans.length, 8);
+assert.equal(validateInventoryGate({...dominated, mixTargets: targets, opportunities: timedOpportunities}).status, "PASS");
+// The reverse: eight long designed beats block, and the error names the longest designed-only narration spans.
+const longDesigned = timedOpportunities.map((row, index) => ({opportunityId: row.opportunityId, timing: index < 2 ? {startMs: index * 1000, endMs: index * 1000 + 1000} : {startMs: 2000 + (index - 2) * 10000, endMs: 2000 + (index - 1) * 10000 + (index === 9 ? 5000 : 0)}}));
+const blockedTimed = validateInventoryGate({...dominated, mixTargets: targets, opportunities: longDesigned});
+assert.equal(blockedTimed.status, "BLOCKED");
+assert.match(blockedTimed.errors[0], /by narration-time; longest designed-only spans 1:12-1:27, /);
+// Any required row without a narration span falls back to the requirement count, never a partial time weighting.
+assert.equal(projectInventoryMix(dominated.summary, targets, {opportunities: timedOpportunities.slice(1)}).basis, undefined);
 console.log("P06 projected visual mix PASS");
