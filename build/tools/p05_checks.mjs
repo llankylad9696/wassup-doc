@@ -81,6 +81,8 @@ export async function produceP05(context){
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
   let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
+  // Options are re-ranked by measured provider yield as judgements land (p05_demand.json yieldTiers; untested providers sit at the prior).
+  const orderOptions=()=>({...{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands},yieldTiers:config.yieldTiers?.floors,yieldOf:(candidate,requirement)=>measuredAcceptRate(stats,candidate.providerId,contentClassForRequirement(requirement),{prior:config.replenish?.priorAcceptRate||0,weight:config.replenish?.priorWeight||0})});
   let searchPlan=null,searchStages=null;
   const addRateEvidence=(pair,unit)=>{if(unit.status==="DEFERRED")return;const contentClass=contentClassForRequirement(pair.requirement),key=`${pair.candidate.providerId}\0${contentClass}`,row=stats.get(key)||{reviewed:0,accepted:0};row.reviewed++;if(unit.reviewed?.check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")row.accepted++;stats.set(key,row);};
   const frontierForAccepted=()=>{
@@ -112,7 +114,7 @@ export async function produceP05(context){
       let ledger=optionLedgerById.get(targetId);if(!ledger){ledger={runId:context.runId,requirementId:targetId,options:[]};optionLedgers.push(ledger);optionLedgerById.set(targetId,ledger);}
       if(ledger.options.some(row=>row.candidateId===option.candidateId))continue;
       ledger.options.push(option);const sharedPair={candidate:pair.candidate,requirement:target,dispatched:false,shared:true};pairs.set(key,sharedPair);
-      const queue=queues.get(targetId)||[];queue.unshift(sharedPair);queues.set(targetId,queueOrder(queue,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));
+      const queue=queues.get(targetId)||[];queue.unshift(sharedPair);queues.set(targetId,queueOrder(queue,orderOptions()));
       shared++;if(++offered>=config.replenish.shareMaxBeats)break;
     }
   };
@@ -217,7 +219,7 @@ export async function produceP05(context){
       const shortlisted=shortlistMotionOptions(discovered.motionOptionLedgers,frontier.candidateRecords,memoryContext);
       for(const ledger of shortlisted){
         let target=optionLedgerById.get(ledger.requirementId);if(!target){target={runId:context.runId,requirementId:ledger.requirementId,options:[]};optionLedgers.push(target);optionLedgerById.set(ledger.requirementId,target);}
-        for(const option of ledger.options){if(target.options.some(row=>row.candidateId===option.candidateId))continue;target.options.push(option);const candidate=candidateById.get(option.candidateId),requirement=reqById.get(ledger.requirementId);if(!candidate||!requirement)throw Object.assign(new Error("replenished option references a missing candidate or requirement"),{code:"STALE_CHECKPOINT"});const key=`${option.candidateId}\0${ledger.requirementId}`;if(pairs.has(key))continue;const pair={candidate,requirement,dispatched:false};pairs.set(key,pair);const queue=queues.get(ledger.requirementId)||[];queue.push(pair);queues.set(ledger.requirementId,queueOrder(queue,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands}));}
+        for(const option of ledger.options){if(target.options.some(row=>row.candidateId===option.candidateId))continue;target.options.push(option);const candidate=candidateById.get(option.candidateId),requirement=reqById.get(ledger.requirementId);if(!candidate||!requirement)throw Object.assign(new Error("replenished option references a missing candidate or requirement"),{code:"STALE_CHECKPOINT"});const key=`${option.candidateId}\0${ledger.requirementId}`;if(pairs.has(key))continue;const pair={candidate,requirement,dispatched:false};pairs.set(key,pair);const queue=queues.get(ledger.requirementId)||[];queue.push(pair);queues.set(ledger.requirementId,queueOrder(queue,orderOptions()));}
       }
     }
     return true;
@@ -236,6 +238,7 @@ export async function produceP05(context){
     if(budget.expired())break;
     if(!fallback)await replenish({starvedOnly:true});
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
+    for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback});
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);
