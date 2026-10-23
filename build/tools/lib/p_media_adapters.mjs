@@ -196,15 +196,21 @@ export async function planProviderSearch({context, requirements, fillProviders =
   return plan;
 }
 
+// Every provider-frontier entry uses this store. The frontier keys pages as P04 work so later stages reuse what P04 searched; a
+// stage-bound store refuses records stamped by another stage ("stored checkpoint stage differs": EP001 P05 failed three times
+// on 2026-10-22/23, the last through adaptS12ProviderFrontier after only dispatchProviderSearch had been fixed).
+export async function frontierCheckpointStore(context){
+  const store=context?.checkpointStore;
+  if(!store?.stageId)return store;
+  const {openCheckpointStore}=await import("./checkpoint_store.mjs");
+  return openCheckpointStore({root:context.root,runId:context.runId});
+}
+
 export async function dispatchProviderSearch({context,plan,queries,pagesPerQuery=1,allowQuery=()=>true}={}) {
   const {runDiscoveryFrontier}=await import("./provider_frontier.mjs");
   const requirements=providerSearchPlanRequirements.get(plan);
   if(!Array.isArray(requirements))throw Object.assign(new TypeError("provider search plan was not created by planProviderSearch"),{code:"STALE_CHECKPOINT"});
-  // The frontier keys provider pages as P04 work so a later stage reuses what P04 searched; a stage-bound store refused those
-  // records ("stored checkpoint stage differs", EP001 P05 2026-10-22 23:30Z), so the shared frontier gets a stage-neutral store.
-  const {openCheckpointStore}=await import("./checkpoint_store.mjs");
-  const frontierStore=context.checkpointStore?.stageId?openCheckpointStore({root:context.root,runId:context.runId}):context.checkpointStore;
-  const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:frontierStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
+  const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:await frontierCheckpointStore(context),root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
   return {queryLedger:result.queryLedger,candidateLedger:result.candidateLedger,candidateRecords:result.candidateRecords};
 }
 
@@ -223,12 +229,12 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   // running the full discovery here searched every requirement of the episode again (EP001 rehearsal: 30 min budget, 143 requests).
   if (openOnly) {
     const {openProviderFrontier} = await import("./provider_frontier.mjs");
-    const frontier = openProviderFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1});
+    const frontier = openProviderFrontier({requirements,queries:queryRows,providers,checkpointStore:await frontierCheckpointStore(context),root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1});
     return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
   }
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   // P04 keeps 8 candidates per requirement and one page returns 10-50 per provider; deeper cursors only cost requests.
-  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1,channelProfile:context.profile||{}});
+  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:await frontierCheckpointStore(context),root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity,pagesPerQuery:1,channelProfile:context.profile||{}});
   return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders,skippedVariants};
 }
 
