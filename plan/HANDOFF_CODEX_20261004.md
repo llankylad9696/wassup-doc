@@ -7390,3 +7390,27 @@ NEXT
 NEXT: ship ag (background, plan/orders/W449/ship_20261023ag_runner.out, SHIP_AG_EXIT) -> verify adoption + watcher -> P04/P05 rerun
   (bridge waves: node plan/tools/claude_bridge.mjs register / pending-groups / bridge-haiku / submit-answers) -> P06 by time.
   In parallel on scc-break: part D per W711 (placement admissibility, shot contract, hold/cut, variety hold-vs-repeat, P10/P12, corpus).
+
+## UPDATE 559 (2026-10-23 ~17:30Z, Opus): ship ag ADOPTED (engine d132723); round-2 outside review; YouTube downloads off; ship ah next
+- Ship ag EXIT 0 (19:13 local): release 1d986990e, channel 4eed0b996 "adopt engine release d132723" = rights relaxation + DVIDS +
+  YouTube guards + modern-landmark + planner A-C + fixture fix + channel:* scripts. Autopilot restarted (supervisor pid 19572);
+  at 19:24 it was still in startup (resume audit P00-P05 valid, P06 FAILED_RETRYABLE; superseded-media retention running).
+- Ship wall-clock review (W530): preship 2,404 s vs 958 s baseline. Causes: (1) full mode, 202 paths incl. HARDCODED (protected
+  suites 0% reuse); (2) the director ran ~45 focused tests + an offline P06 shadow on the host during preship (the known 2-2.5x
+  load effect - next ship: host QUIET); (3) critical path = engine_release_train chain 1,188 s at 32% pool utilisation (backlog
+  item: build the adopted-provider fixture once per preship). Reuse defect fixed: f453cc735/4fd66b869 (receipt drift test uses
+  traceable git forms).
+- Shadow P06 on EP001's real P05 artifacts (scratchpad p06_shadow.mjs): count 0.3817 / time 0.377 (time weighting alone does
+  not unblock); 29 of 47 sections already hold accepted real footage; if A-B's section judgements accept those shots for the 93
+  context beats, real share upper bound 0.737 (target 0.55). An upper bound, not a result.
+- Built on scc-break, cherry-picked to root (NOT shipped yet = ship ah): part D v1 hold-or-cut (84e768342), held footage only
+  inside source approved for that beat, never moved earlier (213d4d692, outside-review round-2 fix), plan/tools/cut_report.mjs
+  (+ selected mix by screen time, contact sheets), still-photo holds deferred to backlog with design, YouTube audiovisual
+  downloads OFF (fa71392e3; user verbatim in DECISIONS; qualifyProviderRoutes refuses youtube, fails closed), DECISIONS
+  rows (W711, round 2, YouTube off). YouTube supplied 0 of 1,017 EP001 candidates, so no coverage cost.
+- Measurement protocol for EP001 (DECISIONS round 2): P05 accepted yield, P06 feasible (time), P07/P08 selected (cut_report),
+  P10 holds (P10_HOLD_NOT_EXTENDED), then a side-by-side human review of 2-3 rendered sections before W710 is called a success.
+- Session-local helpers (die with this session): scratchpad bridge_wait.sh (exits on Haiku/Opus bridge requests, EP001 FAILED
+  after running, or reaching P07), p06_shadow.mjs.
+NEXT: ship ah (D + safeguards + cut report + YouTube off) with the host QUIET -> adoption queues at a stage boundary -> answer
+  P05 bridge waves -> P05 receipt (met; provider mix) -> P06 by time -> P07 (holds) -> cut_report after P08 -> render -> review.
