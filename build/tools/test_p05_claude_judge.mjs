@@ -189,6 +189,18 @@ try{
   const partial=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId},cache:geminiCache,transport:haikuTransport,geminiTransport:partialGemini,estimate:()=>1000})(freshRows("-u"));
   assert.equal(confirmCalls.length,1);assert.deepEqual(JSON.parse(confirmCalls[0].userText).candidates.map(row=>row.candidateId),["cand-b"],"Haiku judges only Gemini's UNKNOWN");
   assert.deepEqual(partial.map(row=>row.model),[P05_GEMINI_JUDGE_MODEL,P05_JUDGE_MODEL,P05_GEMINI_JUDGE_MODEL]);assert.equal(geminiCache.read(freshRows("-u")[1].judgementKey).receipt.confirmation,"haiku-after-gemini-unknown");
+  // EP001 P05 2026-10-23: a whole Gemini answer that is not JSON is re-asked (2 s apart, at most twice) before Haiku judges it.
+  {const validGemini=async input=>{const body=JSON.parse(input.userText.split(String.fromCharCode(10))[1]);return {text:JSON.stringify({verdicts:body.candidates.map(row=>({index:row.index,candidateId:row.candidateId,grade:geminiGrades[row.candidateId],score:geminiGrades[row.candidateId]==="REJECT"?10:90,graphic:"none",nonFocal:true,flags:[],reason:"gemini view"}))}),routeProvenance:{requestId:"g-m"}};};
+    let calls=0;const waits=[],before=confirmCalls.length;
+    const flaky=async input=>++calls===1?{text:"The candidates show",finishReason:"STOP"}:validGemini(input);
+    const recovered=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId,services:{p05Sleep:async ms=>{waits.push(ms);}}},cache:geminiCache,transport:haikuTransport,geminiTransport:flaky,estimate:()=>1000})(freshRows("-mj"));
+    assert.equal(calls,2);assert.deepEqual(waits,[2000]);assert.equal(confirmCalls.length,before,"a recovered Gemini answer needs no Haiku call");
+    assert(recovered.every(row=>row.model===P05_GEMINI_JUDGE_MODEL));
+    let broken=0;const brokenWaits=[];
+    const never=await createP05ClaudeBatchJudge({context:{root,episode:"EP902",runId,services:{p05Sleep:async ms=>{brokenWaits.push(ms);}}},cache:geminiCache,transport:haikuTransport,geminiTransport:async()=>{broken++;return {text:"",finishReason:"MAX_TOKENS"};},estimate:()=>1000})(freshRows("-mx"));
+    assert.equal(broken,3,"one ask plus two re-asks");assert.deepEqual(brokenWaits,[2000,2000]);assert(never.every(row=>row.model===P05_JUDGE_MODEL));
+    const receipt=geminiCache.read(freshRows("-mx")[0].judgementKey).receipt;
+    assert.equal(receipt.confirmation,"haiku-after-gemini-failure");assert.equal(receipt.geminiFallback,"GEMINI_MALFORMED_ANSWER");assert.equal(receipt.geminiFallbackDetail,"finish=MAX_TOKENS chars=0");}
   // Why Gemini's verdict was unusable is kept on the receipt: EP001 P05 2026-10-23 sent 410 of 1,278 judgements to Haiku with no
   // recorded cause.
   assert.match(geminiCache.read(freshRows("-u")[1].judgementKey).receipt.firstPass.reason,/P05 judge/);

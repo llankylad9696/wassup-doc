@@ -46,6 +46,9 @@ function p05RetryDelayMs(error){
   return Math.min(Math.max(Number.isFinite(retryAfterMs)?retryAfterMs:0,5000),60000)+Math.floor(Math.random()*2000);
 }
 export const P05_GEMINI_ATTEMPTS=5,P05_GEMINI_RETRY_MAX_DELAY_MS=90000,P05_GEMINI_RETRY_BUDGET_MS=240000;
+// A malformed (non-JSON) Gemini answer is re-asked at most twice, 2 s apart, then Haiku judges the batch.
+export const P05_GEMINI_MALFORMED="GEMINI_MALFORMED_ANSWER",P05_GEMINI_MALFORMED_RETRIES=2,P05_GEMINI_MALFORMED_DELAY_MS=2000;
+const P05_NOT_JSON="P05 judge answer is not JSON";
 function p05Retryable(error){return Number.isFinite(error?.retryAfterMs??error?.cause?.retryAfterMs)||error?.retryable===true||error?.cause?.retryable===true||Boolean(error?.nextEligibleAt??error?.cause?.nextEligibleAt);}
 
 export const P05_JUDGE_SYSTEM=`You are the visual editor for a factual documentary channel. Judge whether each candidate's real media can fill one storyboard beat, using only what is visible in its attached image.
@@ -366,6 +369,9 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       const response=await gemini({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});
       if(typeof response?.text!=="string")throw fail(response?.errorClass||"PROVIDER_SHAPE_ERROR","P05 Gemini judge returned no text",{geminiUnavailable:true,retryAfterMs:response?.retryAfterMs,nextEligibleAt:response?.nextEligibleAt,retryable:response?.retryable,cause:response});
       const requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
+      // EP001 P05 2026-10-23: 253 of 265 bridge requests in three hours were Gemini answers that did not parse as JSON, while a
+      // live replay of the same pairs parsed. A whole unparseable answer is re-asked (Gemini is free; the bridge is not).
+      if(verdicts.every(row=>row.status==="UNKNOWN"&&row.reason===P05_NOT_JSON))throw fail(P05_GEMINI_MALFORMED,"P05 Gemini judge answer is not JSON",{retryable:true,malformed:true,detail:`finish=${response.finishReason||"none"} chars=${response.text.length}`});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_GEMINI_JUDGE_MODEL,requestId,receipt:{provider:"gemini",selectedModel:P05_GEMINI_JUDGE_MODEL,requestId,usage:response.usage||{available:false},responseHash:sha(response.text),judgedAt:new Date().toISOString()}}));
     };
     const finalize=(row,judged,confirmation)=>{
@@ -373,18 +379,19 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       if(judged.verdict.status==="VALUE")cache.write(row.judgementKey,{verdict:judged.verdict,sheet:row.sheet,receipt});
       return p05VisualAssessmentFromVerdict({verdict:judged.verdict,sheet:row.sheet,requestId:judged.requestId,judgementKey:row.judgementKey,model:judged.model});
     };
-    let first=null,geminiFallback=null;
+    let first=null,geminiFallback=null,geminiFallbackDetail=null;
     // Google's free tier throttles bursts with quota-less 429s and 503s while every key is far inside its own limits (EP001 P05
     // 2026-10-23: keys at 2-33 of 490 requests/day, 102 such 429s + 67 503s, 410 batches handed to Haiku after one retry).
     // Back off with jitter and retry Gemini within a bounded wait; Haiku stays the confirmer, not the capacity fallback.
-    if(gemini){const sleep=context.services?.p05Sleep||p05Sleep;let waited=0;
+    if(gemini){const sleep=context.services?.p05Sleep||p05Sleep;let waited=0,malformed=0;
       for(let attempt=0;;attempt++){
         try{first=await geminiJudge(rows);break;}
         catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;
-          const delay=Math.min(P05_GEMINI_RETRY_MAX_DELAY_MS,p05RetryDelayMs(error)*2**attempt);
-          if(!p05Retryable(error)||attempt+1>=P05_GEMINI_ATTEMPTS||waited+delay>P05_GEMINI_RETRY_BUDGET_MS){geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");break;}
+          const delay=error?.malformed?P05_GEMINI_MALFORMED_DELAY_MS:Math.min(P05_GEMINI_RETRY_MAX_DELAY_MS,p05RetryDelayMs(error)*2**attempt);
+          if(error?.malformed)malformed++;
+          if(!p05Retryable(error)||attempt+1>=P05_GEMINI_ATTEMPTS||malformed>P05_GEMINI_MALFORMED_RETRIES||waited+delay>P05_GEMINI_RETRY_BUDGET_MS){geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");geminiFallbackDetail=error?.detail||null;break;}
           await sleep(delay);waited+=delay;}}}
-    if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback}},gemini?"haiku-after-gemini-failure":"haiku-only"));
+    if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback,...(geminiFallbackDetail?{geminiFallbackDetail}:{})}},gemini?"haiku-after-gemini-failure":"haiku-only"));
     const confirm=first.map((judged,index)=>judged.verdict.status!=="VALUE"||P05_CONFIRM_GRADES.has(judged.verdict.grade)?index:-1).filter(index=>index>=0);
     const second=new Map();let claudeUnavailable=null;
     if(confirm.length){try{(await haiku(confirm.map(index=>rows[index]))).forEach((judged,k)=>second.set(confirm[k],judged));}
