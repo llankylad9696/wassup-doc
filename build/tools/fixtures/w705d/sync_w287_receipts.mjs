@@ -20,7 +20,9 @@ function git(args, encoding = "utf8") {
 }
 
 export function committedReceipts(rev = "HEAD") {
-  return git(["ls-tree", "--name-only", `${rev}:${receiptDir}`]).split(/\r?\n/).filter(name => name.endsWith(".live.receipt.json")).sort()
+  // `ls-tree --name-only HEAD <dir>/` and `show HEAD:<path>` are the traceable git forms (canonical_test_cache_inputs), so the
+  // drift test stays reusable between ships.
+  return git(["ls-tree", "--name-only", rev, `${receiptDir}/`]).split(/\r?\n/).map(line => path.posix.basename(line)).filter(name => name.endsWith(".live.receipt.json")).sort()
     .map(name => {const bytes = git(["show", `${rev}:${receiptDir}/${name}`], "buffer");return {name, bytes, sha256: sha256(bytes)};});
 }
 
