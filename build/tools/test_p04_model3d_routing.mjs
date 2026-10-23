@@ -44,6 +44,6 @@ console.log("P04 model3d routing and relevance fixtures passed");
 
 // a programming error inside the provider loop must surface, never become a silent protected-context skip
 const adapterSource=fs.readFileSync(path.join(root,"build/tools/lib/p_media_adapters.mjs"),"utf8");
-assert.match(adapterSource,/catch\(error\)\{if\(error instanceof ReferenceError\|\|error instanceof SyntaxError\)throw error;if\(structuredContext\)/,"provider-loop catch rethrows programming errors");
+assert.match(adapterSource,/catch\(error\)\{if\(error instanceof ReferenceError\|\|error instanceof SyntaxError\)throw error;[\s\S]{0,600}?if\(structuredContext\)/,"provider-loop catch rethrows programming errors");
 assert.match(adapterSource,/^import \{planQueryValues\}/m,"planQueryValues stays imported for the supplied-query check");
 console.log("P04 provider-loop programming errors surface");
