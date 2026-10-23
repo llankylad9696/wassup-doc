@@ -2,7 +2,7 @@
 // W712: a context beat borrows a section shot only through its own admissible pair judgement (no blind section verdict).
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applySectionBorrows, borrowAdmissible, homeUsable, SECTION_BORROW_RULE} from "./lib/section_borrow.mjs";
+import {applySectionBorrows, borrowAdmissible, homeUsable, matchSectionShots, SECTION_BORROW_RULE, shotCapacity} from "./lib/section_borrow.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 
 const H = ch => ch.repeat(64);
@@ -21,7 +21,7 @@ const check = (requirementId, candidateId, {decision = "ELIGIBLE_FOR_EDITORIAL_R
 const req = (id, startMs, endMs, {role = "archival", place = "Black Canyon", chapterId = "c1"} = {}) => ({opportunityId: id, kind: "base", chapterId, timing: {startMs, endMs},
   visualPlan: {visualRole: role, era: {fromYear: 1933}}, context: {entities: [], places: [{label: place}]}});
 const requirements = [req("home", 0, 6000), req("ctx", 6000, 12000), req("anchor", 12000, 18000, {role: "person"}), req("far", 60000, 66000, {chapterId: "c2"})];
-const moments = [{startMs: 18000, endMs: 30000, score: 80, caption: "approved span"}];
+const moments = [{startMs: 18000, endMs: 30000, score: 80, caption: "approved span"}, {startMs: 40000, endMs: 52000, score: 78, caption: "second approved span"}];
 const home = check("home", "photo", {candidateHash: H("1"), moments});
 
 test("an admissible literal reject of a same-section shot becomes an auditable borrowed ELIGIBLE record", () => {
@@ -59,4 +59,22 @@ test("never borrowed: hard flags, violated protected terms, other sections, anch
   delete noEvidence.visualAssessment.protectedContextAssessment;
   assert.deepEqual(borrowAdmissible(noEvidence), {ok: false, reason: "no-protected-context-assessment"}, "fails closed");
   assert.equal(borrow(check("ctx", "other-photo", {decision: "REJECT"})).borrowed.length, 0, "only shots accepted in the section");
+});
+
+test("W713: a borrow is granted only where the section's beat-to-shot matching needs it (no still shown twice in a section)", () => {
+  const still = check("home", "photo", {candidateHash: H("1")});
+  assert.equal(shotCapacity(still), 1, "a still covers one beat");
+  assert.equal(shotCapacity(home), 2, "two distinct approved spans");
+  assert.equal(shotCapacity({moments: [{startMs: 0, endMs: 5000}, {startMs: 4000, endMs: 9000}, {startMs: 9000, endMs: 12000}]}), 2, "overlapping moments count once");
+  const literal = check("ctx", "photo", {decision: "REJECT"});
+  let result = applySectionBorrows({checks: [still, literal], requirements});
+  assert.equal(result.borrowed.length, 0, "the home beat keeps its only still");
+  assert.equal(result.refused["no-distinct-shot"], 1);
+  const spare = check("home", "photo-2", {candidateHash: H("3")});
+  result = applySectionBorrows({checks: [still, spare, literal], requirements});
+  assert.deepEqual(result.borrowed.map(row => row.candidateId), ["photo"], "the home moves to its second still; ctx takes photo");
+  const film = check("home", "photo", {candidateHash: H("1"), moments: [{startMs: 0, endMs: 6000}, {startMs: 20000, endMs: 26000}]});
+  assert.equal(applySectionBorrows({checks: [film, literal], requirements}).borrowed.length, 1, "two distinct approved moments cover two beats");
+  const matched = matchSectionShots([{id: "a", edges: [{shot: "x", capacity: 1, own: true}, {shot: "y", capacity: 1, own: true}]}, {id: "b", edges: [{shot: "x", capacity: 1, own: false}]}]);
+  assert.deepEqual(Object.fromEntries([...matched].map(([id, edge]) => [id, edge.shot])), {a: "y", b: "x"}, "augmenting path");
 });

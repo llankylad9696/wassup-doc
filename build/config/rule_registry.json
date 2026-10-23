@@ -5193,6 +5193,36 @@
       "status": "enforced"
     },
     {
+      "id": "coverage-planner-section-shot-matching",
+      "statement": "W713 (EP001 shadow 2026-10-23: every one of 41 W712 borrows needed a still already carrying its home beat, i.e. the same still shown twice inside one section). Inside a coverage section (at most 45 s) a still neither repeats (V10 VARIETY_ASSET_OVERUSE: a second use needs retention.callbackMinSpacingSec) nor holds across beats (editorial_hold_policy.json holds video only), so a shot covers as many beats as it has distinct approved moments (a still: one). A section borrow is granted only where a maximum matching of the section's beats to distinct shot slots (own acceptances matched first) needs it; other admissible borrows are refused no-distinct-shot. P05 counts a context beat section-met by the same matching, so an unmatched beat keeps searching for a shot of its own.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-23 Section shot matching (W713)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/section_borrow.mjs",
+          "symbol": "matchSectionShots"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "p05CoverageStates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_section_borrow.mjs",
+          "symbol": "W713: a borrow is granted only where the section's beat-to-shot matching needs it",
+          "assertion": "W713: a borrow is granted only where the section's beat-to-shot matching needs it (no still shown twice in a section)"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_coverage_sections.mjs",
+          "symbol": "a still already covering c1 cannot cover c2 too",
+          "assertion": "W713: a still already covering c1 cannot cover c2 too (no repeat inside a section)"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "youtube-no-automated-audiovisual-download",
       "statement": "User 2026-10-23 (verbatim): \"Turn off automated YouTube audiovisual downloads; keep YouTube for metadata/research only and use creator-permission or licensed YouTube clips only when I supply them.\" The youtube media route is excluded from every automated discovery, recovery and transfer (qualifyProviderRoutes, the shared choke point) unless credited_excerpt_policy.json discovery explicitly permits automated download; a missing policy or permission fails closed. The 15% YouTube / 20 s continuous / 15 s excerpt / 40% fair-use caps stay as internal editorial limits, not a safe harbour.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-23 YouTube downloads off; build/config/credited_excerpt_policy.json discovery",

@@ -285,3 +285,32 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
   its own cap (hold table: stills 3-6 s) and still-motion as the only continuous still treatment.
 - Done when: test_editorial_shots covers a held still; a two-node held still renders without a fade or motion discontinuity
   (frame diff at the boundary below the per-frame motion delta).
+
+## Editorial reuse-spacing optimisation (outside review 2026-10-23; after EP001's cut report)
+- Today V10 (storyboard_variety.mjs) only validates reuse (exactAssetReuseMax 2, callbackMinSpacingSec 60 after distinct moments);
+  nothing in P07 prefers fresh imagery or chooses the placement that maximises the gap between unavoidable reuses.
+- Design: soft term in P07 allocation scoring - relevance + continuity + novelty - repetition, repetition decaying with time gap and
+  stronger for overlapping source intervals than for different moments of one reel; explicit editorial callbacks allowed with a
+  recorded reason; holds never count as reuse (W710 D). V10 stays the hard floor; accuracy beats spacing.
+- P10/P12 check on the real timeline: cut report lists each repeat (asset, source interval overlap, gap ms, callback reason).
+- Calibrate weights from EP001's actual repeat patterns first. Done when: cut report section exists; P07 test shows a fresh equal-
+  relevance shot preferred over a repeat and the larger-gap placement chosen.
+
+## Section-level shot-sequence choice in P07 (outside review 2026-10-23; after EP001 review)
+- editorial_shots.mjs merges consecutive units that already chose the same footage; it does not compare whole arrangements of a
+  section. Check first whether P07's allocation + independent review already reason over sequences; if not, P07 proposes 2-3
+  complete section arrangements and the reviewer picks, scored on progression (wide -> detail -> human), variety and narration fit.
+
+## Production metrics (outside review 2026-10-23; after EP001)
+- Per episode: completed without developer intervention (y/n + count of code changes during the run), wall clock to finished
+  video vs runtime/complexity, cost per finished minute, reuse hit rate on reruns, repair scope (units redone vs total), human
+  acceptance (re-edit size). Written by the supervisor at P13; trended across episodes; used to decide which upgrades earn time.
+
+## Portability proof (outside review 2026-10-23)
+- After EP001: EP002 on titanic-works and one episode on a contrasting channel profile (e.g. contemporary finance pacing/mix) with no
+  engine source edits and no manual state repair during the run.
+
+## P06 per-beat count shares one still across beats (W713 measurement, 2026-10-23)
+- 28 home beats (0.074 of EP001 narration) count real by sharing one accepted still with another beat of the same section; P07 can
+  show it only once. P06's inventory projection should read the same beat-to-shot matching (section_borrow.mjs matchSectionShots)
+  so the 0.55 gate measures placeable real coverage. Re-measure at EP001's next P06 first.

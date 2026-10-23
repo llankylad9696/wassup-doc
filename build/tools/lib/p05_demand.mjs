@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {coverageClassOf} from "./coverage_sections.mjs";
-import {borrowAdmissible,homeUsable} from "./section_borrow.mjs";
+import {borrowAdmissible,homeUsable,matchSectionShots,shotCapacity} from "./section_borrow.mjs";
 
 const idOf=row=>row?.opportunityId||row?.requirementId||row?.id;
 const slotsFor=row=>row.shotSlots??row.slotCount??row.shotCount??(Array.isArray(row.shots)?row.shots.length:1);
@@ -95,17 +95,26 @@ export function p05CoverageStates(requirements,finished,config,coverage=null){
   const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(idOf(row))||[]));
   if(!coverage)return states;
   // Section pool: distinct accepted shots, and how many of them are moving footage (a beat that needs footage counts only those).
-  const pools=new Map(coverage.sections.map(section=>{const shots=new Set(),footage=new Set(),candidateIds=new Set();for(const id of [...section.context,...section.anchors])for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE"||!homeUsable(unit.reviewed?.check))continue;const identity=unit.reviewed?.check?.checkedPair?.sourceContentSha256||canonicalAssetIdentity(unit.reviewed?.checkedCandidate||pair.candidate)||pair.candidate.candidateId;shots.add(identity);candidateIds.add(pair.candidate.candidateId);if(video(pair.candidate))footage.add(identity);}return [section.sectionId,{shots:shots.size,footage:footage.size,candidateIds}];}));
+  const pools=new Map(coverage.sections.map(section=>{const shots=new Set(),footage=new Set(),candidateIds=new Map();for(const id of [...section.context,...section.anchors])for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE"||!homeUsable(unit.reviewed?.check))continue;const identity=unit.reviewed?.check?.checkedPair?.sourceContentSha256||canonicalAssetIdentity(unit.reviewed?.checkedCandidate||pair.candidate)||pair.candidate.candidateId;shots.add(identity);candidateIds.set(pair.candidate.candidateId,{home:id,capacity:Math.max(candidateIds.get(pair.candidate.candidateId)?.capacity||0,shotCapacity(unit.reviewed.check))});if(video(pair.candidate))footage.add(identity);}return [section.sectionId,{shots:shots.size,footage:footage.size,candidateIds}];}));
   // W712: no blind section verdict. A context beat is met by its section only once one of its own judged pairs is a section shot
   // admissible for it (applySectionBorrows makes that pair ELIGIBLE at the stage end); until then it stays open and the wave keeps
-  // judging the section's shared shots for it.
-  const admitted=(id,pool)=>(finished.get(id)||[]).some(({pair,unit})=>unit?.status==="COMPLETE"&&pool.candidateIds.has(pair.candidate.candidateId)&&(homeUsable(unit.reviewed?.check)||borrowAdmissible(unit.reviewed?.check).ok));
+  // judging the section's shared shots for it. W713: and only when the section's beat-to-shot matching (the one applySectionBorrows
+  // grants by) gives it a distinct shot slot; a still never covers two beats of one section.
+  const admittedBeats=new Set();
+  for(const section of coverage.sections){const pool=pools.get(section.sectionId),beats=[];
+    for(const id of [...section.context,...section.anchors,...section.designed]){const own=[],borrow=[];
+      for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE")continue;const check=unit.reviewed?.check,candidateId=pair.candidate.candidateId,home=pool.candidateIds.get(candidateId);
+        if(homeUsable(check))own.push({shot:candidateId,capacity:shotCapacity(check),own:true});
+        else if(home&&home.home!==id&&section.context.includes(id)&&borrowAdmissible(check).ok)borrow.push({shot:candidateId,capacity:home.capacity,own:false});}
+      if(own.length||borrow.length)beats.push({id,edges:[...own,...borrow]});}
+    for(const [id,edge] of matchSectionShots(beats))if(!edge.own)admittedBeats.add(id);}
+  const admitted=id=>admittedBeats.has(id);
   return states.map((state,index)=>{const coverageClass=coverageClassOf(requirements[index]),section=coverage.sectionOf.get(state.requirementId);
     if(coverageClass==="designed")return {...state,coverage:"designed",met:true,strong:Math.max(1,state.strong)};
     const span=section&&Number.isFinite(section.startMs)?section.endMs-section.startMs:NaN;
     const pool=section?pools.get(section.sectionId):null,shotsNeeded=Math.max(1,Math.ceil(span/CONTEXT_HOLD_MS));
     if(coverageClass==="context"&&!state.met&&span>0&&pool&&(state.footageNeeded>0?pool.footage:pool.shots)>=shotsNeeded)
-      return admitted(state.requirementId,pool)?{...state,coverage:"section",met:true,strong:Math.max(1,state.strong)}:{...state,coverage:"section-pending"};
+      return admitted(state.requirementId)?{...state,coverage:"section",met:true,strong:Math.max(1,state.strong)}:{...state,coverage:"section-pending"};
     return {...state,coverage:coverageClass};});
 }
 export function p05Handoff(requirements,queues,finished,config,reason,coverage=null){

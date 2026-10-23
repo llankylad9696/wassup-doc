@@ -390,3 +390,28 @@ fails closed. P05 counts a context beat met by its section only once such a pair
 own context beats outside the share cap.
 Measured on EP001's run: 56 pairs / 45 beats borrowed; refused 6 wrong-place, 5 must-avoid, 17 violated entities, 3 violated eras;
 P06 projection 0.3955 -> 0.5013. The rest must come from the 23 never-judged beats (estimate ~0.57, not yet measured).
+
+## 2026-10-23 Section shot matching (W713; corrects W712's measurement)
+Defect in W712 (mine): a borrowed shot was counted as covering its beat although the same still already carried the home beat in
+the same section. A still cannot repeat inside a section (V10, 60 s callback spacing) or hold across beats (holds are video only),
+so P07 would have blocked or swapped every one of them. Re-measured on EP001's run with a beat-to-shot matching: 0 of 41 borrows
+need no repeat; the honest P06 projection is 0.377, not 0.501. Upper bound with still holds (W710 D v2): +0.02 (hold 2 beats) to
++0.034 (3 beats), so holds are not the lever. Also measured: 28 home beats (0.074 of narration) already share one accepted still with
+another beat - P06's per-beat count overstates real coverage independently of W712 (backlog: P06 reads the same matching).
+Rule (rule_registry coverage-planner-section-shot-matching): borrows are granted only by a maximum matching of beats to distinct shot
+slots (a still: one beat, a video: its distinct approved moments); P05 uses the same matching, so unmatched context beats stay open
+and keep searching. The gap to 0.55 (about 65 more distinct real shots, ~4.7 min of narration) is sourcing volume: more distinct
+accepted shots per section. The 0.55 target is a channel lock and stays.
+
+## 2026-10-23 Outside editorial review (user-supplied advice; director decisions)
+Adopted, with the order of work:
+1. Stop expanding architecture until EP001 proves the current engine. Only fixes for defects observed on EP001's own artifacts go in
+   before delivery (W712/W713 qualify: measured blockers). Everything else waits for the rendered EP001 review.
+2. Rendered EP001 review (after P13): score opening hook, image-to-narration timing, story development vs repetition, maps/graphics
+   clarity, audio/visual coordination, monotony, factual integrity; fix the highest-impact observed defects from the cut report and
+   stage timings, not speculative upgrades.
+3. Queued after EP001 (POST_VIDEO1_BACKLOG): editorial reuse-spacing optimisation in P07 (soft objective; V10 stays the hard floor),
+   section-level shot-sequence choice in P07, production metrics (completion without developer intervention, time to finished video,
+   cost per finished minute, reuse efficiency, repair efficiency, human acceptance), portability proof on a contrasting channel.
+Refinement: interval-level repetition (same source frames vs different moments of one reel) is measured from the first cut report
+before any penalty weights are chosen.

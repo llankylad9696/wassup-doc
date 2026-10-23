@@ -9,6 +9,12 @@
 //   - rights and capability passed for this pair.
 // The borrowed record keeps the literal verdict for audit and takes candidate-level facts (technical probe, approved source moments)
 // from the home acceptance, so P10 holds stay inside footage the judge approved (W711 round 2). Anchor and designed beats never borrow.
+// W713 (EP001 shadow 2026-10-23: 51 borrowed beats, 0.135 of narration, would have needed a still shown twice in its section): a shot
+// is not a beat either. Inside one section (at most 45 s) a still can neither repeat (V10: a second use of an asset needs
+// retention.callbackMinSpacingSec, 60 s) nor hold across beats (editorial_hold_policy.json holds video only), so a still covers one
+// beat and a video as many beats as it has distinct approved moments. A borrow is granted only where a maximum matching of the
+// section's beats to distinct shot slots needs it; P05 counts a context beat section-met by the same matching, so an unmatched beat
+// keeps searching for a shot of its own.
 import {buildCoverageSections, coverageClassOf} from "./coverage_sections.mjs";
 
 export const SECTION_BORROW_RULE = "W712-section-context-admissible";
@@ -41,6 +47,36 @@ export function borrowAdmissible(check) {
   if (!protectedContext) return {ok: false, reason: "no-protected-context-assessment"};
   const violated = PROTECTED_TERMS.find(key => (protectedContext[key] || []).some(term => term?.verdict === "VIOLATED"));
   return violated ? {ok: false, reason: `violated:${violated}`} : {ok: true, reason: "admissible"};
+}
+
+/** Beats one accepted shot can cover inside a section: its distinct (non-overlapping) approved moments, else 1 (a still). */
+export function shotCapacity(check) {
+  const moments = (Array.isArray(check?.moments) ? check.moments : []).filter(row => Number.isSafeInteger(row?.startMs) && Number.isSafeInteger(row?.endMs) && row.endMs > row.startMs)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  const selected = [];
+  for (const moment of moments) if (selected.every(prior => moment.startMs >= prior.endMs || moment.endMs <= prior.startMs)) selected.push(moment);
+  return Math.max(1, selected.length);
+}
+
+/**
+ * Maximum matching of beats to distinct shot slots (beats [{id, edges: [{shot, capacity, own}]}], edges in preference order). Own
+ * acceptances are matched first, then borrows extend the matching. Returns Map(beatId -> edge).
+ */
+export function matchSectionShots(beats) {
+  const capacity = new Map(), holders = new Map(), assigned = new Map(), edgesOf = new Map(beats.map(beat => [beat.id, beat.edges]));
+  for (const beat of beats) for (const edge of beat.edges) capacity.set(edge.shot, Math.max(capacity.get(edge.shot) || 0, Math.max(1, Math.trunc(Number(edge.capacity)) || 1)));
+  const place = (id, seen, ownOnly) => {
+    for (const edge of edgesOf.get(id)) {
+      if ((ownOnly && !edge.own) || seen.has(edge.shot)) continue;
+      seen.add(edge.shot);
+      const list = holders.get(edge.shot) || [];
+      if (list.length < capacity.get(edge.shot)) { holders.set(edge.shot, [...list, id]); assigned.set(id, edge); return true; }
+      for (const other of list) if (place(other, seen, ownOnly)) { holders.set(edge.shot, [...list.filter(row => row !== other), id]); assigned.set(id, edge); return true; }
+    }
+    return false;
+  };
+  for (const ownOnly of [true, false]) for (const beat of beats) if (!assigned.has(beat.id)) place(beat.id, new Set(), ownOnly);
+  return assigned;
 }
 
 function borrowedRecord(check, home) {
@@ -80,15 +116,33 @@ export function applySectionBorrows({checks, requirements, coverage = null}) {
     const key = `${section}\0${check.candidateId}`, prior = homes.get(key);
     if (!prior || (GRADE_RANK[check.visualAssessment?.grade] || 0) > (GRADE_RANK[prior.visualAssessment?.grade] || 0)) homes.set(key, check);
   }
-  const borrowed = [], refused = {};
-  const out = checks.map(check => {
-    const requirement = byId.get(check.requirementId);
-    if (check.decision !== "REJECT" || !requirement || coverageClassOf(requirement) !== "context") return check;
+  const borrowed = [], refused = {}, refuse = reason => { refused[reason] = (refused[reason] || 0) + 1; };
+  // Admissible borrow edges, then one matching per section over every beat holding an accepted shot or an admissible borrow.
+  const borrowEdges = new Map(), sections = new Map();
+  const beatOf = (section, id) => { const beats = sections.get(section) || sections.set(section, new Map()).get(section); return beats.get(id) || beats.set(id, {id, own: [], borrow: []}).get(id); };
+  checks.forEach((check, index) => {
     const section = sectionOf.get(check.requirementId)?.sectionId;
-    const home = section ? homes.get(`${section}\0${check.candidateId}`) : null;
-    if (!home || home.requirementId === check.requirementId) return check;
+    if (!section) return;
+    if (homeUsable(check)) { beatOf(section, check.requirementId).own.push({shot: check.candidateId, capacity: shotCapacity(check), own: true, grade: GRADE_RANK[check.visualAssessment?.grade] || 0}); return; }
+    const requirement = byId.get(check.requirementId);
+    if (check.decision !== "REJECT" || !requirement || coverageClassOf(requirement) !== "context") return;
+    const home = homes.get(`${section} ${check.candidateId}`);
+    if (!home || home.requirementId === check.requirementId) return;
     const verdict = borrowAdmissible(check);
-    if (!verdict.ok) { refused[verdict.reason] = (refused[verdict.reason] || 0) + 1; return check; }
+    if (!verdict.ok) { refuse(verdict.reason); return; }
+    borrowEdges.set(index, home);
+    beatOf(section, check.requirementId).borrow.push({shot: check.candidateId, capacity: shotCapacity(home), own: false, grade: 0, index});
+  });
+  const granted = new Set();
+  for (const beats of sections.values()) {
+    const ordered = [...beats.values()].sort((a, b) => (byId.get(a.id)?.timing?.startMs ?? 0) - (byId.get(b.id)?.timing?.startMs ?? 0) || a.id.localeCompare(b.id))
+      .map(beat => ({id: beat.id, edges: [...beat.own.sort((a, b) => b.grade - a.grade || a.shot.localeCompare(b.shot)), ...beat.borrow]}));
+    for (const edge of matchSectionShots(ordered).values()) if (!edge.own) granted.add(edge.index);
+  }
+  const out = checks.map((check, index) => {
+    const home = borrowEdges.get(index);
+    if (!home) return check;
+    if (!granted.has(index)) { refuse("no-distinct-shot"); return check; }
     borrowed.push({requirementId: check.requirementId, candidateId: check.candidateId, homeRequirementId: home.requirementId});
     return borrowedRecord(check, home);
   });

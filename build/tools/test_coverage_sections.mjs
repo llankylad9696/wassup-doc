@@ -52,9 +52,11 @@ test("P05 coverage: a context beat is covered by its section pool only through i
   states = byId(p05CoverageStates(rows, two, config, coverage));
   assert.equal(states.c2.met, false, "no blind section verdict: a full pool without a judgement for this beat leaves it open");
   assert.equal(states.p1.met, true, "the person anchor met by its own media");
-  const judged = new Map([...two, ["c2", [literalReject("shot-a")]]]);
+  const oneStill = new Map([...two, ["c2", [literalReject("shot-a")]]]);
+  assert.equal(byId(p05CoverageStates(rows, oneStill, config, coverage)).c2.met, false, "W713: a still already covering c1 cannot cover c2 too (no repeat inside a section)");
+  const judged = new Map([...two, ["c1", [accepted("shot-a"), accepted("shot-c")]], ["c2", [literalReject("shot-a")]]]);
   states = byId(p05CoverageStates(rows, judged, config, coverage));
-  assert.equal(states.c2.met, true); assert.equal(states.c2.coverage, "section");
+  assert.equal(states.c2.met, true, "c1 moves to its second shot so c2 takes shot-a"); assert.equal(states.c2.coverage, "section");
   const wrongPlace = new Map([...two, ["c2", [literalReject("shot-a", {flags: ["wrong-place"]})]]]);
   assert.equal(byId(p05CoverageStates(rows, wrongPlace, config, coverage)).c2.met, false, "a hard flag is never borrowed");
   const violatedPlace = new Map([...two, ["c2", [literalReject("shot-a", {violated: "places"})]]]);
