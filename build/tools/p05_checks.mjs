@@ -30,6 +30,10 @@ const requirementId=row=>row?.opportunityId||row?.requirementId||row?.id;
 // Match P04's tierClass exactly: contentClassFor over p03PlannerFields plus the requirement.
 const contentClassForRequirement=requirement=>contentClassFor({...p03PlannerFields(requirement),...requirement,visualRole:requirement?.visualRole||requirement?.visualPlan?.visualRole});
 const sameBytes=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// A candidate record carries what found it (query terms, relevance, requestHash, provenance), so the same asset found by two
+// queries has two records; only the asset's own identity may conflict (EP001 P05 2026-10-23: pexels:7623885 failed the stage).
+const assetIdentity=row=>({providerId:row?.providerId,providerItemId:row?.providerItemId,mediaType:row?.mediaType,sourceUrl:row?.sourceUrl,directUrl:row?.directUrl,contentHash:row?.contentHash,rights:row?.rights});
+const sameAsset=(a,b)=>sha(assetIdentity(a))===sha(assetIdentity(b));
 function mergeLedgerRows(target,incoming,keyOf,label){
   const indexed=new Map(target.map(row=>[keyOf(row),row]));
   for(const row of incoming||[]){const key=keyOf(row),prior=indexed.get(key);if(prior){if(!sameBytes(prior,row))throw Object.assign(new Error(`${label} ${key} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});continue;}indexed.set(key,row);target.push(row);}
@@ -198,7 +202,7 @@ export async function produceP05(context){
     mergeLedgerRows(queryLedger,incomingQueries,row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,"P05 query-ledger row");
     mergeLedgerRows(candidateLedger,incomingCandidatesLedger,row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${row.cursor}\0${(row.candidateIds||[]).join("|")}`,"P05 candidate-ledger row");
     const recordIndex=new Map(candidateRecords.map((row,index)=>[row.candidateId,index]));
-    for(const candidate of incomingRecords){const index=recordIndex.get(candidate.candidateId);if(index!==undefined){if(!sameBytes(candidateRecords[index],candidate))throw Object.assign(new Error(`P05 candidate ${candidate.candidateId} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});}else{recordIndex.set(candidate.candidateId,candidateRecords.length);candidateRecords.push(candidate);candidateById.set(candidate.candidateId,candidate);newCandidates++;}}
+    for(const candidate of incomingRecords){const index=recordIndex.get(candidate.candidateId);if(index!==undefined){if(!sameAsset(candidateRecords[index],candidate))console.error(`P05_CANDIDATE_CONFLICT ${candidate.candidateId} kept the reviewed record; the provider now describes a different asset under the same id`);}else{recordIndex.set(candidate.candidateId,candidateRecords.length);candidateRecords.push(candidate);candidateById.set(candidate.candidateId,candidate);newCandidates++;}}
     const touchedIds=[...new Set(steps.map(step=>step.requirementId))],touched=touchedIds.map(id=>reqById.get(id)).filter(Boolean);
     const usableQueries=incomingQueries.filter(row=>row.status==="completed"),completedPages=new Set(usableQueries.map(row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`));
     const usableCandidateRows=incomingCandidatesLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`));

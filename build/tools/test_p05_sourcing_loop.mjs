@@ -121,8 +121,11 @@ async function runFixture({requirements,seedMediaType="image",extraSeeds={},judg
           const identities=queries.map(value=>{const query=value.queryVariant||value;return `${query.requirementId} ${query.providerId} ${query.canonicalKey}`;});
           assert.equal(new Set(identities).size,identities.length,"P05 dispatched a query identity twice");
           const queryLedger=[],candidateLedger=[],candidateRecords=[];
-          for(const value of queries){const query=value.queryVariant||value,mediaType=value.resolvedRequest?.mediaType||"image",candidateId=`found-${query.requirementId.slice(-4)}-${query.variantId}`;const row=queryRow(query.requirementId,query.providerId,query.variantId,[candidateId],mediaType);
-            queryLedger.push(row.query);candidateLedger.push(row.candidate);candidateRecords.push(candidate(candidateId,query.providerId,mediaType,query.variantId));}
+          // Every query also finds one shared asset: its record names the query that found it, so records differ per query
+          // while the asset is the same (EP001 P05 2026-10-23 failed the stage on exactly this).
+          for(const value of queries){const query=value.queryVariant||value,mediaType=value.resolvedRequest?.mediaType||"image",candidateId=`found-${query.requirementId.slice(-4)}-${query.variantId}`,sharedId=`shared-${query.providerId}-${mediaType}`;const row=queryRow(query.requirementId,query.providerId,query.variantId,[candidateId,sharedId],mediaType);
+            const edge=id=>({...row.candidate,candidateIds:[id],edgeKey:`edge-v1-${hex(`${row.candidate.pageKey}:${id}`)}`});
+            queryLedger.push(row.query);candidateLedger.push(edge(candidateId),edge(sharedId));candidateRecords.push(candidate(candidateId,query.providerId,mediaType,query.variantId),candidate(sharedId,query.providerId,mediaType,query.variantId));}
           return {queryLedger,candidateLedger,candidateRecords};
         },
         candidateChecks:async({candidate:current,requirement})=>{
@@ -155,7 +158,7 @@ const beats=[requirement(1),requirement(2),requirement(3)];
   const demand=result.outputs.find(row=>row.role==="demand").payload;
   assert.equal(demand.summary.met,3,"replenishment fills each off-topic P04 seed beat");assert.equal(demand.summary.unmet,0);
   assert.equal(result.outputs.find(row=>row.role==="query-ledger").payload.items.length,6,"the P05 query ledger retains P04 seeds and replenish pages");
-  assert.equal(result.outputs.find(row=>row.role==="candidate-ledger").payload.items.length,6,"the P05 candidate ledger retains P04 seeds and replenish pages");
+  assert.equal(result.outputs.find(row=>row.role==="candidate-ledger").payload.items.filter(row=>!row.candidateIds.some(id=>id.startsWith("shared-"))).length,6,"the P05 candidate ledger retains P04 seeds and replenish pages");
   const checked=result.outputs.find(row=>row.role==="checks").payload.items;
   assert.equal(checked.filter(row=>row.candidateId.startsWith("found-")).length,3,"each beat stops after its accepted replenished candidate");
 }
