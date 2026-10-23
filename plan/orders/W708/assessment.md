@@ -78,3 +78,32 @@ JeremySNR/Metachlorian, hypit-ai/hypit, ChaitanyaEswarRajeshJakki/gemini-youtube
   embeddings separate our rejects poorly).
 - **Variant batching (hypit), Outcome/ROI studio, multi-provider text routing (darkzOGx):** no benefit over what we have.
 - **awesome-faceless:** a tool list; nothing new for our stack (Fish Audio, vidIQ, Studio analytics already used).
+
+## Second follow-up (user, same day): Web Media Getter, FootageFlow, Omnirush, Destockd, Laohan Skills
+- **Web Media Getter** (connerkward/web-media-getter-skill, MIT; zero-dependency webmedia.py): one query across openverse,
+  wikimedia, internetarchive, loc, nasa (+ pexels/pixabay with keys), minimal normalized fields (source, title, url, dl,
+  license, type). Every source is already one of our 19 providers, with deeper contracts, rights evidence and paging. Its
+  schema has no record dates, so it could not feed the W707 era gate either. Skip.
+- **FootageFlow ("22 sources incl. IA, NARA, Europeana"):** no such project found; the claim appears confused with
+  Footage.net (a commercial aggregator of licensed archives such as CNN, ABC News and Getty: paid licensing). Footage.net is a
+  possible future licensed-footage route if the channel ever buys clips; not now.
+- **Omnirush:** already assessed 2026-10-09: its Terms forbid script/API use and it uploads the whole repository and history
+  for training. Skip.
+- **Destockd:** only a secondary description exists (FedFlix films split into shots by cut detection, visual search, links
+  back to archive.org). Our P05 moment index already splits each film by cut and judges scenes. Its real value was pointing
+  at FedFlix, which exposed a rights gap (below).
+- **Laohan Skills** (hanzhcn/laohan-skills): 16 skills for Chinese Douyin creators (scripts, compliance, keywords, storyboard
+  prompts); no b-roll sourcing, visual_need or must_not_imply found, so that claim is unverified. The idea it described
+  (factual proof kept apart from generic B-roll) is what our beat claim levels (literal/representative/abstract, W619) and the
+  IDEAL/SUBSTITUTE/GENERIC grades already do.
+
+### Finding: US federal works excluded by our Internet Archive rights filter (live probe 2026-10-23)
+- IA_ALLOWED_RIGHTS_QUERY admits only items with an allowed licenseurl or possible-copyright-status NOT_IN_COPYRIGHT.
+- FedFlix: 13,556 items; 4,698 pass (35%). Hoover/Colorado-related: 72 -> 29. Correctly excluded: CBS / Fox Movietone
+  newsreel excerpts (copyrighted). Wrongly excluded: federal works with no licence tag, e.g. Army Signal Corps (RG 111),
+  Navy (RG 428), presidential libraries, NTIS Bureau of Reclamation films (gov.ntis.*: 5 dam-related, 1987-1991).
+- US federal works are public domain (17 U.S.C. 105). Fix (backlog, high): an item-level "us-federal-work" rights basis that
+  requires authoritative evidence, never an identifier guess: for NARA-held items resolve the NARA catalog record (our NARA
+  adapter already reads useRestriction) and admit only Unrestricted federal-agency records; for NTIS/gov.* items require a
+  federal-agency creator in the IA metadata; donated collections (newsreels, Ford, CBS) stay excluded unless NARA marks them
+  unrestricted. Rights ledger records the basis and the evidence URL.

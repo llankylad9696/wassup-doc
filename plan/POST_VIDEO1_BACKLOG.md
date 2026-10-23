@@ -258,3 +258,7 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
 - IA collection-targeted query shape in P04; Save Page Now for cited research sources (citation durability).
 - Decided NOT to do: MCP wrappers for media providers (W708 verdict), AI video generation as primary visuals, template hook
   libraries, API auto-upload, view bots of any kind.
+- HIGH: "us-federal-work" rights basis for Internet Archive (W708 second follow-up): FedFlix 13,556 items, only 4,698 pass
+  IA_ALLOWED_RIGHTS_QUERY; federal works (Signal Corps RG 111, Navy RG 428, presidential libraries, NTIS Bureau of
+  Reclamation films) are excluded for lacking an IA licence tag. Admit only with authoritative evidence (NARA catalog
+  useRestriction Unrestricted, or a federal-agency creator for gov.ntis.*); donated newsreels stay excluded.
