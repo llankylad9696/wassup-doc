@@ -224,6 +224,9 @@ export function applyPendingAdoption({root, engineRoot, processId = process.pid,
     previousHead = gitCommand(root, "rev-parse", "HEAD");
     const files = [path.join(root, "build/gate_manifest.json"), path.join(root, "build/runtime/engine_release_adoption.json"),
       path.join(root, "build/runtime/reuse_ledger.jsonl"),
+      // adopt-release appends a delegated approval whose evidence lives in git-tracked build/gate_evidence: a rollback that kept
+      // the approval but reset the evidence broke every later delegation check (ship ae preflight, EP001 2026-10-23).
+      path.join(root, "build/runtime/build_delegation.json"),
       path.join(root, ".codex/control-packet.runtime.json"),
       path.join(engineRoot, "build/runtime/channel_sync_ledger.jsonl"), registryPathForEngine(engineRoot)];
     lineage = resolveLineageState(root, row.slug);

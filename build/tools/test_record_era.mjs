@@ -46,17 +46,20 @@ assert.deepEqual(recordEvidenceRows([candidate("nara")], null), []);
   assert.match(gated.protectedContextAssessment.eras[0].evidence, /catalogue date 1933-06-20 confirms June 6, 1933/);
   assert.equal(gated.grade, "IDEAL");}
 
-// An original-date record outside the beat era rejects the accept and marks the term VIOLATED.
-{const gated = applyRecordEraGate({assessment: assessment("SUBSTITUTE", ["1933"]), candidate: candidate("nara"), requirement, evidence: evidence("1952"), semantics});
-  assert.equal(gated.grade, "REJECT");assert.equal(gated.verdict, "MISMATCH");assert(gated.score <= 59);
-  assert.equal(gated.protectedContextAssessment.eras[0].verdict, "VIOLATED");
-  assert.match(gated.violated.at(-1), /outside the beat era 1932-1935 \(judged SUBSTITUTE\)/);assert.equal(Object.hasOwn(gated, "recordEra"), false, "VisualAssessmentV1 shape is unchanged");}
+// A near-period record (a 1930 photo for a 1932-1935 beat) is never rejected for its year: IDEAL is capped at SUBSTITUTE so a
+// record-confirmed in-era shot ranks first, the term is UNKNOWN (never VIOLATED), and SUBSTITUTE/GENERIC are unchanged.
+{const gated = applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("nara"), requirement, evidence: evidence("1930"), semantics});
+  assert.equal(gated.grade, "SUBSTITUTE", "a near-period image stays usable");assert.equal(gated.verdict, "PARTIAL");assert(gated.score >= 70 && gated.score <= 84);
+  assert.equal(gated.protectedContextAssessment.eras[0].verdict, "UNKNOWN");assert.match(gated.protectedContextAssessment.eras[0].evidence, /near-period image, not the dated moment/);
+  assert.equal(Object.hasOwn(gated, "recordEra"), false, "VisualAssessmentV1 shape is unchanged");}
+assert.equal(applyRecordEraGate({assessment: assessment("SUBSTITUTE", ["1933"]), candidate: candidate("nara"), requirement, evidence: evidence("1952"), semantics}).grade, "SUBSTITUTE");
+assert.equal(applyRecordEraGate({assessment: assessment("GENERIC", ["1933"]), candidate: candidate("nara"), requirement, evidence: evidence("1952"), semantics}).grade, "GENERIC");
 
-// A loose date after the era may be a scan date: silent, not a rejection; a loose date before the era contradicts.
+// A loose date after the era may be a scan date: no effect; a loose date before the era caps IDEAL.
 assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("internet-archive"), requirement, evidence: evidence("2009-04-01"), semantics}).grade, "IDEAL");
-assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("internet-archive"), requirement, evidence: evidence("1925"), semantics}).grade, "REJECT");
+assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("internet-archive"), requirement, evidence: evidence("1925"), semantics}).grade, "SUBSTITUTE");
 // A published (upload) date only bounds from above.
-assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["2022"]), candidate: candidate("pexels"), requirement: {visualPlan: {era: {fromYear: 2022, toYear: 2023}}}, evidence: evidence("2019-03-02T10:00:00Z"), semantics}).grade, "REJECT");
+assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["2022"]), candidate: candidate("pexels"), requirement: {visualPlan: {era: {fromYear: 2022, toYear: 2023}}}, evidence: evidence("2019-03-02T10:00:00Z"), semantics}).grade, "SUBSTITUTE");
 assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("pexels"), requirement, evidence: evidence("2019-03-02T10:00:00Z"), semantics}).grade, "IDEAL");
 // Evidence bound to another raw record is ignored; a REJECT stays a REJECT.
 assert.equal(applyRecordEraGate({assessment: assessment("IDEAL", ["1933"]), candidate: candidate("nara"), requirement, evidence: {...evidence("1952"), rawRecordHash: hash("other")}, semantics}).grade, "IDEAL");
