@@ -7443,3 +7443,40 @@ NEXT: P05 waves -> P05 receipt (P05_DEMAND met?; provider mix) -> boundary adopt
 - Ship ah boundary adoption: channel synced 933b692e0 (engine ed14539) at ~19:16Z; adopt commit + P06 start being watched.
 NEXT: P06 (coverage by narration time; expect a pass if section judgements count; else read designedOnlySpans) -> P07 holds
   -> cut_report after P08 -> render -> P10_HOLD_NOT_EXTENDED -> contact sheets -> side-by-side review of 2-3 sections.
+
+## UPDATE 562 (2026-10-23 ~22:00Z, Opus): EP001 P06 BLOCKED (real 0.3955 < 0.55) -> root cause = W711 items 2+7 never built -> W712 section borrow built; ship ai running
+- After ah adoption (19:29Z), P00-P05 reran with reuse (P05 cached 5,605 verdicts; 0 of ~240 new judge requests repeated a judged
+  pair; P04 re-search lifted met 87 -> 154). P05 final: met 162/379, checked 1,489. P06 COVERAGE_BLOCK nonretryable: real 0.3955,
+  designed 0.6045 by narration time.
+- Diagnosis (scratchpad borrow_diag/admissible_diag on the run artifacts): 94 context beats designed-only; 91 in sections holding
+  accepted real footage. 44 of them had section shots judged -> 54/57 REJECT for the beat's literal mustShow (wrong-subject /
+  generic-literal tie-break); 23 never offered a section shot (episode-wide shareMaxBeats 3). P05 counted them met by pool size
+  (blind), P06 (correctly) required a per-beat eligible pair. My W711 disposition approved "placement admissibility" (item 2) and a
+  section-scoped share registry (item 7); neither was built before shipping C/D. That is the defect.
+- W712 (scc-break 2ad89fd7f, root f1a1dff2a): lib/section_borrow.mjs (borrowed ELIGIBLE record when the shot is accepted for
+  another beat in the same section AND this beat's judgement has no hard flag and no VIOLATED protected entity/place/era/exclusion;
+  home hash/probe/moments; sectionBorrow audit); P05 writes them (P05_SECTION_BORROW line), counts context met only with such a pair
+  (section-pending beats judge shared section shots first), shares accepted shots with the section's own context beats uncapped.
+  Schema field, rule registry row coverage-planner-section-borrow-admissible, DECISIONS row. 13 affected tests pass.
+- Shadow on EP001's run: 56 pairs / 45 beats borrowed (refused 6 wrong-place, 5 must-avoid, 17 entities, 3 eras); projection
+  0.3955 -> 0.5013. Remaining gap must come from the 23 never-judged beats (estimate ~0.57, unmeasured).
+- Ship ai started ~21:58Z (plan/orders/W449/ship_20261023ai_runner.out). EP001 idle at P06 so adoption should be immediate; the
+  rebind reopens P05 (cached verdicts reused; new section-share judgements -> Haiku bridge waves).
+NEXT: ship ai exit -> adoption -> answer P05 bridge waves -> P05_SECTION_BORROW + P06 projection. If P06 still < 0.55: read
+  designedOnlySpans and decide (more section judging / recovery widening) - do NOT touch the 0.55 target (channel lock).
+
+## UPDATE 563 (2026-10-23 ~22:05Z, Opus): ship ai FAILED preship (schema sync); W713 corrects W712; ship aj next
+- Ship ai exit 7: test_artifact_set_schema_sync (PipelineArtifactSetV1 not resynced after the CandidateCheckV1 sectionBorrow field).
+  Release not started; EP001 unchanged (idle at P06, engine ed14539).
+- W713 (scc-break 1876242f4, root 2fca84b3c): W712's 0.501 was wrong. Every one of 41 borrows needed a still already carrying its
+  home beat in the same section (a still cannot repeat inside a section - V10 60 s - nor hold across beats - holds are video only).
+  Beat-to-distinct-shot matching now gates borrows (section_borrow.mjs matchSectionShots) and P05 coverage (same matching). Honest
+  shadow: 0 borrows grantable, projection 0.377. Still holds would add only +0.02..0.034 (not the lever). Gap to 0.55 = ~65 more
+  distinct real shots: P05 now keeps unmatched context beats open so it searches for them. 15 affected tests + schema sync pass.
+- Outside editorial review (user paste) decided in DECISIONS "2026-10-23 Outside editorial review": no new architecture before
+  EP001 delivery except measured blockers; rendered-EP001 editorial scoring; reuse-spacing optimisation, section sequence choice,
+  production metrics, portability -> POST_VIDEO1_BACKLOG. Also backlog: P06 per-beat count shares one still (28 beats, 0.074).
+- Usage 30% 5h / 87% weekly at 22:00Z.
+NEXT: ship aj (W712+W713) -> adoption reopens P05 -> answer bridge waves -> read P05_DEMAND/P05_SECTION_BORROW and P06. If P06 < 0.55
+  with P05 budget exhausted: measure where distinct shots are short (per section) and widen P04/P05 sourcing for those sections;
+  never lower 0.55.
