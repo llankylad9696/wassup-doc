@@ -47,7 +47,8 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
     // Shots worth trying: for a ceiling, cap or adjacent-repeat miss only the shots that cause it; for a floor, every shot.
     const keys = current.violations.map(row => row.key), floorMiss = keys.some(key => /^(capabilityFloors.|minimum|availabilityHeroes.)/.test(key));
     const named = new Set(current.violations.flatMap(row => row.key.startsWith("variety.maximumSingleTreatmentShare.") ? [row.key.split(".").at(-1)] : row.key === "noConsecutiveSameTreatment" ? [String(row.actual)] : []));
-    const relevant = index => currentOriginality > 0 || floorMiss || (keys.includes("maximumDesignedShare") && current.rows[index]?.designedTreatment) || (current.rows[index]?.treatmentIds || []).some(id => named.has(id));
+    const fairUseMiss = keys.some(key => key.startsWith("fairUse."));
+    const relevant = index => currentOriginality > 0 || floorMiss || (fairUseMiss && current.rows[index]?.fairUse) || (keys.includes("maximumDesignedShare") && current.rows[index]?.designedTreatment) || (current.rows[index]?.treatmentIds || []).some(id => named.has(id));
     const trials = [];
     beats.forEach((row, index) => {
       const key = unitKeyOf(row);

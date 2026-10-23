@@ -5003,7 +5003,7 @@
     },
     {
       "id": "fair-use-transformative-excerpt-fallback",
-      "statement": "HARD RULE (user ruling 2026-10-23, supersedes the 2026-10-08 fallback-only rule): the fair-use-transformative-excerpt rights basis is admitted on relevance beside open licences (admission \"relevance\"; archival records without open-licence evidence, In-Copyright DPLA and every Internet Archive record are candidates for it); a record that prohibits reproduction is never usable; the strike guard refuses fair-use from TV networks and news agencies, footage-licensing houses, film/TV studios, sports leagues and record labels; caps 15 s per excerpt, 60 s per source per episode, 40% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
+      "statement": "HARD RULE (user ruling 2026-10-23, supersedes the 2026-10-08 fallback-only rule): the fair-use-transformative-excerpt rights basis is admitted on relevance beside open licences (admission \"relevance\"; archival records without open-licence evidence, In-Copyright DPLA and every Internet Archive record are candidates for it); a record that prohibits reproduction is never usable; the strike guard refuses fair-use from TV networks and news agencies, footage-licensing houses, film/TV studios, sports leagues and record labels; caps 15 s per excerpt, 60 s per source per episode, 40% of runtime, at most 15% of runtime from YouTube uploads and at most 20 s of continuous third-party picture (user 2026-10-23: stay well within YouTube policy), enforced at the P07 mix gate (shot choice) and again at P10; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
       "source": "build/config/credited_excerpt_policy.json: \"admission\": \"relevance\"",
       "enforcement": [
         {
@@ -5044,8 +5044,19 @@
         },
         {
           "kind": "validator",
-          "file": "build/tools/lib/fair_use_fallback.mjs",
+          "file": "build/tools/lib/fair_use_policy.mjs",
           "symbol": "strikeGuardMatch"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/fair_use_policy.mjs",
+          "symbol": "assessFairUseAllocation"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_fair_use_fallback.mjs",
+          "symbol": "YouTube policy guards: YouTube share and continuous third-party picture are capped at P07 and P10",
+          "assertion": "test(\"YouTube policy guards: YouTube share and continuous third-party picture are capped at P07 and P10\",()=>{"
         },
         {
           "kind": "test",

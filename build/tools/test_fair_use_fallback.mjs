@@ -13,6 +13,7 @@ import {buildCandidateCheckContext,runCandidateChecks} from "./lib/candidate_che
 import {buildPCheckedPair,validatePCheckedPair} from "./lib/p_candidate_evidence.mjs";
 import {buildFairUseAdmission,applyFairUseFallbackFilter,strikeGuardMatch,buildFairUseClipFields,chooseExcerptWindow,enforceFairUseCaps,excerptCreditsForGraph,fairUseExcerptWindowHash,loadFairUsePolicy,observeFairUseExcerptWindow,sourceCreditText,validateFairUseExcerptWindow} from "./lib/fair_use_fallback.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {assessFairUseAllocation,fairUseCapViolations} from "./lib/fair_use_policy.mjs";
 import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {auditPChapterComposition} from "./lib/p_chapter_audit.mjs";
 import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
@@ -47,7 +48,7 @@ test("rights licences keep fair-use out of the open-licence list",()=>{
 });
 
 test("credited excerpt policy declares the fair-use fallback",()=>{
-  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[15,60,0.40]);assert.equal(policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission,"relevance");
+  const {policy}=loadFairUsePolicy(ROOT);assert.ok(policy.allowedRightsBasis.includes(FAIR_USE_RIGHTS_BASIS));assert.ok(!policy.rightsBasisRequiringLegalReviewId.includes(FAIR_USE_RIGHTS_BASIS));assert.equal(policy.discovery.automatedYouTubeAudiovisualDownload,false);assert.equal(policy.discovery.automatedYouTubeAudiovisualDownloadByRightsBasis[FAIR_USE_RIGHTS_BASIS],true);assert.deepEqual([policy.maximumClipSeconds,policy.maximumTotalSecondsPerSourcePerEpisode,policy.maximumEpisodeRuntimeShare],[15,60,0.40]);assert.equal(policy.fallbackRightsBasis[FAIR_USE_RIGHTS_BASIS].admission,"relevance");assert.deepEqual([policy.maximumYoutubeRuntimeShare,policy.maximumContinuousThirdPartySeconds],[0.15,20]);
 });
 
 test("fair-use is admitted on relevance beside open-licence candidates; fallback-only mode still denies",()=>{
@@ -165,4 +166,20 @@ test("P11 audit requires a bound credit and muted video",()=>{
 
 test("stage producers route fair-use through the fallback helpers",()=>{
   const sources={p05:fs.readFileSync(path.join(ROOT,"build/tools/p05_checks.mjs"),"utf8"),p06:fs.readFileSync(path.join(ROOT,"build/tools/p06_inventory_gate.mjs"),"utf8"),p10:fs.readFileSync(path.join(ROOT,"build/tools/p10_lock_compile.mjs"),"utf8"),render:fs.readFileSync(path.join(ROOT,"build/tools/lib/p_render_adapters.mjs"),"utf8"),media:fs.readFileSync(path.join(ROOT,"build/tools/lib/p_media_adapters.mjs"),"utf8")+fs.readFileSync(path.join(ROOT,"build/tools/lib/p05_pair_checks.mjs"),"utf8")};assert.match(sources.p05,/orderP05Options\(/);{const pair=(id,license)=>({candidate:{candidateId:id,mediaType:"video",rights:{license},relevance:{score:id==="fair"?99:1}},requirement:{}});assert.deepEqual(orderP05Options([pair("fair",FAIR_USE_RIGHTS_BASIS),pair("open","cc-by")],{metadataBands:{strongCoverage:0.67}}).map(row=>row.candidate.candidateId),["open","fair"],"W557 P05 orders open-rights options before fair-use fallbacks regardless of relevance");}assert.match(sources.p05,/buildFairUseAdmission\(/);assert.match(sources.p06,/applyFairUseFallbackFilter\(/);assert.match(sources.p10,/enforceFairUseCaps\(/);assert.match(sources.p10,/excerptCreditsForGraph\(/);assert.match(sources.p10,/excerptWindowsForGraph\(/);assert.match(sources.render,/sourceCreditHtml\(/);assert.match(sources.render,/data-media-start/);assert.match(sources.media,/observeFairUseExcerptWindow\(/);
+});
+
+test("YouTube policy guards: YouTube share and continuous third-party picture are capped at P07 and P10",()=>{
+  const {policy}=loadFairUsePolicy(ROOT),use=(startMs,endMs,providerId="youtube",sourceKey=`${providerId}:${startMs}`)=>({startMs,endMs,providerId,sourceKey});
+  assert.deepEqual(fairUseCapViolations({policy,uses:[use(0,10000)],runtimeMs:600000}),[]);
+  const youtube=[...Array(10).keys()].map(i=>use(i*30000,i*30000+10000));
+  assert.ok(fairUseCapViolations({policy,uses:youtube,runtimeMs:600000}).some(row=>row.key==="fairUse.youtubeRuntimeShare"),"100 s of YouTube in 600 s exceeds 15%");
+  assert.ok(!fairUseCapViolations({policy,uses:youtube.map(row=>({...row,providerId:"internet-archive"})),runtimeMs:600000}).some(row=>row.key.startsWith("fairUse.youtube")),"archive excerpts count only toward the overall cap");
+  const run=fairUseCapViolations({policy,uses:[use(0,12000,"internet-archive"),use(12100,24000,"dpla")],runtimeMs:600000});
+  assert.equal(run.find(row=>row.key==="fairUse.continuousSeconds")?.actual,24,"two adjacent excerpts form one 24 s third-party stretch");
+  assert.ok(!fairUseCapViolations({policy,uses:[use(0,12000,"internet-archive"),use(13000,24000,"dpla")],runtimeMs:600000}).some(row=>row.key==="fairUse.continuousSeconds"),"a 1 s break of our own picture ends the stretch");
+  const c=candidate(),beats=[{beatId:"b1",candidateId:c.candidateId,wordStartMs:0,wordEndMs:12000},{beatId:"b2",candidateId:c.candidateId,wordStartMs:12000,wordEndMs:24000},{beatId:"b3",candidateId:"open",wordStartMs:24000,wordEndMs:600000}];
+  const keys=assessFairUseAllocation({root:ROOT,beats,candidates:[c,{candidateId:"open",rights:{license:"cc-by"}}]}).map(row=>row.key);
+  assert.ok(keys.includes("fairUse.continuousSeconds")&&keys.includes("fairUse.youtubeRuntimeShare")===false,JSON.stringify(keys));
+  const asset={assetId:"a",candidateId:c.candidateId,assetKind:"video"},nodes=[{nodeId:"n1",assetId:"a",kind:"visual",wordStartMs:0,wordEndMs:12000},{nodeId:"n2",assetId:"a",kind:"visual",wordStartMs:12000,wordEndMs:24000}];
+  assert.throws(()=>enforceFairUseCaps({root:ROOT,renderGraph:{nodes},assetManifest:{assets:[asset]},candidates:[c],alignment:{audio:{durationMs:600000}}}),error=>error.code==="QA_BLOCK"&&/fairUse.continuousSeconds/.test(error.message));
 });

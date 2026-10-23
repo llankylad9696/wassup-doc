@@ -13,6 +13,8 @@
   "maximumClipSeconds": 15,
   "maximumTotalSecondsPerSourcePerEpisode": 60,
   "maximumEpisodeRuntimeShare": 0.4,
+  "maximumYoutubeRuntimeShare": 0.15,
+  "maximumContinuousThirdPartySeconds": 20,
   "sourceAudioDefault": "strip-always",
   "allowedRightsBasis": [
     "channel-owned",

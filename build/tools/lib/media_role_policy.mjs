@@ -5,6 +5,8 @@ import {candidateIdentitySha256} from "./candidate_identity.mjs";
 import {TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 import crypto from "node:crypto";
 import {isDesignedCandidateId, designedSourceRow} from "./designed_candidate.mjs";
+import {assessFairUseAllocation} from "./fair_use_policy.mjs";
+import {isFallbackRightsBasis} from "./rights_licenses.mjs";
 
 const DESIGN_INTENT = /\b(?:motion graphic|animate\w*|designed (?:scene|card|treatment)|stat(?:istic)? callout|number callout|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|diagram|chart|graph|data card|infographic|map and section|map (?:route|locator|choropleth)|trace (?:the )?(?:route|sections?))\b/i;
 const EXACT_VISUAL = /\b(?:actual|exact|specific|identifiable|named|original|nps|nara|national archives|library of congress|bureau of reclamation)\b.{0,80}\b(?:person|portrait|document|record|photograph|photo|event|place|site|letter|film|footage|artifact|blueprint|subject)\b|\b(?:show|display|inspect|zoom in on|highlight)\s+(?:the\s+)?(?:actual|exact|specific|original|named|archival)\s+(?:person|portrait|document|record|photograph|photo|event|place|site|letter|film|footage|artifact|blueprint)\b|\bexact (?:site|location|person|event|document|record)\b|\bspecific event moment\b|\bproof of\b/i;
@@ -434,10 +436,12 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
     const photoBacked = real && !moving && all.some(row => row.category !== "other" && row.category !== "annotationOverRealMedia");
     const categories = [...new Set(all.filter(row => row.category !== "annotationOverRealMedia" || ["video","footage","image","photo","still","document"].includes(row.overlayMediaType || medium)).map(row => row.category))];
     return {beatId:beat.beatId, visualClass:generated ? "generated" : moving ? "footage" : photoBacked ? "photo-backed-design" : real ? "still-motion" : designed ? "designed" : "held", designedTreatment:designed,
-      capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, evidenceCard:beat.treatmentId === "evidence-card"};
+      capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, evidenceCard:beat.treatmentId === "evidence-card", fairUse:isFallbackRightsBasis(source.rights?.license)};
   });
   const assessment = assessVisualMix(rows, targets, {pendingShotCount});
   if (!rows.length) assessment.violations.push({key:"allocation",actual:0,target:1});
+  // Fair-use caps (credited_excerpt_policy.json) are a gate here too, so shot choice respects them before P10 compiles (user 2026-10-23).
+  for (const row of assessFairUseAllocation({root, beats: allocation.beats, candidates})) { assessment.violations.push(row); assessment.warnings.push(`${row.key} ${Number(row.actual).toFixed(3)} over cap ${row.target}`); assessment.status = "warning"; }
   // A reviewed real asset of a hero class (e.g. a 3D model of the subject) is used, never left on the shelf (user 2026-10-17).
   for (const rule of targets.availabilityHeroes || []) {
     const mediumOf = row => String(row?.mediaType || row?.type || row?.kind || "").toLowerCase();
