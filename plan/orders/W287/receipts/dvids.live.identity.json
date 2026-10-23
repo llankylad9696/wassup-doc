@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "dvids",
+  "receiptSha256": "253f1e453fd5d0a661389b3b542349da49c5d6bb6af03dc624b5d9be56ef466c",
+  "credentialFingerprint": "68c21dda56cfe54be6140db8270b3b4f8f3c4730b1dc6c0f26b50ab04b4ca0ae",
+  "recordedAt": "2026-10-23T15:22:57.158Z"
+}
