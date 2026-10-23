@@ -375,3 +375,18 @@ YouTube stays for research: Data API metadata, competitor decomposition, vidIQ/N
 creator-permission or licence evidence enters through the registered-excerpt route with that rights basis. Fair-use stays
 available for archival records (IA, DPLA) behind the strike guard; the YouTube caps remain as internal limits.
 Measured cost for EP001: none (0 YouTube candidates of 1,017 in the last P05 run).
+
+## 2026-10-23 Section borrow (W712; implements W711 items 2 and 7, which were approved but not built)
+EP001 P06 (engine ed14539) blocked: real share 0.3955 vs 0.55 by narration time. Diagnosis on the run's own artifacts: 94 context
+beats were designed-only, 91 of them in sections that already held accepted real footage. Section shots WERE judged for 44 of those
+beats and rejected (54 of 57) because the pair judge applies the beat's literal shot plan (mustShow) - right for an anchor, wrong
+for context coverage. 23 beats were never offered a section shot (episode-wide shareMaxBeats 3). P05 meanwhile counted them met by
+pool size alone, so P05 and P06 disagreed.
+Rule (rule_registry coverage-planner-section-borrow-admissible): a context beat may use a section shot only through its own
+judgement - the shot is fully accepted for another beat in the same section, and this beat's judgement has no hard flag and no
+VIOLATED protected entity/place/era/exclusion. P05 records it as a borrowed ELIGIBLE check with sectionBorrow audit fields and the
+home acceptance's measured hash, technical probe and approved moments. Anchors and designed beats never borrow; missing evidence
+fails closed. P05 counts a context beat met by its section only once such a pair exists, and offers accepted shots to the section's
+own context beats outside the share cap.
+Measured on EP001's run: 56 pairs / 45 beats borrowed; refused 6 wrong-place, 5 must-avoid, 17 violated entities, 3 violated eras;
+P06 projection 0.3955 -> 0.5013. The rest must come from the 23 never-judged beats (estimate ~0.57, not yet measured).

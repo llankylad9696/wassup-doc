@@ -9,7 +9,12 @@ const req = (id, startMs, endMs, {role = "archival", kind = "base", fromYear = 1
   context: {entities: [], places: [{label: place}]}, requiredness: "essential",
 });
 const config = {spareAccepted: 0, memory: {decisions: []}, defaultAcceptRate: 0.3, maxWaveOptionsPerRequirement: 3};
-const accepted = (candidateId, mediaType = "image") => ({pair: {candidate: {candidateId, mediaType}}, unit: {status: "COMPLETE", reviewed: {check: {decision: "ELIGIBLE_FOR_EDITORIAL_REVIEW", checkedPair: {sourceContentSha256: candidateId.padEnd(64, "0")}, visualAssessment: {grade: "SUBSTITUTE"}}}}});
+const rows = (relevance = "PASS") => [{type: "rights", status: "PASS"}, {type: "technical", status: "PASS"}, {type: "relevance", status: relevance}, {type: "capability", status: "PASS"},
+  {type: "gemini", status: "NOT_APPLICABLE", reason: "no mandatory observation route applies"}, {type: "adjudication", status: "NOT_APPLICABLE", reason: "no ambiguity requires editorial adjudication"}];
+const accepted = (candidateId, mediaType = "image") => ({pair: {candidate: {candidateId, mediaType}}, unit: {status: "COMPLETE", reviewed: {check: {decision: "ELIGIBLE_FOR_EDITORIAL_REVIEW", checks: rows(), checkedPair: {sourceContentSha256: candidateId.padEnd(64, "0")}, visualAssessment: {grade: "SUBSTITUTE"}}}}});
+// The beat's own literal judgement of a section shot: rejected for its mustShow, but no hard flag and no violated protected term.
+const literalReject = (candidateId, {flags = ["wrong-subject"], violated = null} = {}) => ({pair: {candidate: {candidateId, mediaType: "image"}}, unit: {status: "COMPLETE", reviewed: {check: {decision: "REJECT", checks: rows("REJECT"),
+  visualAssessment: {grade: "REJECT", flags, protectedContextAssessment: {entities: [], places: [{term: "Hoover Dam", verdict: violated === "places" ? "VIOLATED" : "UNKNOWN"}], eras: [], exclusions: []}}}}}});
 
 test("coverage classes: anchors need their own media, data and maps are designed, the rest is context", () => {
   assert.equal(coverageClassOf(req("a", 0, 1, {role: "person"})), "anchor");
@@ -33,22 +38,29 @@ test("sections break at chapter, era, subject, a narration gap and the maximum s
   assert.ok(buildCoverageSections(long).sections.every(row => row.endMs - row.startMs <= 45000), "no section spans more than 45 s");
 });
 
-test("P05 coverage: a context beat is covered by its section pool at one shot per hold; designed beats never search", () => {
+test("P05 coverage: a context beat is covered by its section pool only through its own admissible pair (W712); designed beats never search", () => {
   const rows = [req("c1", 0, 6000), req("c2", 6000, 12000), req("d1", 6000, 12000, {role: "data"}), req("p1", 0, 6000, {role: "person"})];
   const coverage = buildCoverageSections(rows);
   const span = coverage.sectionOf.get("c1").endMs - coverage.sectionOf.get("c1").startMs;
   assert.equal(Math.ceil(span / CONTEXT_HOLD_MS), 2, "a 12 s section needs two shots");
-  const one = new Map([["c1", [accepted("shot-a")]]]);
+  const one = new Map([["c1", [accepted("shot-a")]], ["c2", [literalReject("shot-a")]]]);
   const byId = states => Object.fromEntries(states.map(row => [row.requirementId, row]));
   let states = byId(p05CoverageStates(rows, one, config, coverage));
   assert.equal(states.c2.met, false, "one shot does not cover a 12 s section");
   assert.equal(states.d1.met, true); assert.equal(states.d1.coverage, "designed");
   const two = new Map([["c1", [accepted("shot-a")]], ["p1", [accepted("shot-b")]]]);
   states = byId(p05CoverageStates(rows, two, config, coverage));
-  assert.equal(states.c2.met, true); assert.equal(states.c2.coverage, "section");
+  assert.equal(states.c2.met, false, "no blind section verdict: a full pool without a judgement for this beat leaves it open");
   assert.equal(states.p1.met, true, "the person anchor met by its own media");
+  const judged = new Map([...two, ["c2", [literalReject("shot-a")]]]);
+  states = byId(p05CoverageStates(rows, judged, config, coverage));
+  assert.equal(states.c2.met, true); assert.equal(states.c2.coverage, "section");
+  const wrongPlace = new Map([...two, ["c2", [literalReject("shot-a", {flags: ["wrong-place"]})]]]);
+  assert.equal(byId(p05CoverageStates(rows, wrongPlace, config, coverage)).c2.met, false, "a hard flag is never borrowed");
+  const violatedPlace = new Map([...two, ["c2", [literalReject("shot-a", {violated: "places"})]]]);
+  assert.equal(byId(p05CoverageStates(rows, violatedPlace, config, coverage)).c2.met, false, "a violated protected place is never borrowed");
   const footageRows = rows.map(row => ({...row, mediaType: "video"}));
-  const footageStates = byId(p05CoverageStates(footageRows, two, {...config, footage: true}, coverage));
+  const footageStates = byId(p05CoverageStates(footageRows, judged, {...config, footage: true}, coverage));
   assert.equal(footageStates.c2.coverage === "section" && footageStates.c2.footageNeeded > 0, false, "a beat that needs moving footage is not covered by stills");
   const queues = new Map(rows.map(row => [row.opportunityId, [{candidate: {candidateId: `fresh-${row.opportunityId}`, rights: {license: "cc0"}}, metadataBand: "strong"}, {candidate: {candidateId: "shot-a", rights: {license: "cc0"}}, metadataBand: "strong", shared: true}]]));
   const wave = selectP05Wave({requirements: rows, queues, finished: two, config, coverage});
