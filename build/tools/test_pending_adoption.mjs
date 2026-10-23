@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {applyPendingAdoption, queuePendingAdoption, readPendingAdoption} from "./lib/pending_adoption.mjs";
+import {applyPendingAdoption, queuePendingAdoption, readPendingAdoption, openWatcherLog} from "./lib/pending_adoption.mjs";
 import {autopilotDrainRequested, clearShipDrainRequest, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
@@ -170,4 +170,14 @@ test("boundary sync exempts only the calling supervisor's own job lease (2026-10
   f.queue("ship-7", 700);
   applyPendingAdoption({...f.options, execute: (_command, _args, _cwd, env) => { seen.push(env?.TQP_SYNC_EXEMPT_LEASE_PID); return ""; }});
   assert.equal(seen[0], String(process.pid), "the sync is told which lease owner is its caller");
+});
+
+test("a watcher log held by the applying watcher's parent chain gets a dated sibling, never a failed adoption", () => {
+  const f = fixture(), runtime = path.join(f.root, "build/runtime"); fs.mkdirSync(runtime, {recursive: true});
+  const busy = () => { throw Object.assign(new Error("EBUSY: resource busy or locked"), {code: "EBUSY"}); };
+  const fd = openWatcherLog(f.root, "stdout", "20261023T123830Z", {open: busy});
+  fs.closeSync(fd);
+  assert.ok(fs.existsSync(path.join(runtime, "autopilot_watch.stdout.20261023T123830Z.log")), "the dated sibling log is opened");
+  const other = () => { throw Object.assign(new Error("ENOSPC"), {code: "ENOSPC"}); };
+  assert.throws(() => openWatcherLog(f.root, "stdout", "x", {open: other}), /ENOSPC/, "other open failures still fail");
 });

@@ -92,9 +92,21 @@ function openLogWithRetry(file, {attempts = 30, waitMs = 500} = {}) {
     }
   }
 }
+// The applying watcher's own parent chain (ship_release's `cmd /c ... 1>>autopilot_watch.stdout.log`) keeps the shared log
+// open without write sharing, so the replacement can never open it while that chain lives (EP001 2026-10-23 12:38Z: ship ad's
+// adoption failed EBUSY after the retry). A still-busy log gets a dated sibling instead of failing the adoption.
+export function openWatcherLog(root, stream, stamp, {open = openLogWithRetry} = {}) {
+  const shared = path.join(root, `build/runtime/autopilot_watch.${stream}.log`);
+  try { return open(shared); }
+  catch (error) {
+    if (!["EBUSY", "EPERM", "EACCES"].includes(error?.code)) throw error;
+    return fs.openSync(path.join(root, `build/runtime/autopilot_watch.${stream}.${stamp}.log`), "a");
+  }
+}
 function startWatcher(root, engineRoot) {
-  const out = openLogWithRetry(path.join(root, "build/runtime/autopilot_watch.stdout.log"));
-  const err = openLogWithRetry(path.join(root, "build/runtime/autopilot_watch.stderr.log"));
+  const stamp = new Date().toISOString().replace(/[:.]/g, "");
+  const out = openWatcherLog(root, "stdout", stamp);
+  const err = openWatcherLog(root, "stderr", stamp);
   try {
     const codexPath = path.join(engineRoot, "build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe");
     const child = spawn(process.execPath, [path.join(root, "build/tools/autopilot.mjs"), "--watch"],
