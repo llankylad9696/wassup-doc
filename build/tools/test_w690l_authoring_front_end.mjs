@@ -72,6 +72,14 @@ function testP04ShotBankEdgesAreBeatScoped() {
   assert.equal(merged.candidateRecords.length, 1);
   assert.deepEqual(merged.queryLedger.map(row => row.requirementId), ["req-one"]);
   assert.deepEqual(merged.candidateLedger.map(row => row.candidateIds), [[record.candidateId]]);
+  // EP001 P04 2026-10-23: the archives that built the shot bank are now searched live, so the same asset arrives twice with
+  // different query-bound fields (request hash, query variant, retrieval time, preview). That is not a conflict: the live
+  // search record stands. A different asset (rights below) under the same id still fails.
+  const live = {...record, requestHash: "f".repeat(64), thumbnailUrl: "https://example.org/live-preview.jpg", provenance: {...record.provenance, queryVariantId: "live-query", retrievedAt: "2026-10-23T09:00:00.000Z"}};
+  const relinked = mergeShotBankCandidates({...frontier, candidateRecords: [live]}, requirements, bank, {beats: [{id: "beat-one", shotBankIds: ["bank-item-1"]}]});
+  assert.equal(relinked.candidateRecords.length, 1);
+  assert.equal(relinked.candidateRecords[0].requestHash, live.requestHash, "the live search record stands");
+  assert.deepEqual(relinked.candidateLedger.map(row => row.candidateIds), [[record.candidateId]], "the bank still links the asset to its beat");
   assert.throws(() => mergeShotBankCandidates({...frontier, candidateRecords: [{...record, rights: {...record.rights, statement: "conflict"}}]}, requirements, bank, {beats: [{id: "beat-one", shotBankIds: ["bank-item-1"]}]}), error => error.code === "SCHEMA_MISMATCH");
 
   const source = fs.readFileSync(path.join(ROOT, "build/tools/p04_discovery.mjs"), "utf8");

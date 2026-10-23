@@ -1,4 +1,5 @@
 ﻿import crypto from "node:crypto";
+import {sameCandidateAsset} from "./lib/candidate_asset_identity.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -177,8 +178,11 @@ export function mergeShotBankCandidates(frontier,requirements,bank,beats){
     const candidate=item?.candidate;if(!candidate||candidate.providerId!==item.providerId||candidate.candidateId!==item.candidateId||validateCandidateV2(candidate).length)throw fail("SCHEMA_MISMATCH","shot bank item does not bind its valid CandidateV2 identity");
     const candidateKey=`${candidate.providerId}\0${candidate.candidateId}`,prior=candidateRecords.get(candidateKey),owner=candidateIdOwners.get(candidate.candidateId);
     if(owner&&owner!==candidate.providerId)throw fail("SCHEMA_MISMATCH","shot bank candidate identity conflicts across providers");
-    if(prior&&digest(prior)!==digest(candidate))throw fail("SCHEMA_MISMATCH","shot bank candidate identity has conflicting rights or metadata");
-    candidateRecords.set(candidateKey,candidate);candidateIdOwners.set(candidate.candidateId,candidate.providerId);
+    // The same asset found again by a live search carries query-bound fields (request hash, query variant, retrieval time,
+    // relevance) that differ from its shot-bank record; that is not a conflict (EP001 P04 2026-10-23, first run with the
+    // archives searched). The search record stands. A different asset under the same id still fails.
+    if(prior&&digest(prior)!==digest(candidate)&&!sameCandidateAsset(prior,candidate))throw fail("SCHEMA_MISMATCH","shot bank candidate identity has conflicting rights or metadata");
+    if(!prior)candidateRecords.set(candidateKey,candidate);candidateIdOwners.set(candidate.candidateId,candidate.providerId);
     for(const requirement of requirements){
       const id=requirementId(requirement),beat=beatById.get(String(requirement?.beatId??""));
       if(!id||!beat||!Array.isArray(beat.shotBankIds)||!beat.shotBankIds.includes(item.id))continue;
