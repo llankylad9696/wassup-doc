@@ -265,3 +265,11 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
 - Provider candidates from FootageFlow (W708; proposal to the user first, keys by the user): DVIDS (HIGH, US military media
   API, ~1.8M assets, per-item rights, pairs with us-federal-work basis), ESA Multimedia (MEDIUM, space imagery), British
   Pathe (licensed route only), free stock Dareful/Mixkit/Coverr (LOW), GDELT + Met/AIC for research (LOW-MEDIUM).
+  DVIDS approved 2026-10-23 (user added the key); adapter in progress (W709).
+
+## W709 implementation-level review (2026-10-23; plan/orders/W709/assessment.md)
+- MEDIUM: multilingual per-provider queries (FootageFlow method): each provider's query profile names its catalogue
+  languages; P04 adds a translated query shape that keeps the English required concepts. Needed for non-English
+  megaprojects (Panama, Channel Tunnel, Three Gorges, Suez) on Europeana, Trove and national archives.
+- The W708 shot-quality item uses Metachlorian's measured recipe: 0.45 sharpness + 0.25 stability + 0.3 not-severe.
+- Trial only: Gemini native-video window selection on the final accepted long clips, compared with the W510 moment index.

@@ -7277,3 +7277,36 @@ NEXT: ship ae2 exit -> verify adoption + watcher -> P00..P05 rerun (P04 writes r
 - Bridge: scratchpad bridge_wait.sh (session-local) now waits through P00-P06; durable route unchanged (UPDATE 548).
   Registration expires 18:25Z (node plan/tools/claude_bridge.mjs register).
 NEXT: answer P05 waves -> P05 receipt: compare P05_DEMAND met (was 3/379) and checks provider mix -> P06.
+
+## UPDATE 554 (2026-10-23 ~14:25Z, Opus): P05 running; W709 review done; DVIDS approved; ACCOUNT SWITCH point
+- EP001: P04 met 379/379 (unmet 0, 15:51 local). P05 running since ~13:52Z on engine 68f7653 (supervisor pid 30700).
+  First Haiku wave (24 requests) answered + submitted 14:20Z. The pending Opus request 4a1626d2... is stale (2026-10-22,
+  authoring R2 revision, also copied in .tmp/rehearsal roots): ignore it.
+- Bridge for the next account: re-register (node plan/tools/claude_bridge.mjs register; expires 18:25Z) and re-create a wave
+  waiter (the old one was session-local in the scratchpad). Loop: pending-groups -> haiku ids for root ../channels/titanic-works
+  -> bridge-haiku agents, 4-5 ids each, prompt format "Task/Worktree: none/Files: prompts/<id>.md -> answers/<id>.txt/Ids/
+  Budget/Acceptance: one valid JSON value/Stop" -> node plan/tools/claude_bridge.mjs submit-answers.
+- W709 (plan/orders/W709/assessment.md + haiku_footageflow.md + haiku_metachlorian.md): implementation-level review of all
+  W708 repos plus destockd-footage-skill and leksautomate/omnirush. Nothing to install; backlog adds multilingual
+  per-provider queries (MEDIUM), the Metachlorian quality recipe for the shot-quality item, a Gemini native-video trial.
+  Destockd robots.txt disallows /api/: not an automated source.
+- DVIDS: user approved as a source and added the key, BUT root .env line 163 is "DVIDS_KEY=" (empty); the keys are on lines
+  164-165 as "Public Key<TAB>..." / "Secret Key<TAB>..." (not KEY=VALUE). Ask the user to set DVIDS_KEY=<public key> (no .env
+  edits unasked). Live probe with the public key OK: /search (q, type[]=image|video, max_results; page_info.total_results;
+  "hoover dam" = 56) and /asset?id=image:N|video:N (image URL, files[] mp4 renditions 144p-1080p with sizes, duration, date,
+  credit[], unit_name, branch, virin). No rights field in the API. Terms (dvidshub.net/about/copyright): DoW VI by government
+  staff is not copyrightable; some items are third-party owned; credit with the disclaimer "The appearance of U.S. Department
+  of War (DoW) visual information does not imply or constitute DoW endorsement"; no implied endorsement.
+  Adapter design (not built yet, on scc-break): rights basis us-federal-work, review-required when credit/description says
+  "courtesy"/non-government; reject items whose description declares AI-generated imagery; strip api_key from hls_url and
+  caption URLs before anything is stored; pick the smallest mp4 rendition >= 720p; record_date_semantics dvids = original.
+  Wiring surface (copy noaa-photo): provider_registry, provider_capabilities, provider_contracts, provider_docs_audit,
+  provider_specs/dvids.json, provider_rate_limits, source_query_contract, sourcing_query_planner, provider_contract_watch,
+  preflight_media_sources, smoke_archival_sources, provider_clients, fixtures, test_archival_sources, test_provider_profiles,
+  W287 live receipt. HARDCODED configs -> ship only after P05 completes, batched with the rights change.
+- OPEN USER DECISION (rights): option 1 (recommended) relevance first, unknown-rights archival as credited audio-stripped
+  fair-use excerpts with no fallback-only rule and a higher runtime cap, pre-1931 US publications as public domain via record
+  dates, hard no's kept (TV networks, films/TV, sports, copyrighted music, watermarked stock); option 2 relax completely.
+  Nothing implemented until the user answers.
+NEXT: keep answering P05 waves -> P05 receipt (P05_DEMAND met vs 3/379, provider mix) -> P06. In parallel on scc-break:
+  DVIDS adapter + tests once the key line is fixed; rights change once decided; one batched ship after P05.
