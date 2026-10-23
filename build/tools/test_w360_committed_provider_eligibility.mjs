@@ -29,5 +29,5 @@ for (const id of expected) {
     committedEligible.add(id);
   }
 }
-assert.deepEqual([...committedEligible].sort(),["brandfetch","commons-agency","dpla","europeana","internet-archive","nara","nasa","nasa-3d","nasa-svs","openverse","pexels","pixabay","polyhaven","smithsonian","unsplash","usgs-3dep","web-discovery","wikimedia","youtube"],"committed provider contract, docs and receipt evidence is incomplete");
+assert.deepEqual([...committedEligible].sort(),["brandfetch","commons-agency","dpla","dvids","europeana","internet-archive","nara","nasa","nasa-3d","nasa-svs","openverse","pexels","pixabay","polyhaven","smithsonian","unsplash","usgs-3dep","web-discovery","wikimedia","youtube"],"committed provider contract, docs and receipt evidence is incomplete");
 console.log("test_w360_committed_provider_eligibility: PASS");
