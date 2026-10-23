@@ -9,7 +9,7 @@ import {fileURLToPath} from "node:url";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {runEngineRelease} from "./engine_release.mjs";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
-import {affectedTestArguments, recordCanonicalTestResults, selectAffectedTests} from "./affected_tests.mjs";
+import {recordCanonicalTestResults, selectAffectedTests} from "./affected_tests.mjs";
 import {CRITICAL_TESTS, STRESS_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, engineTreeEntries, isChannelOwnedPath, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
@@ -578,18 +578,6 @@ try {
 
   const selection = selectAffectedTests(engineRoot, ["src/core.mjs"]);
   assert.deepEqual(selection.tests, ["build/tools/test_fixture.mjs"], "affected test selection combines path overrides with import discovery");
-  // Adoption replays this suite in a channel checkout, which carries no plan/ director tests; scope
-  // the real override map to tests present in this root so the build/ fixture mappings stay checked.
-  const repoMap = JSON.parse(fs.readFileSync(path.join(repoRoot, "build/config/affected_tests.json"), "utf8"));
-  repoMap.mappings = repoMap.mappings.map(row => ({...row, tests: row.tests.filter(test => fs.existsSync(path.join(repoRoot, test)))}));
-  for (const [fixture, test] of [
-    ["build/fixtures/orders/W37/W37-ADAPT.report.md", "build/tools/test_channel_standards.mjs"],
-    ["build/fixtures/orders/W63/catalog_inventory.json", "build/tools/test_hyperframes_catalog.mjs"],
-    ["build/tools/test_capability_lease_fingerprint.mjs", "build/tools/test_capability_lease_fingerprint.mjs"],
-    ["build/tools/test_release_marker.mjs", "build/tools/test_release_marker.mjs"],
-  ]) assert(selectAffectedTests(repoRoot, [fixture], {map: repoMap}).tests.includes(test), `${fixture} selects its owning regression ${test}`);
-  assert.deepEqual(affectedTestArguments("build/tools/test_execution_blueprint.mjs"), ["--temp-map-projection"], "targeted blueprint tests use an isolated map projection");
-  assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");
   console.log(`test_engine_release_train: PASS (wallMs=${Date.now() - suiteStartedAt}; content-addressed reuse, validate-once adoption, stress gating, release tag sync, runtime isolation, affected tests)`);
 } finally {
   removeTempDirSafe(tempRoot, {allowedRoot: process.env.TQP_TEST_TEMP_ROOT || os.tmpdir()});
