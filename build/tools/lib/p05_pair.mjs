@@ -24,7 +24,7 @@ const deferredCodes=new Set([TRANSPORT_FAILURE,"RATE_LIMIT","AUTH_UNAVAILABLE","
 // W567: the P05 acceptance route is the Haiku visual judge (Luna text relevance is no longer an input to P05 pairs).
 // W602: the judge set (Gemini first pass, Haiku confirmation) and the judge semantics, never transport code.
 const P05_JUDGE_ROUTE=Object.freeze({judges:P05_JUDGE_MODELS,version:P05_JUDGE_VERSION,semantics:p05JudgeSemanticsDigest()});
-export const P05_PAIR_IMPLEMENTATION_FILES=Object.freeze(["lib/p05_pair.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"]);
+export const P05_PAIR_IMPLEMENTATION_FILES=Object.freeze(["lib/p05_pair.mjs","lib/p05_pair_checks.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"]);
 // W602: lib/p05_claude_judge.mjs is bound through p05JudgeSemanticsDigest (prompt, request/answer shapes, judge models), so judge
 // transport edits (CLI flags, key pacing, fallback) no longer invalidate checkpointed pairs.
 export const p05PairImplementationHash=(readFile=fs.readFileSync)=>sha([p05JudgeSemanticsDigest(),...P05_PAIR_IMPLEMENTATION_FILES.map(relative=>crypto.createHash("sha256").update(readFile(new URL(`../${relative}`,import.meta.url))).digest("hex"))]);

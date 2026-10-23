@@ -888,6 +888,7 @@ export const GATE_FILES_AUTO = [
   "build/schemas/PJudgeReceiptSetV1.schema.json",
   "build/tools/p06_inventory_gate.mjs",
   "build/tools/lib/p_media_adapters.mjs",
+  "build/tools/lib/p05_pair_checks.mjs",
   "build/tools/lib/p_editorial_adapters.mjs",
   "build/tools/test_p07_p11_pipeline.mjs",
   "build/tools/p00_bind_qualify.mjs",
