@@ -7052,3 +7052,13 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
   P05 judge = claude-haiku via bridge for every candidate batch (director in loop); Gemini 3.8 Flash tie-break.
 - Noted: shot-bank items attach far beyond their beat (one bus photo judged for 8 unrelated beats) - backlog.
 - Next: P05 rerun on ship u -> answer waves -> P06 onwards.
+
+## UPDATE 542 (2026-10-23 ~04:30Z, Opus) - ship w adopted: P05 preview downloads were impossible; rerun from P00
+- P05 (ship v2) "passed" with met 3/379: 2415/2745 checks deferred CAPABILITY_UNAVAILABLE "preview media download route
+  is unavailable" - createProductionMediaServices built downloadMedia but never returned it. Reproduced on a real unit,
+  fixed + regression (ship w). P06 then correctly COVERAGE_BLOCKed. Paused stages meanwhile (pause file was present but
+  P00 still started after the restart - pause not honoured on every path: backlog).
+- Ship v: preship rejected a fix without a test (correct); v2 added test reproducing "undefined undefined for IBWC
+  Minutes" (paired-media transient rows record no attempts) and adopted.
+- Next batch (scc-break): b23ed8921 P05 typed failure on capability outage (>25% CAPABILITY_UNAVAILABLE outcomes).
+- Bridge renewed to 12:46Z. Expect much larger P05 Haiku judge volume now that previews download.
