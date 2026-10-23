@@ -7334,3 +7334,40 @@ NEXT: keep answering P05 waves -> P05 receipt (P05_DEMAND met vs 3/379, provider
 - DVIDS still blocked on the user's .env line 163 (DVIDS_KEY=<public key>).
 NEXT: keep answering P05 waves -> P05 receipt (P05_DEMAND met vs 3/379; provider mix) -> ONE batched ship: 01d7b2678 rights
   (+ DVIDS adapter if the key line is fixed) -> P04 reruns with IA/DPLA widened and P05 judges fair-use on relevance.
+
+## UPDATE 556 (2026-10-23 ~16:00Z, Opus): DVIDS live; YouTube guards; modern-landmark; planner A-B built; ship af RUNNING
+- RUNNING: ship af (root ada1a8946 = rights relaxation 01d7b2678 + DVIDS b260d7edd + DVIDS live receipt ada1a8946) ->
+  plan/orders/W449/ship_20261023af_runner.out (SHIP_AF_EXIT). Started 15:23Z; preship slow (full mode, 180 paths).
+- HOLD: scratchpad hold_before_p07.sh (session-local) writes ../channels/titanic-works/build/runtime/autopilot_pause_request.json
+  once EP001 is rebound and reaches P06 (user: planner A-C before EP001 continues past P06). If this session is gone, a new
+  account must recreate the hold: after af adoption and P04/P05, write that pause file (schemaVersion 1, requestId,
+  requesterPid, requestedAt, reason) before P06 completes. Remove it when A-C ship.
+- On scc-break, NOT on root, NOT shipped (pushed to origin/codex/scc-break 253125ce0): 14cef4a92 YouTube guards (15% YouTube,
+  20 s continuous, P07 mix gate + P10; fair_use_policy.mjs leaf), c80c5a811 modern-landmark class + P03 role decides
+  map/document, a9937a2ec W710 design, 253125ce0 planner A-B (coverage_sections.mjs; P05 p05CoverageStates; test_coverage_sections).
+  Root needs these cherry-picked AFTER ship af ends, then the DECISIONS + this UPDATE committed.
+- DVIDS: user fixed .env (DVIDS_KEY=key-...); live qualification PASS; receipt committed (ada1a8946).
+- GitHub: origin/codex/astra = ada1a8946, origin/codex/scc-break = 253125ce0 (user's outside LLM audits codex/scc-break).
+- P05 last result (engine 68f7653): met 35/379 (was 3); DPLA best yield. P06 COVERAGE_BLOCK real 0.38 < 0.55, designed 0.62 > 0.40.
+NEXT: (1) ship af exit -> verify adoption, watcher, P04/P05 rerun, hold. (2) Cherry-pick 14cef4a92 c80c5a811 a9937a2ec 253125ce0 to
+  root; commit DECISIONS + UPDATE. (3) Build part C on scc-break: P06 gate measures coverage by narration time (designed beats
+  covered by data values + section background; context beats by section pool) - inventory_summary mix projection + P06 gaps as
+  spans; tests. (4) ONE batched ship (guards + modern-landmark + A-C); remove the hold; watch P06. (5) Part D (hold-or-cut P07).
+
+## UPDATE 557 (2026-10-23 ~16:05Z, Opus): ship af PREship FAILED (release not started); account switch point (5h 89%, weekly 90%)
+
+STATE
+- Ship af (01d7b2678 rights relaxation + DVIDS b260d7edd/ada1a8946) ended 17:56 local: preship FAILED, release NOT started. Live EP001 still runs the previous release (ae2).
+  FAILED_TESTS: test_provider_qualification_genesis, test_provider_qualification_release, test_provider_revalidation, test_w358_p04_p06_real, test_w593_lineage_incremental.
+  First three reproduce at root with "dvids receipt presence differs among fixture clones and source" (build/tools/fixtures/adopted_provider_channel.mjs:67).
+  Cause to confirm: dvids.live.receipt.json is committed (ada1a8946) but the fixture's engine/channel clones and repoRoot disagree on its presence. Check which of the three paths lacks it (the fixture clones from git; repoRoot copy is the working tree). Likely the channel clone source does not carry the new receipt, or the fixture builder copies W287 receipts only for a fixed provider list. Fix the fixture/receipt plumbing (no test weakening), then rerun the two w358/w593 tests to see if they share the cause.
+- Root (codex/astra) has DECISIONS.md "2026-10-23 Editorial coverage planner..." section + UPDATE 556/557 committed with this update. NOT pushed.
+- scc-break (pushed, origin 253125ce0) holds 14cef4a92 (YouTube guards), c80c5a811 (modern-landmark), a9937a2ec (planner design), 253125ce0 (planner A-B) - NOT yet cherry-picked to root.
+- Background tasks of the old session (die with it): hold_before_p07.sh (writes ../channels/titanic-works/build/runtime/autopilot_pause_request.json {schemaVersion:1,requestId,requesterPid,requestedAt,reason} when EP001 reaches P06) and bridge_wait3.sh. Next account: check whether the pause file exists; if EP001 is at/after P06 without it, write it (user approval: EP001 must not pass P06 before planner A-C ship).
+
+NEXT
+1. Fix the dvids receipt fixture failure (above); run the 5 failing tests at root (cwd = repo root).
+2. Cherry-pick 14cef4a92 c80c5a811 a9937a2ec 253125ce0 onto root; full ship = af content + guards + landmarks + A-B (+C if built first; batched release train).
+3. Part C on scc-break: P06 gate measures coverage by narration time (designed beats by data values + section background, context beats by section pool), inventory_summary mix projection, gaps reported as narration spans, tests + registry row. Design: plan/orders/W710/coverage_planner_design.md.
+4. Ship, remove hold, watch P06; then part D (hold-or-cut allocation, hold table in the design doc).
+5. Answer P05/P06 bridge waves (node plan/tools/claude_bridge.mjs register / pending-groups / bridge-haiku / submit-answers).

@@ -327,3 +327,14 @@ commentaryPurpose + claimSupported + four factors recorded. Caps: 15 s per excer
 Not done: pre-1931 records are not reclassified as public domain by date (they enter as credited fair-use; footage houses claim
 such newsreels, so the strike guard is the stronger protection); USGS/NOAA stay agency public domain only; Europeana and
 Openverse keep their open-reuse search filters (low yield for this niche).
+
+## 2026-10-23 Editorial coverage planner; YouTube policy guards; present-day landmarks (user)
+- Coverage planner (user approved: "build planner parts A-C before EP001 continues past P06, then D; start from the hold table and
+  tune after section renders"). A script beat is not necessarily a shot. Design: plan/orders/W710/coverage_planner_design.md
+  (sections; anchor/context/designed coverage; section-level sourcing; P06 coverage measured by narration time; hold-or-cut
+  allocation using the outside review's hold table and required/recommended/optional cut rules; never cut only because a beat
+  started). EP001 is held at the P06->P07 boundary until A-C ship.
+- YouTube policy (user: "set it up so it stays well within youtube's policies always"): overall fair-use ceiling 40% kept; YouTube
+  uploads at most 15% of runtime; at most 20 s continuous third-party picture; enforced at the P07 mix gate and at P10.
+- Present-day shots of named places (P03 shot era from 2000) source Wikimedia, DVIDS and stock video first (modern-landmark);
+  a P03 shot role of map/document decides that class over narration keywords.
