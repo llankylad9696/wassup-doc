@@ -60,6 +60,11 @@ try {
   assert.equal(routedValues.values[0].refId,"S64");
   assert.equal(routedValues.values[0].provenance.transport,"synthetic");
   assert.equal(validateDataValueSet(routedValues,{episodeId,runId}).ok,true,"P04 routed pair value validates as part of its sealed set");
+  // An essential pair whose page fetch fails transiently records no attempts; it must defer as TRANSPORT_FAILURE, not throw
+  // an undefined code that the stage classifies nonretryable (EP001 P04 "undefined undefined for IBWC Minutes", 2026-10-23).
+  const failingFetch=async()=>{throw Object.assign(new Error("socket hang up"),{code:"ECONNRESET"});};
+  await assert.rejects(resolvePDataValues({opportunities:[{...routedOpportunity,requiredness:"essential"}],episodeId,runId,registryRoot:process.cwd(),root:projectRoot,pairOptions:{fetchHtml:failingFetch,download:downloadFactory(),transportLabel:"synthetic"}}),
+    error=>error.code==="TRANSPORT_FAILURE"&&!/undefined/.test(error.message)&&/TRANSIENT_FAILURE for Lake Mead Keeps Dropping/.test(error.message));
   const row = sealDataValueRow({opportunityId:opportunity.opportunityId,dataKind:"paired-media",refId:"S64",query:{label:"Lake Mead Keeps Dropping",contextTerms:[]},status:"RESOLVED",sourceId:resolved.sourceId,value:resolved.value,provenance:{sourceUrl:pageUrl,adapter:"source-page-pair-v1",contractRef:{file:"build/config/data_source_registry.json",path:"dataKinds.paired-media"},transport:"synthetic",exchanges:[{url:pageUrl,sha256:resolved.value.pageSha256},...resolved.value.states.map(state=>({url:state.url,sha256:state.sha256}))],disambiguation:{method:"exact-unique-label",matchedTerms:[]},retrievedAt:"2026-10-18T00:00:00.000Z"},rights:resolved.rights,attempts:[{sourceId:"source-page-pair",rank:1,status:"resolved",code:null,message:null,cached:false,nextEligibleAt:null,exchanges:[{url:pageUrl,sha256:resolved.value.pageSha256},...resolved.value.states.map(state=>({url:state.url,sha256:state.sha256}))]}],code:null});
   const values=sealDataValueSet({episodeId,runId,registryHash:hash("registry"),values:[row]});
   assert.deepEqual(validateDataValueSet(values,{episodeId,runId}),{ok:true,errors:[]},"resolved image-pair value seals and validates");
