@@ -81,9 +81,20 @@ function verifyPacket(engineRoot, root, branch) {
   if (packet?.current_revision_sha !== before || packet?.next_action?.exact_head !== before) throw new Error("packet identity did not refresh to channel HEAD");
 }
 
+// The replaced watcher can still hold its log for a moment after it is stopped (Windows EBUSY): the queued adoption of
+// ship s failed there after a 20-minute apply (EP001 2026-10-23 00:22Z). Retry briefly before failing.
+function openLogWithRetry(file, {attempts = 30, waitMs = 500} = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try { return fs.openSync(file, "a"); }
+    catch (error) {
+      if (!["EBUSY", "EPERM", "EACCES"].includes(error?.code) || attempt >= attempts) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
+  }
+}
 function startWatcher(root, engineRoot) {
-  const out = fs.openSync(path.join(root, "build/runtime/autopilot_watch.stdout.log"), "a");
-  const err = fs.openSync(path.join(root, "build/runtime/autopilot_watch.stderr.log"), "a");
+  const out = openLogWithRetry(path.join(root, "build/runtime/autopilot_watch.stdout.log"));
+  const err = openLogWithRetry(path.join(root, "build/runtime/autopilot_watch.stderr.log"));
   try {
     const codexPath = path.join(engineRoot, "build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe");
     const child = spawn(process.execPath, [path.join(root, "build/tools/autopilot.mjs"), "--watch"],
