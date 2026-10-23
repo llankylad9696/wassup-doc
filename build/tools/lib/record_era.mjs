@@ -57,9 +57,10 @@ function judgeSpan(record, kind, span) {
 }
 
 /**
- * Re-grade one visual assessment against the candidate's catalogue date. Era terms keep SATISFIED only when the record confirms
- * them; a contradicting record marks them VIOLATED; otherwise they are UNKNOWN (pixels show consistency, not a date). An accept
- * whose record contradicts the beat's era is rejected.
+ * Re-grade one visual assessment against the candidate's catalogue date. An era term is SATISFIED only when the record confirms
+ * it; otherwise it is UNKNOWN (pixels show consistency, not a date). A record outside the beat era never rejects: a 1930 photo
+ * of Black Canyon can serve a 1932 beat (the visual judge already rejects visible anachronisms), but it is capped at SUBSTITUTE
+ * so a record-confirmed in-era shot ranks ahead of it (user + director 2026-10-23).
  */
 export function applyRecordEraGate({assessment, candidate, requirement, evidence = null, semantics}) {
   if (!assessment?.grade) return assessment;
@@ -71,19 +72,16 @@ export function applyRecordEraGate({assessment, candidate, requirement, evidence
   const pc = assessment.protectedContextAssessment;
   if (Array.isArray(pc?.eras) && pc.eras.length) {
     const eras = pc.eras.map(row => {
-      // A record inside the beat era illustrates it even when it misses an exact dated term (a June 1933 photo of the flowing
-      // tunnels for the November 1932 diversion): the term is then unconfirmed, not violated.
-      const span = parseRecordYears(row.term) || beat, raw = kind ? judgeSpan(record, kind, span) : "SILENT";
-      const outcome = raw === "CONTRADICTS" && beat && beatOutcome !== "CONTRADICTS" ? "SILENT" : raw;
+      // A record outside a dated term is a near-period image (a June 1933 photo of the flowing tunnels for the November 1932
+      // diversion): the term is unconfirmed, never violated, so the shot stays usable.
+      const outcome = kind ? judgeSpan(record, kind, parseRecordYears(row.term) || beat) : "SILENT";
       if (outcome === "CONFIRMS") return {...row, verdict: "SATISFIED", evidence: `catalogue date ${recordDate} confirms ${row.term}`.slice(0, 500)};
-      if (outcome === "CONTRADICTS") return {...row, verdict: "VIOLATED", evidence: `catalogue date ${recordDate} is outside ${row.term}`.slice(0, 500)};
+      if (outcome === "CONTRADICTS") return {...row, verdict: "UNKNOWN", evidence: `catalogue date ${recordDate} is outside ${row.term}; a near-period image, not the dated moment`.slice(0, 500)};
       return row.verdict === "SATISFIED" ? {...row, verdict: "UNKNOWN", evidence: `no catalogue date confirms ${row.term}; visual evidence shows consistency only`.slice(0, 500)} : row;
     });
     next = {...next, protectedContextAssessment: {...pc, eras}};
   }
-  if (beatOutcome === "CONTRADICTS" && assessment.grade !== "REJECT") {
-    const reason = `catalogue date ${recordDate} is outside the beat era ${beat.fromYear}-${beat.toYear} (judged ${assessment.grade})`;
-    next = {...next, verdict: "MISMATCH", grade: "REJECT", score: Math.min(59, Number(assessment.score) || 0), violated: [...(assessment.violated || []), reason]};
-  }
+  if (beatOutcome === "CONTRADICTS" && assessment.grade === "IDEAL")
+    next = {...next, verdict: "PARTIAL", grade: "SUBSTITUTE", score: Math.max(70, Math.min(84, Number(assessment.score) || 0))};
   return next;
 }

@@ -6885,7 +6885,7 @@
     },
     {
       "id": "p05-record-date-satisfies-era",
-      "statement": "A dated beat term is SATISFIED only by the candidate's catalogue record (P04 record evidence bound by raw-record hash), never by visual evidence alone; a record outside the beat era rejects the accept; a still whose own bytes decode at the access-copy size is not a proxy.",
+      "statement": "A dated beat term is SATISFIED only by the candidate's catalogue record (P04 record evidence bound by raw-record hash), never by visual evidence alone; a record outside the beat era never rejects a near-period image but caps IDEAL at SUBSTITUTE; a still whose own bytes decode at the access-copy size is not a proxy.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: 2026-10-23 P05 review architecture: no embedding pre-filter; record dates date the image (W707)",
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/record_era.mjs","symbol":"applyRecordEraGate"},
