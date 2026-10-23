@@ -201,9 +201,21 @@ export function environmentDriftKeys(root) {
 export function tracedTestEnvironment() { return Object.fromEntries(Object.entries(canonicalTestEnvironment()).filter(([key]) => !TRACED_ENV_EXCLUDED.test(key))); }
 // Identity normalization must never become a child environment. Keep executable
 // lookup, OS settings and caller variables intact; apply only runner defaults.
-export const testChildEnvironment = (source = process.env) => quietTestEnvironment({
-  ...source, CI: source.CI || "1", PRODUCTION_AGENT: source.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1",
-});
+// Test temp files live under one dedicated root (default %TEMP%	qp-tests) so a single antivirus folder exclusion covers
+// every test's scratch repos and files: pooled preship tests ran 10-20x slower than alone (memo 19 s alone, 337 s pooled;
+// 2026-10-23 isolation timings). Children inherit the root, so nested runners do not nest it again.
+export function testTempRoot(source = process.env) {
+  const root = source.TQP_TEST_TEMP_ROOT || path.join(os.tmpdir(), "tqp-tests");
+  fs.mkdirSync(root, {recursive: true});
+  return root;
+}
+export const testChildEnvironment = (source = process.env) => {
+  const tempRoot = testTempRoot(source);
+  return quietTestEnvironment({
+    ...source, CI: source.CI || "1", PRODUCTION_AGENT: source.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1",
+    TQP_TEST_TEMP_ROOT: tempRoot, TEMP: tempRoot, TMP: tempRoot, TMPDIR: tempRoot,
+  });
+};
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (!value || typeof value !== "object") return JSON.stringify(value);
@@ -1275,11 +1287,28 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
     })(), workers: resource === "general" ? Math.min(budget.general, queue.length) : budget.resources[resource]}));
 }
 
-export async function runPoolLanes(lanes, runOne) {
+// Memory-gated admission. On the 17 GB / 15 W laptop the pool plus the live pipeline drove the page file to 9.9 GB and
+// pooled tests ran 10-20x slower than alone (2026-10-23). Once the pool is running, the next test starts only while enough
+// physical memory is free (a test with nothing else running always starts).
+export const POOL_MIN_FREE_MEMORY_BYTES = 2 * 1024 ** 3;
+export async function runPoolLanes(lanes, runOne, {freemem = os.freemem, minFreeBytes = POOL_MIN_FREE_MEMORY_BYTES,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), onWait = null} = {}) {
+  let running = 0;
+  const admit = async () => {
+    for (let waited = false; running > 0 && freemem() < minFreeBytes; waited = true) {
+      if (!waited && onWait) onWait(freemem());
+      await sleep(500);
+    }
+    running += 1;
+  };
   const runLane = async ({queue, workers}) => {
     let next = 0;
     await Promise.all(Array.from({length: workers}, async () => {
-      while (next < queue.length) await runOne(queue[next++]);
+      while (next < queue.length) {
+        const index = queue[next++];
+        await admit();
+        try { await runOne(index); } finally { running -= 1; }
+      }
     }));
   };
   await Promise.all(lanes.map(runLane));
@@ -1339,7 +1368,10 @@ async function poolMain(args) {
       while (next < queue.length) await runOne(queue[next++]);
     }));
   };
-  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests}), runOne);
+  let memoryWaits = 0;
+  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests}), runOne, {onWait: () => { memoryWaits += 1; }});
+  process.stderr.write(`PRESHIP_MEMORY_WAITS ${memoryWaits}
+`);
   console.log(JSON.stringify(rows));
 }
 
