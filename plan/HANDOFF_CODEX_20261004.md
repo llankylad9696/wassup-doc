@@ -7138,3 +7138,16 @@ NEXT: release-train section profile -> trim its slowest sections -> focused test
   reuse; build the adopted fixture once per preship and copy it. Check how many P05 candidates lack thumbnails (they skip
   preview-first and download directly).
 NEXT: keep answering P05 waves -> P05 receipt -> adoption applies at the boundary -> watch P06+.
+
+## UPDATE 547 (2026-10-23 11:40Z): P05 Haiku confirm is 1 candidate per call; next-ship design; 5h quota 94%
+- MEASURED: 148 of the last 150 bridge requests carry ONE candidate (p05_claude_judge haiku(confirm rows) batches only the
+  rows of one judge call, and preview-first judges each candidate alone as its preview lands). ~1,200 prompt files so far.
+- Stop rule EXISTS and is per requirement: p05_demand.mjs needed = slots + spareAccepted(1), footageNeeded for video rows;
+  a requirement stops reviewing once it has that many accepted, bound to that requirement (P07 allocates them to beats).
+- NEXT SHIP (director decision, top-professional): (1) batch Haiku confirms across requirements: queue Gemini accepts and
+  flush up to maxCandidatesPerJudgeCall(6) per Haiku call (judge sheet already supports multiple frames), cutting bridge calls
+  ~4-6x; (2) confirm the primary slot first, confirm the spare only when it is promoted (halves confirms); (3) measure the
+  share of Gemini "unknown" verdicts (line 388 sends them to Haiku too) from receipt firstPass.reason and fix that cause.
+- Running state unchanged from UPDATE 546 (P05 live; watcher bridge waves; adoption queued at the P05 boundary).
+NEXT: keep answering P05 waves (procedure in UPDATE 546) -> implement items 1-3 in worktree scc-break with focused tests ->
+batch into the next ship after P05 completes.
