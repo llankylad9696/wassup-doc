@@ -7267,3 +7267,13 @@ NEXT: ship ae exit -> verify adoption + autopilot restart -> answer P05 bridge w
 - RUNNING: ship ae2 -> plan/orders/W449/ship_20261023ae2_runner.out (SHIP_AE2_EXIT). Channel is on engine ac (aaec198d0);
   EP001 stalled at P06 since 12:38Z (old watcher reports pending-adoption-failed). Ship stops the watcher, adopts, restarts.
 NEXT: ship ae2 exit -> verify adoption + watcher -> P00..P05 rerun (P04 writes record-evidence; P05 cold once) -> bridge waves.
+
+## UPDATE 553 (2026-10-23 ~13:30Z, Opus): ship ae2 ADOPTED (engine 68f7653); EP001 rebinding from P01
+- Ship ae2 EXIT 0 (~25 min; preship 838 s). Channel 9f12a0c18 "adopt engine release 68f7653"; watcher restarted 13:17Z
+  (pid 30700). REBIND_DECISION reopen from P01 (30 engine paths changed; p05_demand.json input). P00 running 13:28Z.
+- Expect: P01-P03 reuse; P04 reruns (non-reusable) and writes record-evidence; P05 runs cold ONCE on the new pair identity
+  with yield ordering + access copies + era gate; Gemini malformed answers re-asked before the bridge.
+- watch_p_job "BLOCKED: P00 retained input changed" during the rebind is the known watcher misreport.
+- Bridge: scratchpad bridge_wait.sh (session-local) now waits through P00-P06; durable route unchanged (UPDATE 548).
+  Registration expires 18:25Z (node plan/tools/claude_bridge.mjs register).
+NEXT: answer P05 waves -> P05 receipt: compare P05_DEMAND met (was 3/379) and checks provider mix -> P06.
