@@ -7429,3 +7429,17 @@ NEXT: ship ah (D + safeguards + cut report + YouTube off) with the host QUIET ->
   To diagnose while P05 runs; fixes ride the next batched ship.
 NEXT: P05 waves -> P05 receipt (P05_DEMAND met?; provider mix) -> boundary adoption of ah -> P06 by narration time -> P07 holds
   -> cut_report after P08 -> render -> P10_HOLD_NOT_EXTENDED lines -> contact sheets -> side-by-side review of 2-3 sections.
+
+## UPDATE 561 (2026-10-23 ~19:20Z, Opus): EP001 P05 COMPLETE (met 148/379, was 35); stale W710 hold cleared; ah boundary adoption in progress
+- P05 finished 19:07Z after 10 Haiku bridge waves (~226 requests, bridge-haiku subagents, 4 ids each; spot-checked: strict,
+  evidence-per-term verdicts). P05_DEMAND met=148 unmet=231 checked=786 (previous run met=35). Accept rates: dpla people-events
+  0.66 / historical 0.455 / named-landmark 0.287, wikimedia 0.14-0.24, nara 0.10-0.33, commons-agency 0.09-0.40,
+  internet-archive historical 0.008. Wall clock P05 3,835 s vs 1,127 s baseline (REUSE_DEFECT llm_client.mjs:573 = Gemini
+  429 rotation), P04 1,219 s vs 654 s. Both recorded by the stage wall-clock review.
+- An old session's hold_before_p07.sh (UPDATE 558 era, pid 4720) outlived its session and wrote
+  build/runtime/autopilot_pause_request.json at 19:07Z ("hold EP001 before P07 until coverage planner A-C ships"). A-C shipped
+  in ag and D in ah, so the hold was stale: cleared with autopilot_drain.clearStagePauseRequest (requestId
+  w710-hold-1792782447728).
+- Ship ah boundary adoption: channel synced 933b692e0 (engine ed14539) at ~19:16Z; adopt commit + P06 start being watched.
+NEXT: P06 (coverage by narration time; expect a pass if section judgements count; else read designedOnlySpans) -> P07 holds
+  -> cut_report after P08 -> render -> P10_HOLD_NOT_EXTENDED -> contact sheets -> side-by-side review of 2-3 sections.
