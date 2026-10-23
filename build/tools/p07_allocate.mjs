@@ -17,6 +17,7 @@ import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey,requiresOverlay} from "./lib/shot_units.mjs";
 import {buildAssetUse,buildVarietyProfile,evaluateStoryboardVariety,pacingBands} from "./lib/storyboard_variety.mjs";
+import {buildHoldContext} from "./lib/editorial_shots.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {planVisualMixRepair} from "./lib/p07_mix_repair.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
@@ -198,7 +199,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
       partInputs.set(group.chapterId,{inputOps,inputs});
       for(const unit of baseAllocationUnits({...inputs,treatmentRanking,pacing:variety?.pacing||null}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
     }
-    const varietyViolations=variety?rows=>evaluateStoryboardVariety({rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],assetUse:variety.assetUse,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null}).violations.length:()=>0;
+    const varietyViolations=variety?rows=>evaluateStoryboardVariety({holds:variety.holds||null,rows,priorRows:[],chapters:wordAlignment.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],assetUse:variety.assetUse,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null}).violations.length:()=>0;
     const plan=planVisualMixRepair({allocation,unitOptions,overlays,candidates,registry,targets:visualMixTargets,varietyViolations,
       originalityViolations:platformCompliance?value=>assessOriginalityFor(value).violations.length:null,
       originalityViolationKeys:platformCompliance?value=>assessOriginalityFor(value).violations.map(({rule,actual,limit,atMs})=>({key:rule,actual,target:limit,atMs})):null,
@@ -328,6 +329,8 @@ export async function produceP07(context){
   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const adaptiveContract=loadPersistedAdaptiveContract(context.root),assetUse=buildAssetUse({inventory,checks:p06Checks,contract:adaptiveContract});
   const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse,pacing};
+  // W710 D: footage continuing across a beat boundary inside its section is one held shot (lib/editorial_shots.mjs).
+  variety.holds=buildHoldContext({candidates:p06Candidates,requirements});
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots,root:context.root});

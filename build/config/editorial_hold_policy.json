@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "holdableMediaTypes": ["video"],
+  "maxHoldMs": 8000,
+  "maxGapMs": 1000,
+  "fairUseHolds": false
+}

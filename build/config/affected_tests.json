@@ -15,6 +15,7 @@
     {"path":"build/config/CLAUDE.md","tests":["build/tools/test_documented_npm_commands.mjs"]},
     {"path":"package.json","tests":["build/tools/test_documented_npm_commands.mjs"]},
     {"path":"build/tools/test_documented_npm_commands.mjs","tests":["build/tools/test_documented_npm_commands.mjs"]},
+    {"path":"build/config/editorial_hold_policy.json","tests":["build/tools/test_editorial_shots.mjs","build/tools/test_storyboard_variety.mjs"]},
     {"path":"build/tools/lib/test_live_state_guard.mjs","tests":["build/tools/test_w705d_no_live_state.mjs"]},
     {"path":"build/tools/test_w705d_no_live_state.mjs","tests":["build/tools/test_w705d_no_live_state.mjs"]},
     {"path":"build/tools/lib/canonical_test_cache_inputs.mjs","tests":["build/tools/test_w705d_no_live_state.mjs"]},

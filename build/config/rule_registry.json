@@ -257,6 +257,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/editorial_hold_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/presenter_modes.json",
       "tier": "HARDCODED"
     },
@@ -3459,6 +3463,18 @@
       "configTier": "HARDCODED"
     },
     {
+      "id": "config-policy-editorial-hold-policy",
+      "statement": "W710 part D hold policy is protected P07/P10 policy: which media types may hold across a beat boundary, the longest held shot, the largest gap a hold bridges, and whether fair-use excerpts may hold.",
+      "source": "build/config/editorial_hold_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_file_tiers.mjs","symbol":"build/config/editorial_hold_policy.json"},
+        {"kind":"validator","file":"build/tools/lib/editorial_shots.mjs","symbol":"loadEditorialHoldPolicy"},
+        {"kind":"test","file":"build/tools/test_editorial_shots.mjs","symbol":"the editor prompt states the frozen hold limit","assertion":"assert.equal(policy.maxHoldMs, 8000);"}
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
       "id": "config-governance-record-date-semantics",
       "statement": "W707 record-date semantics are protected P05 policy: each provider's catalogue date is declared original, loose or published, and only that meaning decides whether a record confirms or contradicts a beat era.",
       "source": "build/config/record_date_semantics.json: \"schemaVersion\": 1,",
@@ -5118,6 +5134,30 @@
           "file": "build/tools/test_p06_mix_gate.mjs",
           "symbol": "W710 part C: with narration spans the mix is weighted by time",
           "assertion": "assert.equal(timed.basis, \"narration-time\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "coverage-planner-hold-or-cut",
+      "statement": "W710 part D v1 (user approved 2026-10-23; W711): consecutive allocation units with the same footage, treatment and identical treatment parameters inside one coverage section, contiguous (gap <= maxGapMs) and within maxHoldMs and the clip's duration, are ONE held shot: storyboard variety does not count it as an adjacent repeat and counts it once for caps, spacing, camera moves and asset reuse; the P10 sequence audit treats it as one shot; P10 plays every held unit on from the shot's source window (start moved earlier when the shot would run past the clip end). Each unit's footage is pair-verified for its own requirements (no blind section verdict). Stills and fair-use excerpts never hold (editorial_hold_policy.json). Every shot records its cut reason.",
+      "source": "plan/orders/W710/coverage_planner_design.md part D; plan/orders/W711/assessment.md items 2-6, 12; plan/ONE_SHOT_BUILD/DECISIONS.md Outside production audit (W711)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/editorial_shots.mjs",
+          "symbol": "buildEditorialShots"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/storyboard_variety.mjs",
+          "symbol": "evaluateStoryboardVariety"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_editorial_shots.mjs",
+          "symbol": "one continuous film held across three beats is one shot (the Hoover Dam example)",
+          "assertion": "test(\"one continuous film held across three beats is one shot (the Hoover Dam example)\""
         }
       ],
       "status": "enforced"

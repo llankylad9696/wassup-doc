@@ -23,6 +23,7 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
   return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
 }
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText,sectionOf} from "./lib/storyboard_variety.mjs";
+import {HOLD_PROMPT_TEXT} from "./lib/editorial_shots.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
 import {engineOfferBlockers} from "./lib/p10_param_binders.mjs";
@@ -334,8 +335,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   // which the validator recomputes from all options (the chain was computed from the compact unit's missing allOptions -> always []).
   const fullGroups = [...groups.values()];
   // A unit that will carry an essential designed overlay (same containment rule as the visual-mix gate) already counts as designed.
+  const holdSectionOf = group => { const ids = [...new Set(group.opportunityIds.map(id => variety.holds.sectionOf[id]).filter(Boolean))]; return ids.length === 1 ? ids[0] : null; };
   const carries = group => (designedOverlay?.spans || []).some(span => group.wordStartMs <= span.wordStartMs && span.wordEndMs <= group.wordEndMs);
-  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options, ...(group.unitKey?{unitKey:group.unitKey}:{}), ...(carries(group) ? {carriesDesignedOverlay: true} : {})}));
+  const compactOptions = fullGroups.map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options, ...(group.unitKey?{unitKey:group.unitKey}:{}), ...(carries(group) ? {carriesDesignedOverlay: true} : {}), ...(variety?.holds ? {sectionId: holdSectionOf(group)} : {})}));
   const designedBudget = designedOverlay && visualMixTargets ? (() => { const units = Number.isInteger(designedOverlay.carryingUnits) ? designedOverlay.carryingUnits : 0, share = Math.min(1, units / Math.max(1, designedOverlay.episodeUnits)); return {episodeUnits: designedOverlay.episodeUnits, unitsCarryingDesignedOverlay: units, designedOverlayShare: Number(share.toFixed(4)), designedShareLeftForOtherUnits: Number(Math.max(0, visualMixTargets.maximumDesignedShare - share).toFixed(4))}; })() : null;
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
   // availabilityHeroes (user 2026-10-17): named only when this part offers such an asset, so parts without one keep their request identity.
@@ -349,8 +351,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
     "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; when candidateSummary.priorUse is present the channel already used that media in an earlier episode, so choose a fresh comparable candidate unless it is clearly the better shot; never choose a candidate whose caption contradicts the narration.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
-    ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
+    ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Cut to a different candidate or treatment for consecutive shots of one beat only when the narration or the shot gives a reason to (see the hold rule)."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
+    ...(variety?.holds ? [HOLD_PROMPT_TEXT(variety.holds.policy)] : []),
     ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
     ...(platformCompliance ? [`Every third-party run longer than ${platformCompliance.maxThirdPartyRunMs} ms needs an original element (designed shot, map/data/3D, annotation, callout, lower third, evidence card or treatment-over-real).`] : []),
     ...(heroMediaTypes.length ? [`Every offered option whose mediaType is one of ${heroMediaTypes.join(", ")} is a reviewed real hero asset (e.g. a 3D model of the subject): give each such candidate at least one unit as its base in that asset class treatment (e.g. object-3d with a highlight and annotation) at the moment it is the subject. Never leave one unused.`] : []),
@@ -420,7 +423,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   }
   if(!variety)return allocation;
   const alternatives=new Map(compactOptions.map(group=>[`${group.beatId}@${group.wordStartMs}`,group.options.map(option=>({candidateId:option.candidateId,treatmentId:option.treatmentId}))]));
-  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives,assetUse:variety.assetUse||null,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null});
+  const evaluate=value=>evaluateStoryboardVariety({holds:variety.holds||null,rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives,assetUse:variety.assetUse||null,bands:variety.pacing?.bands||null,episodeDurationMs:variety.pacing?.episodeDurationMs||null});
   let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
   if(!initialRepair&&repairs.left>0){repairs.left--;allocation=await decideOrBlock({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:previousBeatsOf(allocation)}});evaluation=evaluate(allocation);}
   if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}${row.message?` (${String(row.message).slice(0,200)})`:""}`).join("; ")}`),{code:"QA_BLOCK",partId,violations:evaluation.violations});
