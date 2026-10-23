@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RecordEvidenceSetV1",
+  "title": "RecordEvidenceSetV1",
+  "description": "W707: catalogue date and title of each P04 candidate, read from the provider's raw record and bound to CandidateV2.provenance.rawRecordHash.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "items"],
+  "properties": {
+    "schemaVersion": {"const": "RecordEvidenceSetV1"},
+    "episodeId": {"type": "string"},
+    "runId": {"type": "string", "pattern": "^run-v1-[0-9a-f]{64}$"},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["providerId", "candidateId", "rawRecordHash", "date", "title"],
+        "properties": {
+          "providerId": {"type": "string", "minLength": 1},
+          "candidateId": {"type": "string", "minLength": 1},
+          "rawRecordHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "date": {"type": ["string", "null"], "maxLength": 300},
+          "title": {"type": ["string", "null"], "maxLength": 300}
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,7 @@ import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {protectedContextAssessmentSchema,validateProtectedContextAssessment,protectedContextRowsSchema,bindProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {claimLevelOf} from "./p03_visual_plan.mjs";
+import {applyRecordEraGate,loadRecordDateSemantics,RECORD_ERA_GATE_VERSION} from "./record_era.mjs";
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
@@ -172,7 +173,7 @@ Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index
 export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},graphic:{type:"string",enum:["none","mild","graphic"]},nonFocal:{type:"boolean"},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","graphic","nonFocal","flags","reason"]}}},required:["verdicts"]});
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
 export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,tiebreak:{version:P05_TIEBREAK_VERSION,system:P05_TIEBREAK_SYSTEM,model:P05_TIEBREAK_MODEL,hardFlags:P05_HARD_REJECT_FLAGS},models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
-  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA});}
+  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment,applyRecordEraGate].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA,recordEra:{version:RECORD_ERA_GATE_VERSION,semantics:loadRecordDateSemantics()}});}
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
 /** Bind engine-held identity fields onto Gemini's term rows (matched by index + candidateId); unmatched rows stay unbound and fail validation. */
@@ -430,6 +431,8 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,preview
     else{const send=Array.isArray(previewFiles)&&previewFiles.length?previewDispatch:dispatch;const pending=send({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
     // W609: the corroboration rules run on cached and fresh verdicts alike (the cache keeps the raw vision verdict).
     assessment=await corroborateP05Assessment({assessment,candidate,requirement,sheet,context});
+    // W707: era terms and the beat era are checked against the catalogue date (P04 record evidence), never against pixels alone.
+    assessment=applyRecordEraGate({assessment,candidate,requirement,evidence:context.services?.p05RecordEvidence?.get(candidate?.candidateId)||null,semantics:loadRecordDateSemantics()});
     if(index&&assessment.grade){
       const scores=index.scenes.map(()=>({score:0,caption:""}));for(const row of assessment.bestScenes||[])scores[row.sceneIndex]={score:row.score,caption:assessment.caption};
       const moments=assessment.grade==="REJECT"?[]:selectMoments({scenes:index.scenes,scores,policy,durationMs}).filter(row=>row.score>0);

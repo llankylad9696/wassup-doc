@@ -253,6 +253,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/record_date_semantics.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/presenter_modes.json",
       "tier": "HARDCODED"
     },
@@ -3450,6 +3454,18 @@
         {"kind":"gate","file":"build/tools/lib/gate_file_tiers.mjs","symbol":"build/config/p05_demand.json"},
         {"kind":"validator","file":"build/tools/lib/p05_demand.mjs","symbol":"loadP05DemandConfig"},
         {"kind":"test","file":"build/tools/test_p05_demand.mjs","symbol":"P05 demand tests passed","assertion":"assert.equal(gap.gaps[0].code,\"P05_REQUIREMENT_GAP\");"}
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-record-date-semantics",
+      "statement": "W707 record-date semantics are protected P05 policy: each provider's catalogue date is declared original, loose or published, and only that meaning decides whether a record confirms or contradicts a beat era.",
+      "source": "build/config/record_date_semantics.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_file_tiers.mjs","symbol":"build/config/record_date_semantics.json"},
+        {"kind":"validator","file":"build/tools/lib/record_era.mjs","symbol":"loadRecordDateSemantics"},
+        {"kind":"test","file":"build/tools/test_record_era.mjs","symbol":"test_record_era: PASS","assertion":"assert.equal(semantics.providers.nara, \"original\");"}
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
@@ -6864,6 +6880,19 @@
         {"kind":"validator","file":"build/tools/lib/p05_pair_checks.mjs","symbol":"adaptS13S15CandidateChecks"},
         {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"buildP05JudgeSheet"},
         {"kind":"test","file":"build/tools/test_w682_preview_first.mjs","symbol":"preview reject","assertion":"preview reject closes before full-media transfer"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "p05-record-date-satisfies-era",
+      "statement": "A dated beat term is SATISFIED only by the candidate's catalogue record (P04 record evidence bound by raw-record hash), never by visual evidence alone; a record outside the beat era rejects the accept; a still whose own bytes decode at the access-copy size is not a proxy.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: 2026-10-23 P05 review architecture: no embedding pre-filter; record dates date the image (W707)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/record_era.mjs","symbol":"applyRecordEraGate"},
+        {"kind":"validator","file":"build/tools/lib/provider_frontier.mjs","symbol":"recordEvidenceRows"},
+        {"kind":"validator","file":"build/tools/lib/candidate_checks.mjs","symbol":"ACCESS_COPY_MIN_LONG_EDGE"},
+        {"kind":"test","file":"build/tools/test_record_era.mjs","symbol":"applyRecordEraGate","assertion":"pixels alone never satisfy a date"},
+        {"kind":"test","file":"build/tools/test_archive_access_copy.mjs","symbol":"ACCESS_COPY_MIN_LONG_EDGE","assertion":"a decodable 600 px archive copy is usable media"}
       ],
       "status": "enforced"
     },
