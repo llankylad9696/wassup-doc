@@ -262,3 +262,6 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
   IA_ALLOWED_RIGHTS_QUERY; federal works (Signal Corps RG 111, Navy RG 428, presidential libraries, NTIS Bureau of
   Reclamation films) are excluded for lacking an IA licence tag. Admit only with authoritative evidence (NARA catalog
   useRestriction Unrestricted, or a federal-agency creator for gov.ntis.*); donated newsreels stay excluded.
+- Provider candidates from FootageFlow (W708; proposal to the user first, keys by the user): DVIDS (HIGH, US military media
+  API, ~1.8M assets, per-item rights, pairs with us-federal-work basis), ESA Multimedia (MEDIUM, space imagery), British
+  Pathe (licensed route only), free stock Dareful/Mixkit/Coverr (LOW), GDELT + Met/AIC for research (LOW-MEDIUM).

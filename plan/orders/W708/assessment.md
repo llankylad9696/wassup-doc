@@ -84,9 +84,24 @@ JeremySNR/Metachlorian, hypit-ai/hypit, ChaitanyaEswarRajeshJakki/gemini-youtube
   wikimedia, internetarchive, loc, nasa (+ pexels/pixabay with keys), minimal normalized fields (source, title, url, dl,
   license, type). Every source is already one of our 19 providers, with deeper contracts, rights evidence and paging. Its
   schema has no record dates, so it could not feed the W707 era gate either. Skip.
-- **FootageFlow ("22 sources incl. IA, NARA, Europeana"):** no such project found; the claim appears confused with
-  Footage.net (a commercial aggregator of licensed archives such as CNN, ABC News and Getty: paid licensing). Footage.net is a
-  possible future licensed-footage route if the channel ever buys clips; not now.
+- **FootageFlow** (xcslys99/FootageFlow, MIT, Swift desktop app for macOS/Windows; first search missed it, user supplied
+  the link): 22 media sources + a research mode (Wikipedia, Wikidata, Met, Art Institute of Chicago, Crossref, GDELT);
+  editable compound queries, concept-aware reranking (Balanced: every query concept must be supported by metadata),
+  "rights unknown" never inferred, duplicate grouping by canonical id + thumbnail fingerprint, per-download .source.json
+  sidecars, credits and rights-audit export. Those methods we already have (metadata bands/coverage, fail-closed rights,
+  W517 perceptual fingerprints, rights ledger + credits). Not installable into an unattended pipeline (desktop GUI).
+  Its source list adds candidates we do not query:
+  - DVIDS (US military media, official JSON API, ~1.8M assets, free key by signup; api.dvidshub.net/docs): mostly federal
+    works, rights checked per item. HIGH for an engineering-megaprojects channel (Army Corps of Engineers dams, bases,
+    bridges, military logistics); pairs with the us-federal-work rights basis below.
+  - ESA Multimedia (space imagery; rights vary, many CC BY-SA 3.0 IGO): MEDIUM for space-infrastructure episodes.
+  - British Pathe (1896-1976 newsreels, paid licensing): discovery + a licensed route only if the channel buys clips.
+  - Free stock (Dareful CC BY 4.0, Mixkit, Coverr, Videvo, Videezy, Mazwai): LOW, redundant with Pexels/Pixabay/Unsplash;
+    each has its own licence terms to verify before use.
+  - Dailymotion, Vimeo, PeerTube: user uploads with unclear rights: discovery only, skip.
+  - Research mode: Crossref already used; GDELT (news-event timelines) and Met/AIC public-domain art: LOW-MEDIUM for the
+    research stage.
+  Any new provider follows the standing rule: inventory + proposal to the user first; keys added by the user.
 - **Omnirush:** already assessed 2026-10-09: its Terms forbid script/API use and it uploads the whole repository and history
   for training. Skip.
 - **Destockd:** only a secondary description exists (FedFlix films split into shots by cut detection, visual search, links
