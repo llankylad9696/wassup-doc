@@ -97,6 +97,7 @@ export function dataDemandValueIds({opportunities, registryRoot}) {
   return routedDemands({opportunities, registry}).map(row => row.valueId).sort();
 }
 
+export const PAIR_FETCH_ATTEMPTS = 3, PAIR_FETCH_RETRY_MS = 15000;
 export async function resolvePDataValues({opportunities, episodeId, runId, channelProfile = null, registryRoot, root = registryRoot, transport = null, now = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), pairOptions = {}} = {}) {
   if (!Array.isArray(opportunities) || !/^EP\d{3}$/.test(String(episodeId)) || !/^run-v1-[a-f0-9]{64}$/.test(String(runId))) throw fail("MISSING_FIELD", "opportunities, episodeId and runId are required for P04 data values");
   const prefiltered = routedDemands({opportunities});
@@ -106,9 +107,18 @@ export async function resolvePDataValues({opportunities, episodeId, runId, chann
   const cache = new Map(), lastCallAt = new Map(), values = [];
   for (const demand of demands) {
     if (demand.dataKind === "paired-media") {
-      const outcome = await resolveSourcePagePair({sourceRef: demand.sourceRef, opportunity: demand.opportunity, root, episodeId, runId, ...pairOptions});
+      // A before/after pair is an enhancement: with no verified pair the shot keeps its own footage and the miss is recorded
+      // (user 2026-10-18). A failed page fetch is retried here, bounded, then recorded as that miss with its message. It never
+      // defers P04: EP001 2026-10-23 discarded nine-minute P04 searches three times on "TRANSIENT_FAILURE for IBWC Minutes".
+      let outcome;
+      for (let attempt = 0; ; attempt++) {
+        outcome = await resolveSourcePagePair({sourceRef: demand.sourceRef, opportunity: demand.opportunity, root, episodeId, runId, ...pairOptions});
+        if (outcome.code !== "TRANSIENT_FAILURE" || attempt + 1 >= PAIR_FETCH_ATTEMPTS) break;
+        await sleep(PAIR_FETCH_RETRY_MS * (attempt + 1));
+      }
       const exchanges = outcome.status === "RESOLVED" ? [{url: outcome.value.pageUrl, sha256: outcome.value.pageSha256}, ...outcome.value.states.map(state => ({url: state.url, sha256: state.sha256}))] : [];
-      const attempt = outcome.status === "RESOLVED" ? [{sourceId: "source-page-pair", rank: 1, status: "resolved", code: null, message: null, cached: false, nextEligibleAt: null, exchanges}] : [];
+      const attempt = outcome.status === "RESOLVED" ? [{sourceId: "source-page-pair", rank: 1, status: "resolved", code: null, message: null, cached: false, nextEligibleAt: null, exchanges}]
+        : outcome.code === "TRANSIENT_FAILURE" ? [{sourceId: "source-page-pair", rank: 1, status: "failed", code: "TRANSPORT_FAILURE", message: String(outcome.message || "page fetch failed").slice(0, 500), cached: false, nextEligibleAt: null, exchanges: []}] : [];
       const provenance = outcome.status === "RESOLVED" ? {sourceUrl: outcome.value.pageUrl, adapter: "source-page-pair-v1", contractRef: {file: "build/config/data_source_registry.json", path: "dataKinds.paired-media"}, transport: pairOptions.transportLabel === "synthetic" ? "synthetic" : "live", exchanges, disambiguation: {method: "exact-unique-label", matchedTerms: []}, retrievedAt: now().toISOString()} : null;
       values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: "paired-media", refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, status: outcome.status, sourceId: outcome.status === "RESOLVED" ? outcome.sourceId : null, value: outcome.status === "RESOLVED" ? outcome.value : null, provenance, rights: outcome.status === "RESOLVED" ? outcome.rights : null, attempts: attempt, code: outcome.status === "RESOLVED" ? null : outcome.code}));
       continue;
@@ -122,7 +132,7 @@ export async function resolvePDataValues({opportunities, episodeId, runId, chann
     values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: demand.dataKind, refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, ...result}));
   }
   const set = sealDataValueSet({episodeId, runId, registryHash, values});
-  const transientRows = set.values.filter(row => row.status === "UNRESOLVED" && row.code === "TRANSIENT_FAILURE" && ["essential", "required"].includes(String(demands.find(item => item.valueId === row.valueId)?.opportunity.requiredness).toLowerCase()));
+  const transientRows = set.values.filter(row => row.status === "UNRESOLVED" && row.code === "TRANSIENT_FAILURE" && row.dataKind !== "paired-media" && ["essential", "required"].includes(String(demands.find(item => item.valueId === row.valueId)?.opportunity.requiredness).toLowerCase()));
   if (transientRows.length) {
     const attempts = transientRows.flatMap(row => row.attempts.filter(attempt => TRANSIENT_ATTEMPT_CODES.includes(attempt.code)));
     const first = attempts[0];
