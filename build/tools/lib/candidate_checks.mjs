@@ -10,6 +10,9 @@ import {validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {treatmentDataSatisfied} from "./treatment_data.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Smallest still (long edge, measured from the file) accepted as an archive access copy when the provider offers no larger file.
+export const ACCESS_COPY_MIN_LONG_EDGE = 600;
+const STILL_MEDIA_TYPES = new Set(["image", "open-photo", "still", "map", "document", "diagram"]);
 const SCHEMAS = path.resolve(HERE, "../../schemas");
 const CHECK_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "CandidateCheckV1.schema.json"), "utf8"));
 const REJECTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "RejectionLedgerV2.schema.json"), "utf8"));
@@ -91,8 +94,13 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
     const technicalState = mediaProbe?.status === "PASS" && measured && (measured.fileSha256 || mediaProbe.evidenceRef?.sha256) ? "PASS"
       : mediaProbe?.status === "REJECT" ? "REJECT"
         : mediaProbe?.status === "INVALID" ? "INVALID" : "UNKNOWN";
+    // A still whose direct URL is also its thumbnail is the archive's access copy, not a proxy, once its own bytes decode at a
+    // usable size (EP001 P05 2026-10-23: the NARA Hoover Dam series exists online only as 600 px GIFs; 25 visual accepts were
+    // rejected as proxy-only). media_framing_policy.json presents such a source as an inset card at near-native size.
+    const accessCopy = STILL_MEDIA_TYPES.has(candidate.mediaType) && technicalState === "PASS"
+      && Math.max(Number(measured?.width) || 0, Number(measured?.height) || 0) >= ACCESS_COPY_MIN_LONG_EDGE;
     const proxyOnly = candidate.fieldStates.directUrl !== "VALUE" || !candidate.directUrl
-      || (candidate.fieldStates.thumbnailUrl === "VALUE" && candidate.directUrl === candidate.thumbnailUrl);
+      || (candidate.fieldStates.thumbnailUrl === "VALUE" && candidate.directUrl === candidate.thumbnailUrl && !accessCopy);
     const technicalStatus = proxyOnly ? "REJECT" : technicalState;
     checks.push(check("technical", technicalStatus, proxyOnly ? "candidate is thumbnail/proxy-only and has no independently decodable direct media" : technicalStatus === "PASS" ? "local media probe confirms decodable technical properties" : mediaProbe?.reason || "fresh technical probe evidence is missing", mediaProbe || candidate.technical, mediaProbe?.evidenceRef?.source || "candidate"));
   }
