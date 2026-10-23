@@ -242,3 +242,19 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
   Class fix: bind each provider's fingerprint to its own client source + shared helpers, not the whole file.
 - nasa-svs: 24 candidates use the video itself as preview (mp4/mov), so preview review cannot run; derive a poster
   (SVS media group thumbnail) in the adapter.
+
+## W708 outside-repo review (2026-10-23; plan/orders/W708/assessment.md) - ranked, all after EP001
+- Shorts repurposing stage: 2-3 vertical cuts per episode from the strongest beats (after the first retention pull), reusing
+  rights-cleared media, own credits and Shorts-outlier packaging.
+- On-screen text OCR (local ONNX, e.g. RapidOCR) on P05 judge keyframes: deterministic watermark/bug/burned-subtitle defence
+  and newsreel title-card evidence (names, places, dates) for the W707 era gate.
+- Technical shot quality per moment (Laplacian sharpness, blockiness, noise): pick the cleanest copy across hosts, rank
+  moments inside a grade.
+- Dissolve/fade-aware moment boundaries in p05_moment_index (archive films; ffmpeg scene score misses dissolves).
+- OTIO/FCPXML export of the P10 locked timeline for human finishing in DaVinci Resolve.
+- Explicit fake-engagement prohibition in platform_compliance_policy.json (YouTube answer/3399767) + guard test that no module
+  automates views, likes, subscriptions or comments.
+- Search-trend timing (seasonality, anniversaries, rising interest) in E0 topic selection and publish-date choice.
+- IA collection-targeted query shape in P04; Save Page Now for cited research sources (citation durability).
+- Decided NOT to do: MCP wrappers for media providers (W708 verdict), AI video generation as primary visuals, template hook
+  libraries, API auto-upload, view bots of any kind.
