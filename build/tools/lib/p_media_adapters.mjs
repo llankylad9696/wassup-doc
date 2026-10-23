@@ -291,7 +291,10 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||probePSourceTechnical({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
 }
 
-async function materializeP05Preview({context,candidate,requirement,previewUrl,index,maxBytes}={}){
+async function materializeP05Preview({context,candidate,requirement,previewUrl:declaredPreviewUrl,index,maxBytes}={}){
+  // Archives such as NASA SVS publish http:// record URLs for hosts that serve the same path over HTTPS; the transfer is
+  // upgraded, never sent in clear (EP001 P05 2026-10-23 closed eleven Lake Mead SVS visuals on the scheme alone).
+  const previewUrl=String(declaredPreviewUrl||"").replace(/^http:\/\//i,"https://");
   if(!/^https:\/\//i.test(String(previewUrl||"")))throw Object.assign(new Error("preview URL must use HTTPS"),{code:"PROVIDER_CONTENT_ERROR"});
   const work=path.resolve(context.root,"videos",context.episode,"_work",context.runId);
   fs.mkdirSync(work,{recursive:true});

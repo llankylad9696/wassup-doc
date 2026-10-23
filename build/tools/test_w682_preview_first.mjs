@@ -36,6 +36,11 @@ try{
   const capped=await checkpointPair(context(services()),{candidate:makeCandidate("over-cap",104857601),requirement},null);
   assert.equal(capped.status,"COMPLETE");assert.ok(closedBeforeContent(capped));assert.equal(capped.reviewed.check.decision,"REJECT");assert.equal(capped.reviewed.check.checks.find(row=>row.type==="technical").reason,"over transfer cap: 104857601 > 104857600");assert.deepEqual({fullDownloads,previewDownloads},before);
 
+  // (c2) An http:// archive preview (NASA SVS) is fetched over HTTPS, never closed on its scheme (EP001 P05 2026-10-23).
+  const fetched=[];const svs=context({...services(),downloadMedia:async(url,destination)=>{fetched.push(url);fs.writeFileSync(destination,"preview fixture");}});
+  await checkpointPair(svs,{candidate:{...makeCandidate("svs-http"),thumbnailUrl:"http://thumb.example.test/svs.png"},requirement},null);
+  assert.deepEqual(fetched,["https://thumb.example.test/svs.png"]);
+
   // (d) The extracted planner/dispatcher's non-demand empty fixture matches the prior non-demand result shape.
   const emptyRequirement=[{opportunityId:"fixture-beat",mediaType:"image"}],fixtureResult={runId,queryLedger:[],candidateLedger:[],candidateRecords:[]};
   const frontierContext={root:process.cwd(),episode,runId,profile:{channelId:"fixture"},services:{providerPreflight:async()=>({providers:[]}),providerFrontier:async()=>fixtureResult},checkpointStore:{}};
