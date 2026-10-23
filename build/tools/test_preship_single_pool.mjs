@@ -23,8 +23,8 @@ assert.equal(pathInfo.utilisation, 83.3);
 // with one pool. Durations are deliberately short so this is a dry fixture.
 const jobs = [90, 70], run = index => new Promise(resolve => setTimeout(resolve, jobs[index]));
 const elapsed = async work => { const started = performance.now(); await work(); return Math.round(performance.now() - started); };
-const beforeMs = await elapsed(async () => { await runPoolLanes([{queue: [0], workers: 1}], run); await runPoolLanes([{queue: [1], workers: 1}], run); });
-const afterMs = await elapsed(() => runPoolLanes([{queue: [0], workers: 1}, {queue: [1], workers: 1}], run));
+const beforeMs = await elapsed(async () => { await runPoolLanes([{queue: [0], workers: 1}], run, {freemem: () => Infinity}); await runPoolLanes([{queue: [1], workers: 1}], run, {freemem: () => Infinity}); });
+const afterMs = await elapsed(() => runPoolLanes([{queue: [0], workers: 1}, {queue: [1], workers: 1}], run, {freemem: () => Infinity}));
 assert.ok(afterMs + 35 < beforeMs, `one pool should remove the phase barrier (${beforeMs}ms vs ${afterMs}ms)`);
 console.log(`PRESHIP_FIXTURE_WALLCLOCK beforeMs=${beforeMs} afterMs=${afterMs}`);
 

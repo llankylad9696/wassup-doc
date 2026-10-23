@@ -28,7 +28,7 @@ test("serial lanes start with the pool and use longest-processing-time order", a
   const started = [];
   let releaseResolve;
   const release = new Promise(resolve => { releaseResolve = resolve; });
-  const running = runPoolLanes(plan, async index => { started.push(index); await release; });
+  const running = runPoolLanes(plan, async index => { started.push(index); await release; }, {freemem: () => Infinity});
   await new Promise(resolve => setImmediate(resolve));
   const firstByLane = plan.flatMap(lane => lane.queue.slice(0, lane.workers));
   assert.deepEqual(new Set(started), new Set(firstByLane), "every lane enters at pool start");
