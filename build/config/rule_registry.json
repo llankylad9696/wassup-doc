@@ -5097,7 +5097,7 @@
     },
     {
       "id": "coverage-planner-sections-and-coverage",
-      "statement": "W710 Editorial Coverage Planner (user approved 2026-10-23): requirements are grouped into narrative sections (break at chapter, era bucket, subject, narration gap > 3 s, span > 45 s) and classed anchor (own exact media), context (covered by any accepted shot of its section at one shot per 6 s of section span; moving-footage beats count only footage) or designed (data/map: a designed treatment carries the information; P05 never searches literal footage for it). Section-covered beats take no fresh search option but still judge shared section shots so P07 keeps per-beat options until the hold-or-cut pass (part D).",
+      "statement": "W710 Editorial Coverage Planner (user approved 2026-10-23): requirements are grouped into narrative sections (break at chapter, era bucket, subject, narration gap > 3 s, span > 45 s) and classed anchor (own exact media), context (covered by its section's accepted shots at one shot per 6 s of section span, and only once one of its own judged pairs is a section shot admissible for it - W712 coverage-planner-section-borrow-admissible; moving-footage beats count only footage) or designed (data/map: a designed treatment carries the information; P05 never searches literal footage for it). Section-covered beats take no fresh search option; section-pending beats judge shared section shots first and open fresh options only when none is left.",
       "source": "plan/orders/W710/coverage_planner_design.md; plan/ONE_SHOT_BUILD/DECISIONS.md Editorial coverage planner",
       "enforcement": [
         {
@@ -5113,8 +5113,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_coverage_sections.mjs",
-          "symbol": "P05 coverage: a context beat is covered by its section pool at one shot per hold; designed beats never search",
-          "assertion": "test(\"P05 coverage: a context beat is covered by its section pool at one shot per hold; designed beats never search\""
+          "symbol": "P05 coverage: a context beat is covered by its section pool only through its own admissible pair (W712); designed beats never search",
+          "assertion": "test(\"P05 coverage: a context beat is covered by its section pool only through its own admissible pair (W712); designed beats never search\""
         }
       ],
       "status": "enforced"
@@ -5158,6 +5158,36 @@
           "file": "build/tools/test_editorial_shots.mjs",
           "symbol": "one continuous film held across three beats is one shot (the Hoover Dam example)",
           "assertion": "test(\"one continuous film held across three beats is one shot (the Hoover Dam example)\""
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "coverage-planner-section-borrow-admissible",
+      "statement": "W712 (EP001 P06 2026-10-23: real share 0.3955 vs 0.55; 91 of 94 designed-only context beats sat in sections holding accepted real footage, but each section shot was rejected for the beat's literal mustShow). A context-class beat is covered by a section shot only through its own pair judgement (no blind section verdict): the shot must be fully accepted (ELIGIBLE, every usable check row PASS) for another beat in the same coverage section, and this beat's own judgement must carry no hard flag (wrong-place, must-avoid, ai-or-fabricated, clickbait-overlay, watermark), a protected-context assessment with no VIOLATED entity, place, era or exclusion, and rights and capability PASS. P05 then records the pair as a borrowed ELIGIBLE CandidateCheckV1 carrying sectionBorrow (rule, home requirement, literal grade, flags and caption) with the home acceptance's measured candidate hash, technical probe and approved moments, so P06-P10 read one record and P10 holds stay inside approved footage. Anchor and designed beats never borrow; missing evidence fails closed. P05 counts a context beat met by its section only once such a pair exists (section-pending beats judge the section's shared shots first), and a beat's accepted shot is offered to its own section's context beats outside the shareMaxBeats cap.",
+      "source": "plan/orders/W711/assessment.md items 2 and 7; plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-23 Section borrow (W712)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/section_borrow.mjs",
+          "symbol": "applySectionBorrows"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "p05CoverageStates"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_section_borrow.mjs",
+          "symbol": "never borrowed: hard flags, violated protected terms, other sections, anchors, unusable homes, missing evidence",
+          "assertion": "test(\"never borrowed: hard flags, violated protected terms, other sections, anchors, unusable homes, missing evidence\""
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_coverage_sections.mjs",
+          "symbol": "no blind section verdict",
+          "assertion": "no blind section verdict: a full pool without a judgement for this beat leaves it open"
         }
       ],
       "status": "enforced"

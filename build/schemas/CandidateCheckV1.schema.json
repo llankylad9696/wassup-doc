@@ -241,6 +241,46 @@
         }
       }
     },
+    "sectionBorrow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "homeRequirementId",
+        "literalGrade",
+        "literalFlags",
+        "literalCaption"
+      ],
+      "properties": {
+        "rule": {
+          "const": "W712-section-context-admissible"
+        },
+        "homeRequirementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "literalGrade": {
+          "enum": [
+            "IDEAL",
+            "SUBSTITUTE",
+            "GENERIC",
+            "REJECT",
+            null
+          ]
+        },
+        "literalFlags": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string"
+          }
+        },
+        "literalCaption": {
+          "type": "string",
+          "maxLength": 160
+        }
+      }
+    },
     "momentIndex": {
       "type": "object",
       "additionalProperties": false,

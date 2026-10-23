@@ -5,7 +5,8 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import fs from "node:fs";
-import {buildCoverageSections} from "./lib/coverage_sections.mjs";
+import {buildCoverageSections,coverageClassOf} from "./lib/coverage_sections.mjs";
+import {applySectionBorrows} from "./lib/section_borrow.mjs";
 import {buildFairUseAdmission,fairUseFallbackOnlyAt,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {createP05ClaudeBatchJudge,createP05JudgementCache} from "./lib/p05_claude_judge.mjs";
@@ -110,9 +111,15 @@ export async function produceP05(context){
     // (already downloaded, one judgement) so P07 has a per-beat option until the hold-or-cut allocation pass (W710 D) places spans.
     const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(requirementId(row))||[]));
     const stateById=new Map(states.map(row=>[row.requirementId,row]));let offered=0;
-    for(const target of requirements){
-      const targetId=requirementId(target),key=`${pair.candidate.candidateId}\0${targetId}`;
-      if(targetId===requirementId(pair.requirement)||stateById.get(targetId)?.met||pairs.has(key)||!anchorOverlap(pair.requirement,target))continue;
+    // W712 (W711 item 7): the section's own context beats are offered first and outside the shareMaxBeats cap (a section is at most
+    // 45 s of narration); the cap still bounds sharing to other sections. EP001 P06 2026-10-23: 23 context beats in sections holding
+    // accepted footage were never offered a section shot because the episode-wide cap of 3 was spent elsewhere.
+    const homeSection=coverage.sectionOf.get(requirementId(pair.requirement))?.sectionId;
+    const sibling=target=>Boolean(homeSection)&&coverage.sectionOf.get(requirementId(target))?.sectionId===homeSection&&coverageClassOf(target)==="context";
+    for(const target of [...requirements.filter(sibling),...requirements.filter(target=>!sibling(target))]){
+      const targetId=requirementId(target),key=`${pair.candidate.candidateId}\0${targetId}`,inSection=sibling(target);
+      if(!inSection&&offered>=config.replenish.shareMaxBeats)break;
+      if(targetId===requirementId(pair.requirement)||stateById.get(targetId)?.met||pairs.has(key)||(!inSection&&!anchorOverlap(pair.requirement,target)))continue;
       const sourceCandidateRow=candidateLedger.find(row=>row.requirementId===requirementId(pair.requirement)&&row.providerId===pair.candidate.providerId&&(row.candidateIds||[]).includes(pair.candidate.candidateId)&&row.status==="completed");
       if(!sourceCandidateRow)continue;
       const sourceQueryRow=queryLedger.find(row=>row.requirementId===sourceCandidateRow.requirementId&&row.providerId===sourceCandidateRow.providerId&&row.queryVariantId===sourceCandidateRow.queryVariantId&&row.pageKey===sourceCandidateRow.pageKey&&row.status==="completed");
@@ -124,7 +131,7 @@ export async function produceP05(context){
       if(ledger.options.some(row=>row.candidateId===option.candidateId))continue;
       ledger.options.push(option);const sharedPair={candidate:pair.candidate,requirement:target,dispatched:false,shared:true};pairs.set(key,sharedPair);
       const queue=queues.get(targetId)||[];queue.unshift(sharedPair);queues.set(targetId,queueOrder(queue,orderOptions()));
-      shared++;if(++offered>=config.replenish.shareMaxBeats)break;
+      shared++;if(!inSection)offered++;
     }
   };
   const record=async(pair,unit)=>{
@@ -269,9 +276,12 @@ export async function produceP05(context){
   const providerRates=[...stats].map(([key])=>{const [providerId,contentClass]=key.split("\0");return `${providerId}/${contentClass}=${measuredAcceptRate(stats,providerId,contentClass,{prior:config.replenish?.priorAcceptRate,weight:config.replenish?.priorWeight}).toFixed(3)}`;}).sort().join(",");
   console.log(`P05_LOOP rounds=${rounds} searchSteps=${searchSteps} newCandidates=${newCandidates} shared=${shared} providerAcceptRates=${providerRates||"none"}`);
   console.log(`P05_DEMAND contentDeferred=${contentDeferred} met=${demand.met} unmet=${demand.unmet} notNeeded=${notNeededOptions.length} checked=${checked} reused=${reused} transportRequeued=${transportRequeued} transportDeferred=${transportDeferred}`);
+  // W712: a context beat's rejected pair on a section shot that is admissible for it becomes an auditable borrowed ELIGIBLE record.
+  const borrow=applySectionBorrows({checks,requirements,coverage}),finalChecks=borrow.checks;
+  console.log(`P05_SECTION_BORROW pairs=${borrow.borrowed.length} beats=${new Set(borrow.borrowed.map(row=>row.requirementId)).size} refused=${Object.entries(borrow.refused).map(([reason,count])=>`${reason}:${count}`).sort().join(",")||"none"}`);
   const candidateHash=sha(candidateRecords),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
-  const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
-  const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});
+  const rejections=buildRejectionLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});
+  const uncertainties=buildUncertaintyLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});
   const observationSet=set(context.episode,context.runId,"pairObservations",observations),reviewSet=set(context.episode,context.runId,"pairReviews",reviews);
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks`;
   return {outputs:[
@@ -280,7 +290,7 @@ export async function produceP05(context){
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:set(context.episode,context.runId,"candidates",candidateRecords.map(row=>measuredCandidates.get(row.candidateId)||row)),schema:"PipelineArtifactSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:markedOptions,schema:"PipelineArtifactSetV1"},
     {role:"demand",relativePath:`${base}/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:context.episode,runId:context.runId,summary:{met:demand.met,unmet:demand.unmet,notNeeded:notNeededOptions.length,checked,reused,reason},requirements:demand.states,gaps:demand.gaps,notNeeded:notNeededOptions},schema:"P05DemandSetV1"},
-    {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",checks),schema:"PipelineArtifactSetV1"},
+    {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",finalChecks),schema:"PipelineArtifactSetV1"},
     {role:"check-contexts",relativePath:`${base}/check_contexts.json`,payload:set(context.episode,context.runId,"checkContexts",contexts),schema:"PipelineArtifactSetV1"},
     {role:"rejections",relativePath:`${base}/rejections.json`,payload:rejections,schema:"RejectionLedgerV2"},
     {role:"uncertainties",relativePath:`${base}/uncertainties.json`,payload:uncertainties,schema:"UncertaintyLedgerV1"},

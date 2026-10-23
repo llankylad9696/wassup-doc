@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {coverageClassOf} from "./coverage_sections.mjs";
+import {borrowAdmissible,homeUsable} from "./section_borrow.mjs";
 
 const idOf=row=>row?.opportunityId||row?.requirementId||row?.id;
 const slotsFor=row=>row.shotSlots??row.slotCount??row.shotCount??(Array.isArray(row.shots)?row.shots.length:1);
@@ -66,12 +67,15 @@ export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBa
   return [...pairs].sort((a,b)=>late(a)-late(b)||yieldTier(a)-yieldTier(b)||bandRank(a.candidate,metadataBands)-bandRank(b.candidate,metadataBands)||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true,coverage=null}){
-  const selected=[],covered=new Map(p05CoverageStates(requirements,finished,config,coverage).filter(state=>state.coverage==="designed"||state.coverage==="section").map(state=>[state.requirementId,state]));
+  const selected=[],covered=new Map(p05CoverageStates(requirements,finished,config,coverage).filter(state=>["designed","section","section-pending"].includes(state.coverage)).map(state=>[state.requirementId,state]));
   // W620 (EP001 2026-10-16: the wall budget ran out inside the first wave after 494 pairs, so 161 requirements got ~3 judgements and 305
   // got none): breadth first. A requirement with no judged pair yet takes only its strongest option this wave, and abstract shots (W619
   // claim level; a data/map treatment can fill them) are scheduled after literal and representative ones.
   const ordered=[...requirements].sort((a,b)=>(claimLevelOf(a)==="abstract")-(claimLevelOf(b)==="abstract"));
-  for(const row of ordered){const coverageState=covered.get(idOf(row));if(coverageState?.coverage==="designed")continue;const sharedOnly=Boolean(coverageState);const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),judged=finished.get(id)||[],state=acceptedState(need,judged);if(state.met&&state.strong>0)continue;
+  // W712: a section-pending context beat (its section holds enough footage, none yet judged admissible for it) judges the section's
+  // shared shots first; fresh search options open only once no shared shot is left to judge.
+  const sharedOpen=id=>(queues.get(id)||[]).some(pair=>pair.shared&&!pair.dispatched);
+  for(const row of ordered){const coverageState=covered.get(idOf(row));if(coverageState?.coverage==="designed")continue;const sharedOnly=coverageState?.coverage==="section"||coverageState?.coverage==="section-pending"&&sharedOpen(idOf(row));const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),judged=finished.get(id)||[],state=acceptedState(need,judged);if(state.met&&state.strong>0)continue;
     // Met only by GENERIC media: one more option per wave while open options remain (the best grade available fills the beat).
     const remaining=state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
     const count=judged.length?Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate))):1;
@@ -91,12 +95,17 @@ export function p05CoverageStates(requirements,finished,config,coverage=null){
   const states=requirements.map(row=>acceptedState(requirementNeed(row,config.memory||{decisions:[]},config),finished.get(idOf(row))||[]));
   if(!coverage)return states;
   // Section pool: distinct accepted shots, and how many of them are moving footage (a beat that needs footage counts only those).
-  const pools=new Map(coverage.sections.map(section=>{const shots=new Set(),footage=new Set();for(const id of [...section.context,...section.anchors])for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE"||unit.reviewed?.check?.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW")continue;const identity=unit.reviewed?.check?.checkedPair?.sourceContentSha256||canonicalAssetIdentity(unit.reviewed?.checkedCandidate||pair.candidate)||pair.candidate.candidateId;shots.add(identity);if(video(pair.candidate))footage.add(identity);}return [section.sectionId,{shots:shots.size,footage:footage.size}];}));
+  const pools=new Map(coverage.sections.map(section=>{const shots=new Set(),footage=new Set(),candidateIds=new Set();for(const id of [...section.context,...section.anchors])for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE"||!homeUsable(unit.reviewed?.check))continue;const identity=unit.reviewed?.check?.checkedPair?.sourceContentSha256||canonicalAssetIdentity(unit.reviewed?.checkedCandidate||pair.candidate)||pair.candidate.candidateId;shots.add(identity);candidateIds.add(pair.candidate.candidateId);if(video(pair.candidate))footage.add(identity);}return [section.sectionId,{shots:shots.size,footage:footage.size,candidateIds}];}));
+  // W712: no blind section verdict. A context beat is met by its section only once one of its own judged pairs is a section shot
+  // admissible for it (applySectionBorrows makes that pair ELIGIBLE at the stage end); until then it stays open and the wave keeps
+  // judging the section's shared shots for it.
+  const admitted=(id,pool)=>(finished.get(id)||[]).some(({pair,unit})=>unit?.status==="COMPLETE"&&pool.candidateIds.has(pair.candidate.candidateId)&&(homeUsable(unit.reviewed?.check)||borrowAdmissible(unit.reviewed?.check).ok));
   return states.map((state,index)=>{const coverageClass=coverageClassOf(requirements[index]),section=coverage.sectionOf.get(state.requirementId);
     if(coverageClass==="designed")return {...state,coverage:"designed",met:true,strong:Math.max(1,state.strong)};
     const span=section&&Number.isFinite(section.startMs)?section.endMs-section.startMs:NaN;
     const pool=section?pools.get(section.sectionId):null,shotsNeeded=Math.max(1,Math.ceil(span/CONTEXT_HOLD_MS));
-    if(coverageClass==="context"&&!state.met&&span>0&&pool&&(state.footageNeeded>0?pool.footage:pool.shots)>=shotsNeeded)return {...state,coverage:"section",met:true,strong:Math.max(1,state.strong)};
+    if(coverageClass==="context"&&!state.met&&span>0&&pool&&(state.footageNeeded>0?pool.footage:pool.shots)>=shotsNeeded)
+      return admitted(state.requirementId,pool)?{...state,coverage:"section",met:true,strong:Math.max(1,state.strong)}:{...state,coverage:"section-pending"};
     return {...state,coverage:coverageClass};});
 }
 export function p05Handoff(requirements,queues,finished,config,reason,coverage=null){
