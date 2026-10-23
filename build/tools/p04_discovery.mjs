@@ -100,14 +100,15 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   // The first pass projects every completed/deferred checkpoint without asking a provider for anything.
   const initial=await runFrontier({...base,pagesPerQuery:config.maxPagesPerQuery,allowQuery:()=>false});
   if(stagePauseError(root))throw stagePauseError(root);
-  const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map();
+  const queryMap=new Map(),candidateMap=new Map(),recordMap=new Map(),evidenceMap=new Map();
   const merge=result=>{
     for(const row of result.queryLedger)queryMap.set(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`,row);
     for(const row of result.candidateLedger)candidateMap.set(row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.pageKey}\0${row.candidateIds.join("|")}`,row);
     for(const row of result.candidateRecords)recordMap.set(`${row.providerId}\0${row.candidateId}`,row);
+    for(const row of result.recordEvidence||[])evidenceMap.set(`${row.providerId}\0${row.candidateId}`,row);
   };
   merge(initial);
-  const current=()=>({runId:initial.runId,queryLedger:[...queryMap.values()],candidateLedger:[...candidateMap.values()],candidateRecords:[...recordMap.values()]});
+  const current=()=>({runId:initial.runId,queryLedger:[...queryMap.values()],candidateLedger:[...candidateMap.values()],candidateRecords:[...recordMap.values()],recordEvidence:[...evidenceMap.values()]});
   let snapshot=demandSnapshot(requirements,current(),memory,config),mix=projectP04VisualMix(requirements,current(),mixTargets),requests=0;
   const capabilities=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_capabilities.json"),"utf8"));
   const stages=orderDemandQueries(requirements,queries,capabilities,config);
@@ -141,6 +142,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   ledger.candidateLedger=ledger.candidateLedger.filter(row=>row.status==="completed"&&completedPages.has(`${row.requirementId}\0${row.providerId}\0${row.pageKey}`));
   const referenced=new Set(ledger.candidateLedger.flatMap(row=>row.candidateIds.map(id=>`${row.providerId}\0${id}`)));
   ledger.candidateRecords=ledger.candidateRecords.filter(row=>referenced.has(`${row.providerId}\0${row.candidateId}`));
+  const kept=new Map(ledger.candidateRecords.map(row=>[`${row.providerId}\0${row.candidateId}`,row.provenance?.rawRecordHash]));
+  ledger.recordEvidence=ledger.recordEvidence.filter(row=>kept.get(`${row.providerId}\0${row.candidateId}`)===row.rawRecordHash);
   assertDemandHandoffEdges({requirements,snapshot,frontier:ledger,memory,config});
   const elapsedMs=elapsed(),budgetRemainingMs=Math.max(0,wall-budgetSpentMs);
   console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests} budgetSpentMs=${budgetSpentMs} budgetRemainingMs=${budgetRemainingMs}`);
@@ -491,6 +494,8 @@ export async function produceP04(context){
     {role:"admission-refusals",relativePath:`${base}/admission_refusals.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",refusedRows),schema:"PipelineArtifactSetV1"},
     {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:artifactSet(context.episode,context.runId,"candidateLedger",frontier.candidateLedger),schema:"PipelineArtifactSetV1"},
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:artifactSet(context.episode,context.runId,"candidates",frontier.candidateRecords),schema:"PipelineArtifactSetV1"},
+    // W707: catalogue date/title per candidate, bound by raw-record hash; P05 checks era terms against it.
+    {role:"record-evidence",relativePath:`${base}/record_evidence.json`,payload:{schemaVersion:"RecordEvidenceSetV1",episodeId:context.episode,runId:context.runId,items:frontier.recordEvidence||[]},schema:"RecordEvidenceSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:artifactSet(context.episode,context.runId,"motionOptions",discovered.motionOptionLedgers),schema:"PipelineArtifactSetV1"},
     {role:"data-sources",relativePath:`${base}/data_sources.json`,payload:discovered.dataSourceLedger,schema:"DataSourceLedgerV1"},
     {role:"data-values",relativePath:`${base}/data_values.json`,payload:dataValues,schema:"DataValueSetV1"},

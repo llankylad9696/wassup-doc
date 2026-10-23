@@ -55,6 +55,8 @@ export async function produceP05(context){
   const optionSet=readPArtifact({context,stageId:"P04",role:"motion-options",schema:"PipelineArtifactSetV1"});
   const p04QueryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"});
   const p04CandidateLedger=readPArtifact({context,stageId:"P04",role:"candidate-ledger",schema:"PipelineArtifactSetV1"});
+  // W707: catalogue dates for the record-era gate. A P04 receipt from before W707 has none: era terms then stay UNKNOWN.
+  const recordEvidence=new Map();try{for(const row of readPArtifact({context,stageId:"P04",role:"record-evidence",schema:"RecordEvidenceSetV1"}).items)recordEvidence.set(row.candidateId,row);}catch(error){if(!/lacks output role record-evidence/.test(String(error?.message)))throw error;}
   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
   const reqById=new Map(requirements.map(row=>[requirementId(row),row]));
   const candidateRecords=structuredClone(candidateSet.items),candidateById=new Map(candidateRecords.map(row=>[row.candidateId,row]));
@@ -144,7 +146,7 @@ export async function produceP05(context){
       if(!replay&&budget.expired()){for(const pair of rows)pair.dispatched=false;return;}
       // One Haiku call judges the requirement's wave (cheap-band split inside the batch judge); identical sheets+shots are cached.
       const coordinator=createP05RelevanceCoordinator(rows,{config,judge:items=>batchJudge(items),dispatch:run=>routeLimit(null,run)});
-      const pairContext={...context,services:{...context.services,p05ClaudeVisualDispatch:args=>coordinator.judge(args),p05ClaudeRelease:pair=>coordinator.complete(pair),p05JudgementCache:judgementCache,p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
+      const pairContext={...context,services:{...context.services,p05ClaudeVisualDispatch:args=>coordinator.judge(args),p05ClaudeRelease:pair=>coordinator.complete(pair),p05JudgementCache:judgementCache,p05RecordEvidence:recordEvidence,p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
       const pairResults=await Promise.allSettled(rows.map(async pair=>{
         if(pausePending()){pair.dispatched=false;coordinator.complete(pair);return;}
         if(!replay&&budget.expired()){pair.dispatched=false;coordinator.complete(pair);return;}
@@ -205,6 +207,7 @@ export async function produceP05(context){
     }catch(error){budget.save();throw error;}
     budget.save();pauseAtBoundary();
     const incomingQueries=result?.queryLedger||[],incomingCandidatesLedger=result?.candidateLedger||[],incomingRecords=(result?.candidateRecords||[]).map(reprojectCandidateRights);
+    for(const row of result?.recordEvidence||[])if(!recordEvidence.has(row.candidateId))recordEvidence.set(row.candidateId,row);
     mergeLedgerRows(queryLedger,incomingQueries,row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,"P05 query-ledger row");
     mergeLedgerRows(candidateLedger,incomingCandidatesLedger,row=>row.edgeKey||`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}\0${row.cursor}\0${(row.candidateIds||[]).join("|")}`,"P05 candidate-ledger row");
     const recordIndex=new Map(candidateRecords.map((row,index)=>[row.candidateId,index]));

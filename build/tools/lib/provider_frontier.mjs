@@ -425,6 +425,16 @@ function unpackInputs(page) {
     return Array.isArray(value) ? value : null;
   } catch { return null; }
 }
+const recordText = value => typeof value === "string" && value.trim() ? value.trim().slice(0, 300) : Number.isFinite(value) ? String(value) : null;
+/** One record-evidence row per candidate whose raw adapter record (matched by provenance.rawRecordHash) carries a date or title. */
+export function recordEvidenceRows(candidates, inputs) {
+  if (!Array.isArray(inputs)) return [];
+  const byHash = new Map(inputs.filter(row => row?.raw && typeof row.raw === "object").map(row => [sha256(row.raw), row.raw]));
+  return candidates.flatMap(candidate => {
+    const raw = byHash.get(candidate?.provenance?.rawRecordHash), date = recordText(raw?.date), title = recordText(raw?.title);
+    return raw && (date || title) ? [{providerId: candidate.providerId, candidateId: candidate.candidateId, rawRecordHash: candidate.provenance.rawRecordHash, date, title}] : [];
+  });
+}
 function projectInputs(frontier, work, page) {
   const inputs = unpackInputs(page);
   if (!inputs || inputs.some(row => !row?.raw || typeof row.raw !== "object") || containsMediaBytes(inputs)) return null;
@@ -1023,7 +1033,8 @@ export function recordPage(frontier, work, response) {
   if (response?.page?.rawResponseHash && response?.rawResponseHash && response.page.rawResponseHash !== response.rawResponseHash)
     throw errorWithCode("PROVIDER_SHAPE_ERROR", "provider page envelope contains conflicting raw response hashes");
   const queryVariantId = pageVariantId(frontier, work.query, work.cursor, response);
-  const suppliedInputs = response.normalizerInputs || normalizerInputs(response, frontier.root);
+  // A shared-cache hit carries its raw inputs packed; keeping them lets the page checkpoint serve re-projection and W707 record evidence.
+  const suppliedInputs = response.normalizerInputs || unpackInputs(response) || normalizerInputs(response, frontier.root);
   const sourceInputs = Array.isArray(suppliedInputs) && suppliedInputs.length === response.candidates?.length &&
     suppliedInputs.every(row => row?.raw && typeof row.raw === "object") &&
     !containsMediaBytes(suppliedInputs) && stable(suppliedInputs) === stable(redactPersistedSecrets(suppliedInputs, {root: frontier.root})) ? suppliedInputs : null;
@@ -1611,10 +1622,14 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
   const candidateRecords = [];
   const seenCandidates = new Set();
+  // W707: the catalogue date/title of each candidate, read from the page checkpoint raw inputs and bound by raw-record hash.
+  const recordEvidence = [];
   for (const query of frontier.queries) {
     const adapter = providerAdapter(query.providerId, frontier.providers); let cursor = query.cursor ?? null; const visited = new Set();
     for (;;) { const key = cursorKey(cursor); if (visited.has(key)) break; visited.add(key); const page = getPageCheckpoint(frontier, query, cursor, adapter);
-      for (const record of page.checkpoint?.pageResponse?.candidates || []) { const identity = `${record.providerId}\0${record.candidateId}`; if (!seenCandidates.has(identity)) { seenCandidates.add(identity); candidateRecords.push(record); } }
+      const fresh = [];
+      for (const record of page.checkpoint?.pageResponse?.candidates || []) { const identity = `${record.providerId}\0${record.candidateId}`; if (!seenCandidates.has(identity)) { seenCandidates.add(identity); candidateRecords.push(record); fresh.push(record); } }
+      if (fresh.length) recordEvidence.push(...recordEvidenceRows(fresh, unpackInputs(page.checkpoint?.pageResponse)));
       if (!page.checkpoint?.pageEntry || ["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break; cursor = page.checkpoint.pageEntry.nextCursor;
     }
   }
@@ -1623,6 +1638,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     queryLedger: queriesOut,
     candidateLedger: candidatesOut,
     candidateRecords,
+    recordEvidence,
     projectionReuse: {hits: frontier.projectionEvents.filter(row => row.result === "hit").length,
       misses: frontier.projectionEvents.filter(row => row.result === "miss").length,
       events: frontier.projectionEvents},

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "rule": "W707 / DECISIONS 2026-10-23: what each provider's catalogue date means for the record-era gate (build/tools/lib/record_era.mjs). original = the date the item was made (a later date contradicts an earlier era); loose = usually the original date but sometimes a scan or file date (only an earlier date contradicts); published = upload or release date (only an earlier date contradicts). Providers not listed give no date evidence.",
+  "providers": {
+    "nara": "original",
+    "loc": "original",
+    "dpla": "original",
+    "smithsonian": "original",
+    "trove": "original",
+    "noaa-photo": "original",
+    "usgs": "original",
+    "internet-archive": "loose",
+    "wikimedia": "loose",
+    "commons-agency": "loose",
+    "europeana": "loose",
+    "openverse": "loose",
+    "nasa": "loose",
+    "nasa-svs": "published",
+    "youtube": "published",
+    "unsplash": "published",
+    "pexels": "published",
+    "pixabay": "published",
+    "web-discovery": "published"
+  }
+}

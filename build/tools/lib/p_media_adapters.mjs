@@ -207,7 +207,7 @@ export async function dispatchProviderSearch({context,plan,queries,pagesPerQuery
   const requirements=providerSearchPlanRequirements.get(plan);
   if(!Array.isArray(requirements))throw Object.assign(new TypeError("provider search plan was not created by planProviderSearch"),{code:"STALE_CHECKPOINT"});
   const result=await runDiscoveryFrontier({requirements,queries,providers:plan.providers,checkpointStore:await frontierCheckpointStore(context),root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity:p04DiscoveryReuseIdentity(),pagesPerQuery,allowQuery});
-  return {queryLedger:result.queryLedger,candidateLedger:result.candidateLedger,candidateRecords:result.candidateRecords};
+  return {queryLedger:result.queryLedger,candidateLedger:result.candidateLedger,candidateRecords:result.candidateRecords,recordEvidence:result.recordEvidence||[]};
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false, openOnly = false} = {}) {
