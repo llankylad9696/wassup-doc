@@ -7151,3 +7151,59 @@ NEXT: keep answering P05 waves -> P05 receipt -> adoption applies at the boundar
 - Running state unchanged from UPDATE 546 (P05 live; watcher bridge waves; adoption queued at the P05 boundary).
 NEXT: keep answering P05 waves (procedure in UPDATE 546) -> implement items 1-3 in worktree scc-break with focused tests ->
 batch into the next ship after P05 completes.
+
+## UPDATE 548 (2026-10-23 11:45Z): ACCOUNT HANDOVER BRIEF (read this first; supersedes nothing, consolidates 523-547)
+
+### Mission and governing documents
+- Deliver EP001 (channel titanic-works, "Hoover Dam"/Lake Mead) hands-off on the P00-P13 engine, deciding every question as a
+  top professional would, then keep the full agent working unattended. Order of authority: plan/ONE_SHOT_BUILD/DECISIONS.md
+  (current decisions win), FINAL_SYSTEM_PLAN.md (ordered steps, professional gate), MANDATE.md, build/config/rule_registry.json
+  (hard rules with enforcing tests). Memory is only a pointer.
+- Quota rule this build: work to 100%/100%; user 2026-10-23: at 99% leave everything set up for an account handover.
+
+### What happened on this account (2026-10-22 -> 10-23), condensed
+- 10-22 (UPDATES 523-536): authoring A04-A06 finished; user locked the Fish Audio F1 voice at natural speed (speedPolicy fixed,
+  user re-pinned); P-branch fresh-job startup defect fixed (ship j); P01 typed anchors fixed; ship speed root causes fixed
+  (ship l 31 min vs ship k 2h28); P00, P01, P02 passed; P03 visual plan runs via the Claude bridge.
+- 10-23 night (537-544): ships p-z: P05 checkpoint clash, frontier store, asset-identity merge, preview downloads (Pixabay MP4
+  previews -> derived .jpg), http->https previews, P04 planner refused 11 providers -> per-requirement skip, Pexels numeric page
+  cursor, P05 Gemini bounded backoff, judge firstPass.reason recorded.
+- 10-23 day (545-547): ship ab FAILED preship (time-bombed date in test_w694c) -> fixed; ship ac ADOPTED (preship memory gate +
+  tqp-tests temp root, P04 shot-bank same-asset merge). Diagnosed preship critical path; ship ad SHIPPED (13:32 local):
+  release train no longer import-scans the repo (708 -> 423 s), sparse fixture clones, PRESHIP_ telemetry, IBWC paired-media
+  fix (in-stage retry then recorded miss; never defers P04 - user rule 2026-10-18), bridge </content> artifact fix.
+- User ran the Windows Defender exclusions themselves (repo folder and %TEMP%\tqp-tests). Never change security settings.
+
+### Live state at this handover
+- EP001 job authoring-ep001: P00-P04 COMPLETE (P04: 379/379 requirements met, 90 requests). P05 RUNNING (stage_runner P05,
+  autopilot pid 9092 started 12:24 local). Engine ad adoption is QUEUED for the P05->P06 boundary (P05 continues on engine ac).
+- watch_p_job shows "BLOCKED: pipeline pointer and receipt identity differ" while a stage runs: known watcher misreport.
+- Root branch codex/astra HEAD 0c8442050 (+ this update); worktree .worktrees/scc-break in sync (fixes committed there then
+  cherry-picked to root). W287 live receipts are deliberately UNCOMMITTED; reports/ and research_notes/ untracked: leave them.
+- Session-local helpers (scratchpad job_watch.sh / claim.sh, background watchers) die with this session; ignore them.
+
+### How to continue P05 (the only live duty)
+1. node plan/tools/claude_bridge.mjs pending-groups   (skip 4a1626d2..., a stale Opus request)
+2. Spawn bridge-haiku subagents (model haiku), <=6 request ids each, brief lines Task/Worktree/Files/Budget/Acceptance/Stop;
+   acceptance: answer file = one JSON value ending at its closing brace, no fence, no trailing tag.
+3. node plan/tools/claude_bridge.mjs submit-answers   (prints INVALID_JSON for any bad answer: fix and resubmit)
+4. Repeat until pending is empty; check node plan/tools/watch_p_job.mjs ../channels/titanic-works --episode EP001 --until P13 --once
+   Bridge registration expires 18:25Z: node plan/tools/claude_bridge.mjs register.
+- When P05 writes its receipt the queued adoption applies and P06 starts; watch for COVERAGE_BLOCK or new failures.
+
+### Next build items (in order; batch into ONE ship after P05 completes; never commit to root while a ship runs)
+1. P05 Haiku confirm batching (UPDATE 547): queue Gemini accepts across requirements, flush 6 per Haiku call; confirm the
+   primary slot first, the spare only when promoted; measure and fix the Gemini "unknown" share (receipt firstPass.reason).
+   Expected: ~800-1,000 bridge calls/episode -> ~150-250.
+2. Preship: the provider-qualification fixture tests (w593/genesis/revalidation/w358/release) read HEAD so never reuse:
+   build the adopted fixture once per preship and copy it. 13 HEAD-dependent tests cost ~1,800 CPU-s per ship.
+3. Count P05 candidates without thumbnails (they skip preview-first and download directly).
+4. Backlog (plan/POST_VIDEO1_BACKLOG.md): usgs-3dep keyword soup; LoC/NOAA/USGS route-not-qualified; P04 600 s budget vs
+   12.6k variants; whole-file provider adapter fingerprint; nasa-svs video previews; pause not honoured; watcher BLOCKED misreport.
+
+### Ship procedure (unchanged)
+- Commit on .worktrees/scc-break, node --check + focused tests, cherry-pick to root, then (background):
+  PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 > plan/orders/W449/ship_<id>_runner.out
+  Lock .tmp/ship_release.active. Keep the host QUIET for the whole ship (director timing runs made ab/ac phases 2-2.5x slower).
+- Stage explicit paths only, never git commit -a. Haiku-only subagents. get_usage at checkpoints; refresh an UPDATE at every
+  state change.
