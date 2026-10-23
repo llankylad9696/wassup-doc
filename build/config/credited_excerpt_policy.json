@@ -6,7 +6,7 @@
     "automatedYouTubeAudiovisualDownload": false,
     "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies",
     "automatedYouTubeAudiovisualDownloadByRightsBasis": {
-      "fair-use-transformative-excerpt": true
+      "fair-use-transformative-excerpt": false
     },
     "downloadTool": "yt-dlp"
   },

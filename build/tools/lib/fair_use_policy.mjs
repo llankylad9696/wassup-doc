@@ -27,6 +27,16 @@ export function loadFairUsePolicy(root) {
     throw fail("SCHEMA_MISMATCH", "credited excerpt policy does not declare valid fair-use bounds");
   return {policy, sha256: hashBytes(bytes)};
 }
+// User 2026-10-23 (verbatim): "Turn off automated YouTube audiovisual downloads; keep YouTube for metadata/research only and use
+// creator-permission or licensed YouTube clips only when I supply them." Downloading YouTube audiovisual media conflicts with
+// YouTube's Terms/API developer policies whatever the copyright basis, so the youtube media route is out of every automated
+// discovery, recovery and transfer unless the policy itself permits it. Fails closed: no policy file or no discovery block = blocked.
+export function automatedDownloadBlockedProviders(root) {
+  if (!fs.existsSync(path.resolve(root, FAIR_USE_POLICY_FILE))) return ["youtube"];
+  const discovery = JSON.parse(fs.readFileSync(path.resolve(root, FAIR_USE_POLICY_FILE), "utf8")).discovery;
+  const allowed = discovery?.automatedYouTubeAudiovisualDownload === true || Object.values(discovery?.automatedYouTubeAudiovisualDownloadByRightsBasis || {}).some(value => value === true);
+  return allowed ? [] : ["youtube"];
+}
 // A root without the policy cannot admit any fair-use pair (buildFairUseAdmission fails closed), so the strict order applies.
 export const fairUseFallbackOnlyAt = root => !fs.existsSync(path.resolve(root, FAIR_USE_POLICY_FILE)) || fairUseFallbackOnly(loadFairUsePolicy(root).policy);
 

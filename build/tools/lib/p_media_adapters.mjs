@@ -14,6 +14,7 @@ import {isDesignedCandidateId} from "./designed_candidate.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
 import {loadChannelTargetLock} from "./p00_context.mjs";
 import {materializePSource} from "./p05_pair_checks.mjs";
+import {automatedDownloadBlockedProviders} from "./fair_use_policy.mjs";
 export {probePSourceTechnical,materializePSource,adaptS13S15CandidateChecks} from "./p05_pair_checks.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -43,9 +44,11 @@ export function qualifyProviderRoutes({context}={}){
   let adopted;
   try{adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode});}catch(error){return {allProviderIds,eligibleProviderIds:[],qualificationError:`qualification-evidence-stale: ${error.message}`,ineligibleProviderReasons:{},issuedAt:null};}
   const releasedRows=new Map(adopted.snapshot.rows.map(row=>[row.providerId,row]));
-  const usable=new Set(adopted.eligibleProviderIds||[]);
-  const eligibleProviderIds=[];
+  const usable=new Set(adopted.eligibleProviderIds||[]),blocked=new Set(automatedDownloadBlockedProviders(context.root));
+  const eligibleProviderIds=[],policyBlocked={};
   for(const providerId of allProviderIds){
+    // User 2026-10-23: no automated YouTube audiovisual download (credited_excerpt_policy.json discovery).
+    if(blocked.has(providerId)){policyBlocked[providerId]=["automated-audiovisual-download-prohibited"];continue;}
     const contract=contractDoc.providers?.[providerId]?.contract;
     if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||contract.costPolicy?.currency!=="USD"||!contract.costPolicy?.evidenceRef)continue;
     if(!validateProviderContract(contract).ok)continue;
@@ -53,7 +56,7 @@ export function qualifyProviderRoutes({context}={}){
     if(row?.status!=="qualified"||row.contractHash!==contractHash(contract)||!usable.has(providerId))continue;
     eligibleProviderIds.push(providerId);
   }
-  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding,protectedContextByProvider:adopted.protectedContextByProvider||{},ineligibleProviderReasons:adopted.ineligibleProviderReasons||{},issuedAt:adopted.issuedAt||null};
+  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding,protectedContextByProvider:adopted.protectedContextByProvider||{},ineligibleProviderReasons:{...(adopted.ineligibleProviderReasons||{}),...policyBlocked},issuedAt:adopted.issuedAt||null};
 }
 
 export function pProviderPreflightFromQualification({qualification, providerIds = [], registry, contractDoc} = {}) {
