@@ -754,7 +754,10 @@ async function pexels(query, {limit, mediaType, env, item, nativeQuery, page = 1
       duration:item.duration, rawRights:"Pexels License", license:"pexels-license"
     })];
   });
-  return providerResult(candidates,{totalAvailable:data.total_results ?? candidates.length,next:data.next_page || null,responseShape:`${video ? "videos" : "photos"}[] + total_results + next_page`});
+  // The contract pages by number. Pexels' video next_page is a URL with a doubled /v1/v1 path, and passing any URL on as the
+  // cursor failed every page 2 (EP001 P04 2026-10-23: 233 of 519 Pexels requests SCHEMA_MISMATCH "invalid page cursor").
+  const nextPage = data.next_page ? Number(new URL(data.next_page).searchParams.get("page")) : null;
+  return providerResult(candidates,{totalAvailable:data.total_results ?? candidates.length,next:Number.isSafeInteger(nextPage) && nextPage > 1 ? nextPage : null,responseShape:`${video ? "videos" : "photos"}[] + total_results + next_page`});
 }
 
 // Pixabay rejects q values longer than 100 characters.  Authored search evidence remains the
