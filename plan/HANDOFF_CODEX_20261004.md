@@ -7079,3 +7079,28 @@ RUNNING: autopilot pid 31060, P02. NEXT: watch P02..P13; fix-forward per stage.
 - NEXT: after adoption watch P04 (projection reuse) -> P05; answer bridge Haiku waves (scratchpad bridge_wait.sh loop,
   bridge-haiku agents <=4 ids); expect Pixabay pairs to reach the judge now. Bridge registration expires 12:46Z.
 - Usage 06:00Z: 5h 84% (reset 07:40Z), weekly 56%.
+
+## UPDATE 544 (2026-10-23 ~08:00Z, Opus) - P04 searched 4 of 19 providers; planner fix + Pexels paging in ship z
+- User asked why EP001 has so few candidates. P04 query ledger: only pexels/pixabay/nasa-svs/usgs-3dep searched; Wikimedia,
+  NARA, Internet Archive, Commons, DPLA, Europeana, Smithsonian, Openverse, Unsplash, web-discovery, YouTube were refused at
+  planning ("protected-context-unqualified:CAPABILITY_UNAVAILABLE"). Real cause: planProviderSearch's catch refused the
+  WHOLE provider when buildQueryVariants threw for any one requirement (3-34 of 379 carry more protected anchors than a
+  query preserves). Fix dc08479be (root) / scc-break: skip that requirement only (VARIANT_UNBUILDABLE, real reason).
+  Real EP001 requirements: 4 providers/~1.1k variants -> 19/~12.6k. Test: test_p04_variant_admission.mjs.
+- Pexels: 233/519 requests SCHEMA_MISMATCH - adapter returned next_page URL (/v1/v1/...) as a page-style cursor. Fix:
+  next = page number (c86083572 scc-break, cherry-picked root). Test test_pexels_page_cursor.mjs.
+- Archive.org question (user): IA is integrated (advancedsearch+metadata, rights-filtered). Prelinger Boulder Dam films have no
+  licence; Prelinger's rights page says do not assume PD -> correctly excluded. 78rpm not used (1931-36 recordings in copyright,
+  label lawsuit, Content ID) - music stays generated.
+- P05 judge routing (user asked): Gemini 3.5 Flash-Lite (thinking high) first, Haiku confirms accepts, 3.8 Flash tie-break.
+  Cache: 868 gemini-decided, 410 haiku-after-gemini-unknown (Gemini answered but per-item verdict unusable), 0 confirmations.
+  39927e88c (scc-break, NOT shipped) records firstPass.reason so the cause shows next run. NEXT: fix that Gemini failure class.
+- Ship y was stopped at preflight (killed pid 1281 + orphans, lock cleared) to batch Pexels in; RUNNING ship z ->
+  plan/orders/W449/ship_20261023z_runner.out (SHIP_Z_EXIT). Adoption likely queues until the running P05 attempt ends; then
+  P04 reruns with all archives. P05 judged pairs are cached and reused.
+- Backlog: usgs-3dep fails every query (route needs structured context); LoC/NOAA/USGS route-not-qualified; P04 10-min
+  budget vs 12.6k variants; keyword-soup queries (e.g. usgs-3dep); provider_clients whole-file adapter fingerprint.
+- 08:35Z: ship z FAILED preship (exit 7): test_p04_model3d_routing pinned the old catch text; fixed. P05 finished met 9/379;
+  P06 COVERAGE_BLOCK (expected from the 4-provider pool). Gemini 429s are quota-less Google free-tier throttling (keys at
+  2-33/490 RPD): 24560b80f bounded jittered Gemini retries before Haiku. All 46 tests touching the changed modules pass.
+  RUNNING ship z2 -> plan/orders/W449/ship_20261023z2_runner.out (planner + Pexels + judge receipt + Gemini backoff).
