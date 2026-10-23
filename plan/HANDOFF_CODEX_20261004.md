@@ -7371,3 +7371,22 @@ NEXT
 3. Part C on scc-break: P06 gate measures coverage by narration time (designed beats by data values + section background, context beats by section pool), inventory_summary mix projection, gaps reported as narration spans, tests + registry row. Design: plan/orders/W710/coverage_planner_design.md.
 4. Ship, remove hold, watch P06; then part D (hold-or-cut allocation, hold table in the design doc).
 5. Answer P05/P06 bridge waves (node plan/tools/claude_bridge.mjs register / pending-groups / bridge-haiku / submit-answers).
+
+## UPDATE 558 (2026-10-23 ~16:35Z, Opus, new account): af fixture fixed; outside audit W711 dispositioned; planner part C built; ship ag STARTING
+- Ship af failure root cause: W705d frozen W287 receipt fixture predated the committed dvids receipt. Fixed e4c4ddef8:
+  build/tools/fixtures/w705d/sync_w287_receipts.mjs (--write refreshes from HEAD blobs; --check) + test_w705d_receipt_fixture_current
+  (seconds; affected_tests maps plan/orders/W287/receipts/**). All 5 failing tests + w705d guard PASS at root.
+- User sent a second outside-LLM audit (audited scc-break a9937a2e, before A-B). Item-by-item disposition:
+  plan/orders/W711/assessment.md; DECISIONS row "Outside production audit (W711)". Key adoption: placement admissibility per span
+  (never blind section-verdict reuse) for part D; P07 shot contract with coveredBeatIds/cutReason; D done only when P10 + P12 handle
+  multi-beat shots; editorial fixture corpus; P12 cut-level view + contact sheet after D.
+- Built (scc-break, cherry-picked to root): 882207cb4/f5c97a421 part C (P06 mix by narration time, longest designed-only spans in the
+  shortfall message and recovered first; registry coverage-planner-p06-mix-by-narration-time); 7832e59d2/083620baa channel:init/
+  status/doctor/sync npm scripts + test_documented_npm_commands; daff8df53/561ea3dfd affected_tests mapping.
+- Root now = af content (rights 01d7b2678, DVIDS) + fixture fix + 1e3bbabd2 YouTube guards + f0a4d871f modern-landmark + 1a9368348
+  W710 design + 6097f7cf6 A-B + C + docs. Focused tests pass (12 P03-P06 tests, architecture, rule registry, fixture set).
+- EP001: FAILED at P06 COVERAGE_BLOCK (0.3817 real by count) on engine 68f7653; no pause file needed (it is blocked, not running).
+  Per user decision EP001 continues past P06 once A-C ship; part D (hold-or-cut P07) is built next on scc-break and ships after.
+NEXT: ship ag (background, plan/orders/W449/ship_20261023ag_runner.out, SHIP_AG_EXIT) -> verify adoption + watcher -> P04/P05 rerun
+  (bridge waves: node plan/tools/claude_bridge.mjs register / pending-groups / bridge-haiku / submit-answers) -> P06 by time.
+  In parallel on scc-break: part D per W711 (placement admissibility, shot contract, hold/cut, variety hold-vs-repeat, P10/P12, corpus).

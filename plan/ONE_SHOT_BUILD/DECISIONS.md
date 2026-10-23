@@ -338,3 +338,16 @@ Openverse keep their open-reuse search filters (low yield for this niche).
   uploads at most 15% of runtime; at most 20 s continuous third-party picture; enforced at the P07 mix gate and at P10.
 - Present-day shots of named places (P03 shot era from 2000) source Wikimedia, DVIDS and stock video first (modern-landmark);
   a P03 shot role of map/document decides that class over narration keywords.
+
+## 2026-10-23 Outside production audit (W711): adopted items and one correction to W710 (director; user: "see what is useful and relevant and what isn't and then fix our entire system to match")
+Disposition table: plan/orders/W711/assessment.md (27 items: ADOPT / ALREADY / REFINE / DEFER / REJECT, each with evidence).
+- Rule (refines W710 B): a section-wide verdict is never reused blindly. A shot may be held or placed over a narration span
+  only when it is admissible for every requirement under that span: an existing pair verdict for that requirement (GENERIC or
+  better), else a deterministic check of the shot's recorded evidence (record-date era, place, mustAvoid, anchor names); a model
+  call only when that check cannot decide. Asset perception stays cached per candidate.
+- P07 (part D) outputs shots with source in/out, timeline in/out, coveredBeatIds, relationship and cutReason; part D is done only
+  when P10 compiles a multi-beat shot and P12 validates it (a planner the renderer cannot execute is not done).
+- P06 mix is measured by narration time (part C, built). The editorial fixture corpus (right/wrong place, wrong era, named person,
+  holds, repeats, cut/no-cut transitions) is part D's acceptance suite; a P12 cut-level review + contact sheet follows D.
+- Documented operator commands must exist (test_documented_npm_commands). No CI duplicate of the release train; supervisor split,
+  config liveness audit, provider health dashboard, budget calibration and portability proof come after EP001.
