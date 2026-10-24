@@ -131,9 +131,11 @@ export function p05Handoff(requirements,queues,finished,config,reason,coverage=n
 }
 export function p05Host(candidate){try{return new URL(candidate.directUrl||candidate.sourceUrl).hostname.toLowerCase();}catch{return "default";}}
 export function p05HostKey(candidate,config){const host=p05Host(candidate);return Object.entries(config.downloadHostGroups||{}).find(([,hosts])=>hosts.includes(host))?.[0]||host;}
+// W738 (EP001 P05 2026-10-24): a task whose run() returned null crashed the whole P05 process inside drain (TypeError reading
+// 'then'); a task now starts on a promise, so a synchronous throw or non-promise return only rejects that task.
 export function createP05Limiter(config,{mode="all",accountCount=Infinity}={}){const active=new Map(),waiting=[];
   const capacity=key=>key.startsWith("host:")?(config.downloadHostConcurrency[key.slice(5)]??config.downloadHostConcurrency.default):key==="route:p05-relevance"?Math.min(config.modelRouteConcurrency["p05-relevance"],accountCount):key==="route:p05-gemini-judge"?(config.modelRouteConcurrency["p05-gemini-judge"]??config.modelRouteConcurrency["p05-claude-judge"]):config.modelRouteConcurrency[key.slice(6)];
-  const drain=()=>{for(let i=0;i<waiting.length;){const task=waiting[i];if(task.keys.every(key=>(active.get(key)||0)<capacity(key))){waiting.splice(i,1);for(const key of task.keys)active.set(key,(active.get(key)||0)+1);task.run().then(task.resolve,task.reject).finally(()=>{for(const key of task.keys)active.set(key,active.get(key)-1);drain();});}else i++;}};
+  const drain=()=>{for(let i=0;i<waiting.length;){const task=waiting[i];if(task.keys.every(key=>(active.get(key)||0)<capacity(key))){waiting.splice(i,1);for(const key of task.keys)active.set(key,(active.get(key)||0)+1);Promise.resolve().then(()=>task.run()).then(task.resolve,task.reject).finally(()=>{for(const key of task.keys)active.set(key,active.get(key)-1);drain();});}else i++;}};
   return (candidate,run)=>new Promise((resolve,reject)=>{const keys=mode==="materialize"?[`host:${p05HostKey(candidate,config)}`,"route:media-triage-visual"]:mode==="relevance"?["route:p05-relevance"]:mode==="judge"?["route:p05-gemini-judge"]:mode==="groups"?["route:p05-requirement-groups"]:[`host:${p05HostKey(candidate,config)}`,"route:p05-relevance","route:media-triage-visual"];waiting.push({keys,run,resolve,reject});drain();});
 }
 

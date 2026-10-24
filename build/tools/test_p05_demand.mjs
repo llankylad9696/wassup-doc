@@ -112,4 +112,9 @@ let routeActive=0,routePeak=0;await Promise.all(["a","b"].map(id=>routeLimit(pai
   const ranked=orderP05Options([ia,commons,fresh],{metadataBands:config.metadataBands,yieldOf,yieldTiers:config.yieldTiers.floors});
   assert.deepEqual(ranked.map(item=>item.candidate.candidateId),["commons-medium","dpla-medium","ia-strong"],"a proven low-yield provider ranks behind measured and untested ones");
   assert.deepEqual(orderP05Options([ia,commons,fresh],{metadataBands:config.metadataBands}).map(item=>item.candidate.candidateId)[0],"ia-strong","no yield evidence: band order");}
+// W738: a run that returns null or throws synchronously rejects its own task; the limiter keeps serving the others.
+{const limit=createP05Limiter(hostConfig,{mode:"relevance"});
+ assert.equal(await limit({candidateId:"null-run",directUrl:"https://x.test/a"},()=>null),null,"a null run settles its task instead of crashing drain");
+ await assert.rejects(limit({candidateId:"sync-throw",directUrl:"https://x.test/b"},()=>{throw new Error("sync");}),/sync/);
+ assert.equal(await limit({candidateId:"ok",directUrl:"https://x.test/c"},async()=>"done"),"done","later tasks still run");}
 console.log("P05 demand tests passed");
