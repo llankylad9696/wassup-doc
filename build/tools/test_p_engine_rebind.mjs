@@ -211,6 +211,27 @@ test("an adoption that changes a file P03 read reopens from P03 only", () => {
   } finally { cleanup(fixture); }
 });
 
+test("W726: when every checkpoint is archived the directory moves in one rename (EP001 rebind 4: 11,249 files, 11 min)", () => {
+  const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"], workUnits: true, changedPaths: ["build/tools/changed.mjs"]});
+  try {
+    writeIdentity(fixture, "P03", {reads: ["build/tools/changed.mjs"]});
+    const live = `build/runtime/checkpoints/${fixture.runId}`;
+    const archived = Array.from({length: 3000}, (_, index) => {
+      const workUnitId = `work-v1-${crypto.createHash("sha256").update(`${fixture.runId}:P04:${index}`).digest("hex")}`, relative = `${live}/${workUnitId}.json`;
+      writeJson(fixture.root, relative, {workUnitId, runId: fixture.runId, stageId: "P04", inputHashes: {}, status: "completed", attempt: 1, retryClass: "none"});
+      return relative;
+    });
+    const startedAt = Date.now();
+    const result = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan: fixture.plan()});
+    const archive = `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_archive/1`;
+    assert.equal(result.row.archivedCheckpoints, true);
+    for (const relative of [archived[0], archived.at(-1)]) assert.ok(fs.existsSync(path.join(fixture.root, archive, "checkpoints", path.basename(relative))));
+    assert.equal(fs.readdirSync(path.join(fixture.root, archive, "checkpoints")).length, archived.length);
+    assert.deepEqual(fs.readdirSync(path.join(fixture.root, live)), [], "the live checkpoint directory stays, empty");
+    assert.ok(Date.now() - startedAt < 60_000, `3,000-checkpoint rebind took ${Date.now() - startedAt} ms`);
+  } finally { cleanup(fixture); }
+});
+
 test("a P11 gate edit reopens P11 onward and archives only their checkpoints", () => {
   const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
   const changed = "build/tools/lib/p_stage_gates/P11.mjs";

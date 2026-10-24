@@ -553,7 +553,17 @@ function archiveStageState({rootPath, episode, runId, archive, reopenedStages, f
     workUnitState.store.deleteWorkUnits(removeKeys);
   }
   let archivedCheckpoints = false;
-  for (const relative of checkpointPaths) archivedCheckpoints = moveRelative(rootPath, relative, `${archive}/checkpoints/${path.posix.basename(relative)}`) || archivedCheckpoints;
+  // W726 (EP001 rebind 4, 2026-10-24): 11,249 P04 checkpoints moved one at a time held the watcher 11 min. When every entry of the
+  // run's checkpoint directory is archived (checkpointArchivePaths verified each is a classified regular file), one directory
+  // rename moves them all; the live directory is recreated empty, as the per-file path leaves it.
+  const checkpointDir = `build/runtime/checkpoints/${runId}`, checkpointArchive = `${archive}/checkpoints`;
+  if (checkpointPaths.length && fs.readdirSync(contained(rootPath, checkpointDir)).length === checkpointPaths.length && !lstatContained(rootPath, checkpointArchive).exists) {
+    lstatContained(rootPath, archive); fs.mkdirSync(contained(rootPath, archive), {recursive: true}); lstatContained(rootPath, archive);
+    renameWithRetry(contained(rootPath, checkpointDir), contained(rootPath, checkpointArchive));
+    fs.mkdirSync(contained(rootPath, checkpointDir), {recursive: true});
+    return true;
+  }
+  for (const relative of checkpointPaths) archivedCheckpoints = moveRelative(rootPath, relative, `${checkpointArchive}/${path.posix.basename(relative)}`) || archivedCheckpoints;
   return archivedCheckpoints;
 }
 
