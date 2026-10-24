@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision, restoreArchivedStage} from "./lib/p_engine_rebind.mjs";
+import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision, restoreArchivedStage, lastPEngineRebindTiming} from "./lib/p_engine_rebind.mjs";
 import {p04LiveGuard} from "./lib/p_stage_runtime.mjs";
 import {stableReuseProjection} from "./lib/reuse_identity.mjs";
 import {stageGateContentHash,computePStageInputIdentity,openStageRetryStore} from "./lib/stage_retry_store.mjs";
@@ -229,6 +229,8 @@ test("W726: when every checkpoint is archived the directory moves in one rename 
     assert.equal(fs.readdirSync(path.join(fixture.root, archive, "checkpoints")).length, archived.length);
     assert.deepEqual(fs.readdirSync(path.join(fixture.root, live)), [], "the live checkpoint directory stays, empty");
     assert.ok(Date.now() - startedAt < 60_000, `3,000-checkpoint rebind took ${Date.now() - startedAt} ms`);
+    assert.ok(lastPEngineRebindTiming().listings <= 1, "W726: one work-unit listing per rebind (each reads every row file)");
+    assert.ok(fs.readFileSync(new URL("./lib/p_engine_rebind.mjs", import.meta.url), "utf8").includes('plan = timed("planMs", () => planPEngineRebind({root, episode, job}))'), "planning inside the rebind shares the listing");
   } finally { cleanup(fixture); }
 });
 

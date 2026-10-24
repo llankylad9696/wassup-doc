@@ -231,10 +231,23 @@ function receiptIsCurrent(root, episode, stageId, runId) {
     return receipt.runId === runId ? {bytes, receipt, hash: shaBytes(bytes)} : null;
   } catch { return null; }
 }
+// W726 (EP001 rebind 5, 2026-10-25): a prefix listing reads every row file in the store (73,957 files, 336 MB, 97% of them
+// episode-scoped P05 pair units), 30-60 s each, and one rebind listed the run's units several times. Inside applyPEngineRebind the
+// run's listing is taken once and shared by planning and archiving (rows are deleted only after the last read).
+let runUnitsMemo = null, lastRebindTiming = null;
+export const lastPEngineRebindTiming = () => lastRebindTiming;
+const rebindTimings = {listings: 0, listingMs: 0};
+const timed = (name, fn) => { const startedAt = Date.now(); try { return fn(); } finally { rebindTimings[name] = (rebindTimings[name] || 0) + Date.now() - startedAt; } };
 function workUnitsForStages(root, runId, stages) {
-  const store = openStageRetryStore({root});
-  // One listing of the run's units (each listing reads every row file), then filter per stage.
-  const runUnits = store.listWorkUnits({prefix: `${runId}:`}), prefixes = stages.map(stageId => `${runId}:${stageId}:`);
+  const store = openStageRetryStore({root}), memoKey = `${path.resolve(root)}|${runId}`;
+  let runUnits = runUnitsMemo?.key === memoKey ? runUnitsMemo.rows : null;
+  if (!runUnits) {
+    const startedAt = Date.now();
+    runUnits = store.listWorkUnits({prefix: `${runId}:`});
+    rebindTimings.listings += 1; rebindTimings.listingMs += Date.now() - startedAt;
+    if (runUnitsMemo) runUnitsMemo = {key: memoKey, rows: runUnits};
+  }
+  const prefixes = stages.map(stageId => `${runId}:${stageId}:`);
   const rows = Object.fromEntries(Object.entries(runUnits).filter(([key]) => prefixes.some(prefix => key.startsWith(prefix))));
   return {store, rows};
 }
@@ -567,7 +580,16 @@ function archiveStageState({rootPath, episode, runId, archive, reopenedStages, f
   return archivedCheckpoints;
 }
 
-export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind({root, episode, job})} = {}) {
+export function applyPEngineRebind(args = {}) {
+  runUnitsMemo = {key: null, rows: null}; for (const key of Object.keys(rebindTimings)) delete rebindTimings[key]; rebindTimings.listings = 0; rebindTimings.listingMs = 0;
+  const startedAt = Date.now();
+  try { return applyPEngineRebindOnce(args); }
+  finally {
+    runUnitsMemo = null; lastRebindTiming = {totalMs: Date.now() - startedAt, ...rebindTimings};
+    console.log(`REBIND_TIMING ${JSON.stringify({totalMs: Date.now() - startedAt, ...rebindTimings})}`);
+  }
+}
+function applyPEngineRebindOnce({root, episode, job, plan = timed("planMs", () => planPEngineRebind({root, episode, job}))} = {}) {
   if (!plan?.required) return plan;
   console.log(`REBIND_DECISION ${JSON.stringify({action:plan.action,reason:plan.reason,code:plan.code||null,component:plan.component||null,decisionRow:plan.decisionRow||null,differingComponents:plan.differingComponents||[],firstReopened:plan.firstReopened||null})}`);
   if (plan.action !== "rebind") {
@@ -599,7 +621,7 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
   const latest = latestPEngineRebind({root: rootPath, episode, runId}), ledger = rebindLedgerFile(rootPath, episode, runId);
   if (fs.existsSync(ledger) && !latest && fs.readFileSync(ledger, "utf8").trim()) throw new Error("engine rebind ledger is malformed");
   const seq = (latest?.seq || 0) + 1, archive = `build/runtime/pipeline/${episode}/runs/${runId}/rebind_archive/${seq}`;
-  const archivedCheckpoints = archiveStageState({rootPath, episode, runId, archive, reopenedStages: plan.reopenedStages || [], firstReopened: plan.firstReopened, archiveCheckpoints: plan.archiveCheckpoints});
+  const archivedCheckpoints = timed("archiveMs", () => archiveStageState({rootPath, episode, runId, archive, reopenedStages: plan.reopenedStages || [], firstReopened: plan.firstReopened, archiveCheckpoints: plan.archiveCheckpoints}));
   const row = appendPEngineRebind({root: rootPath, episode, runId, row: {
     fromEngineCommit: plan.base.engineCommit, fromAdoptedEngineTreeHash: plan.base.adoptedEngineTreeHash,
     engineCommit: plan.head, adoptedEngineTreeHash: currentAdoptedTree(rootPath, computeEngineTreeHash),
