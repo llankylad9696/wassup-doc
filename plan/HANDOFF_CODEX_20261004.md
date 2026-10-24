@@ -7580,3 +7580,13 @@ NEXT: watch P05 on 19db213 (expect few Haiku waves; verify Gemini 429s are per-k
 - Throughput note: ~24 RPM vs ~285 RPM free-tier capacity (19 keys x 15); check later whether engine pacing/concurrency
   caps it below need (the unjudged pool ~2,300 candidates fits the 4 h budget at this rate).
 NEXT: P05 ends (pool judged or budget) -> P06. If < 0.55: P04 breadth for designed-only spans. Ship speed-up order (UPDATE 573).
+
+## UPDATE 575 (2026-10-24 ~09:00Z, Opus): SAFE TO SWITCH (weekly 96%); P05 running on W717; W718 throughput order written
+- EP001 P05 run cd70e9e8 (engine 19db213) running, Gemini-only judging, 0 429s, 0 Haiku waves. Leave it running: verdicts are
+  reused, so the W718 ship only makes the remainder faster (adoption restarts with reuse).
+- User 2026-10-24: P05 must run at maximum speed (target ~285 judge calls/min, the 19-key capacity; now ~16-24/min).
+  Diagnosis + plan: plan/orders/W718/W718.opus.md (judge concurrency 10, CPU-bound event loop, 9 MB admission state, wave gaps).
+- Session-local loops (auto-submitter, waiters) die with this session; with W717 no Haiku waves are expected, but if
+  pending-groups shows titanic-works Haiku ids, answer them (UPDATE 570 steps 1-2).
+NEXT ACCOUNT: 1) read W718.opus.md; profile P05 (cpu profile at stage exit, or attach a short --cpu-prof run) and confirm the
+  binding constraint; 2) build W718 + the UPDATE 573 ship speed-up items as ONE ship; 3) P06 after P05; if < 0.55, P04 breadth.
