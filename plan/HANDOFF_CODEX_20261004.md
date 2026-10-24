@@ -7529,3 +7529,14 @@ NEXT: P05 reopens with all verdicts reused -> answer Haiku waves (UPDATE 567 how
 - This account will stop at ~99% weekly. Next account: restart the auto-submitter loop + a waiter and keep answering waves
   (UPDATE 567 how-to). Session-local batching waiter: once requests wait, gather up to 5 min or 5+ ids, then dispatch.
 NEXT: P05 ends (budget or pool) -> P06 placeable projection. If < 0.55 with the pool judged: P04 breadth for unplaceable beats.
+
+## UPDATE 570 (2026-10-24 ~05:05Z, Opus): account at 98% weekly - SAFE TO SWITCH; EP001 P05 still running
+- EP001 P05 run 56ee7d0b (engine 733fee6, 4 h budget): 100 min elapsed, PROGRESSING; bridge queue empty at 05:03Z. ~30 Haiku waves
+  answered this run, all submitted. Gemini flash-lite 429 on all keys (free-tier RPD) slows judging; it resets at Pacific midnight.
+- Running background loops in the old session die with it. NEXT ACCOUNT, first actions:
+  1. node plan/tools/claude_bridge.mjs register; start an auto-submitter loop (submit-answers every 30 s).
+  2. Loop: node plan/tools/claude_bridge.mjs pending-groups -> titanic-works ids (skip 4a1626d2) -> bridge-haiku agents, 5-6 ids
+     each (brief: read prompts/<id>.md + images, write answers/<id>.txt only, exact output format, judge strictly).
+  3. When P05 ends: read P05_DEMAND / P05_SECTION_BORROW lines (channels/titanic-works/build/runtime/autopilot_watch.stdout.log)
+     and the P06 result (watch_p_job.mjs --once). P06 measures placeable real share (W715); target 0.55 is a channel lock.
+  4. If P06 < 0.55 after P05 judged the pool: P04 breadth for the unplaceable beats (designedOnlySpans in the P06 message).
