@@ -18,7 +18,7 @@ function context(services){return {root,episode,runId,stageId:"P05",policy:{prod
 let fullDownloads=0,previewDownloads=0,fullReviews=0,verdict="REJECT";const materializedIds=new Set();
 function services(){return {downloadMedia:async(url,destination,{maxBytes})=>{if(url.includes("thumb"))previewDownloads++;else fullDownloads++;const bytes=Buffer.from("preview fixture");assert(bytes.length<=maxBytes);fs.writeFileSync(destination,bytes);},
   materializeCandidate:async({candidate})=>{if(!materializedIds.has(candidate.candidateId)){fullDownloads++;materializedIds.add(candidate.candidateId);}const file=path.join(work,`full-${candidate.candidateId}.mp4`);if(!fs.existsSync(file))fs.writeFileSync(file,"full fixture media");return {file,sourceHash:hash("full fixture media"),probe:{status:"PASS",measured:{fileSha256:hash("full fixture media"),bytes:18,width:1280,height:720,durationMs:8000,codec:"h264"}}};},
-  p05MaterializationGate:async(_candidate,run)=>run(),p05VisualJudge:async({previewFiles})=>{if(previewFiles){return {schemaVersion:"VisualAssessmentV1",verdict:verdict==="REJECT"?"MISMATCH":"MATCH",score:verdict==="REJECT"?0:90,caption:"fixture preview",shotScale:null,violated:[],imageSha256:hash("preview-sheet"),model:"claude-haiku-5-5",requestId:"preview",grade:verdict,judgementKey:hash("preview-key")};}fullReviews++;return {schemaVersion:"VisualAssessmentV1",verdict:"MATCH",score:90,caption:"full media reviewed",shotScale:null,violated:[],imageSha256:hash("full-sheet"),model:"claude-haiku-5-5",requestId:"full",grade:"IDEAL",judgementKey:hash("full-key")};},
+  p05MaterializationGate:async(_candidate,run)=>run(),p05VisualJudge:async({previewFiles,remoteIndex})=>{if(previewFiles||remoteIndex){return {schemaVersion:"VisualAssessmentV1",verdict:verdict==="REJECT"?"MISMATCH":"MATCH",score:verdict==="REJECT"?0:90,caption:"fixture preview",shotScale:null,violated:[],imageSha256:hash("preview-sheet"),model:"claude-haiku-5-5",requestId:"preview",grade:verdict,judgementKey:hash("preview-key")};}fullReviews++;return {schemaVersion:"VisualAssessmentV1",verdict:"MATCH",score:90,caption:"full media reviewed",shotScale:null,violated:[],imageSha256:hash("full-sheet"),model:"claude-haiku-5-5",requestId:"full",grade:"IDEAL",judgementKey:hash("full-key")};},
   p05Relevance:async()=>({status:"VALUE",value:{queryTerms:["dam"],matchedTerms:["dam"],coverage:1,score:90,warning:false},authoredBy:{provider:"fixture",model:"fixture"},routeVersion:"fixture"})};}
 try{
   prepare();
@@ -44,10 +44,31 @@ try{
   await checkpointPair(context(services()),{candidate:selfImage,requirement},null);
   assert.equal(previewDownloads,before.previewDownloads,"the original is never downloaded as its own preview");assert.equal(fullDownloads,before.fullDownloads+1,"one transfer");
   before=counts();let sampled=null;
-  const selfVideo={...makeCandidate("self-video",67846377),directUrl:"http://media.example.test/film.mp4",thumbnailUrl:"http://media.example.test/film.mp4"};
-  const remoteRejected=await checkpointPair(context({...services(),sampleRemoteVideoFrames:async(url,base,options)=>{sampled={url,...options};const frames=[0,1].map(i=>`${base}-${i}.jpg`);for(const frame of frames)fs.writeFileSync(frame,"frame");return frames;}}),{candidate:selfVideo,requirement},null);
-  assert.equal(sampled.url,"https://media.example.test/film.mp4","sampled over HTTPS from the media itself");assert.equal(sampled.frames,6);
+  const selfVideoBase=makeCandidate("self-video",67846377),selfVideo={...selfVideoBase,technical:{...selfVideoBase.technical,durationMs:120000},directUrl:"http://media.example.test/film.mp4",thumbnailUrl:"http://media.example.test/film.mp4"};
+  const remoteRejected=await checkpointPair(context({...services(),remoteVideoDurationMs:async()=>120000,indexRemoteVideoScenes:async(options)=>{sampled=options;const dir=path.join(work,"remote-index");fs.mkdirSync(dir,{recursive:true});const scenes=[0,1,2].map(k=>{fs.writeFileSync(path.join(dir,`000${k}.jpg`),"frame");return {startMs:k*40000,endMs:(k+1)*40000,imageSha256:hash(String(k))};});return {schemaVersion:1,durationMs:options.durationMs,scenes,dir};}}),{candidate:selfVideo,requirement},null);
+  assert.equal(sampled.url,"https://media.example.test/film.mp4","scanned over HTTPS from the media itself");assert.equal(sampled.segments,12,"one keyframe per 10 s of film");
   assert.ok(closedBeforeContent(remoteRejected),"remote keyframes reject before any transfer");assert.deepEqual(counts(),before);
+
+  // (c1c) W730: an accepted film is cut where the judge located the shot. A 2 h film (24 x 5 min segments) is located coarse, the best
+  // segment is rescanned on its own, and both transfers of the pair request the same window; the check's moments are in clip time.
+  {
+    const scans=[],windows=[];let judgeCalls=0;
+    const longFilm={...selfVideoBase,candidateId:"long-film",technical:{...selfVideoBase.technical,durationMs:7_200_000},directUrl:"https://media.example.test/long.mp4",thumbnailUrl:"https://media.example.test/long.mp4"};
+    const accept=(extra={})=>({schemaVersion:"VisualAssessmentV1",verdict:"MATCH",score:90,caption:"high scalers",shotScale:null,violated:[],imageSha256:hash("scan"),model:"claude-haiku-5-5",requestId:"scan",grade:"IDEAL",judgementKey:hash(`scan-${judgeCalls}`),...extra});
+    const located=await checkpointPair(context({...services(),
+      indexRemoteVideoScenes:async input=>{const options={startMs:0,endMs:input.durationMs,...input};scans.push(options);const span=options.endMs-options.startMs,dir=path.join(work,`scan-${options.startMs}`);fs.mkdirSync(dir,{recursive:true});
+        const scenes=Array.from({length:options.segments},(_,k)=>{fs.writeFileSync(path.join(dir,`${String(k).padStart(4,"0")}.jpg`),"frame");return {startMs:options.startMs+Math.round(span*k/options.segments),endMs:options.startMs+Math.round(span*(k+1)/options.segments),imageSha256:hash(`${options.startMs}-${k}`)};});
+        return {schemaVersion:1,durationMs:options.durationMs,scenes,dir};},
+      p05VisualJudge:async({remoteIndex})=>{judgeCalls++;if(!remoteIndex)return accept();return remoteIndex.scenes[0].startMs===0?accept({bestScenes:[{sceneIndex:10,score:90}]}):accept({bestScenes:[{sceneIndex:3,score:92},{sceneIndex:4,score:80}]});},
+      materializeCandidate:async args=>{windows.push(args.clipWindow);const file=path.join(work,"long-clip.mp4");fs.writeFileSync(file,"clip bytes");
+        return {file,sourceHash:hash("clip bytes"),derivative:{kind:"clip",sourceStartMs:Math.round(args.clipWindow.startSec*1000),sourceDurationMs:Math.round(args.clipWindow.durationSec*1000)},probe:{status:"PASS",measured:{fileSha256:hash("clip bytes"),bytes:10,width:1920,height:1080,durationMs:24000,codec:"h264"}}};}}),
+      {candidate:longFilm,requirement},null);
+    assert.equal(scans.length,2,"coarse scan, then the best 5 min segment rescanned");assert.deepEqual([scans[1].startMs,scans[1].endMs,scans[1].segments],[3_000_000,3_300_000,24]);
+    // Fine scenes are 12.5 s: scene 3 = 3037.5-3050 s, scene 4 joins (80 >= 92-20) -> 3037.5-3062.5 s + 2 s handles = 29 s.
+    assert.deepEqual(windows[0],{startSec:3035.5,durationSec:29},"cut where the shot is, 50 minutes in");assert.ok(windows.every(w=>JSON.stringify(w)===JSON.stringify(windows[0])),"both transfers request one window");
+    assert.deepEqual(located.reviewed.check.moments.map(row=>[row.startMs,row.endMs,row.score]),[[2000,14500,92],[14500,27000,80]],"moments in clip time");
+    assert.equal(located.reviewed.check.momentIndex.status,"INDEXED");assert.equal(located.reviewed.check.momentIndex.durationMs,29000);
+  }
 
   // (c1b) A preview over the engine transfer ceiling falls through to the candidate's own review instead of deferring the pair.
   before=counts();

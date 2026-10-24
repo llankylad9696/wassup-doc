@@ -500,3 +500,13 @@ consecutive 429s back off 5 s -> 60 s per key, reset on success. Judge concurren
 Rule: size never defers or rejects a pair. A self-preview is not a preview (images transfer once; videos are previewed by 6 keyframes
 read by HTTP range: ~7 s per frame vs 199 s for a 68 MB SVS film); no preview size limit (user); an original over the transfer ceiling
 is fetched as a 30 s clip from 10% in (video) or a 3840 px rendition streamed through ffmpeg (image). Orders plan/orders/W728/W728.opus.md.
+
+## 2026-10-24 Oversized film clips located by the judge (W730; user: "how does it know which section to grab ... how would a top professional approach this")
+W729's fixed 30 s from 10% in was blind. Rule: an oversized film without a real preview is scanned remotely (one keyframe per 10 s, at
+most 24) and judged as a numbered scene grid through the same judge and bestScenes the local W510 moment index uses (a pre-transfer
+judgement, never through the requirement coordinator). A best segment longer than the clip is rescanned on its own (coarse to fine).
+The window covers the best scenes (neighbours within the continuation drop) plus 2 s handles within 30 s, cut frame-accurately
+(re-encoded; a stream-copy cut snaps to the previous keyframe), requested identically by both transfers of the pair, named by its
+window so one film's clips never collide, kept out of the source store, and its moments are recorded in clip time for P10. Remote
+review applies only to big or unknown-size originals. Live: SVS 68 s film scanned in 13.5 s; 12 s clip in 9 s starting at 0.000.
+Order plan/orders/W730/W730.opus.md.

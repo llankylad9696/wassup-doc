@@ -9,7 +9,8 @@ import {spawnSync} from "node:child_process";
 import {probeMediaTechnical,probeMediaTechnicalAsync} from "./media_probe.mjs";
 import {hashFileCached} from "./media_process.mjs";
 import {currentMediaUrl} from "./media_url_migrations.mjs";
-import {sampleRemoteVideoFrames} from "./remote_media.mjs";
+import {indexRemoteVideoScenes,remoteVideoDurationMs} from "./remote_media.mjs";
+import {loadMomentPolicy} from "./p05_moment_index.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {contractHash, sha256} from "./provider_contracts.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
@@ -51,7 +52,7 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
 }
 
 /** Resolve bytes only into the current run's transient episode workspace and bind their source recipe. */
-export async function materializePSource({context,candidate,requirement,fairUseAdmission=null}={}) {
+export async function materializePSource({context,candidate,requirement,fairUseAdmission=null,clipWindow=null}={}) {
   if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate has no supported current rights evidence",asset:null,file:null,qualification:null};
   const customMaterializer=context?.services?.materializeCandidate;
   let materializer=customMaterializer;
@@ -62,7 +63,7 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   const expectedMediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate?.mediaType]||candidate?.mediaType;
   let resolved;
   try{
-    resolved=await materializer({context,candidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
+    resolved=await materializer({context,candidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId,...(clipWindow?{clipWindow}:{})});
     if(resolved?.schemaVersion==="PCandidateMaterializationV1")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256,qualification:null};
     else if(typeof resolved?.file!=="string"&&typeof resolved?.relativePath==="string")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256};
   }catch(error){if(error?.code==="AUTH_UNAVAILABLE")return {status:"UNKNOWN",reason:error.message,asset:null,file:null,qualification:null};throw error;}
@@ -79,7 +80,7 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   const exactRightsHash=resolved.rightsReceiptHash||crypto.createHash("sha256").update(JSON.stringify({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:sourceHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance.contractHash,checkHash:null})).digest("hex");
   const recipe={providerId:candidate.providerId,sourceUrl:candidate.directUrl,providerItemId:candidate.providerItemId,contractHash:candidate.provenance.contractHash,parametersHash:resolved.recipeHash||null};
   const asset={assetId:`asset-v1-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${sourceHash}`).digest("hex")}`,candidateId:candidate.candidateId,kind:mediaKind,path:relative,sourceHash,rightsReceiptHash:exactRightsHash,recipe,geometry:Number.isInteger(candidate.technical.width)&&Number.isInteger(candidate.technical.height)?{width:candidate.technical.width,height:candidate.technical.height}:null,probeHash:sourceHash,lifetime:"transient-candidate",inputHashes:{candidate:crypto.createHash("sha256").update(JSON.stringify(candidate)).digest("hex")}};
-  return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||await probePSourceTechnicalAsync({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
+  return {status:"MATERIALIZED",file,sourceHash,asset,derivative:resolved.derivative||null,qualification:resolved.qualification||null,probe:resolved.probe||await probePSourceTechnicalAsync({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
 }
 
 async function materializeP05Preview({context,candidate,requirement,previewUrl:declaredPreviewUrl,index,maxBytes}={}){
@@ -102,6 +103,34 @@ async function materializeP05Preview({context,candidate,requirement,previewUrl:d
     fs.renameSync(part,destination);
   }catch(error){fs.rmSync(part,{force:true});throw error;}
   return destination;
+}
+
+/** W730: the judged scene with the highest score in a remote scan, or null when the judge named none. */
+export function bestRemoteScene({index,assessment}){const row=[...(assessment?.bestScenes||[])].filter(item=>index.scenes[item.sceneIndex]).sort((a,b)=>b.score-a.score)[0];return row?index.scenes[row.sceneIndex]:null;}
+/**
+ * W730: the clip window around the judged scenes of a remote scan (film time) and the moments it carries (clip time). The best scene
+ * anchors it; neighbouring scenes join, best first, while they score within the moment policy's continuation drop and the span plus
+ * clipPadMs either side fits videoClipSec. No named scene leaves the window null (the transfer's fixed fallback applies).
+ */
+export function remoteClipWindow({index,assessment,remote,policy}){
+  const ranked=[...(assessment?.bestScenes||[])].filter(row=>index.scenes[row.sceneIndex]).sort((a,b)=>b.score-a.score);
+  if(!ranked.length)return {clipWindow:null,clipMoments:null};
+  const film=Number(index.durationMs),cap=Number(remote.videoClipSec)*1000,pad=Number(remote.clipPadMs)||0,score=new Map(ranked.map(row=>[row.sceneIndex,row.score]));
+  const best=ranked[0],floor=best.score-policy.continuationScoreDrop,fits=(a,b)=>index.scenes[b].endMs-index.scenes[a].startMs+2*pad<=cap;
+  let lo=best.sceneIndex,hi=best.sceneIndex;
+  for(;;){
+    const left=lo-1,right=hi+1,options=[];
+    if(left>=0&&(score.get(left)??-1)>=floor&&fits(left,hi))options.push({score:score.get(left),side:-1});
+    if(right<index.scenes.length&&(score.get(right)??-1)>=floor&&fits(lo,right))options.push({score:score.get(right),side:1});
+    if(!options.length)break;
+    if(options.sort((a,b)=>b.score-a.score)[0].side<0)lo--;else hi++;
+  }
+  let startMs=Math.max(0,index.scenes[lo].startMs-pad),endMs=Math.min(film,index.scenes[hi].endMs+pad);
+  if(endMs-startMs>cap){const anchor=index.scenes[best.sceneIndex],mid=(anchor.startMs+anchor.endMs)/2;startMs=Math.max(0,Math.round(mid-cap/2));endMs=Math.min(film,startMs+cap);startMs=Math.max(0,endMs-cap);}
+  const clipMoments=[];
+  for(let k=lo;k<=hi;k++){if(!score.has(k))continue;const scene=index.scenes[k],a=Math.max(scene.startMs,startMs)-startMs,b=Math.min(scene.endMs,endMs)-startMs;if(b>a)clipMoments.push({startMs:Math.round(a),endMs:Math.round(b),score:score.get(k),caption:String(assessment.caption||"").slice(0,160)});}
+  clipMoments.sort((a,b)=>b.score-a.score||a.startMs-b.startMs);
+  return {clipWindow:{startSec:startMs/1000,durationSec:(endMs-startMs)/1000},clipMoments:clipMoments.slice(0,policy.maximumMoments)};
 }
 
 const MIME_BY_CODEC=Object.freeze({png:"image/png",mjpeg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",h264:"video/mp4",hevc:"video/mp4",vp9:"video/webm",av1:"video/mp4",mp3:"audio/mpeg",aac:"audio/aac",flac:"audio/flac",vorbis:"audio/ogg",opus:"audio/ogg",pcm_s16le:"audio/wav",pcm_s24le:"audio/wav"});
@@ -143,15 +172,18 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   const previewUrls=[...(Array.isArray(previewFrames)?previewFrames:[]),...(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&candidate.thumbnailUrl?[candidate.thumbnailUrl]:[])].filter(value=>typeof value==="string"&&value.trim()&&mediaIdentity(value)!==ownMedia).slice(0,Number(preview.maxFrames)||0);
   // Remote review pays only when the original is big or of unknown size; a small film is cheaper to fetch and review whole.
   const remoteBytes=Number.isFinite(candidate?.technical?.bytes)?Number(candidate.technical.bytes):knownBytes;
-  const remoteFrames=["video","open-video"].includes(candidate?.mediaType)&&!previewUrls.length&&/^https:\/\//i.test(ownMedia)&&Number(remote.previewFrames)>0&&!(remoteBytes!==null&&remoteBytes<Number(preview.minCandidateBytes));
+  const remoteFrames=["video","open-video"].includes(candidate?.mediaType)&&!previewUrls.length&&/^https:\/\//i.test(ownMedia)&&Number(remote.scanMaxSegments)>0&&!(remoteBytes!==null&&remoteBytes<Number(preview.minCandidateBytes));
   const byteCount=knownBytes,qualifiesPreview=(previewUrls.length>0||remoteFrames)&&
     (candidate.mediaType==="video"||candidate.mediaType==="open-video"||byteCount===null||byteCount>=Number(preview.minCandidateBytes));
-  let previewFiles=[];
+  let previewFiles=[],remoteIndex=null,clipWindow=null,clipMoments=null;
   if(context.stageId==="P05"&&qualifiesPreview){
     if(remoteFrames){
-      const base=path.join(path.resolve(context.root,"videos",context.episode,"_work",context.runId),`preview-remote-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${ownMedia}`).digest("hex")}`);
-      const sample=()=>(context.services?.sampleRemoteVideoFrames||sampleRemoteVideoFrames)(ownMedia,base,{frames:Number(remote.previewFrames),maxEdge:Number(remote.previewFrameMaxEdge)||1280,durationMs:Number(candidate?.technical?.durationMs)>0?Number(candidate.technical.durationMs):null,timeout:Number(remote.frameTimeoutMs)||60000});
-      previewFiles=await (gate?gate(candidate,sample):sample());
+      // W730: the whole film is scanned remotely as equal time segments (one keyframe each) and judged as a numbered scene grid, so
+      // the judge says WHERE the shot is; the clip is then cut around those scenes, never at a fixed offset.
+      const filmMs=Number(candidate?.technical?.durationMs)>0?Number(candidate.technical.durationMs):await (context.services?.remoteVideoDurationMs||remoteVideoDurationMs)(ownMedia,{timeout:Number(remote.frameTimeoutMs)||60000});
+      const segments=Math.max(1,Math.min(Number(remote.scanMaxSegments)||24,Math.ceil(filmMs/(Number(remote.scanIntervalMs)||10000))));
+      const scan=()=>(context.services?.indexRemoteVideoScenes||indexRemoteVideoScenes)({root:context.root,episode:context.episode,url:ownMedia,durationMs:filmMs,segments,maxEdge:Number(remote.scanFrameMaxEdge)||256,timeout:Number(remote.frameTimeoutMs)||60000});
+      remoteIndex=await (gate?gate(candidate,scan):scan());
     }else{
       // The preview transfer has no size limit of its own (user 2026-10-24); the engine transfer ceiling only guards memory, and a
       // preview over it falls through to the candidate's own transfer instead of deferring the pair.
@@ -159,9 +191,19 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
       catch(error){if(error?.code!=="PROVIDER_CONTENT_TOO_LARGE")throw error;previewFiles=[];}
     }
   }
-  if(context.stageId==="P05"&&qualifiesPreview&&previewFiles.length){
+  if(context.stageId==="P05"&&qualifiesPreview&&(previewFiles.length||remoteIndex)){
     const services=await import("./p_production_media_services.mjs"),visualJudge=context.services?.p05VisualJudge||services.createProductionMediaServices({context}).p05VisualJudge;
-    const previewAssessment=await visualJudge({candidate,requirement,file:previewFiles[0],previewFiles,mediaKind:"image"});
+    const previewAssessment=await visualJudge(remoteIndex?{candidate,requirement,remoteIndex}:{candidate,requirement,file:previewFiles[0],previewFiles,mediaKind:"image"});
+    if(remoteIndex&&previewAssessment?.grade!=="REJECT"){
+      // Coarse to fine: a best segment longer than the clip (a long film at 24 segments) is scanned again on its own and judged once more.
+      let located={index:remoteIndex,assessment:previewAssessment};const best=bestRemoteScene(located),capMs=Number(remote.videoClipSec)*1000;
+      if(best&&best.endMs-best.startMs>capMs){
+        const fine=()=>(context.services?.indexRemoteVideoScenes||indexRemoteVideoScenes)({root:context.root,episode:context.episode,url:ownMedia,durationMs:remoteIndex.durationMs,startMs:best.startMs,endMs:best.endMs,segments:Math.max(2,Math.min(Number(remote.scanMaxSegments)||24,Math.ceil((best.endMs-best.startMs)/(Number(remote.scanIntervalMs)||10000)))),maxEdge:Number(remote.scanFrameMaxEdge)||256,timeout:Number(remote.frameTimeoutMs)||60000});
+        const sub=await (gate?gate(candidate,fine):fine()),subAssessment=await visualJudge({candidate,requirement,remoteIndex:sub});
+        if(subAssessment?.grade!=="REJECT"&&subAssessment?.bestScenes?.length)located={index:sub,assessment:subAssessment};
+      }
+      ({clipWindow,clipMoments}=remoteClipWindow({...located,remote,policy:loadMomentPolicy()}));
+    }
     if(previewAssessment?.grade==="REJECT"){
       const reason=`preview-reject: ${previewAssessment.caption||previewAssessment.judgeReason||"judge rejected preview"}`;
       const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"preview only; media not transferred",evidenceRef:null},observation,visualAssessment:previewAssessment});
@@ -172,7 +214,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
       return {check,checkContext,materialization:null,checkedCandidate:candidate,adjudication:null,relevanceReceipt:projected.relevanceReceipt?{...projected.relevanceReceipt,candidateHash:`sha256:${projected.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${projected.relevanceReceipt.requirementHash}`} : null};
     }
   }
-  const materialization=mediaProbe?null:await (gate?gate(candidate,()=>materializePSource({context,candidate,requirement,fairUseAdmission})):materializePSource({context,candidate,requirement,fairUseAdmission}));
+  const materialization=mediaProbe?null:await (gate?gate(candidate,()=>materializePSource({context,candidate,requirement,fairUseAdmission,clipWindow})):materializePSource({context,candidate,requirement,fairUseAdmission,clipWindow}));
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
   const measured=probe?.measured||{};
   // The probe reports a codec, not a MIME type; derive it from the measured codec or the materialized file.
@@ -220,7 +262,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     if((!assessmentCheck?.ok||!assessmentCheck.satisfied)&&row?.reason!=="visual-context-mismatch"&&!gradedUnviolated){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
   }
   if(materialization?.status==="MATERIALIZED"){
-    const bind=()=>(context.services?.materializeCandidate||services.materializeCandidate)({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});
+    const bind=()=>(context.services?.materializeCandidate||services.materializeCandidate)({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId,...(clipWindow?{clipWindow}:{})});
     const bound=await (gate?gate(candidate,bind):bind());/* asset rights are candidate+bytes scoped so one source can serve many requirements; the pair binding lives in PCheckedPairV1 */
     materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
     materialization.asset.recipe.parametersHash=bound.recipeHash;
@@ -229,5 +271,6 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   let adjudication=null;
   const bindPair=(check,ctx)=>{check.checkedPair=buildPCheckedPair({candidate:scoredCandidate,requirement,check,checkContext:ctx,materialization,observation:visualAssessment?{geminiObservation:observation,visualAssessment}:observation,adjudicationReceipt:check.opusAdjudicationReceipt,routeVersion:relevance.routeVersion||null,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex"),modelVersion:relevance.authoredBy?.model||null,excerptWindow:windowResult.window});if(visualAssessment)check.checkedPair.visualAssessment=visualAssessment;return check;};
   if(stageId==="P05"&&initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))throw Object.assign(new Error("P05 relevance unresolved after the Gemini -> Haiku ladder"),{code:"TRANSPORT_FAILURE",retryClass:"ladder-unresolved"});
-  const result=bindPair(initial,checkContext);if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,visualAssessment,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};
+  const result=bindPair(initial,checkContext);
+  if(clipMoments?.length&&materialization?.derivative?.kind==="clip"){result.moments=clipMoments;result.momentIndex={status:"INDEXED",sourceSha256:materialization.sourceHash,durationMs:materialization.derivative.sourceDurationMs,sceneCount:clipMoments.length,reason:null};}if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,visualAssessment,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};
 }

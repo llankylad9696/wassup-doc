@@ -75,7 +75,7 @@ function rightsReceiptHash(candidate,receipt){
   return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
 }
 
-async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId,requirement,fairUseAdmission=null}){
+async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId,requirement,fairUseAdmission=null,clipWindow=null}){
   if(!candidate||!candidate.candidateId||!runId||runId!==context.runId)throw fail("MISSING_FIELD","candidate and current run identity are required");
   const mediaKind=kindOf(candidate.mediaType);
   if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
@@ -95,7 +95,9 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const rawExtension=path.extname(urlPath(ownedPath||candidate.directUrl||"")).toLowerCase();
   const extension=/^\.(mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|jpg|jpeg|png|webp|gif|tif|tiff|bmp|svg|mp3|wav|m4a|aac|ogg|flac|json|glb|gltf|pdf)$/.test(rawExtension)?rawExtension:({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
   const sourceObjectKey=sha(`${candidate.providerId}\0${candidate.providerItemId}\0${candidate.contentHash||sha(candidate)}`);
-  const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${extension}`);
+  // W730: a windowed request names its window, so a clip of one moment is never served as another beat's moment of the same film.
+  const windowed=Number(clipWindow?.durationSec)>0?`-w${Math.round(clipWindow.startSec*1000)}-${Math.round(clipWindow.durationSec*1000)}`:"";
+  const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${windowed}${extension}`),derivativeFile=`${file}.derivative.json`;
   const sourceIdentity=!ownedPath&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
   let bytes=null;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
@@ -140,23 +142,26 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
     const {download}=await import("./http.mjs");
     const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
-    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,oversized:oversizedMediaPolicy(root),...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
+    const transfer=await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,oversized:oversizedMediaPolicy(root)?{...oversizedMediaPolicy(root),window:clipWindow}:null,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
     bytes=fs.readFileSync(file);
+    if(transfer?.receipt?.derivativeWindow)fs.writeFileSync(derivativeFile,JSON.stringify({kind:transfer.receipt.transferKind,...transfer.receipt.derivativeWindow}));
     }
   }
+  // A clip or rendition is not the source: it keeps its own identity and never enters the source store.
+  let derivative=null;try{derivative=JSON.parse(fs.readFileSync(derivativeFile,"utf8"));}catch{derivative=null;}
   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
   const contentSha256=sha(bytes);
-  if(candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
+  if(!derivative&&candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
   else fs.writeFileSync(file,bytes,{flag:"wx"});
-  try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
+  if(!derivative)try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
   const relativePath=path.relative(root,file).replaceAll("\\","/");
   // Owned files and generated audio have no search-provider contract; their technical probe uses the engine defaults.
   const generatedAudio=["music","sfx"].includes(candidate.mediaType)&&audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType}).acquisition==="generated";
   const providerContract=candidate.providerId==="owned-library"||generatedAudio?{}:loadProviderContract(root,candidate.providerId);
   rememberFileHash(file,contentSha256);
   const probe=await probePSourceTechnicalAsync({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
-  const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
+  const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,...(derivative?{derivative}:{}),rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
   const errors=validateSchema(result,schema);if(errors.length)throw fail("SCHEMA_MISMATCH",errors.join("; "));
   return result;

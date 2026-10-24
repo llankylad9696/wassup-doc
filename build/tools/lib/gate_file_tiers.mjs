@@ -742,6 +742,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w725_p05_unjudged_pairs.mjs",
   "build/tools/lib/media_url_migrations.mjs",
   "build/tools/lib/remote_media.mjs",
+  "build/tools/test_w730_remote_moments.mjs",
   "build/tools/lib/media_process.mjs",
   "build/tools/test_w718_admission_compaction.mjs",
   "build/tools/test_w720_ship_adoption_pause.mjs",

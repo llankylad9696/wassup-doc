@@ -7330,7 +7330,7 @@
         {
           "kind": "test",
           "file": "build/tools/test_w682_preview_first.mjs",
-          "symbol": "sampleRemoteVideoFrames",
+          "symbol": "indexRemoteVideoScenes",
           "assertion": "assert.ok(closedBeforeContent(remoteRejected),\"remote keyframes reject before any transfer\");"
         },
         {
@@ -7338,6 +7338,31 @@
           "file": "build/tools/test_w365_provider_transfers.mjs",
           "symbol": "materializePProviderTransfer",
           "assertion": "assert.equal(rendition.receipt.transferKind, \"rendition\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "oversized-film-clip-located-by-judge",
+      "statement": "The clip of an oversized film is cut where the judge located the shot: the whole film is scanned remotely as equal segments judged as a numbered scene grid, a best segment longer than the clip is rescanned on its own, the window covers the best-scoring scenes plus handles within videoClipSec, the cut is frame-accurate, both transfers of a pair request the same window, and the pair's moments are recorded in clip time. A fixed offset is only the fallback when no scene is named.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Oversized film clips located by the judge (W730)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_pair_checks.mjs",
+          "symbol": "remoteClipWindow"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w730_remote_moments.mjs",
+          "symbol": "remoteClipWindow",
+          "assertion": "assert.deepEqual(out.clipWindow, {startSec: 0, durationSec: 12}); assert.deepEqual(out.clipMoments[0], {startMs: 0, endMs: 10000, score: 88, caption: \"high scalers on the canyon wall\"});"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w682_preview_first.mjs",
+          "symbol": "indexRemoteVideoScenes",
+          "assertion": "assert.deepEqual(windows[0],{startSec:3035.5,durationSec:29},\"cut where the shot is, 50 minutes in\");"
         }
       ],
       "status": "enforced"

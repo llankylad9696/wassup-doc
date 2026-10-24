@@ -14,6 +14,8 @@
     "probe": {"type": "object"},
     "rightsReceiptHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "recipeHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-    "transient": {"const": true}
+    "transient": {"const": true},
+    "derivative": {"type": "object", "additionalProperties": false, "required": ["kind", "sourceStartMs", "sourceDurationMs"], "properties": {
+      "kind": {"enum": ["clip", "rendition"]}, "sourceStartMs": {"type": "integer", "minimum": 0}, "sourceDurationMs": {"type": ["integer", "null"], "minimum": 1}}}
   }
 }

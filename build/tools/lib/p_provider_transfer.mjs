@@ -59,7 +59,7 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
   const beforeIdentity = sha(JSON.stringify(candidate));
   // W725: a frozen candidate keeps its recorded URL; the transfer fetches from where the archive serves the file today.
   let transferUrl = currentMediaUrl(candidate.directUrl);
-  let transferKind = recipe.sourceKind;
+  let transferKind = recipe.sourceKind, derivativeWindow = null;
   const env = services.env || context.env || process.env;
   const requestJson = services.requestJson;
 
@@ -134,14 +134,21 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
       fs.rmSync(destination, {force: true});
       try {
         if (recipe.sourceKind === "video") {
-          const durationMs = Number(candidate.technical?.durationMs) > 0 ? Number(candidate.technical.durationMs) : await (services.remoteVideoDurationMs || remoteVideoDurationMs)(cleanUrl);
-          const startSec = Math.floor(durationMs / 1000 * Number(oversized.videoClipStartShare || 0));
-          const durationSec = Math.max(1, Math.min(Number(oversized.videoClipSec), Math.floor(durationMs / 1000) - startSec));
+          // W730: the window comes from the judged moments of the remote scan (oversized.window); the fixed share is only the fallback
+          // when no scan located the shot.
+          const window = oversized.window;
+          let startSec, durationSec;
+          if (Number(window?.durationSec) > 0 && Number(window?.startSec) >= 0) ({startSec, durationSec} = window);
+          else {
+            const durationMs = Number(candidate.technical?.durationMs) > 0 ? Number(candidate.technical.durationMs) : await (services.remoteVideoDurationMs || remoteVideoDurationMs)(cleanUrl);
+            startSec = Math.floor(durationMs / 1000 * Number(oversized.videoClipStartShare || 0));
+            durationSec = Math.max(1, Math.min(Number(oversized.videoClipSec), Math.floor(durationMs / 1000) - startSec));
+          }
           await (services.excerptRemoteVideo || excerptRemoteVideo)(cleanUrl, destination, {startSec, durationSec, maxBytes, timeout: Math.max(maxDurationMs, 120000)});
-          transferKind = "clip";
+          transferKind = "clip"; derivativeWindow = {sourceStartMs: Math.round(startSec * 1000), sourceDurationMs: Math.round(durationSec * 1000)};
         } else {
           await (services.renditionRemoteImage || renditionRemoteImage)(cleanUrl, destination, {maxEdge: Number(oversized.imageMaxEdge), timeout: Math.max(maxDurationMs, 300000)});
-          transferKind = "rendition";
+          transferKind = "rendition"; derivativeWindow = {sourceStartMs: 0, sourceDurationMs: null};
         }
       } catch (remoteError) { throw typed(remoteError?.code || "TRANSPORT_FAILURE", remoteError?.message || "remote oversized transfer failed"); }
       result = null;
@@ -158,7 +165,7 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
   const record = {
     schemaVersion: "PProviderTransferReceiptV1", providerId: candidate.providerId, providerItemId: candidate.providerItemId,
     purpose, sourceKind: recipe.sourceKind, transferKind, sourceAssetHash: sourceHash,
-    derivativeHash: ["clip", "rendition"].includes(transferKind) ? materializedHash : null, materializedHash,
+    derivativeHash: ["clip", "rendition"].includes(transferKind) ? materializedHash : null, materializedHash, derivativeWindow,
     bytes: stat?.size ?? null, elapsedMs: Math.max(0, Date.now() - startedAt),
     recipe: sanitizedRecipe(recipe), contractHash: contractHash(contract), adapterHash: providerAdapterFingerprint(candidate.providerId),
     completedAt: new Date().toISOString(),

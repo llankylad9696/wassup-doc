@@ -107,6 +107,11 @@ try {
     remoteVideoDurationMs: async () => 200_000, excerptRemoteVideo: async (url, destination, window) => { excerpt = {url, ...window}; await fs.promises.writeFile(destination, Buffer.from("remote-clip")); return {bytes: 11}; }}});
   assert.equal(clip.receipt.transferKind, "clip"); assert.equal(clip.receipt.derivativeHash, clip.receipt.materializedHash);
   assert.deepEqual({url: excerpt.url, startSec: excerpt.startSec, durationSec: excerpt.durationSec, maxBytes: excerpt.maxBytes}, {url: "https://upload.example.test/big.mp4", startSec: 20, durationSec: 30, maxBytes: 4096}, "a 30 s window from 10% in, under the byte cap");
+  // W730: a judged window wins over the fixed share, and the receipt records where the clip sits in the source.
+  excerpt = null;
+  const located = await materializePProviderTransfer({context: genericContext, candidate: bigVideo, destination: path.join(testRoot, "located.mp4"), limits: {maxBytes: 4096, oversized: {...oversized, window: {startSec: 3035.5, durationSec: 29}}}, services: {download: tooLarge,
+    remoteVideoDurationMs: async () => { throw new Error("a located window needs no duration probe"); }, excerptRemoteVideo: async (url, destination, window) => { excerpt = window; await fs.promises.writeFile(destination, Buffer.from("located-clip")); return {bytes: 12}; }}});
+  assert.deepEqual([excerpt.startSec, excerpt.durationSec], [3035.5, 29]); assert.deepEqual(located.receipt.derivativeWindow, {sourceStartMs: 3035500, sourceDurationMs: 29000});
   const bigImage = candidateFor("wikimedia", "big-scan", genericContract, {directUrl: "https://upload.example.test/scan.jpg"});
   let edge = null;
   const rendition = await materializePProviderTransfer({context: genericContext, candidate: bigImage, destination: path.join(testRoot, "scan.jpg"), limits: {maxBytes: 4096, oversized}, services: {download: tooLarge,

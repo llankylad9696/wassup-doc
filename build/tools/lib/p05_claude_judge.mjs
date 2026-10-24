@@ -437,10 +437,13 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
  * from Haiku's best scenes into `state.result` (same shape the W510 moment index wrote).
  */
 export function createP05ClaudeVisualJudge({context,state,cache,dispatch,previewDispatch=dispatch,release,policy,indexScenes,selectMoments}={}){
-  return async function p05ClaudeVisualJudge({candidate,requirement,file,mediaKind,previewFiles=null}={}){
-    const durationMs=Math.round(Number(candidate?.technical?.durationMs));
-    let index=null,sourceHash=null;
-    if(mediaKind==="video"&&Number.isSafeInteger(durationMs)&&durationMs>policy.minimumDurationMs){
+  return async function p05ClaudeVisualJudge({candidate,requirement,file,mediaKind,previewFiles=null,remoteIndex=null}={}){
+    // W730: a remote scene index (lib/remote_media.mjs) judges a film that is not downloaded; its scenes are film time, so the
+    // caller turns bestScenes into the clip window and the pair's moments are never written here from film time.
+    const durationMs=remoteIndex?Math.round(Number(remoteIndex.durationMs)):Math.round(Number(candidate?.technical?.durationMs));
+    let index=remoteIndex?{scenes:remoteIndex.scenes,dir:remoteIndex.dir}:null,sourceHash=null;
+    if(remoteIndex){file=path.join(remoteIndex.dir,"index.json");mediaKind="video";}
+    else if(mediaKind==="video"&&Number.isSafeInteger(durationMs)&&durationMs>policy.minimumDurationMs){
       try{sourceHash=await hashFileCached(file);index=await indexScenes({root:context.root,episode:context.episode,file,sourceHash,durationMs,policy});}
       catch(error){state.result={moments:[],momentIndex:{status:"UNAVAILABLE",sourceSha256:null,durationMs,sceneCount:0,reason:String(error?.code||"ERROR")}};index=null;}
     }
@@ -453,12 +456,12 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,preview
     if(cached||cache.inflight.has(judgementKey))release({candidate,requirement});
     if(cached)assessment=p05VisualAssessmentFromVerdict({verdict:cached.verdict,sheet,requestId:cached.receipt?.requestId,judgementKey});
     else if(cache.inflight.has(judgementKey))assessment=await cache.inflight.get(judgementKey);
-    else{const send=Array.isArray(previewFiles)&&previewFiles.length?previewDispatch:dispatch;const pending=send({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
+    else{const send=remoteIndex||Array.isArray(previewFiles)&&previewFiles.length?previewDispatch:dispatch;/* W730: a remote scan is a pre-transfer judgement like a preview: never through the requirement coordinator the pair joins later */const pending=send({candidate,requirement,sheet,judgementKey});cache.inflight.set(judgementKey,pending);try{assessment=await pending;}finally{cache.inflight.delete(judgementKey);}}
     // W609: the corroboration rules run on cached and fresh verdicts alike (the cache keeps the raw vision verdict).
     assessment=await corroborateP05Assessment({assessment,candidate,requirement,sheet,context});
     // W707: era terms and the beat era are checked against the catalogue date (P04 record evidence), never against pixels alone.
     assessment=applyRecordEraGate({assessment,candidate,requirement,evidence:context.services?.p05RecordEvidence?.get(candidate?.candidateId)||null,semantics:loadRecordDateSemantics()});
-    if(index&&assessment.grade){
+    if(index&&assessment.grade&&!remoteIndex){
       const scores=index.scenes.map(()=>({score:0,caption:""}));for(const row of assessment.bestScenes||[])scores[row.sceneIndex]={score:row.score,caption:assessment.caption};
       const moments=assessment.grade==="REJECT"?[]:selectMoments({scenes:index.scenes,scores,policy,durationMs}).filter(row=>row.score>0);
       state.result={moments,momentIndex:{status:"INDEXED",sourceSha256:sourceHash,durationMs,sceneCount:index.scenes.length,reason:null}};
