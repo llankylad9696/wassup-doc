@@ -72,13 +72,17 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
     .filter(row => row.episode === episode && cfg.taskPrefixes.some(prefix => String(row.task || "").startsWith(prefix)));
   const tasks = {};
   for (const row of rows) {
-    const task = tasks[row.task] ||= {ok: 0, error: 0, errorClasses: {}};
+    const task = tasks[row.task] ||= {ok: 0, error: 0, errorClasses: {}, busyMs: 0};
+    task.busyMs += Math.max(0, Number(row.durationMs) || 0);
     if (row.outcome === "ok" || row.outcome === "success") task.ok++;
     else { task.error++; task.errorClasses[row.errorClass || row.outcome || "unknown"] = (task.errorClasses[row.errorClass || row.outcome || "unknown"] || 0) + 1; }
   }
   for (const [name, task] of Object.entries(tasks)) {
     const calls = task.ok + task.error, share = calls ? task.error / calls : 0;
     task.okPerMinute = minutes > 0 ? +(task.ok / minutes).toFixed(1) : 0;
+    task.errorShare = share;
+    // Little's law: calls in flight on average = total call time / window.
+    task.avgInFlight = minutes > 0 ? +(task.busyMs / (minutes * 60_000)).toFixed(1) : 0;
     if (calls >= cfg.llmErrorShare.minCalls && share > cfg.llmErrorShare.max)
       alert(`llm-errors:${name}`, `${name} ${Math.round(share * 100)}% errors (${task.error}/${calls}) ${JSON.stringify(task.errorClasses)}`);
   }
@@ -118,7 +122,11 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
   // A slow judge is a fault only while the work itself is slow: pairs replayed from the judgement cache need no calls.
   for (const [name, floor] of Object.entries(cfg.throughputFloors || {})) {
     const okPerMinute = tasks[name]?.okPerMinute || 0, min = floor.targetOkPerMinute * floor.alertBelowShare;
-    if (warm && okPerMinute < min && !(units && units.perMinute >= min))
+    // W733 (EP001 P05 2026-10-25 01:21): with errors near zero and few calls in flight the judge is waiting for work (media
+    // fetch/probe paces the stage), not slow; that is reported in the PULSE line, not raised as a judge fault.
+    const task = tasks[name], demandLimited = Boolean(task) && task.errorShare <= (floor.demandLimitedMaxErrorShare ?? 0.2) && task.avgInFlight < (floor.saturatedInFlight ?? Infinity);
+    if (task) task.demandLimited = demandLimited;
+    if (warm && okPerMinute < min && !(units && units.perMinute >= min) && !demandLimited)
       alert(`throughput:${name}`, `${name} ${okPerMinute} ok/min < ${min} (target ${floor.targetOkPerMinute})${units ? `, units ${units.perMinute}/min` : ""}`);
   }
 
@@ -130,7 +138,7 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
   if (bridgeWaitMs >= cfg.bridgeWaitSeconds * 1000) alert("bridge-wait", `${waits.length} bridge request(s) unanswered, oldest ${Math.round(bridgeWaitMs / 60_000)}m`);
   if (cfg.alertOverBudget && live.budgetMs && elapsedMs > live.budgetMs) alert("over-budget", `elapsed ${Math.round(elapsedMs / 60_000)}m > budget ${Math.round(live.budgetMs / 60_000)}m`);
 
-  const llm = Object.entries(tasks).map(([name, t]) => `${name.replace(cfg.taskPrefixes[0], "")}=${t.okPerMinute}/min err=${t.error}`).join(" ") || "none";
+  const llm = Object.entries(tasks).map(([name, t]) => `${name.replace(cfg.taskPrefixes[0], "")}=${t.okPerMinute}/min err=${t.error} inflight=${t.avgInFlight}${t.demandLimited ? " demand-limited" : ""}`).join(" ") || "none";
   const unitText = units ? ` units[done=${units.completed} (${units.perMinute}/min) ${Object.entries(units.decisions).map(([k, v]) => `${k}=${v}`).join(" ")} deferred=${units.deferred}]` : "";
   return {stage: live.stage, runId: live.runId, elapsedMs, tasks, units, bridgeWaitMs, alerts,
     line: `${live.stage} t=${Math.round(elapsedMs / 60_000)}m llm[${llm}]${unitText} bridge=${waits.length}`};

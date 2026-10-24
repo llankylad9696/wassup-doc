@@ -50,6 +50,12 @@ try {
   for (let i = 0; i < 300; i++) fs.rmSync(path.join(units, `c${String(i).padStart(63, "0")}.json`));
   write(spend, rows("p05-gemini-judge", "ok", 100) + rows("p05-gemini-judge", "error", 300, "rate-limit"));
 
+  // W733: few calls in flight and no errors = the judge waits for pairs (demand-limited), not a judge fault.
+  write(spend, rows("p05-gemini-judge", "ok", 30));
+  const idle = pulseSnapshot({channel, episode, now});
+  assert.ok(!idle.alerts.some(row => row.key.startsWith("P05:throughput")), "a demand-limited judge raises no throughput fault");
+  assert.equal(idle.tasks["p05-gemini-judge"].demandLimited, true);
+  write(spend, rows("p05-gemini-judge", "ok", 100) + rows("p05-gemini-judge", "error", 300, "rate-limit"));
   // Warm-up: throughput and no-progress are not judged before warmupSeconds; error share is (it is a fault at any time).
   const early = pulseSnapshot({channel, episode, now: start + 60_000 + 1000});
   assert.ok(!early.alerts.some(row => /throughput|no-unit-progress/.test(row.key)), "no throughput verdict during warm-up");
