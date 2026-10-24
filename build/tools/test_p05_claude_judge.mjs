@@ -275,8 +275,23 @@ try{
     assert.equal(retryTiebreak.grade,"IDEAL");assert.equal(retryTiebreak.corroboration.outcome,"tiebreak-confirmed");assert.equal(tiebreakWaits,1);assert.equal(tiebreakAttempts,2,"one wait precedes the single retry");
     const capped=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("third")},candidate:warned,requirement:req,sheet:s1,context:ctx,transport:tiebreak("IDEAL")});
     assert.equal(capped.corroboration.outcome,"tiebreak-cap","the per-episode cap fails closed");assert.equal(calls,2);
-    const down=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("fourth")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP910"},transport:async()=>{throw Object.assign(new Error("503"),{errorClass:"TRANSPORT_FAILURE"});}});
-    assert.equal(down.grade,"REJECT");assert.equal(down.corroboration.outcome,"tiebreak-unavailable","an unavailable tie-break rejects, never accepts silently");
+    // W724: 3.8 Flash down -> Haiku runs the same strict check (user rule 2026-10-18); both down -> the pair defers, never accepts,
+    // never becomes a permanent reject, and the attempt does not spend the cap.
+    const flashDown=async()=>{throw Object.assign(new Error("503"),{errorClass:"TRANSPORT_FAILURE",retryAfterMs:60000});};
+    let haikuCalls=0;const haikuSays=grade=>async input=>{haikuCalls++;assert.equal(input.model,"claude-haiku-5-5");assert.match(input.systemText,/STRICT SECOND CHECK/);assert.match(input.userText,/Catalogue record/);assert.equal(input.imageAttachments.length,1);
+      return {text:JSON.stringify({verdicts:[{index:1,candidateId:"warned",grade,score:grade==="REJECT"?20:80,graphic:"none",nonFocal:true,flags:[],reason:"haiku second check"}]}),requestId:"haiku-"+haikuCalls};};
+    const standIn=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("haiku-confirms")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP912",services:{p05Sleep:async()=>{}}},transport:flashDown,haikuTransport:haikuSays("SUBSTITUTE")});
+    assert.equal(standIn.grade,"IDEAL");assert.equal(standIn.corroboration.outcome,"tiebreak-confirmed");assert.equal(standIn.corroboration.tiebreakModel,"claude-haiku-5-5","Haiku stands in for an unavailable 3.8 Flash");
+    const standInCached=await corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("haiku-confirms")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP912",services:{p05Sleep:async()=>{}}},transport:flashDown,haikuTransport:haikuSays("REJECT")});
+    assert.equal(standInCached.corroboration.tiebreakModel,"claude-haiku-5-5");assert.equal(haikuCalls,1,"a Haiku tie-break answer is cached like a 3.8 one");
+    const haikuRejects=await corroborateP05Assessment({assessment:{...accept("SUBSTITUTE"),judgementKey:hash("haiku-rejects")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP912",services:{p05Sleep:async()=>{}}},transport:flashDown,haikuTransport:haikuSays("REJECT")});
+    assert.equal(haikuRejects.grade,"REJECT");assert.equal(haikuRejects.corroboration.outcome,"tiebreak-rejected");
+    const counter={used:0};
+    await assert.rejects(corroborateP05Assessment({assessment:{...accept("IDEAL"),judgementKey:hash("fourth")},candidate:warned,requirement:req,sheet:s1,context:{...ctx,episode:"EP910",services:{p05Sleep:async()=>{}}},counter,transport:flashDown,haikuTransport:async()=>{throw Object.assign(new Error("bridge down"),{code:"claude-desktop-unavailable"});}}),
+      error=>error.code==="TRANSPORT_FAILURE"&&error.retryAfterMs===60000&&error.tiebreakOutcome==="tiebreak-unavailable","no tie-break verdict defers the pair (never accepts, never a permanent reject)");
+    assert.equal(counter.used,0,"an unanswered tie-break does not spend the cap");
+    assert.equal(fs.existsSync(path.join(root,"build/runtime/pipeline/EP910/checks_cache/tiebreaks"))?fs.readdirSync(path.join(root,"build/runtime/pipeline/EP910/checks_cache/tiebreaks")).length:0,0,"nothing is cached without a verdict");
+    const down=haikuRejects;
     for(const row of [generic,rejected,confirmed,capped,down])assert.equal(validateVisualAssessmentShape(row),true);
   }
   console.log("P05 Claude judge tests passed");

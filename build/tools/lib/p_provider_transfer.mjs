@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {currentMediaUrl} from "./media_url_migrations.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {loadProviderContract, contractHash} from "./provider_contracts.mjs";
@@ -55,7 +56,8 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
   if (typeof destination !== "string" || !destination.trim()) throw new TypeError("a transient transfer destination is required");
   const startedAt = Date.now();
   const beforeIdentity = sha(JSON.stringify(candidate));
-  let transferUrl = candidate.directUrl;
+  // W725: a frozen candidate keeps its recorded URL; the transfer fetches from where the archive serves the file today.
+  let transferUrl = currentMediaUrl(candidate.directUrl);
   let transferKind = recipe.sourceKind;
   const env = services.env || context.env || process.env;
   const requestJson = services.requestJson;

@@ -137,7 +137,11 @@ export async function produceP05(context){
   };
   const record=async(pair,unit)=>{
     checkOutcomes++;if(unit.status==="DEFERRED"&&unit.cause?.code==="CAPABILITY_UNAVAILABLE")capabilityDeferred++;
-    if(unit.status==="DEFERRED"&&!candidateContentCodes.has(unit.cause?.code)&&(pair.deferAttempts||0)<2){pair.deferAttempts=(pair.deferAttempts||0)+1;pair.dispatched=false;pair.notBefore=Math.max(Date.now()+5000,Date.parse(unit.cause?.nextEligibleAt||"")||Date.now()+30000);transportRequeued++;return;}
+    // W725 (EP001 P05 2026-10-24: 1,369 pairs ended the run deferred after two quick retries, ~340 of them on Gemini 503 overload
+    // that clears within minutes; 174 NARA pairs retried a permanent 403 2,445 times): transient causes back off exponentially up to
+    // p05_demand.json transportRetry.maxRequeues; a permanent HTTP status is not retried inside the run (the next run retries it).
+    const retry=config.transportRetry||{},permanent=new Set(retry.permanentHttpStatuses||[]);
+    if(unit.status==="DEFERRED"&&!candidateContentCodes.has(unit.cause?.code)&&!permanent.has(unit.cause?.httpStatus)&&(pair.deferAttempts||0)<(retry.maxRequeues??2)){const attempt=pair.deferAttempts||0;pair.deferAttempts=attempt+1;pair.dispatched=false;pair.notBefore=Math.max(Date.now()+Math.min(retry.maxDelayMs??30000,(retry.baseDelayMs??30000)*2**attempt),Date.parse(unit.cause?.nextEligibleAt||"")||0);transportRequeued++;return;}
     if(unit.status==="DEFERRED")transportDeferred++;
     addRateEvidence(pair,unit);
     checked++;if(unit.reused)reused++;if(unit.status==="DEFERRED"&&candidateContentCodes.has(unit.cause?.code))contentDeferred++;

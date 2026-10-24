@@ -476,3 +476,10 @@ After W718 the judge route was idle (5 calls in 5 min) because preparation ran o
 one CPU-sized pool (cores - 2), file hashes are streamed and remembered per file identity (path, size, mtime, ctime), and the P05
 materialization total (media-triage-visual) is 12 so per-host caps govern. Order plan/orders/W722/W722.opus.md; rule
 p05-judge-throughput-bounded-state.
+
+## 2026-10-24 P05 unjudged pairs (W724/W725; user: "if there is something you see is a better pathway let's do it")
+P06 0.4869 < 0.55 was mostly real candidates P05 never judged: 174 NARA pairs on a closed S3 bucket (now catalog.archives.gov/medialz),
+~340 pairs dropped after two 30 s retries of Gemini 503 overload, and 3.8 Flash escalations turned into permanent rejects when 3.8 was
+overloaded. Rules: fetch from the archive's current URL via one migration table (identities unchanged); transient deferrals back off
+over p05_demand.json transportRetry; permanent HTTP statuses wait for the next run; an unavailable 3.8 escalation uses Haiku (user
+P12 rule 2026-10-18) and otherwise defers, never rejects. P04 breadth only after the pool is judged. Order plan/orders/W725/W725.opus.md.

@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 import {probeMediaTechnical,probeMediaTechnicalAsync} from "./media_probe.mjs";
 import {hashFileCached} from "./media_process.mjs";
+import {currentMediaUrl} from "./media_url_migrations.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {contractHash, sha256} from "./provider_contracts.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
@@ -83,7 +84,7 @@ export async function materializePSource({context,candidate,requirement,fairUseA
 async function materializeP05Preview({context,candidate,requirement,previewUrl:declaredPreviewUrl,index,maxBytes}={}){
   // Archives such as NASA SVS publish http:// record URLs for hosts that serve the same path over HTTPS; the transfer is
   // upgraded, never sent in clear (EP001 P05 2026-10-23 closed eleven Lake Mead SVS visuals on the scheme alone).
-  const previewUrl=String(declaredPreviewUrl||"").replace(/^http:\/\//i,"https://");
+  const previewUrl=currentMediaUrl(String(declaredPreviewUrl||"").replace(/^http:\/\//i,"https://"));
   if(!/^https:\/\//i.test(String(previewUrl||"")))throw Object.assign(new Error("preview URL must use HTTPS"),{code:"PROVIDER_CONTENT_ERROR"});
   const work=path.resolve(context.root,"videos",context.episode,"_work",context.runId);
   fs.mkdirSync(work,{recursive:true});

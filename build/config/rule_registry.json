@@ -6632,6 +6632,17 @@
       "status": "enforced"
     },
     {
+      "id": "p05-unjudged-pairs-recovered",
+      "statement": "P05 fetches every candidate from the URL its archive serves today (one migration table, applied at transfer and preview, candidate identities unchanged), backs transient deferrals off over the configured requeues instead of dropping them after two quick retries, and never retries a permanent HTTP status inside the run (2026-10-24, W725).",
+      "source": "DECISIONS row: 2026-10-24 P05 unjudged pairs (W724/W725)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/media_url_migrations.mjs","symbol":"currentMediaUrl"},
+        {"kind":"validator","file":"build/tools/p05_checks.mjs","symbol":"permanentHttpStatuses"},
+        {"kind":"test","file":"build/tools/test_w725_p05_unjudged_pairs.mjs","symbol":"test_w725_p05_unjudged_pairs","assertion":"provider transfer fetches the current URL"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "stage-reuse-survives-rebind",
       "statement": "Every P stage is reusable and resumable across engine adoptions unless a named live fact forbids it: a rebind keeps the run (unowned checkpoints are archived, never a refusal), unaffected downstream stages offer their archived receipts back to the reuse check, provenance is not content, P04 reuses fresh results with no unfinished frontier, and ships pause long stages to adopt now (2026-10-24, W720/W721).",
       "source": "DECISIONS row: 2026-10-24 Every stage reusable and resumable unless genuinely live (W721)",
@@ -6996,6 +7007,12 @@
           "file": "build/tools/test_p05_claude_judge.mjs",
           "symbol": "the per-episode cap fails closed",
           "assertion": "the per-episode cap fails closed"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_claude_judge.mjs",
+          "symbol": "Haiku stands in for an unavailable 3.8 Flash",
+          "assertion": "no tie-break verdict defers the pair (never accepts, never a permanent reject)"
         }
       ],
       "status": "enforced"

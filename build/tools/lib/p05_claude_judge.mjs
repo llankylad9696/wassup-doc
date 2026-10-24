@@ -274,13 +274,13 @@ export function buildP05TiebreakRequest({candidate,requirement,sheet}){
   return {...base,systemText:P05_TIEBREAK_SYSTEM,userText:base.userText+String.fromCharCode(10)+"Catalogue record (does not match the beat well): "+JSON.stringify(canonical(catalogue))};
 }
 /** Apply the W609 corroboration rules to one vision assessment; tie-break answers are cached per judgement key and capped per episode. */
-export async function corroborateP05Assessment({assessment,candidate,requirement,sheet,context,transport=null,counter=null}){
+export async function corroborateP05Assessment({assessment,candidate,requirement,sheet,context,transport=null,haikuTransport=null,counter=null}){
   const rule=p05CorroborationRule({assessment,candidate,strongCoverage:demandConfig(context.root).metadataBands?.strongCoverage,stockProvider:stockProviderIds(context.root).has(candidate?.providerId),claimLevel:claimLevelOf(requirement)});
   if(rule.action==="keep")return assessment;
   if(rule.action==="reject")return corroborationReject(assessment,rule.outcome);
   const dir=tiebreakDir(context.root,context.episode),key=sha({version:P05_TIEBREAK_VERSION,judgementKey:assessment.judgementKey,metadata:candidate.relevance||null}),file=path.join(dir,key+".json");
-  const decide=row=>row.grade==="IDEAL"||row.grade==="SUBSTITUTE"?{...assessment,corroboration:{rule:"metadata-corroboration",outcome:"tiebreak-confirmed",firstGrade:assessment.grade,tiebreakGrade:row.grade,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null}}
-    :corroborationReject(assessment,row.outcome||"tiebreak-rejected",{tiebreakGrade:row.grade??null,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null});
+  const decide=row=>row.grade==="IDEAL"||row.grade==="SUBSTITUTE"?{...assessment,corroboration:{rule:"metadata-corroboration",outcome:"tiebreak-confirmed",firstGrade:assessment.grade,tiebreakGrade:row.grade,tiebreakModel:row.model||P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null}}
+    :corroborationReject(assessment,row.outcome||"tiebreak-rejected",{tiebreakGrade:row.grade??null,tiebreakModel:row.model||P05_TIEBREAK_MODEL,tiebreakRequestId:row.requestId||null});
   try{const cached=JSON.parse(fs.readFileSync(file,"utf8"));if(cached?.key===key)return decide(cached);}catch{}
   fs.mkdirSync(dir,{recursive:true});
   if(!counter){if(!TIEBREAK_SPENT.has(dir))TIEBREAK_SPENT.set(dir,{used:null});counter=TIEBREAK_SPENT.get(dir);}
@@ -293,19 +293,37 @@ export async function corroborateP05Assessment({assessment,candidate,requirement
   // One retry: 3.8 Flash returns transient 503/empty answers (W566C live check 2026-10-15). Only a parsed verdict is cached, so a
   // transient failure rejects this attempt (fail closed) without poisoning the cache for a later run.
   const items=[{candidateId:candidate.candidateId,candidateHash:sha(candidate),sheet,requirement}];
-  let row=null,outcome="tiebreak-unavailable",requestId=null;
+  let row=null,outcome="tiebreak-unavailable",requestId=null,lastError=null;
   for(let attempt=0;attempt<2&&!row;attempt++){
     let response,retryError=null;
     try{response=await send({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}
-    catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;retryError=error;outcome="tiebreak-unavailable";}
+    catch(error){if(error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid")throw error;retryError=error;lastError=error;outcome="tiebreak-unavailable";}
     if(!retryError&&(response?.ok===false||typeof response?.text!=="string"||!response.text)){retryError=response;outcome="tiebreak-unavailable";}
     if(retryError){if(attempt===0&&p05Retryable(retryError))await (context.services?.p05Sleep||p05Sleep)(p05RetryDelayMs(retryError));continue;}
     requestId=response.routeProvenance?.requestId||response.authoredBy?.requestId||null;
     let verdict;try{verdict=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items})[0];}catch{verdict=null;}
-    if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId,outcome:null};else outcome="tiebreak-unparsed";
+    if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId,outcome:null,model:P05_TIEBREAK_MODEL};else outcome="tiebreak-unparsed";
   }
-  if(!row)return corroborationReject(assessment,outcome,{tiebreakGrade:null,tiebreakModel:P05_TIEBREAK_MODEL,tiebreakRequestId:requestId});
-  const temp=file+"."+process.pid+"."+crypto.randomUUID()+".tmp";fs.writeFileSync(temp,JSON.stringify({...row,model:P05_TIEBREAK_MODEL,decidedAt:new Date().toISOString()})+String.fromCharCode(10),{flag:"wx"});fs.renameSync(temp,file);
+  // W724 (user rule 2026-10-18, P12 W648: "If 3.8 isn't available haiku can be used in place so as to not stop production"): Haiku 5.5,
+  // another model family than the Flash-Lite judge, runs the same strict second check on the same sheet when 3.8 Flash gives no
+  // verdict. EP001 2026-10-23/24: 3.8 Flash answered 503 (overloaded) on 70 of 89 escalations and each became a permanent REJECT.
+  if(!row){
+    try{
+      const send=haikuTransport||context.services?.p05TiebreakHaikuTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
+      const base=buildP05JudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
+      const response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:P05_TIEBREAK_SYSTEM,userText:request.userText,jsonMode:true,imageAttachments:base.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE});
+      let verdict;try{verdict=parseP05JudgeAnswer({text:String(response?.text||""),items})[0];}catch{verdict=null;}
+      if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId:response.requestId||null,outcome:null,model:P05_JUDGE_MODEL};
+    }catch(error){if(error?.code==="route-config-invalid")throw error;lastError??=error;}
+  }
+  // Neither model gave a verdict: the pair is deferred (retried later), never accepted and never turned into a permanent reject,
+  // and the attempt does not spend the episode's tie-break cap.
+  if(!row){
+    if(counter)counter.used=Math.max(0,counter.used-1);
+    const retryAfterMs=lastError?.retryAfterMs??lastError?.cause?.retryAfterMs,nextEligibleAt=lastError?.nextEligibleAt??lastError?.cause?.nextEligibleAt;
+    throw fail("TRANSPORT_FAILURE",`P05 tie-break unavailable (${outcome}); pair deferred`,{tiebreakOutcome:outcome,...(Number.isFinite(retryAfterMs)?{retryAfterMs}:{}),...(nextEligibleAt?{nextEligibleAt}:{})});
+  }
+  const temp=file+"."+process.pid+"."+crypto.randomUUID()+".tmp";fs.writeFileSync(temp,JSON.stringify({...row,decidedAt:new Date().toISOString()})+String.fromCharCode(10),{flag:"wx"});fs.renameSync(temp,file);
   return decide(row);
 }
 export const P05_GRADE_RANK=Object.freeze({IDEAL:3,SUBSTITUTE:2,GENERIC:1,REJECT:0});

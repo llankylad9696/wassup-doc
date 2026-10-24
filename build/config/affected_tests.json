@@ -30,6 +30,8 @@
     {"path":"build/tools/test_w718_admission_compaction.mjs","tests":["build/tools/test_w718_admission_compaction.mjs"]},
     {"path":"build/tools/lib/media_process.mjs","tests":["build/tools/test_w722_media_process_pool.mjs"]},
     {"path":"build/tools/test_w722_media_process_pool.mjs","tests":["build/tools/test_w722_media_process_pool.mjs"]},
+    {"path":"build/tools/lib/media_url_migrations.mjs","tests":["build/tools/test_w725_p05_unjudged_pairs.mjs","build/tools/test_w365_provider_transfers.mjs"]},
+    {"path":"build/tools/test_w725_p05_unjudged_pairs.mjs","tests":["build/tools/test_w725_p05_unjudged_pairs.mjs"]},
     {"path":"build/tools/lib/media_probe.mjs","tests":["build/tools/test_w722_media_process_pool.mjs","build/tools/test_candidate_checks.mjs"]},
     {"path":"build/tools/lib/autopilot_drain.mjs","tests":["build/tools/test_w720_ship_adoption_pause.mjs"]},
     {"path":"build/tools/autopilot.mjs","tests":["build/tools/test_w720_ship_adoption_pause.mjs"]},
