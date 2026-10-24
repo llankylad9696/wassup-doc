@@ -7771,3 +7771,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Ship timing: hold while the capacity wave limits the judge; ship at a natural boundary (or if post-wave recovery is slow).
 - Running: pulse b7rk0gz8c (re-arm on expiry), 5h-reset wake bisv9ev15 (00:01Z).
 - NEXT: watch P05 (judge recovery after the wave), P05 end -> P06 vs 0.55; ship the batch at the boundary.
+
+## UPDATE 592 (2026-10-24 ~23:25 SAST) W735 hotfix ship running (P05 judge locked out locally)
+- From 23:03 every p05-gemini-judge call failed "rate-limit" in ~150 ms, 1 attempt, no key bucket, admission untouched, while my
+  direct probes (same keys/model/HIGH media/thinking high, 6 concurrent) all returned 200. Cause: llm_client exhaustedGeminiCombos
+  was a process-lifetime Set (a combo left only by succeeding; excluded combos are never tried) -> after a capacity wave touched all
+  19 keys, zero combos until the process exits. Explains every "0 ok/min" block today. W735 e9fd8fc37: exclusions expire
+  (eligibleAt / 30 s transport / 1 h credential); rule gemini-combo-exclusion-expires (400 rules).
+- Ship (hotfix + batch W732, W726.1, W734, W735): `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001`
+  (task bthtah7xz, log scratchpad ship_w735.log; monitor b4zdfmiaw). W732's 15 min paused-stage wait applies to this ship.
+- NEXT: adoption + restart (rebind now one directory rename) -> P01-P04 replay -> P05: judge ok/min sustained through waves (no
+  locked minutes) -> P05 end -> P06 vs 0.55. If the ship queues instead: --restart-only (UPDATE 590 recovery).
