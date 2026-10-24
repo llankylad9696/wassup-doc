@@ -7521,3 +7521,11 @@ NEXT: ship al -> adoption reopens P05 (reuses all verdicts) -> answer waves -> P
 
 ## UPDATE 568 (2026-10-24 ~02:51Z, Opus): ship al ADOPTED (engine 733fee6 = W716 P05 4 h); autopilot pid 19588
 NEXT: P05 reopens with all verdicts reused -> answer Haiku waves (UPDATE 567 how-to) -> P06.
+
+## UPDATE 569 (2026-10-24 ~04:55Z, Opus): EP001 P05 4 h run in progress (engine 733fee6); weekly quota 97%
+- P05 run 56ee7d0b started ~03:20Z; budget ends ~07:20Z. ~25 Haiku waves answered this run (all titanic-works ids).
+- Slowdown cause: Gemini gemini-3.5-flash-lite 429 on all 19 keys (free-tier RPD exhaustion; 369 of the last 497 Gemini log lines).
+  The engine rotates/backs off (llm_routing trigger all-flash-lite-key-rpd-exhausted). Requests to the bridge now trickle 1-4 at a time.
+- This account will stop at ~99% weekly. Next account: restart the auto-submitter loop + a waiter and keep answering waves
+  (UPDATE 567 how-to). Session-local batching waiter: once requests wait, gather up to 5 min or 5+ ids, then dispatch.
+NEXT: P05 ends (budget or pool) -> P06 placeable projection. If < 0.55 with the pool judged: P04 breadth for unplaceable beats.
