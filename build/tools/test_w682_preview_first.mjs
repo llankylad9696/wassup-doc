@@ -44,7 +44,7 @@ try{
   await checkpointPair(context(services()),{candidate:selfImage,requirement},null);
   assert.equal(previewDownloads,before.previewDownloads,"the original is never downloaded as its own preview");assert.equal(fullDownloads,before.fullDownloads+1,"one transfer");
   before=counts();let sampled=null;
-  const selfVideo={...makeCandidate("self-video"),directUrl:"http://media.example.test/film.mp4",thumbnailUrl:"http://media.example.test/film.mp4"};
+  const selfVideo={...makeCandidate("self-video",67846377),directUrl:"http://media.example.test/film.mp4",thumbnailUrl:"http://media.example.test/film.mp4"};
   const remoteRejected=await checkpointPair(context({...services(),sampleRemoteVideoFrames:async(url,base,options)=>{sampled={url,...options};const frames=[0,1].map(i=>`${base}-${i}.jpg`);for(const frame of frames)fs.writeFileSync(frame,"frame");return frames;}}),{candidate:selfVideo,requirement},null);
   assert.equal(sampled.url,"https://media.example.test/film.mp4","sampled over HTTPS from the media itself");assert.equal(sampled.frames,6);
   assert.ok(closedBeforeContent(remoteRejected),"remote keyframes reject before any transfer");assert.deepEqual(counts(),before);

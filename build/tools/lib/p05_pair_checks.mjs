@@ -141,7 +141,9 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   const mediaIdentity=value=>currentMediaUrl(String(value||"").trim().replace(/^http:\/\//i,"https://"));
   const ownMedia=mediaIdentity(candidate?.directUrl);
   const previewUrls=[...(Array.isArray(previewFrames)?previewFrames:[]),...(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&candidate.thumbnailUrl?[candidate.thumbnailUrl]:[])].filter(value=>typeof value==="string"&&value.trim()&&mediaIdentity(value)!==ownMedia).slice(0,Number(preview.maxFrames)||0);
-  const remoteFrames=["video","open-video"].includes(candidate?.mediaType)&&!previewUrls.length&&/^https:\/\//i.test(ownMedia)&&Number(remote.previewFrames)>0;
+  // Remote review pays only when the original is big or of unknown size; a small film is cheaper to fetch and review whole.
+  const remoteBytes=Number.isFinite(candidate?.technical?.bytes)?Number(candidate.technical.bytes):knownBytes;
+  const remoteFrames=["video","open-video"].includes(candidate?.mediaType)&&!previewUrls.length&&/^https:\/\//i.test(ownMedia)&&Number(remote.previewFrames)>0&&!(remoteBytes!==null&&remoteBytes<Number(preview.minCandidateBytes));
   const byteCount=knownBytes,qualifiesPreview=(previewUrls.length>0||remoteFrames)&&
     (candidate.mediaType==="video"||candidate.mediaType==="open-video"||byteCount===null||byteCount>=Number(preview.minCandidateBytes));
   let previewFiles=[];
