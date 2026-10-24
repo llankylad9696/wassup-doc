@@ -510,3 +510,12 @@ The window covers the best scenes (neighbours within the continuation drop) plus
 window so one film's clips never collide, kept out of the source store, and its moments are recorded in clip time for P10. Remote
 review applies only to big or unknown-size originals. Live: SVS 68 s film scanned in 13.5 s; 12 s clip in 9 s starting at 0.000.
 Order plan/orders/W730/W730.opus.md.
+
+## 2026-10-24 Gemini capacity is a brief overload, not a quota window (W731; refines W669)
+Measured EP001 P05 21:07: 11 provider-capacity 429s on 4 of 19 keys put gemini-3.5-flash-lite on an 8 minute model-wide block
+(W669 sent capacity through the quota-window ladder 60 s -> 2 -> 4 -> 8 -> 15 min, escalated by earlier waves), so P05 judged ~2 of
+every ~10 minutes and ~245 NARA pairs deferred to an unanswered Haiku fallback. W669's intent stays (a capacity wave stops the key
+walk); its duration changes. Rule: the capacity pause follows the provider hint (>= 5 s), never exceeds 30 s, callers wait it out
+instead of failing into deferrals, and per-model network concurrency adapts (halve once per burst on capacity, floor 8; +1 per full
+round of successes, ceiling 64) so the next wave does not form. Keys stay independent (user: the keys don't share projects).
+Order plan/orders/W731/W731.opus.md.

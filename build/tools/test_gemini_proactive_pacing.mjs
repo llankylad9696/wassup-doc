@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {appendRateLimitEvent, loadLimitState, parseGemini, rateLimitEventsBetween, recordLimitObservation} from "./lib/provider_rate_limits.mjs";
 import {effectiveLimits, quotaHeadroom, recordCall, recordLearnedLimit, reserveIfAvailable} from "./lib/llm_rate_tracker.mjs";
-import {recordSharedGeminiCooldown} from "./lib/llm_client.mjs";
+import {recordSharedGeminiCooldown, acquireGeminiSlot, releaseGeminiSlot, geminiCapacitySignal, geminiSlotLimit, sharedGeminiPauseRemainingMs, GEMINI_ADAPTIVE_CONCURRENCY, GEMINI_CAPACITY_PAUSE_MAX_MS} from "./lib/llm_client.mjs";
 import {writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -44,6 +44,31 @@ try {
       assert.equal(recordSharedGeminiCooldown(defaultRoot,model,"bucket:b",eligibleAt,1000,true),false);
     } finally { removeTempDirSafe(defaultRoot); }
   } finally { removeTempDirSafe(cooldownRoot); }
+
+  // W731: a capacity wave pauses the model for at most 30 s even after earlier waves escalated the ladder; a quota wave keeps it.
+  assert.ok(clientSource.includes("capacity429 ? 2 : 3, capacity429);"),"capacity 429s pass the capacity flag to the shared pause");
+  for (const [capacity, check] of [[true, ms => ms <= GEMINI_CAPACITY_PAUSE_MAX_MS], [false, ms => ms >= 120_000]]) {
+    const ladderRoot = makeTestTempDir(`gemini-capacity-ladder-${capacity}-`);
+    try {
+      recordLimitObservation(ladderRoot,{provider:"gemini",model,endpoint:"generateContent",scope:"project-model-endpoint",classification:"shared-scope-rate-limited",dimensions:[],retryAfterMs:480000,cooldownLevel:4,eligibleAt:new Date(Date.now()-1000).toISOString(),observedAt:new Date(Date.now()-20_000).toISOString(),source:"fixture",confidence:"observed",retryable:true});
+      recordLimitObservation(ladderRoot,{provider:"gemini",model,endpoint:"generateContent",scope:"project-model-endpoint",scopeIdHash:"bucket:a",classification:"provider-capacity",dimensions:[],eligibleAt:new Date(Date.now()+5000).toISOString(),observedAt:new Date().toISOString(),source:"fixture",confidence:"observed",retryable:true});
+      assert.equal(recordSharedGeminiCooldown(ladderRoot,model,"bucket:b",new Date(Date.now()+1000).toISOString(),1000,true,2,capacity),true);
+      const pause = sharedGeminiPauseRemainingMs(ladderRoot,[model]);
+      assert.ok(check(pause), `capacity=${capacity} pause ${pause} ms`);
+    } finally { removeTempDirSafe(ladderRoot); }
+  }
+  // Adaptive concurrency: halve once per burst on capacity, floor at min, +1 after a full round of successes, waiters wait.
+  const aimd = "gemini-aimd-fixture";
+  assert.equal(geminiSlotLimit(aimd), GEMINI_ADAPTIVE_CONCURRENCY.initial);
+  const t0 = Date.now(); assert.equal(geminiCapacitySignal(aimd, t0), 32); assert.equal(geminiCapacitySignal(aimd, t0 + 500), 32, "one burst halves once");
+  assert.equal(geminiCapacitySignal(aimd, t0 + 2_500), 16); assert.equal(geminiCapacitySignal(aimd, t0 + 5_000), 8); assert.equal(geminiCapacitySignal(aimd, t0 + 7_500), GEMINI_ADAPTIVE_CONCURRENCY.min);
+  for (let i = 0; i < 8; i++) await acquireGeminiSlot(aimd);
+  let admitted = false; const waiter = acquireGeminiSlot(aimd).then(() => { admitted = true; });
+  await new Promise(resolve => setTimeout(resolve, 20)); assert.equal(admitted, false, "the ninth call waits at limit 8");
+  releaseGeminiSlot(aimd, "success"); await waiter; assert.equal(admitted, true);
+  await assert.rejects(acquireGeminiSlot(aimd, 10), error => error.retryable === true && error.code === "rate-limit-predicted", "a bounded wait fails typed and retryable");
+  for (let i = 0; i < 8; i++) releaseGeminiSlot(aimd, "success");
+  assert.equal(geminiSlotLimit(aimd), 9, "a full round of successes raises the limit by one");
 
   const event = appendRateLimitEvent(root,{t:now,provider:"gemini",model,bucket,status:429,kind:"provider-capacity",dimensions:[],quotaValues:[]});
   assert.deepEqual(rateLimitEventsBetween(root,now,now+1),[event]);

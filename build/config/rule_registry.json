@@ -7368,6 +7368,25 @@
       "status": "enforced"
     },
     {
+      "id": "gemini-capacity-pause-short-adaptive",
+      "statement": "A Gemini provider-capacity 429 never blocks a model for minutes: the shared capacity pause follows the provider hint (at least 5 s) and is capped at 30 s regardless of earlier waves, callers wait out a pause that short instead of failing, and each model's network concurrency adapts (halved once per burst on capacity, floor 8; +1 after each full round of successes, ceiling 64). Quota-window pauses keep the 60 s ladder.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Gemini capacity is a brief overload, not a quota window (W731)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "GEMINI_CAPACITY_PAUSE_MAX_MS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_gemini_proactive_pacing.mjs",
+          "symbol": "geminiCapacitySignal",
+          "assertion": "assert.equal(geminiCapacitySignal(aimd, t0 + 2_500), 16);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "killed-trace-journal",
       "statement": "A traced test process that is killed still leaves a complete input trace: each new entry is journaled before the traced operation runs, and readers materialize orphan journals without tracing their own journal I/O.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Overnight 2026-10-14: EP001 done, system faster/leaner/reliable; every process >5 min is checked at 5 min; reuse may not deviate (W575)",

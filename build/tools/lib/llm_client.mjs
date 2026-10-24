@@ -908,7 +908,48 @@ function blockedGeminiBuckets(root) {
 }
 
 export const GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS = 2 * 60_000;
-export function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false, minBuckets = 3) {
+// W731 (EP001 P05 2026-10-24): eleven provider-capacity 429s on four keys put gemini-3.5-flash-lite on an 8 minute model-wide
+// block (the quota-window ladder 60 s -> 2 -> 4 -> 8 min), idling all 19 independent keys; P05 judged ~2 of every ~10 minutes.
+// Capacity is a brief overload signal, not a quota window: its shared pause follows the provider hint (at least 5 s) and never
+// grows past 30 s, callers wait out a pause that short instead of failing, and an adaptive per-model concurrency gate (halved on
+// capacity, +1 after each full round of successes) stops the next wave from forming. Quota-window pauses keep the ladder.
+export const GEMINI_CAPACITY_PAUSE_MIN_MS = 5_000, GEMINI_CAPACITY_PAUSE_MAX_MS = 30_000, GEMINI_SHARED_PAUSE_WAIT_MAX_MS = 30_000;
+export const GEMINI_ADAPTIVE_CONCURRENCY = Object.freeze({initial: 64, min: 8, max: 64, decreaseIntervalMs: 2_000});
+const geminiSlots = new Map();
+const slotState = model => { let row = geminiSlots.get(model); if (!row) geminiSlots.set(model, row = {limit: GEMINI_ADAPTIVE_CONCURRENCY.initial, active: 0, successes: 0, waiting: [], lastDecreaseAt: 0}); return row; };
+const drainGeminiSlots = row => { while (row.active < row.limit && row.waiting.length) { const next = row.waiting.shift(); clearTimeout(next.timer); row.active++; next.resolve(); } };
+/** Wait for an adaptive slot for one network attempt; a wait beyond waitMs fails typed and retryable (no request was sent). */
+export function acquireGeminiSlot(model, waitMs = Infinity) {
+  const row = slotState(model);
+  if (row.active < row.limit) { row.active++; return Promise.resolve(); }
+  return new Promise((resolve, reject) => {
+    const entry = {resolve, timer: null};
+    if (Number.isFinite(waitMs)) entry.timer = setTimeout(() => { row.waiting.splice(row.waiting.indexOf(entry), 1); reject(Object.assign(new Error(`${model} adaptive concurrency slot wait exceeded the caller's bound`), {status: 429, errorClass: "rate-limit-predicted", code: "rate-limit-predicted", retryable: true, retryAfterMs: 5_000})); }, Math.max(0, waitMs));
+    row.waiting.push(entry);
+  });
+}
+export function releaseGeminiSlot(model, outcome) {
+  const row = slotState(model); row.active = Math.max(0, row.active - 1);
+  if (outcome === "success" && ++row.successes >= row.limit) { row.successes = 0; row.limit = Math.min(GEMINI_ADAPTIVE_CONCURRENCY.max, row.limit + 1); }
+  drainGeminiSlots(row);
+}
+/** A provider-capacity 429 halves the model's concurrency (at most once per decreaseIntervalMs, so one burst halves it once). */
+export function geminiCapacitySignal(model, now = Date.now()) {
+  const row = slotState(model);
+  if (now - row.lastDecreaseAt >= GEMINI_ADAPTIVE_CONCURRENCY.decreaseIntervalMs) { row.limit = Math.max(GEMINI_ADAPTIVE_CONCURRENCY.min, Math.floor(row.limit / 2)); row.successes = 0; row.lastDecreaseAt = now; }
+  return row.limit;
+}
+export function geminiSlotLimit(model) { return slotState(model).limit; }
+/** Milliseconds until every requested model leaves its shared pause (0 when any model is usable now). */
+export function sharedGeminiPauseRemainingMs(root, models, now = Date.now()) {
+  const observations = Object.values(loadLimitState(root)?.observations || {});
+  const remaining = models.map(model => {
+    const persisted = observations.filter(row => row?.provider === "gemini" && row?.model === model && !row?.scopeIdHash && row?.classification === "shared-scope-rate-limited").map(row => Date.parse(row.eligibleAt || "") || 0);
+    return Math.max(0, Math.max(exhaustedGeminiModels.get(`shared:${model}`) || 0, ...persisted) - now);
+  });
+  return remaining.length ? Math.min(...remaining) : 0;
+}
+export function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false, minBuckets = 3, capacity = false) {
   if (!allowInference) return false;
   const now = Date.now();
   // Media review calls are deliberately bounded to one key attempt, so a 38-lane
@@ -944,9 +985,9 @@ export function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retr
   const level = priorAt && now - priorAt > 10_000 && now - priorAt < 30 * 60_000
     ? Math.min(4, priorLevel + 1)
     : Math.max(1, priorLevel);
-  const baseMs = Math.max(60_000, Number(retryAfterMs || 0));
-  const cooldownMs = Math.min(15 * 60_000, baseMs * (2 ** Math.max(0, level - 1)));
-  const at = Math.max(Date.parse(eligibleAt) || now + 60_000, now + cooldownMs);
+  const baseMs = capacity ? Math.max(GEMINI_CAPACITY_PAUSE_MIN_MS, Number(retryAfterMs || 0)) : Math.max(60_000, Number(retryAfterMs || 0));
+  const cooldownMs = Math.min(capacity ? GEMINI_CAPACITY_PAUSE_MAX_MS : 15 * 60_000, baseMs * (2 ** Math.max(0, level - 1)));
+  const at = capacity ? now + cooldownMs : Math.max(Date.parse(eligibleAt) || now + 60_000, now + cooldownMs);
   exhaustedGeminiModels.set(`shared:${model}`, at);
   recordLimitObservation(root, {
     provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
@@ -1267,6 +1308,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
+  // W731: a short shared pause (capacity) is waited out instead of failing the caller into a deferral; a long one still fails fast.
+  const sharedPauseMs = sharedGeminiPauseRemainingMs(root, models);
+  if (sharedPauseMs > 0 && sharedPauseMs <= Math.min(GEMINI_SHARED_PAUSE_WAIT_MAX_MS, maxDispatchWaitMs) && Date.now() + sharedPauseMs < actualMediaDeadlineAt) {
+    await new Promise(resolve => setTimeout(resolve, sharedPauseMs + Math.floor(Math.random() * 1_000)));
+    for (const model of models) modelCooldownActive(model);
+  }
   let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) &&
     !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
 
@@ -1414,6 +1461,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       error.attempts = attempts;
       throw error;
     }
+    // W731: the network attempt waits for an adaptive per-model slot (halved on provider capacity, +1 per full round of successes).
+    try { await acquireGeminiSlot(model, Math.min(maxDispatchWaitMs, Math.max(0, actualMediaDeadlineAt - Date.now()))); }
+    catch (error) { releaseReservation(reserved); sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"}); lastError = error; continue; }
     try {
       sharedAdmission.markDispatched({reservationId: admissionReservation.reservationId});
       if (strictMedia) actualMediaStartedAt = new Date().toISOString();
@@ -1434,8 +1484,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       providerProjectKeyBucket = livePair.bucketId || null;
       inputTokenSource = tokenCount.source;
       exhaustedGeminiCombos.delete(comboKey);
+      releaseGeminiSlot(model, "success");
       break;
     } catch (error) {
+      releaseGeminiSlot(model, "error");
       await recordCall(root, model, keyIndex, requestTokenBudget, buckets[keyIndex]);
       if (Number(error?.status) === 429 || (Number(error?.status) === 403 && error?.responseBody)) {
         let quotaMetric = null;
@@ -1478,6 +1530,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // is unclassified: it cools that one key and never trips the model-wide breaker (2026-10-24: truncated bodies made every
       // per-minute 429 look like capacity and stopped all 19 keys after two failures).
       const capacity429 = error.status === 429 && providerObservation?.classification === "provider-capacity";
+      if (capacity429) geminiCapacitySignal(model);
       if (error.status === 429) {
         for (const dim of providerObservation?.dimensions || []) if (Number.isFinite(dim.quotaValue))
           recordLearnedLimit(root, {model, bucketId:buckets[keyIndex], dimension:dim.kind, quotaValue:dim.quotaValue});
@@ -1507,7 +1560,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           !modelCooldownActive(combo.model, buckets[combo.keyIndex]) &&
           !persistedModelCooldown(root, combo.model, buckets[combo.keyIndex]) &&
           geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
-        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, capacity429 || (allowSharedQuotaInference && !alternativeHeadroom), capacity429 ? 2 : 3);
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, capacity429 || (allowSharedQuotaInference && !alternativeHeadroom), capacity429 ? 2 : 3, capacity429);
         // Once three independent buckets reject the same model inside one short window, stop
         // rotating this request through every remaining credential. Continuing would turn one
         // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.
