@@ -7734,3 +7734,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - NEXT: P01-P04 rerun (~15 min) -> P05: at t=3-5m confirm judge >= 75 ok/min, error share < 50%, no PROVIDER_CONTENT_TOO_LARGE
   deferrals, remote scans for SVS films; answer Haiku bridge requests (director_watch BRIDGE -> bridge-haiku agent) -> P05 end ->
   P06 vs 0.55. W726 investigation off the critical path.
+
+## UPDATE 589 (2026-10-24 ~21:25 SAST) W731 shipping (normal ship, pauses P05 at a checkpoint)
+- Pulse caught P05 21:07-21:15: 11 capacity 429s -> W669 shared breaker 8 min model-wide block (ladder escalated) -> judge 0
+  ok/min, ~245 NARA pairs deferred claude-desktop-unavailable (Haiku fallback unanswered). W731 (llm_client): capacity pause >= 5 s,
+  <= 30 s, callers wait short pauses, adaptive per-model concurrency (halve on capacity, +1 per round). 24 llm_client tests + pacing pass.
+- W726 finding 4: P01-P04 reopen is legitimate (all use llm_client); fix = transport-only identity class (design, post-ship).
+- Running: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` (log scratchpad ship_w731.log); pulse bm41wthaj.
+- NEXT: ship pauses P05, adopts, restarts; P01-P04 replay (~15 min) -> P05: judge >= 75 ok/min, no multi-minute 0 ok/min gaps,
+  deferred claude-desktop-unavailable pairs retried -> P05 end -> P06 vs 0.55.
