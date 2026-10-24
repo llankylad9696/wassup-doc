@@ -322,3 +322,10 @@ suggestions at section boundaries in the Studio sheet, (5) outlier attribution t
 age-adjusted near-in-time baseline outlier score for the native Data API provider, (6) owned revenue = PROPOSAL for the user
 (email + lead magnet first; affiliates; digital product; Shopping only after YPP). Source: Tryahd X article (2026-10-09) and the
 youtube-outliers-claude-code method (MIT); policy claims verified on the Help Center first.
+
+## Script / writers-room learnings from user sources (W723; user 2026-10-24, after EP001 delivery)
+Order: plan/orders/W723/W723.opus.md. Adopt A-K: outline novelty gate vs competitor transcripts, rising revelation order
+(advisory), misconception-flip + evidence-credential hook archetypes, chapter framing line, emotional register variety, persona
+drop-off panel (advisory), measured VO spectral tilt + final-MP4 loudness + no faded last word + duck level check, frame strips at
+cuts + map north-up/coordinate check + no narration over a real person speaking, persistent open-loop motif (motion distill),
+depth-parallax stills, Shorts spec. Lyria music and Sonniss SFX are provider candidates for the user to decide.
