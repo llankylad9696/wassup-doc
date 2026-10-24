@@ -491,3 +491,12 @@ window (plan/tools/stage_pulse.mjs + stage_pulse.config.json: LLM error share an
 causes, bridge waits, elapsed vs budget); director_watch returns DEGRADED on a new fault; the director keeps a `--follow` pulse monitor armed
 while any stage runs. Replay on the 17:35 P05 run flags it at t=3m. Engine-side SLO check-ins (stage_runner) follow in the next batched
 ship. Order plan/orders/W727/W727.opus.md.
+
+## 2026-10-24 P05 429 storm and oversized media (W728/W729; user: "intelligently handle long oversized media for review and use without downloading some large file first ... remove the thumbnail size limit")
+The stage pulse caught both at minute 3. (1) A Gemini 429 with no retry-after/RetryInfo parsed as 0 and admission honoured it as
+"retry now": throttled keys re-entered rotation instantly (55 ok/min, then 1/176 ok/error per minute). Rule: absent delay is absent;
+consecutive 429s back off 5 s -> 60 s per key, reset on success. Judge concurrency is sized from measured latency (21.9 s -> 60).
+(2) DPLA/NARA declare the 21 MB scan as its own thumbnail and NASA SVS the MP4 itself; the 5 MB preview cap deferred ~240 real pairs.
+Rule: size never defers or rejects a pair. A self-preview is not a preview (images transfer once; videos are previewed by 6 keyframes
+read by HTTP range: ~7 s per frame vs 199 s for a 68 MB SVS film); no preview size limit (user); an original over the transfer ceiling
+is fetched as a 30 s clip from 10% in (video) or a 3840 px rendition streamed through ffmpeg (image). Orders plan/orders/W728/W728.opus.md.

@@ -9,6 +9,7 @@ import {spawnSync} from "node:child_process";
 import {probeMediaTechnical,probeMediaTechnicalAsync} from "./media_probe.mjs";
 import {hashFileCached} from "./media_process.mjs";
 import {currentMediaUrl} from "./media_url_migrations.mjs";
+import {sampleRemoteVideoFrames} from "./remote_media.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {contractHash, sha256} from "./provider_contracts.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
@@ -115,7 +116,8 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   let maxBytes=demand.transfer?.maxBytes;
   if(!Number.isSafeInteger(maxBytes)||maxBytes<1){if(fs.existsSync(path.join(context.root,"build/channel_project.json")))throw Object.assign(new Error("P05 transfer.maxBytes is missing or malformed"),{code:"SCHEMA_MISMATCH"});maxBytes=Number.MAX_SAFE_INTEGER;}
   const knownBytes=candidate?.fieldStates?.bytes==="VALUE"&&Number.isFinite(candidate?.technical?.bytes)?candidate.technical.bytes:null;
-  if(knownBytes!==null&&knownBytes>maxBytes){
+  const remoteRoutable=["image","still","map","document","diagram","open-photo","video","open-video"].includes(candidate?.mediaType);
+  if(knownBytes!==null&&knownBytes>maxBytes&&!remoteRoutable){
     const reason=`over transfer cap: ${candidate.technical.bytes} > ${maxBytes}`;
     const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"REJECT",reason,evidenceRef:null},observation});
     check.decision="REJECT";const technical=check.checks.find(row=>row.type==="technical");if(technical)technical.reason=reason;
@@ -133,13 +135,29 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
   }
   const gate=context.stageId==="P05"?context.services?.p05MaterializationGate:null;
-  const preview=demand.preview||{},previewFrames=candidate?.transferRecipe?.providerMetadata?.previewFrames;
-  const previewUrls=[...(Array.isArray(previewFrames)?previewFrames:[]),...(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&candidate.thumbnailUrl?[candidate.thumbnailUrl]:[])].filter(value=>typeof value==="string"&&value.trim()).slice(0,Number(preview.maxFrames)||0);
-  const byteCount=knownBytes,qualifiesPreview=(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&Boolean(candidate.thumbnailUrl)||Array.isArray(previewFrames)&&previewFrames.length>0)&&
-    (candidate.mediaType==="video"||byteCount===null||byteCount>=Number(preview.minCandidateBytes));
-  if(context.stageId==="P05"&&qualifiesPreview&&previewUrls.length){
-    const previewFiles=[];
-    for(let i=0;i<previewUrls.length;i++){const previewCandidate={...candidate,directUrl:previewUrls[i],sourceUrl:previewUrls[i]};previewFiles.push(await (gate?gate(previewCandidate,()=>materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes:Number(preview.maxBytes)})):materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes:Number(preview.maxBytes)})));}
+  const preview=demand.preview||{},remote=demand.remoteMedia||{},previewFrames=candidate?.transferRecipe?.providerMetadata?.previewFrames;
+  // W729: a declared preview that is the candidate's own media is not a preview (DPLA/NARA declare the 21 MB scan, NASA SVS the MP4
+  // itself). An image then skips the preview step (one transfer, not two); a video is previewed by keyframes read remotely by range.
+  const mediaIdentity=value=>currentMediaUrl(String(value||"").trim().replace(/^http:\/\//i,"https://"));
+  const ownMedia=mediaIdentity(candidate?.directUrl);
+  const previewUrls=[...(Array.isArray(previewFrames)?previewFrames:[]),...(candidate?.fieldStates?.thumbnailUrl==="VALUE"&&candidate.thumbnailUrl?[candidate.thumbnailUrl]:[])].filter(value=>typeof value==="string"&&value.trim()&&mediaIdentity(value)!==ownMedia).slice(0,Number(preview.maxFrames)||0);
+  const remoteFrames=["video","open-video"].includes(candidate?.mediaType)&&!previewUrls.length&&/^https:\/\//i.test(ownMedia)&&Number(remote.previewFrames)>0;
+  const byteCount=knownBytes,qualifiesPreview=(previewUrls.length>0||remoteFrames)&&
+    (candidate.mediaType==="video"||candidate.mediaType==="open-video"||byteCount===null||byteCount>=Number(preview.minCandidateBytes));
+  let previewFiles=[];
+  if(context.stageId==="P05"&&qualifiesPreview){
+    if(remoteFrames){
+      const base=path.join(path.resolve(context.root,"videos",context.episode,"_work",context.runId),`preview-remote-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${ownMedia}`).digest("hex")}`);
+      const sample=()=>(context.services?.sampleRemoteVideoFrames||sampleRemoteVideoFrames)(ownMedia,base,{frames:Number(remote.previewFrames),maxEdge:Number(remote.previewFrameMaxEdge)||1280,durationMs:Number(candidate?.technical?.durationMs)>0?Number(candidate.technical.durationMs):null,timeout:Number(remote.frameTimeoutMs)||60000});
+      previewFiles=await (gate?gate(candidate,sample):sample());
+    }else{
+      // The preview transfer has no size limit of its own (user 2026-10-24); the engine transfer ceiling only guards memory, and a
+      // preview over it falls through to the candidate's own transfer instead of deferring the pair.
+      try{for(let i=0;i<previewUrls.length;i++){const previewCandidate={...candidate,directUrl:previewUrls[i],sourceUrl:previewUrls[i]};previewFiles.push(await (gate?gate(previewCandidate,()=>materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes})):materializeP05Preview({context,candidate,requirement,previewUrl:previewUrls[i],index:i,maxBytes})));}}
+      catch(error){if(error?.code!=="PROVIDER_CONTENT_TOO_LARGE")throw error;previewFiles=[];}
+    }
+  }
+  if(context.stageId==="P05"&&qualifiesPreview&&previewFiles.length){
     const services=await import("./p_production_media_services.mjs"),visualJudge=context.services?.p05VisualJudge||services.createProductionMediaServices({context}).p05VisualJudge;
     const previewAssessment=await visualJudge({candidate,requirement,file:previewFiles[0],previewFiles,mediaKind:"image"});
     if(previewAssessment?.grade==="REJECT"){

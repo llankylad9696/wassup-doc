@@ -65,6 +65,12 @@ function visualJpeg({file,timeSec=null,extract,context}){
   return result.stdout;
 }
 
+// W729: how an original over the transfer ceiling is still fetched (bounded clip / downscaled rendition); absent config keeps the cap.
+function oversizedMediaPolicy(root){
+  const file=path.join(root,"build/config/p05_demand.json");
+  const remote=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")).remoteMedia:null;
+  return remote&&Number(remote.videoClipSec)>0&&Number(remote.imageMaxEdge)>0?{videoClipStartShare:Number(remote.videoClipStartShare)||0,videoClipSec:Number(remote.videoClipSec),imageMaxEdge:Number(remote.imageMaxEdge)}:null;
+}
 function rightsReceiptHash(candidate,receipt){
   return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
 }
@@ -134,7 +140,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
     const {download}=await import("./http.mjs");
     const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
-    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
+    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,oversized:oversizedMediaPolicy(root),...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
     bytes=fs.readFileSync(file);
     }
   }

@@ -832,8 +832,10 @@
     "maxQueueLength": 128,
     "maxConcurrent": 16,
     "leaseTtlMs": 300000,
-    "retryBaseMs": 1000,
-    "retryJitterMs": 500,
+    "retryBaseMs": 5000,
+    "retryMaxMs": 60000,
+    "retryJitterMs": 2000,
+    "retryBasis": "W728 2026-10-24: a 429 with no provider delay backs the key off 5 s, 10 s, 20 s, 40 s, 60 s over consecutive 429s (reset on success); 1 s with no growth re-admitted throttled keys at once and stormed (EP001 P05 16:44-16:46Z: 1/176 ok/error per minute). Jitter 2 s spreads 19 keys' returns.",
     "finalFlashRpdPerKey": 1,
     "reserveOutputTokens": false,
     "requireKnownQuotaScope": true

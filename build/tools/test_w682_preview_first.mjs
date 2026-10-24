@@ -31,10 +31,29 @@ try{
   const accepted=await checkpointPair(context(services()),{candidate:makeCandidate("preview-accept"),requirement},null);
   assert.equal(accepted.status,"COMPLETE");assert.equal(accepted.reviewed.materialization.status,"MATERIALIZED");assert.equal(fullDownloads,1,"one full media transfer follows an accepted preview");assert.equal(fullReviews,1,"the full review still runs");
 
-  // (c) A known oversized candidate is closed before preview or full transfer.
-  const before={fullDownloads,previewDownloads};
+  // (c) W729: a known oversized video is no longer closed; it is reviewed (preview) and fetched as a bounded clip, never lost.
   const capped=await checkpointPair(context(services()),{candidate:makeCandidate("over-cap",104857601),requirement},null);
-  assert.equal(capped.status,"COMPLETE");assert.ok(closedBeforeContent(capped));assert.equal(capped.reviewed.check.decision,"REJECT");assert.equal(capped.reviewed.check.checks.find(row=>row.type==="technical").reason,"over transfer cap: 104857601 > 104857600");assert.deepEqual({fullDownloads,previewDownloads},before);
+  assert.equal(capped.status,"COMPLETE");assert.notEqual(capped.reviewed.check.checks.find(row=>row.type==="technical").reason,"over transfer cap: 104857601 > 104857600");
+
+  // (c1) W729: a preview that is the candidate's own media is not a preview. An image skips the preview step (one transfer);
+  // a video is previewed by keyframes read remotely, and a negative verdict closes it before any transfer.
+  verdict="REJECT";
+  const counts=()=>({fullDownloads,previewDownloads});
+  let before=counts();
+  const selfImage={...makeCandidate("self-image"),mediaType:"image",directUrl:"https://media.example.test/scan.jpg",thumbnailUrl:"https://media.example.test/scan.jpg"};
+  await checkpointPair(context(services()),{candidate:selfImage,requirement},null);
+  assert.equal(previewDownloads,before.previewDownloads,"the original is never downloaded as its own preview");assert.equal(fullDownloads,before.fullDownloads+1,"one transfer");
+  before=counts();let sampled=null;
+  const selfVideo={...makeCandidate("self-video"),directUrl:"http://media.example.test/film.mp4",thumbnailUrl:"http://media.example.test/film.mp4"};
+  const remoteRejected=await checkpointPair(context({...services(),sampleRemoteVideoFrames:async(url,base,options)=>{sampled={url,...options};const frames=[0,1].map(i=>`${base}-${i}.jpg`);for(const frame of frames)fs.writeFileSync(frame,"frame");return frames;}}),{candidate:selfVideo,requirement},null);
+  assert.equal(sampled.url,"https://media.example.test/film.mp4","sampled over HTTPS from the media itself");assert.equal(sampled.frames,6);
+  assert.ok(closedBeforeContent(remoteRejected),"remote keyframes reject before any transfer");assert.deepEqual(counts(),before);
+
+  // (c1b) A preview over the engine transfer ceiling falls through to the candidate's own review instead of deferring the pair.
+  before=counts();
+  const tooBig=await checkpointPair(context({...services(),downloadMedia:async()=>{throw Object.assign(new Error("Download exceeds"),{code:"PROVIDER_CONTENT_TOO_LARGE"});}}),{candidate:makeCandidate("big-preview"),requirement},null);
+  assert.equal(tooBig.status,"COMPLETE","not deferred");assert.equal(tooBig.reviewed.materialization.status,"MATERIALIZED");
+  verdict="IDEAL";
 
   // (c2) An http:// archive preview (NASA SVS) is fetched over HTTPS, never closed on its scheme (EP001 P05 2026-10-23).
   const fetched=[];const svs=context({...services(),downloadMedia:async(url,destination)=>{fetched.push(url);fs.writeFileSync(destination,"preview fixture");}});

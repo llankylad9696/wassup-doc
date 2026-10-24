@@ -188,7 +188,7 @@ async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = gl
       // The classifier gets the whole body (bounded at 16 KB): a Gemini 429 with its QuotaFailure and RetryInfo details is
       // ~1,700 chars, and the old 500-char cut made it unparseable, so every 429 was taken for provider capacity (2026-10-24).
       error.responseBody = redactSensitiveText(rawBody.slice(0, RESPONSE_BODY_CLASSIFIER_MAX));
-      if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody);
+      if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody) || null; // W728: absent is not "retry now"
       throw error;
     }
     // Keep the abort deadline alive for callers that must consume a bounded response body.

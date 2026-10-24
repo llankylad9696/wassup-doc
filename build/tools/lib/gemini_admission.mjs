@@ -507,6 +507,7 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const used = [actualInputTokens, actualOutputTokens, actualMediaTokens].every(value => Number.isFinite(Number(value)) && Number(value) >= 0);
       const scope = state.scopes[row.scopeId];
       let releasedBeforeDispatch = false;
+      if (success && dispatched && scope) scope.consecutive429 = 0;
       if (success && dispatched && used) {
         const actual = Number(actualInputTokens) + (row.countsOutput === false ? 0 : Number(actualOutputTokens)) + Number(actualMediaTokens);
         const reserved = row.reservedInputTokens + row.reservedOutputTokens + row.reservedMediaTokens;
@@ -537,10 +538,15 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const scope = state.scopes[row.scopeId];
       const metric = String(quotaMetric || "").toLowerCase();
       const dimension = /rpd|requests_per_day|daily/.test(metric) ? "rpd" : /tpm|tokens_per_minute/.test(metric) ? "tpm" : /rpm|requests_per_minute/.test(metric) ? "rpm" : null;
-      const headerMs = positive(retryAfterMs);
-      const fallback = Number(resolvedConfig.geminiAdmission?.retryBaseMs || 1000);
+      // W728: a 429 without a usable delay (no retry-after header, no RetryInfo) reads as 0 upstream; a zero cool-down put the key
+      // straight back in rotation and turned one 429 into a storm (EP001 P05 2026-10-24: 55 ok/min, then 176 errors/min). Only a
+      // positive provider delay is honoured; otherwise the key backs off exponentially over consecutive 429s until a success.
+      const headerMs = Number(retryAfterMs) > 0 ? positive(retryAfterMs) : null;
+      const consecutive = scope ? (scope.consecutive429 = Number(scope.consecutive429 || 0) + 1) : 1;
+      const base = Number(resolvedConfig.geminiAdmission?.retryBaseMs || 1000), maxMs = Number(resolvedConfig.geminiAdmission?.retryMaxMs || 60_000);
+      const fallback = Math.min(maxMs, base * 2 ** (consecutive - 1));
       const jitter = Math.floor(Math.random() * Math.max(1, Number(resolvedConfig.geminiAdmission?.retryJitterMs || 500)));
-      const coolMs = headerMs == null ? fallback + jitter : headerMs;
+      const coolMs = headerMs == null ? fallback + jitter : Math.max(headerMs, fallback);
       const retryAt = timestamp + Math.max(coolMs, 0);
       if (scope) {
         scope.cooldownUntil = Math.max(Number(scope.cooldownUntil || 0), retryAt);

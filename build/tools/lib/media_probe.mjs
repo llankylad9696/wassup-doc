@@ -7,6 +7,8 @@ import {runMediaProcess,hashFileCached,hashFileCachedSync} from "./media_process
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
+/** The ffprobe executable the probe uses (W729: remote_media reads remote durations with the same binary). */
+export function mediaProbeExecutable() { return ffprobePath(); }
 function ffprobePath(contract = {}) {
   if (typeof contract.ffprobePath === "string" && contract.ffprobePath.trim()) return contract.ffprobePath;
   const bundled = path.join(ROOT, "node_modules", "ffprobe-static", "bin", process.platform, process.arch, `ffprobe${process.platform === "win32" ? ".exe" : ""}`);

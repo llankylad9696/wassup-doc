@@ -7299,6 +7299,50 @@
       "status": "enforced"
     },
     {
+      "id": "gemini-429-exponential-backoff",
+      "statement": "A Gemini 429 never re-admits its key at once: a missing or zero provider delay is absent, consecutive 429s on a key back off exponentially (provider_rate_limits.json geminiAdmission retryBaseMs/retryMaxMs), and a success resets the run.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 429 storm and oversized media (W728/W729)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/gemini_admission.mjs",
+          "symbol": "record429"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_gemini_admission.mjs",
+          "symbol": "record429",
+          "assertion": "assert.ok(z1.cooldownMs>0,\"retry-after 0 is not 'retry now'\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "oversized-media-never-lost",
+      "statement": "Media size never defers or rejects a P05 pair: a declared preview that is the candidate's own media is not a preview (images transfer once; videos are previewed by remote keyframes), the preview has no size limit, and an original over the transfer ceiling is fetched as a bounded clip (video) or a downscaled rendition (image) read remotely, per p05_demand.json remoteMedia.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 429 storm and oversized media (W728/W729)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/remote_media.mjs",
+          "symbol": "excerptRemoteVideo"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w682_preview_first.mjs",
+          "symbol": "sampleRemoteVideoFrames",
+          "assertion": "assert.ok(closedBeforeContent(remoteRejected),\"remote keyframes reject before any transfer\");"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w365_provider_transfers.mjs",
+          "symbol": "materializePProviderTransfer",
+          "assertion": "assert.equal(rendition.receipt.transferKind, \"rendition\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "killed-trace-journal",
       "statement": "A traced test process that is killed still leaves a complete input trace: each new entry is journaled before the traced operation runs, and readers materialize orphan journals without tracing their own journal I/O.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Overnight 2026-10-14: EP001 done, system faster/leaner/reliable; every process >5 min is checked at 5 min; reuse may not deviate (W575)",

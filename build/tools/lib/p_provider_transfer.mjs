@@ -6,6 +6,7 @@ import {loadProviderContract, contractHash} from "./provider_contracts.mjs";
 import {providerAdapterFingerprint, resolveProjectYoutubeExecutable} from "./provider_clients.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
 import {redactSensitiveText} from "./http.mjs";
+import {excerptRemoteVideo, remoteVideoDurationMs, renditionRemoteImage} from "./remote_media.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const safeUrl = value => { try { const u = new URL(value); return ["http:", "https:"].includes(u.protocol) && !u.username && !u.password ? u.toString() : null; } catch { return null; } };
@@ -124,7 +125,27 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
     try { result = await services.download(cleanUrl, destination, {maxBytes, timeoutMs: maxDurationMs, signal: services.signal, headers: {accept: "*/*"}}); }
     // Keep errorClass: EP001 P05 2026-10-15 lost it here, so one aborted download (PROVIDER_TRANSFER_FAILED) failed the whole
     // 33-minute stage as nonretryable instead of deferring its pair.
-    catch (error) { throw typed(error?.code || "TRANSPORT_FAILURE", error?.message || "provider media transfer failed", {retryAfterMs: error?.retryAfterMs, nextEligibleAt: error?.nextEligibleAt, ...(error?.errorClass ? {errorClass: error.errorClass} : {})}); }
+    catch (error) {
+      // W729: an original over the transfer ceiling is not lost: a video yields one bounded clip and an image one downscaled
+      // rendition, both read remotely (range requests / streamed decode), so the full original never lands on disk.
+      const oversized = limits.oversized;
+      if (error?.code !== "PROVIDER_CONTENT_TOO_LARGE" || !oversized || !/^https:/i.test(cleanUrl) || !["video", "image"].includes(recipe.sourceKind))
+        throw typed(error?.code || "TRANSPORT_FAILURE", error?.message || "provider media transfer failed", {retryAfterMs: error?.retryAfterMs, nextEligibleAt: error?.nextEligibleAt, ...(error?.errorClass ? {errorClass: error.errorClass} : {})});
+      fs.rmSync(destination, {force: true});
+      try {
+        if (recipe.sourceKind === "video") {
+          const durationMs = Number(candidate.technical?.durationMs) > 0 ? Number(candidate.technical.durationMs) : await (services.remoteVideoDurationMs || remoteVideoDurationMs)(cleanUrl);
+          const startSec = Math.floor(durationMs / 1000 * Number(oversized.videoClipStartShare || 0));
+          const durationSec = Math.max(1, Math.min(Number(oversized.videoClipSec), Math.floor(durationMs / 1000) - startSec));
+          await (services.excerptRemoteVideo || excerptRemoteVideo)(cleanUrl, destination, {startSec, durationSec, maxBytes, timeout: Math.max(maxDurationMs, 120000)});
+          transferKind = "clip";
+        } else {
+          await (services.renditionRemoteImage || renditionRemoteImage)(cleanUrl, destination, {maxEdge: Number(oversized.imageMaxEdge), timeout: Math.max(maxDurationMs, 300000)});
+          transferKind = "rendition";
+        }
+      } catch (remoteError) { throw typed(remoteError?.code || "TRANSPORT_FAILURE", remoteError?.message || "remote oversized transfer failed"); }
+      result = null;
+    }
     if (result?.contentType && /text\/html/i.test(result.contentType)) throw typed("PROVIDER_SHAPE_ERROR", "refusing to save a watch-page HTML document as media");
     if (Number(result?.bytes) > maxBytes) throw typed("CAPABILITY_UNAVAILABLE", "provider transfer exceeded the configured byte limit");
   }
@@ -137,7 +158,7 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
   const record = {
     schemaVersion: "PProviderTransferReceiptV1", providerId: candidate.providerId, providerItemId: candidate.providerItemId,
     purpose, sourceKind: recipe.sourceKind, transferKind, sourceAssetHash: sourceHash,
-    derivativeHash: transferKind === "clip" ? materializedHash : null, materializedHash,
+    derivativeHash: ["clip", "rendition"].includes(transferKind) ? materializedHash : null, materializedHash,
     bytes: stat?.size ?? null, elapsedMs: Math.max(0, Date.now() - startedAt),
     recipe: sanitizedRecipe(recipe), contractHash: contractHash(contract), adapterHash: providerAdapterFingerprint(candidate.providerId),
     completedAt: new Date().toISOString(),

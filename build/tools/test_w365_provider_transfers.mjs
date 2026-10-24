@@ -96,6 +96,24 @@ try {
   assert.equal(executable, "mock-yt-dlp"); assert.ok(args.includes("--download-sections")); assert.ok(args.includes("*5-25"));
   assert.equal(youtubeResult.receipt.transferKind, "clip"); assert.equal(youtubeResult.receipt.derivativeHash, youtubeResult.receipt.materializedHash); assert.notEqual(youtubeResult.receipt.sourceAssetHash, youtubeResult.receipt.derivativeHash);
 
+  // W729: an original over the transfer ceiling is fetched as a bounded clip (video) or a downscaled rendition (image), read
+  // remotely; without the oversized policy, or over plain HTTP, the cap still fails the transfer.
+  const genericContract = qualifiedFixtureContract("wikimedia"), genericContext = {root: ROOT, contract: genericContract, qualification: {providerId: "wikimedia", status: "QUALIFIED", contractHash: contractHash(genericContract)}};
+  const tooLarge = async () => { throw Object.assign(new Error("Download exceeds 4096 bytes"), {code: "PROVIDER_CONTENT_TOO_LARGE"}); };
+  const oversized = {videoClipStartShare: 0.1, videoClipSec: 30, imageMaxEdge: 3840};
+  const bigVideo = candidateFor("wikimedia", "big-film", genericContract, {mediaType: "video", directUrl: "https://upload.example.test/big.mp4"});
+  let excerpt = null;
+  const clip = await materializePProviderTransfer({context: genericContext, candidate: bigVideo, destination: path.join(testRoot, "big.mp4"), limits: {maxBytes: 4096, oversized}, services: {download: tooLarge,
+    remoteVideoDurationMs: async () => 200_000, excerptRemoteVideo: async (url, destination, window) => { excerpt = {url, ...window}; await fs.promises.writeFile(destination, Buffer.from("remote-clip")); return {bytes: 11}; }}});
+  assert.equal(clip.receipt.transferKind, "clip"); assert.equal(clip.receipt.derivativeHash, clip.receipt.materializedHash);
+  assert.deepEqual({url: excerpt.url, startSec: excerpt.startSec, durationSec: excerpt.durationSec, maxBytes: excerpt.maxBytes}, {url: "https://upload.example.test/big.mp4", startSec: 20, durationSec: 30, maxBytes: 4096}, "a 30 s window from 10% in, under the byte cap");
+  const bigImage = candidateFor("wikimedia", "big-scan", genericContract, {directUrl: "https://upload.example.test/scan.jpg"});
+  let edge = null;
+  const rendition = await materializePProviderTransfer({context: genericContext, candidate: bigImage, destination: path.join(testRoot, "scan.jpg"), limits: {maxBytes: 4096, oversized}, services: {download: tooLarge,
+    renditionRemoteImage: async (url, destination, {maxEdge}) => { edge = maxEdge; await fs.promises.writeFile(destination, Buffer.from("rendition")); return {bytes: 9}; }}});
+  assert.equal(rendition.receipt.transferKind, "rendition"); assert.equal(edge, 3840);
+  await assert.rejects(materializePProviderTransfer({context: genericContext, candidate: bigImage, destination: path.join(testRoot, "scan2.jpg"), limits: {maxBytes: 4096}, services: {download: tooLarge}}), error => error.code === "PROVIDER_CONTENT_TOO_LARGE", "no oversized policy keeps the cap");
+
   const unsupported = structuredClone(unsplash); unsupported.transferRecipe.sourceKind = "model3d";
   await assert.rejects(materializePProviderTransfer({context: {...unsplashContext, triggerEvidence: {selectionId: "selection-one"}}, candidate: unsupported, destination: path.join(testRoot, "model.bin"), services: {env: {UNSPLASH_ACCESS_KEY: "fixture-only"}, requestJson: async () => ({url: "https://media.example.test/file.jpg"}), download: async () => assert.fail("generic image transfer must not consume a model")}}), error => error.code === "CAPABILITY_UNAVAILABLE");
   console.log("W365 TRANSFERS PASS: Unsplash trigger and pacing, Pixabay exact-ID/rendition refresh, YouTube local clip, immutable identity, and typed unsupported-model hold");

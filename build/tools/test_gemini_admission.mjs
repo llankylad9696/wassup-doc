@@ -52,6 +52,15 @@ time += 61_000;
 const throttled=a.reserve({requestId:"throttled",task:"review",model:"gemma-test",candidates:[keys[1]],inputTokens:1,maxOutputTokens:1});
 a.markDispatched({reservationId:throttled.reservationId}); const cooldown=a.record429({reservationId:throttled.reservationId,status:429,quotaMetric:"requests_per_minute",quotaScope:"project-model",retryAfterMs:5000,providerRequestId:"provider-429"});
 assert.equal(cooldown.dimension,"rpm"); assert.ok(Date.parse(a.metrics({model:"gemma-test"}).scopes.find(row=>row.projectId===keys[1].projectId).cooldownUntil)>time);
+// W728: a 429 with no usable delay (retryAfterMs 0 or absent) never re-admits the key at once; consecutive 429s back off
+// exponentially and a success resets the run (EP001 P05 2026-10-24: zero cool-downs turned one 429 into 176 errors/min).
+const w728=createGeminiAdmission({root,stateDir:path.join(stateDir,"w728"),config:{...config,publishedLimits:{"gemma-test":{"rpm":100,"tpm":100000,"rpd":500}}},clock});
+const throttle=(id,retryAfterMs)=>{time+=61_000;const r=w728.reserve({requestId:id,task:"review",model:"gemma-test",candidates:[keys[1]],inputTokens:1,maxOutputTokens:1});w728.markDispatched({reservationId:r.reservationId});return w728.record429({reservationId:r.reservationId,status:429,quotaScope:"model",retryAfterMs});};
+const z1=throttle("w728-1",0),z2=throttle("w728-2",null),z3=throttle("w728-3",0);
+assert.ok(z1.cooldownMs>0,"retry-after 0 is not 'retry now'"); assert.ok(z2.cooldownMs>z1.cooldownMs&&z3.cooldownMs>z2.cooldownMs,"consecutive 429s back off");
+assert.ok(throttle("w728-4",1).cooldownMs>=z3.cooldownMs-1000,"a tiny provider delay never undercuts the backoff");
+time+=61_000;{const r=w728.reserve({requestId:"w728-ok",task:"review",model:"gemma-test",candidates:[keys[1]],inputTokens:1,maxOutputTokens:1});w728.markDispatched({reservationId:r.reservationId});w728.reconcile({reservationId:r.reservationId,outcome:"success",actualInputTokens:1,actualOutputTokens:1,actualMediaTokens:0});}
+assert.ok(throttle("w728-5",0).cooldownMs<z2.cooldownMs,"a success resets the backoff");
 time += 61_000;
 const liveCandidate=keys[2]; a.configureLiveCapacity({projectId:liveCandidate.projectId,model:"gemma-test",keyFingerprint:liveCandidate.keyFingerprint,sessionSlots:1,sessionTokenBudget:80});
 const live=a.reserve({requestId:"live-one",task:"live-review",model:"gemma-test",candidates:[liveCandidate],inputTokens:10,maxOutputTokens:10,sessionTokens:50,isLiveSession:true});
