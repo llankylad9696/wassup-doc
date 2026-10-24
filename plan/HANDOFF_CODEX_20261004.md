@@ -7681,3 +7681,11 @@ NEXT: verify on restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT, SHI
 - User corrections recorded: keys are separate projects (my shared-project guess was wrong); judging = 3.5 Flash-Lite thinking high
   (Google max); 3.8 is escalation only.
 NEXT: affected suite green -> commit -> ship (W720 pauses P05, adopts, resumes) -> watch P05 judge rate + NARA pairs -> P06.
+
+## UPDATE 584 (2026-10-24 ~16:22Z, Opus): W724+W725 ADOPTED 18:06 local (release 2be0f03, engine 221202b); P04 rerunning
+- Ship rc=0; W720 pause worked live (P05 paused mid-run, adopted, watcher restarted pid 21528). Rebind 2 kept the run, ~10 min.
+- Restart reran P02-P04 (P01 reuse hit): every stage was counted affected because stage read sets include other stages' files
+  (measured; W726 finding 2 corrected + finding 3 missing code identities). W726 order holds the rebind speed-up (14 min archive).
+- Commits: 33c1cbe83 (W724/W725), 221202bb1 + follow-ups (W726 order). Waiter b7hvtj1o2 fires at P05 t=10m.
+NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA medialz fetches (no 403s on s3 NARAprodstorage);
+  then P05 end -> P06 vs 0.55. Then build W726 for the next batched ship.
