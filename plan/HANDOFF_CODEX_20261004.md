@@ -7560,3 +7560,16 @@ NEXT: keep answering waves (UPDATE 570 steps 1-2) -> P05 ends -> P05_DEMAND + P0
   waves are still answered in-session (bridge-haiku agents, <=4 ids each; waiter $TEMP/claude/bridge_waiter.sh).
 RUNNING: ship am `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` -> plan/orders/W449/ship_20261024am_runner.out
 NEXT: P05 budget ends ~07:20Z -> read P05_DEMAND + P06; ship am adopts at the boundary -> expect far fewer bridge waves.
+
+## UPDATE 573 (2026-10-24 ~07:55Z, Opus): P05 done (met 216/379); P06 0.4206 < 0.55; ship am ADOPTED (W717); autopilot pid 25948
+- P05 run ended (4 h budget): P05_DEMAND met=216 unmet=163 checked=5611 reused=2217 transportRequeued=1568 transportDeferred=723
+  (the transport deferrals are the W717 false-capacity breaker). Section borrows 7.
+- P06 COVERAGE_BLOCK: placeable real 0.4206 (was 0.2972; target 0.55), designed 0.4252 (> 0.40). Longest designed-only spans
+  19:00-19:12, 15:53-15:59, 2:48-2:53, 18:25-18:30.
+- ship am adopted: release a1ef2017c, engine 19db213 (from 7cf1e29, includes W717). EP001 rebinding from P00 with reuse;
+  P05 reruns on the fixed engine and judges the transport-deferred pool with Gemini.
+- Ship wall-clock review (W530): preship 29.3 min vs 16 baseline (test_engine_release_train 2,666 s REUSE_DEFECT), preflight 5.1 vs 1.3 min,
+  engine:release 3.1 vs 1.5; 4 untraceable reuse defects (test_p_stage_trace_paths_only, test_title_safe_containment,
+  test_still_motion, test_w538_trace_tools). Speed-up order still to write.
+NEXT: watch P05 on 19db213 (expect few Haiku waves; verify Gemini 429s are per-key "quota" events, not provider-capacity)
+  -> P06. If still < 0.55: P04 breadth for the designed-only spans (never lower 0.55).
