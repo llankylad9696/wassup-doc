@@ -7488,3 +7488,17 @@ NEXT: ship aj (W712+W713) -> adoption reopens P05 -> answer bridge waves -> read
 - Session waiter: scratchpad bridge_wait.sh P07 (exits on titanic-works bridge requests, EP001 failure, or P07).
 NEXT: answer P05 bridge waves (bridge-haiku, 6 ids/agent; node plan/tools/claude_bridge.mjs pending-groups / submit-answers) ->
   P05_DEMAND + P05_SECTION_BORROW lines -> P06. If < 0.55: per-section distinct-shot shortfall -> widen sourcing; never lower 0.55.
+
+## UPDATE 565 (2026-10-24 ~00:35Z, Opus): EP001 P05 failed SCHEMA_MISMATCH; W714 + W715 built; ship ak next
+- EP001 P05 on engine fdccd0c: ~10 Haiku bridge waves answered (~160 requests). Finished met 178/379 (was 148), section borrows 1
+  (89 refused no-distinct-shot), then failed SCHEMA_MISMATCH (PipelineArtifactSetV1): a graphic-judged image carried W688e flags
+  graphic-content/graphic-content-focal that CandidateCheckV1 never admitted. Retry held (nonretryable, unchanged engine).
+- W714 (scc-break d8a4194af, root ace9464de): schema admits every judge flag (P05_JUDGE_FLAGS test); graphic = hard borrow flag.
+  Offline repro of that P05 output: 1,923 checks, 0 invalid after the fix.
+- Measured: only 29 distinct usable shots across 142 beats (one DPLA still on 22 beats); 350 candidates preview-rejected, 1,399 of
+  1,818 never judged. P06 per-row real 0.37 vs placeable ~0.16. W715: placeShots (episode-wide max flow, V10 capacities) drives P06
+  real share, P05 met (unplaceable beats keep searching) and section borrows. Registry rows placement-distinct-shot-coverage and
+  candidate-check-schema-admits-judge-flags; DECISIONS 2026-10-24. Affected tests pass.
+- Usage 52% 5h / 90% weekly.
+NEXT: ship ak -> adoption -> P05 resumes (expect many more bridge waves: unplaceable beats search) -> P06 honest projection. If P05
+  exhausts queues short of 0.55: P04 breadth for unplaceable beats; never lower 0.55.
