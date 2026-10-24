@@ -7518,3 +7518,6 @@ HOW TO ANSWER WAVES (any account): node plan/tools/claude_bridge.mjs pending-gro
   (claude_bridge.mjs submit-answers every 30 s) must be running. Waiter: a loop on pending-groups/watch_p_job (UPDATE 558 script).
 NEXT: ship al -> adoption reopens P05 (reuses all verdicts) -> answer waves -> P06. If P05 exhausts the pool short of 0.55: P04
   breadth for unplaceable beats (designedOnlySpans); never lower 0.55.
+
+## UPDATE 568 (2026-10-24 ~02:51Z, Opus): ship al ADOPTED (engine 733fee6 = W716 P05 4 h); autopilot pid 19588
+NEXT: P05 reopens with all verdicts reused -> answer Haiku waves (UPDATE 567 how-to) -> P06.
