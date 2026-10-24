@@ -7547,3 +7547,16 @@ NEXT: P05 ends (budget or pool) -> P06 placeable projection. If < 0.55 with the 
 - Bridge had 103 pending titanic-works Haiku requests at 06:30Z (queue built up while no account answered). 21 bridge-haiku
   agents (5 ids each) dispatched; session auto-submitter loop (submit-answers every 30 s) running. Concurrency cap is 20 agents.
 NEXT: keep answering waves (UPDATE 570 steps 1-2) -> P05 ends -> P05_DEMAND + P06 result -> UPDATE 570 steps 3-4.
+
+## UPDATE 572 (2026-10-24 ~07:10Z, Opus): CORRECTION of 569 (Gemini keys were NOT exhausted); W717 fix built; ship am RUNNING
+- UPDATE 569's "429 on all 19 keys (free-tier RPD exhaustion)" and the trigger name "all-flash-lite-key-rpd-exhausted" were
+  wrong (the trigger name exists nowhere in code). Evidence: gemini_admission ledger had 16 of 19 keys under the daily cap;
+  623/623 recorded flash-lite 429s were kind provider-capacity with no dimensions; live probe of all 19 keys = 200; a captured
+  real 429 is GenerateRequestsPerMinutePerProjectPerModel-FreeTier, 1,662 chars.
+- Root cause: http.mjs cut error bodies at 500 chars -> Google's 429 JSON unparseable -> llm_client called every 429 provider
+  capacity -> shared breaker idled all keys after two failures -> P05 judging fell through to Haiku bridge waves (Haiku judges
+  only what Gemini cannot or when Gemini is down). W717 (18eb0fa59) fixes both; test_gemini_429_body_classification.
+- Headless CLI auto-answerer NOT built: it would violate W607 ("no Claude CLI anywhere", test_claude_desktop_only). Bridge
+  waves are still answered in-session (bridge-haiku agents, <=4 ids each; waiter $TEMP/claude/bridge_waiter.sh).
+RUNNING: ship am `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` -> plan/orders/W449/ship_20261024am_runner.out
+NEXT: P05 budget ends ~07:20Z -> read P05_DEMAND + P06; ship am adopts at the boundary -> expect far fewer bridge waves.
