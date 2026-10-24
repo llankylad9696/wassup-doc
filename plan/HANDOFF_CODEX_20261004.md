@@ -7782,3 +7782,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   (task bthtah7xz, log scratchpad ship_w735.log; monitor b4zdfmiaw). W732's 15 min paused-stage wait applies to this ship.
 - NEXT: adoption + restart (rebind now one directory rename) -> P01-P04 replay -> P05: judge ok/min sustained through waves (no
   locked minutes) -> P05 end -> P06 vs 0.55. If the ship queues instead: --restart-only (UPDATE 590 recovery).
+
+## UPDATE 593 (2026-10-25 01:22 SAST) W735 live; P05 judging cleanly; W736 + W726 listing fix committed
+- W735 ship: first attempt SHIP_EXIT 128 after preship (stale .git/worktrees/ENG-rel/index.lock from a git killed in the preship
+  pool, 23:45:27); lock removed, rerun passed (preship reuse 7 min), normal pause path worked (W732 15-min wait: P05 exited 15 s),
+  adopted 759f9fd at 00:35, watcher 2208. Rebind 5 = 682 s although the checkpoint dir moved in one rename.
+- P05 restarted 01:06: 1,067 units replayed by t=8m (196 eligible), judge 125/126 ok, avg 6.9 in flight (demand-limited:
+  upstream media fetch/probe now paces P05, not Gemini). No lockout.
+- Committed for the next ship: W726 f7f078500 (one work-unit listing per rebind; REBIND_TIMING line). Root cause of slow rebinds:
+  stage_retries.d/units = 73,957 row files (97% EP001:P05 pair units), every prefix listing reads all (31-63 s). Item 6 (namespace
+  partition) queued in plan/orders/W726. W736 479bd9d62 (director tooling, live): ship clears a stale release index.lock.
+- Running: pulse bonyog09l (re-arm), 5h wake bisv9ev15.
+- NEXT: P05 to its end -> P06 vs 0.55; batch next ship (W726 listing, W733 item 1 after P05) at a boundary.
