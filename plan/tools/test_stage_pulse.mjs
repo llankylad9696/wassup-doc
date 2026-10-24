@@ -43,6 +43,13 @@ try {
   assert.match(snap.alerts.find(row => row.key === "P05:deferrals").message, /dominant cause TRANSPORT_FAILURE\|403\|s3\.amazonaws\.com \(40\)/);
   assert.match(snap.alerts.find(row => row.key.startsWith("P05:llm-errors")).message, /75% errors .*rate-limit/);
 
+  // Pairs replayed from the judgement cache: few judge calls, but the work is fast, so no throughput fault.
+  write(spend, rows("p05-gemini-judge", "ok", 5));
+  for (let i = 0; i < 300; i++) unit(`c${String(i).padStart(63, "0")}.json`, {status: "COMPLETE", reviewed: {check: {decision: "REJECT"}}});
+  assert.ok(!pulseSnapshot({channel, episode, now}).alerts.some(row => row.key.startsWith("P05:throughput")), "cache replay is not a slow judge");
+  for (let i = 0; i < 300; i++) fs.rmSync(path.join(units, `c${String(i).padStart(63, "0")}.json`));
+  write(spend, rows("p05-gemini-judge", "ok", 100) + rows("p05-gemini-judge", "error", 300, "rate-limit"));
+
   // Warm-up: throughput and no-progress are not judged before warmupSeconds; error share is (it is a fault at any time).
   const early = pulseSnapshot({channel, episode, now: start + 60_000 + 1000});
   assert.ok(!early.alerts.some(row => /throughput|no-unit-progress/.test(row.key)), "no throughput verdict during warm-up");

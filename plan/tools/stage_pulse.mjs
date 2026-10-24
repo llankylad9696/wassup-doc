@@ -82,10 +82,6 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
     if (calls >= cfg.llmErrorShare.minCalls && share > cfg.llmErrorShare.max)
       alert(`llm-errors:${name}`, `${name} ${Math.round(share * 100)}% errors (${task.error}/${calls}) ${JSON.stringify(task.errorClasses)}`);
   }
-  for (const [name, floor] of Object.entries(cfg.throughputFloors || {})) {
-    const okPerMinute = tasks[name]?.okPerMinute || 0, min = floor.targetOkPerMinute * floor.alertBelowShare;
-    if (warm && okPerMinute < min) alert(`throughput:${name}`, `${name} ${okPerMinute} ok/min < ${min} (target ${floor.targetOkPerMinute})`);
-  }
 
   // Work units written inside the window.
   let units = null;
@@ -114,8 +110,16 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
       const dominant = count / units.deferred >= cfg.dominantCauseShare ? ` dominant cause ${top} (${count})` : ` causes ${JSON.stringify(units.causes)}`;
       alert("deferrals", `${units.deferred}/${total} units deferred${dominant}`);
     }
+    units.perMinute = minutes > 0 ? +(units.completed / minutes).toFixed(1) : 0;
     const quietMs = now - Math.max(units.lastCompletedAt, live.startedAt);
     if (warm && quietMs >= cfg.noUnitProgressSeconds * 1000) alert("no-unit-progress", `no unit completed for ${Math.round(quietMs / 60_000)}m`);
+  }
+
+  // A slow judge is a fault only while the work itself is slow: pairs replayed from the judgement cache need no calls.
+  for (const [name, floor] of Object.entries(cfg.throughputFloors || {})) {
+    const okPerMinute = tasks[name]?.okPerMinute || 0, min = floor.targetOkPerMinute * floor.alertBelowShare;
+    if (warm && okPerMinute < min && !(units && units.perMinute >= min))
+      alert(`throughput:${name}`, `${name} ${okPerMinute} ok/min < ${min} (target ${floor.targetOkPerMinute})${units ? `, units ${units.perMinute}/min` : ""}`);
   }
 
   // Bridge requests this stage attempt made that still wait for an answer (older requests belong to callers that already gave up).
@@ -127,12 +131,12 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
   if (cfg.alertOverBudget && live.budgetMs && elapsedMs > live.budgetMs) alert("over-budget", `elapsed ${Math.round(elapsedMs / 60_000)}m > budget ${Math.round(live.budgetMs / 60_000)}m`);
 
   const llm = Object.entries(tasks).map(([name, t]) => `${name.replace(cfg.taskPrefixes[0], "")}=${t.okPerMinute}/min err=${t.error}`).join(" ") || "none";
-  const unitText = units ? ` units[done=${units.completed} ${Object.entries(units.decisions).map(([k, v]) => `${k}=${v}`).join(" ")} deferred=${units.deferred}]` : "";
+  const unitText = units ? ` units[done=${units.completed} (${units.perMinute}/min) ${Object.entries(units.decisions).map(([k, v]) => `${k}=${v}`).join(" ")} deferred=${units.deferred}]` : "";
   return {stage: live.stage, runId: live.runId, elapsedMs, tasks, units, bridgeWaitMs, alerts,
     line: `${live.stage} t=${Math.round(elapsedMs / 60_000)}m llm[${llm}]${unitText} bridge=${waits.length}`};
 }
 
-/** Follow mode: one PULSE line every `pulseEvery` polls, ALERT when a fault appears or changes, CLEAR when it goes. */
+/** Follow mode: one PULSE line every `pulseEvery` polls, ALERT once when a fault appears, CLEAR when it goes. */
 export async function followPulse({channel, episode, intervalSeconds = 60, pulseEvery = 5, log = console.log, polls = Infinity, sleep = ms => new Promise(r => setTimeout(r, ms))}) {
   const active = new Map(), stamp = () => new Date().toTimeString().slice(0, 8);
   let stage = null;
@@ -140,7 +144,7 @@ export async function followPulse({channel, episode, intervalSeconds = 60, pulse
     const snap = pulseSnapshot({channel, episode});
     if (snap.stage !== stage) { log(`STAGE ${stamp()} ${snap.stage || "none"}`); stage = snap.stage; active.clear(); }
     const seen = new Set();
-    for (const {key, message} of snap.alerts) { seen.add(key); if (active.get(key) !== message.replace(/\d+/g, "#")) { log(`ALERT ${stamp()} ${key} ${message}`); active.set(key, message.replace(/\d+/g, "#")); } }
+    for (const {key, message} of snap.alerts) { seen.add(key); if (!active.has(key)) { log(`ALERT ${stamp()} ${key} ${message}`); active.set(key, message); } }
     for (const key of [...active.keys()]) if (!seen.has(key)) { log(`CLEAR ${stamp()} ${key}`); active.delete(key); }
     if (n % pulseEvery === 0) log(`PULSE ${stamp()} ${snap.line}`);
     if (n + 1 < polls) await sleep(intervalSeconds * 1000);
