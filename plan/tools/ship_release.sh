@@ -451,7 +451,9 @@ if [ "$stop_rc" != 0 ] && [[ "$stop_output" == *"autopilot drain timed out"* ]];
   printf '%s\n' "$stop_output" | tail -1
   if ship_pause_running_stage; then
     ship_paused_stage=1; say "running stage paused for ship $ship_id; stopping autopilot again"
-    stop_rc=0; stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS=180000 stop_autopilot 2>&1)" || stop_rc=$?
+    # W732: the paused stage still writes its receipts and wall-clock review after its last dispatch check (EP001 P05 4 min 20 s,
+    # 2026-10-24); a 3-minute wait released the pause just before the boundary, so wait 15 minutes.
+    stop_rc=0; stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_PAUSED_DRAIN_WAIT_MS:-900000}" stop_autopilot 2>&1)" || stop_rc=$?
   fi
 fi
 if [ "$stop_rc" = 0 ]; then

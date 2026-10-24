@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {clearStagePauseRequest, releaseShipAdoptionPause, requestShipAdoptionPause, stagePauseError, stagePauseRequested} from "./lib/autopilot_drain.mjs";
+import {clearStagePauseRequest, releaseShipAdoptionPause, requestShipAdoptionPause, resumeAfterStagePause, stagePauseError, stagePauseRequested} from "./lib/autopilot_drain.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
 
@@ -27,19 +27,25 @@ try {
     requesterPid: 1234, requestedAt: new Date().toISOString(), reason: "operator hold before P07"}));
   assert.equal(releaseShipAdoptionPause(temp), null, "an operator pause is never released by the ship mechanism");
   assert.equal(stagePauseRequested(temp)?.requestId, "operator-hold");
+  assert.equal(resumeAfterStagePause(temp), false, "W732: an operator pause still stops the watcher");
   clearStagePauseRequest(temp, "operator-hold");
+  assert.equal(resumeAfterStagePause(temp), true, "W732: a pause already released (by the ship's timeout) lets the watcher continue");
+  requestShipAdoptionPause(temp, {shipId: "s2", release: "r"});
+  assert.equal(resumeAfterStagePause(temp), true, "a ship pause is released and the watcher continues");
+  assert.equal(stagePauseRequested(temp), null);
   assert.throws(() => requestShipAdoptionPause(temp, {shipId: ""}), /ship id/);
 } finally { removeTempDirSafe(temp); }
 
 const watcher = fs.readFileSync(path.join(root, "build/tools/autopilot.mjs"), "utf8");
-const release = watcher.indexOf('result?.status==="paused-p-stage"&&releaseShipAdoptionPause(root)'), stop = watcher.indexOf("if(WATCH_STOP_STATUSES.includes(result?.status))");
+const release = watcher.indexOf('result?.status==="paused-p-stage"&&resumeAfterStagePause(root)'), stop = watcher.indexOf("if(WATCH_STOP_STATUSES.includes(result?.status))");
 assert.ok(release > 0 && release < stop, "the watch loop releases a ship pause before treating paused-p-stage as a stop");
-assert.ok(watcher.includes('initialResult?.status==="paused-p-stage"&&releaseShipAdoptionPause(root)'), "the first pass does the same");
+assert.ok(watcher.includes('initialResult?.status==="paused-p-stage"&&resumeAfterStagePause(root)'), "the first pass does the same");
 
 runEngineOnly(root, "W720 ship pauses the running stage before queueing", () => {
   const ship = fs.readFileSync(path.join(root, "plan/tools/ship_release.sh"), "utf8");
   const pause = ship.indexOf("if ship_pause_running_stage; then"), queue = ship.indexOf("--queue --channel-root");
   assert.ok(pause > 0 && pause < queue, "the ship pauses the stage before falling back to a queued adoption");
+  assert.ok(ship.includes('SHIP_DRAIN_WAIT_MS="${SHIP_PAUSED_DRAIN_WAIT_MS:-900000}" stop_autopilot'), "W732: the paused stage gets 15 minutes to reach its boundary");
   assert.match(ship, /start_autopilot\(\) \{\n  release_ship_pause\n/, "the new watcher never starts under the ship's pause");
   assert.match(ship, /"\$rc" -ne 0 \] && \[ "\$\{ship_paused_stage:-0\}" = 1 \]; then release_ship_pause; fi/, "a failed ship releases its pause");
 });

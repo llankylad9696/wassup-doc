@@ -519,3 +519,10 @@ walk); its duration changes. Rule: the capacity pause follows the provider hint 
 instead of failing into deferrals, and per-model network concurrency adapts (halve once per burst on capacity, floor 8; +1 per full
 round of successes, ceiling 64) so the next wave does not form. Keys stay independent (user: the keys don't share projects).
 Order plan/orders/W731/W731.opus.md.
+
+## 2026-10-24 A ship pause never strands an adoption (W732; refines W720)
+Measured W731 ship 21:48: P05 paused at its dispatch check (19:48:25Z) but wrote its receipts and wall-clock review for 4 min 20 s
+before its boundary; the ship's 3-minute second stop timed out, released its pause and queued the adoption, and the watcher then met
+paused-p-stage with no pause to release, treated it as a stop and idled (alive, not scheduling) with the adoption pending. Rule: the
+second stop waits 15 minutes (SHIP_PAUSED_DRAIN_WAIT_MS), and paused-p-stage stops a watcher only while an operator pause is still in
+effect (resumeAfterStagePause). Live recovery this time: ship_release.sh --restart-only (the fresh watcher applied the queue first).

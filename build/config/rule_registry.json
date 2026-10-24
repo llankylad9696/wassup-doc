@@ -7368,6 +7368,25 @@
       "status": "enforced"
     },
     {
+      "id": "ship-pause-never-strands-adoption",
+      "statement": "A ship that pauses the running stage gives it 15 minutes to reach its boundary (it still writes receipts and the wall-clock review after its last dispatch check), and a watcher that meets paused-p-stage continues unless an operator pause is still in effect, so a queued adoption is applied before the next claim instead of waiting on an idle watcher.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A ship pause never strands an adoption (W732)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/autopilot_drain.mjs",
+          "symbol": "resumeAfterStagePause"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w720_ship_adoption_pause.mjs",
+          "symbol": "resumeAfterStagePause",
+          "assertion": "assert.equal(resumeAfterStagePause(temp), true, \"W732: a pause already released (by the ship's timeout) lets the watcher continue\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "gemini-capacity-pause-short-adaptive",
       "statement": "A Gemini provider-capacity 429 never blocks a model for minutes: the shared capacity pause follows the provider hint (at least 5 s) and is capped at 30 s regardless of earlier waves, callers wait out a pause that short instead of failing, and each model's network concurrency adapts (halved once per burst on capacity, floor 8; +1 after each full round of successes, ceiling 64). Quota-window pauses keep the 60 s ladder.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Gemini capacity is a brief overload, not a quota window (W731)",

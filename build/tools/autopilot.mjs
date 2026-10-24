@@ -19,7 +19,7 @@ import {loadEnv, credential, resolveEngineRoot} from "./lib/env.mjs";
 import {creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
-import {acknowledgeAutopilotDrain, registerAutopilotWatcher, releaseShipAdoptionPause, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, resumeAfterStagePause, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
 import {appendReleaseTimingEvents,appendStageTimingEvents} from "./lib/stage_timing.mjs";
@@ -457,7 +457,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);const phaseStart=Date.now();try{const quick=runStaleStateSweep({root,deep:false,pruneOwnedStores:true,phase:"autopilot-watcher-start-quick"});if(!quick.ok)throw new Error("stale-state quick sweep could not complete safely");const sweep=runStaleStateSweep({root,deep:true,pruneOwnedStores:true,timingPhase:"autopilot-watcher-start",phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}finally{markStartup("stale-state-sweep",phaseStart);}}
   if(watch){const phaseStart=Date.now();try{recordWatcherResumeAudit(root);}finally{markStartup("resume-audit",phaseStart);}}
   if(!initialResult) do { try{const phaseStart=Date.now();initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor,onPhase:markStartup}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});if(watch)markStartup("first-supervisor-pass",phaseStart);}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch)try{recordWatcherStartupTiming({root,supervisor,startedMs:startupStarted,phases:startupPhases});}catch(error){console.warn(`watcher startup timing unavailable: ${redactSecretText(String(error?.message||error),{root})}`);}  if(watch&&initialResult?.status==="paused-p-stage"&&releaseShipAdoptionPause(root))initialResult={status:"ship-adoption-pause-released"};
+  if(watch)try{recordWatcherStartupTiming({root,supervisor,startedMs:startupStarted,phases:startupPhases});}catch(error){console.warn(`watcher startup timing unavailable: ${redactSecretText(String(error?.message||error),{root})}`);}  if(watch&&initialResult?.status==="paused-p-stage"&&resumeAfterStagePause(root))initialResult={status:"ship-adoption-pause-released"};
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
     const schedule=(delay=15000)=>{
       if(scheduleTimer)clearTimeout(scheduleTimer);
@@ -467,7 +467,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
         catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}
         if(finishIfDrained())return;
         // W720: a ship pause only brings the stage to a boundary for its adoption; release it and continue (pending adoption runs first).
-        if(result?.status==="paused-p-stage"&&releaseShipAdoptionPause(root)){initialResult=result;schedule(0);return;}
+        if(result?.status==="paused-p-stage"&&resumeAfterStagePause(root)){initialResult=result;schedule(0);return;}
         if(WATCH_STOP_STATUSES.includes(result?.status)){stopAdoptionWakeup?.();return;}
         initialResult=result;schedule(watchDelayFor(result));
       },delay);

@@ -108,6 +108,13 @@ export function releaseShipAdoptionPause(root) {
   return clearStagePauseRequest(root, request.requestId) ? request.requestId : null;
 }
 
+// W732 (EP001 2026-10-24): a ship whose second stop timed out released its own pause before the paused stage reached its
+// boundary; the watcher then met paused-p-stage with no pause left, treated it as a stop and idled with the adoption queued.
+// The watcher continues after a paused-p-stage unless an operator pause is still in effect.
+export function resumeAfterStagePause(root) {
+  return Boolean(releaseShipAdoptionPause(root)) || !stagePauseRequested(root);
+}
+
 export function stagePauseError(root) {
   const request = stagePauseRequested(root);
   return request ? Object.assign(new Error(`STAGE_PAUSED: ${request.reason}`), {code: "STAGE_PAUSED", action: "DEFER", retryable: true}) : null;
