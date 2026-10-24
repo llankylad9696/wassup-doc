@@ -194,7 +194,9 @@ if [ "$genesis" != 1 ]; then
   printf '%s\n' "$requalify_out"
   changed_records="$(printf '%s\n' "$requalify_out" | sed -n 's/^ROUTE_REQUALIFY changed=//p' | tail -1 | tr ',' ' ')"
   if [ -n "$changed_records" ]; then
-    git -C "$root" add -- $changed_records && git -C "$root" commit -q -m "ship: requalified route qualifications ($changed_records)" -- $changed_records \
+    # -f: a promoted live evidence dir is referenced by the committed record, while unpromoted live runs stay ignored
+    # (.gitignore /build/qualification/gemini_actual_media_v1_live_*/). Only the exact paths the requalifier names are added.
+    git -C "$root" add -f -- $changed_records && git -C "$root" commit -q -m "ship: requalified route qualifications ($changed_records)" -- $changed_records \
       && say "committed requalified records: $changed_records" || { say "could not commit requalified records"; exit 9; }
   fi
 fi
