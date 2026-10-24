@@ -7713,3 +7713,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - NEXT: on ship success -> rm channels/titanic-works/build/runtime/autopilot_pause_request.json (only if requestId operator-hold-w728)
   -> `bash plan/tools/ship_release.sh titanic-works EP001 --restart-only` -> pulse: judge >= 75 ok/min, error share < 50%, no
   TOO_LARGE deferrals -> P05 end -> P06 vs 0.55. Expect P01-P04 rerun (W726, ~15 min) before P05.
+
+## UPDATE 587 (2026-10-24 ~20:05 SAST) W728-W730 shipping (2nd attempt); P05 held
+- Ship 1 (W728/W729) failed preship 19:38: test_w510 - W729 remote review fired for small films (network in test). Fixed f74c89020
+  (remote review only for big/unknown-size originals).
+- W730 built in worktree and fast-forwarded (188065811): oversized film clips cut where the judge located the shot (remote scene
+  scan -> scene-grid bestScenes -> coarse-to-fine -> window + handles <= 30 s, frame-accurate re-encode, clip-time moments, windowed
+  file identity, derivative sidecar/schema). Order plan/orders/W730/W730.opus.md. Worktree ../wt-w730 retired (junction removed first).
+- Running: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` (log scratchpad ship_w730.log).
+- P05 still held by operator pause operator-hold-w728 (watcher 10956 or drained by ship).
+- NEXT: ship success -> rm channels/titanic-works/build/runtime/autopilot_pause_request.json (requestId operator-hold-w728 only) ->
+  `bash plan/tools/ship_release.sh titanic-works EP001 --restart-only` -> re-arm pulse monitor -> verify judge >= 75 ok/min, no
+  TOO_LARGE deferrals -> P05 end -> P06 vs 0.55.
