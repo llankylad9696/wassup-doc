@@ -7712,7 +7712,8 @@ export class AutopilotSupervisor {
           if(started)return started;
           job=json(path.join(dir,"job.json"));
         }
-        if(!dryRun){measure("engine-rebind",()=>{try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before */}});}
+        if(!dryRun){measure("engine-rebind",()=>{try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before. W721: never silently - a
+          failed rebind costs the whole run's reuse, so the cause is logged. */console.error(`P_ENGINE_REBIND_FAILED ${String(error?.message||error).slice(0,400)}`);}});}
         const selected=measure("recovery-boundary",()=>resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()}));
         phaseStage=selected.boundary?.id||"P13";
         if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};

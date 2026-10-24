@@ -7,7 +7,7 @@ import {readReuseLedger} from "./reuse_ledger.mjs";
 export const REUSE_AUDIT_CLASSES = Object.freeze(["CHANGED_DECLARED_INPUT", "FAILED_PREVIOUSLY", "NO_PRIOR_PASS", "DECLARED_NON_REUSABLE", "OVERBROAD_IDENTITY", "UNTRACEABLE", "UNDECLARED_PATH"]);
 // Declared non-reusable outcomes (closed table, W541). P04 reuses inside the stage through checkpointed provider pages and P13
 // performs the purge/close side effect (P_NON_REUSABLE_STAGES in p_stage_runtime.mjs); neither is a reuse defect.
-export const DECLARED_NON_REUSABLE_REASONS = Object.freeze(new Set(["non-reusable-stage"]));
+export const DECLARED_NON_REUSABLE_REASONS = Object.freeze(new Set(["non-reusable-stage", "p04-results-expired", "p04-deferred-work", "p04-frontier-unfinished"]));
 export const REUSE_AUDIT_DEFECTS = new Set(["OVERBROAD_IDENTITY", "UNTRACEABLE", "UNDECLARED_PATH"]);
 const PASS = new Set(["hit", "ran"]);
 const safe = value => String(value || "unknown").replace(/[^a-zA-Z0-9_./:@,-]/g, "_").slice(0, 240);

@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
+import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity, frozenComponentDecision, restoreArchivedStage} from "./lib/p_engine_rebind.mjs";
+import {p04LiveGuard} from "./lib/p_stage_runtime.mjs";
+import {stableReuseProjection} from "./lib/reuse_identity.mjs";
 import {stageGateContentHash,computePStageInputIdentity,openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {recordPStageReuseBoundary,tryReusePStageReceipt} from "./lib/p_stage_runtime.mjs";
 import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
@@ -236,7 +238,7 @@ test("a P11 gate edit reopens P11 onward and archives only their checkpoints", (
   } finally { cleanup(fixture); }
 });
 
-test("rebind refuses a checkpoint whose stage cannot be proven", () => {
+test("rebind archives an unowned checkpoint instead of failing (W721: every mid-episode rebind failed on in-progress units)", () => {
   const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
   const changed = "build/tools/lib/p_stage_gates/P11.mjs";
   const fixture = makeFixture({completed, changedPaths: [changed]});
@@ -248,9 +250,11 @@ test("rebind refuses a checkpoint whose stage cannot be proven", () => {
     writeJson(fixture.root, opaque, record);
     const plan = fixture.plan();
     assert.equal(plan.firstReopened, "P11");
-    assert.throws(() => applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan}), /checkpoint stage cannot be verified/);
-    assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/P11.json`)));
-    assert.ok(fs.existsSync(path.join(fixture.root, opaque)));
+    const applied = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
+    assert.equal(applied.applied, true, "the rebind keeps the run");
+    assert.equal(fs.existsSync(path.join(fixture.root, opaque)), false, "the unowned unit leaves the live checkpoints");
+    assert.ok(fs.existsSync(path.join(fixture.root, applied.row.archive, "checkpoints", path.basename(opaque))), "and is archived, never deleted");
+    assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/P05.json`)), "stages before the reopen keep their receipts");
   } finally { cleanup(fixture); }
 });
 
@@ -490,4 +494,44 @@ test("a P04 provider rebind gives an unchanged P01 receipt a short-circuit hit",
     const result=await tryReusePStageReceipt({context,validateReceipt:async()=>({ok:true,errors:[]})});
     assert.equal(result.reason,"hit",JSON.stringify(result));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("W721: an unaffected downstream stage offers its archived receipt back; an affected one never does", () => {
+  const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
+  const changed = "build/tools/lib/p_stage_gates/P11.mjs";
+  const fixture = makeFixture({completed, changedPaths: [changed]});
+  try {
+    writeIdentity(fixture, "P11", {reads: [changed]});
+    const plan = fixture.plan();
+    assert.deepEqual(plan.reopenedStages, ["P11", "P12"]);
+    assert.ok(plan.affectedStages.includes("P11") && !plan.affectedStages.includes("P12"), "only P11's own reads changed");
+    applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
+    const receipt = rel => path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/${rel}.json`);
+    assert.equal(fs.existsSync(receipt("P12")), false, "the rebind archived P12");
+    assert.equal(restoreArchivedStage({root: fixture.root, episode: fixture.episodeId, runId: fixture.runId, stageId: "P11"}), null, "a changed stage is never restored");
+    const candidate = restoreArchivedStage({root: fixture.root, episode: fixture.episodeId, runId: fixture.runId, stageId: "P12"});
+    assert.ok(candidate && fs.existsSync(receipt("P12")), "P12's receipt is offered back for the reuse check");
+    assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/stages/P12/output.json`)), "with its outputs");
+    const archived = path.join(fixture.root, candidate.archive, "files", `build/runtime/pipeline/${fixture.episodeId}/receipts/P12.json`);
+    candidate.undo();
+    assert.equal(fs.existsSync(receipt("P12")), false, "a reuse miss removes the restored copy");
+    assert.ok(fs.existsSync(archived), "the archive itself is never modified");
+  } finally { cleanup(fixture); }
+});
+
+test("W721: P04 reuses only fresh results with no unfinished frontier; provenance is not content", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p04-guard-"));
+  try {
+    const out = (name, value) => { writeJson(root, `p04/${name}.json`, value); return {role: name, path: `p04/${name}.json`}; };
+    const receipt = (completedAt, demand, ledger) => ({completedAt, outputs: [out("demand", demand), out("query-ledger", {items: ledger})]});
+    const now = new Date().toISOString(), old = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    assert.equal(p04LiveGuard(root, receipt(now, {deferred: []}, [{status: "completed"}])), null);
+    assert.equal(p04LiveGuard(root, receipt(old, {deferred: []}, [])), "p04-results-expired");
+    assert.equal(p04LiveGuard(root, receipt(now, {deferred: [{requirementId: "r"}]}, [])), "p04-deferred-work");
+    assert.equal(p04LiveGuard(root, receipt(now, {deferred: []}, [{status: "deferred"}])), "p04-frontier-unfinished");
+    const a = {runId: "run-a", engineCommit: "a".repeat(40), adoptedEngineTreeHash: "1".repeat(64), capturedAt: "x", value: 1};
+    const b = {runId: "run-b", engineCommit: "b".repeat(40), adoptedEngineTreeHash: "2".repeat(64), capturedAt: "y", value: 1};
+    assert.deepEqual(stableReuseProjection(a), stableReuseProjection(b), "engine attribution never changes stage content identity");
+    assert.notDeepEqual(stableReuseProjection(a), stableReuseProjection({...b, value: 2}));
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });

@@ -6629,6 +6629,23 @@
       "status": "enforced"
     },
     {
+      "id": "stage-reuse-survives-rebind",
+      "statement": "Every P stage is reusable and resumable across engine adoptions unless a named live fact forbids it: a rebind keeps the run (unowned checkpoints are archived, never a refusal), unaffected downstream stages offer their archived receipts back to the reuse check, provenance is not content, P04 reuses fresh results with no unfinished frontier, and ships pause long stages to adopt now (2026-10-24, W720/W721).",
+      "source": "DECISIONS row: 2026-10-24 Every stage reusable and resumable unless genuinely live (W721)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_engine_rebind.mjs","symbol":"restoreArchivedStage"},
+        {"kind":"validator","file":"build/tools/lib/p_stage_runtime.mjs","symbol":"p04LiveGuard"},
+        {"kind":"validator","file":"build/tools/lib/reuse_identity.mjs","symbol":"adoptedEngineTreeHash|sourceEngineCommit|capturedAt"},
+        {"kind":"validator","file":"build/tools/lib/verified_release_cache.mjs","symbol":"W721 (2026-10-24): verifier source bytes are hashed with CRLF normalized"},
+        {"kind":"test","file":"build/tools/test_p_engine_rebind.mjs","symbol":"rebind archives an unowned checkpoint instead of failing","assertion":"the rebind keeps the run"},
+        {"kind":"test","file":"build/tools/test_p_engine_rebind.mjs","symbol":"W721: an unaffected downstream stage offers its archived receipt back","assertion":"a changed stage is never restored"},
+        {"kind":"test","file":"build/tools/test_p_engine_rebind.mjs","symbol":"W721: P04 reuses only fresh results","assertion":"engine attribution never changes stage content identity"},
+        {"kind":"test","file":"build/tools/test_verified_release_cache.mjs","symbol":"verifier source digest ignores CRLF vs LF checkouts (W721)","assertion":"line endings do not change the verifier identity"},
+        {"kind":"test","file":"build/tools/test_w720_ship_adoption_pause.mjs","symbol":"test_w720_ship_adoption_pause","assertion":"the watch loop releases a ship pause before treating paused-p-stage as a stop"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w545-ship-wallclock-review",
       "statement": "Every ship writes a wall-clock review artifact and records reuse defects.",
       "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-ship-wallclock-review",

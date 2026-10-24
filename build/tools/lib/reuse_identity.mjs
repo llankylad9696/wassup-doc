@@ -23,7 +23,10 @@ export function reuseValueHash(value) {
 
 /** Remove invocation-only fields before binding reusable stage content. */
 export function stableReuseProjection(value) {
-  const volatile=/^(?:runId|stageRunId|receiptBytes|receiptHash|createdAt|completedAt|updatedAt|timestamp|startedAt|finishedAt|absolutePath|tempPath)$/i;
+  // W721 (2026-10-24): engine attribution and capture times are provenance, not content. Between consecutive EP001 runs the P00
+  // outputs differed only in runId, engineCommit, adoptedEngineTreeHash, sourceEngineCommit and capturedAt, which made every
+  // downstream stage see a changed upstream. A stage's own code is bound separately (stageCodeReadSet, traced read sets).
+  const volatile=/^(?:runId|stageRunId|receiptBytes|receiptHash|createdAt|completedAt|updatedAt|timestamp|startedAt|finishedAt|absolutePath|tempPath|engineCommit|adoptedEngineTreeHash|sourceEngineCommit|capturedAt)$/i;
   const visit=input=>{
     if(Array.isArray(input))return input.map(visit);
     if(input&&typeof input==="object")return Object.fromEntries(Object.entries(input).filter(([key,item])=>!volatile.test(key)&&!(typeof item==="string"&&(path.isAbsolute(item)||path.win32.isAbsolute(item)))).map(([key,item])=>[key,visit(item)]));

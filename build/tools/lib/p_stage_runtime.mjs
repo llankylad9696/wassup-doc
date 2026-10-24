@@ -30,7 +30,7 @@ import {writePreRunStageResult} from "./p_pre_run_result.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./p_luna_routes.mjs";
 import {buildPipelinePolicy} from "./p_pipeline_policy.mjs";
 import {pRouteInputHashes,pRouteTaskStage,ROUTE_PREFIX} from "./p_route_identity.mjs";
-import {frozenComponentDecision} from "./p_engine_rebind.mjs";
+import {frozenComponentDecision,restoreArchivedStage} from "./p_engine_rebind.mjs";
 import {validatePMediaObservationCoverage} from "./p_media_observation_packets.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {buildTreatmentFitCatalog,essentialRuleFitErrors} from "./treatment_ranking.mjs";
@@ -324,9 +324,22 @@ export {pStageReceiptContentIdentity};
 
 const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/tools/p01_script_evidence.mjs"],P02:["build/tools/p02_narration_alignment.mjs"],P03:["build/tools/p03_requirements.mjs"],P04:["build/tools/p04_discovery.mjs"],P05:["build/tools/p05_checks.mjs","build/tools/lib/p05_pair.mjs"],P06:["build/tools/p06_inventory_gate.mjs"],P07:["build/tools/p07_allocate.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_overlay_resolution.mjs"],P08:["build/tools/p08_gap_resolution.mjs"],P09:["build/tools/p09_audio_plan.mjs"],P10:["build/tools/p10_lock_compile.mjs"],P11:["build/tools/p11_render_chapters.mjs"],P12:["build/tools/p12_delivery.mjs"],P13:["build/tools/p13_finalize.mjs"]};
 const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");
-// P04's provider preflight and frontier eligibility are live checks. P13 owns the
-// purge/close side effect and must inspect the current transient-media census.
-const P_NON_REUSABLE_STAGES=new Set(["P04","P13"]);
+// P13 owns the purge/close side effect and must inspect the current transient-media census.
+// W721 (2026-10-24): P04 was blanket non-reusable ("provider preflight and frontier eligibility are live checks") and re-spent its
+// ~13 min search on each of 30 EP001 restarts. It now reuses under a live guard: results younger than P04_REUSE_MAX_AGE_MS and no
+// deferred/running frontier work (those are exactly the parts a live recheck could change); its code and inputs are in the identity.
+const P_NON_REUSABLE_STAGES=new Set(["P13"]);
+const P04_REUSE_MAX_AGE_MS=24*60*60*1000;
+export function p04LiveGuard(root,receipt){
+  const age=Date.now()-Date.parse(receipt?.completedAt||"");
+  if(!(age>=0&&age<=P04_REUSE_MAX_AGE_MS))return "p04-results-expired";
+  const role=name=>{const row=(receipt.outputs||[]).find(item=>item.role===name);return row?json(contained(root,row.path)):null;};
+  try{
+    if((role("demand")?.deferred||[]).length)return "p04-deferred-work";
+    if((role("query-ledger")?.items||[]).some(item=>["running","deferred"].includes(item?.status)))return "p04-frontier-unfinished";
+  }catch{return "p04-outputs-unreadable";}
+  return null;
+}
 function pReuseCodeDigests(root,stageId) {
   const entries={};
   for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs",`build/tools/lib/p_stage_gates/${stageId}.mjs`,"build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
@@ -418,7 +431,9 @@ function recordPStageShortCircuit(context,identity,outcome,reason=null) {
 
 export async function tryReusePStageReceipt({context,validateReceipt=validatePStageReceipt}={}) {
   const stageId=context.stageId,receiptFile=path.join(context.paths.receipts,`${stageId}.json`);
+  let restoredArchive=null;
   const reject=(reason,identity=null,priorReceipt=null)=>{
+    if(restoredArchive){restoredArchive.undo();restoredArchive=null;}
     recordPStageShortCircuit(context,identity,"miss",reason);
     const previous=readPStageReuseBoundary({root:context.root,episode:context.episode,stageId});
     const changed=priorReceipt?changedStageInputs(priorReceipt,{inputHashes:context.runConfig?.inputHashes||{}}):[];
@@ -429,10 +444,19 @@ export async function tryReusePStageReceipt({context,validateReceipt=validatePSt
     return {receipt:null,reason};
   };
   if(P_NON_REUSABLE_STAGES.has(stageId))return reject("non-reusable-stage");
-  if(!fs.existsSync(receiptFile))return reject("receipt-missing");
+  if(!fs.existsSync(receiptFile)){
+    // W721: a stage a rebind archived only because it is downstream of a changed stage offers its archived receipt back.
+    let candidate=null;
+    try{candidate=restoreArchivedStage({root:context.root,episode:context.episode,runId:context.runId,stageId});}
+    catch(error){console.error(`P_REUSE_ARCHIVE_RESTORE_FAILED ${stageId} ${String(error?.message||error).slice(0,300)}`);}
+    if(!candidate)return reject("receipt-missing");
+    restoredArchive=candidate;
+    console.log(`P_REUSE_ARCHIVE_CANDIDATE ${stageId} rebind=${candidate.seq} files=${candidate.restored.length} units=${candidate.workUnits.length}`);
+  }
   let receipt;
   try{receipt=json(receiptFile);}catch{return reject("receipt-malformed");}
   if(receipt?.episodeId!==context.episode||receipt?.jobId!==context.jobId||receipt?.runId!==context.runId||receipt?.stageId!==stageId)return reject("receipt-owner-changed",null,receipt);
+  if(stageId==="P04"){const live=p04LiveGuard(context.root,receipt);if(live)return reject(live,null,receipt);}
   const lastFailure=context.retryStore?.readStageAttempt?.({episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash});
   if(lastFailure&&!(Date.parse(receipt.completedAt||"")>Date.parse(lastFailure.lastAttemptAt||"")))return reject("retry-after-failure");
   for(const row of receipt.outputs||[]){
@@ -467,6 +491,7 @@ export async function tryReusePStageReceipt({context,validateReceipt=validatePSt
   catch{return reject("receipt-gate-error",identity);}
   if(!check?.ok)return reject("receipt-gate-failed",identity);
   recordPStageShortCircuit(context,identity,"hit");
+  if(restoredArchive){console.log(`P_REUSE_ARCHIVE_HIT ${stageId} rebind=${restoredArchive.seq}`);restoredArchive=null;}
   return {receipt,reason:"hit"};
 }
 

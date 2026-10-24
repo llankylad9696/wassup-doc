@@ -442,8 +442,16 @@ export function planPEngineRebind({root, episode, job, assessCurrency = assessP0
     const eligibleStages = firstReopened ? STAGES.slice(STAGES.indexOf(firstReopened)) : [];
     const {rows} = workUnitsForStages(root, runId, eligibleStages);
     const reopenedStages = eligibleStages.filter(stageId => lstatContained(root, receiptFile(episode, stageId)).exists || Object.keys(rows).some(key => key.startsWith(`${runId}:${stageId}:`)));
+    // W721: stages whose own traced reads changed, or that first consume a changed frozen input, must rerun. Any other reopened
+    // stage is only downstream of one; its archived receipt may be offered back to the normal reuse check (restoreArchivedStage).
+    const consumingStages = new Set(differences.map(row => row.tableRow?.consumingStage).filter(Boolean));
+    const affectedStages = STAGES.filter(stageId => {
+      if (consumingStages.has(stageId)) return true;
+      const record = safeIdentityRecord(root, episode, stageId);
+      return !record || record.runId !== runId || recordAffected(record, codeChangedPaths);
+    });
     return {
-      required: true, action: "rebind",
+      required: true, action: "rebind", affectedStages,
       reason: `rebind eligible: ${changedPaths.length} engine paths changed; ${firstReopened ? `reopen from ${firstReopened}` : "no P stage needs reopening"}`,
       base, head, changedPaths, firstReopened, reopenedStages, archiveCheckpoints: firstReopened !== null,
       differingComponents:differences, decisionRow:differences[0]?.component || "engineCodeReadSet", frozenIdentity:now.identity, capabilitySnapshot:now.capabilitySnapshot, policy:now.policy,
@@ -482,6 +490,11 @@ function checkpointArchivePaths(root, episode, runId, reopenedStages) {
     if (!entry.isFile() || !/^work-v1-[0-9a-f]{64}\.json$/.test(entry.name)) throw new Error("engine rebind checkpoint directory contains an unclassified entry");
     const relative = `${directory}/${entry.name}`, checkpoint = readJson(root, relative);
     if (checkpoint.runId !== runId || checkpoint.workUnitId !== entry.name.slice(0, -5)) throw new Error("engine rebind checkpoint identity is invalid");
+    // W721 (2026-10-24): frontier and media-adapter stores write checkpoints without a stageId, and only completed stages list
+    // their work units, so the in-progress stage's units are unowned. Refusing them failed every EP001 rebind (22,942 P05 pair
+    // checks), the supervisor fell back to a P00 re-freeze and a new run discarded all whole-stage reuse. An unowned unit is
+    // archived whenever the rebind reopens any stage: at worst a cache entry is recomputed, never reused stale.
+    if (!checkpoint.stageId && !receiptOwners.has(checkpoint.workUnitId)) { if (reopened.size) paths.push(relative); continue; }
     const owner = checkpoint.stageId || receiptOwners.get(checkpoint.workUnitId);
     if (!CHECKPOINT_STAGES.includes(owner) || (checkpoint.stageId && receiptOwners.has(checkpoint.workUnitId) && receiptOwners.get(checkpoint.workUnitId) !== owner)) throw new Error("engine rebind checkpoint stage cannot be verified");
     if (reopened.has(owner)) paths.push(relative);
@@ -581,11 +594,55 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
     fromEngineCommit: plan.base.engineCommit, fromAdoptedEngineTreeHash: plan.base.adoptedEngineTreeHash,
     engineCommit: plan.head, adoptedEngineTreeHash: currentAdoptedTree(rootPath, computeEngineTreeHash),
     changedPathCount: plan.changedPaths.length, changedPathsSha256: sha256Hex(canonicalizeForHash(plan.changedPaths)),
-    firstReopened: plan.firstReopened, reopenedStages: plan.reopenedStages, archivedCheckpoints, archive, at: new Date().toISOString(),
+    firstReopened: plan.firstReopened, reopenedStages: plan.reopenedStages, affectedStages: plan.affectedStages || STAGES, archivedCheckpoints, archive, at: new Date().toISOString(),
     action:plan.action, reason:plan.reason, decisionRow:plan.decisionRow, differingComponents:plan.differingComponents,
     frozenIdentity:plan.frozenIdentity, capabilitySnapshot:plan.capabilitySnapshot, ...(plan.policy?{policy:plan.policy}:{}),
   }});
   return {...plan, applied: true, row};
+}
+
+/**
+ * W721 (2026-10-24): a rebind archives every stage from the first reopened one, but only `affectedStages` changed their own code
+ * or consumed inputs. For any other stage this copies its archived receipt, outputs, code identity and run work units back so the
+ * normal whole-stage reuse check (identity incl. upstream content, then the stage gate) decides; `undo()` removes the copies when
+ * that check misses. The archive itself is never modified. Returns null when nothing may be offered.
+ */
+export function restoreArchivedStage({root, episode, runId, stageId}) {
+  const rootPath = path.resolve(root), latest = latestPEngineRebind({root: rootPath, episode, runId});
+  if (latest?.action !== "rebind" || !Array.isArray(latest.affectedStages) || latest.affectedStages.includes(stageId)) return null;
+  if (!(latest.reopenedStages || []).includes(stageId) || typeof latest.archive !== "string") return null;
+  const archived = relative => `${latest.archive}/files/${normalizeRelative(relative)}`;
+  const receiptRelative = receiptFile(episode, stageId), archivedReceipt = lstatContained(rootPath, archived(receiptRelative));
+  if (!archivedReceipt.exists) return null;
+  const receipt = readJson(rootPath, archived(receiptRelative));
+  if (receipt?.runId !== runId || receipt?.stageId !== stageId) return null;
+  const paths = new Set([receiptRelative, `build/runtime/pipeline/${episode}/runs/${runId}/stages/${stageId}/receipt.json`, codeIdentityFile(episode, stageId)]);
+  for (const row of receipt.outputs || []) for (const rel of [row.path, row.manifestPath]) if (typeof rel === "string") paths.add(normalizeRelative(rel));
+  let units = {};
+  const unitsFile = lstatContained(rootPath, `${latest.archive}/work_units.json`);
+  if (unitsFile.exists) units = Object.fromEntries(Object.entries(readJson(rootPath, `${latest.archive}/work_units.json`).workUnits || {}).filter(([key]) => key.startsWith(`${runId}:${stageId}:`)));
+  for (const record of Object.values(units)) {
+    const relative = record?.artifact?.relativePath;
+    if (typeof relative === "string") { paths.add(normalizeRelative(relative)); paths.add(`${normalizeRelative(relative)}.manifest.json`); }
+  }
+  const restored = [], store = openStageRetryStore({root: rootPath}), restoredUnits = [];
+  const undo = () => {
+    for (const relative of restored) { try { fs.rmSync(contained(rootPath, relative), {force: true}); } catch {} }
+    if (restoredUnits.length) store.deleteWorkUnits(restoredUnits);
+  };
+  try {
+    for (const relative of [...paths].sort(lexical)) {
+      const source = lstatContained(rootPath, archived(relative)), target = lstatContained(rootPath, relative);
+      if (!source.exists) continue;
+      if (target.exists) { undo(); return null; } // something already wrote this path: never overwrite live state
+      const parentRel = path.posix.dirname(normalizeRelative(relative));
+      if (parentRel && parentRel !== ".") fs.mkdirSync(contained(rootPath, parentRel), {recursive: true});
+      fs.copyFileSync(source.target, contained(rootPath, relative), fs.constants.COPYFILE_EXCL);
+      restored.push(relative);
+    }
+    for (const [key, value] of Object.entries(units)) if (!store.readWorkUnit(key)) { store.writeWorkUnit(key, value); restoredUnits.push(key); }
+  } catch (error) { undo(); throw error; }
+  return {seq: latest.seq, archive: latest.archive, restored, workUnits: restoredUnits, undo};
 }
 
 /**
