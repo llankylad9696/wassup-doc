@@ -20,6 +20,8 @@ export const DIRECTOR_WATCH_MAX_SECONDS = 300;
 // poll. EP001 2026-10-15: the registration lapsed at 09:24 when the separate bridge watcher was stopped, and 348 P05 pairs
 // deferred as claude-desktop-unavailable unseen. A lapsed registration is an ALERT.
 export const BRIDGE_REGISTRATION_MINUTES = 15;
+// The longest a bridge caller waits for an answer (completeViaBridge waitMs default; no caller overrides it).
+export const BRIDGE_CALLER_WAIT_MS = 20 * 60_000;
 export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, PAUSED: 0, BRIDGE: 10, ALERT: 20, DONE: 30, DEGRADED: 40});
 const STAGES = Array.from({length: 14}, (_, i) => `P${String(i).padStart(2, "0")}`);
 const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
@@ -73,7 +75,8 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   const live = attempts.filter(row => row.status === "RUNNING" && now - row.started < LIVE_ATTEMPT_MAX_MS), newest = attempts[0];
   const bridge = path.join(channel, "build/runtime/claude_bridge");
   const closed = new Set(list(path.join(bridge, "responses")).map(name => name.replace(/\.json$/, "")));
-  const open = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id));
+  // A request older than the bridge caller's wait has no caller left (EP001 2026-10-24: ~2,960 such orphans made every poll BRIDGE).
+  const open = list(path.join(bridge, "requests")).map(name => name.replace(/\.json$/, "")).filter(id => !closed.has(id) && now - mtime(path.join(bridge, "requests", `${id}.json`)) < BRIDGE_CALLER_WAIT_MS);
   const pending = open.length, oldestPendingMs = open.reduce((oldest, id) => Math.max(oldest, now - mtime(path.join(bridge, "requests", `${id}.json`))), 0);
   const ship = fs.existsSync(path.join(engine, ".tmp/ship_release.active"));
   const state = `live=${live.map(row => row.stage).join(",") || "none"} newest=${newest ? `${newest.stage}:${newest.status}@${Math.round((now - at(newest)) / 60_000)}m` : "none"} bridgePending=${pending} ship=${ship ? "running" : "idle"}`;

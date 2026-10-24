@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch, submitWrittenAnswers} from "./director_watch.mjs";
+import {BRIDGE_CALLER_WAIT_MS, DIRECTOR_WATCH_EXIT, DIRECTOR_WATCH_MAX_SECONDS, directorSnapshot, runDirectorWatch, submitWrittenAnswers} from "./director_watch.mjs";
 import {bridgeRegistration, registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w584-")), channel = path.join(root, "channel"), engine = path.join(root, "engine");
@@ -28,6 +28,11 @@ try {
   write(path.join(channel, "build/runtime/claude_bridge/requests/r1.json"), "{}");
   assert.equal(snap().verdict, "BRIDGE", "a pending bridge request returns to the director");
   assert.equal(snap({bridgeGraceMs: 180_000}).verdict, "OK", "a fresh request inside the grace is left to the answering agent");
+  // An orphan (older than the bridge caller's wait) is not pending; the engine default and the director bound agree.
+  const orphanFile = path.join(channel, "build/runtime/claude_bridge/requests/r1.json"), old = (Date.now() - BRIDGE_CALLER_WAIT_MS - 60_000) / 1000;
+  fs.utimesSync(orphanFile, old, old); assert.equal(snap().verdict, "OK", "an orphaned request does not return BRIDGE");
+  assert.equal(fs.readFileSync(new URL("../../build/tools/lib/claude_session_bridge.mjs", import.meta.url), "utf8").includes("waitMs = 20 * 60_000"), true, "bridge caller wait matches BRIDGE_CALLER_WAIT_MS");
+  fs.utimesSync(orphanFile, Date.now() / 1000, Date.now() / 1000);
   assert.equal(snap({bridgeGraceMs: 180_000, now: Date.now() + 200_000}).verdict, "BRIDGE", "a request older than the grace returns to the director");
   write(path.join(channel, "build/runtime/claude_bridge/answers/r1.txt"), "answer");
   assert.equal(snap().verdict, "BRIDGE", "a written but unsubmitted answer still leaves the request pending (EP001 P03 2026-10-16)");
