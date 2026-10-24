@@ -1416,11 +1416,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           });
         } catch { /* the bounded transport message remains the fallback classification */ }
       }
-      const capacity429 = error.status === 429 && (providerObservation == null || providerObservation.classification === "provider-capacity");
+      // Provider capacity only when Google's body was read and carried no quota violation. A 429 whose body could not be read
+      // is unclassified: it cools that one key and never trips the model-wide breaker (2026-10-24: truncated bodies made every
+      // per-minute 429 look like capacity and stopped all 19 keys after two failures).
+      const capacity429 = error.status === 429 && providerObservation?.classification === "provider-capacity";
       if (error.status === 429) {
         for (const dim of providerObservation?.dimensions || []) if (Number.isFinite(dim.quotaValue))
           recordLearnedLimit(root, {model, bucketId:buckets[keyIndex], dimension:dim.kind, quotaValue:dim.quotaValue});
-        appendRateLimitEvent(root, {t:Date.now(),provider:"gemini",model,bucket:buckets[keyIndex],status:Number(error.status),kind:capacity429?"provider-capacity":"quota",dimensions:(providerObservation?.dimensions||[]).map(d=>d.kind),quotaValues:(providerObservation?.dimensions||[]).map(d=>d.quotaValue??null)});
+        appendRateLimitEvent(root, {t:Date.now(),provider:"gemini",model,bucket:buckets[keyIndex],status:Number(error.status),kind:capacity429?"provider-capacity":(providerObservation ? "quota" : "unclassified"),dimensions:(providerObservation?.dimensions||[]).map(d=>d.kind),quotaValues:(providerObservation?.dimensions||[]).map(d=>d.quotaValue??null)});
       }
       if (permanentCredentialFailure) {
         recordLimitObservation(root, {

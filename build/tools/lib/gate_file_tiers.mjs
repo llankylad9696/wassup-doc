@@ -736,6 +736,7 @@ export const GATE_FILES_AUTO = [
   "plan/tools/p03_plan_requests.mjs",
   "plan/tools/test_p03_plan_requests.mjs",
   "build/tools/test_gemini_proactive_pacing.mjs",
+  "build/tools/test_gemini_429_body_classification.mjs",
   "build/tools/test_p04_variant_admission.mjs",
   "build/tools/test_w681_query_anchors.mjs",
   "build/tools/test_p05_ladder_retry.mjs",

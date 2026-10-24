@@ -63,6 +63,8 @@ export function setDefaultUserAgent(value) {
 // which Wikimedia limits to 10 requests/minute as an unidentified client (EP001 2026-10-21). With no explicit default, every
 // request now carries the configured DOCUMENTARY_USER_AGENT (name/version plus contact), or the descriptive fallback.
 export const FALLBACK_USER_AGENT = "TQP-hyper-media-pipeline/1.0 (automated media sourcing)";
+// Error-body bytes kept for structured provider classifiers (quota ids, retry delay). The error message stays at 500 chars.
+export const RESPONSE_BODY_CLASSIFIER_MAX = 16_384;
 let environmentUserAgent;
 export function requestUserAgent({env = null} = {}) {
   if (defaultUserAgent) return defaultUserAgent;
@@ -183,7 +185,9 @@ async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = gl
       // Preserve a bounded, secret-redacted provider body for the caller's structured classifier.
       // Without this, Gemini quota metrics (RPD/TPM/RPM) were discarded and every 429 looked alike,
       // making the scheduler rotate across valid keys even when one shared model window was full.
-      error.responseBody = body;
+      // The classifier gets the whole body (bounded at 16 KB): a Gemini 429 with its QuotaFailure and RetryInfo details is
+      // ~1,700 chars, and the old 500-char cut made it unparseable, so every 429 was taken for provider capacity (2026-10-24).
+      error.responseBody = redactSensitiveText(rawBody.slice(0, RESPONSE_BODY_CLASSIFIER_MAX));
       if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody);
       throw error;
     }
