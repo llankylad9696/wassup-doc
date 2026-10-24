@@ -7669,3 +7669,15 @@ NEXT: verify on restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT, SHI
   expected), preflight passed 16:07; preship/release/adoption next. Collect: tail the log; then the UPDATE 581 verification list.
 - W723 (6d9db639f): user-supplied script/writers-room sources reviewed (3 transcripts read in full, herk-edit-kit docs, 3 awesome
   lists); adopt list A-K queued after EP001 in POST_VIDEO1_BACKLOG; Lyria/Sonniss are provider candidates for the user.
+
+## UPDATE 583 (2026-10-24 ~15:20Z, Opus): W720+W721+W722 ADOPTED 16:54 local; P06 0.4869; W724+W725 built (uncommitted, testing)
+- Ship rc=0: preship 28 min, engine:release 7 min, sync 2.3 min, adopt 75 s (was 15.5 min - CRLF digest fix works), preflight 11 min.
+  Autopilot pid 17532. Rebind: "P engine rebind 1: kept run run-v1-090ef25f9, reopened P01" (W721 live; archive step ~10 min).
+- P05 (W718 engine) finished before the ship: met 233/379, checked 7691, transportDeferred 1369. P06 COVERAGE_BLOCK real 0.4869 < 0.55.
+- Better path than P04 breadth (measured, plan/orders/W725/W725.opus.md): unjudged pairs - 174 NARA pairs on a closed S3 bucket
+  (now catalog.archives.gov/medialz), ~340 dropped after 2 quick retries of Gemini 503, 3.8 escalations rejected when 3.8 overloaded.
+- Built (working tree): W724 Haiku stand-in + defer for the P05 escalation; W725 media URL migration table, transportRetry backoff,
+  rules p05-unjudged-pairs-recovered + p05-metadata-corroboration extended. Affected suite running (scratchpad w725_affected.log).
+- User corrections recorded: keys are separate projects (my shared-project guess was wrong); judging = 3.5 Flash-Lite thinking high
+  (Google max); 3.8 is escalation only.
+NEXT: affected suite green -> commit -> ship (W720 pauses P05, adopts, resumes) -> watch P05 judge rate + NARA pairs -> P06.
