@@ -84,6 +84,11 @@ try{
   calls=[];const split=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:({imageAttachments})=>imageAttachments.length*40000});
   await split(rows);assert.deepEqual(calls.map(call=>call.imageAttachments.length),[2,1],"over the cheap band the batch splits");
   await assert.rejects(createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport,estimate:()=>200000})([rows[0]]),{code:"output-budget-rejected"});
+  // W718: the judge route runs 40 batches at once for Gemini; Haiku (fallback) keeps its own cap.
+  {let active=0,peak=0;const slow=async input=>{active++;peak=Math.max(peak,active);await new Promise(resolve=>setTimeout(resolve,15));active--;return transport(input);};
+    const capped=createP05ClaudeBatchJudge({context:{root,episode,runId},cache,transport:slow,estimate:()=>1000,haikuConcurrency:2});
+    await Promise.all(Array.from({length:6},(_,i)=>capped([rows[i%rows.length]])));
+    assert.equal(peak,2,"Haiku calls never exceed haikuConcurrency (p05-claude-judge)");}
 
   // Visual judge: a cached judgement is not re-asked and releases its coordinator slot; long videos record moments.
   let dispatched=0,released=0;const state={result:null};

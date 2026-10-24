@@ -334,7 +334,12 @@ function judgeCeiling(root){const routing=JSON.parse(fs.readFileSync(path.join(r
  * Batch judge for one requirement's rows ({candidate,requirement,sheet,judgementKey}), called through the W564 coordinator.
  * Splits a batch that would leave the cheap band, caches every VALUE verdict by judgement key, returns assessments in order.
  */
-export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate=null,geminiTransport}={}){
+export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate=null,geminiTransport,haikuConcurrency=Infinity}={}){
+  // W718: Gemini judging is paced by shared admission (route p05-gemini-judge); Haiku fallback keeps its own cap (p05-claude-judge,
+  // at most 12) so a Gemini outage never sends the whole judge concurrency to the Claude account at once.
+  let haikuActive=0;const haikuWaiting=[];
+  const withHaikuSlot=async fn=>{if(haikuActive>=haikuConcurrency)await new Promise(resolve=>haikuWaiting.push(resolve));haikuActive++;
+    try{return await fn();}finally{haikuActive--;haikuWaiting.shift()?.();}};
   // W602: Gemini Flash-Lite judges first (Google request format, per-project key pacing in llm_client); Haiku confirms only
   // Gemini's accepts and its unparsed answers, and Haiku's grade wins. A test that injects only a Claude transport runs Haiku alone.
   const gemini=geminiTransport!==undefined?geminiTransport:context.services?.p05GeminiTransport!==undefined?context.services.p05GeminiTransport
@@ -351,7 +356,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       // W600: effort low (measured 2026-10-15, 6 sheets: default effort thought 3940 tokens, overran the cap and returned a
       // fragment; low = 1375 thinking + ~90/candidate answer, 10.5 s API). The cap covers that thinking plus the answer.
       let response;
-      try{response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE*part.length});}
+      try{response=await withHaikuSlot(()=>send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:request.systemText,userText:request.userText,jsonMode:true,imageAttachments:request.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE*part.length}));}
       catch(error){
         // A truncated or non-JSON answer splits the batch; a single candidate whose answer is still not JSON is judged UNKNOWN
         // (that pair is rejudged later) - one malformed answer never blocks the stage (EP001 P05 BLOCKED 2026-10-16).

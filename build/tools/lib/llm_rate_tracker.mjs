@@ -99,7 +99,8 @@ function readUsage(root) {
 function writeUsageUnlocked(file, doc) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(normalizeDoc(doc), null, 2)}\n`);
+  // W718: compact JSON. The pretty-printed 1.9 MB shared file was parsed and rewritten three times per Gemini call.
+  fs.writeFileSync(temp, `${JSON.stringify(normalizeDoc(doc))}\n`);
   let last;
   for (let attempt = 0; attempt < 6; attempt++) {
     try { renameWithRetry(temp, file, {attempts: 6, baseDelayMs: 20, removeSourceOnFailure: true}); last = null; break; }
@@ -183,10 +184,23 @@ function mutateUsage(root, mutator) {
   return withFileLock(file, () => {
     const doc = readUsageUnlocked(root, file);
     pruneExpiredReservations(doc);
+    pruneExpiredCombos(doc);
     const result = mutator(doc);
     writeUsageUnlocked(file, doc);
     return result;
   });
+}
+
+// W718: recordCall pruned only the combo it wrote, so combos of retired keys and models kept call rows from July (28.8k rows,
+// 8.4k beyond every window). No reader looks past MONTH_WINDOW_MS (rowsFor), so older rows and emptied combos are dropped.
+function pruneExpiredCombos(doc, now = Date.now()) {
+  const cutoff = now - MONTH_WINDOW_MS;
+  for (const [key, entries] of Object.entries(doc.combos || {})) {
+    if (!Array.isArray(entries)) continue;
+    const kept = entries.filter(entry => entryTime(entry) >= cutoff);
+    if (!kept.length) delete doc.combos[key];
+    else if (kept.length !== entries.length) doc.combos[key] = kept;
+  }
 }
 
 function pruneExpiredReservations(doc, now = Date.now()) {

@@ -435,3 +435,22 @@ stopped reason=budget with 1,515 of 2,285 candidates unjudged; measured distinct
 reach the target. duration_budgets P05 3,600,000 -> 14,400,000 ms. Each P05 hour costs ~20 Haiku bridge waves (Claude quota): the
 run will cross an account switch; the next account answers the waves (claude_bridge.mjs pending-groups / bridge-haiku).
 Backlog: faster judging (larger judge batches, Gemini judge in parallel with Haiku) rather than a smaller budget.
+
+## 2026-10-24 P05 judge throughput (W718; user: P05 at maximum speed, ~285 judge calls/min = 19 keys x 15 RPM)
+Measured with two live 60-90 s CPU profiles of EP001 P05 (engine 19db213, inspector attach, scratchpad live_prof.mjs): P05 judged
+~16-25 calls/min with the event loop saturated (5% idle in a healthy window). Causes, by share of P05 wall clock:
+1. 46% Gemini shared admission: 9,540 terminal reservations (9.8 MB) kept 48 h for idempotent replay, parsed and rewritten (journal +
+   snapshot + fsync) three times per call. Every one had a random UUID v4 requestId, which can never be replayed. Rule: such rows
+   leave 2 min after turning terminal; stable requestIds (strict media, review scheduler) and open Live sessions keep 48 h; lease-less
+   non-terminal rows leave after 48 h.
+2. 13% legacy rate tracker: shared 1.9 MB pretty-printed usage file, combos of retired keys/models back to July never pruned. Now
+   compact JSON and every combo pruned to its 30-day read window.
+3. ~10-33% spend ledger: episodeSpendTotal re-read and parsed the whole 40 MB / 25k-row journal per call and re-parsed both pricing
+   tables per row (2.8 s per call at EP001 size; 33% of a profile taken during a breaker window). Now the append-only journal is read
+   from its last offset (head + tail probes, full re-read on any rewrite) and the episode total folds forward: 6 ms per call.
+4. Judge concurrency 10 (a W600 cap from the direct Claude CLI era) capped Gemini at ~10 in flight. Split: route p05-gemini-judge 40
+   (285/min x ~8.5 s measured per call; shared admission still paces every key, rule gemini-proactive-key-aware-pacing) and the
+   Haiku fallback inside the judge keeps p05-claude-judge (<= 12).
+Also seen: 17 genuine provider-capacity 429s (body parsed, no quota violation) at 08:50Z tripped the shared breaker for ~10 min;
+that is the designed response to model-wide capacity and stays. Acceptance: a live P05 window sustains >= 150 judge calls/min with
+0 quota 429s and identical verdict reuse; stage wall-clock review recorded. Registry row p05-judge-throughput-bounded-state.

@@ -26,6 +26,12 @@ const JOURNAL_READ_BACKOFF_MS = Object.freeze([10, 25]);
 const EVENT_HISTORY_LIMIT = 500;
 const TERMINAL_RESERVATION_RETENTION_MS = 48 * 60 * 60 * 1000;
 const TERMINAL_RESERVATION_STATES = new Set(["RECONCILED", "RELEASED", "UNCERTAIN"]);
+// W718 (2026-10-24): a terminal reservation is kept for idempotent replay of its requestId. A random UUID v4 requestId
+// (llm_client non-strict calls, embeddings, Live) can never be replayed, so after a short tail for late bookkeeping it
+// is dropped. Keeping them 48 h grew the state to 9,540 rows / 9.8 MB, parsed and rewritten three times per call: 46% of
+// EP001 P05 wall clock. Stable requestIds (strict media, the review scheduler) keep the 48 h window.
+const UNREPLAYABLE_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UNREPLAYABLE_TERMINAL_RETENTION_MS = 2 * 60 * 1000;
 const syncSleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const finiteLimit = value => value === "unlimited" || value === Infinity || value == null ? null : Number.isFinite(Number(value)) ? Number(value) : null;
@@ -193,7 +199,17 @@ function loadState(files, now) {
 function compactState(state, now) {
   if (Array.isArray(state.events) && state.events.length > EVENT_HISTORY_LIMIT) state.events = state.events.slice(-EVENT_HISTORY_LIMIT);
   for (const [id, row] of Object.entries(state.reservations)) {
-    if (TERMINAL_RESERVATION_STATES.has(row?.state) && now - Number(row.createdAt || 0) > TERMINAL_RESERVATION_RETENTION_MS) delete state.reservations[id];
+    if (TERMINAL_RESERVATION_STATES.has(row?.state)) {
+      // Every transition persists, so the first compaction that sees a row terminal stamps when it became terminal.
+      row.terminalAt ??= now;
+      // An open Live session row is still needed by closeLiveSession, however long the session runs.
+      const replayable = !UNREPLAYABLE_REQUEST_ID.test(String(row.requestId || "")) || (row.isLiveSession && row.liveClosedAt == null);
+      const retention = replayable ? TERMINAL_RESERVATION_RETENTION_MS : UNREPLAYABLE_TERMINAL_RETENTION_MS;
+      if (now - Math.min(Number(row.terminalAt), replayable ? Number(row.createdAt || now) : Infinity) > retention) delete state.reservations[id];
+    } else if (!state.leases[row?.reservationId] && now - Number(row?.createdAt || 0) > TERMINAL_RESERVATION_RETENTION_MS) {
+      // A non-terminal row without a lease is unreachable by lease recovery (a crashed writer); its usage was already counted.
+      delete state.reservations[id];
+    }
   }
   const windowMs = Math.max(GEMINI_RPM_WINDOW_MS, GEMINI_TPM_WINDOW_MS);
   for (const scope of Object.values(state.scopes)) {
@@ -462,6 +478,8 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
   }
 
   function findReservation(state, id) {
+    const direct = state.reservations[id] || state.reservations[state.leases[id]?.requestId];
+    if (direct && (direct.reservationId === id || direct.requestId === id)) return direct;
     return Object.values(state.reservations).find(row => row.reservationId === id || row.requestId === id) || null;
   }
 

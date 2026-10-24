@@ -6614,6 +6614,21 @@
       "status": "enforced"
     },
     {
+      "id": "p05-judge-throughput-bounded-state",
+      "statement": "P05 judges at the Gemini key capacity: per-call quota/spend bookkeeping is O(appended rows), never a full re-read of a growing ledger; Gemini judge concurrency is separate from the capped Haiku fallback (2026-10-24, W718).",
+      "source": "DECISIONS row: 2026-10-24 P05 judge throughput (W718)",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/llm_client.mjs","symbol":"readSpendJournalTail"},
+        {"kind":"validator","file":"build/tools/lib/gemini_admission.mjs","symbol":"UNREPLAYABLE_TERMINAL_RETENTION_MS"},
+        {"kind":"validator","file":"build/tools/lib/llm_rate_tracker.mjs","symbol":"pruneExpiredCombos"},
+        {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"withHaikuSlot"},
+        {"kind":"test","file":"build/tools/test_w718_spend_ledger_incremental.mjs","symbol":"test_w718_spend_ledger_incremental","assertion":"incremental total equals a full pass"},
+        {"kind":"test","file":"build/tools/test_w718_admission_compaction.mjs","symbol":"test_w718_admission_compaction","assertion":"a terminal random-UUID row leaves after the tail"},
+        {"kind":"test","file":"build/tools/test_p05_claude_judge.mjs","symbol":"Haiku calls never exceed haikuConcurrency (p05-claude-judge)","assertion":"Haiku calls never exceed haikuConcurrency (p05-claude-judge)"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "w545-ship-wallclock-review",
       "statement": "Every ship writes a wall-clock review artifact and records reuse defects.",
       "source": "plan/orders/W543/W543.report.md: proposed enforcement for w545-ship-wallclock-review",

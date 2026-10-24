@@ -75,9 +75,10 @@ export async function produceP05(context){
   if(!profile?.channelId&&!profile?.channel_id)throw Object.assign(new Error("P05 channel identity is missing"),{code:"MISSING_FIELD"});
   const targets=loadChannelTargetLock({root:context.root,profile}).targets;
   const budget=createP05WallBudget({root:context.root,runId:context.runId,inputHashes:{candidates:`sha256:${sha(candidateSet.items)}`,options:`sha256:${sha(optionSet.items)}`,requirements:`sha256:${sha(requirements)}`,demandConfig:`sha256:${sha(config)}`,targetLock:`sha256:${sha(targets)}`,durationBudget:`sha256:${sha(wall)}`},budgetMs:wall,clock:context.services?.p05WallClock||Date.now});
-  // W567: Haiku judge calls and requirement groups have their own configured concurrency (no Luna accounts in P05).
+  // W567: judge calls and requirement groups have their own configured concurrency (no Luna accounts in P05). W718: the judge
+  // route is p05-gemini-judge (shared admission paces Gemini); the Haiku fallback inside the judge keeps p05-claude-judge.
   const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"judge"}),groupLimit=createP05Limiter(config,{mode:"groups"});
-  const judgementCache=createP05JudgementCache({root:context.root,episode:context.episode}),batchJudge=createP05ClaudeBatchJudge({context,cache:judgementCache});
+  const judgementCache=createP05JudgementCache({root:context.root,episode:context.episode}),batchJudge=createP05ClaudeBatchJudge({context,cache:judgementCache,haikuConcurrency:config.modelRouteConcurrency["p05-claude-judge"]});
   const candidateGate=createP05CandidateGate();
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));

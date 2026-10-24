@@ -550,12 +550,57 @@ function statIdentity(file) {
   catch (error) { if (error.code === "ENOENT") return "missing"; throw error; }
 }
 
+// W718 (2026-10-24): the journal is append-only, so a reader parses only the bytes appended since its last read. Re-reading
+// the whole 40 MB / 25k-row journal on every call held the event loop ~1 s per LLM call and took 33% of EP001 P05 wall clock.
+// The bytes just before the parsed offset are kept and compared on every read; a shrink, a rewrite or a legacy change re-reads all.
+const SPEND_TAIL_PROBE_BYTES = 256;
+
+function readFileRange(file, start, end) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const buffer = Buffer.alloc(Math.max(0, end - start));
+    let offset = 0;
+    while (offset < buffer.length) {
+      const read = fs.readSync(fd, buffer, offset, buffer.length - offset, start + offset);
+      if (!read) break;
+      offset += read;
+    }
+    return buffer.subarray(0, offset);
+  } finally { fs.closeSync(fd); }
+}
+
+function parseSpendJournal(text, rowsBefore) {
+  if (text && !text.endsWith("\n")) throw new Error("llm_client: spend journal has a partial trailing record; refusing to undercount");
+  return text.split(/\r?\n/).filter(Boolean).map((line, index) => {
+    try { return JSON.parse(line); }
+    catch (error) { throw new Error(`llm_client: malformed spend journal row ${rowsBefore + index + 1}; refusing to undercount: ${error.message}`); }
+  });
+}
+
+function readSpendJournalTail(cached, journal) {
+  let stat;
+  try { stat = fs.statSync(journal); } catch (error) { if (error.code === "ENOENT") return false; throw error; }
+  if (!cached.journalBytes || stat.size < cached.journalBytes) return false;
+  if (stat.size === cached.journalBytes) return stat.mtimeMs === cached.journalMtimeMs; // touched without an append: re-read
+  if (!readFileRange(journal, 0, cached.headProbe.length).equals(cached.headProbe)) return false;
+  const probeStart = Math.max(0, cached.journalBytes - SPEND_TAIL_PROBE_BYTES);
+  const bytes = readFileRange(journal, probeStart, stat.size);
+  const probeLength = cached.journalBytes - probeStart;
+  if (bytes.length < probeLength || !bytes.subarray(0, probeLength).equals(cached.tailProbe)) return false;
+  const rows = parseSpendJournal(bytes.subarray(probeLength).toString("utf8"), cached.journalRows);
+  for (const row of rows) cached.entries.push(row);
+  cached.journalRows += rows.length;
+  cached.journalBytes = probeStart + bytes.length;
+  cached.journalMtimeMs = stat.mtimeMs;
+  cached.tailProbe = Buffer.from(bytes.subarray(Math.max(0, bytes.length - SPEND_TAIL_PROBE_BYTES)));
+  return true;
+}
+
 function readSpendEntriesLocked(root) {
   const {legacy, journal} = spendLedgerFiles(root);
-  const legacyIdentity = statIdentity(legacy), journalIdentity = statIdentity(journal);
+  const legacyIdentity = statIdentity(legacy);
   const cached = spendLedgerCache.get(root);
-  if (cached?.legacyIdentity === legacyIdentity && cached?.journalIdentity === journalIdentity)
-    return cached.entries;
+  if (cached?.legacyIdentity === legacyIdentity && readSpendJournalTail(cached, journal)) return cached.entries;
 
   let legacyEntries = [];
   if (legacyIdentity !== "missing") {
@@ -566,17 +611,20 @@ function readSpendEntriesLocked(root) {
     legacyEntries = doc.entries;
   }
 
-  let journalEntries = [];
-  if (journalIdentity !== "missing") {
-    const text = fs.readFileSync(journal, "utf8");
-    if (text && !text.endsWith("\n")) throw new Error("llm_client: spend journal has a partial trailing record; refusing to undercount");
-    journalEntries = text.split(/\r?\n/).filter(Boolean).map((line, index) => {
-      try { return JSON.parse(line); }
-      catch (error) { throw new Error(`llm_client: malformed spend journal row ${index + 1}; refusing to undercount: ${error.message}`); }
-    });
+  let journalEntries = [], journalBytes = 0, journalMtimeMs = null, tailProbe = Buffer.alloc(0), headProbe = Buffer.alloc(0);
+  let journalStat = null;
+  try { journalStat = fs.statSync(journal); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (journalStat) {
+    // Size comes from the bytes read, not the stat: an append between the two is picked up by the next tail read.
+    const bytes = fs.readFileSync(journal);
+    journalEntries = parseSpendJournal(bytes.toString("utf8"), 0);
+    journalBytes = bytes.length;
+    journalMtimeMs = journalStat.mtimeMs;
+    tailProbe = Buffer.from(bytes.subarray(Math.max(0, bytes.length - SPEND_TAIL_PROBE_BYTES)));
+    headProbe = Buffer.from(bytes.subarray(0, SPEND_TAIL_PROBE_BYTES));
   }
   const entries = [...legacyEntries, ...journalEntries];
-  spendLedgerCache.set(root, {legacyIdentity, journalIdentity, entries});
+  spendLedgerCache.set(root, {legacyIdentity, entries, journalRows: journalEntries.length, journalBytes, journalMtimeMs, tailProbe, headProbe});
   return entries;
 }
 
@@ -588,7 +636,7 @@ export function appendSpendLedger(root, entry) {
   fs.mkdirSync(dir, { recursive: true });
   withSpendLedgerLock(root, () => {
     fs.appendFileSync(journal, `${JSON.stringify(entry)}\n`, "utf8");
-    spendLedgerCache.delete(root);
+    // The next read parses this append from the journal tail (W718).
   });
 }
 
@@ -615,7 +663,7 @@ export function releaseCreativeCall(root, reservationId, reason) {
     const {dir, journal} = spendLedgerFiles(root);
     fs.mkdirSync(dir, {recursive: true});
     fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), creativeCallRelease: true, reservationId, task: reservation.task || "creative-call-release", episode: reservation.episode || null, provider: reservation.provider || "claude-local", model: reservation.model || "claude-opus-5-5", ...(reservation.routeRevisionId ? {routeRevisionId: reservation.routeRevisionId} : {}), ...(reservation.runId ? {runId: reservation.runId} : {}), reason: String(reason || "not-dispatched")})}\n`, "utf8");
-    spendLedgerCache.delete(root);
+    // The next read parses this append from the journal tail (W718).
   });
 }
 
@@ -633,7 +681,7 @@ export function releaseCreativeCallForRun(root, runId, {classification = "engine
     for (const reservation of reservations) {
       fs.appendFileSync(journal, `${JSON.stringify({at, creativeCallRelease: true, reservationId: reservation.reservationId, task: reservation.task, episode: reservation.episode, provider: reservation.provider, model: reservation.model, ...(reservation.routeRevisionId ? {routeRevisionId: reservation.routeRevisionId} : {}), runId: requestedRunId, classification: String(classification), reason: String(reason)})}\n`, "utf8");
     }
-    spendLedgerCache.delete(root);
+    // The next read parses this append from the journal tail (W718).
     return {released: reservations.length, reservationIds: reservations.map(row => row.reservationId)};
   });
 }
@@ -656,7 +704,7 @@ export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider
     const {dir, journal} = spendLedgerFiles(root);
     fs.mkdirSync(dir, {recursive: true});
     fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider, model, ...(revision ? {routeRevisionId: revision} : {}), ...(runId ? {runId: String(runId)} : {}), ...(reuseIdentityHash ? {reuseIdentityHash: String(reuseIdentityHash)} : {}), creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
-    spendLedgerCache.delete(root);
+    // The next read parses this append from the journal tail (W718).
     return {ok: true, reservationId, used: used + 1, maxCalls: ceiling, routeRevisionId: revision};
   });
 }
@@ -667,14 +715,21 @@ export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider
  *  are legacy-unknown rather than known-unpriced and are not counted here, so historical records do
  *  not generate a warning nobody can act on. */
 export function episodeSpendTotal(root, episode, {readOnly = false} = {}) {
-  const mine = (readOnly ? readSpendEntriesLocked(root) : withSpendLedgerLock(root, () => readSpendEntriesLocked(root))).filter(e => e.episode === episode);
+  const entries = readOnly ? readSpendEntriesLocked(root) : withSpendLedgerLock(root, () => readSpendEntriesLocked(root));
+  // W718: the total is folded forward over rows appended since the last call, in ledger order (the same additions as a full
+  // pass). A full reload replaces the cached entries array and a pricing-table change re-prices from row zero.
+  const cache = spendLedgerCache.get(root);
+  const pricingIdentity = pricingTableFiles(root).map(file => { try { return statIdentity(file); } catch { return "unreadable"; } }).join("|");
+  let aggregate = cache?.entries === entries ? cache.episodeSpend?.get(episode) : null;
+  if (!aggregate || aggregate.pricingIdentity !== pricingIdentity) aggregate = {pricingIdentity, scanned: 0, total: 0, unpricedCalls: 0, unpricedModels: new Set()};
   // A failed reservation/rate-limit prediction can be ledgered as priced:false before a
   // provider accepts any body.  Such receipts have no token usage and therefore do not create
   // an unknown-cost lower bound; counting them made every later call repeat a misleading warning.
   // Keep genuinely unpriced receipts with observed usage visible to the budget guard.
-  let total = 0;
-  const unpriced = [];
-  for (const entry of mine) {
+  let total = aggregate.total;
+  for (let index = aggregate.scanned; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (entry?.episode !== episode) continue;
     const usage = {
       promptTokens: Number(entry.promptTokens || 0),
       completionTokens: Number(entry.completionTokens || 0),
@@ -689,13 +744,16 @@ export function episodeSpendTotal(root, episode, {readOnly = false} = {}) {
     if (repriced.priced) total += Number(repriced.costUsd || 0);
     else {
       total += Number(entry.costUsd || 0);
-      if (hasUsage) unpriced.push(entry);
+      if (hasUsage) { aggregate.unpricedCalls += 1; aggregate.unpricedModels.add(`${entry.provider}/${entry.model}`); }
     }
   }
+  aggregate.total = total;
+  aggregate.scanned = entries.length;
+  if (cache?.entries === entries) (cache.episodeSpend ||= new Map()).set(episode, aggregate);
   return {
     total,
-    unpricedCalls: unpriced.length,
-    unpricedModels: [...new Set(unpriced.map(e => `${e.provider}/${e.model}`))],
+    unpricedCalls: aggregate.unpricedCalls,
+    unpricedModels: [...aggregate.unpricedModels],
   };
 }
 
@@ -1615,11 +1673,29 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
 // Deliberately NOT collapsed with the genuinely-free Gemini tiers below: those are priced entries
 // whose rate happens to be 0, so priced:true is correct for them. "We know it is free" and "we do
 // not know what it costs" must not look the same to the budget check.
+function pricingTableFiles(root) {
+  return [path.join(root, "build", "runtime", "maintenance", "llm_capabilities.json"), path.join(root, "build", "config", "provider_capabilities.json")];
+}
+
+// W718: parsed pricing tables are reused while the file's size:mtime is unchanged (episodeSpendTotal re-priced each
+// historical row by re-reading and parsing both tables).
+const pricingTableCache = new Map();
+function pricingTable(file) {
+  let identity;
+  try { identity = statIdentity(file); } catch { return null; }
+  const cached = pricingTableCache.get(file);
+  if (cached?.identity === identity) return cached.doc;
+  let doc = null;
+  try { if (identity !== "missing") doc = JSON.parse(fs.readFileSync(file, "utf8")); } catch { doc = null; }
+  pricingTableCache.set(file, {identity, doc});
+  return doc;
+}
+
 export function resolveModelRate(root, provider, model) {
   let pricing;
-  for (const file of [path.join(root, "build", "runtime", "maintenance", "llm_capabilities.json"), path.join(root, "build", "config", "provider_capabilities.json")]) {
-    try { pricing = JSON.parse(fs.readFileSync(file, "utf8")); if (pricing?.models?.[provider]?.[model]) break; }
-    catch { pricing = null; }
+  for (const file of pricingTableFiles(root)) {
+    pricing = pricingTable(file);
+    if (pricing?.models?.[provider]?.[model]) break;
   }
   const rate = pricing?.models?.[provider]?.[model]?.pricing;
   const fallback = {
