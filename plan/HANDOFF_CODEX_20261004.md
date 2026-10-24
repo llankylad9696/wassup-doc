@@ -7743,3 +7743,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Running: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` (log scratchpad ship_w731.log); pulse bm41wthaj.
 - NEXT: ship pauses P05, adopts, restarts; P01-P04 replay (~15 min) -> P05: judge >= 75 ok/min, no multi-minute 0 ok/min gaps,
   deferred claude-desktop-unavailable pairs retried -> P05 end -> P06 vs 0.55.
+
+## UPDATE 590 (2026-10-24 ~22:10 SAST) W731 released; adoption applying via restart; W732 committed
+- W731 ship SHIP_EXIT 0 but adoption was QUEUED: P05 paused at 21:48:25 yet wrote receipts/wall-clock review 4 min 20 s before its
+  boundary; the 3-minute second stop timed out, the ship released its pause, and the watcher (27916) met paused-p-stage with no pause
+  left, treated it as a stop and idled. Recovered with `ship_release.sh titanic-works EP001 --restart-only` (21:59, watcher 25840):
+  it applied the queue first (channel_sync done 22:03; adopt-release critical replay running).
+- W732 committed 6d2d8e594 (needs next ship): 15 min paused-stage wait (SHIP_PAUSED_DRAIN_WAIT_MS), resumeAfterStagePause (watcher
+  continues unless an operator pause remains); rule ship-pause-never-strands-adoption (399 rules).
+- Bridge registration expired 08:01 today -> every Haiku fallback deferred claude-desktop-unavailable. With W731 the fallback should
+  be rare; registration is renewed by director_watch when a Claude stage (P06+ Opus) needs it.
+- Running: pulse monitor bamqrybjh; adoption wait bdgees4gy.
+- NEXT: adoption result for ship 1792869378777-27557 -> fresh watcher -> P05 on W731: judge >= 75 ok/min, no multi-minute
+  0 ok/min gaps -> P05 end -> P06 vs 0.55. Next batch: W732 ship, W726 transport identity class, P05 4-min post-stage tail
+  (wall-clock review twice) + 5.5 min prep profiling, unattended Haiku-answer policy.
