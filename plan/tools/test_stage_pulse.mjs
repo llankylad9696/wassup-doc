@@ -11,7 +11,7 @@ import {registerBridge} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w727-")), channel = path.join(root, "channel"), episode = "EP937", runId = `run-v1-${"d".repeat(64)}`;
 const write = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); };
-const now = Date.parse("2026-10-24T16:10:00Z"), start = now - 6 * 60_000, iso = ms => new Date(ms).toISOString();
+const now = Date.parse("2026-10-24T16:10:00Z"), start = now - 10 * 60_000, iso = ms => new Date(ms).toISOString();
 const pipeline = path.join(channel, "build/runtime/pipeline", episode), units = path.join(pipeline, "runs", runId, "checks/units");
 const spend = path.join(channel, "build/analytics/llm_spend.jsonl");
 const rows = (task, outcome, count, errorClass, at = now - 60_000) => Array.from({length: count}, () => JSON.stringify({at: iso(at), task, episode, outcome, errorClass})).join("\n") + "\n";
@@ -53,6 +53,8 @@ try {
   // Warm-up: throughput and no-progress are not judged before warmupSeconds; error share is (it is a fault at any time).
   const early = pulseSnapshot({channel, episode, now: start + 60_000 + 1000});
   assert.ok(!early.alerts.some(row => /throughput|no-unit-progress/.test(row.key)), "no throughput verdict during warm-up");
+  assert.equal(config.stages.P05.warmupSeconds, 420, "W733: P05 warm-up covers its ~5.5 min prep");
+  assert.ok(!pulseSnapshot({channel, episode, now: start + 6 * 60_000}).alerts.some(row => /throughput/.test(row.key)), "no P05 throughput verdict at t=6m");
 
   // No unit completed for noUnitProgressSeconds after warm-up.
   fs.rmSync(units, {recursive: true}); write(spend, rows("p05-gemini-judge", "ok", 480));

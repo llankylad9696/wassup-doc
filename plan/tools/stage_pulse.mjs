@@ -64,7 +64,7 @@ function stageConfig(config, stage) {
 export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now = Date.now(), live = liveStage(channel, episode)}) {
   if (!live) return {stage: null, alerts: [], line: "no live stage"};
   const cfg = stageConfig(config, live.stage), windowMs = config.windowSeconds * 1000, since = now - windowMs;
-  const elapsedMs = now - live.startedAt, warm = elapsedMs >= config.warmupSeconds * 1000, minutes = Math.min(windowMs, elapsedMs) / 60_000;
+  const elapsedMs = now - live.startedAt, warm = elapsedMs >= (cfg.warmupSeconds ?? config.warmupSeconds) * 1000, minutes = Math.min(windowMs, elapsedMs) / 60_000;
   const alerts = [], alert = (key, message) => alerts.push({key: `${live.stage}:${key}`, message});
 
   // LLM rows of this stage's tasks inside the window (started after the stage started).

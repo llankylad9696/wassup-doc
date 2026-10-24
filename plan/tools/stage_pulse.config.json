@@ -13,6 +13,8 @@
     "P05": {
       "taskPrefixes": ["p05-"],
       "unitsDir": "checks/units",
+      "warmupSeconds": 420,
+      "warmupBasis": "W733: P05 prepares ~5.5 min (pool load, pair planning, checkpoint replay) before its first judge call (EP001 2026-10-24 22:45-22:49); a 180 s warm-up raised a false throughput alert at t=3m every start",
       "throughputFloors": {
         "p05-gemini-judge": {"targetOkPerMinute": 150, "alertBelowShare": 0.5, "basis": "W722 target: 19 keys at flash-lite, >= 150 judge calls/min; half the target is a fault, not noise"}
       },
