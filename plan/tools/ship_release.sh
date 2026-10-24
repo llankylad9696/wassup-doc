@@ -108,6 +108,18 @@ if [ "$genesis" = 1 ]; then
 fi
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
+# W736 (W735 ship 2026-10-25): a git killed during preship (test timeout) left .git/worktrees/ENG-rel/index.lock and the release's
+# git add failed after a 38-minute preship. A regular-file lock older than 120 s has no live writer (index writes take seconds):
+# remove it with a SHIP_STALE_LOCK line. A link or a younger lock is left alone, so a live git still refuses as before.
+clear_stale_index_lock() {
+  local dir lock age
+  dir="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+  lock="$dir/index.lock"
+  [ -e "$lock" ] || [ -L "$lock" ] || return 0
+  if [ -L "$lock" ] || [ ! -f "$lock" ]; then say "index lock $lock is not a regular file; leaving it"; return 0; fi
+  age=$(( $(date +%s) - $(stat -c %Y "$lock") ))
+  if [ "$age" -ge 120 ]; then rm -f -- "$lock"; echo "SHIP_STALE_LOCK removed $lock age=${age}s"; else say "index lock $lock is ${age}s old; a git may be running"; fi
+}
 clock_ms() { date +%s%3N; }
 record_release_step() {
   local step="$1" started_ms="$2" started_at="$3" status="$4" ended_ms ended_at actual_ms
@@ -387,6 +399,7 @@ else
   if echo "$probe" | grep -Fq "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
   if echo "$probe" | grep -Fq "would stay idle"; then say "probe: a live job would stay idle under this engine (not claimable and no typed eligibility)"; exit 8; fi
   fi
+  clear_stale_index_lock "$rel"
   say "engine:release at ${head:0:7}"
   # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
   TQP_SHIP_PARENT_PID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"; export TQP_SHIP_PARENT_PID

@@ -7368,6 +7368,25 @@
       "status": "enforced"
     },
     {
+      "id": "ship-stale-release-lock-cleared",
+      "statement": "A release-worktree index.lock left by a git killed during preship never fails the release: before the release git steps the ship removes a regular-file lock older than 120 s (logged SHIP_STALE_LOCK) and leaves a younger lock or a link untouched.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A killed preship git never fails the release (W736)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/ship_release.sh",
+          "symbol": "clear_stale_index_lock"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_w736_stale_index_lock.mjs",
+          "symbol": "clear_stale_index_lock",
+          "assertion": "assert.ok(!fs.existsSync(lock), \"a lock older than 120 s is removed\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "gemini-combo-exclusion-expires",
       "statement": "A Gemini model/key combo that failed with a rotatable status is skipped only until its eligible time (the provider's eligibleAt for 429/403, 30 s for a transport failure, an hour for a dead credential); no exclusion lasts for the life of the process, so a capacity wave that touched every key never locks a stage out locally.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Gemini combo exclusions expire (W735)",

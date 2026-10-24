@@ -542,3 +542,9 @@ it only by succeeding, but an excluded combo is never tried, so after a capacity
 and failed locally until the P05 process exited (the same shape as the 21:07 and earlier "0 ok/min" blocks, each cleared only by a
 new process). Rule: exclusions expire at the provider's eligibleAt (429/403), 30 s (transport), 1 h (dead credential); within one
 call a failed combo is still never retried. Shipped with W732, W726 item 1 and W734.
+
+## 2026-10-25 A killed preship git never fails the release (W736)
+W735 ship 1: preship passed (38 min), then the release's git add failed on .git/worktrees/ENG-rel/index.lock, written 23:45:27 as the
+preship test pool started (affected_tests runs git in the release worktree) with no git alive afterwards. Rule: before the release
+git steps the ship removes a regular-file index.lock older than 120 s (index writes take seconds) and logs SHIP_STALE_LOCK; a younger
+lock or a link is left, so a live git still refuses. Follow-up in plan/orders/W736: find the test that kills a git child there.
