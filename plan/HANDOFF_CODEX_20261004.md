@@ -7627,3 +7627,19 @@ NEXT: ~12:28Z P05 ends -> verify boundary adoption (engine 591a5b6) -> live P05 
   Defect class recorded as W720 (ship should pause long stages itself; watcher applies pending adoption on its own pause).
 - X research for 1of10/vidIQ/NexLev cancelled by the user (X shows ~5 posts per profile when signed out).
 NEXT: P05 reruns on W718 with reuse -> measure judge ok/min (target >= 150), errors, admission rows -> P06.
+
+## UPDATE 579 (2026-10-24 ~13:20Z, Opus): W720 + W721 built and committed (9fd6c6c4d, 39f6424b1); ship at the P05/P06 boundary
+- User: "build W720 + W721 now with tests, and ship them together at the next safe boundary after P05/P06" and the rule that every
+  stage is reusable/resumable unless genuinely live (DECISIONS 2026-10-24; audit plan/orders/W721/reuse_audit.md).
+- Root causes measured on EP001: (1) applyPEngineRebind threw on 22,942 stage-less P05 checkpoints -> silent P00 re-freeze -> new
+  run per ship -> 0 whole-stage reuse hits ever; (2) verifier sourceDigest differed LF (engine/ship code) vs CRLF (channel) ->
+  lineage re-verified (P00 442 s, adopt-release 15.5 min); (3) P04 blanket non-reusable (30 x ~13 min); (4) provenance fields in
+  stage content identity.
+- Built: W720 ship pause + watcher release; CRLF-normalized verifier digest; adoption SHIP_SUBSTEP logging; rebind archives
+  unowned checkpoints; affectedStages + restoreArchivedStage; P04 guarded reuse; provenance volatile; P_ENGINE_REBIND_FAILED log.
+  Tests: test_p_engine_rebind 25, test_w720_ship_adoption_pause, test_verified_release_cache 4, reuse/runtime/supervisor/adoption,
+  architecture, rule registry (row stage-reuse-survives-rebind). NOT yet shipped.
+- EP001: P05 rerunning on W718 since 14:47 local (admission state compacted 11,014 -> 11 rows); P06 next.
+NEXT: when P05 finishes (or at P06 result), ship W720+W721 (`PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001`)
+  and verify on the restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT for unaffected stages, P04 reuse, SHIP_SUBSTEP
+  timings. First P00/lineage read after this ship re-verifies once (new digest), then caches hold.
