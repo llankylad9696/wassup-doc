@@ -7794,3 +7794,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   partition) queued in plan/orders/W726. W736 479bd9d62 (director tooling, live): ship clears a stale release index.lock.
 - Running: pulse bonyog09l (re-arm), 5h wake bisv9ev15.
 - NEXT: P05 to its end -> P06 vs 0.55; batch next ship (W726 listing, W733 item 1 after P05) at a boundary.
+
+## UPDATE 594 (2026-10-25 ~01:50 SAST) P05 running through Gemini per-key RESOURCE_EXHAUSTED waves; next-ship batch grows
+- P05 (W735) alternates clean judging and waves: real network 429 RESOURCE_EXHAUSTED with no quota details on some keys while other
+  keys answer the same 2.6 MB judge body 200 (scratch probe_shape.mjs reproduces; shape ruled out). Also "fetch failed" TypeErrors
+  (network) classed unknown. Evidence + plan: plan/orders/W737 (instrument per-429 status/message/key first; no speculative change).
+- Committed, next ship: W726 listing f7f078500, W738 6cd9ea0eb (P05 limiter crash: run() returned null -> TypeError in drain killed
+  a P05 process in the previous attempt). Director tooling live: W733 pulse demand-limited verdict 5dd2d8e68.
+- 5h quota 85% at 01:36; wake bisv9ev15 at 02:01. Pulse bd57banod.
+- NEXT: after reset build W737 item 1 (per-429 evidence) -> one ship at a boundary with W726/W738; P05 end -> P06 vs 0.55.
