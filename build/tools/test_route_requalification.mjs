@@ -59,7 +59,8 @@ runEngineOnly(ROOT,"test_route_requalification.mjs ship hook assertions",()=>{
   assert.ok(hookStart>ship.indexOf('echo "SHIP_PROFILE_BINDING current"')&&hookEnd>hookStart,"requalification hook follows profile binding and precedes HEAD capture");
   const hook=ship.slice(hookStart,hookEnd);
   assert.match(hook,/refresh_route_qualifications\.mjs/);
-  assert.match(hook,/git -C "\$root" add -- \$changed_records/);
+  // A promoted live evidence dir is gitignored but referenced by the record: only the requalifier-named paths are force-added.
+  assert.match(hook,/git -C "\$root" add -f -- \$changed_records/);
   assert.match(hook,/git -C "\$root" commit[^\n]*-- \$changed_records/);
   assert.doesNotMatch(hook,/git -C "\$root" add -- \.(?: |$)/);
 });
