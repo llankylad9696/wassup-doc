@@ -14,7 +14,7 @@ const root = makeTestTempDir("w582-p05-sheet");
 try {
   const bad = path.join(root, "broken.jpg");
   fs.writeFileSync(bad, Buffer.from("this is not an image"));
-  assert.throws(() => buildP05JudgeSheet({root, episode: "EP938", file: bad, mediaKind: "image"}),
+  await assert.rejects(() => buildP05JudgeSheet({root, episode: "EP938", file: bad, mediaKind: "image"}),
     error => error.code === "PROVIDER_CONTENT_ERROR", "an unrenderable candidate is a per-pair content error");
   const sheets = path.join(root, "build", "runtime", "pipeline", "EP938", "checks_cache", "judge_sheets");
   const cached = fs.existsSync(sheets) ? fs.readdirSync(sheets) : [];

@@ -15,7 +15,7 @@ import {reuseValueHash} from "./reuse_identity.mjs";
 import {loadChannelTargetLock} from "./p00_context.mjs";
 import {materializePSource} from "./p05_pair_checks.mjs";
 import {automatedDownloadBlockedProviders} from "./fair_use_policy.mjs";
-export {probePSourceTechnical,materializePSource,adaptS13S15CandidateChecks} from "./p05_pair_checks.mjs";
+export {probePSourceTechnical,probePSourceTechnicalAsync,materializePSource,adaptS13S15CandidateChecks} from "./p05_pair_checks.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));

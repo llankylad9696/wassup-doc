@@ -469,3 +469,10 @@ otherwise we will suffer on time each time and make sure all the time saving mec
 stages that make them so fast and resumable are throughout the full system". Also approved: "build W720 + W721 now with tests, and
 ship them together at the next safe boundary after P05/P06." Rule: a stage may skip whole-stage reuse only for a named live fact,
 and then reuses everything except that fact; every stage resumes from checkpoints after pause/crash/rebind. Audit + fixes in W721.
+
+## 2026-10-24 P05 candidate preparation never blocks the stage (W722; user: "build W722 ... ship it with W720+W721")
+After W718 the judge route was idle (5 calls in 5 min) because preparation ran on the stage's one main thread: whole-file hashes
+(up to four per candidate), ffmpeg sheets and ffprobe through spawnSync. Rule: media child processes in P05 run asynchronously in
+one CPU-sized pool (cores - 2), file hashes are streamed and remembered per file identity (path, size, mtime, ctime), and the P05
+materialization total (media-triage-visual) is 12 so per-host caps govern. Order plan/orders/W722/W722.opus.md; rule
+p05-judge-throughput-bounded-state.

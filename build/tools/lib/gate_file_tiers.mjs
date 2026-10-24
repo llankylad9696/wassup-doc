@@ -738,6 +738,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_gemini_proactive_pacing.mjs",
   "build/tools/test_gemini_429_body_classification.mjs",
   "build/tools/test_w718_spend_ledger_incremental.mjs",
+  "build/tools/test_w722_media_process_pool.mjs",
+  "build/tools/lib/media_process.mjs",
   "build/tools/test_w718_admission_compaction.mjs",
   "build/tools/test_w720_ship_adoption_pause.mjs",
   "build/tools/test_p04_variant_admission.mjs",

@@ -7,7 +7,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {spawnSync} from "node:child_process";
+import {runMediaProcess,hashFileCached} from "./media_process.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {protectedContextAssessmentSchema,validateProtectedContextAssessment,protectedContextRowsSchema,bindProtectedContextAssessment} from "./provider_protected_context.mjs";
@@ -66,7 +66,8 @@ Under YouTube's advertiser-friendly rule, focal blood, violence, or injury witho
 Never infer facts that are not visible; a title or caption is not evidence of place.`;
 
 function ffmpegPath(){return resolveHyperframesBinaries().ffmpegPath;}
-function run(args,{cwd}){const result=spawnSync(ffmpegPath(),["-hide_banner","-loglevel","error",...args],{cwd,shell:false,windowsHide:true,encoding:"buffer",timeout:120000,maxBuffer:16*1024*1024});
+// W722: ffmpeg runs in the shared media process pool; the stage event loop keeps dispatching while a sheet renders.
+async function run(args,{cwd}){const result=await runMediaProcess(ffmpegPath(),["-hide_banner","-loglevel","error",...args],{cwd,timeout:120000,maxBuffer:16*1024*1024});
   // W582: ffmpeg that cannot start is an engine defect; ffmpeg that cannot render this candidate's media (non-zero exit,
   // time-out) closes only this candidate's pair (p05_checks candidateContentCodes), never the stage.
   if(result.error&&result.error.code!=="ETIMEDOUT")throw fail("TECHNICAL_REJECT",`P05 judge sheet ffmpeg failed to start: ${String(result.error.message||"").slice(0,200)}`);
@@ -94,20 +95,20 @@ function storeSheet(root,episode,bytes){
 const SHEET_RECIPE_VERSION=1;
 function sheetRecipeFile(root,episode,key){return path.join(path.dirname(sheetDirectory(root,episode)),"judge_sheet_recipes",`${key}.json`);}
 /** One evidence image per candidate: still (<=768 long edge), three-frame strip, or a scene grid (long video). */
-export function buildP05JudgeSheet(options={}){
+export async function buildP05JudgeSheet(options={}){
   const {root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24,previewFiles=null}=options;
   if(typeof file!=="string"||!fs.existsSync(file))throw fail("MISSING_FIELD","P05 judge sheet needs the materialized media file");
   const sceneFiles=Array.isArray(scenes)&&scenes.length&&sceneDir?scenes.map((_,index)=>path.join(sceneDir,`${String(index).padStart(4,"0")}.jpg`)):[];
   let key=null;
-  try{key=sha({v:SHEET_RECIPE_VERSION,media:previewFiles?.map(fileSha256)||fileSha256(file),mediaKind,durationMs:mediaKind==="video"&&!sceneFiles.length?durationMs:null,maxScenes,scenes:sceneFiles.map(scene=>fs.existsSync(scene)?fileSha256(scene):null)});
-    const recipe=JSON.parse(fs.readFileSync(sheetRecipeFile(root,episode,key),"utf8")),sheetFile=path.join(sheetDirectory(root,episode),`${recipe.sha256}.jpg`);
-    if(fs.existsSync(sheetFile)&&sha(fs.readFileSync(sheetFile))===recipe.sha256)return {path:sheetFile,sha256:recipe.sha256,width:recipe.width,height:recipe.height,layout:recipe.layout,sceneIndexes:recipe.sceneIndexes};
+  try{key=sha({v:SHEET_RECIPE_VERSION,media:previewFiles?await Promise.all(previewFiles.map(hashFileCached)):await hashFileCached(file),mediaKind,durationMs:mediaKind==="video"&&!sceneFiles.length?durationMs:null,maxScenes,scenes:await Promise.all(sceneFiles.map(scene=>fs.existsSync(scene)?hashFileCached(scene):null))});
+    const recipe=JSON.parse(await fs.promises.readFile(sheetRecipeFile(root,episode,key),"utf8")),sheetFile=path.join(sheetDirectory(root,episode),`${recipe.sha256}.jpg`);
+    if(fs.existsSync(sheetFile)&&sha(await fs.promises.readFile(sheetFile))===recipe.sha256)return {path:sheetFile,sha256:recipe.sha256,width:recipe.width,height:recipe.height,layout:recipe.layout,sceneIndexes:recipe.sceneIndexes};
   }catch{/* no usable recipe: build below */}
-  const sheet=buildP05JudgeSheetUncached(options);
+  const sheet=await buildP05JudgeSheetUncached(options);
   if(key){try{const target=sheetRecipeFile(root,episode,key);fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,JSON.stringify({sha256:sheet.sha256,width:sheet.width,height:sheet.height,layout:sheet.layout,sceneIndexes:sheet.sceneIndexes}),{flag:"wx"});fs.renameSync(temp,target);}catch{/* the cache is an optimisation */}}
   return sheet;
 }
-function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24,previewFiles=null}={}){
+async function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null,scenes=null,sceneDir=null,maxScenes=24,previewFiles=null}={}){
   const cwd=root,fit=(w,h)=>`scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black`;
   const out=["-frames:v","1","-f","image2pipe","-vcodec","mjpeg","-q:v","5","-"];
   if(Array.isArray(previewFiles)&&previewFiles.length){
@@ -116,9 +117,9 @@ function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null
     for(let k=count;k<rows*cols;k++){inputs.push("-f","lavfi","-i","color=c=black:s=512x288:d=1");filters.push(`[${k}:v]null[p${k}]`);}
     const rowLabels=[];for(let r=0;r<rows;r++){const cells=Array.from({length:cols},(_,c)=>`[p${r*cols+c}]`).join("");filters.push(cols>1?`${cells}hstack=inputs=${cols}[pr${r}]`:`${cells}null[pr${r}]`);rowLabels.push(`[pr${r}]`);}
     filters.push(rows>1?`${rowLabels.join("")}vstack=inputs=${rows}[preview]`:`${rowLabels[0]}null[preview]`);
-    return {...storeSheet(root,episode,run([...inputs,"-filter_complex",filters.join(";"),"-map","[preview]",...out],{cwd}).stdout),layout:"preview",sceneIndexes:null};
+    return {...storeSheet(root,episode,(await run([...inputs,"-filter_complex",filters.join(";"),"-map","[preview]",...out],{cwd})).stdout),layout:"preview",sceneIndexes:null};
   }
-  if(mediaKind==="image")return {...storeSheet(root,episode,run(["-i",file,"-vf","scale=768:768:force_original_aspect_ratio=decrease:flags=lanczos",...out],{cwd}).stdout),layout:"still",sceneIndexes:null};
+  if(mediaKind==="image")return {...storeSheet(root,episode,(await run(["-i",file,"-vf","scale=768:768:force_original_aspect_ratio=decrease:flags=lanczos",...out],{cwd})).stdout),layout:"still",sceneIndexes:null};
   if(mediaKind!=="video")throw fail("SCHEMA_MISMATCH",`P05 judge sheet cannot show media kind ${mediaKind}`);
   if(Array.isArray(scenes)&&scenes.length&&sceneDir){
     // Long video: evenly chosen scene keyframes (already extracted by the W510 scene index), 6 per row.
@@ -128,13 +129,13 @@ function buildP05JudgeSheetUncached({root,episode,file,mediaKind,durationMs=null
     for(let k=count;k<rows*cols;k++){inputs.push("-f","lavfi","-i","color=c=black:s=256x144:d=1");filters.push(`[${k}:v]null[s${k}]`);}
     const rowLabels=[];for(let r=0;r<rows;r++){const cells=Array.from({length:cols},(_,c)=>`[s${r*cols+c}]`).join("");filters.push(cols>1?`${cells}hstack=inputs=${cols}[r${r}]`:`${cells}null[r${r}]`);rowLabels.push(`[r${r}]`);}
     filters.push(rows>1?`${rowLabels.join("")}vstack=inputs=${rows}[grid]`:`${rowLabels[0]}null[grid]`);
-    return {...storeSheet(root,episode,run([...inputs,"-filter_complex",filters.join(";"),"-map","[grid]",...out],{cwd}).stdout),layout:"scene-grid",sceneIndexes:picked};
+    return {...storeSheet(root,episode,(await run([...inputs,"-filter_complex",filters.join(";"),"-map","[grid]",...out],{cwd})).stdout),layout:"scene-grid",sceneIndexes:picked};
   }
   const seconds=Number(durationMs)/1000;
   if(!Number.isFinite(seconds)||seconds<=0)throw fail("MISSING_FIELD","P05 judge sheet needs the measured video duration");
   const inputs=[],filters=[];[0.2,0.5,0.8].forEach((fraction,k)=>{inputs.push("-ss",(seconds*fraction).toFixed(3),"-i",file);filters.push(`[${k}:v]${fit(512,288)}[f${k}]`);});
   filters.push("[f0][f1][f2]hstack=inputs=3[strip]");
-  return {...storeSheet(root,episode,run([...inputs,"-filter_complex",filters.join(";"),"-map","[strip]",...out],{cwd}).stdout),layout:"three-frames",sceneIndexes:null};
+  return {...storeSheet(root,episode,(await run([...inputs,"-filter_complex",filters.join(";"),"-map","[strip]",...out],{cwd})).stdout),layout:"three-frames",sceneIndexes:null};
 }
 
 export function p05JudgeShot(requirement){
@@ -326,7 +327,6 @@ export function assertP05CheapBand({request,estimate,ceiling}){
   if(!Number.isFinite(tokens)||!Number.isFinite(ceiling)||tokens>ceiling)throw fail("output-budget-rejected",`P05 judge request estimate ${tokens} exceeds the Haiku cheap band ${ceiling}`,{estimatedInputTokens:tokens});
   return tokens;
 }
-function fileSha256(file){const hash=crypto.createHash("sha256"),fd=fs.openSync(file,"r"),buffer=Buffer.alloc(1<<20);try{for(let n;(n=fs.readSync(fd,buffer,0,buffer.length,null))>0;)hash.update(buffer.subarray(0,n));}finally{fs.closeSync(fd);}return hash.digest("hex");}
 function judgeCeiling(root){const routing=JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8"));const value=routing.claudeDesktop?.maxInputTokensPerRequest;
   if(!Number.isSafeInteger(value)||value<1||value>=100000)throw fail("SCHEMA_MISMATCH","llm_routing.json claudeDesktop.maxInputTokensPerRequest must be a positive integer below the 100k Haiku cheap band");return value;}
 
@@ -423,10 +423,10 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,preview
     const durationMs=Math.round(Number(candidate?.technical?.durationMs));
     let index=null,sourceHash=null;
     if(mediaKind==="video"&&Number.isSafeInteger(durationMs)&&durationMs>policy.minimumDurationMs){
-      try{sourceHash=fileSha256(file);index=await indexScenes({root:context.root,episode:context.episode,file,sourceHash,durationMs,policy});}
+      try{sourceHash=await hashFileCached(file);index=await indexScenes({root:context.root,episode:context.episode,file,sourceHash,durationMs,policy});}
       catch(error){state.result={moments:[],momentIndex:{status:"UNAVAILABLE",sourceSha256:null,durationMs,sceneCount:0,reason:String(error?.code||"ERROR")}};index=null;}
     }
-    const sheet=buildP05JudgeSheet({root:context.root,episode:context.episode,file,mediaKind,durationMs,scenes:index?.scenes||null,sceneDir:index?.dir||null,previewFiles});
+    const sheet=await buildP05JudgeSheet({root:context.root,episode:context.episode,file,mediaKind,durationMs,scenes:index?.scenes||null,sceneDir:index?.dir||null,previewFiles});
     const judgementKey=p05JudgementKey({sheet,requirement});
     let assessment;
     const cached=cache.read(judgementKey);

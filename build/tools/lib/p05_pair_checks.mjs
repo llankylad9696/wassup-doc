@@ -6,7 +6,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
-import {probeMediaTechnical} from "./media_probe.mjs";
+import {probeMediaTechnical,probeMediaTechnicalAsync} from "./media_probe.mjs";
+import {hashFileCached} from "./media_process.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {contractHash, sha256} from "./provider_contracts.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
@@ -18,11 +19,18 @@ import {p05RelevanceFromVisual} from "./p05_claude_judge.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+const probeMediaKind=kind=>({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[kind]||kind;
+const frameGeometryChecked=probe=>probe.status==="PASS"&&(!Number.isSafeInteger(probe.measured?.width)||probe.measured.width<1||!Number.isSafeInteger(probe.measured?.height)||probe.measured.height<1)?{...probe,status:"UNKNOWN",reason:"media probe did not measure positive frame geometry"}:probe;
+/** W722: video and image probes run through the shared media process pool (P05 candidate preparation); other kinds as below. */
+export async function probePSourceTechnicalAsync(options={}) {
+  const mediaKind=probeMediaKind(options.kind);
+  if(!["video","image"].includes(mediaKind))return probePSourceTechnical(options);
+  return frameGeometryChecked(await probeMediaTechnicalAsync({file:options.file,contract:options.contract||{}}));
+}
 export function probePSourceTechnical({file,kind,contract={},qualification=null,sourceRefs=[]}={}) {
-  const mediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[kind]||kind;
+  const mediaKind=probeMediaKind(kind);
   if (["video","image","audio"].includes(mediaKind)) {
-    const probe=probeMediaTechnical({file,contract});
-    if(probe.status==="PASS"&&["video","image"].includes(mediaKind)&&(!Number.isSafeInteger(probe.measured?.width)||probe.measured.width<1||!Number.isSafeInteger(probe.measured?.height)||probe.measured.height<1))return {...probe,status:"UNKNOWN",reason:"media probe did not measure positive frame geometry"};
+    const probed=probeMediaTechnical({file,contract}),probe=["video","image"].includes(mediaKind)?frameGeometryChecked(probed):probed;
     if(probe.status!=="PASS"||mediaKind!=="audio")return probe;
     const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../.."),bundled=path.join(root,"node_modules","ffprobe-static","bin",process.platform,process.arch,`ffprobe${process.platform==="win32"?".exe":""}`),binary=process.env.FFPROBE_PATH||(fs.existsSync(bundled)?bundled:"ffprobe");
     const extra=spawnSync(binary,["-v","error","-show_entries","stream=sample_rate,channels,codec_name:format=duration,size","-of","json",path.resolve(file)],{encoding:"utf8",timeout:30000,shell:false});
@@ -60,7 +68,8 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   const file=path.resolve(resolved.file),root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",context.runId);
   if(!file.startsWith(`${workspace}${path.sep}`)||!fs.existsSync(file)||!fs.statSync(file).isFile())return {status:"INVALID",reason:"materialized bytes are outside the current transient run workspace",asset:null,file:null,qualification:null};
   for(let parent=path.dirname(file);parent.startsWith(workspace);parent=path.dirname(parent)){const stat=fs.lstatSync(parent);if(stat.isSymbolicLink())return {status:"INVALID",reason:"materialized media path contains a reparse point",asset:null,file:null,qualification:null};if(parent===workspace)break;}
-  const bytes=fs.readFileSync(file),sourceHash=crypto.createHash("sha256").update(bytes).digest("hex");
+  // W722: streamed and remembered per file identity (the production materializer already recorded the digest of these bytes).
+  const sourceHash=await hashFileCached(file);
   if(candidate.contentHash&&candidate.contentHash!==sourceHash)return {status:"INVALID",reason:"materialized bytes do not match the candidate content hash",asset:null,file,qualification:null};
   if(!candidate.rights||candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate lacks a current rights evidence reference",asset:null,file,qualification:null};
   const relative=path.relative(root,file).replaceAll("\\","/"),mediaKind=["video","open-video"].includes(candidate.mediaType)?"video":["audio","music","sfx"].includes(candidate.mediaType)?"audio":["image","still","map","document","diagram","open-photo"].includes(candidate.mediaType)?"image":candidate.mediaType;
@@ -68,7 +77,7 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   const exactRightsHash=resolved.rightsReceiptHash||crypto.createHash("sha256").update(JSON.stringify({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:sourceHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance.contractHash,checkHash:null})).digest("hex");
   const recipe={providerId:candidate.providerId,sourceUrl:candidate.directUrl,providerItemId:candidate.providerItemId,contractHash:candidate.provenance.contractHash,parametersHash:resolved.recipeHash||null};
   const asset={assetId:`asset-v1-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${sourceHash}`).digest("hex")}`,candidateId:candidate.candidateId,kind:mediaKind,path:relative,sourceHash,rightsReceiptHash:exactRightsHash,recipe,geometry:Number.isInteger(candidate.technical.width)&&Number.isInteger(candidate.technical.height)?{width:candidate.technical.width,height:candidate.technical.height}:null,probeHash:sourceHash,lifetime:"transient-candidate",inputHashes:{candidate:crypto.createHash("sha256").update(JSON.stringify(candidate)).digest("hex")}};
-  return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||probePSourceTechnical({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
+  return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||await probePSourceTechnicalAsync({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
 }
 
 async function materializeP05Preview({context,candidate,requirement,previewUrl:declaredPreviewUrl,index,maxBytes}={}){

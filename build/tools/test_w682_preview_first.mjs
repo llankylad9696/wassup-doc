@@ -58,7 +58,7 @@ try{
   const image=path.join(work,"tile.jpg"),ffmpeg=resolveHyperframesBinaries().ffmpegPath;
   const made=(await import("node:child_process")).spawnSync(ffmpeg,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x335577:s=320x180","-frames:v","1","-y",image],{shell:false});
   assert.equal(made.status,0,String(made.stderr));
-  const sheet=buildP05JudgeSheet({root,episode,file:image,previewFiles:[image,image],mediaKind:"image"});assert.equal(sheet.layout,"preview");
+  const sheet=await buildP05JudgeSheet({root,episode,file:image,previewFiles:[image,image],mediaKind:"image"});assert.equal(sheet.layout,"preview");
   // The production preview route: materializeP05Preview falls back to the production services' downloadMedia, which was built
   // but not returned, so every preview candidate deferred CAPABILITY_UNAVAILABLE (EP001 P05 met 3/379, 2026-10-23).
   const {createProductionMediaServices}=await import("./lib/p_production_media_services.mjs");

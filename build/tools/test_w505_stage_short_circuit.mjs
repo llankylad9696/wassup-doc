@@ -51,7 +51,8 @@ for(const scenario of ["unchanged","changed-input","missing-output","changed-out
   });
 }
 
-for(const stageId of ["P04","P13"]){
+// W721 (2026-10-24): P13 is the only declared non-reusable stage; P04 goes through the normal receipt check plus p04LiveGuard.
+for(const stageId of ["P13"]){
   test(`${stageId} reruns its live or side-effect producer`,async()=>{
     const f=fixture();
     try{
@@ -64,3 +65,14 @@ for(const stageId of ["P04","P13"]){
     }finally{removeTempDirSafe(f.root);}
   });
 }
+
+test("P04 is checked for reuse like any stage (W721), not declared non-reusable",async()=>{
+  const f=fixture();
+  try{
+    f.context.stageId="P04";
+    let calls=0;
+    const result=await completePStage({context:f.context,produce:async()=>{calls++;return {outputs:[]};},commit:async()=>({...f.receipt,stageId:"P04"})});
+    assert.equal(calls,1,"no P04 receipt exists in the fixture, so it runs");assert.equal(result.reused,false);
+    assert.equal(result.reason,"receipt-missing");
+  }finally{removeTempDirSafe(f.root);}
+});

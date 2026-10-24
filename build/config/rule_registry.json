@@ -6615,13 +6615,16 @@
     },
     {
       "id": "p05-judge-throughput-bounded-state",
-      "statement": "P05 judges at the Gemini key capacity: per-call quota/spend bookkeeping is O(appended rows), never a full re-read of a growing ledger; Gemini judge concurrency is separate from the capped Haiku fallback (2026-10-24, W718).",
+      "statement": "P05 judges at the Gemini key capacity: per-call quota/spend bookkeeping is O(appended rows), never a full re-read of a growing ledger; Gemini judge concurrency is separate from the capped Haiku fallback (2026-10-24, W718). Candidate preparation never blocks the stage event loop: ffmpeg/ffprobe run in the async media process pool and file hashes are streamed and remembered per file identity; the materialization total lets per-host caps govern (2026-10-24, W722).",
       "source": "DECISIONS row: 2026-10-24 P05 judge throughput (W718)",
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/llm_client.mjs","symbol":"readSpendJournalTail"},
         {"kind":"validator","file":"build/tools/lib/gemini_admission.mjs","symbol":"UNREPLAYABLE_TERMINAL_RETENTION_MS"},
         {"kind":"validator","file":"build/tools/lib/llm_rate_tracker.mjs","symbol":"pruneExpiredCombos"},
         {"kind":"validator","file":"build/tools/lib/p05_claude_judge.mjs","symbol":"withHaikuSlot"},
+        {"kind":"validator","file":"build/tools/lib/media_process.mjs","symbol":"runMediaProcess"},
+        {"kind":"validator","file":"build/tools/lib/media_process.mjs","symbol":"hashFileCached"},
+        {"kind":"test","file":"build/tools/test_w722_media_process_pool.mjs","symbol":"test_w722_media_process_pool","assertion":"the event loop kept ticking"},
         {"kind":"test","file":"build/tools/test_w718_spend_ledger_incremental.mjs","symbol":"test_w718_spend_ledger_incremental","assertion":"incremental total equals a full pass"},
         {"kind":"test","file":"build/tools/test_w718_admission_compaction.mjs","symbol":"test_w718_admission_compaction","assertion":"a terminal random-UUID row leaves after the tail"},
         {"kind":"test","file":"build/tools/test_p05_claude_judge.mjs","symbol":"Haiku calls never exceed haikuConcurrency (p05-claude-judge)","assertion":"Haiku calls never exceed haikuConcurrency (p05-claude-judge)"}

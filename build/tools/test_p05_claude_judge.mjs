@@ -31,21 +31,21 @@ try{
   const long=make(path.join(work,"long.mp4"),["-f","lavfi","-i","color=c=black:s=320x240:r=5:d=30","-f","lavfi","-i","color=c=white:s=320x240:r=5:d=30","-f","lavfi","-i","color=c=0x606060:s=320x240:r=5:d=30","-filter_complex","[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]","-map","[v]","-pix_fmt","yuv420p"]);
 
   // Evidence sheets: one image per candidate, content-addressed under checks_cache/judge_sheets.
-  const s1=buildP05JudgeSheet({root,episode,file:still,mediaKind:"image"});
+  const s1=(await buildP05JudgeSheet({root,episode,file:still,mediaKind:"image"}));
   assert.equal(s1.layout,"still");assert(Math.max(s1.width,s1.height)<=768);assert(s1.path.includes(path.join("checks_cache","judge_sheets")));
-  const s2=buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000});
+  const s2=(await buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}));
   assert.equal(s2.layout,"three-frames");assert.deepEqual([s2.width,s2.height],[1536,288]);
-  assert.equal(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}).sha256,s2.sha256,"a sheet is deterministic");
+  assert.equal((await buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000})).sha256,s2.sha256,"a sheet is deterministic");
   // Sheet recipe cache (EP001 P05 2026-10-15 replay ran ffmpeg per pair): the same media + recipe reuses the stored sheet; a
   // missing sheet file is rebuilt to the same bytes; a different recipe (duration) is a different sheet.
   const recipes=path.join(root,"build","runtime","pipeline",episode,"checks_cache","judge_sheet_recipes");
   assert(fs.existsSync(recipes)&&fs.readdirSync(recipes).length>=2,"each built sheet records its recipe");
-  const t0=performance.now(),cachedSheet=buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}),warmMs=performance.now()-t0;
+  const t0=performance.now(),cachedSheet=(await buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000})),warmMs=performance.now()-t0;
   assert.deepEqual(cachedSheet,s2,"a cached recipe returns the stored sheet");assert(warmMs<500,`cached sheet took ${warmMs.toFixed(0)} ms (no ffmpeg)`);
-  fs.rmSync(s2.path);assert.equal(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000}).sha256,s2.sha256,"a missing sheet file is rebuilt");
-  assert.notEqual(buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:4000}).sha256,s2.sha256,"the recipe binds the frame times");
+  fs.rmSync(s2.path);assert.equal((await buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:8000})).sha256,s2.sha256,"a missing sheet file is rebuilt");
+  assert.notEqual((await buildP05JudgeSheet({root,episode,file:clip,mediaKind:"video",durationMs:4000})).sha256,s2.sha256,"the recipe binds the frame times");
   const policy=loadMomentPolicy(),longBytes=fs.readFileSync(long),index=indexVideoScenes({root,episode,file:long,sourceHash:hash(longBytes),durationMs:90000,policy});
-  const s3=buildP05JudgeSheet({root,episode,file:long,mediaKind:"video",durationMs:90000,scenes:index.scenes,sceneDir:index.dir});
+  const s3=(await buildP05JudgeSheet({root,episode,file:long,mediaKind:"video",durationMs:90000,scenes:index.scenes,sceneDir:index.dir}));
   assert.equal(s3.layout,"scene-grid");assert.deepEqual(s3.sceneIndexes,[0,1,2]);
 
   const requirement={opportunityId:"powerhouse",purpose:"show the plant",visualPlan:{visualRole:"location",idealShot:"Hoover Dam powerhouse interior",subject:"generators",place:"Hoover Dam",era:null,mustShow:["generator units"],mustAvoid:["wind turbines"]}};

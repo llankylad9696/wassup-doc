@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {validate as validateSchema} from "./schema_check.mjs";
-import {probePSourceTechnical} from "./p_media_adapters.mjs";
+import {probePSourceTechnicalAsync} from "./p_media_adapters.mjs";
+import {rememberFileHash} from "./media_process.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {createPRouteClients} from "./p_route_clients.mjs";
@@ -147,7 +148,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   // Owned files and generated audio have no search-provider contract; their technical probe uses the engine defaults.
   const generatedAudio=["music","sfx"].includes(candidate.mediaType)&&audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType}).acquisition==="generated";
   const providerContract=candidate.providerId==="owned-library"||generatedAudio?{}:loadProviderContract(root,candidate.providerId);
-  const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
+  rememberFileHash(file,contentSha256);
+  const probe=await probePSourceTechnicalAsync({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
   const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
   const errors=validateSchema(result,schema);if(errors.length)throw fail("SCHEMA_MISMATCH",errors.join("; "));
