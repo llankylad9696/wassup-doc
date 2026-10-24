@@ -2,7 +2,8 @@
 // W712: a context beat borrows a section shot only through its own admissible pair judgement (no blind section verdict).
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applySectionBorrows, borrowAdmissible, homeUsable, matchSectionShots, SECTION_BORROW_RULE, shotCapacity} from "./lib/section_borrow.mjs";
+import {applySectionBorrows, borrowAdmissible, homeUsable, matchSectionShots, placeShots, SECTION_BORROW_RULE, shotCapacity} from "./lib/section_borrow.mjs";
+import {projectInventoryMix} from "./lib/inventory_summary.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 
 const H = ch => ch.repeat(64);
@@ -77,4 +78,19 @@ test("W713: a borrow is granted only where the section's beat-to-shot matching n
   assert.equal(applySectionBorrows({checks: [film, literal], requirements}).borrowed.length, 1, "two distinct approved moments cover two beats");
   const matched = matchSectionShots([{id: "a", edges: [{shot: "x", capacity: 1, own: true}, {shot: "y", capacity: 1, own: true}]}, {id: "b", edges: [{shot: "x", capacity: 1, own: false}]}]);
   assert.deepEqual(Object.fromEntries([...matched].map(([id, edge]) => [id, edge.shot])), {a: "y", b: "x"}, "augmenting path");
+});
+
+test("W715: episode-wide placement - one still fills at most one beat per section and reuseMax beats per episode", () => {
+  const still = id => ({id, edges: [{shot: "dam-photo", capacity: 1, own: true}]});
+  const sections = {a: "s1", b: "s1", c: "s2", d: "s3"};
+  const placed = placeShots(["a", "b", "c", "d"].map(still), {sectionOf: id => sections[id], reuseMax: 2});
+  assert.equal(placed.size, 2, "V10: a still is used at most twice in the episode");
+  assert.ok(!(placed.has("a") && placed.has("b")), "never twice inside one section");
+  const rerouted = placeShots([{id: "a", edges: [{shot: "x", capacity: 1, own: true}, {shot: "y", capacity: 1, own: true}]}, {id: "b", edges: [{shot: "x", capacity: 1, own: true}]}], {sectionOf: () => "s1", reuseMax: 2});
+  assert.deepEqual(Object.fromEntries([...rerouted].map(([id, edge]) => [id, edge.shot])), {a: "y", b: "x"}, "augmenting path");
+  const opportunities = ["a", "b", "c"].map((id, i) => ({opportunityId: id, kind: "base", chapterId: "c1", timing: {startMs: i * 5000, endMs: i * 5000 + 5000}, visualPlan: {visualRole: "archival", era: {fromYear: 1933}}, context: {entities: [], places: [{label: "Hoover Dam"}]}}));
+  const summary = {baseCoverage: {opportunities: ["a", "b", "c"].map(id => ({opportunityId: id, required: true, status: "COVERED", candidateIds: ["dam-photo"]}))}};
+  const projection = projectInventoryMix(summary, {minimumRealVisualShare: 0.55, maximumDesignedShare: 0.4}, {opportunities});
+  assert.equal(projection.real, 1, "P06 counts one beat real for one still in one section, not three");
+  assert.equal(projectInventoryMix(summary, null).real, 3, "without timing the legacy per-row count stays");
 });

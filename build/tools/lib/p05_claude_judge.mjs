@@ -34,7 +34,9 @@ export const P05_GRADES=Object.freeze(["IDEAL","SUBSTITUTE","GENERIC","REJECT"])
 // Grade -> the rubric projection the existing CandidateCheckV1 relevance row reads (minimumScore 60 / minimumCoverage 0.5).
 const GRADE_COVERAGE=Object.freeze({IDEAL:1,SUBSTITUTE:0.75,GENERIC:0.5,REJECT:0});
 const GRADE_SCORE_RANGE=Object.freeze({IDEAL:[85,100],SUBSTITUTE:[70,84],GENERIC:[60,69],REJECT:[0,59]});
-const FLAGS=new Set(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence","graphic-content","graphic-content-focal"]);
+// Every flag the judge can emit must be in CandidateCheckV1 visualAssessment.flags (test_w688e_graphic_verdict).
+export const P05_JUDGE_FLAGS=Object.freeze(["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence","graphic-content","graphic-content-focal"]);
+const FLAGS=new Set(P05_JUDGE_FLAGS);
 const HASH=/^[a-f0-9]{64}$/;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");

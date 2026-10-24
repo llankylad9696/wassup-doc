@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
-import {createP05ClaudeBatchJudge,createP05JudgementCache,parseP05JudgeAnswer,P05_GEMINI_ANSWER_SCHEMA,P05_GEMINI_JUDGE_MODEL,P05_JUDGE_MODEL} from "./lib/p05_claude_judge.mjs";
+import {createP05ClaudeBatchJudge,createP05JudgementCache,parseP05JudgeAnswer,P05_GEMINI_ANSWER_SCHEMA,P05_GEMINI_JUDGE_MODEL,P05_JUDGE_FLAGS,P05_JUDGE_MODEL} from "./lib/p05_claude_judge.mjs";
+import {BORROW_HARD_FLAGS} from "./lib/section_borrow.mjs";
 
 const root=fs.realpathSync(makeTestTempDir("w688e-graphic-verdict")),episode="EP688";
 try{
@@ -43,6 +44,11 @@ try{
   assert.equal(claudeAssessment.model,P05_JUDGE_MODEL);
   assert.equal(claudeAssessment.grade,"REJECT");
   assert(claudeAssessment.flags.includes("graphic-content"));
+  // EP001 P05 2026-10-24: a graphic REJECT failed PipelineArtifactSetV1 because the schema enum lacked the judge's graphic flags.
+  const flagEnum=JSON.parse(fs.readFileSync(new URL("../schemas/CandidateCheckV1.schema.json",import.meta.url),"utf8")).properties.visualAssessment.properties.flags.items.enum;
+  for(const flag of P05_JUDGE_FLAGS)assert(flagEnum.includes(flag),`CandidateCheckV1 visualAssessment.flags must admit judge flag ${flag}`);
+  for(const flag of claudeAssessment.flags)assert(flagEnum.includes(flag),flag);
+  assert(BORROW_HARD_FLAGS.has("graphic-content")&&BORROW_HARD_FLAGS.has("graphic-content-focal"),"a graphic reject is never section-borrowed");
 
   assert(P05_GEMINI_ANSWER_SCHEMA.properties.verdicts.items.required.includes("graphic"));
   assert(P05_GEMINI_ANSWER_SCHEMA.properties.verdicts.items.required.includes("nonFocal"));

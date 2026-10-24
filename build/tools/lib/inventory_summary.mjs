@@ -11,7 +11,8 @@ import {COORDINATE_TREATMENT_BINDINGS, validateDataValueSet, valueIdFor} from ".
 import {claimLevelOf} from "./p03_visual_plan.mjs";
 import {planLadder} from "./fallback_ladder.mjs";
 import {DESIGNED_PROVENANCE} from "./designed_candidate.mjs";
-import {requirementSpanMs} from "./coverage_sections.mjs";
+import {buildCoverageSections, requirementSpanMs} from "./coverage_sections.mjs";
+import {homeUsable, placeShots, shotCapacity} from "./section_borrow.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -273,7 +274,7 @@ export function buildCoverageMatrix(summary) {
   return matrix;
 }
 
-const isRealRow = row => (row.candidateIds || []).some(candidateId => !candidateId.startsWith("designed:"));
+const isRealCandidateRow = row => (row.candidateIds || []).some(candidateId => !candidateId.startsWith("designed:"));
 const isDesignedOnlyRow = row => row.status === "COVERED" && (row.candidateIds || []).every(candidateId => candidateId.startsWith("designed:"));
 
 /**
@@ -282,9 +283,21 @@ const isDesignedOnlyRow = row => row.status === "COVERED" && (row.candidateIds |
  * beat no longer weigh the same); otherwise by requirement count. designedOnlySpans lists the designed-only spans longest first,
  * so the gap report and recovery name narration time, not ids.
  */
-export function projectInventoryMix(summary, targets, {opportunities = null} = {}) {
+export function projectInventoryMix(summary, targets, {opportunities = null, checks = null, reuseMax = 2} = {}) {
   const requiredRows = (summary?.baseCoverage?.opportunities || []).filter(row => row.required === true);
   const total = requiredRows.length;
+  // W715: with the opportunities, a row is real only when the episode-wide placement gives it a shot of its own (a still never
+  // twice in a section, no shot beyond its V10 reuse limit); capacities come from the P05 checks' approved moments when given.
+  let isRealRow = isRealCandidateRow;
+  if (Array.isArray(opportunities) && opportunities.length) {
+    const capacity = new Map();
+    for (const check of Array.isArray(checks) ? checks : []) if (homeUsable(check)) capacity.set(check.candidateId, Math.max(capacity.get(check.candidateId) || 1, shotCapacity(check)));
+    const {sectionOf} = buildCoverageSections(opportunities.filter(object));
+    const beats = requiredRows.filter(isRealCandidateRow).map(row => ({id: row.opportunityId,
+      edges: row.candidateIds.filter(id => !id.startsWith("designed:")).map(shot => ({shot, capacity: capacity.get(shot) || 1, own: true}))}));
+    const placed = placeShots(beats, {sectionOf: id => sectionOf.get(id)?.sectionId, reuseMax});
+    isRealRow = row => placed.has(row.opportunityId);
+  }
   const real = requiredRows.filter(isRealRow).length;
   const designedOnly = requiredRows.filter(isDesignedOnlyRow).length;
   const round = value => Math.round(value * 10000) / 10000;
@@ -309,7 +322,7 @@ export function projectInventoryMix(summary, targets, {opportunities = null} = {
 
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function validateInventoryGate({summary, coverageMatrix, mixTargets = null, opportunities = null} = {}) {
+export function validateInventoryGate({summary, coverageMatrix, mixTargets = null, opportunities = null, checks = null} = {}) {
   const errors = [];
   const summaryErrors = schemaErrors(summary, SUMMARY_SCHEMA);
   const matrixErrors = schemaErrors(coverageMatrix, MATRIX_SCHEMA);
@@ -328,7 +341,7 @@ export function validateInventoryGate({summary, coverageMatrix, mixTargets = nul
   }
   if (!errors.length && summary.terminalGap.length) errors.push("required inventory or qualified-treatment opportunities remain unresolved");
   if (mixTargets != null) {
-    const projection = projectInventoryMix(summary, mixTargets, {opportunities});
+    const projection = projectInventoryMix(summary, mixTargets, {opportunities, checks});
     const spans = (projection.designedOnlySpans || []).slice(0, 5).map(row => `${clock(row.startMs)}-${clock(row.endMs)}`).join(", ");
     for (const violation of projection.violations) {
       errors.push(`projected visual mix misses channel target ${violation.key}: actual ${violation.actual} target ${violation.target}${projection.basis ? ` by ${projection.basis}` : ""}${spans ? `; longest designed-only spans ${spans}` : ""} (P06_MIX_SHORTFALL)`);

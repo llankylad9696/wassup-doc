@@ -4,7 +4,7 @@
 // beat, whose footage only has to be admissible for the span. Admissibility is separated from the literal shot:
 //   - the shot is fully accepted (ELIGIBLE, every usable check row PASS) for another beat in the SAME section, so its identity,
 //     place, rights and media were proven once (asset understanding);
-//   - this beat's own judgement raised no hard flag (wrong place, must-avoid, fabricated, overlay, watermark) and its
+//   - this beat's own judgement raised no hard flag (wrong place, must-avoid, fabricated, overlay, watermark, graphic) and its
 //     protected-context assessment violated no entity, place, era or exclusion (placement admissibility);
 //   - rights and capability passed for this pair.
 // The borrowed record keeps the literal verdict for audit and takes candidate-level facts (technical probe, approved source moments)
@@ -18,7 +18,7 @@
 import {buildCoverageSections, coverageClassOf} from "./coverage_sections.mjs";
 
 export const SECTION_BORROW_RULE = "W712-section-context-admissible";
-export const BORROW_HARD_FLAGS = Object.freeze(new Set(["wrong-place", "must-avoid", "ai-or-fabricated", "clickbait-overlay", "watermark"]));
+export const BORROW_HARD_FLAGS = Object.freeze(new Set(["wrong-place", "must-avoid", "ai-or-fabricated", "clickbait-overlay", "watermark", "graphic-content", "graphic-content-focal"]));
 const PROTECTED_TERMS = Object.freeze(["entities", "places", "eras", "exclusions"]);
 const GRADE_RANK = Object.freeze({IDEAL: 3, SUBSTITUTE: 2, GENERIC: 1});
 const ELIGIBLE = "ELIGIBLE_FOR_EDITORIAL_REVIEW";
@@ -79,6 +79,53 @@ export function matchSectionShots(beats) {
   return assigned;
 }
 
+/**
+ * W715 (EP001 P05 2026-10-24: 142 beats held real candidates but only 29 distinct shots, one still accepted for 22 beats, so P06
+ * counted 0.37 of narration real while P07 could place about 0.16): episode-wide placement. A max flow beats -> (shot, section) ->
+ * shot -> sink gives each beat at most one slot; per section a shot covers `capacity` beats (its distinct approved moments; a still
+ * 1, so never twice in a section) and over the episode capacity + reuseMax - 1 (V10 VARIETY_ASSET_OVERUSE: distinct moments +
+ * retention.exactAssetReuseMax - 1 uses; the 60 s callback spacing stays P07's check, so this is an upper bound). Own acceptances are
+ * placed first, borrows only extend the flow. beats [{id, edges: [{shot, capacity, own}]}]; returns Map(beatId -> edge).
+ */
+export function placeShots(beats, {sectionOf = () => null, reuseMax = 2} = {}) {
+  const ids = new Map(), node = key => ids.has(key) ? ids.get(key) : (ids.set(key, ids.size), ids.size - 1);
+  const S = node("S"), T = node("T"), to = [], cap = [], next = [], head = [], meta = [];
+  const add = (u, v, c, m = null) => { for (const [a, b, k] of [[u, v, c], [v, u, 0]]) { to.push(b); cap.push(k); next.push(head[a] ?? -1); head[a] = to.length - 1; meta.push(m); } };
+  const shotCap = new Map();
+  for (const beat of beats) for (const edge of beat.edges) shotCap.set(edge.shot, Math.max(shotCap.get(edge.shot) || 0, Math.max(1, Math.trunc(Number(edge.capacity)) || 1)));
+  const shotNode = new Map(), sectionNode = new Map(), beatEdges = [];
+  for (const [shot, capacity] of shotCap) { const n = node(`shot\0${shot}`); shotNode.set(shot, n); add(n, T, capacity + Math.max(0, Math.trunc(reuseMax) - 1)); }
+  for (const beat of beats) {
+    const b = node(`beat\0${beat.id}`), section = sectionOf(beat.id) ?? `solo\0${beat.id}`, seen = new Set();
+    add(S, b, 1);
+    for (const edge of beat.edges) {
+      if (seen.has(edge.shot)) continue;
+      seen.add(edge.shot);
+      const key = `${edge.shot}\0${section}`;
+      if (!sectionNode.has(key)) { sectionNode.set(key, node(`section\0${key}`)); add(sectionNode.get(key), shotNode.get(edge.shot), shotCap.get(edge.shot)); }
+      add(b, sectionNode.get(key), 1, {beat: beat.id, edge});
+      beatEdges.push(to.length - 2);
+    }
+  }
+  const augment = () => {
+    for (;;) {
+      const prev = new Array(ids.size).fill(-1), queue = [S];
+      prev[S] = -2;
+      for (let i = 0; i < queue.length && prev[T] === -1; i++) for (let e = head[queue[i]] ?? -1; e !== -1; e = next[e]) if (cap[e] > 0 && prev[to[e]] === -1) { prev[to[e]] = e; queue.push(to[e]); }
+      if (prev[T] === -1) return;
+      for (let v = T; v !== S; v = to[prev[v] ^ 1]) { cap[prev[v]]--; cap[prev[v] ^ 1]++; }
+    }
+  };
+  const borrows = beatEdges.filter(e => !meta[e].edge.own);
+  for (const e of borrows) cap[e] = 0;
+  augment();
+  for (const e of borrows) cap[e] = 1;
+  augment();
+  const placed = new Map();
+  for (const e of beatEdges) if (cap[e] === 0) placed.set(meta[e].beat, meta[e].edge);
+  return placed;
+}
+
 function borrowedRecord(check, home) {
   const technical = rowOf(home, "technical");
   const literal = check.visualAssessment;
@@ -104,7 +151,7 @@ function borrowedRecord(check, home) {
  * Replace each admissible rejected pair of a context beat with a borrowed ELIGIBLE record. Returns {checks, borrowed, refused}; the
  * input array is not mutated. Requirements are the P03 opportunities (coverage class, timing, chapter).
  */
-export function applySectionBorrows({checks, requirements, coverage = null}) {
+export function applySectionBorrows({checks, requirements, coverage = null, reuseMax = 2}) {
   if (!Array.isArray(checks) || !Array.isArray(requirements)) throw new TypeError("applySectionBorrows needs checks and requirements arrays");
   const {sectionOf} = coverage || buildCoverageSections(requirements);
   const byId = new Map(requirements.map(row => [row.opportunityId || row.requirementId, row]));
@@ -133,12 +180,13 @@ export function applySectionBorrows({checks, requirements, coverage = null}) {
     borrowEdges.set(index, home);
     beatOf(section, check.requirementId).borrow.push({shot: check.candidateId, capacity: shotCapacity(home), own: false, grade: 0, index});
   });
-  const granted = new Set();
-  for (const beats of sections.values()) {
-    const ordered = [...beats.values()].sort((a, b) => (byId.get(a.id)?.timing?.startMs ?? 0) - (byId.get(b.id)?.timing?.startMs ?? 0) || a.id.localeCompare(b.id))
-      .map(beat => ({id: beat.id, edges: [...beat.own.sort((a, b) => b.grade - a.grade || a.shot.localeCompare(b.shot)), ...beat.borrow]}));
-    for (const edge of matchSectionShots(ordered).values()) if (!edge.own) granted.add(edge.index);
-  }
+  // W715: one episode-wide placement, so a still used in another section counts toward its V10 reuse limit too.
+  const granted = new Set(), sectionIdOf = new Map();
+  for (const [section, beats] of sections) for (const id of beats.keys()) sectionIdOf.set(id, section);
+  const ordered = [...sections.values()].flatMap(beats => [...beats.values()])
+    .sort((a, b) => (byId.get(a.id)?.timing?.startMs ?? 0) - (byId.get(b.id)?.timing?.startMs ?? 0) || a.id.localeCompare(b.id))
+    .map(beat => ({id: beat.id, edges: [...beat.own.sort((a, b) => b.grade - a.grade || a.shot.localeCompare(b.shot)), ...beat.borrow]}));
+  for (const edge of placeShots(ordered, {sectionOf: id => sectionIdOf.get(id), reuseMax}).values()) if (!edge.own) granted.add(edge.index);
   const out = checks.map((check, index) => {
     const home = borrowEdges.get(index);
     if (!home) return check;

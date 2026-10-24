@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {coverageClassOf} from "./coverage_sections.mjs";
-import {borrowAdmissible,homeUsable,matchSectionShots,shotCapacity} from "./section_borrow.mjs";
+import {borrowAdmissible,homeUsable,placeShots,shotCapacity} from "./section_borrow.mjs";
 
 const idOf=row=>row?.opportunityId||row?.requirementId||row?.id;
 const slotsFor=row=>row.shotSlots??row.slotCount??row.shotCount??(Array.isArray(row.shots)?row.shots.length:1);
@@ -67,7 +67,9 @@ export function orderP05Options(pairs,{capabilities=null,targets=null,metadataBa
   return [...pairs].sort((a,b)=>late(a)-late(b)||yieldTier(a)-yieldTier(b)||bandRank(a.candidate,metadataBands)-bandRank(b.candidate,metadataBands)||visual(b.candidate)-visual(a.candidate)||score(b.candidate)-score(a.candidate)||tier(a.candidate,a.requirement,capabilities)-tier(b.candidate,b.requirement,capabilities)||a.candidate.candidateId.localeCompare(b.candidate.candidateId));
 }
 export function selectP05Wave({requirements,queues,finished,config,allowFallback=true,coverage=null}){
-  const selected=[],covered=new Map(p05CoverageStates(requirements,finished,config,coverage).filter(state=>["designed","section","section-pending"].includes(state.coverage)).map(state=>[state.requirementId,state]));
+  const coverageStates=p05CoverageStates(requirements,finished,config,coverage),selected=[],covered=new Map(coverageStates.filter(state=>["designed","section","section-pending"].includes(state.coverage)).map(state=>[state.requirementId,state]));
+  // W715: a beat met only by a shot that other beats already fill (no placeable slot) keeps searching for a shot of its own.
+  const unplaceable=new Set(coverageStates.filter(state=>state.coverage==="unplaceable").map(state=>state.requirementId));
   // W620 (EP001 2026-10-16: the wall budget ran out inside the first wave after 494 pairs, so 161 requirements got ~3 judgements and 305
   // got none): breadth first. A requirement with no judged pair yet takes only its strongest option this wave, and abstract shots (W619
   // claim level; a data/map treatment can fill them) are scheduled after literal and representative ones.
@@ -75,9 +77,9 @@ export function selectP05Wave({requirements,queues,finished,config,allowFallback
   // W712: a section-pending context beat (its section holds enough footage, none yet judged admissible for it) judges the section's
   // shared shots first; fresh search options open only once no shared shot is left to judge.
   const sharedOpen=id=>(queues.get(id)||[]).some(pair=>pair.shared&&!pair.dispatched);
-  for(const row of ordered){const coverageState=covered.get(idOf(row));if(coverageState?.coverage==="designed")continue;const sharedOnly=coverageState?.coverage==="section"||coverageState?.coverage==="section-pending"&&sharedOpen(idOf(row));const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),judged=finished.get(id)||[],state=acceptedState(need,judged);if(state.met&&state.strong>0)continue;
+  for(const row of ordered){const coverageState=covered.get(idOf(row));if(coverageState?.coverage==="designed")continue;const sharedOnly=coverageState?.coverage==="section"||coverageState?.coverage==="section-pending"&&sharedOpen(idOf(row));const id=idOf(row),need=requirementNeed(row,config.memory||{decisions:[]},config),judged=finished.get(id)||[],state=acceptedState(need,judged),shortOfShots=unplaceable.has(id);if(state.met&&state.strong>0&&!shortOfShots)continue;
     // Met only by GENERIC media: one more option per wave while open options remain (the best grade available fills the beat).
-    const remaining=state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
+    const remaining=shortOfShots?need.needed:state.met?1:Math.max(need.needed-state.accepted,need.footageNeeded-state.footage);
     const count=judged.length?Math.min(config.maxWaveOptionsPerRequirement,Math.max(1,Math.ceil(remaining/need.acceptRate))):1;
     // W610: a wave judges one metadata band per requirement (queues are band-ordered and waves finish before the next is chosen),
     // so medium/weak options are only judged once every stronger option was judged and the beat is still unmet.
@@ -100,17 +102,20 @@ export function p05CoverageStates(requirements,finished,config,coverage=null){
   // admissible for it (applySectionBorrows makes that pair ELIGIBLE at the stage end); until then it stays open and the wave keeps
   // judging the section's shared shots for it. W713: and only when the section's beat-to-shot matching (the one applySectionBorrows
   // grants by) gives it a distinct shot slot; a still never covers two beats of one section.
-  const admittedBeats=new Set();
-  for(const section of coverage.sections){const pool=pools.get(section.sectionId),beats=[];
-    for(const id of [...section.context,...section.anchors,...section.designed]){const own=[],borrow=[];
+  // W715: one episode-wide placement (the one applySectionBorrows grants by): every beat's own accepted shots (acceptedState's rule)
+  // plus admissible section borrows; a still never twice in a section and no shot beyond its V10 reuse limit.
+  const beats=[],sectionIdOf=new Map();
+  for(const section of coverage.sections){const pool=pools.get(section.sectionId);
+    for(const id of [...section.context,...section.anchors,...section.designed]){sectionIdOf.set(id,section.sectionId);const own=[],borrow=[];
       for(const {pair,unit} of finished.get(id)||[]){if(unit?.status!=="COMPLETE")continue;const check=unit.reviewed?.check,candidateId=pair.candidate.candidateId,home=pool.candidateIds.get(candidateId);
-        if(homeUsable(check))own.push({shot:candidateId,capacity:shotCapacity(check),own:true});
+        if(check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")own.push({shot:candidateId,capacity:shotCapacity(check),own:true});
         else if(home&&home.home!==id&&section.context.includes(id)&&borrowAdmissible(check).ok)borrow.push({shot:candidateId,capacity:home.capacity,own:false});}
-      if(own.length||borrow.length)beats.push({id,edges:[...own,...borrow]});}
-    for(const [id,edge] of matchSectionShots(beats))if(!edge.own)admittedBeats.add(id);}
-  const admitted=id=>admittedBeats.has(id);
+      if(own.length||borrow.length)beats.push({id,edges:[...own,...borrow]});}}
+  const placed=placeShots(beats,{sectionOf:id=>sectionIdOf.get(id),reuseMax:Number(config.exactAssetReuseMax)||2});
+  const admitted=id=>placed.has(id)&&!placed.get(id).own;
   return states.map((state,index)=>{const coverageClass=coverageClassOf(requirements[index]),section=coverage.sectionOf.get(state.requirementId);
     if(coverageClass==="designed")return {...state,coverage:"designed",met:true,strong:Math.max(1,state.strong)};
+    if(state.met&&state.accepted>0&&!placed.has(state.requirementId))return {...state,coverage:"unplaceable",met:false};
     const span=section&&Number.isFinite(section.startMs)?section.endMs-section.startMs:NaN;
     const pool=section?pools.get(section.sectionId):null,shotsNeeded=Math.max(1,Math.ceil(span/CONTEXT_HOLD_MS));
     if(coverageClass==="context"&&!state.met&&span>0&&pool&&(state.footageNeeded>0?pool.footage:pool.shots)>=shotsNeeded)

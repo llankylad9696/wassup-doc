@@ -3041,7 +3041,9 @@
                         "ai-or-fabricated",
                         "clickbait-overlay",
                         "watermark",
-                        "insufficient-evidence"
+                        "insufficient-evidence",
+                        "graphic-content",
+                        "graphic-content-focal"
                       ]
                     }
                   },

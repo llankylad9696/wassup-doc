@@ -415,3 +415,15 @@ Adopted, with the order of work:
    cost per finished minute, reuse efficiency, repair efficiency, human acceptance), portability proof on a contrasting channel.
 Refinement: interval-level repetition (same source frames vs different moments of one reel) is measured from the first cut report
 before any penalty weights are chosen.
+
+## 2026-10-24 Placeable coverage (W715) and judge-flag schema (W714)
+EP001 P05 on engine fdccd0c finished met 178/379 (was 148) and then failed SCHEMA_MISMATCH: one image judged graphic carried the
+W688e flags graphic-content/graphic-content-focal, which CandidateCheckV1 never admitted (latent since W688e). W714: schema admits
+every judge flag (test asserts P05_JUDGE_FLAGS is a subset of the enum); graphic flags are hard borrow flags.
+Measured on that P05 output: 142 beats hold real candidates but only 29 distinct shots (one DPLA still accepted for 22 beats); 350
+distinct candidates were preview-rejected for their beat, 1,399 of 1,818 candidates were never judged. P06's per-row count says 0.37
+of narration is real; a still cannot repeat inside a section or beyond V10's two uses, so P07 could place about 0.16. P05 stopped
+searching for beats "met" by a shot other beats already fill. W715: real coverage is placeable coverage - one episode-wide max flow
+(beats -> shot per section -> shot, capacities from approved moments and V10 reuse) drives P06's projection, P05's met state
+(unplaceable beats keep searching) and section borrows. Expect P06 to stay blocked until P05 finds roughly 100+ more distinct shots;
+the 0.55 lock stays. If P05 exhausts its queues short of that, the next lever is P04 breadth for the unplaceable beats.

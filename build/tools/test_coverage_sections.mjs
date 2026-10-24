@@ -61,6 +61,9 @@ test("P05 coverage: a context beat is covered by its section pool only through i
   assert.equal(byId(p05CoverageStates(rows, wrongPlace, config, coverage)).c2.met, false, "a hard flag is never borrowed");
   const violatedPlace = new Map([...two, ["c2", [literalReject("shot-a", {violated: "places"})]]]);
   assert.equal(byId(p05CoverageStates(rows, violatedPlace, config, coverage)).c2.met, false, "a violated protected place is never borrowed");
+  const shared = new Map([["c1", [accepted("shot-a")]], ["c2", [accepted("shot-a")]], ["p1", [accepted("shot-b")]]]);
+  const sharedStates = byId(p05CoverageStates(rows, shared, config, coverage));
+  assert.equal([sharedStates.c1, sharedStates.c2].filter(state => state.coverage === "unplaceable" && !state.met).length, 1, "W715: two beats of one section sharing one still - one keeps searching");
   const footageRows = rows.map(row => ({...row, mediaType: "video"}));
   const footageStates = byId(p05CoverageStates(footageRows, judged, {...config, footage: true}, coverage));
   assert.equal(footageStates.c2.coverage === "section" && footageStates.c2.footageNeeded > 0, false, "a beat that needs moving footage is not covered by stills");

@@ -5223,6 +5223,60 @@
       "status": "enforced"
     },
     {
+      "id": "placement-distinct-shot-coverage",
+      "statement": "W715 (EP001 P05 2026-10-24: 142 beats held real candidates but only 29 distinct shots - one still accepted for 22 beats - so P06 counted 0.37 of narration real while P07 could place about 0.16). Real coverage is placeable coverage: one episode-wide max flow beats -> (shot, section) -> shot gives each beat at most one shot; per section a shot covers its distinct approved moments (a still: one beat), over the episode distinct moments + retention.exactAssetReuseMax - 1 (V10). P06's projected real share counts only placed beats; P05 marks a beat met by a shot other beats already fill as unplaceable and keeps searching for a shot of its own; section borrows are granted by the same flow.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-24 Placeable coverage (W715)",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/section_borrow.mjs",
+          "symbol": "placeShots"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/inventory_summary.mjs",
+          "symbol": "projectInventoryMix"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p05_demand.mjs",
+          "symbol": "unplaceable"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_section_borrow.mjs",
+          "symbol": "W715: episode-wide placement",
+          "assertion": "P06 counts one beat real for one still in one section, not three"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_coverage_sections.mjs",
+          "symbol": "two beats of one section sharing one still",
+          "assertion": "W715: two beats of one section sharing one still - one keeps searching"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "candidate-check-schema-admits-judge-flags",
+      "statement": "W714 (EP001 P05 2026-10-24 failed SCHEMA_MISMATCH: the W688e judge emitted graphic-content flags that CandidateCheckV1 did not admit). Every flag the P05 visual judge can emit (P05_JUDGE_FLAGS) is in CandidateCheckV1 visualAssessment.flags, and graphic flags are hard flags a section borrow never overrides.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-24 Placeable coverage (W715) / W714",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "P05_JUDGE_FLAGS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w688e_graphic_verdict.mjs",
+          "symbol": "P05_JUDGE_FLAGS",
+          "assertion": "CandidateCheckV1 visualAssessment.flags must admit judge flag"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "youtube-no-automated-audiovisual-download",
       "statement": "User 2026-10-23 (verbatim): \"Turn off automated YouTube audiovisual downloads; keep YouTube for metadata/research only and use creator-permission or licensed YouTube clips only when I supply them.\" The youtube media route is excluded from every automated discovery, recovery and transfer (qualifyProviderRoutes, the shared choke point) unless credited_excerpt_policy.json discovery explicitly permits automated download; a missing policy or permission fails closed. The 15% YouTube / 20 s continuous / 15 s excerpt / 40% fair-use caps stay as internal editorial limits, not a safe harbour.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-23 YouTube downloads off; build/config/credited_excerpt_policy.json discovery",

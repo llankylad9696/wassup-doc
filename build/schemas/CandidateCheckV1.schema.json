@@ -146,7 +146,7 @@
       "properties": {
         "perceptualFingerprint": {"type":"object","additionalProperties":false,"required":["algorithm","perceptualHash","embedding"],"properties":{"algorithm":{"const":"dct-phash64+spatial-color-embedding-v1"},"perceptualHash":{"type":"string","pattern":"^[a-f0-9]{16}$"},"embedding":{"type":"array","minItems":195,"maxItems":195,"items":{"type":"number"}}}},
         "grade": {"enum":["IDEAL","SUBSTITUTE","GENERIC","REJECT",null]},
-        "flags": {"type":"array","maxItems":16,"items":{"enum":["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence"]}},
+        "flags": {"type":"array","maxItems":16,"items":{"enum":["wrong-place","wrong-subject","must-avoid","ai-or-fabricated","clickbait-overlay","watermark","insufficient-evidence","graphic-content","graphic-content-focal"]}},
         "judgementKey": {"type":"string","pattern":"^[a-f0-9]{64}$"},
         "judgeReason": {"type":"string","maxLength":400},
         "bestScenes": {"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["sceneIndex","score"],"properties":{"sceneIndex":{"type":"integer","minimum":0},"score":{"type":"integer","minimum":0,"maximum":100}}}},
