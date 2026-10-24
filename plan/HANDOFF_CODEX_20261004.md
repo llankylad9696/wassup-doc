@@ -7654,3 +7654,12 @@ NEXT: when P05 finishes (or at P06 result), ship W720+W721 (`PRESHIP_FAIL_FAST=0
 - Fix (proposed, W722, rides the W720+W721 ship): async spawn for ffmpeg/ffprobe with a CPU-sized pool, streamed hash cached by
   path+size+mtime, media-triage-visual cap raised so per-host caps govern, measure judge/min after adoption (target >=150).
 - P05 still running (pid 29508); P06 next.
+
+## UPDATE 581 (2026-10-24 ~13:45Z, Opus): W722 built + committed (9b42d3177); batched ship W720+W721+W722 started
+- W722: P05 media processes (ffmpeg sheets, ffprobe) async in a cores-2 pool (lib/media_process.mjs), streamed file-hash memo
+  (path+size+mtime+ctime), materialization total media-triage-visual 4 -> 12. Tests: test_w722_media_process_pool + updated judge
+  sheet tests; affected suite 234/235 -> the one failure was test_w505 still expecting P04 non-reusable (W721), fixed in the same commit.
+- Ship: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` (background; log in scratchpad ship_w722.log).
+  W720 pauses the running P05 (checkpointed) on drain timeout, adopts, restarts the watcher.
+NEXT: verify on restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT, SHIP_SUBSTEP timings; P05 judge calls/min >= 150 on
+  new pairs (llm_spend.jsonl p05-gemini-judge rows). Then P06 result vs 0.55.
