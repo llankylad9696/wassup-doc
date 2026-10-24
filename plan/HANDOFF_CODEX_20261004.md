@@ -7663,3 +7663,9 @@ NEXT: when P05 finishes (or at P06 result), ship W720+W721 (`PRESHIP_FAIL_FAST=0
   W720 pauses the running P05 (checkpointed) on drain timeout, adopts, restarts the watcher.
 NEXT: verify on restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT, SHIP_SUBSTEP timings; P05 judge calls/min >= 150 on
   new pairs (llm_spend.jsonl p05-gemini-judge rows). Then P06 result vs 0.55.
+
+## UPDATE 582 (2026-10-24 ~14:10Z, Opus): ship W720+W721+W722 running; W723 findings queued
+- Ship started 16:01 local (background task; log scratchpad ship_w722.log): lineage re-verify took 6 min once (CRLF digest change,
+  expected), preflight passed 16:07; preship/release/adoption next. Collect: tail the log; then the UPDATE 581 verification list.
+- W723 (6d9db639f): user-supplied script/writers-room sources reviewed (3 transcripts read in full, herk-edit-kit docs, 3 awesome
+  lists); adopt list A-K queued after EP001 in POST_VIDEO1_BACKLOG; Lyria/Sonniss are provider candidates for the user.
