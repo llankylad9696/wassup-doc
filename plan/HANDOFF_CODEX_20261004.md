@@ -7540,3 +7540,10 @@ NEXT: P05 ends (budget or pool) -> P06 placeable projection. If < 0.55 with the 
   3. When P05 ends: read P05_DEMAND / P05_SECTION_BORROW lines (channels/titanic-works/build/runtime/autopilot_watch.stdout.log)
      and the P06 result (watch_p_job.mjs --once). P06 measures placeable real share (W715); target 0.55 is a channel lock.
   4. If P06 < 0.55 after P05 judged the pool: P04 breadth for the unplaceable beats (designedOnlySpans in the P06 message).
+
+## UPDATE 571 (2026-10-24 ~06:40Z, Opus, new account): P05 still running; 103-request Haiku backlog being answered
+- New account at 1% 5h / 90% weekly. P05 stage_runner (EP001, engine 733fee6) alive since ~05:21; autopilot --watch alive.
+  watch_p_job --once shows BLOCKED "pipeline pointer and receipt identity differ" (expected while the P05 run is in flight).
+- Bridge had 103 pending titanic-works Haiku requests at 06:30Z (queue built up while no account answered). 21 bridge-haiku
+  agents (5 ids each) dispatched; session auto-submitter loop (submit-answers every 30 s) running. Concurrency cap is 20 agents.
+NEXT: keep answering waves (UPDATE 570 steps 1-2) -> P05 ends -> P05_DEMAND + P06 result -> UPDATE 570 steps 3-4.
