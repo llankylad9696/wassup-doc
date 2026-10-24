@@ -7699,3 +7699,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   10-min budget (known W726 cause).
 - NEXT: on P05 start read pulse at t=3-5m: judge ok/min (>= 75 floor, target 150), no 403 s3 NARAprodstorage deferrals, bridge waits
   (Haiku tie-break needs an answerer: answer via bridge-haiku agent). Then P05 end -> P06 vs 0.55. Then W726 + W727 Part 2 for next ship.
+
+## UPDATE 586 (2026-10-24 19:12 SAST) W728/W729 hotfix shipping; P05 held
+- Pulse (W727) caught at P05 t=3-14m: (1) Gemini 429 storm, 429 with no delay parsed as 0 = zero cool-down (55 ok/min -> 0/136);
+  (2) ~240 pairs deferred PROVIDER_CONTENT_TOO_LARGE: DPLA/NARA thumbnail == 21 MB original, NASA SVS thumbnail == MP4, 5 MB cap.
+- P05 held 18:52 by operator pause build/runtime/autopilot_pause_request.json requestId operator-hold-w728 (watcher 10956 alive,
+  status paused-p-stage). Do NOT convert it to an adoption pause (the live watcher would restart P05 on the old engine).
+- Built + committed 37ba12327: W728 (http.mjs absent delay -> null; record429 exponential per-key backoff 5 s..60 s, reset on
+  success; judge concurrency 60 from measured 21.9 s latency) and W729 (lib/remote_media.mjs; self-preview excluded; video preview by
+  remote keyframes; no preview size cap (user); TOO_LARGE -> 30 s clip / 3840 px rendition). Order plan/orders/W728/W728.opus.md.
+- Running: ship `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001 --no-restart` (bg bhxbhi31p, log scratchpad
+  ship_w728.log); pulse monitor b854hynpb.
+- NEXT: on ship success -> rm channels/titanic-works/build/runtime/autopilot_pause_request.json (only if requestId operator-hold-w728)
+  -> `bash plan/tools/ship_release.sh titanic-works EP001 --restart-only` -> pulse: judge >= 75 ok/min, error share < 50%, no
+  TOO_LARGE deferrals -> P05 end -> P06 vs 0.55. Expect P01-P04 rerun (W726, ~15 min) before P05.
