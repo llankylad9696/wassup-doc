@@ -7280,6 +7280,25 @@
       "status": "enforced"
     },
     {
+      "id": "stage-pulse-outcome-signals",
+      "statement": "A live stage is judged by its outcome signals, not only liveness: plan/tools/stage_pulse.mjs reads LLM error share and ok/min per task, work-unit completions and deferral causes, bridge waits and elapsed vs budget over a sliding window, and director_watch returns DEGRADED on a new fault within one poll after warm-up.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Stage pulse: outcome signals, not liveness (W727)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/director_watch.mjs",
+          "symbol": "DIRECTOR_WATCH_EXIT"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_stage_pulse.mjs",
+          "symbol": "pulseSnapshot",
+          "assertion": "assert.deepEqual(keys, [\"P05:deferrals\", \"P05:llm-errors:p05-gemini-judge\", \"P05:throughput:p05-gemini-judge\"]);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "killed-trace-journal",
       "statement": "A traced test process that is killed still leaves a complete input trace: each new entry is journaled before the traced operation runs, and readers materialize orphan journals without tracing their own journal I/O.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Overnight 2026-10-14: EP001 done, system faster/leaner/reliable; every process >5 min is checked at 5 min; reuse may not deviate (W575)",

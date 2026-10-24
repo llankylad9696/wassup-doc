@@ -7,10 +7,12 @@
 //   DONE       P13 COMPLETE;
 //   HEARTBEAT  --max-seconds elapsed (at most 300: the user's five-minute check-in), with a one-line state summary.
 // --ack <attemptId> silences one known terminal attempt while its fix ships; any newer attempt alerts again.
-// Exit codes: 0 HEARTBEAT, 10 BRIDGE, 20 ALERT, 30 DONE, 2 usage. Output is one line beginning with the verdict.
+//   DEGRADED   W727: the live stage's pulse (plan/tools/stage_pulse.mjs) shows a fault: LLM error share, throughput floor, deferrals.
+// Exit codes: 0 HEARTBEAT, 10 BRIDGE, 20 ALERT, 30 DONE, 40 DEGRADED, 2 usage. Output is one line beginning with the verdict.
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
+import {pulseSnapshot} from "./stage_pulse.mjs";
 import {bridgeDirectory, bridgeRegistration, pendingBridgeRequests, registerBridge, submitBridgeResponse} from "../../build/tools/lib/claude_session_bridge.mjs";
 
 export const DIRECTOR_WATCH_MAX_SECONDS = 300;
@@ -18,7 +20,7 @@ export const DIRECTOR_WATCH_MAX_SECONDS = 300;
 // poll. EP001 2026-10-15: the registration lapsed at 09:24 when the separate bridge watcher was stopped, and 348 P05 pairs
 // deferred as claude-desktop-unavailable unseen. A lapsed registration is an ALERT.
 export const BRIDGE_REGISTRATION_MINUTES = 15;
-export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, PAUSED: 0, BRIDGE: 10, ALERT: 20, DONE: 30});
+export const DIRECTOR_WATCH_EXIT = Object.freeze({HEARTBEAT: 0, PAUSED: 0, BRIDGE: 10, ALERT: 20, DONE: 30, DEGRADED: 40});
 const STAGES = Array.from({length: 14}, (_, i) => `P${String(i).padStart(2, "0")}`);
 const LIVE_ATTEMPT_MAX_MS = 6 * 3600_000;
 const read = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
@@ -96,12 +98,15 @@ export function directorSnapshot({channel, engine, episode, ack = null, idleMs =
   return {verdict: "OK", line: state};
 }
 
-export async function runDirectorWatch({channel, engine, episode, ack = null, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, bridgeGraceSeconds = 0, log = console.log}) {
+export async function runDirectorWatch({channel, engine, episode, ack = null, ackPulse = [], pulse = pulseSnapshot, maxSeconds = DIRECTOR_WATCH_MAX_SECONDS, idleSeconds = 600, pollSeconds = 15, readOnly = false, bridgeGraceSeconds = 0, log = console.log}) {
   const maxMs = Math.min(maxSeconds, DIRECTOR_WATCH_MAX_SECONDS) * 1000, started = Date.now(), stamp = () => new Date().toTimeString().slice(0, 8);
   for (;;) {
     if (!readOnly) { registerBridge(channel, {minutes: BRIDGE_REGISTRATION_MINUTES}); submitWrittenAnswers(channel); }
     const value = directorSnapshot({channel, engine, episode, ack, idleMs: idleSeconds * 1000, bridgeGraceMs: bridgeGraceSeconds * 1000});
     if (value.verdict !== "OK") { log(`${value.verdict} ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT[value.verdict]; }
+    // W727: a live stage can be alive yet failing its work; a new pulse fault returns at once (--ack-pulse silences known keys).
+    const faults = pulse({channel, episode}).alerts.filter(row => !ackPulse.includes(row.key));
+    if (faults.length) { log(`DEGRADED ${stamp()} ${faults.map(row => `${row.key} ${row.message}`).join(" ; ")} ${value.line}`); return DIRECTOR_WATCH_EXIT.DEGRADED; }
     if (Date.now() - started >= maxMs) { log(`HEARTBEAT ${stamp()} ${value.line}`); return DIRECTOR_WATCH_EXIT.HEARTBEAT; }
     await new Promise(resolve => setTimeout(resolve, Math.min(pollSeconds * 1000, Math.max(0, maxMs - (Date.now() - started)) || 1)));
   }
@@ -110,7 +115,7 @@ export async function runDirectorWatch({channel, engine, episode, ack = null, ma
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const args = Object.fromEntries(process.argv.slice(2).map((arg, i, all) => arg.startsWith("--") ? [arg.slice(2), all[i + 1]] : null).filter(Boolean));
   const episode = args.episode || "EP001";
-  if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID] [--read-only]"); process.exit(2); }
-  process.exitCode = await runDirectorWatch({channel: args.channel, engine: args.engine, episode, ack: args.ack || null,
+  if (!args.channel || !args.engine || !/^EP\d{3}$/.test(episode)) { console.log("usage: director_watch.mjs --channel DIR --engine DIR [--episode EP001] [--max-seconds 300] [--ack ATTEMPT_ID] [--ack-pulse KEY,KEY] [--read-only]"); process.exit(2); }
+  process.exitCode = await runDirectorWatch({channel: args.channel, engine: args.engine, episode, ack: args.ack || null, ackPulse: String(args["ack-pulse"] || "").split(",").filter(Boolean),
     readOnly: process.argv.includes("--read-only"), bridgeGraceSeconds: Number(args["bridge-grace-seconds"] || 0), maxSeconds: Number(args["max-seconds"] || DIRECTOR_WATCH_MAX_SECONDS), idleSeconds: Number(args["idle-seconds"] || 600), pollSeconds: Number(args["poll-seconds"] || 15)});
 }

@@ -7689,3 +7689,13 @@ NEXT: affected suite green -> commit -> ship (W720 pauses P05, adopts, resumes) 
 - Commits: 33c1cbe83 (W724/W725), 221202bb1 + follow-ups (W726 order). Waiter b7hvtj1o2 fires at P05 t=10m.
 NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA medialz fetches (no 403s on s3 NARAprodstorage);
   then P05 end -> P06 vs 0.55. Then build W726 for the next batched ship.
+
+## UPDATE 585 (2026-10-24 18:33 SAST) W727 stage pulse live
+- User: "a professional monitor that immediately picks up if things are moving correctly". Built plan/tools/stage_pulse.mjs (+config,
+  test_stage_pulse.mjs, registry stage-pulse-outcome-signals, DECISIONS row, order plan/orders/W727/W727.opus.md). director_watch now
+  returns DEGRADED (exit 40) on a new pulse fault; --ack-pulse KEY,... for known ones. Replay on the 17:35 P05 run alerts at t=3m.
+- Running: Monitor task b4ek789c2 = `node plan/tools/stage_pulse.mjs --channel ../channels/titanic-works --follow` (ALERT/CLEAR/STAGE,
+  PULSE every 5 min; 30-min expiry, re-arm). Old waiter b7hvtj1o2 stopped. Autopilot pid 21528, run run-v1-090ef25f, P04 rerun over its
+  10-min budget (known W726 cause).
+- NEXT: on P05 start read pulse at t=3-5m: judge ok/min (>= 75 floor, target 150), no 403 s3 NARAprodstorage deferrals, bridge waits
+  (Haiku tie-break needs an answerer: answer via bridge-haiku agent). Then P05 end -> P06 vs 0.55. Then W726 + W727 Part 2 for next ship.

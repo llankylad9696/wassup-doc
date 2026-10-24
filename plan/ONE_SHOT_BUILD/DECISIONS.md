@@ -483,3 +483,11 @@ P06 0.4869 < 0.55 was mostly real candidates P05 never judged: 174 NARA pairs on
 overloaded. Rules: fetch from the archive's current URL via one migration table (identities unchanged); transient deferrals back off
 over p05_demand.json transportRetry; permanent HTTP statuses wait for the next run; an unavailable 3.8 escalation uses Haiku (user
 P12 rule 2026-10-18) and otherwise defers, never rejects. P04 breadth only after the pool is judged. Order plan/orders/W725/W725.opus.md.
+
+## 2026-10-24 Stage pulse: outcome signals, not liveness (W727; user: "a professional monitor that immediately picks up if things are moving correctly")
+Stage check-ins prove only that a stage is alive (CPU/output). EP001 P05 checked in PROGRESSING at 18:00 while 74% of judge calls were
+rate-limit errors and NARA fetches 403'd; it was found ~25 min in. Rule: every live stage is judged on its outcome signals over a sliding
+window (plan/tools/stage_pulse.mjs + stage_pulse.config.json: LLM error share and ok/min per task vs floors, unit completions, deferral
+causes, bridge waits, elapsed vs budget); director_watch returns DEGRADED on a new fault; the director keeps a `--follow` pulse monitor armed
+while any stage runs. Replay on the 17:35 P05 run flags it at t=3m. Engine-side SLO check-ins (stage_runner) follow in the next batched
+ship. Order plan/orders/W727/W727.opus.md.

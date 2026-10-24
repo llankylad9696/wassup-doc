@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "basis": "W727 (user 2026-10-24: 'a professional monitor that immediately picks up if things are moving correctly, not realizing after wasted wall clock'). Stage check-ins only prove liveness (CPU/output): EP001 P05 checked in PROGRESSING at 18:00 while p05-gemini-judge rows were rate-limit errors and units deferred claude-desktop-unavailable. The pulse reads the stage's own outcome signals over a sliding window and alerts within one poll after warm-up.",
+  "windowSeconds": 180,
+  "warmupSeconds": 180,
+  "spendTailMaxBytes": 67108864,
+  "default": {
+    "llmErrorShare": {"minCalls": 20, "max": 0.5},
+    "bridgeWaitSeconds": 120,
+    "alertOverBudget": true
+  },
+  "stages": {
+    "P05": {
+      "taskPrefixes": ["p05-"],
+      "unitsDir": "checks/units",
+      "throughputFloors": {
+        "p05-gemini-judge": {"targetOkPerMinute": 150, "alertBelowShare": 0.5, "basis": "W722 target: 19 keys at flash-lite, >= 150 judge calls/min; half the target is a fault, not noise"}
+      },
+      "deferredShare": {"minUnits": 20, "max": 0.3},
+      "dominantCauseShare": 0.6,
+      "noUnitProgressSeconds": 240
+    }
+  }
+}
