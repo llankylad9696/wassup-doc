@@ -53,3 +53,16 @@ test("lineage cache entries hold only object ids, never the multi-MB release rec
     assert.equal(readVerifiedCache(root, "lineage-release", key), null, "oversized entries are rejected, so callers must keep entries small");
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
+
+test("verifier source digest ignores CRLF vs LF checkouts (W721)", () => {
+  // The engine checkout is LF and channel checkouts are CRLF; ship tooling (engine code) and channel processes must agree, or
+  // each invalidates the other's lineage prefix and per-release entries (EP001 P00 re-verified 45 releases, 442 s, 2026-10-24).
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"w721-digest-"));
+  try {
+    const lf=path.join(dir,"lf.mjs"), crlf=path.join(dir,"crlf.mjs"), other=path.join(dir,"other.mjs");
+    fs.writeFileSync(lf,"export const a = 1;\nexport const b = 2;\n"); fs.writeFileSync(crlf,"export const a = 1;\r\nexport const b = 2;\r\n");
+    fs.writeFileSync(other,"export const a = 1;\nexport const b = 3;\n");
+    assert.equal(sourceDigest([lf]), sourceDigest([crlf]), "line endings do not change the verifier identity");
+    assert.notEqual(sourceDigest([lf]), sourceDigest([other]), "a content change still changes it");
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});

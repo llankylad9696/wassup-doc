@@ -66,6 +66,8 @@ ship_exit_review() {
     --status "$final_status" --preship-log "$root/.tmp/preship.log" --release-log "$rel/.tmp/release.log"; then
     echo "[ship] note: wall-clock review failed (non-blocking)" >&2
   fi
+  # W720: a failed ship never leaves its stage pause behind (an operator restart would pause the stage again).
+  if [ "$rc" -ne 0 ] && [ "${ship_paused_stage:-0}" = 1 ]; then release_ship_pause; fi
   rm -f "$SHIP_SNAPSHOT" "$ship_lock"
   exit "$rc"
 }
@@ -126,7 +128,39 @@ stop_autopilot() {
   # The stop's own status decides: a timed-out drain returned 0 through this diagnostic and ship 83 synced into a live P04.
   return "$stop_rc"
 }
+# W720: pause the stage that owns the channel and wait (bounded) for it to exit; on timeout the pause is released again.
+ship_pause_running_stage() {
+  node --input-type=module - "$root" "$channel" "$ship_id" "$tag" "${SHIP_PAUSE_WAIT_MS:-900000}" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, channelRoot, shipId, release, waitMs] = process.argv.slice(2);
+const drain = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/autopilot_drain.mjs")));
+if (!drain.liveStageOwners(channelRoot).length) process.exit(0);
+const requestId = drain.requestShipAdoptionPause(channelRoot, {shipId, release});
+console.log(`SHIP_STAGE_PAUSE requested ${requestId} owners=${drain.liveStageOwners(channelRoot).map(row => row.stage).join(",")}`);
+const started = Date.now();
+while (Date.now() - started < Number(waitMs)) {
+  if (!drain.liveStageOwners(channelRoot).length) { console.log(`SHIP_STAGE_PAUSE stage exited after ${Math.round((Date.now() - started) / 1000)} s`); process.exit(0); }
+  await new Promise(resolve => setTimeout(resolve, 5000));
+}
+drain.clearStagePauseRequest(channelRoot, requestId);
+console.log("SHIP_STAGE_PAUSE timed out; pause released");
+process.exit(1);
+NODE
+}
+# A ship pause only brings the stage to a boundary; it never outlives the ship's adoption.
+release_ship_pause() {
+  node --input-type=module - "$root" "$channel" <<'NODE' || true
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, channelRoot] = process.argv.slice(2);
+const drain = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/autopilot_drain.mjs")));
+const id = drain.releaseShipAdoptionPause(channelRoot);
+if (id) console.log(`SHIP_STAGE_PAUSE released ${id}`);
+NODE
+}
 start_autopilot() {
+  release_ship_pause
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
   wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
   # W590: rotate oversized watcher logs before the new watcher opens them (never blocks the start).
@@ -410,9 +444,20 @@ NODE
   fi
 fi
 say "stopping autopilot for $slug"
-if stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)"; then
+stop_rc=0; stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)" || stop_rc=$?
+# W720 (2026-10-24): a long P stage (P05: 4 h budget) ignores the drain until its own end. Pause it at its next dispatch check
+# (its work is checkpointed), keep the ship's drain so the old watcher exits at that boundary, then stop and adopt now.
+if [ "$stop_rc" != 0 ] && [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
+  printf '%s\n' "$stop_output" | tail -1
+  if ship_pause_running_stage; then
+    ship_paused_stage=1; say "running stage paused for ship $ship_id; stopping autopilot again"
+    stop_rc=0; stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS=180000 stop_autopilot 2>&1)" || stop_rc=$?
+  fi
+fi
+if [ "$stop_rc" = 0 ]; then
   printf '%s\n' "$stop_output"
 elif [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
+  release_ship_pause
   printf '%s\n' "$stop_output" | tail -1
   node "$root/build/tools/lib/pending_adoption.mjs" --queue --channel-root "$channel" --engine-root "$root" \
     --release "$tag" --hash "$hash" --ship-id "$ship_id" --ship-started-at "$ship_started_at" \
@@ -426,6 +471,7 @@ elif [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
   say "adoption queued for next stage boundary: $tag (ship $ship_id)"
   exit 0
 else
+  release_ship_pause
   printf '%s\n' "$stop_output" | tail -1
   exit 1
 fi

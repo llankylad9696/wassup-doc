@@ -5,9 +5,12 @@ import {spawnSync} from "node:child_process";
 
 export const CACHE_VERSION = "verified-release-evidence-v1";
 export const digest = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+// W721 (2026-10-24): verifier source bytes are hashed with CRLF normalized to LF, like gate hashing. The engine checkout is LF and
+// channel checkouts are CRLF, so ship tooling (engine code) and channel processes computed different digests for the same
+// verifier and kept invalidating each other's lineage prefix and per-release entries: EP001 P00 re-verified 45 releases (442 s).
 export const sourceDigest = files => {
   const hash=crypto.createHash("sha256");
-  for(const file of files){const bytes=fs.readFileSync(file);hash.update(`${bytes.length}\n`);hash.update(bytes);}
+  for(const file of files){const bytes=Buffer.from(fs.readFileSync(file).toString("latin1").replace(/\r\n/g,"\n"),"latin1");hash.update(`${bytes.length}\n`);hash.update(bytes);}
   return hash.digest("hex");
 };
 export const cacheKey = value => digest(Buffer.from(JSON.stringify(value)));

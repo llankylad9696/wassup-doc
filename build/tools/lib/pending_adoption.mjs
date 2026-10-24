@@ -21,6 +21,9 @@ function write(file, value) {
 }
 function run(command, args, cwd, env = process.env) {
   const child = spawnSync(command, args, {cwd, env, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+  // W721: keep the per-step timings of a boundary adoption (channel_sync / adopt-release print SHIP_SUBSTEP on stderr); the
+  // 2026-10-24 adopt-release took 15.5 min here vs ~60 s in a ship and left no trace of where.
+  for (const line of String(child.stderr || "").split(/\r?\n/)) if (line.startsWith("SHIP_SUBSTEP ")) process.stderr.write(`${line}\n`);
   if (child.error || child.status !== 0) throw new Error(`${path.basename(command)} ${path.basename(String(args?.[0] || ""))} failed (${child.error?.code || child.status || "unknown"}): ${String(child.stderr || child.stdout || "").trim().slice(-400)}`);
   return String(child.stdout || "").trim();
 }

@@ -89,6 +89,25 @@ export function clearStagePauseRequest(root, requestId) {
   return true;
 }
 
+// W720 (2026-10-24): a ship whose drain timed out pauses the running P stage (it stops at its next dispatch check with its work
+// checkpointed) so the release adopts in minutes instead of at the stage's budget end. The pause carries the ship id; the ship
+// clears it before starting the new watcher, and a watcher that meets a ship pause at a boundary releases it and continues (the
+// supervisor applies any pending adoption first). An operator pause (no adoptionShipId) still stops the watcher.
+export function requestShipAdoptionPause(root, {shipId, release}) {
+  if (!String(shipId || "").trim()) throw new Error("ship adoption pause requires a ship id");
+  const requestId = `ship-adoption-${shipId}`;
+  atomicJson(path.join(root, ...PAUSE_FILE.split("/")), {schemaVersion: 1, requestId, requesterPid: process.pid,
+    requestedAt: new Date().toISOString(), adoptionShipId: String(shipId),
+    reason: `ship ${shipId} pauses the running stage at its next dispatch check to adopt ${String(release || "the new engine release")}`});
+  return requestId;
+}
+
+export function releaseShipAdoptionPause(root) {
+  const request = stagePauseRequested(root);
+  if (!request?.adoptionShipId) return null;
+  return clearStagePauseRequest(root, request.requestId) ? request.requestId : null;
+}
+
 export function stagePauseError(root) {
   const request = stagePauseRequested(root);
   return request ? Object.assign(new Error(`STAGE_PAUSED: ${request.reason}`), {code: "STAGE_PAUSED", action: "DEFER", retryable: true}) : null;
