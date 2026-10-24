@@ -7590,3 +7590,18 @@ NEXT: P05 ends (pool judged or budget) -> P06. If < 0.55: P04 breadth for design
   pending-groups shows titanic-works Haiku ids, answer them (UPDATE 570 steps 1-2).
 NEXT ACCOUNT: 1) read W718.opus.md; profile P05 (cpu profile at stage exit, or attach a short --cpu-prof run) and confirm the
   binding constraint; 2) build W718 + the UPDATE 573 ship speed-up items as ONE ship; 3) P06 after P05; if < 0.55, P04 breadth.
+
+## UPDATE 576 (2026-10-24 ~10:05Z, Opus, new account): W718 built from live CPU profiles (commit 19771c65b); ship an RUNNING
+- Read UPDATEs 558-575, FINAL_SYSTEM_PLAN, DECISIONS. Account at 2% 5h / 14% weekly.
+- Live profiles of the running EP001 P05 (inspector attach; scratchpad live_prof.mjs): event loop 95% busy. gemini_admission 46%
+  (9,540 never-replayable terminal reservations, 9.8 MB, rewritten 3x per call), legacy rate tracker 13% (1.9 MB pretty JSON),
+  spend ledger 2.8 s per call (40 MB journal re-parsed). Judge route cap 10 was the next limit. Also: 17 genuine provider-capacity
+  429s at 08:50Z tripped the shared breaker ~10 min (designed behaviour, ~300 fast-fail requeues).
+- W718 (DECISIONS "2026-10-24 P05 judge throughput"; rule p05-judge-throughput-bounded-state): admission 2 min tail for UUID
+  terminal rows; rate tracker compact + 30-day prune; incremental spend journal (6 ms/call); route p05-gemini-judge 40 + Haiku-only
+  semaphore p05-claude-judge 10. 20 focused tests + architecture regressions + rule registry PASS.
+RUNNING: ship an `PRESHIP_FAIL_FAST=0 SHIP_DRAIN_WAIT_MS=900000 bash plan/tools/ship_release.sh titanic-works EP001`
+  -> plan/orders/W449/ship_20261024an_runner.out (SHIP_AN_EXIT line). Drain wait 15 min so P05 (run since 08:28Z, 4 h budget,
+  verdicts reused) adopts immediately instead of at ~12:28Z.
+NEXT: ship exit -> verify adoption + autopilot -> live P05 window: judge calls/min (target >= 150), 0 quota 429s, admission state
+  size, CPU idle share -> P06. If P06 < 0.55: P04 breadth for designed-only spans. Then the UPDATE 573 ship speed-up order.
