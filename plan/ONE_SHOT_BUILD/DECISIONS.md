@@ -454,3 +454,11 @@ Measured with two live 60-90 s CPU profiles of EP001 P05 (engine 19db213, inspec
 Also seen: 17 genuine provider-capacity 429s (body parsed, no quota violation) at 08:50Z tripped the shared breaker for ~10 min;
 that is the designed response to model-wide capacity and stays. Acceptance: a live P05 window sustains >= 150 judge calls/min with
 0 quota 429s and identical verdict reuse; stage wall-clock review recorded. Registry row p05-judge-throughput-bounded-state.
+
+## 2026-10-24 Faceless-channel 2026 gap set queued (W719)
+User (verbatim): "Yes - write a post-EP001 order for the article gaps (items 1-6), queued after EP001 delivery; owned-revenue items
+as a proposal for me to decide." Queued in plan/orders/W719/W719.opus.md and POST_VIDEO1_BACKLOG; nothing starts before EP001
+delivery. Item 6 (email list, affiliates, digital products, Shopping) is a proposal only: no account, link or sign-up without the
+user's decision per item. github.com/BrandonChin827/youtube-outliers-claude-code reviewed: not installed (paid ScrapeCreators key,
+30-upload window, writes outside the repo; vidIQ/NexLev + the approved native Data API v3 provider cover it); its age-adjusted,
+near-in-time baseline outlier score with confidence labels is adopted as the method for the native provider (W719 item 5).

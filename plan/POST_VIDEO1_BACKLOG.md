@@ -314,3 +314,11 @@ bypass) - recheck LOC after cooldown; logo-dev qualification shape contract is s
 - 28 home beats (0.074 of EP001 narration) count real by sharing one accepted still with another beat of the same section; P07 can
   show it only once. P06's inventory projection should read the same beat-to-shot matching (section_borrow.mjs matchSectionShots)
   so the 0.55 gate measures placeable real coverage. Re-measure at EP001's next P06 first.
+
+## Faceless-channel 2026 gap set (W719; user approved 2026-10-24, after EP001 delivery)
+Order: plan/orders/W719/W719.opus.md. Items: (1) YPP bar doubling (verify; time-to-8,000 h in new-channel discovery),
+(2) Shorts cut from our own episodes with inherited rights, (3) seasonality / trend / dated-hook term in A01, (4) mid-roll
+suggestions at section boundaries in the Studio sheet, (5) outlier attribution topic-vs-packaging + explicit benchmark tiers +
+age-adjusted near-in-time baseline outlier score for the native Data API provider, (6) owned revenue = PROPOSAL for the user
+(email + lead magnet first; affiliates; digital product; Shopping only after YPP). Source: Tryahd X article (2026-10-09) and the
+youtube-outliers-claude-code method (MIT); policy claims verified on the Help Center first.

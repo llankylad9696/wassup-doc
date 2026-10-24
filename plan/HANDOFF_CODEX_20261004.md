@@ -7605,3 +7605,17 @@ RUNNING: ship an `PRESHIP_FAIL_FAST=0 SHIP_DRAIN_WAIT_MS=900000 bash plan/tools/
   verdicts reused) adopts immediately instead of at ~12:28Z.
 NEXT: ship exit -> verify adoption + autopilot -> live P05 window: judge calls/min (target >= 150), 0 quota 429s, admission state
   size, CPU idle share -> P06. If P06 < 0.55: P04 breadth for designed-only spans. Then the UPDATE 573 ship speed-up order.
+
+## UPDATE 577 (2026-10-24 ~11:20Z, Opus): ship an3 RELEASED W718 (engine 591a5b6, e38088865); adoption queued at P05 boundary; W719 queued
+- Ship an exit 9: requalifier promoted gemini_actual_media_v1_live_20261024T093300Z but .gitignore (98205b3dc) ignores live
+  dirs -> git add refused. Fixed 0c25f0a2f (evidence committed; ship add -f for the exact requalifier-named paths) + 4d532cc94
+  (test_route_requalification pinned the old form; an2 preship failed only on it, 61 min full mode).
+- Ship an3 exit 0: preship 12 min (reuse), release e38088865 = engine 591a5b6 (W718). Drain wait 15 min timed out (P05 does
+  not stop mid-stage), so adoption is queued for the next stage boundary: P05 run cd70e9e8 budget ends ~12:28Z, then the
+  boundary adopts W718 and the rebind reruns changed stages with reuse. Verdicts judged meanwhile are cached (not lost).
+- User asked for a review of a Tryahd X article (faceless YouTube 2026) and github BrandonChin827/youtube-outliers-claude-code.
+  Result: W719 post-EP001 order (YPP 8,000 h planning, own-episode Shorts, seasonality term, mid-roll suggestions, outlier
+  topic-vs-packaging attribution + tiers + age-adjusted near-in-time outlier score; owned revenue = proposal for the user).
+  Repo not installed (paid ScrapeCreators, 30-upload window); method adopted. DECISIONS row, POST_VIDEO1_BACKLOG entry.
+NEXT: ~12:28Z P05 ends -> verify boundary adoption (engine 591a5b6) -> live P05 window on W718: judge calls/min (>= 150),
+  0 quota 429s, admission state rows, CPU idle -> P06. If P06 < 0.55: P04 breadth for designed-only spans.
