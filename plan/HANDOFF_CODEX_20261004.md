@@ -7573,3 +7573,10 @@ NEXT: P05 budget ends ~07:20Z -> read P05_DEMAND + P06; ship am adopts at the bo
   test_still_motion, test_w538_trace_tools). Speed-up order still to write.
 NEXT: watch P05 on 19db213 (expect few Haiku waves; verify Gemini 429s are per-key "quota" events, not provider-capacity)
   -> P06. If still < 0.55: P04 breadth for the designed-only spans (never lower 0.55).
+
+## UPDATE 574 (2026-10-24 ~08:50Z, Opus): W717 verified live - P05 on engine 19db213 judges with Gemini, no Haiku load
+- P05 started ~08:27Z. First 23 min: 239 flash-lite calls (~24/min across keys), 0 Gemini 429 events, 0 Haiku bridge
+  requests (was 100+ per hour before W717). Weekly quota 96% on this account; Haiku load no longer burns it.
+- Throughput note: ~24 RPM vs ~285 RPM free-tier capacity (19 keys x 15); check later whether engine pacing/concurrency
+  caps it below need (the unjudged pool ~2,300 candidates fits the 4 h budget at this rate).
+NEXT: P05 ends (pool judged or budget) -> P06. If < 0.55: P04 breadth for designed-only spans. Ship speed-up order (UPDATE 573).
