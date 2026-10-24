@@ -146,8 +146,8 @@
       "basis": "W679 seed search: first cascade stage per beat; the P05 loop searches further."
     },
     "P05": {
-      "budgetMs": 3600000,
-      "basis": "W679 beat loop: review, replenish search and share within one budget."
+      "budgetMs": 14400000,
+      "basis": "W679 beat loop: review, replenish search and share within one budget. W716 (EP001 2026-10-24): with W715 placeable demand one 60 min P05 judged ~350 new candidates and lifted distinct shots 29 -> 67 (placeable real 0.16 -> 0.30) and still stopped on budget with 1,515 candidates unjudged (~8.7% distinct accept rate); 4 h lets one run judge the pool. Reruns reuse every verdict. Speed-up backlog: faster judging, not a smaller budget."
     },
     "P06": {
       "budgetMs": 900000,

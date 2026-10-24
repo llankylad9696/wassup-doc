@@ -427,3 +427,11 @@ searching for beats "met" by a shot other beats already fill. W715: real coverag
 (beats -> shot per section -> shot, capacities from approved moments and V10 reuse) drives P06's projection, P05's met state
 (unplaceable beats keep searching) and section borrows. Expect P06 to stay blocked until P05 finds roughly 100+ more distinct shots;
 the 0.55 lock stays. If P05 exhausts its queues short of that, the next lever is P04 breadth for the unplaceable beats.
+
+## 2026-10-24 P05 budget 4 h (W716; resource limit, not a quality gate)
+EP001 P05 on engine 9965c60 (W715 placeable demand) ran its 60 min budget: 2,860 checks, distinct usable shots 29 -> 67, section
+borrows 5; P06 now measures placeable real coverage honestly at 0.2972 (target 0.55 locked) with designed 0.5194 (cap 0.40). P05
+stopped reason=budget with 1,515 of 2,285 candidates unjudged; measured distinct accept rate ~8.7% suggests the pool can plausibly
+reach the target. duration_budgets P05 3,600,000 -> 14,400,000 ms. Each P05 hour costs ~20 Haiku bridge waves (Claude quota): the
+run will cross an account switch; the next account answers the waves (claude_bridge.mjs pending-groups / bridge-haiku).
+Backlog: faster judging (larger judge batches, Gemini judge in parallel with Haiku) rather than a smaller budget.
