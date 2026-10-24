@@ -7368,6 +7368,25 @@
       "status": "enforced"
     },
     {
+      "id": "gemini-combo-exclusion-expires",
+      "statement": "A Gemini model/key combo that failed with a rotatable status is skipped only until its eligible time (the provider's eligibleAt for 429/403, 30 s for a transport failure, an hour for a dead credential); no exclusion lasts for the life of the process, so a capacity wave that touched every key never locks a stage out locally.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Gemini combo exclusions expire (W735)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "geminiComboExcluded"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_gemini_rate_limit_cooldown.mjs",
+          "symbol": "geminiComboExcluded",
+          "assertion": "assert.equal(geminiComboExcluded(combo, t0 + 1001), false, \"eligible again after it - never a process-lifetime exclusion\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ship-pause-never-strands-adoption",
       "statement": "A ship that pauses the running stage gives it 15 minutes to reach its boundary (it still writes receipts and the wall-clock review after its last dispatch check), and a watcher that meets paused-p-stage continues unless an operator pause is still in effect, so a queued adoption is applied before the next claim instead of waiting on an idle watcher.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A ship pause never strands an adoption (W732)",

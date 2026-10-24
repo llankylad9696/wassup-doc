@@ -1,7 +1,8 @@
 // A Gemini 429 whose body carries no parseable reset time must still cool the key for a finite time and rotate; it once produced
 // a NaN cooldown ("Invalid time value") that failed the call as a non-retryable unknown error (P05 tie-break live check 2026-10-15).
 import assert from "node:assert/strict";
-import {geminiRateLimitCooldownMs, geminiCountTokensRequestBody, waitForDispatchSlot} from "./lib/llm_client.mjs";
+import {geminiRateLimitCooldownMs, geminiCountTokensRequestBody, waitForDispatchSlot, geminiComboExcluded, excludeGeminiCombo, GEMINI_COMBO_EXCLUSION_MS} from "./lib/llm_client.mjs";
+import fs from "node:fs";
 import {requestJson,withRequestPolicy} from "./lib/http.mjs";
 import {validateGeminiMediaEscalationRoute} from "./lib/gemini_media_escalation.mjs";
 
@@ -32,4 +33,17 @@ const retryStarted=Date.now();
 await assert.rejects(withRequestPolicy({totalDeadlineMs:50},()=>requestJson("https://example.invalid/media",{fetchImpl:async()=>{fetches++;return {ok:false,status:503,statusText:"unavailable",text:async()=>"",headers:{get:()=>null}};}},30_000,0)),/503|deadline/);
 assert.equal(fetches,1,"the total request deadline stops the default 503 retry loop before backoff");
 assert(Date.now()-retryStarted<500,"the bounded retry path leaves no pending backoff timer");
+// W735: a failed model/key combo is excluded only until its eligible time; it used to stay excluded for the whole process, so a
+// capacity wave that touched every key locked the P05 judge out locally (EP001 2026-10-24 23:03, ~150 ms failures, no network).
+const combo = "gemini-w735-fixture::3", t0 = Date.now();
+assert.equal(geminiComboExcluded(combo, t0), false);
+excludeGeminiCombo(combo, t0 + 1000);
+assert.equal(geminiComboExcluded(combo, t0 + 999), true, "excluded until its eligible time");
+assert.equal(geminiComboExcluded(combo, t0 + 1001), false, "eligible again after it - never a process-lifetime exclusion");
+excludeGeminiCombo(combo, t0 + 5000); excludeGeminiCombo(combo, t0 + 2000);
+assert.equal(geminiComboExcluded(combo, t0 + 4000), true, "a shorter later exclusion never shortens a longer one");
+assert.ok(GEMINI_COMBO_EXCLUSION_MS.credential >= 60 * 60_000 && GEMINI_COMBO_EXCLUSION_MS.transport <= 60_000);
+const client = fs.readFileSync(new URL("./lib/llm_client.mjs", import.meta.url), "utf8");
+assert.ok(!client.includes("exhaustedGeminiCombos.has(") && !client.includes("exhaustedGeminiCombos.add("), "no unexpiring set membership remains");
+assert.ok(client.includes("exhaustedGeminiCombos.set(comboKey, Date.parse(eligibleAt));"), "a 429/403 exclusion ends at the provider's eligible time");
 console.log("test_gemini_rate_limit_cooldown: PASS");

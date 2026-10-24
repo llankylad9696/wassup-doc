@@ -1008,7 +1008,20 @@ export function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retr
 // combo's retry budget on every single call. Remember which (model,key) pairs failed with a
 // rotatable status THIS process run and skip them outright; only untried pairs get requestJson's
 // real retry budget. Keyed by "model::keyIndex" since RPD/RPM ceilings are per-model, not shared.
-const exhaustedGeminiCombos = new Set();
+// W735 (EP001 P05 2026-10-24 23:03): the set never expired - a combo left it only by succeeding, yet an excluded combo is never
+// tried again - so once a provider-capacity wave touched all 19 keys every judge call failed locally in ~150 ms for the rest of
+// the process while Google answered direct requests. Exclusions now carry an expiry: the provider's eligibleAt for 429/403,
+// a short transport cool-off, an hour for a dead credential. Within one call the walk still never retries a failed combo.
+export const GEMINI_COMBO_EXCLUSION_MS = Object.freeze({transport: 30_000, credential: 60 * 60_000, fallback: 60_000});
+const exhaustedGeminiCombos = new Map();
+export function geminiComboExcluded(comboKey, now = Date.now()) {
+  const until = exhaustedGeminiCombos.get(comboKey);
+  if (until === undefined) return false;
+  if (until > now) return true;
+  exhaustedGeminiCombos.delete(comboKey);
+  return false;
+}
+export function excludeGeminiCombo(comboKey, untilMs) { exhaustedGeminiCombos.set(comboKey, Math.max(exhaustedGeminiCombos.get(comboKey) || 0, untilMs)); }
 const exhaustedGeminiModels = new Map();
 
 // A single review request must not walk the entire credential pool when a model is in a
@@ -1316,7 +1329,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     await new Promise(resolve => setTimeout(resolve, sharedPauseMs + Math.floor(Math.random() * 1_000)));
     for (const model of models) modelCooldownActive(model);
   }
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) &&
+  let combos = allCombos.filter((c) => !geminiComboExcluded(`${c.model}::${c.keyIndex}`) &&
     !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
 
   // Preserve model priority, then spread calls toward the key with the most predicted remaining
@@ -1518,7 +1531,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
       const typedQuotaFailure = error.status === 429 || (error.status === 403 && ["rate-limit", "quota-window-exhausted"].includes(errorClass));
       const rotatable = strictMedia ? (typedQuotaFailure || permanentCredentialFailure) : (error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401 || networkTransport);
-      if (rotatable) exhaustedGeminiCombos.add(comboKey);
+      if (rotatable) excludeGeminiCombo(comboKey, Date.now() + (permanentCredentialFailure ? GEMINI_COMBO_EXCLUSION_MS.credential : networkTransport ? GEMINI_COMBO_EXCLUSION_MS.transport : GEMINI_COMBO_EXCLUSION_MS.fallback));
       let providerObservation = null;
       if ((error.status === 429 || error.status === 403) && error.responseBody) {
         try {
@@ -1550,6 +1563,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         const cooldownMs = geminiRateLimitCooldownMs({providerObservation, error});
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
+        if (!permanentCredentialFailure) exhaustedGeminiCombos.set(comboKey, Date.parse(eligibleAt));
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");
         recordLimitObservation(root, {
           provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
@@ -1558,7 +1572,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
         const alternativeHeadroom = allCombos.some(combo => (combo.model !== model || combo.keyIndex !== keyIndex) &&
-          !exhaustedGeminiCombos.has(`${combo.model}::${combo.keyIndex}`) &&
+          !geminiComboExcluded(`${combo.model}::${combo.keyIndex}`) &&
           !modelCooldownActive(combo.model, buckets[combo.keyIndex]) &&
           !persistedModelCooldown(root, combo.model, buckets[combo.keyIndex]) &&
           geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));

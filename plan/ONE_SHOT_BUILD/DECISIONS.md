@@ -533,3 +533,12 @@ the model at the floor (avg 9.3 in flight, judge ~25 ok/min at a 17 s p50 latenc
 (~16 min) to climb 8 -> 64 after the wave. Rule: each full round grows the limit by a quarter (at least 1): 8 -> 64 in eleven rounds
 (~3 min); halving per burst is unchanged. Single-key 429s stay on the key's own cooldown. P05 deferrals also noted for W733
 (pair-level messages) and the stale "Haiku confirms only" comment in p05_claude_judge.mjs (fix with the next P05 change).
+
+## 2026-10-24 Gemini combo exclusions expire (W735; hotfix, production outage)
+Measured EP001 P05 23:03-23:15: every p05-gemini-judge call failed "rate-limit" in ~150 ms with one attempt and no key bucket (no
+network request; admission state untouched) while direct requests to the same 19 keys, same model, high media resolution and
+thinking high, 6 concurrent, all returned 200. Cause: llm_client's exhaustedGeminiCombos was a process-lifetime Set; a combo left
+it only by succeeding, but an excluded combo is never tried, so after a capacity wave touched all keys every call found zero combos
+and failed locally until the P05 process exited (the same shape as the 21:07 and earlier "0 ok/min" blocks, each cleared only by a
+new process). Rule: exclusions expire at the provider's eligibleAt (429/403), 30 s (transport), 1 h (dead credential); within one
+call a failed combo is still never retried. Shipped with W732, W726 item 1 and W734.
