@@ -7506,3 +7506,15 @@ NEXT: ship ak -> adoption -> P05 resumes (expect many more bridge waves: unplace
 ## UPDATE 566 (2026-10-24 ~00:42Z, Opus): ship ak ADOPTED (engine 9965c60 = W714+W715); autopilot pid 25396
 - EP001 resumes from P05 (changed engine clears the held nonretryable). Session waiter bridge_wait.sh P07; auto-submitter 4 h.
 NEXT: answer P05 bridge waves -> P05_DEMAND (expect unplaceable beats searching) -> P06 placeable projection.
+
+## UPDATE 567 (2026-10-24 ~02:25Z, Opus): P06 honest 0.2972 (W715); W716 P05 budget 4 h; ship al next
+- EP001 on engine 9965c60: P05 ran its 60 min budget (2,860 checks, ~13 Haiku waves answered here), distinct usable shots 29 -> 67,
+  borrows 5, reason=budget with 1,515 of 2,285 candidates unjudged. P06 COVERAGE_BLOCK: placeable real 0.2972 (< 0.55 lock),
+  designed 0.5194 (> 0.40). The W715 measurement is honest now (old per-row count would have said ~0.40).
+- W716 (scc-break, root 64f679f11): duration_budgets P05 4 h so one run judges the pool (accept ~8.7% per distinct candidate).
+- Usage ~94% weekly. The 4 h P05 needs ~80 Haiku waves: expect to cross an account switch.
+HOW TO ANSWER WAVES (any account): node plan/tools/claude_bridge.mjs pending-groups -> group titanic-works ids (skip 4a1626d2) 5-6
+  per bridge-haiku agent (brief: read prompts/<id>.md, write answers/<id>.txt only, judge strictly) -> an auto-submitter loop
+  (claude_bridge.mjs submit-answers every 30 s) must be running. Waiter: a loop on pending-groups/watch_p_job (UPDATE 558 script).
+NEXT: ship al -> adoption reopens P05 (reuses all verdicts) -> answer waves -> P06. If P05 exhausts the pool short of 0.55: P04
+  breadth for unplaceable beats (designedOnlySpans); never lower 0.55.
