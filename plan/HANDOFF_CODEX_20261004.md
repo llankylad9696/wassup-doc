@@ -7502,3 +7502,7 @@ NEXT: answer P05 bridge waves (bridge-haiku, 6 ids/agent; node plan/tools/claude
 - Usage 52% 5h / 90% weekly.
 NEXT: ship ak -> adoption -> P05 resumes (expect many more bridge waves: unplaceable beats search) -> P06 honest projection. If P05
   exhausts queues short of 0.55: P04 breadth for unplaceable beats; never lower 0.55.
+
+## UPDATE 566 (2026-10-24 ~00:42Z, Opus): ship ak ADOPTED (engine 9965c60 = W714+W715); autopilot pid 25396
+- EP001 resumes from P05 (changed engine clears the held nonretryable). Session waiter bridge_wait.sh P07; auto-submitter 4 h.
+NEXT: answer P05 bridge waves -> P05_DEMAND (expect unplaceable beats searching) -> P06 placeable projection.
