@@ -930,7 +930,9 @@ export function acquireGeminiSlot(model, waitMs = Infinity) {
 }
 export function releaseGeminiSlot(model, outcome) {
   const row = slotState(model); row.active = Math.max(0, row.active - 1);
-  if (outcome === "success" && ++row.successes >= row.limit) { row.successes = 0; row.limit = Math.min(GEMINI_ADAPTIVE_CONCURRENCY.max, row.limit + 1); }
+  // W734 (EP001 P05 2026-10-24 23:00): +1 per round took ~16 min to climb 8 -> 64 at a 17 s judge latency after a capacity wave;
+  // each full round of successes now grows the limit by a quarter (8 -> 63 in ten rounds, ~3 min), still halved by the next wave.
+  if (outcome === "success" && ++row.successes >= row.limit) { row.successes = 0; row.limit = Math.min(GEMINI_ADAPTIVE_CONCURRENCY.max, row.limit + Math.max(1, Math.floor(row.limit / 4))); }
   drainGeminiSlots(row);
 }
 /** A provider-capacity 429 halves the model's concurrency (at most once per decreaseIntervalMs, so one burst halves it once). */

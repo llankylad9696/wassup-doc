@@ -7388,7 +7388,7 @@
     },
     {
       "id": "gemini-capacity-pause-short-adaptive",
-      "statement": "A Gemini provider-capacity 429 never blocks a model for minutes: the shared capacity pause follows the provider hint (at least 5 s) and is capped at 30 s regardless of earlier waves, callers wait out a pause that short instead of failing, and each model's network concurrency adapts (halved once per burst on capacity, floor 8; +1 after each full round of successes, ceiling 64). Quota-window pauses keep the 60 s ladder.",
+      "statement": "A Gemini provider-capacity 429 never blocks a model for minutes: the shared capacity pause follows the provider hint (at least 5 s) and is capped at 30 s regardless of earlier waves, callers wait out a pause that short instead of failing, and each model's network concurrency adapts (halved once per burst on capacity, floor 8; +25% (at least 1) after each full round of successes, ceiling 64; W734). Quota-window pauses keep the 60 s ladder.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: Gemini capacity is a brief overload, not a quota window (W731)",
       "enforcement": [
         {

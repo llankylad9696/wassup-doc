@@ -526,3 +526,10 @@ before its boundary; the ship's 3-minute second stop timed out, released its pau
 paused-p-stage with no pause to release, treated it as a stop and idled (alive, not scheduling) with the adoption pending. Rule: the
 second stop waits 15 minutes (SHIP_PAUSED_DRAIN_WAIT_MS), and paused-p-stage stops a watcher only while an operator pause is still in
 effect (resumeAfterStagePause). Live recovery this time: ship_release.sh --restart-only (the fresh watcher applied the queue first).
+
+## 2026-10-24 Adaptive Gemini concurrency recovers in minutes (W734; refines W731)
+Measured EP001 P05 22:52-23:00 on W731: a provider-wide flash-lite capacity wave (50 capacity 429s on 15 of 19 keys in 6 min) held
+the model at the floor (avg 9.3 in flight, judge ~25 ok/min at a 17 s p50 latency). W731's +1 per full round needs ~56 rounds
+(~16 min) to climb 8 -> 64 after the wave. Rule: each full round grows the limit by a quarter (at least 1): 8 -> 64 in eleven rounds
+(~3 min); halving per burst is unchanged. Single-key 429s stay on the key's own cooldown. P05 deferrals also noted for W733
+(pair-level messages) and the stale "Haiku confirms only" comment in p05_claude_judge.mjs (fix with the next P05 change).

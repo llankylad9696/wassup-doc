@@ -68,7 +68,9 @@ try {
   releaseGeminiSlot(aimd, "success"); await waiter; assert.equal(admitted, true);
   await assert.rejects(acquireGeminiSlot(aimd, 10), error => error.retryable === true && error.code === "rate-limit-predicted", "a bounded wait fails typed and retryable");
   for (let i = 0; i < 8; i++) releaseGeminiSlot(aimd, "success");
-  assert.equal(geminiSlotLimit(aimd), 9, "a full round of successes raises the limit by one");
+  assert.equal(geminiSlotLimit(aimd), 10, "W734: a full round of successes raises the limit by a quarter (8 -> 10)");
+  for (let round = 0; round < 10; round++) { const limit = geminiSlotLimit(aimd); for (let i = 0; i < limit; i++) { await acquireGeminiSlot(aimd); releaseGeminiSlot(aimd, "success"); } }
+  assert.equal(geminiSlotLimit(aimd), GEMINI_ADAPTIVE_CONCURRENCY.max, "eleven rounds climb from the floor back to the ceiling (~3 min at 17 s)");
 
   const event = appendRateLimitEvent(root,{t:now,provider:"gemini",model,bucket,status:429,kind:"provider-capacity",dimensions:[],quotaValues:[]});
   assert.deepEqual(rateLimitEventsBetween(root,now,now+1),[event]);
