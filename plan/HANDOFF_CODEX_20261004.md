@@ -7619,3 +7619,11 @@ NEXT: ship exit -> verify adoption + autopilot -> live P05 window: judge calls/m
   Repo not installed (paid ScrapeCreators, 30-upload window); method adopted. DECISIONS row, POST_VIDEO1_BACKLOG entry.
 NEXT: ~12:28Z P05 ends -> verify boundary adoption (engine 591a5b6) -> live P05 window on W718: judge calls/min (>= 150),
   0 quota 429s, admission state rows, CPU idle -> P06. If P06 < 0.55: P04 breadth for designed-only spans.
+
+## UPDATE 578 (2026-10-24 ~12:00Z, Opus): W718 ADOPTED in titanic-works (engine 591a5b6, sync dfdf1dca4); new watcher pid 1876
+- User asked why we waited for P05's budget. Director paused P05 via build/runtime/autopilot_pause_request.json (P05 exited in
+  85 s, verdicts checkpointed), but paused-p-stage stops the watcher, so the pending adoption sat idle 30 min until the pause
+  was cleared and `ship_release.sh titanic-works EP001 --restart-only` restarted it; adoption then landed at 11:57:53Z.
+  Defect class recorded as W720 (ship should pause long stages itself; watcher applies pending adoption on its own pause).
+- X research for 1of10/vidIQ/NexLev cancelled by the user (X shows ~5 posts per profile when signed out).
+NEXT: P05 reruns on W718 with reuse -> measure judge ok/min (target >= 150), errors, admission rows -> P06.
