@@ -7757,3 +7757,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - NEXT: adoption result for ship 1792869378777-27557 -> fresh watcher -> P05 on W731: judge >= 75 ok/min, no multi-minute
   0 ok/min gaps -> P05 end -> P06 vs 0.55. Next batch: W732 ship, W726 transport identity class, P05 4-min post-stage tail
   (wall-clock review twice) + 5.5 min prep profiling, unattended Haiku-answer policy.
+
+## UPDATE 591 (2026-10-24 ~23:10 SAST) W731 live; P05 running; batch W732+W726.1+W734 committed, not shipped
+- W731 adopted 22:16 (watcher 4548); rebind 4 = 11.3 min (11,249 P04 checkpoint moves), P01-P04 replay 22:30-22:44, P05 started
+  22:45 (run run-v1-090ef25f). P05 pair checks were kept (replay 622 units/min).
+- P05 on W731: judge err=0 until ~22:52, then a provider-wide flash-lite capacity wave (50 capacity 429s on 15/19 keys in 6 min):
+  AIMD at floor, avg 9.3 in flight, judge ~25 ok/min (p50 17 s). Deferrals: media transport (NARA S3, wikimedia) + Gemini-failed pairs
+  -> Haiku -> claude-desktop-unavailable (bridge registration expired 08:01; retried after 5 min). Gemini accepts do NOT need Haiku
+  (decided alone, W602/DECISIONS 2026-10-15), so no P06 blocker.
+- Committed, needs ONE ship (batch): W732 6d2d8e594 (ship pause never strands adoption), W726 item 1 97881c6ca (rebind archives a
+  whole checkpoint dir by one rename), W734 01747e1c3 (AIMD regrows 25%/round, 8->64 in ~3 min). Director-only, live now: W733 item 2
+  a605caff8 (P05 pulse warm-up 420 s). Queued: W733 item 1 (P05 deferral messages; P05 code -> after P05 completes).
+- Ship timing: hold while the capacity wave limits the judge; ship at a natural boundary (or if post-wave recovery is slow).
+- Running: pulse b7rk0gz8c (re-arm on expiry), 5h-reset wake bisv9ev15 (00:01Z).
+- NEXT: watch P05 (judge recovery after the wave), P05 end -> P06 vs 0.55; ship the batch at the boundary.
