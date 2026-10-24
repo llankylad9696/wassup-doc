@@ -7725,3 +7725,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - NEXT: ship success -> rm channels/titanic-works/build/runtime/autopilot_pause_request.json (requestId operator-hold-w728 only) ->
   `bash plan/tools/ship_release.sh titanic-works EP001 --restart-only` -> re-arm pulse monitor -> verify judge >= 75 ok/min, no
   TOO_LARGE deferrals -> P05 end -> P06 vs 0.55.
+
+## UPDATE 588 (2026-10-24 20:40 SAST) W728-W730 adopted; EP001 resumed
+- Ship 2 passed (SHIP_EXIT 0, 20:31): W728 429 backoff + judge 60, W729 oversized media (no preview cap), W730 judged clip windows.
+- Operator hold operator-hold-w728 removed; `--restart-only` started watcher pid 27916 (20:32); rebind 3 kept run run-v1-090ef25f9,
+  reopened P01 (18 engine paths; W726 cause still open). Also committed 262431490 director_watch orphan-bridge fix (no ship needed).
+- Running: pulse monitor b5qe3z63n (stage_pulse --follow; 30-min expiry, re-arm).
+- NEXT: P01-P04 rerun (~15 min) -> P05: at t=3-5m confirm judge >= 75 ok/min, error share < 50%, no PROVIDER_CONTENT_TOO_LARGE
+  deferrals, remote scans for SVS films; answer Haiku bridge requests (director_watch BRIDGE -> bridge-haiku agent) -> P05 end ->
+  P06 vs 0.55. W726 investigation off the critical path.
