@@ -7643,3 +7643,14 @@ NEXT: P05 reruns on W718 with reuse -> measure judge ok/min (target >= 150), err
 NEXT: when P05 finishes (or at P06 result), ship W720+W721 (`PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001`)
   and verify on the restart: "P engine rebind N: kept run", P_REUSE_ARCHIVE_HIT for unaffected stages, P04 reuse, SHIP_SUBSTEP
   timings. First P00/lineage read after this ship re-verifies once (new digest), then caches hold.
+
+## UPDATE 580 (2026-10-24 ~13:15Z, Opus): P05 on W718 judges ~5/min, not ~285/min; cause = candidate preparation is serial
+- Judge side is fine: 40 slots, 19 keys admitted, p50 ~12 s, 0 judge errors. Almost nothing reaches it (5 judge calls 13:05-13:10Z).
+- Cause (code + last full P05 profile cd70e9e8, main thread 86% busy): every new pair's preparation runs synchronously on the
+  one main thread - buildP05JudgeSheet hashes the whole media file (fileSha256 -> readFileSync, even on a recipe-cache hit),
+  ffmpeg sheet via spawnSync (p05_claude_judge.mjs:69, up to 120 s), ffprobe via spawnSync (p05_pair_checks.mjs:28). While one
+  runs, downloads, dispatch and judge replies all stall, so effective prep concurrency is 1. Also: materialize cap
+  route:media-triage-visual=4, and a requirement's relevance batch waits for ALL its candidates (createP05RelevanceCoordinator).
+- Fix (proposed, W722, rides the W720+W721 ship): async spawn for ffmpeg/ffprobe with a CPU-sized pool, streamed hash cached by
+  path+size+mtime, media-triage-visual cap raised so per-host caps govern, measure judge/min after adoption (target >=150).
+- P05 still running (pid 29508); P06 next.
