@@ -462,3 +462,10 @@ delivery. Item 6 (email list, affiliates, digital products, Shopping) is a propo
 user's decision per item. github.com/BrandonChin827/youtube-outliers-claude-code reviewed: not installed (paid ScrapeCreators key,
 30-upload window, writes outside the repo; vidIQ/NexLev + the approved native Data API v3 provider cover it); its age-adjusted,
 near-in-time baseline outlier score with confidence labels is adopted as the method for the native provider (W719 item 5).
+
+## 2026-10-24 Every stage reusable and resumable unless genuinely live (W721)
+User (verbatim): "okay as a top professional make sure anywhere we have non reusable stages that they are genuinley non reusable
+otherwise we will suffer on time each time and make sure all the time saving mechanisms and architechture we already have in other
+stages that make them so fast and resumable are throughout the full system". Also approved: "build W720 + W721 now with tests, and
+ship them together at the next safe boundary after P05/P06." Rule: a stage may skip whole-stage reuse only for a named live fact,
+and then reuses everything except that fact; every stage resumes from checkpoints after pause/crash/rebind. Audit + fixes in W721.
