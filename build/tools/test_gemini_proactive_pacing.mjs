@@ -74,6 +74,11 @@ try {
 
   const event = appendRateLimitEvent(root,{t:now,provider:"gemini",model,bucket,status:429,kind:"provider-capacity",dimensions:[],quotaValues:[]});
   assert.deepEqual(rateLimitEventsBetween(root,now,now+1),[event]);
+  // W737: the provider's message and status ride on the event, bounded and with long tokens masked.
+  const worded = appendRateLimitEvent(root,{t:now+5,provider:"gemini",model,bucket,status:429,kind:"provider-capacity",dimensions:[],quotaValues:[],message:"Resource has been exhausted (e.g. check quota). project AIzaSyA1234567890abcdefghijklmnop "+"x".repeat(400),providerStatus:"RESOURCE_EXHAUSTED"});
+  assert.equal(worded.providerStatus,"RESOURCE_EXHAUSTED");
+  assert.ok(worded.message.startsWith("Resource has been exhausted") && worded.message.length <= 200 && !worded.message.includes("AIzaSy"), worded.message);
+  assert.ok(clientSource.includes("message:providerError?.message||null,providerStatus:providerError?.status||null"), "llm_client passes Google's message and status");
   const eventFile=path.join(root,"build/runtime/rate_limit_events.jsonl");
   fs.writeFileSync(eventFile,`${Array.from({length:5000},(_,index)=>JSON.stringify({...event,t:index})).join("\n")}\n`);
   appendRateLimitEvent(root,{...event,t:5000});

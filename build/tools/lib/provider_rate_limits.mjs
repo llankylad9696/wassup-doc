@@ -315,7 +315,10 @@ export function parseGemini(payload, options = {}) {
 }
 const rateLimitEventsFile = root => path.join(root, "build", "runtime", "rate_limit_events.jsonl");
 export function appendRateLimitEvent(root, row) {
-  const event = {t:Number(row?.t),provider:String(row?.provider || ""),model:String(row?.model || ""),bucket:String(row?.bucket || ""),status:Number(row?.status),kind:String(row?.kind || ""),dimensions:Array.isArray(row?.dimensions) ? row.dimensions.map(String) : [],quotaValues:Array.isArray(row?.quotaValues) ? row.quotaValues.map(value => value != null && Number.isFinite(Number(value)) ? Number(value) : null) : []};
+  const event = {t:Number(row?.t),provider:String(row?.provider || ""),model:String(row?.model || ""),bucket:String(row?.bucket || ""),status:Number(row?.status),kind:String(row?.kind || ""),dimensions:Array.isArray(row?.dimensions) ? row.dimensions.map(String) : [],quotaValues:Array.isArray(row?.quotaValues) ? row.quotaValues.map(value => value != null && Number.isFinite(Number(value)) ? Number(value) : null) : [],
+    // W737: the provider's own words (bounded, long tokens masked) tell a per-key window from model overload without a rerun.
+    ...(typeof row?.message === "string" && row.message ? {message:row.message.replace(/[A-Za-z0-9_-]{24,}/g, "[r]").slice(0, 200)} : {}),
+    ...(typeof row?.providerStatus === "string" && row.providerStatus ? {providerStatus:row.providerStatus.slice(0, 40)} : {})};
   if (!Number.isFinite(event.t) || !Number.isFinite(event.status)) throw new Error("rate limit event requires finite t and status");
   const file = rateLimitEventsFile(root);
   fs.mkdirSync(path.dirname(file), {recursive:true});

@@ -1549,7 +1549,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (error.status === 429) {
         for (const dim of providerObservation?.dimensions || []) if (Number.isFinite(dim.quotaValue))
           recordLearnedLimit(root, {model, bucketId:buckets[keyIndex], dimension:dim.kind, quotaValue:dim.quotaValue});
-        appendRateLimitEvent(root, {t:Date.now(),provider:"gemini",model,bucket:buckets[keyIndex],status:Number(error.status),kind:capacity429?"provider-capacity":(providerObservation ? "quota" : "unclassified"),dimensions:(providerObservation?.dimensions||[]).map(d=>d.kind),quotaValues:(providerObservation?.dimensions||[]).map(d=>d.quotaValue??null)});
+        let providerError = null; try { providerError = JSON.parse(error.responseBody || "null")?.error || null; } catch { /* bounded body may be truncated */ }
+        appendRateLimitEvent(root, {t:Date.now(),provider:"gemini",model,bucket:buckets[keyIndex],status:Number(error.status),message:providerError?.message||null,providerStatus:providerError?.status||null,kind:capacity429?"provider-capacity":(providerObservation ? "quota" : "unclassified"),dimensions:(providerObservation?.dimensions||[]).map(d=>d.kind),quotaValues:(providerObservation?.dimensions||[]).map(d=>d.quotaValue??null)});
       }
       if (permanentCredentialFailure) {
         recordLimitObservation(root, {
