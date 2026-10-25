@@ -8,8 +8,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawn as nodeSpawn} from "node:child_process";
 import {codexAccounts,codexAccountHome,codexCooldownMarker,parseCooldownMarker,codexAccountIds} from "./codex_accounts.mjs";
-import {codexCliLauncher,classifyCodex} from "./codex_text_client.mjs";
-import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
+// The Codex client and launcher resolver load lazily: codex_text_client pulls in the autopilot supervisor graph, which must not
+// load with every importer of the P05 judge (ship 20261025b preship: test_p_recovery_memo_closed broke on that import chain).
+const codexDeps=(()=>{let pending=null;return ()=>pending??=Promise.all([import("./codex_text_client.mjs"),import("./autopilot_supervisor.mjs")]).then(([client,supervisor])=>({client,supervisor}));})();
 
 const fail=(code,message,extra={})=>Object.assign(new Error(message),{code,errorClass:code,...extra});
 const EFFORTS=new Set(["medium","high","xhigh"]);
@@ -72,8 +73,10 @@ export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clo
     }
   };
   const park=(account,ms)=>{const file=codexCooldownMarker(root,account.id);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,new Date(clock()+ms).toISOString());};
-  const cli=launcher||codexCliLauncher(root,env,resolveCodexLauncher);
-  const once=(account,{systemText,userText,imageAttachments,schema})=>new Promise((resolve,reject)=>{
+  let cliPending=null;
+  const resolveCli=async()=>launcher||(cliPending??=codexDeps().then(({client,supervisor})=>client.codexCliLauncher(root,env,supervisor.resolveCodexLauncher)));
+  const once=async(account,request)=>{const [cli,{client}]=await Promise.all([resolveCli(),codexDeps()]);return onceWith(cli,client.classifyCodex,account,request);};
+  const onceWith=(cli,classifyCodex,account,{systemText,userText,imageAttachments,schema})=>new Promise((resolve,reject)=>{
     const scratch=path.join(root,"build","runtime","codex-judge",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});
     const schemaFile=path.join(scratch,"schema.json"),output=path.join(scratch,"answer.json");fs.writeFileSync(schemaFile,JSON.stringify(schema),{flag:"wx"});
     const argv=[...cli.args,"exec","--json","--ephemeral","--skip-git-repo-check","-m",config.model,"-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort="${config.reasoningEffort}"`,
