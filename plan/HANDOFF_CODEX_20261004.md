@@ -8107,3 +8107,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - P05 at ~190 min, still in judge/replenish cycles; ~93% of candidates rejected (page chrome; W754 prefilter fixes).
 - Affected suite since 9579e3a30 running -> .tmp/affected_w753e_followup.log. Monitors: bz3prd1y4 (pulse), bpqzln01t (lanes +
   missing worktree + hold), brnkbryfw (hold script). Quota 5h 90% (reset 20:40), weekly 26%.
+
+## UPDATE 618 (2026-10-25 ~20:35 SAST) Both Codex accounts exhausted until 21:44; all lanes stopped; auto re-dispatch armed
+- 20:30: codex-c hit its limit (codex-b already since 19:01; both markers say until 21:44). Every lane fell through to the
+  Agent.Space route (403, no plan) and exited 1. Partial work stays in the worktrees (W751a 278/448 qualified; W755a edits in
+  media_review_policy, visual_fill_priority, p07_base_allocation, p08_image_work_orders, platform_compliance, generate_image_codex,
+  image_work_orders + its pre-edit inventory report). lane.sh reuses a registered worktree, so re-dispatch continues there.
+- Background task b9079aasd re-dispatches W751a W760 W755a W756 W754 W757 at 21:46 and prints the live runners (REDISPATCHED).
+  If the session restarts, run that loop by hand after 21:44 (plan/tools/lane.sh plan/orders/<id>/<id>.md
+  plan/orders/<id>/report.md plan/orders/<id>/lane.log, 25 s apart) and confirm /tmp/lane.*.sh runners exist.
+- P05 Luna judge shares those accounts; the Gemini judge floor carries P05 until 21:44.
