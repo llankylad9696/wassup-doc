@@ -8194,3 +8194,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   engine probes (route degraded, bridge lapse, disk margin, stale locks, rate-limit storms, reuse misses, over budget). Dispatched.
 - Running lanes: W751a, W755a, W760, W762, W764, W765 (monitor bmjrpnabs). Queue: W763 (after W755a+W751a), W761 (after
   W760+W751a). Ship once the W611 train is clear; then clear the pause; draft P04->P13.
+
+## UPDATE 625 (2026-10-26 ~01:10 SAST) Speed: ship preflight 485 s -> sub-second walk
+- 56948d6bd: ship preflight walked and stat'ed 1,074,205 channel JSON files to parse ~29 adopt-read files; it now lists only
+  build/*.json, build/runtime/*.json and production/jobs/*/job.json (live: 29 files, 169 ms). Preflight tests pass.
+- Route requalification: p12-actual-media reran 230 s at ship e because its function-level implementation hashes changed
+  (legitimate identity binding, not over-wide); P09 audio and actual-media records validate OK in main now.
+- Storage follow-up (not done during validation; reuse may read old runs): channel EP001 holds 18 run-v1-* dirs (~284k JSON)
+  + checks_cache (~77k); free disk 40.7 GB vs 32.2 GB floor. Retire superseded run dirs via the stale-state sweeper after the
+  validation pass, proving no reuse path reads them.
+- Lanes running: W751a, W755a, W760, W762, W764, W765 (monitor b03zmxy01). Ship once the W611 train is clear.
