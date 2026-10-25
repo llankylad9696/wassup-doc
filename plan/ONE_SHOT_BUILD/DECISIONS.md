@@ -563,3 +563,13 @@ never been searched on Wikimedia although the beat's search plan held Wikimedia,
 (read-only planProviderSearch probe). Cause: nextSearchSteps sorted tier-first and a beat had 6 rounds x 2 steps, so the 12 steps went
 to the top two providers' pages 1-3 (DPLA, Internet Archive for historical beats; Pexels/Pixabay junk for the Lake Mead low-water
 beat). Rule: page 1 of every planned provider before any page 2, best-ranked first; 10 rounds per beat. 0.55 is unchanged.
+
+## 2026-10-25 P05 replenishment is provider-first; coverage becomes a contract (W741; user: "checks across all relevant providers")
+Coverage matrix of the EP001 P05 rerun: 528 of 1,432 planned (open beat, provider) pairs were ever asked (37%); median beat planned
+9 providers and asked 3; web-discovery (141 planned) and openverse (34) were never asked. W740 sorted page then tier but not by query
+variant, so one provider's 2-3 page-1 variants still came before the next provider's first. Rule: the first variant of every planned
+provider before any provider's second (variants keep stage order, which carries the mix priority), and a beat's rounds are
+max(config, ceil(planned providers / steps per round) + 2). Next in the same order (plan/orders/W741): a per-beat coverage ledger
+where a beat with unasked planned providers can never be reported options-exhausted, reduced query variants instead of dropped ones,
+collection-first harvest, usgs/noaa adapter repair (loc.gov now serves API clients a Cloudflare challenge; never bypassed), and the
+unit-store partition. 0.55 is unchanged.

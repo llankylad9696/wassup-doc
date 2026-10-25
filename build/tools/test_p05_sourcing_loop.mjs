@@ -235,4 +235,19 @@ await assert.rejects(runFixture({requirements:[requirement(1),requirement(2),req
   const p05=JSON.parse(fs.readFileSync(path.resolve("build/config/p05_demand.json"),"utf8"));
   assert.equal(p05.replenish.maxRoundsPerBeat,10,"W740: 10 rounds x 2 steps reach page 1 of a beat's 9-10 planned providers");
 }
+// W741: provider-first breadth - variant 0 page 1 of every planned provider before any provider's variant 1, and a beat
+// with more providers than the configured rounds reach still gets page 1 of all of them.
+{
+  const {nextSearchSteps}=await import("./lib/p05_replenish.mjs");
+  const providers=Array.from({length:14},(_,i)=>`p${String(i).padStart(2,"0")}`);
+  const stages=[];
+  for(const [i,providerId] of providers.entries())for(let variantIndex=0;variantIndex<3;variantIndex++)stages.push({tier:i<3?1:i<9?2:Number.MAX_SAFE_INTEGER,providerId,page:1,variantIndex,queries:[{queryVariant:{requirementId:"beat-y",providerId,variantId:`${providerId}-v${variantIndex}`}}]});
+  const config={replenish:{maxRoundsPerBeat:2,maxStepsPerRound:2,priorAcceptRate:0.15,priorWeight:4}};
+  const attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
+  const picks=[];
+  for(let round=0;round<9;round++){const steps=nextSearchSteps({order:["beat-y"],stages,attempted,config});attempted.roundCounts.set("beat-y",round+1);for(const step of steps){attempted.add([step.requirementId,step.providerId,step.queryVariantId,step.page].join("\0"));picks.push(step.queryVariantId);}}
+  assert.deepEqual(picks.slice(0,14).map(id=>id.split("-")[0]).sort(),providers,"the first 14 steps ask every planned provider once");
+  assert.ok(picks.slice(0,14).every(id=>id.endsWith("-v0")),"no second variant before every provider's first");
+  assert.equal(picks.length,18,"rounds = max(config 2, ceil(14 providers / 2 steps) + 2) = 9 rounds x 2 steps");
+}
 console.log("P05 sourcing loop tests passed");

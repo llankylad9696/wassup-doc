@@ -7369,8 +7369,8 @@
     },
     {
       "id": "p05-replenish-breadth-first",
-      "statement": "P05 replenishment searches page 1 of every provider a beat's plan holds (best-ranked first) before any provider's page 2, and a beat gets enough rounds to reach them (10 x 2 steps), so no beat is declared options-exhausted while relevant providers in its plan were never asked.",
-      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 replenishment is breadth-first (W740)",
+      "statement": "P05 replenishment searches page 1 of every provider a beat's plan holds before any provider's page 2, and the first query variant of every planned provider before any provider's second (variants keep stage order, which carries the mix priority); a beat gets max(config, ceil(planned providers / steps per round) + 2) rounds, so no beat closes while relevant providers in its plan were never asked (W740, W741).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 replenishment is breadth-first (W740) and provider-first (W741)",
       "enforcement": [
         {
           "kind": "guard",
