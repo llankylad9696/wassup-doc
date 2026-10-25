@@ -7917,3 +7917,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Live: P05 (W740) running since ~08:55 SAST (replenish prints P04_HOTPATH). Background: br30toeak prints the P05 result once;
   b6ex3obn2 wakes at the 12:10 reset. Note: last rebind took 454 s (listing 332 s, archive 119 s) - measure again on the batch ship.
 - Next: read P05_DEMAND/P06 vs 0.55; ship W741+W742 batch (ship_release.sh); W744 item 2; dependency release (HyperFrames 0.8.196 etc.).
+
+## UPDATE 604 (2026-10-25 ~10:45 SAST) user switching accounts; this session stopped clean
+- User (10:40): switching accounts instead of waiting for the 5h reset; no new work started here. Wake timers stopped.
+- Live: EP001 P05 (W740) still running since ~08:55 SAST (autopilot watcher pid 27436, 4 h wall budget, Gemini 429 rotation).
+  Not watched by any session now: the next account reads channels/titanic-works/build/runtime/autopilot_watch.stdout.log for
+  P05_DEMAND / P05_COVERAGE and the P06 result (target minimumRealVisualShare 0.55, never lowered; last 0.4966).
+- Working tree: only the deliberately uncommitted W287 live receipts + gemini_p_audio progress (never git commit -a).
+- Next account, in order: (1) read the P05/P06 result; (2) ship the W741+W742 batch with plan/tools/ship_release.sh (adoption
+  imports stage_retries into SQLite once ~2 min; rebind reopens P04; verify P05_POOL + P05_COVERAGE lines; time the rebind -
+  last was 454 s); (3) W744 item 2 (maintenance findings -> deduplicated plan/orders/auto/ orders + digest + notification for
+  high); (4) dependency release in its own ship: hyperframes 0.8.196, puppeteer-core 25.16.0, undici 8.12.3, maplibre-gl 6.15.0,
+  render regression with --gpu; (5) W743 lane B borrow-ideas read (OpenMontage, mortiflix QC). Later: delete
+  build/runtime/pipeline/stage_retries.d.migrated-* after one verified P05 run on the DB.
