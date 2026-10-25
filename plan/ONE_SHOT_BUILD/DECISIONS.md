@@ -607,3 +607,13 @@ one deduplicated order plan/orders/auto/maintenance-<type>-<key>.md (written onc
 build/runtime/maintenance/digest.{json,md}; the SessionStart guard (director_guard maintenance) shows open high findings until a
 director order names their order file, and a digest older than 48 h. Registry rows maintenance-triggered-by-episode-run and
 maintenance-findings-tied-to-orders.
+
+## 2026-10-25 Luna judges first, Haiku decides; Gemini only as fallback or where Luna cannot see/hear (W748/W749; user: "lets rather do luna judges first and then haiku can be the decider")
+User (~11:20): "test if luna on xhigh can be a good fast substitute for our review lanes". Measured on 192 real EP001 pairs (16/call, 2 calls
+per Codex account, pinned codex 0.156.1): 82.6 pairs/min, 0 failed calls; the free Gemini Flash-Lite judge ran 0-40 ok/min at 53-100%
+errors (429 waves). Luna is stricter (kept 41 of Gemini's 96 accepts); director check: Gemini's extra accepts included shots that do not
+show the beat (camp houses for heat exhaustion, a generic smokestack for the cooling plant). Rule: P05 judge, tie-break, asset log and
+placement run Luna (gpt-6-luna, xhigh) first via lib/p05_luna_judge.mjs (account rotation, cooldown markers); Haiku decides Luna's
+near-miss rejects (score 35-59, no wrong-place/must-avoid/ai flag) and unparsed rows when a desktop answerer is live, otherwise Luna's
+verdict stands (never a deferral); Gemini runs only when no Codex account is eligible (lunaFallback on the receipt). Cached Gemini accepts
+are judged again. Audio routes stay Gemini (Codex cannot attach audio, probed). Other stages follow in W749 after per-route shadow replay.

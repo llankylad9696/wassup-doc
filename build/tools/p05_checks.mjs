@@ -9,7 +9,8 @@ import {buildCoverageSections,coverageClassOf} from "./lib/coverage_sections.mjs
 import {applySectionBorrows} from "./lib/section_borrow.mjs";
 import {buildFairUseAdmission,fairUseFallbackOnlyAt,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
-import {createP05ClaudeBatchJudge,createP05JudgementCache} from "./lib/p05_claude_judge.mjs";
+import {createP05ClaudeBatchJudge,createP05JudgementCache,p05LunaJudgeSetup} from "./lib/p05_claude_judge.mjs";
+import {strictAnswerSchema} from "./lib/p05_luna_judge.mjs";
 import {loadP05DemandConfig,readP05DemandMemory,orderP05Options,selectP05Wave,p05Handoff,p05CoverageStates,requirementNeed,acceptedState,createP05Limiter,createP05RelevanceCoordinator,createP05CandidateGate,createP05WallBudget} from "./lib/p05_demand.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {checkpointPair,pairIdentity,candidateContentCodes,closedBeforeContent} from "./lib/p05_pair.mjs";
@@ -263,7 +264,7 @@ export async function produceP05(context){
   // logged once, an editor pass places logged assets on open beats from the WHOLE bin a coverage section at a time, the pair judge
   // verifies only those placements, and search runs only for beats the bin cannot fill. EP001 P05 2026-10-25: 4,603 candidates, 1,643
   // judged, 114 of 379 beats never had a candidate checked, because a beat only saw its own search results.
-  const poolStats={cachedLogs:0,seeded:0,logged:0,logCalls:0,logFailures:0,placementCalls:0,placementFailures:0,proposed:0,placedPairs:0,pooledSteps:0};
+  const poolStats={cachedLogs:0,seeded:0,logged:0,logCalls:0,logFailures:0,placementCalls:0,placementFailures:0,proposed:0,placedPairs:0,pooledSteps:0,lunaCalls:0,lunaFallbacks:0};
   const assetLogs=createAssetLogStore({root:context.root,episode:context.episode}),logByCandidate=new Map(),logAttempts=new Map(),placedAt=new Map();
   if(poolEnabled)for(const name of ["logBatchSize","logConcurrency","placementConcurrency","logMaxPreviewBytes","maxPlacementsPerBeat","beatsPerPlacement","prefilterPerBeat","candidatesPerPlacement","proposalsPerBeat"])if(!Number.isSafeInteger(poolConfig[name])||poolConfig[name]<1)throw new TypeError(`P05 pool config ${name} is malformed`);
   const previewOf=candidate=>candidate?.fieldStates?.thumbnailUrl==="VALUE"&&/^https?:\/\//i.test(String(candidate.thumbnailUrl||""))?String(candidate.thumbnailUrl).replace(/^http:\/\//i,"https://"):null;
@@ -271,7 +272,19 @@ export async function produceP05(context){
   function seedLog(candidate,caption){if(!poolEnabled||!candidate||logByCandidate.has(candidate.candidateId))return;const log=logFromJudgeCaption(caption);if(log){logByCandidate.set(candidate.candidateId,log);poolStats.seeded++;}}
   if(poolEnabled)for(const candidate of candidateRecords){const row=assetLogs.read(assetLogKey(candidate,previewOf(candidate)));if(row){logByCandidate.set(candidate.candidateId,row.log);poolStats.cachedLogs++;}}
   const logGate=poolEnabled?createSemaphore(poolConfig.logConcurrency):null,placeGate=poolEnabled?createSemaphore(poolConfig.placementConcurrency):null;
-  const runPoolTask=(task,input)=>context.services?.p05PoolTransport?context.services.p05PoolTransport(task,input):import("./lib/llm_client.mjs").then(module=>module.runLlmTask(context.root,task,input));
+  // W748 (user 2026-10-25: Luna first wherever P05 reviewed with the free Gemini keys): asset log and placement run on the Luna judge's
+  // Codex slots (strict schema, previews attached as files); no eligible Codex account -> the declared Gemini route.
+  const geminiPoolTask=(task,input)=>import("./lib/llm_client.mjs").then(module=>module.runLlmTask(context.root,task,input));
+  const lunaPool=context.services?.p05PoolTransport?null:p05LunaJudgeSetup(context.root);
+  const runPoolTask=async(task,input)=>{
+    if(context.services?.p05PoolTransport)return context.services.p05PoolTransport(task,input);
+    if(lunaPool){
+      try{const answer=await lunaPool.transport({systemText:input.systemText,userText:input.userText,imageAttachments:(input.imageFiles||[]).map(file=>({path:file})),schema:strictAnswerSchema(input.responseJsonSchema)});
+        poolStats.lunaCalls=(poolStats.lunaCalls||0)+1;return {text:answer.text,routeProvenance:{provider:"codex-subscription",model:lunaPool.config.model,requestId:answer.sessionId||null,accountId:answer.accountId||null}};}
+      catch(error){if(error?.code==="SCHEMA_MISMATCH")throw error;poolStats.lunaFallbacks=(poolStats.lunaFallbacks||0)+1;}
+    }
+    const {imageFiles:_files,...geminiInput}=input;return geminiPoolTask(task,geminiInput);
+  };
   const routeConfigError=error=>error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid";
   const fetchThumb=async candidate=>{
     const url=previewOf(candidate),work=path.resolve(context.root,"videos",context.episode,"_work",context.runId,"asset_log");fs.mkdirSync(work,{recursive:true});
@@ -289,7 +302,7 @@ export async function produceP05(context){
       const items=[];for(const candidate of batch){logAttempts.set(candidate.candidateId,(logAttempts.get(candidate.candidateId)||0)+1);try{const image=await fetchThumb(candidate);if(image)items.push({candidate,...image});}catch{}}
       if(!items.length)return;
       const request=buildAssetLogRequest(items);let response=null;
-      try{response=await runPoolTask(P05_ASSET_LOG_TASK,{episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_ASSET_LOG_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}catch(error){if(routeConfigError(error))throw error;}
+      try{response=await runPoolTask(P05_ASSET_LOG_TASK,{episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,imageFiles:items.map(item=>item.file),jsonMode:true,responseJsonSchema:P05_ASSET_LOG_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}catch(error){if(routeConfigError(error))throw error;}
       if(routeConfigError(response))throw Object.assign(new Error(`P05 asset log route is invalid: ${response.reason||""}`),{code:"route-config-invalid"});
       poolStats.logCalls++;
       if(typeof response?.text!=="string"){poolStats.logFailures++;return;}

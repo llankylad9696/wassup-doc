@@ -1947,6 +1947,19 @@
       "tests": []
     },
     {
+      "path": "build/tools/lib/p05_luna_judge.mjs",
+      "tests": [
+        "build/tools/test_w748_luna_judge.mjs",
+        "build/tools/test_p05_claude_judge.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_w748_luna_judge.mjs",
+      "tests": [
+        "build/tools/test_w748_luna_judge.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/maintenance_digest.mjs",
       "tests": [
         "build/tools/test_maintenance_digest.mjs",

@@ -8912,6 +8912,25 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p05-luna-first-haiku-decides",
+      "statement": "The P05 visual judge, tie-break, asset log and placement run gpt-6-luna (xhigh, Codex subscription) first; Haiku decides Luna near-miss rejects and unparsed rows when a desktop answerer is live, otherwise Luna stands; Gemini judges only when no Codex account is eligible, recorded as lunaFallback.",
+      "source": "User 2026-10-25: \"lets rather do luna judges first and then haiku can be the decider\" (W748)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_claude_judge.mjs",
+          "symbol": "createP05ClaudeBatchJudge"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w748_luna_judge.mjs",
+          "symbol": "only the near-miss reject goes to the Haiku decider (a hard flag never does)",
+          "assertion": "only the near-miss reject goes to the Haiku decider (a hard flag never does)"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

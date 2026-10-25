@@ -13,6 +13,7 @@ import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {protectedContextAssessmentSchema,validateProtectedContextAssessment,protectedContextRowsSchema,bindProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {claimLevelOf} from "./p03_visual_plan.mjs";
 import {applyRecordEraGate,loadRecordDateSemantics,RECORD_ERA_GATE_VERSION} from "./record_era.mjs";
+import {p05LunaJudgeConfig,createP05LunaJudgeTransport,strictAnswerSchema} from "./p05_luna_judge.mjs";
 
 export const P05_JUDGE_MODEL="claude-haiku-5-5";
 export const P05_JUDGE_VERSION="p05-claude-judge-v1";
@@ -21,7 +22,11 @@ export const P05_JUDGE_VERSION="p05-claude-judge-v1";
 export const P05_JUDGE_EFFORT="low",P05_JUDGE_THINKING_TOKENS=3000,P05_JUDGE_TOKENS_PER_CANDIDATE=900;
 // W602: Gemini 3.5 Flash-Lite judges first (route p05-gemini-judge); Haiku confirms accepts. Both models are valid P05 judges.
 export const P05_GEMINI_JUDGE_MODEL="gemini-3.5-flash-lite",P05_GEMINI_JUDGE_TASK="p05-gemini-judge";
-export const P05_JUDGE_PROVIDERS=Object.freeze({[P05_JUDGE_MODEL]:"claude-desktop",[P05_GEMINI_JUDGE_MODEL]:"gemini"});
+// W748 (user 2026-10-25: "lets rather do luna judges first and then haiku can be the decider"): gpt-6-luna (xhigh, Codex
+// subscription, lib/p05_luna_judge.mjs) judges first; Haiku decides Luna's near-miss rejects and unparsed rows when a desktop
+// answerer is live; Gemini Flash-Lite judges only when no Codex account can (declared fallback, recorded on the receipt).
+export const P05_LUNA_JUDGE_MODEL="gpt-6-luna";
+export const P05_JUDGE_PROVIDERS=Object.freeze({[P05_JUDGE_MODEL]:"claude-desktop",[P05_GEMINI_JUDGE_MODEL]:"gemini",[P05_LUNA_JUDGE_MODEL]:"codex-subscription"});
 export const P05_JUDGE_MODELS=Object.freeze(Object.keys(P05_JUDGE_PROVIDERS));
 // User 2026-10-15 (DECISIONS): Gemini on thinking high decides alone. W566C 80 pairs vs the director reference: Gemini-high alone
 // 77/80 (1 false accept, 2 false rejects, 0 Claude calls); Gemini-high + Haiku confirming accepts 76/80 (0 FA, 4 FR - Haiku
@@ -173,10 +178,23 @@ ${JSON.stringify(canonical({candidates,answerFormat}))}
 Return only JSON {"verdicts":[...]} with exactly one verdict per candidate index (1..${items.length}) in order. IDEAL 85-100, SUBSTITUTE 70-84, GENERIC 60-69, REJECT 0-59.`;
   return {systemText:base.systemText,userText,media};
 }
+/** W748 Luna request: the Haiku request's candidate rows and images (attached in candidate order, codex --image), answering the
+ * Gemini-style term rows the engine binds to each candidate's hashes (one strict schema per request cannot carry them). */
+export function buildP05LunaJudgeRequest({items}){
+  const base=buildP05JudgeRequest({items}),body=JSON.parse(base.userText);
+  const candidates=body.candidates.map(({protectedContextAssessmentSchema:_hashes,...row})=>row);
+  const answerFormat={verdicts:body.answerFormat.verdicts.map(row=>row.protectedContextAssessment?{...row,protectedContextAssessment:"required for a candidate with protectedContext: {entities,places,eras,exclusions}, each one {term,verdict,evidence} row per supplied term of that list, same terms in the same order; SATISFIED only when visible, VIOLATED when visibly contradicted, otherwise UNKNOWN; null for a candidate without protectedContext"}:row)};
+  return {systemText:base.systemText,userText:JSON.stringify(canonical({candidates,answerFormat,instruction:body.instruction})),imageAttachments:base.imageAttachments};
+}
 export const P05_GEMINI_ANSWER_SCHEMA=Object.freeze({type:"object",properties:{verdicts:{type:"array",items:{type:"object",properties:{index:{type:"integer"},candidateId:{type:"string"},grade:{type:"string",enum:["IDEAL","SUBSTITUTE","GENERIC","REJECT"]},score:{type:"integer",minimum:0,maximum:100},graphic:{type:"string",enum:["none","mild","graphic"]},nonFocal:{type:"boolean"},flags:{type:"array",items:{type:"string"}},reason:{type:"string"},bestScenes:{type:"array",items:{type:"object",properties:{scene:{type:"integer"},score:{type:"integer"}}}},protectedContextAssessment:protectedContextRowsSchema()},required:["index","candidateId","grade","score","graphic","nonFocal","flags","reason"]}}},required:["verdicts"]});
+export const P05_LUNA_ANSWER_SCHEMA=Object.freeze(strictAnswerSchema(P05_GEMINI_ANSWER_SCHEMA));
+const LUNA_JUDGES=new Map();/* one transport per root: its account slots are shared by every batch judge in the process */
+/** The process-wide Luna judge for a root ({config,transport}) or null when lunaJudge is off; P05 pool tasks share its account slots. */
+export function p05LunaJudgeSetup(root){return defaultLunaJudge(root);}
+function defaultLunaJudge(root){if(!LUNA_JUDGES.has(root)){const config=p05LunaJudgeConfig(demandConfig(root));LUNA_JUDGES.set(root,config?{config,transport:createP05LunaJudgeTransport({root,config})}:null);}return LUNA_JUDGES.get(root);}
 /** What changes a P05 verdict (prompt, request/answer shapes, grades, judge models) - not transport. Pair identity binds this. */
 export function p05JudgeSemanticsDigest(){return sha({version:P05_JUDGE_VERSION,system:P05_JUDGE_SYSTEM,tiebreak:{version:P05_TIEBREAK_VERSION,system:P05_TIEBREAK_SYSTEM,model:P05_TIEBREAK_MODEL,hardFlags:P05_HARD_REJECT_FLAGS},models:P05_JUDGE_MODELS,confirm:[...P05_CONFIRM_GRADES],
-  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment,applyRecordEraGate].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA,recordEra:{version:RECORD_ERA_GATE_VERSION,semantics:loadRecordDateSemantics()}});}
+  code:[buildP05JudgeRequest,buildP05GeminiJudgeRequest,buildP05LunaJudgeRequest,bindP05GeminiAnswer,bindProtectedContextAssessment,parseP05JudgeAnswer,p05VisualAssessmentFromVerdict,p05CorroborationRule,stockProviderIds,corroborationReject,buildP05TiebreakRequest,corroborateP05Assessment,applyRecordEraGate].map(fn=>fn.toString().split(String.fromCharCode(13)).join("")),schema:P05_GEMINI_ANSWER_SCHEMA,recordEra:{version:RECORD_ERA_GATE_VERSION,semantics:loadRecordDateSemantics()}});}
 
 const gradeOf=(grade,score)=>{const range=GRADE_SCORE_RANGE[grade];return Math.max(range[0],Math.min(range[1],Math.round(score)));};
 /** Bind engine-held identity fields onto Gemini's term rows (matched by index + candidateId); unmatched rows stay unbound and fail validation. */
@@ -293,7 +311,28 @@ export async function corroborateP05Assessment({assessment,candidate,requirement
   // One retry: 3.8 Flash returns transient 503/empty answers (W566C live check 2026-10-15). Only a parsed verdict is cached, so a
   // transient failure rejects this attempt (fail closed) without poisoning the cache for a later run.
   const items=[{candidateId:candidate.candidateId,candidateHash:sha(candidate),sheet,requirement}];
-  let row=null,outcome="tiebreak-unavailable",requestId=null,lastError=null;
+  let row=null,outcome="tiebreak-unavailable",requestId=null,lastError=null,haikuTried=false;
+  // W748: with Luna judging, the strict second check is Haiku (decider) -> Luna strict -> 3.8 Flash; each is another look at the same sheet.
+  const lunaSetup=context.services?.p05LunaTransport!==undefined?(context.services.p05LunaTransport?{transport:context.services.p05LunaTransport}:null):defaultLunaJudge(context.root);
+  if(lunaSetup){
+    haikuTried=true;
+    try{
+      const send=haikuTransport||context.services?.p05TiebreakHaikuTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
+      const base=buildP05JudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
+      const response=await send({root:context.root,context,model:P05_JUDGE_MODEL,effort:P05_JUDGE_EFFORT,systemText:P05_TIEBREAK_SYSTEM,userText:request.userText,jsonMode:true,imageAttachments:base.imageAttachments,maxOutputTokens:P05_JUDGE_THINKING_TOKENS+P05_JUDGE_TOKENS_PER_CANDIDATE});
+      let verdict;try{verdict=parseP05JudgeAnswer({text:String(response?.text||""),items})[0];}catch{verdict=null;}
+      if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId:response.requestId||null,outcome:null,model:P05_JUDGE_MODEL};
+    }catch(error){if(error?.code==="route-config-invalid")throw error;lastError=error;}
+    if(!row){
+      try{
+        const luna=buildP05LunaJudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
+        const catalogue=request.userText.slice(request.userText.lastIndexOf("Catalogue record"));
+        const response=await lunaSetup.transport({systemText:P05_TIEBREAK_SYSTEM,userText:luna.userText+String.fromCharCode(10)+catalogue,imageAttachments:luna.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA});
+        let verdict;try{verdict=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items})[0];}catch{verdict=null;}
+        if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId:response.sessionId||null,outcome:null,model:P05_LUNA_JUDGE_MODEL};else outcome="tiebreak-unparsed";
+      }catch(error){if(error?.code==="route-config-invalid")throw error;lastError=error;}
+    }
+  }
   for(let attempt=0;attempt<2&&!row;attempt++){
     let response,retryError=null;
     try{response=await send({episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_GEMINI_ANSWER_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}
@@ -307,7 +346,7 @@ export async function corroborateP05Assessment({assessment,candidate,requirement
   // W724 (user rule 2026-10-18, P12 W648: "If 3.8 isn't available haiku can be used in place so as to not stop production"): Haiku 5.5,
   // another model family than the Flash-Lite judge, runs the same strict second check on the same sheet when 3.8 Flash gives no
   // verdict. EP001 2026-10-23/24: 3.8 Flash answered 503 (overloaded) on 70 of 89 escalations and each became a permanent REJECT.
-  if(!row){
+  if(!row&&!haikuTried){
     try{
       const send=haikuTransport||context.services?.p05TiebreakHaikuTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
       const base=buildP05JudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
@@ -352,7 +391,7 @@ function judgeCeiling(root){const routing=JSON.parse(fs.readFileSync(path.join(r
  * Batch judge for one requirement's rows ({candidate,requirement,sheet,judgementKey}), called through the W564 coordinator.
  * Splits a batch that would leave the cheap band, caches every VALUE verdict by judgement key, returns assessments in order.
  */
-export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate=null,geminiTransport,haikuConcurrency=Infinity}={}){
+export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate=null,geminiTransport,lunaTransport,haikuConcurrency=Infinity}={}){
   // W718: Gemini judging is paced by shared admission (route p05-gemini-judge); Haiku fallback keeps its own cap (p05-claude-judge,
   // at most 12) so a Gemini outage never sends the whole judge concurrency to the Claude account at once.
   let haikuActive=0;const haikuWaiting=[];
@@ -362,6 +401,11 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
   // Gemini's accepts and its unparsed answers, and Haiku's grade wins. A test that injects only a Claude transport runs Haiku alone.
   const gemini=geminiTransport!==undefined?geminiTransport:context.services?.p05GeminiTransport!==undefined?context.services.p05GeminiTransport
     :(transport||context.services?.p05ClaudeTransport)?null:async input=>(await import("./llm_client.mjs")).runLlmTask(context.root,P05_GEMINI_JUDGE_TASK,input);
+  // W748: an injected Luna transport needs the lunaJudge config; a test that injects only Claude/Gemini transports runs without Luna.
+  const injectedLuna=lunaTransport!==undefined?lunaTransport:context.services?.p05LunaTransport;
+  const injectedConfig=()=>{const config=p05LunaJudgeConfig(demandConfig(context.root));if(!config)throw fail("SCHEMA_MISMATCH","an injected Luna judge needs p05_demand.json lunaJudge");return config;};
+  const lunaSetup=injectedLuna!==undefined?(injectedLuna?{config:injectedConfig(),transport:injectedLuna}:null)
+    :(transport||context.services?.p05ClaudeTransport||geminiTransport!==undefined||context.services?.p05GeminiTransport!==undefined)?null:defaultLunaJudge(context.root);
   return async function judgeBatch(rows){
     const send=transport||context.services?.p05ClaudeTransport||(await import("./claude_local_client.mjs")).callClaudeLocal;
     const count=estimate||context.services?.estimateClaudeInputTokens||(await import("./claude_session_bridge.mjs")).estimateClaudeInputTokens;
@@ -400,11 +444,40 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
       if(verdicts.every(row=>row.status==="UNKNOWN"&&row.reason===P05_NOT_JSON))throw fail(P05_GEMINI_MALFORMED,"P05 Gemini judge answer is not JSON",{retryable:true,malformed:true,detail:`finish=${response.finishReason||"none"} chars=${response.text.length}`});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_GEMINI_JUDGE_MODEL,requestId,receipt:{provider:"gemini",selectedModel:P05_GEMINI_JUDGE_MODEL,requestId,usage:response.usage||{available:false},responseHash:sha(response.text),judgedAt:new Date().toISOString()}}));
     };
+    const lunaJudge=async part=>{
+      const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet,requirement:row.requirement}));
+      const request=buildP05LunaJudgeRequest({items});
+      const response=await lunaSetup.transport({systemText:request.systemText,userText:request.userText,imageAttachments:request.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA});
+      const requestId=response.sessionId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
+      return part.map((row,index)=>({verdict:verdicts[index],model:P05_LUNA_JUDGE_MODEL,requestId,receipt:{provider:"codex-subscription",transport:"codex-exec",selectedModel:P05_LUNA_JUDGE_MODEL,reasoningEffort:lunaSetup.config.reasoningEffort,accountId:response.accountId||null,requestId,responseHash:response.responseHash||sha(response.text),durationMs:response.durationMs??null,judgedAt:new Date().toISOString()}}));
+    };
     const finalize=(row,judged,confirmation)=>{
       const receipt={...judged.receipt,confirmation};
       if(judged.verdict.status==="VALUE")cache.write(row.judgementKey,{verdict:judged.verdict,sheet:row.sheet,receipt});
       return p05VisualAssessmentFromVerdict({verdict:judged.verdict,sheet:row.sheet,requestId:judged.requestId,judgementKey:row.judgementKey,model:judged.model});
     };
+    // W748: Luna first. Haiku decides a near miss (Luna REJECT inside lunaJudge.secondOpinion's score band without a hard flag) and a row
+    // Luna could not parse; with no Haiku answer Luna's verdict stands (a reject only means more searching). No Codex account -> Gemini.
+    let lunaFallback=null;
+    if(lunaSetup){
+      let lunaFirst=null;
+      try{lunaFirst=await lunaJudge(rows);}catch(error){if(error?.code==="route-config-invalid"||error?.code==="SCHEMA_MISMATCH")throw error;lunaFallback=String(error?.code||error?.errorClass||"LUNA_ERROR");}
+      if(lunaFirst&&lunaFirst.every(judged=>judged.verdict.status!=="VALUE")){lunaFallback="LUNA_UNPARSED";lunaFirst=null;}
+      if(lunaFirst){
+        const band=lunaSetup.config.secondOpinion;
+        const nearMiss=index=>{const v=lunaFirst[index].verdict;return v.status==="VALUE"&&v.grade==="REJECT"&&v.score>=band.minScore&&v.score<=band.maxScore&&!v.flags.some(flag=>band.hardFlags.includes(flag));};
+        const decide=rows.map((_,index)=>lunaFirst[index].verdict.status!=="VALUE"||nearMiss(index)?index:-1).filter(index=>index>=0);
+        const decided=new Map();let deciderUnavailable=null;
+        if(decide.length){try{(await haiku(decide.map(index=>rows[index]))).forEach((judged,k)=>decided.set(decide[k],judged));}
+          catch(error){if(!P05_CLAUDE_UNAVAILABLE.has(error?.code)&&!P05_CLAUDE_UNAVAILABLE.has(error?.errorClass))throw error;deciderUnavailable=String(error.code||error.errorClass);}}
+        return rows.map((row,index)=>{
+          const l=lunaFirst[index],h=decided.get(index),firstPass={model:l.model,grade:l.verdict.grade??null,score:l.verdict.score??null,requestId:l.requestId,...(l.verdict.status!=="VALUE"?{reason:String(l.verdict.reason||"no verdict").slice(0,240)}:{})};
+          if(h&&h.verdict.status==="VALUE")return finalize(row,{...h,receipt:{...h.receipt,firstPass}},l.verdict.status!=="VALUE"?"haiku-after-luna-unknown":h.verdict.grade===l.verdict.grade?"haiku-agreed":"haiku-decided");
+          if(l.verdict.status==="VALUE")return finalize(row,{...l,receipt:{...l.receipt,...(decide.includes(index)?{decider:deciderUnavailable?"unavailable":"no-verdict",...(deciderUnavailable?{deciderUnavailable}:{})}:{})}},"luna-decided");
+          return finalize(row,h||l,"unknown");
+        });
+      }
+    }
     let first=null,geminiFallback=null,geminiFallbackDetail=null;
     // Google's free tier throttles bursts with quota-less 429s and 503s while every key is far inside its own limits (EP001 P05
     // 2026-10-23: keys at 2-33 of 490 requests/day, 102 such 429s + 67 503s, 410 batches handed to Haiku after one retry).
@@ -417,7 +490,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
           if(error?.malformed)malformed++;
           if(!p05Retryable(error)||attempt+1>=P05_GEMINI_ATTEMPTS||malformed>P05_GEMINI_MALFORMED_RETRIES||waited+delay>P05_GEMINI_RETRY_BUDGET_MS){geminiFallback=String(error?.errorClass||error?.code||"GEMINI_ERROR");geminiFallbackDetail=error?.detail||null;break;}
           await sleep(delay);waited+=delay;}}}
-    if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback,...(geminiFallbackDetail?{geminiFallbackDetail}:{})}},gemini?"haiku-after-gemini-failure":"haiku-only"));
+    if(!first)return (await haiku(rows)).map((judged,index)=>finalize(rows[index],{...judged,receipt:{...judged.receipt,geminiFallback,...(geminiFallbackDetail?{geminiFallbackDetail}:{}),...(lunaFallback?{lunaFallback}:{})}},gemini?"haiku-after-gemini-failure":"haiku-only"));
     const confirm=first.map((judged,index)=>judged.verdict.status!=="VALUE"||P05_CONFIRM_GRADES.has(judged.verdict.grade)?index:-1).filter(index=>index>=0);
     const second=new Map();let claudeUnavailable=null;
     if(confirm.length){try{(await haiku(confirm.map(index=>rows[index]))).forEach((judged,k)=>second.set(confirm[k],judged));}
@@ -425,7 +498,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
     return rows.map((row,index)=>{
       const g=first[index],h=second.get(index),firstPass={model:g.model,grade:g.verdict.grade??null,requestId:g.requestId,...(g.verdict.status!=="VALUE"?{reason:String(g.verdict.reason||"no verdict").slice(0,240)}:{})};
       if(h&&h.verdict.status==="VALUE")return finalize(row,{...h,receipt:{...h.receipt,firstPass}},g.verdict.status!=="VALUE"?"haiku-after-gemini-unknown":h.verdict.grade===g.verdict.grade?"confirmed":"overridden");
-      if(g.verdict.status==="VALUE")return finalize(row,{...g,receipt:{...g.receipt,claudeUnavailable}},confirm.includes(index)?"unconfirmed":"gemini-decided");
+      if(g.verdict.status==="VALUE")return finalize(row,{...g,receipt:{...g.receipt,claudeUnavailable,...(lunaFallback?{lunaFallback}:{})}},confirm.includes(index)?"unconfirmed":"gemini-decided");
       return finalize(row,h||g,"unknown");
     });
   };
@@ -450,7 +523,10 @@ export function createP05ClaudeVisualJudge({context,state,cache,dispatch,preview
     const sheet=await buildP05JudgeSheet({root:context.root,episode:context.episode,file,mediaKind,durationMs,scenes:index?.scenes||null,sceneDir:index?.dir||null,previewFiles});
     const judgementKey=p05JudgementKey({sheet,requirement});
     let assessment;
-    const cached=cache.read(judgementKey);
+    // W748: Gemini Flash-Lite accepts were where its errors were (director check 2026-10-25: accepts describing things not in the
+    // frame); with Luna on, a cached Gemini accept is judged again. Cached rejects stay (Luna agreed on 95 of 96).
+    const lunaOn=context.services?.p05LunaTransport!==undefined?Boolean(context.services.p05LunaTransport):Boolean(defaultLunaJudge(context.root));
+    const stored=cache.read(judgementKey),cached=stored&&lunaOn&&stored.receipt?.provider==="gemini"&&ACCEPT_GRADES.has(stored.verdict?.grade)?null:stored;
     // A pair answered from the cache or by an identical in-flight judgement never arrives at its coordinator: release it first so
     // the rest of its requirement's batch is not held waiting for it.
     if(cached||cache.inflight.has(judgementKey))release({candidate,requirement});

@@ -1,0 +1,118 @@
+// W748 (user 2026-10-25: "test if luna on xhigh can be a good fast substitute for our review lanes ... it may become first choice
+// above gemini"; then "Yes: build W748"): gpt-6-luna on the Codex subscription is the first P05 visual judge. Measured on 192 real
+// EP001 pairs: 82.6 pairs/min, 0 failed calls (16 pairs/call, 2 calls per account), while the free Gemini Flash-Lite judge ran at
+// 0-40 ok/min under 429 waves. This transport launches the repo-pinned Codex CLI (the global CLI hides gpt-6 models) with the sheets
+// as image attachments, rotates the Codex accounts, and parks an account that reports a usage or rate limit.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawn as nodeSpawn} from "node:child_process";
+import {codexAccounts,codexAccountHome,codexCooldownMarker,parseCooldownMarker,codexAccountIds} from "./codex_accounts.mjs";
+import {codexCliLauncher,classifyCodex} from "./codex_text_client.mjs";
+import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
+
+const fail=(code,message,extra={})=>Object.assign(new Error(message),{code,errorClass:code,...extra});
+const EFFORTS=new Set(["medium","high","xhigh"]);
+
+/** Fail-closed reader for p05_demand.json lunaJudge; absent or enabled:false means the judge order is Gemini first (declared). */
+export function p05LunaJudgeConfig(demandConfig){
+  const value=demandConfig?.lunaJudge;
+  if(value===undefined||value?.enabled===false)return null;
+  const second=value?.secondOpinion;
+  const ok=value&&value.enabled===true&&value.model==="gpt-6-luna"&&EFFORTS.has(value.reasoningEffort)&&Number.isSafeInteger(value.perAccount)&&value.perAccount>=1&&value.perAccount<=4
+    &&Number.isSafeInteger(value.timeoutMs)&&value.timeoutMs>=30000&&value.timeoutMs<=900000&&Number.isSafeInteger(value.rateLimitCooldownMs)&&value.rateLimitCooldownMs>0&&Number.isSafeInteger(value.quotaCooldownMs)&&value.quotaCooldownMs>0
+    &&second&&Number.isSafeInteger(second.minScore)&&Number.isSafeInteger(second.maxScore)&&second.minScore>=0&&second.maxScore<=59&&second.minScore<=second.maxScore&&Array.isArray(second.hardFlags)
+    &&Array.isArray(value.accounts)&&value.accounts.length>0&&value.accounts.every(id=>codexAccountIds().includes(id))&&new Set(value.accounts).size===value.accounts.length;
+  if(!ok)throw fail("SCHEMA_MISMATCH","p05_demand.json lunaJudge is malformed");
+  return value;
+}
+
+// OpenAI structured output is strict: every property required, no extras. Optional answer fields become nullable instead.
+export function strictAnswerSchema(schema){
+  const walk=node=>{
+    if(!node||typeof node!=="object")return node;
+    if(Array.isArray(node))return node.map(walk);
+    const out=Object.fromEntries(Object.entries(node).map(([key,value])=>[key,key==="properties"?Object.fromEntries(Object.entries(value).map(([name,child])=>[name,walk(child)])):walk(value)]));
+    if(out.type==="object"&&out.properties){
+      const required=new Set(node.required||[]);
+      for(const [name,child] of Object.entries(out.properties))if(!required.has(name))out.properties[name]={anyOf:[child,{type:"null"}]};
+      out.required=Object.keys(out.properties);out.additionalProperties=false;
+    }
+    return out;
+  };
+  return walk(schema);
+}
+
+// User 2026-10-25: "we can stick to accounts B and C for now" -> lunaJudge.accounts names the Codex accounts the judge may use.
+function accountState(root,clock,allowed){
+  return codexAccounts().filter(row=>allowed.includes(row.id)).map(row=>{
+    let home;try{home=codexAccountHome(row.id);}catch{return null;}
+    if(!fs.existsSync(path.join(home,"auth.json")))return null;
+    let until=0;try{until=parseCooldownMarker(fs.readFileSync(codexCooldownMarker(root,row.id),"utf8"));}catch{until=0;}
+    return {id:row.id,home,until:Number.isFinite(until)?until:Infinity,eligible:!(until>clock())};
+  }).filter(Boolean);
+}
+
+/**
+ * Judge transport: ({systemText,userText,imageAttachments,schema}) -> {text,accountId,sessionId,responseHash,durationMs}.
+ * A batch waits for a free account slot (perAccount per account); a rate or usage limit parks that account (cooldown marker in
+ * <root>/.tmp, the same markers lane.sh and the Luna text route read) and the batch moves to the next account. No eligible
+ * account -> LUNA_UNAVAILABLE, which the batch judge answers with the Gemini-first path.
+ */
+export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clock=Date.now,env=process.env,launcher=null}={}){
+  const busy=new Map(),waiting=[];
+  const release=id=>{busy.set(id,(busy.get(id)||1)-1);const next=waiting.shift();if(next)next();};
+  const acquire=async(tried)=>{
+    for(;;){
+      const accounts=accountState(root,clock,config.accounts).filter(row=>row.eligible&&!tried.has(row.id));
+      if(!accounts.length)throw fail("LUNA_UNAVAILABLE",tried.size?"every eligible Codex account failed this Luna judge batch":"no Codex account is eligible for the Luna judge");
+      const free=accounts.filter(row=>(busy.get(row.id)||0)<config.perAccount).sort((a,b)=>(busy.get(a.id)||0)-(busy.get(b.id)||0));
+      if(free.length){busy.set(free[0].id,(busy.get(free[0].id)||0)+1);return free[0];}
+      await new Promise(resolve=>waiting.push(resolve));
+    }
+  };
+  const park=(account,ms)=>{const file=codexCooldownMarker(root,account.id);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,new Date(clock()+ms).toISOString());};
+  const cli=launcher||codexCliLauncher(root,env,resolveCodexLauncher);
+  const once=(account,{systemText,userText,imageAttachments,schema})=>new Promise((resolve,reject)=>{
+    const scratch=path.join(root,"build","runtime","codex-judge",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});
+    const schemaFile=path.join(scratch,"schema.json"),output=path.join(scratch,"answer.json");fs.writeFileSync(schemaFile,JSON.stringify(schema),{flag:"wx"});
+    const argv=[...cli.args,"exec","--json","--ephemeral","--skip-git-repo-check","-m",config.model,"-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort="${config.reasoningEffort}"`,
+      "-c","notify=[]","-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false","-c","features.shell_tool=false","-c","features.unified_exec=false",
+      "--output-schema",schemaFile,"-o",output,...(imageAttachments?.length?["--image",imageAttachments.map(row=>path.resolve(root,row.path)).join(",")]:[]),"-"];
+    const childEnv={...env,CODEX_HOME:account.home};for(const key of ["OPENAI_API_KEY","CODEX_API_KEY","OPENAI_BASE_URL","OPENAI_ORG_ID","OPENAI_PROJECT_ID"])delete childEnv[key];
+    const started=clock();let jsonl="",stderr="",timedOut=false;
+    const child=spawnImpl(cli.command,argv,{cwd:root,env:childEnv,shell:false,windowsHide:true,stdio:["pipe","pipe","pipe"]});
+    child.stdout?.on("data",chunk=>{jsonl+=chunk;if(jsonl.length>4*1024*1024)child.kill();});child.stderr?.on("data",chunk=>{stderr=(stderr+chunk).slice(-2000);});
+    const timer=setTimeout(()=>{timedOut=true;child.kill();},config.timeoutMs);
+    child.once("error",error=>{clearTimeout(timer);reject(fail("TRANSPORT_FAILURE",`Codex judge launch failed: ${error.message}`));});
+    child.once("close",code=>{
+      clearTimeout(timer);
+      const cleanup=()=>{try{fs.rmSync(scratch,{recursive:true,force:true});}catch{/* scratch is swept by the runtime sweep */}};
+      const events=jsonl.split(/\r?\n/).filter(Boolean).map(line=>{try{return JSON.parse(line);}catch{return null;}}).filter(Boolean);
+      if(timedOut){cleanup();return reject(fail("TRANSPORT_FAILURE","Codex judge call timed out",{retryable:true}));}
+      let text="";try{text=fs.readFileSync(output,"utf8");}catch{/* missing answer handled below */}
+      const failed=code!==0||events.some(event=>/^(error|turn\.failed)$/.test(String(event.type||"")));
+      if(failed||!text.trim()){const errorCode=classifyCodex(events),detail=String(events.filter(event=>/error|failed/.test(String(event.type||""))).map(event=>event.message||event.error?.message||"").join(" | ")||`exit ${code}: ${stderr.trim().split(/\r?\n/).slice(-3).join(" ")}`).slice(0,300);cleanup();return reject(fail(errorCode,`Codex judge call failed (${errorCode}): ${detail}`,{accountId:account.id,detail,retryable:errorCode!=="AUTH_UNAVAILABLE"}));}
+      const session=events.find(event=>event.thread_id||event.session_id);
+      cleanup();
+      resolve({text,accountId:account.id,sessionId:session?.thread_id||session?.session_id||null,responseHash:crypto.createHash("sha256").update(text).digest("hex"),durationMs:clock()-started,usage:events.findLast?.(event=>event.usage)?.usage||null});
+    });
+    child.stdin?.end(`${systemText}\n\n${userText}`);
+  });
+  return async function lunaJudge(request){
+    const tried=new Set(),failures=[];
+    for(;;){
+      let account;
+      try{account=await acquire(tried);}catch(error){if(failures.length)error.message+=`: ${failures.join(" ; ")}`;throw error;}
+      tried.add(account.id);
+      try{return await once(account,request);}
+      catch(error){
+        failures.push(`${account.id} ${error.message}`.slice(0,320));
+        if(error.code==="RATE_LIMIT")park(account,config.rateLimitCooldownMs);
+        else if(error.code==="QUOTA_EXHAUSTED")park(account,config.quotaCooldownMs);
+        else if(error.code==="AUTH_UNAVAILABLE")park(account,config.quotaCooldownMs);
+        else if(error.code!=="TRANSPORT_FAILURE")throw error;
+      }finally{release(account.id);}
+    }
+  };
+}
