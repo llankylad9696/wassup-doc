@@ -714,7 +714,7 @@ fixture; every future engine release replays it A01->P13 (reusing paid/model out
 scored per stage (valid output, wall clock vs budget, quality checks, render diff vs the last accepted release) before the
 release may reach a live channel. A stage scorecard (pass/fail, minutes, defects found, fix commit) is kept per validation pass.
 
-### 2026-10-26 Engine pulse inside the agent (W765)
+## 2026-10-26 Engine pulse inside the agent; every stage monitored by outcome (user, W765)
 User (verbatim): "as always make speed and efficiency fixes and enhancements as they need to be. I think the agent needs a pulse also
 to ensure it's all working as intended catching things early the entire engine aswell".
 Decision (director): the outcome pulse (W727) moves into the engine and runs in the autopilot watch loop every tick; every stage in
