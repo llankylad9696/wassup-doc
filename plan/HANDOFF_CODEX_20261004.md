@@ -8168,3 +8168,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - UPDATE 622a (user, ~23:20): current EP001 = VALIDATION episode (DECISIONS row). Order: draft P04->P13 -> authoring A01-A04
   rerun on same topic -> A05 (user's existing EP001 voice id) -> full chain again -> exit when one A01->P13 pass needs zero
   intervention. Then a clean real EP001 (archive the validation state).
+
+## UPDATE 623 (2026-10-26 ~00:25 SAST) Ship f-1 refused by the W611 train (lanes in flight); fail-fast reorder; W759 closed
+- Ship f-1 exited 3 at 00:07: W611 release train found uncollected lane work (W759 leftover addendum, W760, W762). It first spent
+  25 min in the qualification lineage read (18 s standalone: contention with 5 lanes, not a code defect). Fix 4e75c099a: the train
+  check now runs BEFORE the lineage read. Autopilot is still paused (pause request in place); the draft waits for the batch.
+- Decision: keep the batched train (W611). The draft validates the WHOLE batch, so ship once after W751a, W755a, W760, W762, W757b
+  are collected (+ W763 dispatched after W755a/W751a; it joins before P07). Then: ship -> clear pause -> draft P04->P13.
+- W759 post-collection addendum (Remotion templates + Elements digests, 1,934 pages) collected 4e75c099a; W759 closed.
+  lane_close now accepts cherry-picked collections (0bd7585a7, test extended).
+- W757b collection in progress in its worktree: director widened the Remotion grant to every official remotion.dev page and
+  remotion-dev repository; package.json "UNLICENSED" third-party rows get the same user-risk basis as NONE (label kept truthful);
+  CUSTOM stays a gap. Census regen + test running (task bfvtlbrxj); then copy the 5 files into main and commit.
+- Mandate made durable: CLAUDE.md "VALIDATION EPISODE" paragraph + memory project_validation_episode_20261025.md. User 2026-10-26:
+  keep working through compaction; at 5-hour exhaustion wait for reset and continue.
+- Next: collect W757b; watch lanes (monitor to re-arm); write W764 canary + stage scorecard order; ship when the train is clear.
