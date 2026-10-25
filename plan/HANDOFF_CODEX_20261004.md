@@ -8032,3 +8032,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   when every pair arrived; a pair blocked on a cross-group candidateGate could deadlock). If EVENT_LOOP_DRAINED recurs, inspect that.
 - ship_20261025e -> plan/orders/W449/ship_20261025e_runner.out (monitor bajonbi76). New engine identity clears the held retry.
 - Quota 16:00: 5h 14%, weekly 15% (fresh window). Next: adoption -> P05 rerun -> watch concurrencyLimit -> P06 vs 0.55.
+
+## UPDATE 614 (2026-10-25 ~16:35 SAST) ship e adopted (affce06); W751 full-catalog lanes running; hold before P07 armed
+- ship_20261025e adopted 16:25 (hotfix a503b1949). Rebind/watcher restart in progress; P05 should rerun from cache on the new
+  engine (held retry cleared by the new engine identity). Route requal in ship: p12-actual-media QUALIFIED; p09-audio was
+  INVALID (7-day benchmark approval lapsed 08:26Z) -> director renewed, live requal QUALIFIED (8eed2828c, ships in batch f).
+- User asked: full HyperFrames registry available to every channel, chosen per beat; one batch ship; then episode. Design
+  plan/orders/W751/W751.opus.md (448 items; W69 46 ports are SVG stand-ins; channel policy decides; channel catalogPolicy review
+  after qualification - Titanic Works preferItems = the 46). Lanes dispatched 16:33 via lane.sh (Luna xhigh):
+  W751a index+intake+qualification, W751b treatment surface + P07/P08 selection, W751c P10 registry-native emission.
+  Collect: plan/tools/collect_lane.sh --merge per lane; then add shared rows (gate tiers, affected_tests, package scripts) from
+  the reports; director channel catalogPolicy review (design item 7); batch ship f incl. P05 speed tuning + treatment requal.
+- Director hold: scratchpad hold_before_p07.mjs (task brnkbryfw) writes build/runtime/autopilot_pause_request.json in the CHANNEL
+  when a new P06 receipt appears, so the watcher stops at P07. CLEAR THAT FILE right before ship f starts the new watcher.
+- W750 (Remotion map): port gap elements post-EP001; Cesium terrain flyover as sidecar. RAM: 19 orphaned monitor tails killed.
+- Monitor bd1qhvhsd (ship e tail, P05 key lines, lane reports).
