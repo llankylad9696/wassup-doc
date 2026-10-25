@@ -1,0 +1,15 @@
+# Entry point
+
+- URL: https://www.remotion.dev/docs/terminology/entry-point
+- Fetched: 2026-10-25
+- Ecosystem: remotion
+
+## Digest
+
+Documentation page titled “Entry point”; section headings below identify the documented subjects. The digest records page identity and structure; the official source has the detailed instructions, options, and examples.
+
+## Page structure
+
+# Entry point
+## Which entry point is being used? ​
+## In the Player ​

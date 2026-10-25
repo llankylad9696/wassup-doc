@@ -1,0 +1,17 @@
+# OpenGL renderer
+
+- URL: https://www.remotion.dev/docs/options/gl
+- Fetched: 2026-10-25
+- Ecosystem: remotion
+
+## Digest
+
+Documentation page titled “OpenGL renderer”; section headings below identify the documented subjects. The digest records page identity and structure; the official source has the detailed instructions, options, and examples.
+
+## Page structure
+
+# OpenGL renderer v 2.6.5
+## CLI flag ​
+## APIs that have this option ​
+## Config file ​
+## See also ​

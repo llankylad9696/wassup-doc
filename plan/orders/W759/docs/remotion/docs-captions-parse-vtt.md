@@ -1,0 +1,20 @@
+# parseVtt()
+
+- URL: https://www.remotion.dev/docs/captions/parse-vtt
+- Fetched: 2026-10-25
+- Ecosystem: remotion
+
+## Digest
+
+Documentation page titled “parseVtt()”; section headings below identify the documented subjects. The digest records page identity and structure; the official source has the detailed instructions, options, and examples.
+
+## Page structure
+
+# parseVtt() v 4.0.537
+## API ​
+### input ​
+## Return value ​
+### captions ​
+## Behavior ​
+## Compatibility ​
+## See also ​

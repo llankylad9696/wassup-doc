@@ -1,0 +1,16 @@
+# @remotion/openai-whisper
+
+- URL: https://www.remotion.dev/docs/openai-whisper/
+- Fetched: 2026-10-25
+- Ecosystem: remotion
+
+## Digest
+
+Documentation page titled “@remotion/openai-whisper”; section headings below identify the documented subjects. The digest records page identity and structure; the official source has the detailed instructions, options, and examples.
+
+## Page structure
+
+# @remotion/openai-whisper v 4.0.217
+## APIs ​
+## License ​
+## See also ​
