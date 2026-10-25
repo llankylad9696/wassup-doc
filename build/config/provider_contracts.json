@@ -271,6 +271,22 @@
       "rightsPolicy": "OpenStreetMap data is ODbL; display ? OpenStreetMap contributors and retain OSM object link",
       "probeEvidence": "plan/orders/W753b/probes/nominatim.recorded.json"
     },
+    "geonames": {
+      "endpoint": "https://secure.geonames.org",
+      "officialDocs": [
+        "https://www.geonames.org/export/geonames-search.html",
+        "https://www.geonames.org/export/web-services.html",
+        "https://www.geonames.org/export/JSON-webservices.html",
+        "https://www.geonames.org/export/"
+      ],
+      "auth": "GEONAMES_USERNAME query parameter; HTTPS secure endpoint",
+      "operations": ["searchJSON", "getJSON"],
+      "queryProfile": "name plus requirement-supplied featureClass, featureCode and countryBias; maxRows 10",
+      "responseShape": "searchJSON.geonames[] and getJSON.geoname with geonameId, name, lat, lng, countryCode, fcl and fcode",
+      "rightsPolicy": "CC-BY-4.0; attach license and GeoNames attribution to every value",
+      "ratePolicy": "Free tier: 1,000 credits per hour and 10,000 per day per username; one request per second, one concurrent request",
+      "docsCheckedOn": "2026-10-25"
+    },
     "protomaps": {
       "endpoint": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt",
       "officialDocs": [
@@ -282,6 +298,24 @@
       ],
       "responseShape": "MVT tile bytes assembled by map_tiles.mjs",
       "rightsPolicy": "OSM ODbL via Protomaps; preserve © OpenStreetMap contributors, Protomaps attribution"
+    }
+  },
+  "model3dProviders": {
+    "sketchfab": {
+      "endpoint": "https://api.sketchfab.com/v3",
+      "officialDocs": [
+        "https://docs.sketchfab.com/data-api/v3/index.html",
+        "https://sketchfab.com/developers/download-api/downloading-models",
+        "https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/",
+        "https://sketchfab.com/licenses"
+      ],
+      "auth": "Authorization: Token SKETCHFAB_API_TOKEN",
+      "operations": ["GET /search?type=models&downloadable=true", "GET /models/{uid}/download"],
+      "responseShape": "search.results[] model uid, name, viewerUrl, isDownloadable, license and user; download response gltf/usdz temporary URLs",
+      "rightsPolicy": "Accept CC0/public domain, CC BY, CC BY-SA without NC/ND, and Sketchfab Standard; preserve author, raw license, model URL and attribution; reject all other licenses",
+      "ratePolicy": "No numerical quota identified in checked API docs; serialize at one request per second and honor 429/Retry-After",
+      "probeDownloadLimitBytes": 50000000,
+      "docsCheckedOn": "2026-10-25"
     }
   },
   "archiveSources": {

@@ -155,6 +155,7 @@ export function writeRenderInputAtomic({root = ROOT, renderGraph, assetClosure} 
 
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {applyLookLayerToBeats,applyLookLayerToRenderGraph} from "./lib/p10_look_layer.mjs";
 import {sha256File} from "./lib/render_fingerprint.mjs";
 import {adaptS22RenderGraphInputs} from "./lib/p_render_adapters.mjs";
 import {resolveTreatmentFallbacks} from "./lib/treatment_fallback.mjs";
@@ -271,6 +272,9 @@ export async function produceP10(context,{generation=null}={}){
     const rebound=await bindPVisualIntegrity({renderGraph:finalGraph,assetManifest:enhanced.assetManifest,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy,root:context.root});
     compiled.renderGraph=rebound.renderGraph;compiled.assetClosure=rebound.assetClosure;finalAssets=enhanced.assetManifest;
   }
+  const lookLayer=applyLookLayerToBeats({context,allocation:boundAllocation,chapters:alignment.chapters,channelIdentity:context.profile});
+  const lookBound=applyLookLayerToRenderGraph({renderGraph:compiled.renderGraph,lookLayer,assetManifest:finalAssets});
+  compiled.renderGraph=lookBound.renderGraph;compiled.assetClosure=lookBound.assetClosure;
   const numberAudit=validateOnScreenNumbers({renderGraph:compiled.renderGraph,claims:scriptPackage});
   if(!numberAudit.ok){const findings=numberAudit.findings.slice(0,20);throw Object.assign(new Error(`P10 on-screen numbers lack claim support: ${JSON.stringify(findings)}`),{code:"QA_BLOCK",findings});}
   const stillRows=[...new Set([...derivationByCandidate.keys(),...targetByCandidate.keys()])].map(candidateId=>{

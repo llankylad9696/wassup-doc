@@ -15,6 +15,7 @@ import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_so
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
+import {addSpatialCatalogCandidates} from "./lib/p_spatial_routing.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
@@ -469,6 +470,7 @@ export async function produceP04(context){
     const bank=JSON.parse(fs.readFileSync(shotBankPath,"utf8").replace(/^\uFEFF/,"")),beats=JSON.parse(fs.readFileSync(beatsPath,"utf8").replace(/^\uFEFF/,""));
     frontier=mergeShotBankCandidates(frontier,opportunities.items,bank,beats);
   }
+  frontier=await addSpatialCatalogCandidates({context,requirements:opportunities.items,frontier});
   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
   if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});

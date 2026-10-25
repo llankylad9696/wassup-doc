@@ -11,6 +11,8 @@ import {eurostatAdapter} from "./data_adapters/eurostat.mjs";
 import {oecdSdmxAdapter} from "./data_adapters/oecd-sdmx.mjs";
 import {naturalEarthAdapter} from "./data_adapters/natural-earth.mjs";
 import {nominatimAdapter} from "./data_adapters/nominatim.mjs";
+import {geonamesAdapter} from "./data_adapters/geonames.mjs";
+import {sketchfabAdapter} from "./data_adapters/sketchfab.mjs";
 
 export const DATA_SOURCE_REGISTRY_FILE = "build/config/data_source_registry.json";
 export const EVIDENCE_FED_DATA_KINDS = Object.freeze(["entity", "numeric-series", "paired-states", "source-claim"]);
@@ -51,6 +53,8 @@ export const DATA_SOURCE_ADAPTERS = Object.freeze({
   "oecd-sdmx-v1": oecdSdmxAdapter,
   "natural-earth-v1": naturalEarthAdapter,
   "nominatim-search-v1": nominatimAdapter,
+  "geonames-search-v1": geonamesAdapter,
+  "sketchfab-data-api-v3": sketchfabAdapter,
 });
 
 export function validateDataSourceRegistry(registry) {
@@ -205,7 +209,8 @@ export async function resolveDataKind({registry, ranking, demand, root, transpor
     if (!ranked.selected) { attempts.push({sourceId: ranked.sourceId, rank: ranked.rank, status: "skipped", code: ranked.code, message: source?.disabledReason ?? ranked.reason, cached: false, nextEligibleAt: null, exchanges: []}); continue; }
     if (resolved) { attempts.push({sourceId: ranked.sourceId, rank: ranked.rank, status: "skipped", code: "RESOLVED_EARLIER", message: null, cached: false, nextEligibleAt: null, exchanges: []}); continue; }
     attempted = true;
-    const key = `${source.id}\0${normalizeLabel(demand.label)}`;
+    const requirement = demand.requirement ?? demand.opportunity ?? demand;
+    const key = `${source.id}\0${normalizeLabel(demand.label)}${source.adapter === "geonames-search-v1" ? `\0${canonicalHash(requirement)}` : ""}`;
     let outcome = cache.get(key), cached = Boolean(outcome);
     if (!outcome) {
       try {
@@ -214,7 +219,7 @@ export async function resolveDataKind({registry, ranking, demand, root, transpor
           if (wait > 0) await sleep(wait);
           lastCallAt.set(source.id, now().getTime());
         }
-        outcome = {ok: true, result: await adapters[source.adapter]({label: demand.label, source, root, transport})};
+        outcome = {ok: true, result: await adapters[source.adapter]({label: demand.label, source, root, transport, requirement})};
       } catch (error) { const classified = classifyAdapterError(error); outcome = {ok: false, error: classified}; }
       cache.set(key, outcome);
     }

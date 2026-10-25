@@ -12,6 +12,7 @@ import {validate as validateSchema} from "./schema_check.mjs";
 import {loadFairUsePolicy,sourceCreditCss,sourceCreditHtml} from "./fair_use_fallback.mjs";
 import {syntheticLabelCss,syntheticLabelHtml} from "./synthetic_labels.mjs";
 import {applyLookGrade} from "./look_grade.mjs";
+import {applyLookGradeToMediaStyle} from "./p10_look_layer.mjs";
 import {titleSafeInsets} from "./adaptive_contract.mjs";
 
 export function pTitleSafeZoneCss(width,height){
@@ -174,7 +175,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
       const fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId},params:node.treatmentParameters||{},context:{node,asset,chapter:chapterInput,sourcePath:rel,sourceHash:node.sourceHash,sourceGrade:asset.sourceGrade||asset.geometry||null}});
       const windowRow=nodeWindow,hasWindow=kind==="video"&&Number.isInteger(windowRow?.sourceOffsetMs);
       const nodeStart=Math.max(node.wordStartMs,chapterInput.presentationStartMs),nodeEnd=Math.min(node.wordEndMs,chapterInput.presentationEndMs),mediaStartMs=hasWindow?windowRow.sourceOffsetMs+(nodeStart-node.wordStartMs):Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0);
-      const framingStyle=pVisualFramingStyle(node);
+      const framingStyle=applyLookGradeToMediaStyle(node,pVisualFramingStyle(node));
       const source=kind==="video"?(hasWindow?`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" style="${framingStyle}" src="${escape(rel)}" alt=""/>`;
        const credit=["video","image"].includes(kind)&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
        const syntheticLabel=["video","image"].includes(kind)&&declaredAsset?.syntheticLabel?syntheticLabelHtml({assetId:node.assetId,text:declaredAsset.syntheticLabel.text}):"";

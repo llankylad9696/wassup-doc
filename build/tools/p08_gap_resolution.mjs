@@ -10,6 +10,7 @@ import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {syncP08TransparentImageWorkOrders} from "./lib/p08_image_work_orders.mjs";
 import {rebindOverlayResolution} from "./p07_overlay_resolution.mjs";
 import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
@@ -379,6 +380,7 @@ export async function produceP08(context){
   const terminal=buildTerminalGapLedger([]);
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
   const closure=buildP08Closure({context,allocation,overlays,review:p08Review||review,manifest,census});
+  await syncP08TransparentImageWorkOrders({context,resolutions,workOrderInputs:context.services?.p08TransparentImageWorkOrderInputs||{}});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
   return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"},...(ladderLedger?[{role:"fallback-ladder",relativePath:`${base}/fallback_ladder.json`,payload:ladderLedger,schema:"FallbackLadderLedgerV1"}]:[])],workUnits:[]};
 }

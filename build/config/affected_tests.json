@@ -45,7 +45,7 @@
     {"path":"build/schemas/StageWallclockReviewV1.schema.json","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
     {"path":"build/tools/test_title_safe_containment.mjs","tests":["build/tools/test_title_safe_containment.mjs"]},
     {"path":"build/tools/lib/adaptive_contract.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_adaptive_contract.mjs"]},
-    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
+    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/p_chapter_audit.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
@@ -58,12 +58,34 @@
     {"path":"build/tools/test_route_requalification.mjs","tests":["build/tools/test_route_requalification.mjs"]},
     {"path":"build/tools/test_qualification_refresh.mjs","tests":["build/tools/test_qualification_refresh.mjs"]},
     {"path":"plan/tools/ship_release.sh","tests":["build/tools/test_qualification_refresh.mjs","build/tools/test_route_requalification.mjs"]},
-    {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs"]},
+    {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p03_p06_pipeline.mjs","build/tools/test_p04_budget_carry.mjs","build/tools/test_p04_candidate_conflict.mjs","build/tools/test_p04_circuit_lockout.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_demand.mjs","build/tools/test_p04_frontier.mjs","build/tools/test_p04_frontier_scale.mjs","build/tools/test_p04_handoff_edges.mjs","build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_p04_provider_degrade.mjs","build/tools/test_p04_transient_classification.mjs","build/tools/test_page_resume.mjs","build/tools/test_perf_invariants.mjs","build/tools/test_production_routing.mjs","build/tools/test_p_stage_reuse_ledger.mjs","build/tools/test_stage_wallclock_overhead.mjs","build/tools/test_stage_wallclock_review.mjs","build/tools/test_w495_p04_sourcing.mjs","build/tools/test_w511_media_memory.mjs","build/tools/test_w529_p04_speed.mjs","build/tools/test_w681_query_anchors.mjs","build/tools/test_w690l_authoring_front_end.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/provider_frontier.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/QueryLedgerV2.schema.json","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/*.schema.json","tests":["build/tools/test_artifact_set_schema_sync.mjs"]},
     {"path":"plan/tools/lane_close.sh","tests":["plan/tools/test_lane_close.mjs"]},
     {"path":"build/tools/lib/p_provider_requests.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
+    {"path":"build/tools/p03_requirements.mjs","tests":["build/tools/test_p02_p03_roundtrip.mjs","build/tools/test_p03_p06_pipeline.mjs","build/tools/test_p03_requirements.mjs","build/tools/test_production_routing.mjs","build/tools/test_p_stage_reuse_ledger.mjs","build/tools/test_shot_splitting.mjs","build/tools/test_w358_p00_p03_real.mjs","build/tools/test_w619_claim_levels.mjs"]},
+    {"path":"build/tools/lib/p10_look_layer.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/lib/p_spatial_routing.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/lib/p08_image_work_orders.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/test_w753a_wiring.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/p10_lock_compile.mjs","tests":["build/tools/test_render_graph_compile.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/p08_gap_resolution.mjs","tests":["build/tools/test_p08_gap_resolution.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/lib/data_adapters/geonames.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/sketchfab.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
+    {"path":"build/tools/test_w753d_keyed_adapters.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/usbr-rise.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/usgs-water-services.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/ncei-access.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/world-bank-indicators.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/eurostat.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/oecd-sdmx.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/natural-earth.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/lib/data_adapters/nominatim.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"build/tools/test_w753b_data_adapters.mjs","tests":["build/tools/test_w753b_data_adapters.mjs"]},
+    {"path":"plan/orders/W753d/probes/**","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
+    {"path":"build/tools/lib/data_source_router.mjs","tests":["build/tools/test_data_source_router.mjs","build/tools/test_w753b_data_adapters.mjs","build/tools/test_w753d_keyed_adapters.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/config/data_source_registry.json","tests":["build/tools/test_data_source_router.mjs","build/tools/test_p_data_values.mjs","build/tools/test_w753b_data_adapters.mjs","build/tools/test_w753d_keyed_adapters.mjs","build/tools/test_w753e_collection.mjs"]},
     {
       "path": "build/tools/lib/designed_candidate.mjs",
       "tests": ["build/tools/test_designed_assets.mjs", "build/tools/test_inventory_summary.mjs", "build/tools/test_p07_base_allocation.mjs"]
@@ -2662,7 +2684,20 @@
     {
       "path": "build/config/provider_contracts.json",
       "tests": [
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_data_source_router.mjs",
+        "build/tools/test_w753b_data_adapters.mjs",
+        "build/tools/test_w753e_collection.mjs"
+      ]
+    },
+    {
+      "path": "build/config/data_source_registry.json",
+      "tests": [
+        "build/tools/test_data_source_router.mjs",
+        "build/tools/test_p_data_values.mjs",
+        "build/tools/test_w753b_data_adapters.mjs",
+        "build/tools/test_w753d_keyed_adapters.mjs",
+        "build/tools/test_w753e_collection.mjs"
       ]
     },
     {
@@ -3575,6 +3610,14 @@
     {
       "path": "build/tools/lib/test_input_trace.mjs",
       "tests": ["build/tools/test_w696b_archival_conform.mjs", "build/tools/test_w705b_trace_cache_ignore.mjs"]
+    },
+    {
+      "path": "build/tools/test_w753e_collection.mjs",
+      "tests": ["build/tools/test_w753e_collection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/data_source_router.mjs",
+      "tests": ["build/tools/test_data_source_router.mjs", "build/tools/test_w753b_data_adapters.mjs", "build/tools/test_w753d_keyed_adapters.mjs", "build/tools/test_w753e_collection.mjs"]
     }
   ],
   "excludedTests": []

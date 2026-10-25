@@ -2,8 +2,8 @@
   "schemaVersion": "DataSourceRegistryV1",
   "policy": {
     "rule": "plan/ONE_SHOT_BUILD/DECISIONS.md Adaptive sourcing (HARD RULE) 2026-10-08",
-    "enabledCostClasses": ["free", "internal"],
-    "enabledAuth": ["none"],
+    "enabledCostClasses": ["free", "internal", "keyed-free"],
+    "enabledAuth": ["none", "api-key", "username"],
     "enabledQualification": "QUALIFIED"
   },
   "dataKinds": {
@@ -65,15 +65,15 @@
       "id": "geonames",
       "displayName": "GeoNames search",
       "dataKinds": ["coordinates"],
-      "enabled": false,
-      "disabledReason": "keyed (username) and not present in .env; cost, rights and rate limits unverified",
-      "adapter": null,
-      "contractRef": null,
-      "cost": {"costClass": "keyed-free", "incrementalCostUsd": 0, "currency": "USD", "auth": "username", "credentialEnvName": "GEONAMES_USERNAME", "evidenceRef": "https://www.geonames.org/export/web-services.html", "evidenceStatus": "unverified"},
-      "rights": {"license": "CC-BY-4.0", "attribution": "GeoNames", "commercialUse": true, "evidenceRef": null},
-      "ratePolicy": {"mechanism": "provider-dispatch", "providerKey": "geonames", "minIntervalMs": null, "maxConcurrent": 1, "evidenceRef": null},
+      "enabled": true,
+      "disabledReason": null,
+      "adapter": "geonames-search-v1",
+      "contractRef": {"file": "build/config/provider_contracts.json", "path": "geodataProviders.geonames"},
+      "cost": {"costClass": "keyed-free", "incrementalCostUsd": 0, "currency": "USD", "auth": "username", "credentialEnvName": "GEONAMES_USERNAME", "evidenceRef": "https://www.geonames.org/export/", "evidenceStatus": "verified"},
+      "rights": {"license": "CC-BY-4.0", "attribution": "GeoNames", "commercialUse": true, "evidenceRef": "https://www.geonames.org/export/"},
+      "ratePolicy": {"mechanism": "provider-dispatch", "providerKey": "geonames", "minIntervalMs": 1000, "maxConcurrent": 1, "evidenceRef": "https://www.geonames.org/export/"},
       "relevance": {"baseRank": 30, "geography": ["*"], "eraFromYear": null, "eraToYear": null, "channels": ["*"]},
-      "qualification": {"status": "NEEDS_LIVE_PROBE", "evidence": "W434 brief: missing free key worth getting (GeoNames username)"}
+      "qualification": {"status": "QUALIFIED", "evidence": "W753d live probe 2026-10-25: searchJSON Hoover Dam and Lake Mead with US bias, plus getJSON by geonameId; see plan/orders/W753d/probes/geonames.live-probe.json"}
     },
     {
       "id": "natural-earth",
@@ -177,15 +177,15 @@
       "id": "sketchfab",
       "displayName": "Sketchfab downloadable models",
       "dataKinds": ["model3d"],
-      "enabled": false,
-      "disabledReason": "keyed and not present in .env; per-model licences; adapter and live probe pending",
-      "adapter": null,
-      "contractRef": null,
-      "cost": {"costClass": "keyed-free", "incrementalCostUsd": 0, "currency": "USD", "auth": "api-key", "credentialEnvName": "SKETCHFAB_API_TOKEN", "evidenceRef": "https://sketchfab.com/developers/data-api/v3", "evidenceStatus": "unverified"},
-      "rights": {"license": "per-model Creative Commons licence", "attribution": "Sketchfab model author", "commercialUse": false, "evidenceRef": null},
-      "ratePolicy": {"mechanism": "provider-dispatch", "providerKey": "sketchfab", "minIntervalMs": null, "maxConcurrent": 1, "evidenceRef": null},
+      "enabled": true,
+      "disabledReason": null,
+      "adapter": "sketchfab-data-api-v3",
+      "contractRef": {"file": "build/config/provider_contracts.json", "path": "model3dProviders.sketchfab"},
+      "cost": {"costClass": "keyed-free", "incrementalCostUsd": 0, "currency": "USD", "auth": "api-key", "credentialEnvName": "SKETCHFAB_API_TOKEN", "evidenceRef": "https://sketchfab.com/developers/data-api/v3", "evidenceStatus": "verified"},
+      "rights": {"license": "Per-model CC0, CC BY, CC BY-SA without NC/ND, or Sketchfab Standard", "attribution": "Per-model author, required attribution, license and model URL", "commercialUse": true, "evidenceRef": "https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/"},
+      "ratePolicy": {"mechanism": "provider-dispatch", "providerKey": "sketchfab", "minIntervalMs": 1000, "maxConcurrent": 1, "evidenceRef": "https://docs.sketchfab.com/data-api/v3/index.html"},
       "relevance": {"baseRank": 10, "geography": ["*"], "eraFromYear": null, "eraToYear": null, "channels": ["*"]},
-      "qualification": {"status": "NEEDS_LIVE_PROBE", "evidence": "W434 brief: missing free key worth getting (Sketchfab downloadable CC models)"}
+      "qualification": {"status": "QUALIFIED", "evidence": "W753d live probe 2026-10-25: downloadable attributed commercial-license results for Hoover Dam and hydroelectric turbine; one download-info response, zero archive bytes; see plan/orders/W753d/probes/sketchfab.live-probe.json"}
     }
   ]
 }
