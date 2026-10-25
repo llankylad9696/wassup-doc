@@ -121,6 +121,8 @@ export function pulseSnapshot({channel, episode, config = loadPulseConfig(), now
 
   // A slow judge is a fault only while the work itself is slow: pairs replayed from the judgement cache need no calls.
   for (const [name, floor] of Object.entries(cfg.throughputFloors || {})) {
+    // W748: a fallback route (Gemini judge) is on standby while its primary (Luna judge) answers; zero fallback calls is correct.
+    if (floor.standbyWhileActive && (tasks[floor.standbyWhileActive]?.okPerMinute || 0) > 0) continue;
     const okPerMinute = tasks[name]?.okPerMinute || 0, min = floor.targetOkPerMinute * floor.alertBelowShare;
     // W733 (EP001 P05 2026-10-25 01:21): with errors near zero and few calls in flight the judge is waiting for work (media
     // fetch/probe paces the stage), not slow; that is reported in the PULSE line, not raised as a judge fault.
