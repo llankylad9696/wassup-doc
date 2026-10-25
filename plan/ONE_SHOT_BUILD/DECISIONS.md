@@ -548,3 +548,11 @@ W735 ship 1: preship passed (38 min), then the release's git add failed on .git/
 preship test pool started (affected_tests runs git in the release worktree) with no git alive afterwards. Rule: before the release
 git steps the ship removes a regular-file index.lock older than 120 s (index writes take seconds) and logs SHIP_STALE_LOCK; a younger
 lock or a link is left, so a live git still refuses. Follow-up in plan/orders/W736: find the test that kills a git child there.
+
+## 2026-10-25 P05 main thread: no per-call baseline re-reads; limiter never crashes (W739, W738)
+Measured from the previous P05 attempt's CPU profile (6.36M ms CPU over 6.1M ms wall, one core): readFileUtf8 19.5% of samples,
+all from llm_rate_tracker quotaBaseline -> readBaselinesUnlocked inside quotaHeadroom/earliestGeminiAlternativeMs (once per key and
+model per Gemini call); lstat/stat/rename/exists another ~13%; 25% idle. A saturated main thread is why only ~7 judge calls were in
+flight under a cap of 64. Rule (W739): the baselines document is parsed once and reused while the file's mtime/size are unchanged
+(re-checked at most every 2 s; dropped on the in-process write). W738: the P05 limiter starts each task on a promise, so a run()
+that returns null or throws synchronously settles only its task (it crashed a whole P05 process on 2026-10-24).

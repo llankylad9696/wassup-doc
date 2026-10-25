@@ -118,6 +118,23 @@ function readBaselinesUnlocked(file) {
   } catch { return { schemaVersion: 1, entries: {} }; }
 }
 
+// W739 (EP001 P05 CPU profile 2026-10-25): quotaBaseline re-read and re-parsed this file on every quotaHeadroom call (once per
+// key and model per Gemini call): readFileUtf8 was 19.5% of P05's main thread, which ran at one full core and starved the judge
+// of dispatches. Baselines change only through writeQuotaBaseline (user-confirmed, rare): the parsed document is reused while
+// the file's mtime and size are unchanged, re-checked at most every 2 s, and dropped on an in-process write.
+const BASELINE_RECHECK_MS = 2_000;
+const baselineCache = new Map();
+export function readBaselinesCached(file, now = Date.now()) {
+  const hit = baselineCache.get(file);
+  if (hit && now - hit.checkedAt < BASELINE_RECHECK_MS) return hit.doc;
+  let stat = null;
+  try { stat = fs.statSync(file); } catch { /* a missing file is an empty baseline set */ }
+  if (hit && (stat ? hit.mtimeMs === stat.mtimeMs && hit.size === stat.size : hit.missing)) { hit.checkedAt = now; return hit.doc; }
+  const doc = readBaselinesUnlocked(file);
+  baselineCache.set(file, {checkedAt: now, mtimeMs: stat?.mtimeMs ?? null, size: stat?.size ?? null, missing: !stat, doc});
+  return doc;
+}
+
 function baselineKey(provider, model, bucketId) {
   return `${String(provider)}::${String(model)}::${String(bucketId || "legacy")}`;
 }
@@ -138,12 +155,13 @@ export function writeQuotaBaseline(root, { provider, model, bucketId, baselineAt
     const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
     renameWithRetry(temp, file, {removeSourceOnFailure: true});
+    baselineCache.delete(file);
     return { ...doc.entries[key], path: file };
   });
 }
 
 function quotaBaseline(root, provider, model, bucketId) {
-  const doc = readBaselinesUnlocked(baselineFile(root));
+  const doc = readBaselinesCached(baselineFile(root));
   const row = doc.entries[baselineKey(provider, model, bucketId)];
   const at = finiteTime(row?.baselineAt);
   return at > 0 ? at : 0;
