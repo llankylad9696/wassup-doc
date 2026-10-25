@@ -8117,3 +8117,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   If the session restarts, run that loop by hand after 21:44 (plan/tools/lane.sh plan/orders/<id>/<id>.md
   plan/orders/<id>/report.md plan/orders/<id>/lane.log, 25 s apart) and confirm /tmp/lane.*.sh runners exist.
 - P05 Luna judge shares those accounts; the Gemini judge floor carries P05 until 21:44.
+
+## UPDATE 619 (2026-10-25 ~21:00 SAST) P05 FAILED at publication; channel paused for batch f; P05 speed plan
+- P05 ran 241 min and failed publishing luna-call-receipts: PJudgeReceiptSetV1 enums lacked provider codex-subscription / model
+  gpt-6-luna. Fixed 1aa6bf288 + test_p05_judge_receipt_schema.mjs (binds the enums to P05_JUDGE_PROVIDERS). Judged pairs stay in
+  the reuse ledger (that run reported reused=2455).
+- Evidence for the speed redesign: met 230 at t=72 min, 231 at t=241 min (22 rounds, 8,486 candidates, ~93% REJECT).
+  W754 amended (cfebac900, 5cba86694): plateau stop (<3 new met beats over 3 rounds, or 75 min) + finalize rerun from the ledger.
+  W762 written (274313640): local embedding pre-rank -> top-k judge, close-on-good-enough, channel warm index; dispatch after W754.
+- Channel paused: build/runtime/autopilot_pause_request.json (director-hold-batchf-*) so the supervisor cannot rerun P05 on the old
+  engine. Clear it (and stop hold task brnkbryfw) right before batch ship f starts the watcher. Batch f order: collect W751a, W754,
+  W755a, W756, W757, W760 (+ requalification) -> ship -> P04 rerun (Sketchfab) -> P05 finalize (plateau stop) -> P06 -> P07...
+- Affected suite since 9579e3a30: PASS (load-flaky tests passed alone).
+- Lanes re-dispatch automatically at 21:46 (task b9079aasd). Bridge watch b1cv26ilx answers P05 Haiku fallbacks (none live now).
