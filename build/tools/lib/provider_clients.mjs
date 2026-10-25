@@ -5,14 +5,14 @@ import path from "node:path";
 import os from "node:os";
 import {spawn, spawnSync} from "node:child_process";
 import {asUrl, requestJson, request as httpRequest, download, withRequestPolicy} from "./http.mjs";
-import {credential} from "./env.mjs";
+import {credential, loadEnv} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {pathToFileURL} from "node:url";
 import {normalizeArchivalRights} from "./providers/archival_sources.mjs";
 import {assessPresenterRisk,checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
-import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
+import {dispatchSourceQuery, getSourceQueryContract, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
 import {archivalAdapterFingerprintSource, archivalProviderAdapters, fetchUsgs3depProfile, searchUsgs3depDemTiles} from "./providers/archival_sources.mjs";
@@ -27,6 +27,7 @@ import {admitProtectedContext, validateProtectedWireRequest} from "./provider_pr
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
 import {youtubeRightsFor} from "./rights_licenses.mjs";
 import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
+import {downloadSketchfabModel, searchSketchfabModels, SKETCHFAB_MAX_ARCHIVE_BYTES, SKETCHFAB_PROBE_MAX_BYTES} from "./providers/sketchfab_media.mjs";
 import {queryTermsForLimit} from "./provider_query_terms.mjs";
 import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
 
@@ -1052,6 +1053,61 @@ async function polyhaven(query,{limit,mediaType,nativeQuery,qualificationProbe=f
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
+async function sketchfab(query,{limit,mediaType,item,env=null,qualificationProbe=false,requestJson:request=requestJson,root=process.cwd(),probeQueries,licenseFilters,queryVariant,queryContract,fetchArchiveImpl}={}) {
+  if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"Sketchfab route supports model3d only"});
+  const sourceFilters=getSourceQueryContract("sketchfab").filters;
+  if (queryContract?.operation!=="downloadable-cc-model-search"||queryContract?.endpoint!=="https://api.sketchfab.com/v3/search"||sourceFilters?.downloadable!==true||sourceFilters?.mediaType!=="model3d"||JSON.stringify(sourceFilters?.license)!==JSON.stringify(["cc0","by","by-sa"]))
+    throw new ContractError("SCHEMA_MISMATCH","Sketchfab source-query contract does not bind its downloadable CC filter policy",{providerId:"sketchfab"});
+  const declaredFilters=Object.fromEntries((queryVariant?.filters||[]).map(row=>{let value=row.value;try{value=JSON.parse(value);}catch{}return[row.name,value];}));
+  const expectedFilters={mediaType:"model3d",downloadable:true,license:["cc0","by","by-sa"],maxFaceCount:2_000_000,maxArchiveSize:SKETCHFAB_MAX_ARCHIVE_BYTES};
+  if(Object.entries(expectedFilters).some(([name,value])=>JSON.stringify(declaredFilters[name])!==JSON.stringify(value)))
+    throw new ContractError("SCHEMA_MISMATCH","Sketchfab query variant is missing its required bounded CC model filters",{providerId:"sketchfab"});
+  const filters=licenseFilters||declaredFilters.license;
+  const result=await searchSketchfabModels(query,{root,env:env||loadEnv(root),requestJson:request,requirement:item,limit,qualificationProbe,probeQueries,licenseFilters:filters});
+  const candidates=result.candidates.map(row=>{
+    const mapped=candidate("sketchfab",query,{
+      providerId:row.providerItemId,title:row.title,description:row.description,mediaType:"model3d",assetType:"model",
+      sourceUrl:row.modelUrl,downloadUrl:row.downloadEndpoint,recordUrl:row.modelUrl,previewUrl:row.previewUrl,
+      creator:row.author,license:row.license,rawRights:row.rawRights,rightsStatus:"KNOWN",attribution:row.requiredAttribution,
+      rights:{status:"KNOWN",license:row.license,statement:row.rights.statement,attribution:row.requiredAttribution,uri:row.modelUrl},
+      rightsUri:row.modelUrl,sizeBytes:row.archiveSizeBytes,bytes:row.archiveSizeBytes,polygonCount:row.faceCount,
+      hints:{faceCount:row.faceCount,vertexCount:row.vertexCount,likes:row.likeCount},
+      providerMetadata:{...row.providerMetadata,previewFrames:row.previewFrames},
+    });
+    mapped.directUrl=row.downloadEndpoint;
+    mapped.sourceUrl=row.modelUrl;
+    mapped.recordUrl=row.modelUrl;
+    mapped.modelUrl=row.modelUrl;
+    mapped.downloadEndpoint=row.downloadEndpoint;
+    mapped.sourceLicense=row.sourceLicense;
+    mapped.licenseLabel=row.licenseLabel;
+    mapped.requiredAttribution=row.requiredAttribution;
+    mapped.previewFrames=row.previewFrames;
+    mapped.previewMetadata=row.previewMetadata;
+    mapped.author=row.author;
+    mapped.tags=row.tags;
+    mapped.faceCount=row.faceCount;
+    mapped.vertexCount=row.vertexCount;
+    mapped.archiveSizeBytes=row.archiveSizeBytes;
+    mapped.technicalEvidence={...mapped.technicalEvidence,faceCount:row.faceCount,vertexCount:row.vertexCount,archiveSizeBytes:row.archiveSizeBytes};
+    return mapped;
+  });
+  let downloadProof=null;
+  if(qualificationProbe){
+    if(typeof fetchArchiveImpl!=="function")throw new ContractError("CAPABILITY_UNAVAILABLE","Sketchfab qualification requires an explicit bounded archive-fetch seam",{providerId:"sketchfab"});
+    const accepted=result.candidates[0];
+    if(!accepted)throw Object.assign(new Error("Sketchfab qualification returned no downloadable CC model"),{code:"NO_COVERAGE"});
+    const probeRoot=fs.mkdtempSync(path.join(root,"build","tmp","w756-sketchfab-probe-"));
+    try{
+      downloadProof=await downloadSketchfabModel({candidate:{...accepted,provider:"sketchfab",providerId:"sketchfab"},root,destinationDir:path.relative(root,path.join(probeRoot,"model")),env:env||loadEnv(root),requestJson:request,fetchArchiveImpl,maxBytes:SKETCHFAB_PROBE_MAX_BYTES});
+    }finally{fs.rmSync(probeRoot,{recursive:true,force:true});}
+    const mapped=candidates.find(row=>row.providerAssetId===accepted.providerItemId||row.providerId===accepted.providerItemId);
+    if(!mapped)throw new ContractError("PROVIDER_SHAPE_ERROR","Sketchfab qualification model disappeared before proof was attached",{providerId:"sketchfab"});
+    mapped.downloadProof={archiveBytes:downloadProof.archiveSizeBytes,modelFormat:downloadProof.modelFormat,modelSha256:downloadProof.modelSha256,extractedFiles:downloadProof.extractedFiles.length};
+  }
+  return {...providerResult(candidates,{totalAvailable:result.totalAvailable,responseShape:downloadProof?`${result.responseShape}; bounded glTF archive fetched and validated as glTF 2.0` : result.responseShape}),diagnostics:{rejectedCandidates:result.rejected,queries:result.queries,licenseFilters:result.licenseFilters},...(downloadProof?{downloadProof:{modelFormat:downloadProof.modelFormat,archiveBytes:downloadProof.archiveSizeBytes,modelSha256:downloadProof.modelSha256,extractedFiles:downloadProof.extractedFiles.length}}:{})};
+}
+
 async function logoDev(query,{limit,mediaType,env,nativeQuery,qualificationProbe=false,requestJson:requestJsonImpl=requestJson}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
   const secret=credential(env,"LOGODEV_SECRET_KEY"),publicKey=credential(env,"LOGODEV_PUBLIC_KEY");
@@ -1483,7 +1539,7 @@ function fixtureLicenceToken(asset) {
   });
 }
 
-const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, dvids:searchDvids, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, "web-discovery":searchWebDiscovery, "usgs-3dep":usgs3dep, "nasa-svs":nasaSvs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, dvids:searchDvids, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, "web-discovery":searchWebDiscovery, "usgs-3dep":usgs3dep, "nasa-svs":nasaSvs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, sketchfab, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 
 // CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
 // any change to what the providers can actually return. That was fine while every provider was a
@@ -1531,6 +1587,14 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
   const filters = {...(options?.contractFilters || options?.filters || {})};
   if (options?.mediaType && !Object.hasOwn(filters, "mediaType") && contract.filters.supported.includes("mediaType")) filters.mediaType = options.mediaType;
+  if (providerId === "sketchfab") {
+    const required = {mediaType: "model3d", downloadable: true, license: ["cc0", "by", "by-sa"], maxFaceCount: 2_000_000, maxArchiveSize: SKETCHFAB_MAX_ARCHIVE_BYTES};
+    for (const [name, value] of Object.entries(required)) {
+      if (Object.hasOwn(filters, name) && JSON.stringify(filters[name]) !== JSON.stringify(value))
+        throw new ContractError("CAPABILITY_UNAVAILABLE", `Sketchfab query filter ${name} conflicts with its required downloadable CC model policy`, {providerId});
+      filters[name] = value;
+    }
+  }
   const variantInput = {
     contract,
     query,
@@ -1588,7 +1652,7 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
   const readPath = (object, pathName) => String(pathName || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
   const sourceCandidates = result && typeof result === "object" ? readPath(result, contract.response.itemsPath) : null;
   if (!result || typeof result !== "object" || !Array.isArray(sourceCandidates)) throw new ProviderShapeError(providerId, `provider adapter response is missing ${contract.response.itemsPath}`);
-  const allowedEnvelope = new Set(["candidates", "totalAvailable", "next", "responseShape", "geodataArtifacts", "diagnostics", "facets", "textSearch", "queryVariant", "contractHash", "paginationContract", "contractErrors", "quarantinedCandidates", "rawResponseHash"]);
+  const allowedEnvelope = new Set(["candidates", "totalAvailable", "next", "responseShape", "geodataArtifacts", "diagnostics", "downloadProof", "facets", "textSearch", "queryVariant", "contractHash", "paginationContract", "contractErrors", "quarantinedCandidates", "rawResponseHash"]);
   const unknownEnvelopeFields = Object.keys(result).filter(key => !allowedEnvelope.has(key));
   if (unknownEnvelopeFields.length) throw new ProviderShapeError(providerId, "adapter envelope contains fields outside its declared response contract", {unknownFields: unknownEnvelopeFields.sort()});
   if(result.rawResponseHash!==undefined&&!/^[a-f0-9]{64}$/.test(String(result.rawResponseHash)))throw new ProviderShapeError(providerId,"adapter envelope rawResponseHash is malformed");
@@ -1794,7 +1858,7 @@ export async function searchProviderPage(providerId, query, options = {}) {
 }
 
 /** One-item, non-caching adapter probe for provider qualification only. */
-export async function searchProviderQualificationProbe({providerId, contract, env = process.env, requestDeadlineMs = 6500} = {}) {
+export async function searchProviderQualificationProbe({providerId, contract, env = process.env, requestDeadlineMs = 6500, fetchArchiveImpl = null} = {}) {
   if (!clients[providerId] || contract?.providerId !== providerId) {
     const error = new Error(`qualification probe contract is unavailable for ${providerId}`);
     error.code = "CAPABILITY_UNAVAILABLE";
@@ -1829,6 +1893,7 @@ export async function searchProviderQualificationProbe({providerId, contract, en
     mediaType,
     limit: canary.pageSize,
     requestDeadlineMs,
+    ...(fetchArchiveImpl ? {fetchArchiveImpl} : {}),
     qualificationOptions: canary.options,
     item: {id: "provider-qualification-probe", name: query, mediaType},
     requirementId: "provider-qualification-probe",

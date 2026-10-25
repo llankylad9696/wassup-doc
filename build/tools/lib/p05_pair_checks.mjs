@@ -43,6 +43,16 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
   if (kind === "data") {
     try { const bytes=fs.readFileSync(file); const payload=JSON.parse(bytes.toString("utf8")); if(!payload||typeof payload!=="object"||Array.isArray(payload))return {status:"INVALID",reason:"data source is not a JSON object",evidenceRef:null}; const schema=qualification?.schema;if(!schema)return {status:"UNKNOWN",reason:"data source has no declared schema",evidenceRef:null};const errors=validateSchema(payload,schema);return errors.length?{status:"INVALID",reason:"data source fails its declared schema",evidenceRef:null}:{status:"PASS",measured:{fileSha256:crypto.createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length},evidenceRef:{kind:"data-source",sha256:crypto.createHash("sha256").update(bytes).digest("hex"),source:sourceRefs[0]||"declared-source"}}; } catch { return {status:"UNKNOWN",reason:"data payload or schema is unavailable",evidenceRef:null}; }
   }
+  if (kind === "model3d") {
+    // A materialized 3D model is a binary glTF (GLB v2) or a glTF JSON asset; anything else is not a usable model file.
+    try {
+      const bytes=fs.readFileSync(file),sha256=crypto.createHash("sha256").update(bytes).digest("hex");
+      if(bytes.length>=12&&bytes.toString("latin1",0,4)==="glTF"){const version=bytes.readUInt32LE(4);if(version!==2)return {status:"INVALID",reason:`GLB version ${version} is not supported`,evidenceRef:null};return {status:"PASS",measured:{format:"glb",version,bytes:bytes.length},evidenceRef:{kind:"model3d-source",sha256,source:sourceRefs[0]||null}};}
+      const payload=JSON.parse(bytes.toString("utf8"));
+      if(!payload?.asset?.version)return {status:"INVALID",reason:"glTF JSON has no asset.version",evidenceRef:null};
+      return {status:"PASS",measured:{format:"gltf",version:String(payload.asset.version),bytes:bytes.length},evidenceRef:{kind:"model3d-source",sha256,source:sourceRefs[0]||null}};
+    } catch { return {status:"INVALID",reason:"model file is neither GLB nor glTF JSON",evidenceRef:null}; }
+  }
   if (kind === "designed") {
     if(!file||!path.resolve(file).startsWith(`${path.resolve(qualification?.materializationRoot||path.dirname(file))}${path.sep}`)||!fs.existsSync(file))return {status:"UNKNOWN",reason:"designed renderer input is missing or outside episode storage",evidenceRef:null};
     if(!qualification?.rendererHash||!qualification?.measuredGeometry)return {status:"UNKNOWN",reason:"designed source qualification or measured frame geometry is missing",evidenceRef:null};
@@ -76,7 +86,7 @@ export async function materializePSource({context,candidate,requirement,fairUseA
   if(candidate.contentHash&&candidate.contentHash!==sourceHash)return {status:"INVALID",reason:"materialized bytes do not match the candidate content hash",asset:null,file,qualification:null};
   if(!candidate.rights||candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate lacks a current rights evidence reference",asset:null,file,qualification:null};
   const relative=path.relative(root,file).replaceAll("\\","/"),mediaKind=["video","open-video"].includes(candidate.mediaType)?"video":["audio","music","sfx"].includes(candidate.mediaType)?"audio":["image","still","map","document","diagram","open-photo"].includes(candidate.mediaType)?"image":candidate.mediaType;
-  if(!["video","image","audio","data","designed"].includes(mediaKind))return {status:"INVALID",reason:"candidate media type has no materialization contract",asset:null,file,qualification:null};
+  if(!["video","image","audio","data","designed","model3d"].includes(mediaKind))return {status:"INVALID",reason:"candidate media type has no materialization contract",asset:null,file,qualification:null};
   const exactRightsHash=resolved.rightsReceiptHash||crypto.createHash("sha256").update(JSON.stringify({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:sourceHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance.contractHash,checkHash:null})).digest("hex");
   const recipe={providerId:candidate.providerId,sourceUrl:candidate.directUrl,providerItemId:candidate.providerItemId,contractHash:candidate.provenance.contractHash,parametersHash:resolved.recipeHash||null};
   const asset={assetId:`asset-v1-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${sourceHash}`).digest("hex")}`,candidateId:candidate.candidateId,kind:mediaKind,path:relative,sourceHash,rightsReceiptHash:exactRightsHash,recipe,geometry:Number.isInteger(candidate.technical.width)&&Number.isInteger(candidate.technical.height)?{width:candidate.technical.width,height:candidate.technical.height}:null,probeHash:sourceHash,lifetime:"transient-candidate",inputHashes:{candidate:crypto.createHash("sha256").update(JSON.stringify(candidate)).digest("hex")}};

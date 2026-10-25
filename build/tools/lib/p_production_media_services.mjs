@@ -75,10 +75,44 @@ function rightsReceiptHash(candidate,receipt){
   return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
 }
 
+/** The registered typed materializer for Sketchfab model3d candidates. */
+export async function materializeSketchfabTypedModel({root,candidate,destination,maxBytes,env=null,requestJson=null,fetchArchiveImpl=null}={}){
+  if(candidate?.providerId!=="sketchfab"||candidate?.mediaType!=="model3d")throw fail("CAPABILITY_UNAVAILABLE","Sketchfab typed materializer only accepts Sketchfab model3d candidates");
+  const base=path.resolve(root||"."),target=path.resolve(destination||"");
+  const relative=path.relative(base,target);
+  if(!relative||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative))throw fail("TECHNICAL_REJECT","Sketchfab materialization target is outside the approved project root");
+  const destinationDir=`${target}.bundle`;
+  const {downloadSketchfabModel,SKETCHFAB_MAX_ARCHIVE_BYTES}=await import("./providers/sketchfab_media.mjs");
+  const boundedBytes=Math.min(Number(maxBytes)||SKETCHFAB_MAX_ARCHIVE_BYTES,SKETCHFAB_MAX_ARCHIVE_BYTES);
+  const result=await downloadSketchfabModel({
+    candidate,root:base,destinationDir:path.relative(base,destinationDir),maxBytes:boundedBytes,
+    ...(env?{env}:{}),...(requestJson?{requestJson}:{}),...(fetchArchiveImpl?{fetchArchiveImpl}:{}),
+  });
+  const modelFile=path.resolve(result.modelFile),bundleRelative=path.relative(path.dirname(destinationDir),modelFile);
+  if(!bundleRelative||bundleRelative.startsWith(`..${path.sep}`)||path.isAbsolute(bundleRelative)||!fs.existsSync(modelFile)||!fs.lstatSync(modelFile).isFile()||fs.lstatSync(modelFile).isSymbolicLink())
+    throw fail("TECHNICAL_REJECT","Sketchfab materializer did not return a safe local model file");
+  const sidecarsVerified=result.extractedFiles.every(name=>{
+    const file=path.join(destinationDir,...name.split("/"));
+    return fs.existsSync(file)&&fs.lstatSync(file).isFile()&&!fs.lstatSync(file).isSymbolicLink();
+  });
+  if(!sidecarsVerified)throw fail("TECHNICAL_REJECT","Sketchfab glTF bundle is missing an extracted dependency");
+  const attribution=String(candidate.requiredAttribution||candidate.attribution||candidate.rights?.statement||"").trim();
+  const sourceUrl=String(candidate.sourceUrl||candidate.rights?.evidenceUri||"").trim();
+  const license=String(candidate.rights?.license||candidate.license||"").trim();
+  const author=String(candidate.author||candidate.creator||attribution.match(/\bby\s+([^,]+),\s+licensed\b/i)?.[1]||"").trim();
+  if(!attribution||!sourceUrl||!license||!author)throw fail("UNKNOWN_RIGHTS","Sketchfab model credit requires licence, author attribution, and model URL");
+  return {
+    itemId:candidate.providerItemId,sidecarsVerified,rightsVerified:true,modelFile,modelFormat:result.modelFormat,
+    archiveSizeBytes:result.archiveSizeBytes,bundleSha256:result.contentHash,modelSha256:result.modelSha256,
+    extractedBytes:result.extractedBytes,extractedFiles:result.extractedFiles,
+    credit:{license,author,attribution,sourceUrl},
+  };
+}
+
 async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId,requirement,fairUseAdmission=null,clipWindow=null}){
   if(!candidate||!candidate.candidateId||!runId||runId!==context.runId)throw fail("MISSING_FIELD","candidate and current run identity are required");
   const mediaKind=kindOf(candidate.mediaType);
-  if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
+  if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed","model3d"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
   const expiry=candidate.rights?.expiresAt||candidate.rights?.expiryDate||candidate.rights?.validUntil;
   const fallback=isFallbackRightsBasis(candidate.rights?.license),fairPolicy=fallback?loadFairUsePolicy(context.root):null;
   if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!isSupportedLicense(candidate.rights?.license,{providerId:candidate.providerId,fairUseAdmission,candidateId:candidate.candidateId})||fallback&&!validateFairUseAdmission(fairUseAdmission,{candidateId:candidate.candidateId,requirementId:requirement?.opportunityId,candidateRights:candidate.rights,policySha256:fairPolicy.sha256}).ok||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS",fallback?"fair-use fallback candidate requires a current admission for this requirement":"candidate requires current supported rights evidence before materialization");
@@ -93,12 +127,13 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   // The extension comes from the path only (a URL query such as ?utm_campaign once became ".orgutmcampa") and must be a known media type.
   const urlPath=value=>{try{return /^https?:\/\//i.test(value)?new URL(value).pathname:value;}catch{return value;}};
   const rawExtension=path.extname(urlPath(ownedPath||candidate.directUrl||"")).toLowerCase();
-  const extension=/^\.(mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|jpg|jpeg|png|webp|gif|tif|tiff|bmp|svg|mp3|wav|m4a|aac|ogg|flac|json|glb|gltf|pdf)$/.test(rawExtension)?rawExtension:({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
+  const extension=/^\.(mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|jpg|jpeg|png|webp|gif|tif|tiff|bmp|svg|mp3|wav|m4a|aac|ogg|flac|json|glb|gltf|pdf)$/.test(rawExtension)?rawExtension:({video:".mp4",image:".bin",audio:".bin",data:".json",model3d:".glb",designed:".bin"}[mediaKind]);
   const sourceObjectKey=sha(`${candidate.providerId}\0${candidate.providerItemId}\0${candidate.contentHash||sha(candidate)}`);
   // W730: a windowed request names its window, so a clip of one moment is never served as another beat's moment of the same film.
   const windowed=Number(clipWindow?.durationSec)>0?`-w${Math.round(clipWindow.startSec*1000)}-${Math.round(clipWindow.durationSec*1000)}`:"";
-  const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${windowed}${extension}`),derivativeFile=`${file}.derivative.json`;
-  const sourceIdentity=!ownedPath&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
+  let file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${windowed}${extension}`);
+  const derivativeFile=`${file}.derivative.json`;
+  const sourceIdentity=!ownedPath&&mediaKind!=="model3d"&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
   let bytes=null;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
   else if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||""))&&(bytes=getEpisodeMedia({root,episode:context.episode,sha256:candidate.contentHash,extension})))fs.writeFileSync(file,bytes,{flag:"wx"});
@@ -142,7 +177,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
     const {download}=await import("./http.mjs");
     const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
-    const transfer=await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,oversized:oversizedMediaPolicy(root)?{...oversizedMediaPolicy(root),window:clipWindow}:null,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
+    const transfer=await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,oversized:oversizedMediaPolicy(root)?{...oversizedMediaPolicy(root),window:clipWindow}:null,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:(url,destination,options)=>(context.services?.downloadMedia||download)(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),materializeTyped:args=>materializeSketchfabTypedModel({root,...args}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
+    if(transfer.destination!==file)file=transfer.destination;
     bytes=fs.readFileSync(file);
     if(transfer?.receipt?.derivativeWindow)fs.writeFileSync(derivativeFile,JSON.stringify({kind:transfer.receipt.transferKind,...transfer.receipt.derivativeWindow}));
     }
@@ -154,7 +190,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(!derivative&&candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
   else fs.writeFileSync(file,bytes,{flag:"wx"});
-  if(!derivative)try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
+  if(!derivative&&mediaKind!=="model3d")try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
   const relativePath=path.relative(root,file).replaceAll("\\","/");
   // Owned files and generated audio have no search-provider contract; their technical probe uses the engine defaults.
   const generatedAudio=["music","sfx"].includes(candidate.mediaType)&&audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType}).acquisition==="generated";

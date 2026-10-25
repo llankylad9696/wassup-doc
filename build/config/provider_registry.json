@@ -394,6 +394,19 @@
       "priority": 24
     },
     {
+      "id": "sketchfab",
+      "name": "Sketchfab",
+      "host": "api.sketchfab.com",
+      "keys": ["SKETCHFAB_API_TOKEN"],
+      "enabled": true,
+      "required": false,
+      "status": "pending-live-validation",
+      "route": "Sketchfab Data API v3 search and Download API",
+      "capabilities": ["model3d"],
+      "tier": "open-media-api",
+      "priority": 25
+    },
+    {
       "id": "pexels",
       "name": "Pexels",
       "host": "api.pexels.com",

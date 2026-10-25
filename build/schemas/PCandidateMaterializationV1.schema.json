@@ -10,7 +10,7 @@
     "candidateId": {"type": "string", "minLength": 1},
     "contentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "relativePath": {"type": "string", "minLength": 1},
-    "mediaKind": {"enum": ["video", "image", "audio", "data", "designed"]},
+    "mediaKind": {"enum": ["video", "image", "audio", "data", "designed", "model3d"]},
     "probe": {"type": "object"},
     "rightsReceiptHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "recipeHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},

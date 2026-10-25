@@ -10,10 +10,11 @@ import {URL} from "node:url";
 export const SOURCE_QUERY_KINDS = Object.freeze(["keyword", "domain", "url", "identifier", "spatial"]);
 export const SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH = "SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH";
 
-const contract = (queryKinds, operation, endpoint) => Object.freeze({
+const contract = (queryKinds, operation, endpoint, filters = null) => Object.freeze({
   queryKinds: Object.freeze([...queryKinds]),
   operation,
   endpoint,
+  ...(filters ? {filters: Object.freeze({...filters, ...(Array.isArray(filters.license) ? {license: Object.freeze([...filters.license])} : {})})} : {}),
 });
 
 // These are the executable adapter operations, not a provider-specific query
@@ -42,6 +43,7 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   "nasa-svs": contract(["keyword"], "svs-search-and-item-detail", "https://svs.gsfc.nasa.gov/api/search/"),
   "nasa-3d": contract(["keyword"], "repository-tree-search", "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/main"),
   polyhaven: contract(["keyword"], "semantic-model-search", "https://api.polyhaven.com/search"),
+  sketchfab: contract(["keyword"], "downloadable-cc-model-search", "https://api.sketchfab.com/v3/search", {mediaType: "model3d", downloadable: true, license: ["cc0", "by", "by-sa"]}),
   "logo-dev": contract(["keyword"], "brand-search", "https://api.logo.dev/search"),
   brandfetch: contract(["domain"], "brand-search-and-logo-head", "https://api.brandfetch.io/v2/search/{name}"),
   klipy: contract(["keyword"], "media-search", "https://api.klipy.com/v2/search"),

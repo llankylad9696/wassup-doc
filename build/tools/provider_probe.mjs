@@ -7,7 +7,7 @@ import {contractHash, sha256} from "./lib/provider_contracts.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {loadEnv} from "./lib/env.mjs";
 import {searchProviderQualificationProbe,resolveProjectYoutubeExecutable,youtubeQualificationArguments} from "./lib/provider_clients.mjs";
-import {withFetchLimit} from "./lib/http.mjs";
+import {request as httpRequest, withFetchLimit} from "./lib/http.mjs";
 import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {queryTermsForLimit} from "./lib/provider_query_terms.mjs";
 import {providerCredentialFingerprint, receiptIdentityFor, RECEIPT_IDENTITY_SUFFIX} from "./lib/provider_qualification_release.mjs";
@@ -26,6 +26,7 @@ const ERROR_CODES = new Set([
 ]);
 
 const AUTH = Object.freeze({
+  sketchfab: {key: "SKETCHFAB_API_TOKEN", header: "authorization", prefix: "Token "},
   wikimedia: {key: "WIKIMEDIA_ACCESS_TOKEN", header: "authorization", prefix: "Bearer "},
   europeana: {key: "EUROPEANA_API_KEY", header: "x-api-key"},
   smithsonian: {key: "DATA_GOV_API_KEY", query: "api_key"},
@@ -218,6 +219,60 @@ function providerHasReviewedFreeRoute(providerId, contract) {
   } catch { return false; }
 }
 
+async function fetchSketchfabArchiveBounded(url, {maxBytes, deadlineMs}) {
+  let response;
+  try {
+    response = await httpRequest(url, {
+      method: "GET",
+      headers: {accept: "application/zip, model/gltf-binary"},
+      signal: AbortSignal.timeout(deadlineMs),
+      redirect: "error",
+    }, deadlineMs);
+  } catch {
+    const error = new Error("Sketchfab bounded archive transfer failed");
+    error.code = "TRANSPORT_FAILURE";
+    throw error;
+  }
+  if (!response.ok) {
+    const error = new Error("Sketchfab bounded archive transfer failed");
+    error.status = response.status;
+    error.headers = response.headers;
+    await response.body?.cancel().catch(() => {});
+    throw error;
+  }
+  const advertised = Number(response.headers.get("content-length"));
+  if (Number.isSafeInteger(advertised) && advertised > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    const error = new Error("Sketchfab archive exceeds its declared qualification bound");
+    error.code = "SIZE_LIMIT";
+    throw error;
+  }
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader(), chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      const bytes = Buffer.from(value);
+      total += bytes.length;
+      if (total > maxBytes) {
+        await reader.cancel();
+        const error = new Error("Sketchfab archive exceeds its declared qualification bound");
+        error.code = "SIZE_LIMIT";
+        throw error;
+      }
+      chunks.push(bytes);
+    }
+  } catch (error) {
+    if (error?.code === "SIZE_LIMIT") throw error;
+    const failure = new Error("Sketchfab bounded archive transfer failed");
+    failure.code = "TRANSPORT_FAILURE";
+    throw failure;
+  }
+  return Buffer.concat(chunks, total);
+}
+
 async function readBoundedBody(response, maxBytes = MAX_RESPONSE_BYTES, idleMs = 3000) {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
@@ -307,7 +362,8 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
       onRequest: (url, options) => {
         const bounded = clampProviderResultLimit(url, options, options.method || contract.request.method, probe.pageSize, providerId);
         const parsed = new URL(bounded.url);
-        const allowed = probe.allowedEndpoints.some(endpoint => { try { const u = new URL(endpoint); return u.origin === parsed.origin && (parsed.pathname === u.pathname || parsed.pathname.startsWith(u.pathname)); } catch { return false; } });
+        const allowed = probe.allowedEndpoints.some(endpoint => { try { const u = new URL(endpoint); return u.origin === parsed.origin && (parsed.pathname === u.pathname || parsed.pathname.startsWith(u.pathname)); } catch { return false; } })
+          || providerId === "sketchfab" && probe.allowedEndpoints.includes("https://s3.amazonaws.com/") && parsed.protocol === "https:" && /(?:^|\.)s3\.amazonaws\.com$/i.test(parsed.hostname) && parsed.pathname.startsWith("/archives/");
         if (!allowed) { const error = new Error("qualification probe destination is not allowed by its contract"); error.code = "CAPABILITY_UNAVAILABLE"; throw error; }
         const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
         const maxChars=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
@@ -325,7 +381,10 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
         responseBytes = await readBoundedBody(response, probe.maxResponseBytes, Math.min(probe.deadlineMs, 10000));
         if (exchanges.length) exchanges.at(-1).response = {status: response.status, sha256: crypto.createHash("sha256").update(responseBytes).digest("hex")};
       },
-    }, () => searchProviderQualificationProbe({providerId, contract, env, requestDeadlineMs: probe.deadlineMs}));
+    }, () => searchProviderQualificationProbe({
+      providerId, contract, env, requestDeadlineMs: probe.deadlineMs,
+      ...(providerId === "sketchfab" ? {fetchArchiveImpl: (url, limits) => fetchSketchfabArchiveBounded(url, {...limits, deadlineMs: probe.deadlineMs})} : {}),
+    }));
     const responseHash = exchanges.length === 1 ? exchanges[0].response.sha256 : exchanges.length ? sha256(exchanges.map(row => ({sequence: row.sequence, method: row.method, endpointLabel: safeEndpointLabel(row.endpoint), status: row.response?.status, responseSha256: row.response?.sha256}))) : adapterResult.rawResponseHash || sha256(adapterResult);
     const requestHash = exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body!==undefined?{body}:{}), contractHash: contractHash(contract)}))) : sha256({providerId,contractHash:contractHash(contract),probe:contract.qualificationProbe,executable:path.basename(yt.command),arguments:[...yt.argsPrefix,...ytArgs]});
     return result({

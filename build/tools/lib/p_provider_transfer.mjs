@@ -59,6 +59,7 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
   const beforeIdentity = sha(JSON.stringify(candidate));
   // W725: a frozen candidate keeps its recorded URL; the transfer fetches from where the archive serves the file today.
   let transferUrl = currentMediaUrl(candidate.directUrl);
+  let materializedDestination = destination;
   let transferKind = recipe.sourceKind, derivativeWindow = null;
   const env = services.env || context.env || process.env;
   const requestJson = services.requestJson;
@@ -67,6 +68,11 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
     if (typeof services.materializeTyped !== "function") throw typed("CAPABILITY_UNAVAILABLE", `${recipe.sourceKind} transfer requires a type-specific materializer with sidecar and rights support`);
     const result = await services.materializeTyped({candidate: structuredClone(candidate), recipe: sanitizedRecipe(recipe), contract, destination, maxBytes, maxDurationMs});
     if (!result || result.itemId !== candidate.providerItemId || !result.sidecarsVerified || !result.rightsVerified) throw typed("PROVIDER_SHAPE_ERROR", "typed transfer omitted exact identity, sidecar dependencies, or rights verification");
+    if (candidate.providerId === "sketchfab") {
+      if (recipe.sourceKind !== "model3d" || !["glb", "gltf"].includes(result.modelFormat) || typeof result.modelFile !== "string" || !result.bundleSha256 || !result.credit?.license || !result.credit?.attribution || !result.credit?.sourceUrl)
+        throw typed("PROVIDER_SHAPE_ERROR", "Sketchfab transfer omitted its glTF model, bundle hash, or source credit");
+      materializedDestination = result.modelFile;
+    } else if (result.modelFile) materializedDestination = result.modelFile;
     transferUrl = null;
   } else if (candidate.providerId === "unsplash") {
     if (purpose === "selected" && !context.triggerEvidence) throw typed("TRANSFER_TRIGGER_REQUIRED", "Unsplash selected transfer requires trigger evidence");
@@ -156,10 +162,10 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
     if (result?.contentType && /text\/html/i.test(result.contentType)) throw typed("PROVIDER_SHAPE_ERROR", "refusing to save a watch-page HTML document as media");
     if (Number(result?.bytes) > maxBytes) throw typed("CAPABILITY_UNAVAILABLE", "provider transfer exceeded the configured byte limit");
   }
-  const stat = await statIfPresent(destination, services.stat || fs.promises.stat.bind(fs.promises));
+  const stat = await statIfPresent(materializedDestination, services.stat || fs.promises.stat.bind(fs.promises));
   if (stat && stat.size > maxBytes) throw typed("CAPABILITY_UNAVAILABLE", "materialized source exceeds the configured byte limit");
   const sourceHash = candidate.contentHash;
-  const materializedHash = stat ? await fileHash(destination) : null;
+  const materializedHash = stat ? await fileHash(materializedDestination) : null;
   const candidateAfter = sha(JSON.stringify(candidate));
   if (beforeIdentity !== candidateAfter) throw typed("STALE_CHECKPOINT", "transfer attempted to mutate the frozen candidate identity");
   const record = {
@@ -170,7 +176,7 @@ export async function materializePProviderTransfer({context = {}, candidate, pur
     recipe: sanitizedRecipe(recipe), contractHash: contractHash(contract), adapterHash: providerAdapterFingerprint(candidate.providerId),
     completedAt: new Date().toISOString(),
   };
-  return {destination, metadata: {providerId: record.providerId, providerItemId: record.providerItemId, bytes: record.bytes, elapsedMs: record.elapsedMs, sourceAssetHash: sourceHash, materializedHash}, receipt: record};
+  return {destination: materializedDestination, metadata: {providerId: record.providerId, providerItemId: record.providerItemId, bytes: record.bytes, elapsedMs: record.elapsedMs, sourceAssetHash: sourceHash, materializedHash}, receipt: record};
 }
 
 async function statIfPresent(destination, stat) { try { return await stat(destination); } catch { return null; } }

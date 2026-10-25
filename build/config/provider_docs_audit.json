@@ -2736,6 +2736,58 @@
           "fetchedAt": "2026-10-04T14:53:06.189Z"
         }
       ]
+    },
+    "sketchfab": {
+      "status": "needs-live-probe",
+      "docs": [
+        "https://docs.sketchfab.com/data-api/v3/index.html",
+        "https://sketchfab.com/developers/download-api/downloading-models",
+        "https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/",
+        "https://sketchfab.com/licenses"
+      ],
+      "docsUrls": [
+        "https://docs.sketchfab.com/data-api/v3/index.html",
+        "https://sketchfab.com/developers/data-api/v3",
+        "https://sketchfab.com/developers/download-api/downloading-models",
+        "https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/",
+        "https://sketchfab.com/licenses"
+      ],
+      "auth": "SKETCHFAB_API_TOKEN from loadEnv(root), sent as Authorization: Token",
+      "rules": [
+        "search Data API v3 models with downloadable=true and only CC0, CC BY, or CC BY-SA licence filters",
+        "resolve one accepted result through the Download API and fetch only its temporary glTF archive URL",
+        "bound qualification to eight requests and fifty million response bytes; inspect the archive for glTF 2.0",
+        "preserve model URL, author, exact licence, and required attribution; reject Standard, public-domain, NC, ND, editorial, and unknown licences"
+      ],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedBy": "W753d official documentation review; W756b offline route implementation",
+      "knownBlocks": ["live W287 qualification pending in the director checkout"],
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.sketchfab.com/v3/search?type=models&q=Hoover%20Dam&downloadable=true&license=by&count=1"
+        },
+        "assertions": [
+          {"path": "results", "type": "array"},
+          {"path": "results.0.uid", "type": "string"},
+          {"path": "results.0.isDownloadable", "type": "boolean"},
+          {"path": "results.0.license", "type": "object"},
+          {"path": "results.0.user", "type": "object"}
+        ]
+      },
+      "verifiedAt": "2026-10-25T00:00:00Z",
+      "sourceHashes": [
+        {
+          "url": "https://sketchfab.com/developers/data-api/v3",
+          "kind": "documentation",
+          "sha256": "389f3ff0c1849bbac4255f29e3fa85d8961ad71e44272e443d9ef5f4e98c1737",
+          "status": "fetched",
+          "fetchedAt": "2026-10-25T00:00:00Z"
+        }
+      ]
     }
   },
   "productionServices": {

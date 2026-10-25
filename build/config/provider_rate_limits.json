@@ -69,7 +69,8 @@
         "nasa-svs": 1,
         "loc": 1,
         "nasa-3d": 1,
-        "polyhaven": 1
+        "polyhaven": 1,
+        "sketchfab": 1
       },
       "timeBudget": {
         "defaultMsPerPlannedJob": 30000,
@@ -91,7 +92,8 @@
           "pixabay": 30000,
           "pexels": 30000,
           "unsplash": 30000,
-          "polyhaven": 30000
+          "polyhaven": 30000,
+          "sketchfab": 60000
         }
       }
     },
@@ -243,7 +245,8 @@
     "pixabay": {"scope": "API key, not IP", "documented": {"requestsPer60Seconds": 100}, "effective": [{"name": "minute", "limit": 90, "windowMs": 60000}], "pageSizeMax": 200, "retryAfter": "X-RateLimit-Reset seconds; honor later Retry-After", "docsUrl": "https://pixabay.com/api/docs/"},
     "unsplash": {"scope": "application key; default demo tier", "documented": {"demoRequestsPerHour": 50, "approvedProductionRequestsPerHour": 1000}, "effective": [{"name": "hour", "limit": 45, "windowMs": 3600000}], "pageSizeMax": 30, "retryAfter": "honor header if present; otherwise circuit backoff", "docsUrl": "https://unsplash.com/documentation"},
     "youtube": {"scope": "yt-dlp search from host/IP", "documented": "yt-dlp publishes no numeric ytsearch API quota; observed conservative pace", "effective": [{"name": "pace", "limit": 1, "windowMs": 2000}], "pageSizeMax": 15, "retryAfter": "honor provider Retry-After if exposed", "docsUrl": "https://github.com/yt-dlp/yt-dlp"},
-    "loc": {"scope": "www.loc.gov host/IP", "documented": {"jsonRequestsPerMinute": 20, "blockOnExcessMs": 3600000}, "effective": [], "delegatedLimiter": "loc-json", "pageSizeMax": 1000, "retryAfter": "429/CAPTCHA cooldown one hour or later Retry-After", "docsUrl": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"}
+    "loc": {"scope": "www.loc.gov host/IP", "documented": {"jsonRequestsPerMinute": 20, "blockOnExcessMs": 3600000}, "effective": [], "delegatedLimiter": "loc-json", "pageSizeMax": 1000, "retryAfter": "429/CAPTCHA cooldown one hour or later Retry-After", "docsUrl": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"},
+    "sketchfab": {"scope":"Sketchfab API token and host/IP","documented":{"policy":"The Data API may be throttled to limit abuse; official documentation publishes no fixed numeric allowance","docsUrl":"https://sketchfab.com/developers/data-api/v3"},"effective":[{"name":"pace","limit":1,"windowMs":1000}],"pageSizeMax":30,"retryAfter":"honor Retry-After exactly when returned; otherwise defer on 429","docsUrl":"https://sketchfab.com/developers/data-api/v3"}
   },
   "geminiPerKeyModels": {
     "gemma-4-31b-it": {

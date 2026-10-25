@@ -312,7 +312,7 @@
       "auth": "Authorization: Token SKETCHFAB_API_TOKEN",
       "operations": ["GET /search?type=models&downloadable=true", "GET /models/{uid}/download"],
       "responseShape": "search.results[] model uid, name, viewerUrl, isDownloadable, license and user; download response gltf/usdz temporary URLs",
-      "rightsPolicy": "Accept CC0/public domain, CC BY, CC BY-SA without NC/ND, and Sketchfab Standard; preserve author, raw license, model URL and attribution; reject all other licenses",
+      "rightsPolicy": "Accept downloadable CC0, CC BY and CC BY-SA without NC/ND only; preserve author, raw license, model URL and attribution; reject all other licenses",
       "ratePolicy": "No numerical quota identified in checked API docs; serialize at one request per second and honor 429/Retry-After",
       "probeDownloadLimitBytes": 50000000,
       "docsCheckedOn": "2026-10-25"
@@ -8162,6 +8162,349 @@
         }
       }
     },
+    "sketchfab": {
+      "endpoint": "https://api.sketchfab.com/v3/search and /models/{uid}/download",
+      "officialDocs": [
+        "https://docs.sketchfab.com/data-api/v3/index.html",
+        "https://sketchfab.com/developers/download-api/downloading-models",
+        "https://sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/",
+        "https://sketchfab.com/licenses"
+      ],
+      "auth": "SKETCHFAB_API_TOKEN from loadEnv(root), sent as Authorization: Token",
+      "mediaTypes": [
+        "model3d"
+      ],
+      "responseShape": "Data API v3 search results[] model metadata; Download API gltf temporary archive URL",
+      "pagination": "bounded count per query and license filter; results are merged by relevance and likes",
+      "directMedia": "Download API temporary glTF archive URL, never persisted; extract the GLB or complete glTF dependency bundle",
+      "rightsPolicy": "Accept downloadable CC0, CC BY and CC BY-SA without NC/ND only; retain author, raw license, model page and required attribution",
+      "contract": {
+        "providerId": "sketchfab",
+        "contractVersion": "ProviderContractV2",
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
+        "queryLimitApplies": true,
+        "documentedMaxQueryChars": null,
+        "effectiveMaxQueryChars": 64,
+        "engineSafetyCap": 64,
+        "engineSafetyClass": "sketchfab",
+        "request": {
+          "method": "GET",
+          "endpoint": "https://api.sketchfab.com/v3/search",
+          "authentication": "SKETCHFAB_API_TOKEN from loadEnv(root), sent in the Authorization: Token header"
+        },
+        "query": {
+          "parameter": "q",
+          "supportedFilters": [
+            "mediaType",
+            "license",
+            "downloadable",
+            "maxFaceCount",
+            "maxArchiveSize"
+          ],
+          "acceptedMediaKinds": [
+            "model3d"
+          ],
+          "serialization": "url-query"
+        },
+        "response": {
+          "itemsPath": "candidates",
+          "recordIdPath": [
+            "providerItemId",
+            "providerAssetId",
+            "providerId"
+          ],
+          "sourcePageUrlPath": [
+            "recordUrl",
+            "modelUrl",
+            "sourceUrl"
+          ],
+          "directMediaUrlPaths": [
+            "directUrl",
+            "downloadUrl"
+          ],
+          "thumbnailUrlPaths": [
+            "previewUrl",
+            "thumbnailUrl"
+          ],
+          "rightsPaths": [
+            "rights",
+            "rawRights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "archiveSizeBytes",
+            "sizeBytes",
+            "bytes",
+            "downloadProof.archiveBytes"
+          ],
+          "widthPaths": [
+            "technicalEvidence.width",
+            "width"
+          ],
+          "heightPaths": [
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "totalPath": "totalAvailable",
+          "cursorPath": "next",
+          "sourceShape": "Sketchfab Data API v3 /search; commercial-use license filters; Download API temporary archive URL remains transient",
+          "allowedFields": [
+            "archiveSizeBytes",
+            "assetType",
+            "attribution",
+            "audioChannels",
+            "author",
+            "bytes",
+            "codec",
+            "colorSpace",
+            "commonsFilePageUrl",
+            "contentHash",
+            "creator",
+            "credit",
+            "date",
+            "description",
+            "directUrl",
+            "downloadEndpoint",
+            "downloadLocation",
+            "downloadProof",
+            "downloadUrl",
+            "duration",
+            "durationMs",
+            "faceCount",
+            "fetchedAt",
+            "finalMediaEligible",
+            "format",
+            "frameRate",
+            "fullResolutionRequired",
+            "fullResolutionResolved",
+            "fullResolutionUrl",
+            "height",
+            "hints",
+            "id",
+            "license",
+            "licenseLabel",
+            "licenseTemplate",
+            "likeCount",
+            "mediaResolutionSource",
+            "mediaType",
+            "mime",
+            "mimeType",
+            "modelUrl",
+            "originatingAgency",
+            "polygonCount",
+            "previewFrames",
+            "previewMetadata",
+            "previewOnly",
+            "previewUrl",
+            "provider",
+            "providerAssetId",
+            "providerId",
+            "providerItemId",
+            "providerMetadata",
+            "query",
+            "rawRights",
+            "recordUrl",
+            "relevanceCoverage",
+            "relevanceMatchedTermCount",
+            "relevanceMatchedTerms",
+            "relevanceNormalizedMatches",
+            "relevanceQueryTerms",
+            "relevanceScore",
+            "relevanceTermCount",
+            "relevanceWarning",
+            "requiredAttribution",
+            "resolutionHeight",
+            "resolutionStatus",
+            "resolutionWidth",
+            "reviewable",
+            "rights",
+            "rightsEvidence",
+            "rightsStatement",
+            "rightsStatus",
+            "rightsUri",
+            "searchQuery",
+            "sizeBytes",
+            "sourceLicense",
+            "sourcePackage",
+            "sourcePageUrl",
+            "sourceUrl",
+            "tags",
+            "technicalEvidence",
+            "thumbnailUrl",
+            "title",
+            "vertexCount",
+            "width"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ]
+        },
+        "pagination": {
+          "style": "none",
+          "pageSize": 10,
+          "maxPageSize": null,
+          "cursorParameter": null,
+          "cursorPath": null,
+          "preservesCompletedCursor": true,
+          "documentedBehavior": "Each bounded search uses downloadable=true, a commercial-use license filter, max face/archive size filters, and count; results are merged by relevance then likes."
+        },
+        "filters": {
+          "supported": [
+            "mediaType",
+            "license",
+            "downloadable",
+            "maxFaceCount",
+            "maxArchiveSize"
+          ],
+          "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
+        },
+        "rights": {
+          "policy": "Accept downloadable CC0, CC BY and CC BY-SA without NC or ND only; retain exact license, model-page evidence, author attribution, and Sketchfab credit. Public-domain, Standard, unknown, or restricted rights are excluded.",
+          "evidencePaths": [
+            "rights",
+            "rawRights"
+          ],
+          "licensePaths": [
+            "license"
+          ],
+          "unknownRightsState": "UNKNOWN",
+          "unknownRightsPublishable": false
+        },
+        "technical": {
+          "mimePaths": [
+            "technicalEvidence.mimeType",
+            "mimeType"
+          ],
+          "bytesPaths": [
+            "technicalEvidence.bytes",
+            "archiveSizeBytes",
+            "sizeBytes",
+            "bytes",
+            "downloadProof.archiveBytes"
+          ],
+          "dimensionPaths": [
+            "technicalEvidence.width",
+            "width",
+            "technicalEvidence.height",
+            "height"
+          ],
+          "durationPaths": [
+            "technicalEvidence.durationMs",
+            "durationMs",
+            "technicalEvidence.duration",
+            "duration"
+          ],
+          "codecPaths": [
+            "technicalEvidence.codec",
+            "codec"
+          ],
+          "frameRatePaths": [
+            "technicalEvidence.frameRate",
+            "frameRate"
+          ],
+          "colorSpacePaths": [
+            "technicalEvidence.colorSpace",
+            "colorSpace"
+          ],
+          "audioChannelsPaths": [
+            "technicalEvidence.audioChannels",
+            "audioChannels"
+          ],
+          "invalidValuesPublishable": false,
+          "maxBytes": 150000000
+        },
+        "errorClasses": [
+          "SCHEMA_MISMATCH",
+          "MISSING_FIELD",
+          "AUTH_UNAVAILABLE",
+          "RATE_LIMIT",
+          "TRANSPORT_FAILURE",
+          "PROVIDER_SHAPE_ERROR",
+          "UNKNOWN_RIGHTS",
+          "TECHNICAL_REJECT",
+          "RELEVANCE_REJECT",
+          "NO_COVERAGE",
+          "CAPABILITY_UNAVAILABLE",
+          "QUOTA_EXHAUSTED",
+          "RENDER_FAILURE",
+          "QA_FAILURE",
+          "STALE_CHECKPOINT"
+        ],
+        "costPolicy": {
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
+          "currency": "USD",
+          "evidenceRef": "https://sketchfab.com/developers/data-api/v3"
+        },
+        "queryLimitEvidence": {
+          "status": "not-documented",
+          "evidenceRef": "https://sketchfab.com/developers/data-api/v3",
+          "sourceSha256": "389f3ff0c1849bbac4255f29e3fa85d8961ad71e44272e443d9ef5f4e98c1737",
+          "reviewedAt": "2026-10-25T00:00:00Z",
+          "statement": "Reviewed official Data API documentation describes query parameters but does not state a maximum query character count.",
+          "unit": "characters"
+        },
+        "qualificationProbe": {
+          "query": "Hoover Dam",
+          "queryKind": "keyword",
+          "mediaType": "model3d",
+          "options": {
+            "evidenceItemsPath": "candidates",
+            "probeQueries": [
+              "Hoover Dam",
+              "hydroelectric turbine"
+            ],
+            "licenseFilters": [
+              "cc0",
+              "by",
+              "by-sa"
+            ]
+          },
+          "maxRequests": 8,
+          "maxResponseBytes": 50000000,
+          "deadlineMs": 30000,
+          "pageSize": 2,
+          "allowedEndpoints": [
+            "https://api.sketchfab.com/v3/search",
+            "https://api.sketchfab.com/v3/models/",
+            "https://s3.amazonaws.com/"
+          ]
+        }
+      }
+    },
     "logo-dev": {
       "endpoint": "https://api.logo.dev/search and https://img.logo.dev/{domain}",
       "officialDocs": [
@@ -9776,6 +10119,7 @@
     "audio": 80,
     "video": 80,
     "polyhaven": 48,
+    "sketchfab": 64,
     "nasa3d": 64,
     "logoDomain": 253
   },
