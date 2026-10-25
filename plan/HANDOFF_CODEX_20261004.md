@@ -8070,3 +8070,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   P06 receipt appears. Clear it right before batch ship f starts the watcher. Modal probe (W752) runs during the hold:
   node cloud/modal_render/probe.mjs --profile=munyad123 in the channel; enable render_backends.json if it passes.
 - Disk 60 GB free (88%); run the lane close sweep after collection.
+
+## UPDATE 616 (2026-10-25 ~19:00 SAST) W751b collected; designed cards removed; auto-adopt pipeline ordered (W761)
+- Collected since 615: W751b 90b573d55 (catalog items selectable per beat in P07/P08). Orders written: W760 72a8491b1 (HyperFrames
+  latest + full Remotion set + security bumps + render regression; lane running), W761 eb02dab45 (gated auto-adopt; dispatch only
+  after W760 + W751a are collected).
+- DECISIONS (eb02dab45): designed cards removed as a fill (ladder ends at a generated image; W755 decision 1 amended; data-bound
+  designed scene kinds go to the W758 verdict); dependencies/catalogs/templates update themselves through a gated pipeline
+  (root cause: maintenance_daily only proposed upgrades, autoApplied:false; registry watch read-only with autoAdopt:false pinned
+  0.8.67).
+- Lanes running: W751a, W753e, W754, W756, W757, W760. W759 collection commit still running in its worktree (task bwvrb09s3);
+  then cherry-pick into main (move any untracked main plan/orders/W759/report.md to lane-summary.md first).
+- Next: W755 fill-ladder lane (include deleting emitDesignedCardSegment/text-card fill + census allowlist), W758 after W757,
+  W761 after W760+W751a. Render backend: after W760 lands, benchmark local P11 at HyperFrames latest (workers, frame ranges)
+  against the Modal probe during the P07 hold; keep the faster one as default (Modal off if local is enough).
+- Monitors: bmy3iwwt1 (pulse), b1yyee9j9 (stage events + lane reports + hold), brnkbryfw (hold script). Quota 5h 78%, weekly 24%.
