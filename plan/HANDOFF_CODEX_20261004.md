@@ -7874,3 +7874,22 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - User (08:50) asked for pool-first: W742 ordered (plan/orders/W742/W742.opus.md): bin -> log once per asset -> place (assignment)
   -> verify placements -> section pickups. Next: user go on W742 vs letting the W740 P05 run finish; then W741 item 6 (unit store
   -> node:sqlite, sqlite 3.53 available) and the batch ship.
+
+## UPDATE 601 (2026-10-25 ~09:45 SAST) W741 + W742 built and committed (NOT shipped); W743 tooling review done
+- Live: watcher pid 27436; P05 (W740 release 37ccddf) running since 08:55 SAST (stage child 30968), fresh 4 h budget. Monitor on
+  autopilot_watch.stdout.log for P05_DEMAND/P05_LOOP/status. User decision (09:00): let this W740 P05 run finish, then ship
+  W741+W742 as ONE batch.
+- Batch ready (all committed, tests pass): 1bb4bfce4, 229ab6023 (W741 1-2 provider-first + coverage contract), f93fd27c5, 849fe1654,
+  6e1a793a4, b47524d1e (W742 pool-first: asset log + section placement + judge verify + fetch-once; routes p05-asset-log,
+  p05-placement; config p05_demand.json pool), bb62d4f75 (W741 item 6: stage retry store -> stage_retries.sqlite; bench on real
+  85k rows: P05 listing 84 s -> 2.8 s, one-time import 111 s at first watcher start), 0bac62004 (NASA earth-view gate: 43 EP001 beats
+  can ask NASA, was ~0; ROUTE_NOT_SELECTED skips recorded). Shadow run on real section-024: 160 assets logged in 9 calls (79 s),
+  recall prompt placed 8/8 open beats.
+- Deferred: W741 item 3 (reduced variants: conflicts with the protected-context contract; 6% of variants) and loc/usgs/noaa
+  (all three now serve API clients a Cloudflare/CloudFront block: provider-blocked, no bypass).
+- W743 (plan/orders/W743/W743.opus.md): HyperFrames 0.8.67 vs latest 0.8.196; skills check 6 outdated, 13 removed upstream.
+  Lane A (renderer upgrade + render regression, own release before EP001 P10) and skills update need the user's OK for the skills
+  part. Everything else skip/borrow-ideas.
+- Next: when P05 ends -> if P06 passes 0.55 continue; either way run ship_release.sh with the batch (preship full suite), adoption
+  imports the store once (~2 min), rebind reopens P04 (planner changed) then P05 on W742; verify P05_POOL / P05_COVERAGE lines.
+- Scratch to clean by the user (outside repo, ~800 MB): the storebench folder in this session's scratchpad.
