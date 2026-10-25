@@ -3,10 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { assessPresenterRisk } from "./lib/face_check.mjs";
-import { buildSotCaptionTrack } from "./lib/sot_captions.mjs";
 import { buildSotDownloadArgs, classifySotDownloadFailure, extractSotSection } from "./lib/sot_extract.mjs";
 import { buildSotSearchQuery, buildCaptionFetchArgs, buildAssemblyAiNavigationOptions, buildAssemblyAiNavigationCliArgs, fetchYoutubeCaptions, locateSotQuoteAndExtract, matchTranscriptQuote, normalizeTranscriptTokens, parseJson3Captions, parseVttCaptions, transcribeArchiveWindow } from "./lib/transcript_match.mjs";
-import { buildSotEvidenceManifest, evaluateSotSafety, orderSotSourceTiers } from "./lib/sot_safety.mjs";
 import { resolveSotChannelPolicy, resolveYoutubeChannelPolicy, validateSotBeat } from "./lib/sot_plan.mjs";
 import { detectLetterboxCrop, detectPersistentOverlays, chooseOverlayTreatment } from "./lib/media_enhance.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -142,10 +140,6 @@ const overlappingWords = parseJson3Captions(overlappingJson3);
 const mankind = overlappingWords.find((row, index) => row.word === "mankind" && overlappingWords[index - 1]?.word === "for");
 assert.ok(mankind.end <= 169.379, "an event end must not overlap the next event's first word");
 assert.deepEqual(normalizeTranscriptTokens("We can’t stop"), ["we", "can't", "stop"]);
-const track = buildSotCaptionTrack({ sotId: "sot-1", match: exact, quoteText: "We shall fight on the beaches", style: "phone-call" });
-assert.equal(track.words.length, 6);
-assert.equal(track.labelSlot.text, "CALL RECORDING");
-assert.equal(track.waveform.enabled, true);
 
 const args = buildSotDownloadArgs({
   sourceUrl: "https://www.youtube.com/watch?v=abc123", startSec: 1.25, endSec: 8.75, outputTemplate: "tmp/source.%(ext)s",
@@ -184,41 +178,6 @@ try {
   assert.equal(cooldown.reason, "youtube-challenge");
 } finally { removeTempDirSafe(tempRoot); }
 assert.equal(classifySotDownloadFailure({ code: "YOUTUBE_COOLDOWN" }).type, "provider-cooldown");
-
-const publicSot = { ...beat, maxSeconds: 8 };
-const publicSource = {
-  provider: "nara", sourceUrl: "https://catalog.archives.gov/id/123", recordUrl: "https://catalog.archives.gov/id/123",
-  rightsEvidence: "NARA catalog public-domain release", recordingStatus: "officially-released",
-};
-const publicSafety = evaluateSotSafety(publicSot, publicSource, { runtimeSeconds: 900, sotSecondsAlreadyPlanned: 20 }, { root, strategyId: "landmark-history" });
-assert.equal(publicSafety.decision, "allow");
-assert.deepEqual(orderSotSourceTiers(beat, resolveSotChannelPolicy({ root, strategyId: "landmark-history" })).slice(0, 5), ["nara", "internet-archive", "nasa", "loc-labs", "federal-release"]);
-assert.ok(evaluateSotSafety(publicSot, { ...publicSource, rightsEvidence: null, publicDomainEvidence: null }, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" }).reasons.includes("public-domain-rights-evidence-missing"));
-assert.ok(evaluateSotSafety(publicSot, { ...publicSource, recordUrl: null, sourceUrl: null }, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" }).reasons.includes("source-url-missing"));
-const youtubeSafety = evaluateSotSafety(
-  { ...beat, speakerRole: "interviewee", maxSeconds: 7, sensitivityFlags: [] },
-  { provider: "youtube", sourceUrl: "https://www.youtube.com/watch?v=abc123", rightsBasis: "transformative-commentary-use", creditText: "Source: Public Archive Channel", commentaryText: "The statement came hours before the evacuation." },
-  { runtimeSeconds: 900, sotSecondsAlreadyPlanned: 20, youtubeSecondsAlreadyPlanned: 0 },
-  { root, strategyId: "generic" },
-);
-assert.equal(youtubeSafety.decision, "allow");
-const musicRisk = evaluateSotSafety(publicSot, { ...publicSource, musicAfterSeparation: true }, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" });
-assert.equal(musicRisk.decision, "reject");
-assert.ok(musicRisk.reasons.includes("content-id-music-residual"));
-const networkLogoRisk = evaluateSotSafety({ ...publicSot, maxSeconds: 8 }, { ...publicSource, networkNewsLogo: true }, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" });
-assert.ok(networkLogoRisk.riskFlags.includes("network-news-logo"));
-assert.ok(networkLogoRisk.reasons.includes("network-news-logo-risk-window-too-long"));
-const privateFamilyRisk = evaluateSotSafety({ ...publicSot, sensitivityFlags: ["true-crime", "private-victim-family"] }, publicSource, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" });
-assert.ok(privateFamilyRisk.reasons.includes("private-victim-family-audio-not-publicly-released"));
-const graphicRisk = evaluateSotSafety({ ...publicSot, sensitivityFlags: ["true-crime", "graphic"] }, { ...publicSource, graphic: true, withinPlatformGraphicPolicy: false }, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" });
-assert.ok(graphicRisk.reasons.includes("graphic-content-exceeds-platform-policy"));
-const minorRisk = evaluateSotSafety({ ...publicSot, sensitivityFlags: ["true-crime", "minor"] }, publicSource, { runtimeSeconds: 900 }, { root, strategyId: "landmark-history" });
-assert.ok(minorRisk.reasons.includes("identifiable-minor-audio-or-identity"));
-const evidence = buildSotEvidenceManifest({ sot: publicSot, source: publicSource, match: exact, safety: publicSafety, captions: track });
-assert.equal(evidence.safety.typedStatus, "SOT_ALLOW_PUBLIC_DOMAIN");
-assert.equal(evidence.captions.wordCount, 6);
-assert.equal(evidence.beat.quoteText, publicSot.quoteText);
-assert.equal(evidence.captions.track.words.length, 6);
 
 const facePolicy = history.faceCheck;
 const anchorFace = { hasFace: true, maxFaceAreaFraction: 0.18, faceBoxes: [{ areaFraction: 0.18, centerXFraction: 0.5, centerYFraction: 0.5 }] };

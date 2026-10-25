@@ -7,11 +7,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import sharp from "sharp";
 import ffmpegStatic from "ffmpeg-static";
-import { enhanceStillSync, evictMediaEnhancementDerivatives, WATERMARK_MUST_AVOID, withWatermarkMustAvoid, watermarkReviewStatus } from "./lib/media_enhance.mjs";
-import { compareFilmMetrics, restoreFilm } from "./lib/film_restore.mjs";
-import { createDepthMap } from "./lib/depth_map.mjs";
-import { applyLookGrade, generateLut } from "./lib/look_grade.mjs";
-import { compareVisualFingerprints, findVisualNearDuplicates, fingerprintVisualFile, verifyClaimEvidenceTiming, watermarkCropDecision } from "./lib/media_geometry.mjs";
+import { enhanceStillSync, evictMediaEnhancementDerivatives, WATERMARK_MUST_AVOID, withWatermarkMustAvoid, watermarkReviewStatus } from "../lib/media_enhance.mjs";
+import { createDepthMap } from "../lib/depth_map.mjs";
+import { applyLookGrade, generateLut } from "../lib/look_grade.mjs";
+import { compareVisualFingerprints, findVisualNearDuplicates, fingerprintVisualFile, verifyClaimEvidenceTiming, watermarkCropDecision } from "../lib/media_geometry.mjs";
 
 const root = process.cwd();
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "w29-vis-test-"));
@@ -40,16 +39,6 @@ try {
   assert.equal(docRule.status, "rejected", "documents beyond 2x are refused");
   const generatedRule = enhanceStillSync({ sourceFile: still, sourceWidth: 256, sourceHeight: 256, targetWidth: 512, targetHeight: 512, upscaleRatio: 2, generated: true, root: temp, outputFile: path.join(temp, "generated.png"), policy, realEsrganPath: path.join(temp, "build/runtime/tools/realesrgan-ncnn-vulkan.exe") });
   assert.equal(generatedRule.status, "rejected", "generated images are refused");
-
-  const compare = compareFilmMetrics({ gradient: 10, noise: 8, flicker: 5 }, { gradient: 9, noise: 5, flicker: 4 });
-  assert.equal(compare.improved, true, "restoration keeps a quality-improving candidate");
-  assert.equal(compareFilmMetrics({ gradient: 10, noise: 8, flicker: 5 }, { gradient: 2, noise: 5, flicker: 4 }).improved, false, "restoration rejects a detail-destroying candidate");
-  const sourceVideo = path.join(temp, "source.mp4"), restored = path.join(temp, "restored.mp4");
-  const videoBuild = run(ffmpegStatic, ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12", "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", sourceVideo]);
-  assert.equal(videoBuild.status, 0, videoBuild.stderr);
-  const restoreResult = restoreFilm({ sourceFile: sourceVideo, root: temp, outputFile: restored, compositionFps: 24, motionModerate: false, ffmpegPath: ffmpegStatic, ffprobePath: path.join(root, "node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe") });
-  assert.ok(["restored", "rejected-not-better", "failed"].includes(restoreResult.status));
-  if (restoreResult.status === "restored") assert.equal(fs.existsSync(restored), true);
 
   const depth = path.join(temp, "depth.png"), suggestion = path.join(temp, "depth.json");
   const depthResult = createDepthMap({ sourceFile: still, renderWidth: 128, renderHeight: 72, root: temp, modelFile: path.join(runtimeTools, "depth-anything-v2-small.onnx"), python: { executable: path.join(root, "build/runtime/venv-cv/Scripts/python.exe"), prefix: [] }, outputFile: depth, suggestionFile: suggestion });

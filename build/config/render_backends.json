@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "enabled": false,
+  "disabledReason": "Open order W752: cloud rendering stays disabled until the director qualification probe passes.",
   "backend": "local",
   "mode": "NORMAL",
   "ceilingUsdPerWorkspaceCycle": 25,

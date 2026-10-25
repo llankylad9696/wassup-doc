@@ -1,0 +1,450 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "path": "build/tools/analyze_reference_videos.mjs",
+      "reason": "Manual editorial or research tool analyze reference videos supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/archive_pull_probe.mjs",
+      "reason": "Operator qualification/probe tool archive pull probe is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audience_insights.mjs",
+      "reason": "Manual editorial or research tool audience insights supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audit_content_dupe.mjs",
+      "reason": "Operator audit or diagnostic tool audit content dupe runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audit_css_risk.mjs",
+      "reason": "Operator audit or diagnostic tool audit css risk runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audit_render_signature.mjs",
+      "reason": "Operator audit or diagnostic tool audit render signature runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audit_sequence.mjs",
+      "reason": "Operator audit or diagnostic tool audit sequence runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/audit_text.mjs",
+      "reason": "Operator audit or diagnostic tool audit text runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/author_episode.mjs",
+      "reason": "Manual editorial or research tool author episode supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/author_library_review.mjs",
+      "reason": "Manual editorial or research tool author library review supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/author_media_plan_generic.mjs",
+      "reason": "Manual editorial or research tool author media plan generic supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/author_render_input.mjs",
+      "reason": "Manual editorial or research tool author render input supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/briefing.mjs",
+      "reason": "Manual editorial or research tool briefing supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/build_shot_bank.mjs",
+      "reason": "Standalone operator utility build shot bank is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/chroma_key.mjs",
+      "reason": "Maintenance utility chroma key is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/comments_learn.mjs",
+      "reason": "Manual editorial or research tool comments learn supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/control_plane_writer.mjs",
+      "reason": "Maintenance utility control plane writer is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/creative_qa_verdict.mjs",
+      "reason": "Manual editorial or research tool creative qa verdict supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/declare_treatment_capabilities.mjs",
+      "reason": "Maintenance utility declare treatment capabilities is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/episode_metrics.mjs",
+      "reason": "Operator audit or diagnostic tool episode metrics runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/final_acceptance.mjs",
+      "reason": "Standalone operator utility final acceptance is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/affected_tests_pool_fixture.mjs",
+      "reason": "Synthetic fixture module affected tests pool fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/engine_release_train_units_fixture.mjs",
+      "reason": "Synthetic fixture module engine release train units fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/gemini_p_audio_fixture.mjs",
+      "reason": "Synthetic fixture module gemini p audio fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/p_luna_transport_fixture.mjs",
+      "reason": "Synthetic fixture module p luna transport fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/p_recovery_memo_fixture.mjs",
+      "reason": "Synthetic fixture module p recovery memo fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/fixtures/typed_anchor_responder.mjs",
+      "reason": "Synthetic fixture module typed anchor responder is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/gemini_key_status.mjs",
+      "reason": "Operator audit or diagnostic tool gemini key status runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/guard_snap.mjs",
+      "reason": "Operator audit or diagnostic tool guard snap runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/ai33_pronunciation_dictionary.mjs",
+      "reason": "Standalone operator utility ai33 pronunciation dictionary is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/artifact_set_schema.mjs",
+      "reason": "Maintenance utility artifact set schema is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/codex_cli_qualification.mjs",
+      "reason": "Operator qualification/probe tool codex cli qualification is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/director_tooling.mjs",
+      "reason": "Maintenance utility director tooling is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/image_work_orders.mjs",
+      "reason": "W753a checks and wires the transparent-image work-order path into P08 before deciding its disposition.",
+      "owner": "W753"
+    },
+    {
+      "path": "build/tools/lib/long_timer_audit.mjs",
+      "reason": "Operator audit or diagnostic tool long timer audit runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/look_layer.mjs",
+      "reason": "W753a wires the look layer into P10; preserve this in-flight implementation source.",
+      "owner": "W753"
+    },
+    {
+      "path": "build/tools/lib/operator_ui_snapshot.mjs",
+      "reason": "Operator audit or diagnostic tool operator ui snapshot runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/ox_engineering_writer.mjs",
+      "reason": "Maintenance utility ox engineering writer is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/providers/ncei_access.mjs",
+      "reason": "W753b builds and qualifies the NCEI data-source adapter.",
+      "owner": "W753"
+    },
+    {
+      "path": "build/tools/lib/release_train_fixture.mjs",
+      "reason": "Synthetic fixture module release train fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/scene_bindings.mjs",
+      "reason": "Maintenance utility scene bindings is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/script_shape.mjs",
+      "reason": "Standalone operator utility script shape is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/selection_identity.mjs",
+      "reason": "Maintenance utility selection identity is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/ship_phase_reuse.mjs",
+      "reason": "Maintenance utility ship phase reuse is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/ship_quiet.mjs",
+      "reason": "Maintenance utility ship quiet is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/structure_envelope.mjs",
+      "reason": "Maintenance utility structure envelope is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/llm_draft_text.mjs",
+      "reason": "Manual editorial or research tool llm draft text supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/measure_script_shape.mjs",
+      "reason": "Operator audit or diagnostic tool measure script shape runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/media_enhance.mjs",
+      "reason": "Standalone operator utility media enhance is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/normalize_backdrops.mjs",
+      "reason": "Maintenance utility normalize backdrops is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/operator_ui/server.mjs",
+      "reason": "Standalone operator utility server is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/p_editorial_session.mjs",
+      "reason": "Standalone operator utility p editorial session is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/p_readiness.mjs",
+      "reason": "Standalone operator utility p readiness is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/plan_structure.mjs",
+      "reason": "Maintenance utility plan structure is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/preflight_documentary.mjs",
+      "reason": "Maintenance utility preflight documentary is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/provider_contract_watch.mjs",
+      "reason": "Standalone operator utility provider contract watch is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_gemini_actual_media.mjs",
+      "reason": "Operator qualification/probe tool qualify gemini actual media is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_gemini_p_audio.mjs",
+      "reason": "Operator qualification/probe tool qualify gemini p audio is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_luna_image_watchthrough.mjs",
+      "reason": "Operator qualification/probe tool qualify luna image watchthrough is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_omniroute_free_lanes_fixture.mjs",
+      "reason": "Synthetic fixture module qualify omniroute free lanes fixture is retained for deterministic test and qualification harnesses outside episode runtime.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_provider_protected_context.mjs",
+      "reason": "Operator qualification/probe tool qualify provider protected context is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/qualify_review_gateways.mjs",
+      "reason": "Operator qualification/probe tool qualify review gateways is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/refresh_opencode_go_models.mjs",
+      "reason": "Maintenance utility refresh opencode go models is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/register_generated_media.mjs",
+      "reason": "Maintenance utility register generated media is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/repair_terminal_review_state.mjs",
+      "reason": "Maintenance utility repair terminal review state is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/research_refresh.mjs",
+      "reason": "Manual editorial or research tool research refresh supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/run_render_bridge.mjs",
+      "reason": "Maintenance utility run render bridge is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/script_retention_check.mjs",
+      "reason": "Operator audit or diagnostic tool script retention check runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/selection_golden.mjs",
+      "reason": "Standalone operator utility selection golden is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/setup_cv_env.mjs",
+      "reason": "Maintenance utility setup cv env is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/setup_media_tools.mjs",
+      "reason": "Maintenance utility setup media tools is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/sfx_library_fill.mjs",
+      "reason": "Maintenance utility sfx library fill is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/shadow_source_fill.mjs",
+      "reason": "Maintenance utility shadow source fill is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/slice_source.mjs",
+      "reason": "Maintenance utility slice source is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/smoke_archival_sources.mjs",
+      "reason": "Operator qualification/probe tool smoke archival sources is invoked only by its task-specific qualification workflow, outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/snapshot_regression.mjs",
+      "reason": "Operator audit or diagnostic tool snapshot regression runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/stage_status.mjs",
+      "reason": "Operator audit or diagnostic tool stage status runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/storage_preflight.mjs",
+      "reason": "Maintenance utility storage preflight is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/storyboard_advisor.mjs",
+      "reason": "Manual editorial or research tool storyboard advisor supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/storyboard_cycle.mjs",
+      "reason": "Manual editorial or research tool storyboard cycle supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/study_competitor.mjs",
+      "reason": "Manual editorial or research tool study competitor supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/sync_library_miss_binding.mjs",
+      "reason": "Maintenance utility sync library miss binding is retained for its explicit operator/release workflow outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/topic_candidates.mjs",
+      "reason": "Manual editorial or research tool topic candidates supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/topic_select.mjs",
+      "reason": "Manual editorial or research tool topic select supports authoring and review outside the production stage dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/verify_handoff_authorization.mjs",
+      "reason": "Operator audit or diagnostic tool verify handoff authorization runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/verify_narration_review.mjs",
+      "reason": "Operator audit or diagnostic tool verify narration review runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/verify_transcript_sync.mjs",
+      "reason": "Operator audit or diagnostic tool verify transcript sync runs as an explicit maintenance check outside P00-P13.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/tools/wm_login.mjs",
+      "reason": "Standalone operator utility wm login is retained for manual workflow outside the P00-P13 dispatcher.",
+      "owner": "W753c"
+    },
+    {
+      "path": "build/treatments/_example.mjs",
+      "reason": "Example treatment source documents the catalog module shape; it is not registered as a production treatment.",
+      "owner": "W753c"
+    }
+  ]
+}

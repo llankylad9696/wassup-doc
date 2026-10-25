@@ -37,6 +37,7 @@
     ],
     "freeModelDiscovery": {
       "enabled": false,
+      "disabledReason": "Focused qualification is required before free-model discovery is enabled.",
       "catalogOnly": true,
       "allowAsEngineeringSpecialists": true,
       "allowPaidCatalogModels": false,
