@@ -50,7 +50,7 @@ function testRegistryAndCleanup() {
     "stage-journal-lock", "owned-runtime-lock", "orphan-json-temp", "atomic-temp", "python-bytecode-cache", "junk-root-file", "codex-quota-marker", "capability-cache",
     "spent-workflow-retry-marker", "active-job-lease", "released-lease-archive", "unreferenced-invalid-repair",
     "provider-watch-evidence", "maintenance-evidence", "reasoning-run-evidence", "service-lifecycle-lease", "pending-transaction", "codex-unreferenced-evidence",
-    "checkpoint-store", "provider-page-store", "pipeline-run-store", "pipeline-checks-cache", "claude-bridge-store", "stage-profile-store", "stale-state-archive",
+    "checkpoint-store", "provider-page-store", "pipeline-run-store", "stage-retry-store-archive", "pipeline-checks-cache", "claude-bridge-store", "stage-profile-store", "stale-state-archive",
   ]);
 
   const stageLock = write(root, "build/stage_journal.json.lock", "");

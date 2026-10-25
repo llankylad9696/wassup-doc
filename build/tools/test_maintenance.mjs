@@ -64,4 +64,20 @@ await assert.rejects(()=>ensureMaintenance({root,now,runHyperframes,inspectGate:
 assert.equal(skillsRefreshFailureWithinGrace({stamp:stamp("2026-09-26T02:00:00.000Z"),now:at,graceHours:24,summary:{coreMissing:0}}),true,"a hung GitHub refresh is tolerated while skills were verified current within the grace");
 assert.equal(skillsRefreshFailureWithinGrace({stamp:stamp("2026-09-24T12:00:00.000Z"),now:at,graceHours:24,summary:{coreMissing:0}}),false,"real staleness past the grace fails closed");
 assert.equal(skillsRefreshFailureWithinGrace({stamp:stamp("2026-09-26T11:00:00.000Z"),now:at,graceHours:24,summary:{coreMissing:1}}),false,"a missing core skill fails closed");}
+// W744: project skill copies follow the refreshed set; a junction is only unlinked (its target survives) and a folder holding a
+// link is kept for review, never deleted through it.
+{const {syncProjectSkillCopies}=await import("./lib/maintenance.mjs");
+const proj=path.join(root,"w744"),src=path.join(proj,"global"),agents=path.join(proj,".agents","skills"),claude=path.join(proj,".claude","skills"),outside=path.join(proj,"outside");
+for(const dir of [path.join(src,"hyperframes"),path.join(agents,"hyperframes"),path.join(agents,"old-skill"),path.join(agents,"guarded"),claude,outside])fs.mkdirSync(dir,{recursive:true});
+fs.writeFileSync(path.join(src,"hyperframes","SKILL.md"),"new");fs.writeFileSync(path.join(agents,"hyperframes","SKILL.md"),"old");fs.writeFileSync(path.join(agents,"hyperframes","stale.md"),"x");
+fs.writeFileSync(path.join(agents,"old-skill","SKILL.md"),"old");fs.writeFileSync(path.join(outside,"keep.txt"),"keep");
+fs.symlinkSync(path.join(agents,"old-skill"),path.join(claude,"old-skill"),"junction");fs.symlinkSync(outside,path.join(agents,"guarded","escape"),"junction");
+const result=syncProjectSkillCopies({root:proj,sourceLocation:src,published:["hyperframes"],removed:["old-skill","guarded"]});
+assert.equal(fs.readFileSync(path.join(agents,"hyperframes","SKILL.md"),"utf8"),"new","the project copy mirrors the refreshed skill");
+assert.equal(fs.existsSync(path.join(agents,"hyperframes","stale.md")),false,"files the new version dropped are gone");
+assert.equal(fs.existsSync(path.join(claude,"old-skill")),false,"the junction to a removed skill is unlinked");
+assert.equal(fs.existsSync(path.join(agents,"old-skill")),false,"the removed skill folder is removed");
+assert.ok(fs.existsSync(path.join(agents,"guarded")),"a folder holding a link is kept for review");
+assert.equal(fs.readFileSync(path.join(outside,"keep.txt"),"utf8"),"keep","nothing behind a link is touched");
+assert.ok(result.kept.includes(path.join(agents,"guarded")));}
 removeTempDirSafe(root);removeTempDirSafe(mediaRoot);console.log("test_maintenance: PASS (stale-only refresh, bounded provider/media-cache cleanup, runtime stamps, source binding, gate fail-closed, no production work)");
