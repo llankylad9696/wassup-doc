@@ -7418,7 +7418,7 @@
         {
           "kind": "test",
           "file": "build/tools/test_p05_sourcing_loop.mjs",
-          "symbol": "placeFromPool",
+          "symbol": "P05_PLACEMENT_TASK",
           "assertion": "assert.equal(sent.length,1,\"the identical provider request is sent once for the two beats, not once per beat\");"
         }
       ],
