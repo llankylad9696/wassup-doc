@@ -361,6 +361,9 @@ async function runRealP04Regression(){
   try{
     write("build/schemas/FixtureSchemaV1.schema.json",{type:"object"});
     const registry=JSON.parse(fs.readFileSync(path.join(projectRoot,"build/config/data_source_registry.json"),"utf8"));registry.sources.find(source=>source.id==="wikidata").contractRef.file="build/config/fixture-data-contract.json";
+    // Keyed sources enabled by W753e (GeoNames, Sketchfab) bind a separate, never-mutated fixture contract.
+    const keyed={};for(const source of registry.sources.filter(source=>source.enabled&&source.contractRef&&source.contractRef.file==="build/config/provider_contracts.json")){source.contractRef.file="build/config/fixture-keyed-contract.json";const [group,id]=source.contractRef.path.split(".");(keyed[group]||(keyed[group]={}))[id]={fixture:true};}
+    write("build/config/fixture-keyed-contract.json",keyed);
     write("build/config/data_source_registry.json",registry);write("build/config/fixture-data-contract.json",{geodataProviders:{wikidata:{fixture:true}}});write("build/config/llm_routing.json",{});write("build/runtime/engine_release_adoption.json",{engineTreeHash:"fixture"});
     const receipts=[];
     for(let index=0;index<=4;index+=1){const stageId=`P${String(index).padStart(2,"0")}`,outputs=[];

@@ -118,7 +118,8 @@ assert.ok(discovery.dataSourceLedger.sources.some(row => row.candidateId === spa
 const ordinaryRequirement = {requirementId: "portrait", purpose: "A close portrait interview", dataRefs: [], candidateTreatmentIds: ["still-motion"]};
 assert.equal(tagSpatialRequirement(ordinaryRequirement, {root}), ordinaryRequirement, "non-spatial requirements are unchanged");
 const before = fs.readFileSync(new URL("./p08_gap_resolution.mjs", import.meta.url), "utf8");
-assert.doesNotMatch(before, /image_work_orders|syncTransparentImageWorkOrders|makeTransparentImageWorkOrder/, "P08 has no existing transparent-image work-order path");
+// W753e applied the collection hook: P08 now calls the transparent-image work-order bridge on its production path.
+assert.match(before, /image_work_orders|syncTransparentImageWorkOrders|makeTransparentImageWorkOrder/, "P08 calls the transparent-image work-order bridge");
 const imageOrders = planP08TransparentImageWorkOrders({
   context: {root, episode: "EP900", jobId: "w753a-fixture"},
   resolutions: [{terminalCode: "RESOLVED", selectedGeneratedResidualId: "residual-cutout"}],

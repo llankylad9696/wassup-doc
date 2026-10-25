@@ -26,9 +26,11 @@ test("committed registry validates and Wikidata ranks first for coordinates", ()
   const loaded = loadDataSourceRegistry(ROOT), result = ranking(loaded.registry, {context: {eras: []}});
   assert.match(loaded.registryHash, /^[a-f0-9]{64}$/);
   assert.deepEqual(result.ranked[0], {sourceId: "wikidata", score: 10, selected: true, reason: "relevant-enabled", code: null, rank: 1});
-  assert.equal(result.ranked[1].sourceId, "nominatim");
-  assert.equal(result.ranked[1].selected, false);
-  assert.equal(result.ranked[1].code, "SOURCE_DISABLED");
+  // W753e enabled GeoNames (keyed-free, username) as the second coordinates source; Nominatim stays disabled.
+  assert.deepEqual(result.ranked[1], {sourceId: "geonames", score: 30, selected: true, reason: "relevant-enabled", code: null, rank: 2});
+  const nominatim = result.ranked.find(item => item.sourceId === "nominatim");
+  assert.equal(nominatim.selected, false);
+  assert.equal(nominatim.code, "SOURCE_DISABLED");
   assert.deepEqual(result.ranked.map(item => item.sourceId).sort(), loaded.registry.sources.filter(item => item.dataKinds.includes("coordinates")).map(item => item.id).sort());
 });
 
@@ -37,7 +39,9 @@ test("retained evidence and routed data kinds are declared by the registry", () 
   assert.deepEqual(Object.entries(registry.dataKinds).filter(([, value]) => value.resolver === "retained-evidence").map(([kind]) => kind).sort(), ["entity", "numeric-series", "paired-states", "source-claim"]);
   assert.deepEqual(registry.sources.find(source => source.id === "retained-evidence").dataKinds, ["entity", "numeric-series", "paired-states", "source-claim"]);
   for (const [kind, spec] of Object.entries(registry.dataKinds).filter(([, spec]) => spec.resolver === "router")) assert(registry.sources.some(source => source.dataKinds.includes(kind)));
-  assert(registry.sources.filter(source => source.enabled && source.cost.costClass !== "internal").every(source => source.cost.costClass === "free" && source.cost.auth === "none"));
+  const {enabledCostClasses, enabledAuth} = registry.policy;
+  assert(registry.sources.filter(source => source.enabled).every(source => enabledCostClasses.includes(source.cost.costClass) && enabledAuth.includes(source.cost.auth)));
+  assert(registry.sources.filter(source => source.enabled).every(source => source.cost.costClass !== "paid"));
 });
 
 test("registry validator fails closed on policy, identity, and structure drift", () => {
@@ -101,7 +105,8 @@ test("unknown recorded URLs are transient failures and never silently fall throu
   assert.equal(result.code, "TRANSIENT_FAILURE");
   assert.equal(result.attempts[0].status, "failed");
   assert.equal(result.attempts[0].code, "TRANSPORT_FAILURE");
-  assert.equal(result.attempts.slice(1).every(row => row.status === "skipped"), true);
+  // Later enabled sources may be tried, but each attempt is recorded as failed or skipped; nothing resolves from an unrecorded URL.
+  assert.equal(result.attempts.slice(1).every(row => row.status === "skipped" || (row.status === "failed" && row.code === "TRANSPORT_FAILURE")), true);
 });
 
 test("not found stays a non-transient unresolved result", async () => {
@@ -135,9 +140,9 @@ test("live routing observes the registered per-source interval", async () => {
 test("channel and era exclusions are typed relevance skips", () => {
   const {registry} = loadDataSourceRegistry(ROOT), era = structuredClone(registry), channel = structuredClone(registry);
   era.sources.find(source => source.id === "wikidata").relevance.eraFromYear = 2000;
-  assert.equal(ranking(era, {context: {eras: [{fromYear: 1930, toYear: 1936}]}}).ranked[0].code, "ERA_OUT_OF_RANGE");
+  assert.equal(ranking(era, {context: {eras: [{fromYear: 1930, toYear: 1936}]}}).ranked.find(item => item.sourceId === "wikidata").code, "ERA_OUT_OF_RANGE");
   channel.sources.find(source => source.id === "wikidata").relevance.channels = ["other-channel"];
-  assert.equal(selectDataSources({registry: channel, requirement: {context: {eras: []}}, dataKind: "coordinates", channelProfile: {channelId: "fixture-channel"}}).ranked[0].code, "CHANNEL_EXCLUDED");
+  assert.equal(selectDataSources({registry: channel, requirement: {context: {eras: []}}, dataKind: "coordinates", channelProfile: {channelId: "fixture-channel"}}).ranked.find(item => item.sourceId === "wikidata").code, "CHANNEL_EXCLUDED");
 });
 
 test("recorded transports reject tampered, duplicate, or mislabelled recordings", () => {

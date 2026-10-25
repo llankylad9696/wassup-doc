@@ -50,9 +50,11 @@ test("demand edge cases are typed and unsupported sources remain explicit", asyn
   assert.equal(noRefs.values[0].refId, null);
   const missing = await resolvePDataValues({opportunities: [{opportunityId: "missing-label", requiredness: "optional", dataRefs: [{kind: "coordinates", refIds: ["unknown"]}], context: {places: [], entities: []}}], episodeId: fixtureEpisode, runId, registryRoot: ROOT});
   assert.equal(missing.values[0].code, "REF_LABEL_MISSING");
-  const model = await resolvePDataValues({opportunities: [{opportunityId: "model", requiredness: "optional", dataRefs: [{kind: "model3d", refIds: ["e1"]}], context: {places: [], entities: [{entityId: "e1", name: "Fixture Object"}]}}], episodeId: fixtureEpisode, runId, registryRoot: ROOT});
-  assert.equal(model.values[0].code, "NO_ENABLED_SOURCE");
-  assert(model.values[0].attempts.every(row => row.code === "SOURCE_DISABLED"));
+  const model = await resolvePDataValues({opportunities: [{opportunityId: "model", requiredness: "optional", dataRefs: [{kind: "model3d", refIds: ["e1"]}], context: {places: [], entities: [{entityId: "e1", name: "Fixture Object"}]}}], episodeId: fixtureEpisode, runId, registryRoot: ROOT, transport: createRecordedTransport({...recording, label: "SYNTHETIC", responses: [{url: "https://example.test/not-sketchfab", status: 200, body: {}, sha256: crypto.createHash("sha256").update(JSON.stringify({})).digest("hex")}]}), now});
+  // W753e enabled Sketchfab for model3d; the recorded transport keeps this offline, so the optional demand ends as a typed transient row with recorded attempts.
+  assert.equal(model.values[0].code, "TRANSIENT_FAILURE");
+  assert(model.values[0].attempts.some(row => row.sourceId === "sketchfab" && row.code === "TRANSPORT_FAILURE"));
+  assert(model.values[0].attempts.every(row => row.sourceId === "sketchfab" ? row.code === "TRANSPORT_FAILURE" : row.code === "SOURCE_DISABLED"));
 });
 
 test("essential transient failures defer while optional demands remain typed rows", async () => {
