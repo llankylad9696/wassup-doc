@@ -2225,6 +2225,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       durationMs: Date.now() - dispatchStartedAt,
       promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
       outcome: "error", errorClass: classifyLlmError(error),
+      // W745f (2026-10-25): 144 of 212 failed EP001 judge calls were "unknown" with nothing to diagnose them from.
+      errorStatus: Number(error?.status) || null, errorCode: error?.code ? String(error.code).slice(0, 60) : null,
+      errorMessage: redactSecretText(String(error?.message || "")).replace(/\s+/g, " ").slice(0, 240) || null,
       outputBudget: error?.outputBudget || outputBudget.budget,
       completionTelemetry: error?.completionTelemetry || null,
     });
