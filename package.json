@@ -53,6 +53,7 @@
     "test:timestamp-authority": "node build/tools/test_timestamp_authority.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",
     "lint:identifiers": "node build/tools/check_undefined_identifiers.mjs",
+    "census:ecosystem": "node build/tools/ecosystem_census.mjs --check",
     "resume": "node build/tools/refresh_episode_cursor.mjs --resume",
     "resume:audit": "node build/tools/resume_audit.mjs",
     "verify:pipeline": "node build/tools/state.mjs verify",

@@ -7,6 +7,8 @@ const CONFIG_ROOT = path.join(ROOT, "build", "config");
 const ALLOWLIST_PATH = path.join(CONFIG_ROOT, "wiring_census_allowlist.json");
 const PACKAGE_PATH = path.join(ROOT, "package.json");
 const TARGET_ROOTS = [path.join(ROOT, "build", "tools"), path.join(ROOT, "build", "treatments")];
+// Derived inventories cite module paths as evidence; citing a module is not wiring it into runtime.
+const DATA_MAP_CONFIGS = new Set(["ecosystem_capability_map.json", "hyperframes_catalog_index.json"].map(name => path.join(CONFIG_ROOT, name)));
 
 const relative = file => path.relative(ROOT, file).split(path.sep).join("/");
 const isTestModule = file => /(?:^|\/)(?:test_[^/]*|[^/]*\.test|[^/]*\.spec)\.mjs$/i.test(relative(file));
@@ -71,7 +73,7 @@ function packageScriptRoots() {
 
 function configModuleRoots() {
   const roots = new Set();
-  for (const file of walk(CONFIG_ROOT).filter(file => file.endsWith(".json") && path.resolve(file) !== ALLOWLIST_PATH)) {
+  for (const file of walk(CONFIG_ROOT).filter(file => file.endsWith(".json") && path.resolve(file) !== ALLOWLIST_PATH && !DATA_MAP_CONFIGS.has(path.resolve(file)))) {
     let config;
     try { config = JSON.parse(fs.readFileSync(file, "utf8")); }
     catch { continue; }

@@ -3597,6 +3597,18 @@
       "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
     },
     {
+      "path": "build/tools/ecosystem_census.mjs",
+      "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
+    },
+    {
+      "path": "build/tools/lib/ecosystem_sources.mjs",
+      "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
+    },
+    {
+      "path": "build/tools/test_w757_ecosystem_census.mjs",
+      "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
+    },
+    {
       "path": "build/tools/test_w754_p05_search_ahead.mjs",
       "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
     },
