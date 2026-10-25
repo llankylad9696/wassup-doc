@@ -221,4 +221,18 @@ const beats=[requirement(1),requirement(2),requirement(3)];
 // A capability outage fails the stage typed instead of completing with an empty pool (EP001 P05 2026-10-23: met 3 of 379).
 await assert.rejects(runFixture({requirements:[requirement(1),requirement(2),requirement(3)],extraSeeds:{"beat-1":3,"beat-2":3,"beat-3":3},searchRowsFor:rows=>planRows(rows),checksOutage:true}),
   error=>error.code==="CAPABILITY_UNAVAILABLE"&&/P05 capability outage/.test(error.message));
+// W740: replenishment is breadth-first - page 1 of every planned provider (best-ranked first) before any provider's page 2.
+{
+  const {nextSearchSteps}=await import("./lib/p05_replenish.mjs");
+  const q=(providerId,variantId)=>({queryVariant:{requirementId:"beat-x",providerId,variantId}});
+  const stages=[];
+  for(const [providerId,tier] of [["dpla",1],["internet-archive",2],["wikimedia",3],["nara",4]])for(let page=1;page<=3;page++)stages.push({tier,providerId,page,variantIndex:0,queries:[q(providerId,providerId+"-v")]});
+  const config={replenish:{maxRoundsPerBeat:10,maxStepsPerRound:2,priorAcceptRate:0.15,priorWeight:4}};
+  const attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
+  const picks=[];
+  for(let round=0;round<2;round++){const steps=nextSearchSteps({order:["beat-x"],stages,attempted,config});for(const step of steps){attempted.add([step.requirementId,step.providerId,step.queryVariantId,step.page].join(" "));picks.push(step.providerId+":"+step.page);}attempted.roundCounts.set("beat-x",round+1);}
+  assert.deepEqual(picks,["dpla:1","internet-archive:1","wikimedia:1","nara:1"],"every provider's first page is searched before any second page");
+  const p05=JSON.parse(fs.readFileSync(path.resolve("build/config/p05_demand.json"),"utf8"));
+  assert.equal(p05.replenish.maxRoundsPerBeat,10,"W740: 10 rounds x 2 steps reach page 1 of a beat's 9-10 planned providers");
+}
 console.log("P05 sourcing loop tests passed");

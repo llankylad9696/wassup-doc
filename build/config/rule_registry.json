@@ -7368,6 +7368,25 @@
       "status": "enforced"
     },
     {
+      "id": "p05-replenish-breadth-first",
+      "statement": "P05 replenishment searches page 1 of every provider a beat's plan holds (best-ranked first) before any provider's page 2, and a beat gets enough rounds to reach them (10 x 2 steps), so no beat is declared options-exhausted while relevant providers in its plan were never asked.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 replenishment is breadth-first (W740)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_replenish.mjs",
+          "symbol": "nextSearchSteps"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_sourcing_loop.mjs",
+          "symbol": "nextSearchSteps",
+          "assertion": "assert.deepEqual(picks,[\"dpla:1\",\"internet-archive:1\",\"wikimedia:1\",\"nara:1\"],\"every provider's first page is searched before any second page\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ship-stale-release-lock-cleared",
       "statement": "A release-worktree index.lock left by a git killed during preship never fails the release: before the release git steps the ship removes a regular-file lock older than 120 s (logged SHIP_STALE_LOCK) and leaves a younger lock or a link untouched.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A killed preship git never fails the release (W736)",

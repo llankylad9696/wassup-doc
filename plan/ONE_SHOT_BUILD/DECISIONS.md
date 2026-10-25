@@ -556,3 +556,10 @@ model per Gemini call); lstat/stat/rename/exists another ~13%; 25% idle. A satur
 flight under a cap of 64. Rule (W739): the baselines document is parsed once and reused while the file's mtime/size are unchanged
 (re-checked at most every 2 s; dropped on the in-process write). W738: the P05 limiter starts each task on a promise, so a run()
 that returns null or throws synchronously settles only its task (it crashed a whole P05 process on 2026-10-24).
+
+## 2026-10-25 P05 replenishment is breadth-first (W740; FINAL_SYSTEM_PLAN "P04 breadth for designed-only spans")
+EP001 P06 BLOCKED P06_MIX_SHORTFALL real share 0.4966 < 0.55 after P05 met 246/379. All 133 gaps were options-exhausted; 100 had
+never been searched on Wikimedia although the beat's search plan held Wikimedia, Europeana, NARA, Smithsonian, Openverse and others
+(read-only planProviderSearch probe). Cause: nextSearchSteps sorted tier-first and a beat had 6 rounds x 2 steps, so the 12 steps went
+to the top two providers' pages 1-3 (DPLA, Internet Archive for historical beats; Pexels/Pixabay junk for the Lake Mead low-water
+beat). Rule: page 1 of every planned provider before any page 2, best-ranked first; 10 rounds per beat. 0.55 is unchanged.

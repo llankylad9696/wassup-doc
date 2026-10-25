@@ -53,9 +53,13 @@ export function nextSearchSteps({order = [], stages = [], attempted = new Set(),
       if (attemptedKeys.has(key)) continue;
       untried.push({requirementId, providerId:query.providerId, queryVariantId:query.variantId, page:stage.page, tier:stage.tier, stageIndex, queryIndex, query:value});
     }
-    untried.sort((a, b) => a.tier - b.tier ||
+    // W740 (EP001 P05 2026-10-25): tier-first spent a beat's whole budget (rounds x steps = 12) on its top-ranked providers' pages
+    // 1-3 (DPLA and Internet Archive for historical beats), so 100 of 133 open beats ended options-exhausted without ever asking
+    // Wikimedia, NARA, Europeana or Smithsonian, which the plan held. Breadth first: page 1 of every relevant provider, best-ranked
+    // first, before any provider's page 2.
+    untried.sort((a, b) => a.page - b.page || a.tier - b.tier ||
       measuredAcceptRate(stats, b.providerId, contentClassOf(requirementId), {prior, weight}) - measuredAcceptRate(stats, a.providerId, contentClassOf(requirementId), {prior, weight}) ||
-      a.page - b.page || a.stageIndex - b.stageIndex || a.queryIndex - b.queryIndex || a.providerId.localeCompare(b.providerId));
+      a.stageIndex - b.stageIndex || a.queryIndex - b.queryIndex || a.providerId.localeCompare(b.providerId));
     rows.push(...untried.slice(0, maxSteps));
   }
   return rows;
