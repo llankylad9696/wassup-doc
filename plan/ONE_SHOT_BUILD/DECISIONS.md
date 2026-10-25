@@ -617,3 +617,17 @@ placement run Luna (gpt-6-luna, xhigh) first via lib/p05_luna_judge.mjs (account
 near-miss rejects (score 35-59, no wrong-place/must-avoid/ai flag) and unparsed rows when a desktop answerer is live, otherwise Luna's
 verdict stands (never a deferral); Gemini runs only when no Codex account is eligible (lunaFallback on the receipt). Cached Gemini accepts
 are judged again. Audio routes stay Gemini (Codex cannot attach audio, probed). Other stages follow in W749 after per-route shadow replay.
+
+## 2026-10-25 The engine carries the full HyperFrames + Remotion ecosystems; channels and beats choose (user)
+
+User 2026-10-25 (verbatim): "I had already asked for us to be maximising the use of these tools as much as possible to their max and
+using their full resources and capabilities ... the agent depending on video, niche, channel, beat should have full tools available and
+then it intelligently chooses what is needed each time not this thing of under installling or half doing things leaving gaps".
+Rule: every capability published by HyperFrames (registry blocks, components and examples, CLI features, skills, media tooling) and
+Remotion (Elements, templates and free MIT/MIT-0 libraries listed on remotion.dev/docs/resources, @remotion/* packages and
+integrations, examples, agent skills) is in the engine's ecosystem capability map with a status: INTEGRATED (qualified, selectable),
+INTAKE (in an open order), or EXCLUDED only for licence, safety or a technical blocker with evidence. Genre, niche or channel taste is
+never an engine-level exclusion; it lives in each channel's catalogPolicy and the per-beat ranking. Upstream additions enter intake
+automatically (maintenance census against the upstream catalogs). Director failure recorded: the 46-item W69 subset, the SVG stand-ins
+and the "wire after EP001" deferral (W698g) under-delivered an instruction the user had given repeatedly. Orders: W751, W753, W755,
+W757 (ecosystem inventory + census). Supersedes the W69 "excluded by doctrine" engine list (moved to the documentary catalogPolicy).
