@@ -8011,3 +8011,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   pause (12:46 -> 12:54); preship REUSE_DEFECT test_w593_lineage_incremental / test_p_supervisor unchanged-identity cache misses.
 - Gap: Luna judge calls are not written to llm_spend.jsonl, so stage_pulse cannot see Luna throughput (judge via units/P05_POOL).
 - Watching: stage_pulse (bcn3680wo) + watcher key lines (b8m4l2f0z). Next: P05 on Luna -> P05_POOL/COVERAGE -> P06 vs 0.55.
+
+## UPDATE 612 (2026-10-25 ~13:50 SAST) ship d (adaptive Luna speed-up) running; P05 on Luna continues until adoption
+- User: maximum speed; "isn't it up to luna to tell us what can run in parallel"; quota up to 99% (5h 85% at 13:38, weekly 12%).
+- 421c85464: AIMD concurrency per Codex account (start 6, +0.5 per flat-latency saturated success, x0.85 on latency >1.5x task
+  best, /2 + park on rate/usage limit, cap 24, hold below 1.5 GB free RAM); pool effort high (p50 43 s vs xhigh 57 s, agreement
+  84%), logBatchSize 16, logConcurrency 48, placementConcurrency 16; cf48530a8 Luna spend rows (pulse sees p05-luna-*).
+- Live before ship: P05 (ade6aa1) 650 assets logged in 10 min, units 30/min at t=26m.
+- ship_20261025d -> plan/orders/W449/ship_20261025d_runner.out; monitor b4c69gxh0. After adoption: watch concurrencyLimit in
+  llm_spend rows (p05-luna-*), asset_log growth, P05_POOL/COVERAGE, then P06 vs 0.55.
