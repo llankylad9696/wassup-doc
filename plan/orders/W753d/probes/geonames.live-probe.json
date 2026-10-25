@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "W753dLiveProbeV1",
+  "sourceId": "geonames",
+  "recordedAt": "2026-10-25T15:54:17.474Z",
+  "credentialEnvName": "GEONAMES_USERNAME",
+  "status": "PASS",
+  "results": [
+    {
+      "query": "Hoover Dam",
+      "queryProfile": {
+        "featureClass": "S",
+        "featureCode": "DAM",
+        "countryBias": "US"
+      },
+      "status": "RESOLVED",
+      "value": {
+        "type": "coordinate-point",
+        "crs": "OGC:CRS84",
+        "lon": -114.73804,
+        "lat": 36.01609,
+        "label": "Hoover Dam",
+        "externalId": "5298509",
+        "license": "CC-BY-4.0",
+        "attribution": "GeoNames",
+        "rights": {
+          "license": "CC-BY-4.0",
+          "attribution": "GeoNames",
+          "commercialUse": true,
+          "evidenceRef": "https://www.geonames.org/export/"
+        }
+      },
+      "candidate": {
+        "geonameId": "5298509",
+        "name": "Hoover Dam",
+        "toponymName": "Hoover Dam",
+        "countryCode": "US",
+        "featureClass": "S",
+        "featureCode": "DAM",
+        "license": "CC-BY-4.0",
+        "attribution": "GeoNames"
+      },
+      "sourceUrl": "https://www.geonames.org/5298509/",
+      "disambiguation": {
+        "method": "exact-name-country-biased-provider-rank",
+        "matchedTerms": []
+      },
+      "exchanges": [
+        {
+          "operation": "searchJSON",
+          "method": "GET",
+          "url": "https://secure.geonames.org/searchJSON?name=Hoover+Dam&featureClass=S&featureCode=DAM&countryBias=US&maxRows=10&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+          "status": 200,
+          "sha256": "81ce4d95da9b42015e82a3b558266f245dce9a2be34cc2d19fdedd0395491e41"
+        }
+      ]
+    },
+    {
+      "query": "Lake Mead",
+      "queryProfile": {
+        "featureClass": "H",
+        "featureCode": "LK",
+        "countryBias": "US"
+      },
+      "status": "RESOLVED",
+      "value": {
+        "type": "coordinate-point",
+        "crs": "OGC:CRS84",
+        "lon": -114.72602,
+        "lat": 36.03286,
+        "label": "Lake Mead",
+        "externalId": "6619203",
+        "license": "CC-BY-4.0",
+        "attribution": "GeoNames",
+        "rights": {
+          "license": "CC-BY-4.0",
+          "attribution": "GeoNames",
+          "commercialUse": true,
+          "evidenceRef": "https://www.geonames.org/export/"
+        }
+      },
+      "candidate": {
+        "geonameId": "6619203",
+        "name": "Lake Mead",
+        "toponymName": "Lake Mead",
+        "countryCode": "US",
+        "featureClass": "H",
+        "featureCode": "LK",
+        "license": "CC-BY-4.0",
+        "attribution": "GeoNames"
+      },
+      "sourceUrl": "https://www.geonames.org/6619203/",
+      "disambiguation": {
+        "method": "exact-name-country-biased-provider-rank",
+        "matchedTerms": []
+      },
+      "exchanges": [
+        {
+          "operation": "searchJSON",
+          "method": "GET",
+          "url": "https://secure.geonames.org/searchJSON?name=Lake+Mead&featureClass=H&featureCode=LK&countryBias=US&maxRows=10&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+          "status": 200,
+          "sha256": "a0d81d5c07bd1c5c59de8bd3c768c79071648a4c0435b9e897f0a3e52e782a51"
+        }
+      ]
+    },
+    {
+      "query": "get by geonameId",
+      "geonameId": "5298509",
+      "status": "RESOLVED",
+      "value": {
+        "type": "coordinate-point",
+        "crs": "OGC:CRS84",
+        "lon": -114.73804,
+        "lat": 36.01609,
+        "label": "Hoover Dam",
+        "externalId": "5298509",
+        "license": "CC-BY-4.0",
+        "attribution": "GeoNames",
+        "rights": {
+          "license": "CC-BY-4.0",
+          "attribution": "GeoNames",
+          "commercialUse": true,
+          "evidenceRef": "https://www.geonames.org/export/"
+        }
+      },
+      "sourceUrl": "https://www.geonames.org/5298509/",
+      "exchanges": [
+        {
+          "operation": "getJSON",
+          "method": "GET",
+          "url": "https://secure.geonames.org/getJSON?geonameId=5298509&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+          "status": 200,
+          "sha256": "1ba6853e05eb325cbb81d9b390e90d46fe54452eb6c50ad69a979c45d117f0e1"
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

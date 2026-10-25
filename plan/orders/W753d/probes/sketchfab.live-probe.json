@@ -1,0 +1,490 @@
+{
+  "schemaVersion": "W753dLiveProbeV1",
+  "sourceId": "sketchfab",
+  "recordedAt": "2026-10-25T15:52:07.565Z",
+  "credentialEnvName": "SKETCHFAB_API_TOKEN",
+  "status": "PASS",
+  "results": [
+    {
+      "query": "Hoover Dam",
+      "status": "CANDIDATES",
+      "candidates": [
+        {
+          "id": "sketchfab:e253f88e7d82451a8c93554b67faba99",
+          "provider": "sketchfab",
+          "providerId": "e253f88e7d82451a8c93554b67faba99",
+          "providerAssetId": "e253f88e7d82451a8c93554b67faba99",
+          "title": "Hoover dam",
+          "description": "The Hoover Dam is located in Nevada near Las Vegas, it was built between 1931 and 1936  to collect the waters of Colorado river and produce hydroelectric power. More info here:\nhttps://en.wikipedia.org/wiki/Hoover_Dam\nThe model was imported from Google Maps with RenderDoc and Blender.",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99",
+          "recordUrl": "https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/e253f88e7d82451a8c93554b67faba99/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/e253f88e7d82451a8c93554b67faba99/download",
+          "creator": "Ignazio Pillitteri",
+          "author": {
+            "name": "Ignazio Pillitteri",
+            "profileUrl": "https://sketchfab.com/gnaz"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Hoover dam\" by Ignazio Pillitteri on Sketchfab; https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Hoover dam\" by Ignazio Pillitteri on Sketchfab; https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Hoover dam\" by Ignazio Pillitteri on Sketchfab; https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        },
+        {
+          "id": "sketchfab:3a19a6a0344141d9bfe9ec7c3171566c",
+          "provider": "sketchfab",
+          "providerId": "3a19a6a0344141d9bfe9ec7c3171566c",
+          "providerAssetId": "3a19a6a0344141d9bfe9ec7c3171566c",
+          "title": "Hoover Dam - Part 1",
+          "description": "3D Reconstruction from a colleague's home video from his recent trip to Grand Canyon and Hoover Dam!",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c",
+          "recordUrl": "https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/3a19a6a0344141d9bfe9ec7c3171566c/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/3a19a6a0344141d9bfe9ec7c3171566c/download",
+          "creator": "bigbirdtommy",
+          "author": {
+            "name": "bigbirdtommy",
+            "profileUrl": "https://sketchfab.com/bigbirdtommy"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Hoover Dam - Part 1\" by bigbirdtommy on Sketchfab; https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Hoover Dam - Part 1\" by bigbirdtommy on Sketchfab; https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Hoover Dam - Part 1\" by bigbirdtommy on Sketchfab; https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        },
+        {
+          "id": "sketchfab:48bedc3f99e54ef7af36b4239c1bdd75",
+          "provider": "sketchfab",
+          "providerId": "48bedc3f99e54ef7af36b4239c1bdd75",
+          "providerAssetId": "48bedc3f99e54ef7af36b4239c1bdd75",
+          "title": "Mojave Diorama",
+          "description": "A small diorama I made to show off the desert of the mojave, including hoover dam, everyones favorite casino needle, and a small town inhabited by cacti and the people who live there.",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75",
+          "recordUrl": "https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/48bedc3f99e54ef7af36b4239c1bdd75/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/48bedc3f99e54ef7af36b4239c1bdd75/download",
+          "creator": "Jacob Smith",
+          "author": {
+            "name": "Jacob Smith",
+            "profileUrl": "https://sketchfab.com/ChampComputings"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Mojave Diorama\" by Jacob Smith on Sketchfab; https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Mojave Diorama\" by Jacob Smith on Sketchfab; https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Mojave Diorama\" by Jacob Smith on Sketchfab; https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        },
+        {
+          "id": "sketchfab:772becce32934bcab0f5ff9124ef50c3",
+          "provider": "sketchfab",
+          "providerId": "772becce32934bcab0f5ff9124ef50c3",
+          "providerAssetId": "772becce32934bcab0f5ff9124ef50c3",
+          "title": "RTC 24 Shotgun",
+          "description": "the rtc 24 also known as the The \"Riot Trench Control Shotgun\" \nThe weapon was first designed for the battle of anchorage and was released in Oct 24 2066 and only use the clear trenches during the time and was supposed to be a more advanced Trench shotgun it  it also saw used on Mainland American soil for riot control which they were special types of shells made for a non-leth of this weapon it was heavily used by the military however there was a civilian version released later nowadays it's used by the NCR and it also saw use in the Battle of Hoover Dam in a few of these weapons were captured by the legion during this battle in as well as a few have made their way into the divide \nAnd this weapon is great for close combat due to it being fully auto due to its slam fire design\nThis gun was originally inspired the mag7 though it also has some Mac 10-11 vibe as well as the spas 12 but mostly the mag7 was the biggest inspiration \nthis weapon is for Fallout New Vegas or any Fallout games",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3",
+          "recordUrl": "https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/772becce32934bcab0f5ff9124ef50c3/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/772becce32934bcab0f5ff9124ef50c3/download",
+          "creator": "thanoidiscominggaming",
+          "author": {
+            "name": "thanoidiscominggaming",
+            "profileUrl": "https://sketchfab.com/thanoidiscominggaming"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"RTC 24 Shotgun\" by thanoidiscominggaming on Sketchfab; https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"RTC 24 Shotgun\" by thanoidiscominggaming on Sketchfab; https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"RTC 24 Shotgun\" by thanoidiscominggaming on Sketchfab; https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        }
+      ],
+      "rejected": [
+        {
+          "uid": "0315354374ff492294171cbe9b949978",
+          "title": "Unconformity, USA",
+          "license": "CC Attribution-NonCommercial",
+          "reason": "license restricts commercial use or modification: CC Attribution-NonCommercial"
+        },
+        {
+          "uid": "b9945433627a4a9899b0e3f29dee577b",
+          "title": "Unconformity and faults, USA",
+          "license": "CC Attribution-NonCommercial",
+          "reason": "license restricts commercial use or modification: CC Attribution-NonCommercial"
+        },
+        {
+          "uid": "faa5b1cf3e354bb18156e4d71b071f11",
+          "title": "LOW_Electric_Generator",
+          "license": "CC Attribution-NonCommercial-NoDerivs",
+          "reason": "license restricts commercial use or modification: CC Attribution-NonCommercial-NoDerivs"
+        }
+      ],
+      "totalAvailable": 7,
+      "exchanges": [
+        {
+          "operation": "search",
+          "method": "GET",
+          "url": "https://api.sketchfab.com/v3/search?type=models&q=Hoover+Dam&downloadable=true&count=10",
+          "credentialEnvName": "SKETCHFAB_API_TOKEN",
+          "authorization": "[REDACTED:SKETCHFAB_API_TOKEN]",
+          "status": 200,
+          "response": {
+            "results": [
+              {
+                "uid": "e253f88e7d82451a8c93554b67faba99",
+                "name": "Hoover dam",
+                "description": "The Hoover Dam is located in Nevada near Las Vegas, it was built between 1931 and 1936  to collect the waters of Colorado river and produce hydroelectric power. More info here:\nhttps://en.wikipedia.org/wiki/Hoover_Dam\nThe model was imported from Google Maps with RenderDoc and Blender.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-e253f88e7d82451a8c93554b67faba99",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "Ignazio Pillitteri",
+                  "profileUrl": "https://sketchfab.com/gnaz"
+                }
+              },
+              {
+                "uid": "3a19a6a0344141d9bfe9ec7c3171566c",
+                "name": "Hoover Dam - Part 1",
+                "description": "3D Reconstruction from a colleague's home video from his recent trip to Grand Canyon and Hoover Dam!",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-3a19a6a0344141d9bfe9ec7c3171566c",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "bigbirdtommy",
+                  "profileUrl": "https://sketchfab.com/bigbirdtommy"
+                }
+              },
+              {
+                "uid": "0315354374ff492294171cbe9b949978",
+                "name": "Unconformity, USA",
+                "description": "Unconformity, Kingman Wash Access Rd. east of Hoover Dam, Arizona, USA. Lat 36˚00'54.45''N, Lon 114˚43'59.67''W, elevation 404 m.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-0315354374ff492294171cbe9b949978",
+                "isDownloadable": true,
+                "license": "CC Attribution-NonCommercial",
+                "user": {
+                  "displayName": "Sara Carena",
+                  "profileUrl": "https://sketchfab.com/saracarena1"
+                }
+              },
+              {
+                "uid": "b9945433627a4a9899b0e3f29dee577b",
+                "name": "Unconformity and faults, USA",
+                "description": "Volcanic breccia on top of Jurassic sedimentary rocks (possibly Kayenta Formation). Both are faulted. Outcrop is about 20 m long, at 18 m at its tallest point. Kingman Wash Access Rd. east of Hoover Dam, Arizona, USA.   \nLat 36˚00‘54.45’‘N, Lon 114˚43‘59.67’‘W, elevation 404 m.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-b9945433627a4a9899b0e3f29dee577b",
+                "isDownloadable": true,
+                "license": "CC Attribution-NonCommercial",
+                "user": {
+                  "displayName": "Sara Carena",
+                  "profileUrl": "https://sketchfab.com/saracarena1"
+                }
+              },
+              {
+                "uid": "48bedc3f99e54ef7af36b4239c1bdd75",
+                "name": "Mojave Diorama",
+                "description": "A small diorama I made to show off the desert of the mojave, including hoover dam, everyones favorite casino needle, and a small town inhabited by cacti and the people who live there.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-48bedc3f99e54ef7af36b4239c1bdd75",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "Jacob Smith",
+                  "profileUrl": "https://sketchfab.com/ChampComputings"
+                }
+              },
+              {
+                "uid": "faa5b1cf3e354bb18156e4d71b071f11",
+                "name": "LOW_Electric_Generator",
+                "description": "It's not realistic, inspired by Hoover Dam's turbine. Made to be stuck to a wall.\n\nI didn't chose for it to be that way okay",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-faa5b1cf3e354bb18156e4d71b071f11",
+                "isDownloadable": true,
+                "license": "CC Attribution-NonCommercial-NoDerivs",
+                "user": {
+                  "displayName": "krapette",
+                  "profileUrl": "https://sketchfab.com/krapette"
+                }
+              },
+              {
+                "uid": "772becce32934bcab0f5ff9124ef50c3",
+                "name": "RTC 24 Shotgun",
+                "description": "the rtc 24 also known as the The \"Riot Trench Control Shotgun\" \nThe weapon was first designed for the battle of anchorage and was released in Oct 24 2066 and only use the clear trenches during the time and was supposed to be a more advanced Trench shotgun it  it also saw used on Mainland American soil for riot control which they were special types of shells made for a non-leth of this weapon it was heavily used by the military however there was a civilian version released later nowadays it's used by the NCR and it also saw use in the Battle of Hoover Dam in a few of these weapons were captured by the legion during this battle in as well as a few have made their way into the divide \nAnd this weapon is great for close combat due to it being fully auto due to its slam fire design\nThis gun was originally inspired the mag7 though it also has some Mac 10-11 vibe as well as the spas 12 but mostly the mag7 was the biggest inspiration \nthis weapon is for Fallout New Vegas or any Fallout games",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-772becce32934bcab0f5ff9124ef50c3",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "thanoidiscominggaming",
+                  "profileUrl": "https://sketchfab.com/thanoidiscominggaming"
+                }
+              }
+            ],
+            "next": null,
+            "previous": null,
+            "totalCount": null
+          },
+          "sha256": "e127e85f5c5032fa3bbb7077a698680d5327bf1380c4bee9a1ef205d26890c3d"
+        }
+      ]
+    },
+    {
+      "query": "hydroelectric turbine",
+      "status": "CANDIDATES",
+      "candidates": [
+        {
+          "id": "sketchfab:a8a313efec1c48988f946b99b64638ad",
+          "provider": "sketchfab",
+          "providerId": "a8a313efec1c48988f946b99b64638ad",
+          "providerAssetId": "a8a313efec1c48988f946b99b64638ad",
+          "title": "Gearbox",
+          "description": "Two-stage helical gearbox. Overall gear ratio of 1:13 fit with a pelton-wheel turbine on the input and a DC generator on the outside.",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad",
+          "recordUrl": "https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/a8a313efec1c48988f946b99b64638ad/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/a8a313efec1c48988f946b99b64638ad/download",
+          "creator": "Steven Samuel",
+          "author": {
+            "name": "Steven Samuel",
+            "profileUrl": "https://sketchfab.com/spsvision"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Gearbox\" by Steven Samuel on Sketchfab; https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Gearbox\" by Steven Samuel on Sketchfab; https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Gearbox\" by Steven Samuel on Sketchfab; https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        },
+        {
+          "id": "sketchfab:bce60c9e846c43c88e9ca95859c106c4",
+          "provider": "sketchfab",
+          "providerId": "bce60c9e846c43c88e9ca95859c106c4",
+          "providerAssetId": "bce60c9e846c43c88e9ca95859c106c4",
+          "title": "Pelton Turbine - Low Poly",
+          "description": "A lightweight low poly asset created for a HoloLens application as part of a university project. Optimized for real-time performance and mixed reality.",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4",
+          "recordUrl": "https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/bce60c9e846c43c88e9ca95859c106c4/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/bce60c9e846c43c88e9ca95859c106c4/download",
+          "creator": "Jimmy Johansson",
+          "author": {
+            "name": "Jimmy Johansson",
+            "profileUrl": "https://sketchfab.com/Jimmy_Johansson"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Pelton Turbine - Low Poly\" by Jimmy Johansson on Sketchfab; https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Pelton Turbine - Low Poly\" by Jimmy Johansson on Sketchfab; https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Pelton Turbine - Low Poly\" by Jimmy Johansson on Sketchfab; https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        },
+        {
+          "id": "sketchfab:bb01593d244845b3a7e375affff559ad",
+          "provider": "sketchfab",
+          "providerId": "bb01593d244845b3a7e375affff559ad",
+          "providerAssetId": "bb01593d244845b3a7e375affff559ad",
+          "title": "Butterfly Valve",
+          "description": "Exploded illustration of a butterfly-type turbine inlet valve.\nModelled in Shapr3D",
+          "mediaType": "model3d",
+          "format": null,
+          "assetType": "model",
+          "modelUrl": "https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad",
+          "recordUrl": "https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad",
+          "sourceUrl": "https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad",
+          "downloadEndpoint": "https://api.sketchfab.com/v3/models/bb01593d244845b3a7e375affff559ad/download",
+          "downloadUrl": "https://api.sketchfab.com/v3/models/bb01593d244845b3a7e375affff559ad/download",
+          "creator": "grayfin",
+          "author": {
+            "name": "grayfin",
+            "profileUrl": "https://sketchfab.com/grayfin"
+          },
+          "license": "CC Attribution",
+          "requiredAttribution": "\"Butterfly Valve\" by grayfin on Sketchfab; https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "attribution": "\"Butterfly Valve\" by grayfin on Sketchfab; https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+          "rights": {
+            "license": "CC Attribution",
+            "attribution": "\"Butterfly Valve\" by grayfin on Sketchfab; https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad; CC Attribution (https://creativecommons.org/licenses/by/4.0/)",
+            "commercialUse": true,
+            "evidenceRef": "https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "licenseFamily": "cc-by"
+          },
+          "rawRights": "CC Attribution",
+          "rightsStatus": "machine-recognized",
+          "commercialUse": true,
+          "sizeBytes": null
+        }
+      ],
+      "rejected": [
+        {
+          "uid": "faa5b1cf3e354bb18156e4d71b071f11",
+          "title": "LOW_Electric_Generator",
+          "license": "CC Attribution-NonCommercial-NoDerivs",
+          "reason": "license restricts commercial use or modification: CC Attribution-NonCommercial-NoDerivs"
+        }
+      ],
+      "totalAvailable": 4,
+      "exchanges": [
+        {
+          "operation": "search",
+          "method": "GET",
+          "url": "https://api.sketchfab.com/v3/search?type=models&q=hydroelectric+turbine&downloadable=true&count=10",
+          "credentialEnvName": "SKETCHFAB_API_TOKEN",
+          "authorization": "[REDACTED:SKETCHFAB_API_TOKEN]",
+          "status": 200,
+          "response": {
+            "results": [
+              {
+                "uid": "a8a313efec1c48988f946b99b64638ad",
+                "name": "Gearbox",
+                "description": "Two-stage helical gearbox. Overall gear ratio of 1:13 fit with a pelton-wheel turbine on the input and a DC generator on the outside.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-a8a313efec1c48988f946b99b64638ad",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "Steven Samuel",
+                  "profileUrl": "https://sketchfab.com/spsvision"
+                }
+              },
+              {
+                "uid": "faa5b1cf3e354bb18156e4d71b071f11",
+                "name": "LOW_Electric_Generator",
+                "description": "It's not realistic, inspired by Hoover Dam's turbine. Made to be stuck to a wall.\n\nI didn't chose for it to be that way okay",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-faa5b1cf3e354bb18156e4d71b071f11",
+                "isDownloadable": true,
+                "license": "CC Attribution-NonCommercial-NoDerivs",
+                "user": {
+                  "displayName": "krapette",
+                  "profileUrl": "https://sketchfab.com/krapette"
+                }
+              },
+              {
+                "uid": "bce60c9e846c43c88e9ca95859c106c4",
+                "name": "Pelton Turbine - Low Poly",
+                "description": "A lightweight low poly asset created for a HoloLens application as part of a university project. Optimized for real-time performance and mixed reality.",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-bce60c9e846c43c88e9ca95859c106c4",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "Jimmy Johansson",
+                  "profileUrl": "https://sketchfab.com/Jimmy_Johansson"
+                }
+              },
+              {
+                "uid": "bb01593d244845b3a7e375affff559ad",
+                "name": "Butterfly Valve",
+                "description": "Exploded illustration of a butterfly-type turbine inlet valve.\nModelled in Shapr3D",
+                "viewerUrl": "https://sketchfab.com/3d-models/none-bb01593d244845b3a7e375affff559ad",
+                "isDownloadable": true,
+                "license": "CC Attribution",
+                "user": {
+                  "displayName": "grayfin",
+                  "profileUrl": "https://sketchfab.com/grayfin"
+                }
+              }
+            ],
+            "next": null,
+            "previous": null,
+            "totalCount": null
+          },
+          "sha256": "cb7f7dc60ec068bdb15e2fe276dd12c51d504272ac959ae33ea6d61c4a4390f9"
+        }
+      ]
+    }
+  ],
+  "downloadInfo": {
+    "modelUid": "e253f88e7d82451a8c93554b67faba99",
+    "endpoint": "https://api.sketchfab.com/v3/models/e253f88e7d82451a8c93554b67faba99/download",
+    "archives": [
+      {
+        "format": "gltf",
+        "expires": 300,
+        "sizeBytes": 11895836
+      },
+      {
+        "format": "usdz",
+        "expires": 300,
+        "sizeBytes": 13617220
+      }
+    ],
+    "downloadedBytes": 0,
+    "status": "OK"
+  },
+  "failures": []
+}

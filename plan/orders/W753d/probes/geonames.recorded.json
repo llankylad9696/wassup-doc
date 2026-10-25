@@ -1,0 +1,1512 @@
+{
+  "schemaVersion": "RecordedHttpResponsesV1",
+  "label": "RECORDED",
+  "sourceId": "geonames",
+  "recordedAt": "2026-10-25T15:54:17.474Z",
+  "recordedBy": "W753d live probe",
+  "purpose": "GeoNames searchJSON for Hoover Dam and Lake Mead with US country bias, plus getJSON by the selected geonameId. Username removed from URLs.",
+  "responses": [
+    {
+      "url": "https://secure.geonames.org/searchJSON?name=Hoover+Dam&featureClass=S&featureCode=DAM&countryBias=US&maxRows=10&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+      "status": 200,
+      "body": {
+        "totalResultsCount": 20,
+        "geonames": [
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 06:54",
+              "gmtOffset": -7,
+              "timeZoneId": "America/Phoenix",
+              "sunset": "2026-10-25 17:50",
+              "dstOffset": -7,
+              "time": "2026-10-25 08:54"
+            },
+            "asciiName": "Hoover Dam",
+            "astergdem": 311,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 374,
+            "score": 60.34624099731445,
+            "adminId2": "5305206",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "AZ"
+            },
+            "adminId1": "5551752",
+            "lat": "36.01609",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 337,
+            "adminCode2": "015",
+            "adminCode1": "AZ",
+            "lng": "-114.73804",
+            "geonameId": 5298509,
+            "toponymName": "Hoover Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "سد هوفر",
+                "lang": "ar"
+              },
+              {
+                "name": "ВЕЦ Хувър Дам",
+                "lang": "bg"
+              },
+              {
+                "name": "Hooverova brana",
+                "lang": "bs"
+              },
+              {
+                "name": "Presa Hoover",
+                "lang": "ca"
+              },
+              {
+                "name": "Hooverova přehrada",
+                "lang": "cs"
+              },
+              {
+                "name": "Hoover Dam",
+                "lang": "da"
+              },
+              {
+                "name": "Hoover-Talsperre",
+                "lang": "de"
+              },
+              {
+                "name": "ހޫވަރ ޑޭމު",
+                "lang": "dv"
+              },
+              {
+                "name": "Φράγμα Χούβερ",
+                "lang": "el"
+              },
+              {
+                "isPreferredName": true,
+                "name": "Hoover Dam",
+                "lang": "en"
+              },
+              {
+                "name": "Akvobaraĵo Hoover",
+                "lang": "eo"
+              },
+              {
+                "name": "Presa Hoover",
+                "lang": "es"
+              },
+              {
+                "name": "Hooveri pais",
+                "lang": "et"
+              },
+              {
+                "name": "سد هوور",
+                "lang": "fa"
+              },
+              {
+                "name": "Hooverin pato",
+                "lang": "fi"
+              },
+              {
+                "name": "Barrage Hoover",
+                "lang": "fr"
+              },
+              {
+                "name": "Hooverdaam",
+                "lang": "fy"
+              },
+              {
+                "name": "Damba Hoover",
+                "lang": "ga"
+              },
+              {
+                "name": "Encoro Hoover",
+                "lang": "gl"
+              },
+              {
+                "name": "Hooverova brana",
+                "lang": "hbs"
+              },
+              {
+                "name": "סכר הובר",
+                "lang": "he"
+              },
+              {
+                "name": "हूवर बांध",
+                "lang": "hi"
+              },
+              {
+                "name": "Hooverova brana",
+                "lang": "hr"
+              },
+              {
+                "name": "Hoover-gát",
+                "lang": "hu"
+              },
+              {
+                "name": "Bendungan Hoover",
+                "lang": "id"
+              },
+              {
+                "name": "Diga di Hoover",
+                "lang": "it"
+              },
+              {
+                "name": "フーバーダム",
+                "lang": "ja"
+              },
+              {
+                "name": "ჰუვერის კაშხალი",
+                "lang": "ka"
+              },
+              {
+                "name": "ಹೂವರ್ ಆಣೆಕಟ್ಟು",
+                "lang": "kn"
+              },
+              {
+                "name": "후버 댐",
+                "lang": "ko"
+              },
+              {
+                "name": "Moles Hooverana",
+                "lang": "la"
+              },
+              {
+                "name": "https://en.wikipedia.org/wiki/Hoover_Dam",
+                "lang": "link"
+              },
+              {
+                "name": "ເຂື່ອນຮູເວີ",
+                "lang": "lo"
+              },
+              {
+                "name": "Huverio užtvanka",
+                "lang": "lt"
+              },
+              {
+                "name": "Hūvera aizsprosts",
+                "lang": "lv"
+              },
+              {
+                "name": "ഹൂവർ അണക്കെട്ട്",
+                "lang": "ml"
+              },
+              {
+                "name": "हूव्हर धरण",
+                "lang": "mr"
+              },
+              {
+                "name": "Hoover Dam",
+                "lang": "nl"
+              },
+              {
+                "name": "Hooverdammen",
+                "lang": "no"
+              },
+              {
+                "name": "Zapora Hoovera",
+                "lang": "pl"
+              },
+              {
+                "name": "Represa Hoover",
+                "lang": "pt"
+              },
+              {
+                "name": "Barajul Hoover",
+                "lang": "ro"
+              },
+              {
+                "name": "Плотина Гувера",
+                "lang": "ru"
+              },
+              {
+                "name": "හූවර් වේල්ල",
+                "lang": "si"
+              },
+              {
+                "name": "Hooverjev jez",
+                "lang": "sl"
+              },
+              {
+                "name": "Хуверова брана",
+                "lang": "sr"
+              },
+              {
+                "name": "Hooverdammen",
+                "lang": "sv"
+              },
+              {
+                "name": "ஊவர் அணை",
+                "lang": "ta"
+              },
+              {
+                "name": "హూవర్ డామ్",
+                "lang": "te"
+              },
+              {
+                "name": "เขื่อนฮูเวอร์",
+                "lang": "th"
+              },
+              {
+                "name": "Hoover Barajı",
+                "lang": "tr"
+              },
+              {
+                "name": "Гребля Гувера",
+                "lang": "uk"
+              },
+              {
+                "name": "Đập Hoover",
+                "lang": "vi"
+              },
+              {
+                "name": "Q172822",
+                "lang": "wkdt"
+              },
+              {
+                "name": "胡佛水壩",
+                "lang": "zh"
+              },
+              {
+                "name": "胡佛水壩",
+                "lang": "zh-Hant"
+              }
+            ],
+            "adminName2": "Mohave",
+            "name": "Hoover Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Arizona"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:52",
+              "gmtOffset": -5,
+              "timeZoneId": "America/New_York",
+              "sunset": "2026-10-25 18:37",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Hoover Dam",
+            "astergdem": 263,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 272,
+            "score": 32.93693542480469,
+            "adminId2": "4512214",
+            "adminId3": "5147647",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "OH"
+            },
+            "adminId1": "5165418",
+            "lat": "40.10802",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 251,
+            "adminCode2": "049",
+            "adminCode3": "06922",
+            "adminCode1": "OH",
+            "lng": "-82.88221",
+            "geonameId": 5157955,
+            "toponymName": "Hoover Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "Township of Blendon",
+            "alternateNames": [
+              {
+                "name": "سد هوفر",
+                "lang": "arz"
+              },
+              {
+                "name": "Hoover Dam",
+                "lang": "ceb"
+              },
+              {
+                "name": "Hoover Dam",
+                "lang": "en"
+              },
+              {
+                "name": "diga di Hoover",
+                "lang": "it"
+              },
+              {
+                "name": "https://en.wikipedia.org/wiki/Hoover_Dam_%28Ohio%29",
+                "lang": "link"
+              },
+              {
+                "name": "Q14716460",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Franklin",
+            "name": "Hoover Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Ohio"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:42",
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "sunset": "2026-10-25 18:25",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Hoover Frankum Watershed A-23 Dam",
+            "astergdem": 292,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 294,
+            "score": 23.522790908813477,
+            "adminId2": "5056549",
+            "adminId3": "5055957",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MO"
+            },
+            "adminId1": "4398678",
+            "lat": "40.45666",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 296,
+            "adminCode2": "147",
+            "adminCode3": "42824",
+            "adminCode1": "MO",
+            "lng": "-95.13359",
+            "geonameId": 5055540,
+            "toponymName": "Hoover Frankum Watershed A-23 Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "Lincoln Township",
+            "alternateNames": [
+              {
+                "isPreferredName": true,
+                "name": "Hoover Frankum Watershed A-23 Dam",
+                "lang": "en"
+              },
+              {
+                "name": "Q34839727",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Nodaway",
+            "name": "Hoover Frankum Watershed A-23 Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Missouri"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:42",
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "sunset": "2026-10-25 18:26",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Hoover Frankum Watershed Structure D-12 Dam",
+            "astergdem": 289,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 294,
+            "score": 22.149944305419922,
+            "adminId2": "5056549",
+            "adminId3": "5055242",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MO"
+            },
+            "adminId1": "4398678",
+            "lat": "40.40166",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 291,
+            "adminCode2": "147",
+            "adminCode3": "29008",
+            "adminCode1": "MO",
+            "lng": "-95.12525",
+            "geonameId": 5055549,
+            "toponymName": "Hoover Frankum Watershed Structure D-12 Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "Green Township",
+            "alternateNames": [
+              {
+                "isPreferredName": true,
+                "name": "Hoover Frankum Watershed Structure D-12 Dam",
+                "lang": "en"
+              },
+              {
+                "name": "Q34839818",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Nodaway",
+            "name": "Hoover Frankum Watershed Structure D-12 Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Missouri"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:42",
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "sunset": "2026-10-25 18:26",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Hoover Frankum Watershed Structure C-20 Dam",
+            "astergdem": 328,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 304,
+            "score": 20.99513816833496,
+            "adminId2": "5056549",
+            "adminId3": "5055242",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MO"
+            },
+            "adminId1": "4398678",
+            "lat": "40.43333",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 306,
+            "adminCode2": "147",
+            "adminCode3": "29008",
+            "adminCode1": "MO",
+            "lng": "-95.14525",
+            "geonameId": 5055548,
+            "toponymName": "Hoover Frankum Watershed Structure C-20 Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "Green Township",
+            "alternateNames": [
+              {
+                "isPreferredName": true,
+                "name": "Hoover Frankum Watershed Structure C-20 Dam",
+                "lang": "en"
+              },
+              {
+                "name": "Q34839802",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Nodaway",
+            "name": "Hoover Frankum Watershed Structure C-20 Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Missouri"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:40",
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "sunset": "2026-10-25 18:23",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Platte River Tributaries Watershed Dam 2-A",
+            "astergdem": 345,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 338,
+            "score": 17.840147018432617,
+            "adminId2": "5057952",
+            "adminId3": "5057654",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MO"
+            },
+            "adminId1": "4398678",
+            "lat": "40.53166",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 339,
+            "adminCode2": "227",
+            "adminCode3": "75076",
+            "adminCode1": "MO",
+            "lng": "-94.61191",
+            "geonameId": 5056809,
+            "toponymName": "Platte River Tributaries Watershed Dam 2-A",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "Union Township",
+            "alternateNames": [
+              {
+                "isPreferredName": true,
+                "name": "Platte River Tributaries Watershed Dam 2-A",
+                "lang": "en"
+              },
+              {
+                "name": "Q34903508",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Worth",
+            "name": "Platte River Tributaries Watershed Dam 2-A",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Missouri"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 06:58",
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "sunset": "2026-10-25 18:00",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Hoover Dam",
+            "astergdem": 218,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 220,
+            "score": 9.60256576538086,
+            "adminId2": "4087481",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "AL"
+            },
+            "adminId1": "4829764",
+            "lat": "33.6101",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 219,
+            "adminCode2": "115",
+            "adminCode1": "AL",
+            "lng": "-86.43498",
+            "geonameId": 4067998,
+            "toponymName": "Hoover Dam",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "Q31805925",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Saint Clair",
+            "name": "Hoover Dam",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Alabama"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:36",
+              "gmtOffset": -8,
+              "timeZoneId": "America/Los_Angeles",
+              "sunset": "2026-10-25 18:13",
+              "dstOffset": -7,
+              "time": "2026-10-25 08:54"
+            },
+            "asciiName": "Hoover Dam Number 2",
+            "astergdem": 409,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 415,
+            "score": 8.606833457946777,
+            "adminId2": "5733351",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "OR"
+            },
+            "adminId1": "5744337",
+            "lat": "42.41818",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 417,
+            "adminCode2": "029",
+            "adminCode1": "OR",
+            "lng": "-122.82282",
+            "geonameId": 5731826,
+            "toponymName": "Hoover Dam Number 2",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "Q48989833",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Jackson",
+            "name": "Hoover Dam Number 2",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Oregon"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:36",
+              "gmtOffset": -8,
+              "timeZoneId": "America/Los_Angeles",
+              "sunset": "2026-10-25 18:13",
+              "dstOffset": -7,
+              "time": "2026-10-25 08:54"
+            },
+            "asciiName": "Hoover Dam Number 3",
+            "astergdem": 409,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 412,
+            "score": 8.606833457946777,
+            "adminId2": "5733351",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "OR"
+            },
+            "adminId1": "5744337",
+            "lat": "42.41818",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 416,
+            "adminCode2": "029",
+            "adminCode1": "OR",
+            "lng": "-122.82782",
+            "geonameId": 5731827,
+            "toponymName": "Hoover Dam Number 3",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "Q48989836",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Jackson",
+            "name": "Hoover Dam Number 3",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Oregon"
+          },
+          {
+            "timezone": {
+              "sunrise": "2026-10-25 07:36",
+              "gmtOffset": -8,
+              "timeZoneId": "America/Los_Angeles",
+              "sunset": "2026-10-25 18:13",
+              "dstOffset": -7,
+              "time": "2026-10-25 08:54"
+            },
+            "asciiName": "Hoover Dam Number 1",
+            "astergdem": 415,
+            "countryId": "6252001",
+            "fcl": "S",
+            "srtm3": 420,
+            "score": 8.606833457946777,
+            "adminId2": "5733351",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "OR"
+            },
+            "adminId1": "5744337",
+            "lat": "42.41818",
+            "fcode": "DAM",
+            "continentCode": "NA",
+            "elevation": 423,
+            "adminCode2": "029",
+            "adminCode1": "OR",
+            "lng": "-122.81615",
+            "geonameId": 5731830,
+            "toponymName": "Hoover Dam Number 1",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "Q48989829",
+                "lang": "wkdt"
+              }
+            ],
+            "adminName2": "Jackson",
+            "name": "Hoover Dam Number 1",
+            "fclName": "spot, building, farm",
+            "countryName": "United States",
+            "fcodeName": "dam",
+            "adminName1": "Oregon"
+          }
+        ]
+      },
+      "sha256": "81ce4d95da9b42015e82a3b558266f245dce9a2be34cc2d19fdedd0395491e41"
+    },
+    {
+      "url": "https://secure.geonames.org/searchJSON?name=Lake+Mead&featureClass=H&featureCode=LK&countryBias=US&maxRows=10&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+      "status": 200,
+      "body": {
+        "totalResultsCount": 13,
+        "geonames": [
+          {
+            "timezone": {
+              "gmtOffset": -8,
+              "timeZoneId": "America/Los_Angeles",
+              "dstOffset": -7,
+              "time": "2026-10-25 08:54"
+            },
+            "bbox": {
+              "east": -113.91074503599998,
+              "south": 35.996551993000026,
+              "north": 36.57015446200006,
+              "west": -114.87203841099995,
+              "accuracyLevel": 10
+            },
+            "asciiName": "Lake Mead",
+            "astergdem": 350,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 372,
+            "score": 76.7978515625,
+            "adminId2": "5501879",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "NV"
+            },
+            "adminId1": "5509151",
+            "lat": "36.03286",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "adminCode2": "003",
+            "adminCode1": "NV",
+            "lng": "-114.72602",
+            "geonameId": 6619203,
+            "toponymName": "Lake Mead",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "name": "Мийд",
+                "lang": "bg"
+              },
+              {
+                "name": "Llac Mead",
+                "lang": "ca"
+              },
+              {
+                "name": "Mead",
+                "lang": "cs"
+              },
+              {
+                "name": "Lago Mead",
+                "lang": "es"
+              },
+              {
+                "name": "Meadi järv",
+                "lang": "et"
+              },
+              {
+                "name": "Lac Mead",
+                "lang": "fr"
+              },
+              {
+                "name": "אגם מיד",
+                "lang": "he"
+              },
+              {
+                "name": "Mead-tó",
+                "lang": "hu"
+              },
+              {
+                "name": "Lago Mead",
+                "lang": "it"
+              },
+              {
+                "name": "ミード湖",
+                "lang": "ja"
+              },
+              {
+                "name": "미드 호",
+                "lang": "ko"
+              },
+              {
+                "name": "Gola Mead",
+                "lang": "ku"
+              },
+              {
+                "name": "https://en.wikipedia.org/wiki/Lake_Mead",
+                "lang": "link"
+              },
+              {
+                "name": "Midas",
+                "lang": "lt"
+              },
+              {
+                "name": "Mead",
+                "lang": "pl"
+              },
+              {
+                "name": "جھیل میڈ",
+                "lang": "pnb"
+              },
+              {
+                "name": "Lago Mead",
+                "lang": "pt"
+              },
+              {
+                "name": "Мид",
+                "lang": "ru"
+              },
+              {
+                "name": "Мид",
+                "lang": "sr"
+              },
+              {
+                "name": "மீடு ஏரி",
+                "lang": "ta"
+              },
+              {
+                "name": "جھیل میڈ",
+                "lang": "ur"
+              },
+              {
+                "name": "米德湖",
+                "lang": "zh"
+              },
+              {
+                "name": "米德湖",
+                "lang": "zh-Hant"
+              }
+            ],
+            "adminName2": "Clark",
+            "name": "Lake Mead",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Nevada"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -7,
+              "timeZoneId": "America/Denver",
+              "dstOffset": -6,
+              "time": "2026-10-25 09:54"
+            },
+            "asciiName": "Lake Mead",
+            "astergdem": 3027,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 3010,
+            "score": 62.28662109375,
+            "adminId2": "5828957",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "WY"
+            },
+            "adminId1": "5843591",
+            "lat": "44.3846",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 3009,
+            "adminCode2": "019",
+            "adminCode1": "WY",
+            "lng": "-107.11373",
+            "geonameId": 5831931,
+            "toponymName": "Lake Mead",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "alternateNames": [
+              {
+                "isPreferredName": true,
+                "name": "Lake Mead",
+                "lang": "en"
+              }
+            ],
+            "adminName2": "Johnson",
+            "name": "Lake Mead",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Wyoming"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -5,
+              "timeZoneId": "America/New_York",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Lake Mead",
+            "astergdem": 114,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 116,
+            "score": 46.036678314208984,
+            "adminId2": "12809020",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "CT"
+            },
+            "adminId1": "4831725",
+            "lat": "41.10278",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 103,
+            "adminCode2": "190",
+            "adminCode1": "CT",
+            "lng": "-73.68774",
+            "geonameId": 4838457,
+            "toponymName": "Lake Mead",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Western Connecticut Planning Region",
+            "name": "Lake Mead",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Connecticut"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 421,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 416,
+            "score": 46.036678314208984,
+            "adminId2": "5031616",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MN"
+            },
+            "adminId1": "5037779",
+            "lat": "47.84759",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 414,
+            "adminCode2": "061",
+            "adminCode1": "MN",
+            "lng": "-93.31681",
+            "geonameId": 5037104,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Itasca",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Minnesota"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -6,
+              "timeZoneId": "America/Chicago",
+              "dstOffset": -5,
+              "time": "2026-10-25 10:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 319,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 317,
+            "score": 46.036678314208984,
+            "adminId2": "5053485",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MN"
+            },
+            "adminId1": "5037779",
+            "lat": "45.26499",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 318,
+            "adminCode2": "171",
+            "adminCode1": "MN",
+            "lng": "-94.23163",
+            "geonameId": 5037105,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Wright",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Minnesota"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -5,
+              "timeZoneId": "America/Detroit",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 313,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 306,
+            "score": 46.036678314208984,
+            "adminId2": "4996110",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MI"
+            },
+            "adminId1": "5001836",
+            "lat": "41.82279",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 309,
+            "adminCode2": "059",
+            "adminCode1": "MI",
+            "lng": "-84.8086",
+            "geonameId": 5001557,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Hillsdale",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Michigan"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -5,
+              "timeZoneId": "America/Detroit",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 233,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 232,
+            "score": 46.036678314208984,
+            "adminId2": "4998005",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MI"
+            },
+            "adminId1": "5001836",
+            "lat": "43.09938",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 233,
+            "adminCode2": "081",
+            "adminCode1": "MI",
+            "lng": "-85.67039",
+            "geonameId": 5001558,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Kent",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Michigan"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -5,
+              "timeZoneId": "America/Detroit",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 294,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 291,
+            "score": 46.036678314208984,
+            "adminId2": "5004223",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "MI"
+            },
+            "adminId1": "5001836",
+            "lat": "42.65933",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 292,
+            "adminCode2": "125",
+            "adminCode1": "MI",
+            "lng": "-83.48776",
+            "geonameId": 5001559,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Oakland",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Michigan"
+          },
+          {
+            "timezone": {
+              "gmtOffset": -5,
+              "timeZoneId": "America/New_York",
+              "dstOffset": -4,
+              "time": "2026-10-25 11:54"
+            },
+            "asciiName": "Mead Lake",
+            "astergdem": 6,
+            "countryId": "6252001",
+            "fcl": "H",
+            "srtm3": 13,
+            "score": 46.036678314208984,
+            "adminId2": "4158712",
+            "countryCode": "US",
+            "adminCodes1": {
+              "ISO3166_2": "FL"
+            },
+            "adminId1": "4155751",
+            "lat": "27.9476",
+            "fcode": "LK",
+            "continentCode": "NA",
+            "elevation": 6,
+            "adminCode2": "057",
+            "adminCode1": "FL",
+            "lng": "-82.29473",
+            "geonameId": 4163912,
+            "toponymName": "Mead Lake",
+            "population": 0,
+            "adminName5": "",
+            "adminName4": "",
+            "adminName3": "",
+            "adminName2": "Hillsborough",
+            "name": "Mead Lake",
+            "fclName": "stream, lake, ...",
+            "countryName": "United States",
+            "fcodeName": "lake",
+            "adminName1": "Florida"
+          }
+        ]
+      },
+      "sha256": "a0d81d5c07bd1c5c59de8bd3c768c79071648a4c0435b9e897f0a3e52e782a51"
+    },
+    {
+      "url": "https://secure.geonames.org/getJSON?geonameId=5298509&style=FULL&username=%5BREDACTED%3AGEONAMES_USERNAME%5D",
+      "status": 200,
+      "body": {
+        "timezone": {
+          "sunrise": "2026-10-25 06:54",
+          "gmtOffset": -7,
+          "timeZoneId": "America/Phoenix",
+          "sunset": "2026-10-25 17:50",
+          "dstOffset": -7,
+          "time": "2026-10-25 08:54"
+        },
+        "asciiName": "Hoover Dam",
+        "astergdem": 311,
+        "countryId": "6252001",
+        "fcl": "S",
+        "srtm3": 374,
+        "adminId2": "5305206",
+        "countryCode": "US",
+        "adminCodes1": {
+          "ISO3166_2": "AZ"
+        },
+        "adminId1": "5551752",
+        "lat": "36.01609",
+        "fcode": "DAM",
+        "continentCode": "NA",
+        "elevation": 337,
+        "adminCode2": "015",
+        "adminCode1": "AZ",
+        "lng": "-114.73804",
+        "geonameId": 5298509,
+        "toponymName": "Hoover Dam",
+        "population": 0,
+        "wikipediaURL": "en.wikipedia.org/wiki/Hoover_Dam",
+        "adminName5": "",
+        "adminName4": "",
+        "adminName3": "",
+        "alternateNames": [
+          {
+            "name": "후버 댐",
+            "lang": "ko"
+          },
+          {
+            "name": "Akvobaraĵo Hoover",
+            "lang": "eo"
+          },
+          {
+            "name": "Barajul Hoover",
+            "lang": "ro"
+          },
+          {
+            "name": "Barrage Hoover",
+            "lang": "fr"
+          },
+          {
+            "name": "Bendungan Hoover",
+            "lang": "id"
+          },
+          {
+            "name": "Boulder Dam",
+            "from": "1931",
+            "to": "1947",
+            "lang": "en",
+            "isHistoric": true
+          },
+          {
+            "name": "Boulder Dam"
+          },
+          {
+            "name": "Damba Hoover",
+            "lang": "ga"
+          },
+          {
+            "name": "Đập Hoover",
+            "lang": "vi"
+          },
+          {
+            "name": "Diga di Hoover",
+            "lang": "it"
+          },
+          {
+            "name": "Encoro Hoover",
+            "lang": "gl"
+          },
+          {
+            "name": "Hoover Barajı",
+            "lang": "tr"
+          },
+          {
+            "name": "Hooverdaam",
+            "lang": "fy"
+          },
+          {
+            "name": "Hoover Dam",
+            "lang": "da"
+          },
+          {
+            "isPreferredName": true,
+            "name": "Hoover Dam",
+            "lang": "en"
+          },
+          {
+            "name": "Hoover Dam",
+            "lang": "nl"
+          },
+          {
+            "name": "Hooverdammen",
+            "lang": "no"
+          },
+          {
+            "name": "Hooverdammen",
+            "lang": "sv"
+          },
+          {
+            "name": "Hoover-gát",
+            "lang": "hu"
+          },
+          {
+            "name": "Hooverin pato",
+            "lang": "fi"
+          },
+          {
+            "name": "Hooveri pais",
+            "lang": "et"
+          },
+          {
+            "name": "Hooverjev jez",
+            "lang": "sl"
+          },
+          {
+            "name": "Hooverova brana",
+            "lang": "bs"
+          },
+          {
+            "name": "Hooverova brana",
+            "lang": "hbs"
+          },
+          {
+            "name": "Hooverova brana",
+            "lang": "hr"
+          },
+          {
+            "name": "Hooverova přehrada",
+            "lang": "cs"
+          },
+          {
+            "name": "Hoover-Talsperre",
+            "lang": "de"
+          },
+          {
+            "name": "https://en.wikipedia.org/wiki/Hoover_Dam",
+            "lang": "link"
+          },
+          {
+            "name": "https://ru.wikipedia.org/wiki/%D0%9F%D0%BB%D0%BE%D1%82%D0%B8%D0%BD%D0%B0_%D0%93%D1%83%D0%B2%D0%B5%D1%80%D0%B0",
+            "lang": "link"
+          },
+          {
+            "name": "Hūvera aizsprosts",
+            "lang": "lv"
+          },
+          {
+            "name": "Huverio užtvanka",
+            "lang": "lt"
+          },
+          {
+            "name": "Moles Hooverana",
+            "lang": "la"
+          },
+          {
+            "name": "Presa Hoover",
+            "lang": "ca"
+          },
+          {
+            "name": "Presa Hoover",
+            "lang": "es"
+          },
+          {
+            "name": "Q172822",
+            "lang": "wkdt"
+          },
+          {
+            "name": "Represa Hoover",
+            "lang": "pt"
+          },
+          {
+            "name": "Zapora Hoovera",
+            "lang": "pl"
+          },
+          {
+            "name": "Φράγμα Χούβερ",
+            "lang": "el"
+          },
+          {
+            "name": "ВЕЦ Хувър Дам",
+            "lang": "bg"
+          },
+          {
+            "name": "Гребля Гувера",
+            "lang": "uk"
+          },
+          {
+            "name": "Плотина Гувера",
+            "lang": "ru"
+          },
+          {
+            "name": "Хуверова брана",
+            "lang": "sr"
+          },
+          {
+            "name": "ჰუვერის კაშხალი",
+            "lang": "ka"
+          },
+          {
+            "name": "סכר הובר",
+            "lang": "he"
+          },
+          {
+            "name": "سد هوفر",
+            "lang": "ar"
+          },
+          {
+            "name": "سد هوور",
+            "lang": "fa"
+          },
+          {
+            "name": "ހޫވަރ ޑޭމު",
+            "lang": "dv"
+          },
+          {
+            "name": "हूवर बांध",
+            "lang": "hi"
+          },
+          {
+            "name": "हूव्हर धरण",
+            "lang": "mr"
+          },
+          {
+            "name": "ஊவர் அணை",
+            "lang": "ta"
+          },
+          {
+            "name": "హూవర్ డామ్",
+            "lang": "te"
+          },
+          {
+            "name": "ಹೂವರ್ ಆಣೆಕಟ್ಟು",
+            "lang": "kn"
+          },
+          {
+            "name": "ഹൂവർ അണക്കെട്ട്",
+            "lang": "ml"
+          },
+          {
+            "name": "හූවර් වේල්ල",
+            "lang": "si"
+          },
+          {
+            "name": "เขื่อนฮูเวอร์",
+            "lang": "th"
+          },
+          {
+            "name": "ເຂື່ອນຮູເວີ",
+            "lang": "lo"
+          },
+          {
+            "name": "フーバーダム",
+            "lang": "ja"
+          },
+          {
+            "name": "胡佛水壩",
+            "lang": "zh"
+          }
+        ],
+        "adminName2": "Mohave",
+        "name": "Hoover Dam",
+        "fclName": "spot, building, farm",
+        "countryName": "United States",
+        "fcodeName": "dam",
+        "adminName1": "Arizona"
+      },
+      "sha256": "1ba6853e05eb325cbb81d9b390e90d46fe54452eb6c50ad69a979c45d117f0e1"
+    }
+  ]
+}
