@@ -713,3 +713,12 @@ validation pass, its frozen inputs (script, narration, alignment, judged pool, c
 fixture; every future engine release replays it A01->P13 (reusing paid/model outputs by identity, re-running engine logic) and is
 scored per stage (valid output, wall clock vs budget, quality checks, render diff vs the last accepted release) before the
 release may reach a live channel. A stage scorecard (pass/fail, minutes, defects found, fix commit) is kept per validation pass.
+
+### 2026-10-26 Engine pulse inside the agent (W765)
+User (verbatim): "as always make speed and efficiency fixes and enhancements as they need to be. I think the agent needs a pulse also
+to ensure it's all working as intended catching things early the entire engine aswell".
+Decision (director): the outcome pulse (W727) moves into the engine and runs in the autopilot watch loop every tick; every stage in
+the execution and authoring maps is monitored by outcome (explicit or default profile, never none), plus engine probes (degraded
+provider route, bridge lapse, disk margin, stale locks, rate-limit storms, reuse misses, stage over budget). Alerts are recorded,
+stage-scoped alerts write a repair brief, minutes lost feed the wall-clock review; the pulse never mutates production state;
+an unreadable signal is a fault. Speed and efficiency fixes stay continuous (existing W528/W530 rules), now fed by the pulse.
