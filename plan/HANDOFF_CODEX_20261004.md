@@ -7844,3 +7844,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Watcher 10012 is in long synchronous passes after the P06 failure (drain timed out at 2 min); stop with 15-min wait running
   (btlju2176), then reopen, then `ship_release.sh titanic-works EP001 --restart-only`.
 - Capacity note for the user (W737): a paid-tier Gemini project as the judge's first key would end the throttling waves.
+
+## UPDATE 599 (2026-10-25 ~08:00 SAST) root cause of P06 0.4966: P05 replenishment never widened -> W740 shipping
+- Diagnosis of the 133 P05 gaps (all options-exhausted): 100 never searched on Wikimedia; P04/P05 plans DID hold Wikimedia, Europeana,
+  NARA, Smithsonian, Openverse (read-only planProviderSearch probe, scratch plan_probe.mjs), but nextSearchSteps sorted tier-first
+  with 6 rounds x 2 steps per beat, so all 12 steps went to the top two providers' pages 1-3 (DPLA/IA for historical; Pexels/Pixabay
+  junk - swans, water lilies - for the Lake Mead low-water beat). Judge verdicts were correct.
+- W740 07cd4c5d7: breadth-first (page 1 of every planned provider before any page 2), 10 rounds per beat; rule
+  p05-replenish-breadth-first (402 rules). Files are outside the pair identity, so judged pairs replay.
+- W733 item 1 attempt reverted: lib/p05_pair.mjs is in P05_PAIR_IMPLEMENTATION_FILES (editing it re-judges every pair); constraint
+  recorded in plan/orders/W733.
+- Director reopen of P05 done 07:23 (reopen_archive/1); the P05 rerun (07:26) will be paused by this ship and resume on W740.
+- Ship: task bdgswh9mg, log scratchpad ship_w740.log, monitor bfvbnzz4i.
+- NEXT: adoption -> P05 (expect wide provider searches on open beats, gaps falling) -> P06 vs 0.55.
