@@ -8141,3 +8141,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   Sketchfab qualification runs in the main checkout after collection (director).
 - Running: W751a, W755a, W756b, W760, W762 (P05 cascade; after W754), W758a (overlap evidence, facts). Monitor bdx032r1v.
 - Channel still paused (director-hold-batchf). W761 waits for W760 + W751a.
+
+## UPDATE 621 (2026-10-25 ~22:45 SAST) Licence decisions; W758 verdicts; W763 edit rhythm director joins batch f
+- DECISIONS: Remotion Free License clears official Remotion packages/skills; no-licence third-party code usable under user risk
+  acceptance, recorded as licence NONE (never relabelled MIT); W757b (licence resolution + reclassification) running.
+- W758a collected 1a42b3bd0 (structural evidence; renders unmeasured); W758 verdicts 81a5224f8 (engine owns facts/gates,
+  catalogs own presentation; ADD kinetic type, cutouts, audio-reactive, full annotation/transition/look catalog; MERGE P09
+  placement, captions/lower-thirds presentation, charts/maps/3D; KEEP P02 alignment; no retirement before W758b fixtures).
+- W763 (278c5f0d2): EditRhythmPlanV1 at P07, budget-fitting allocation, P10 density invariants (fail closed), P12 pacing rubric.
+  Joins batch f BEFORE EP001 P07 (P07 has not run). Dispatch after W755a + W751a are collected.
+- Running: W751a, W755a, W756b, W760, W762, W757b (monitor bojrw9lb0). Queue: W763, W761, W758b (fixture measurements after
+  W760 + Remotion sidecar), W755 Remotion sidecar order (to write).
