@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/tone-js-example/license?ref=b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5",
+  "fetchedAt": "2026-10-25T22:20:14.528Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/tone-js-example/b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5/package.json",
+      "commitSha": "b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5",
+      "licenseFetchedAt": "2026-10-25T22:20:14.528Z"
+    }
+  ]
+}

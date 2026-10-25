@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/karelnagel/motionly/license?ref=e45efadc76eb613ac58bbda7b87eebdbaad4e991",
+  "fetchedAt": "2026-10-25T22:16:33.620Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/karelnagel/motionly/e45efadc76eb613ac58bbda7b87eebdbaad4e991/package.json",
+      "commitSha": "e45efadc76eb613ac58bbda7b87eebdbaad4e991",
+      "licenseFetchedAt": "2026-10-25T22:16:33.620Z"
+    }
+  ]
+}

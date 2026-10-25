@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/FelippeChemello/Remotion-TTS-Example/license?ref=7968cddc1f58908909fc3c62458bd7dc39a4185c",
+  "fetchedAt": "2026-10-25T22:14:42.005Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/FelippeChemello/Remotion-TTS-Example/7968cddc1f58908909fc3c62458bd7dc39a4185c/package.json",
+      "commitSha": "7968cddc1f58908909fc3c62458bd7dc39a4185c",
+      "licenseFetchedAt": "2026-10-25T22:14:42.005Z"
+    }
+  ]
+}

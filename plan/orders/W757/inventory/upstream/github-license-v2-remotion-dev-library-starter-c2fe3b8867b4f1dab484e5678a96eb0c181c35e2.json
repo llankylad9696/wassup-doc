@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/library-starter/license?ref=c2fe3b8867b4f1dab484e5678a96eb0c181c35e2",
+  "fetchedAt": "2026-10-25T22:18:20.533Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/library-starter/c2fe3b8867b4f1dab484e5678a96eb0c181c35e2/package.json",
+      "commitSha": "c2fe3b8867b4f1dab484e5678a96eb0c181c35e2",
+      "licenseFetchedAt": "2026-10-25T22:18:20.533Z"
+    }
+  ]
+}

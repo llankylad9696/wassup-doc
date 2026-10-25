@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/storybynumbers/remotion-glitch-effect/license?ref=cbe7f50aad021922f043fd169c18f8b20c1a51fb",
+  "fetchedAt": "2026-10-25T22:20:54.590Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/storybynumbers/remotion-glitch-effect/cbe7f50aad021922f043fd169c18f8b20c1a51fb/package.json",
+      "commitSha": "cbe7f50aad021922f043fd169c18f8b20c1a51fb",
+      "licenseFetchedAt": "2026-10-25T22:20:54.590Z"
+    }
+  ]
+}

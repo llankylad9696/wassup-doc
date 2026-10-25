@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/typewriter/license?ref=a31b60a83a723c75e30c8a69cf8b909157498140",
+  "fetchedAt": "2026-10-25T22:20:21.736Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/typewriter/a31b60a83a723c75e30c8a69cf8b909157498140/package.json",
+      "commitSha": "a31b60a83a723c75e30c8a69cf8b909157498140",
+      "licenseFetchedAt": "2026-10-25T22:20:21.736Z"
+    }
+  ]
+}

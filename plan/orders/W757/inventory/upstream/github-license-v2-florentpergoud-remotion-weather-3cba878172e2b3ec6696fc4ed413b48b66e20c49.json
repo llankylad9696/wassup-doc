@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/florentpergoud/remotion-weather/license?ref=3cba878172e2b3ec6696fc4ed413b48b66e20c49",
+  "fetchedAt": "2026-10-25T22:16:08.536Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/florentpergoud/remotion-weather/3cba878172e2b3ec6696fc4ed413b48b66e20c49/package.json",
+      "commitSha": "3cba878172e2b3ec6696fc4ed413b48b66e20c49",
+      "licenseFetchedAt": "2026-10-25T22:16:08.536Z"
+    }
+  ]
+}

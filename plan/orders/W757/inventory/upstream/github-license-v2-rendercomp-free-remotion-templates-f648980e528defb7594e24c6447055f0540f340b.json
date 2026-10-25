@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/RenderComp/free-remotion-templates/license?ref=f648980e528defb7594e24c6447055f0540f340b",
+  "fetchedAt": "2026-10-25T22:15:33.873Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/RenderComp/free-remotion-templates/f648980e528defb7594e24c6447055f0540f340b/LICENSE",
+      "commitSha": "f648980e528defb7594e24c6447055f0540f340b",
+      "licenseFetchedAt": "2026-10-25T22:15:33.873Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-next/license?ref=50033c3ba056a2c8345e46dcc366b064485e8245",
+  "fetchedAt": "2026-10-25T22:19:37.385Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-next/50033c3ba056a2c8345e46dcc366b064485e8245/package.json",
+      "commitSha": "50033c3ba056a2c8345e46dcc366b064485e8245",
+      "licenseFetchedAt": "2026-10-25T22:19:37.385Z"
+    }
+  ]
+}

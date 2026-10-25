@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-still/license?ref=68f52c560a1293e343ac6206c62062339a55512e",
+  "fetchedAt": "2026-10-25T22:19:58.838Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-still/68f52c560a1293e343ac6206c62062339a55512e/package.json",
+      "commitSha": "68f52c560a1293e343ac6206c62062339a55512e",
+      "licenseFetchedAt": "2026-10-25T22:19:58.838Z"
+    }
+  ]
+}

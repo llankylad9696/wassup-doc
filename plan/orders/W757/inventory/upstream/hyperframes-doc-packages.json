@@ -1,6 +1,6 @@
 {
   "sourceUrl": "https://hyperframes.app/docs/5-packages/cli",
-  "fetchedAt": "2026-10-25T20:23:26.685Z",
+  "fetchedAt": "2026-10-25T22:22:05.495Z",
   "items": [
     {
       "name": "hyperframes",
@@ -8,7 +8,7 @@
       "url": "https://hyperframes.app/docs/5-packages/cli",
       "description": "CLI (self.__next_s=self.__next_s||[]).push([0,{\"children\":\"\\n window.dataLayer = window.dataLayer || [];\\n function gtag(){dataLayer.push(arguments);}\\n (function() {\\n var hasAccepted = document.cookie\\n .split('; ')\\n .some(function(cookie) {\\n return cookie === 'hyperflames_cookie_consent=accepted';\\n });\\n\\n gtag('consent', 'default', {\\n ad_storage: hasAccepted ? 'granted' : 'denied',\\n analytics_storage: hasAccepted ? 'granted' : 'denied',\\n ad_user_data: hasAccepted ? 'granted' : 'denied'",
       "license": "Apache-2.0",
-      "sourceFetchedAt": "2026-10-25T20:23:26.685Z"
+      "sourceFetchedAt": "2026-10-25T22:22:05.495Z"
     },
     {
       "name": "@hyperframes/producer",
@@ -16,7 +16,7 @@
       "url": "https://hyperframes.app/docs/5-packages/producer",
       "license": "Apache-2.0",
       "description": "@hyperframes/producer (self.__next_s=self.__next_s||[]).push([0,{\"children\":\"\\n window.dataLayer = window.dataLayer || [];\\n function gtag(){dataLayer.push(arguments);}\\n (function() {\\n var hasAccepted = document.cookie\\n .split('; ')\\n .some(function(cookie) {\\n return cookie === 'hyperflames_cookie_consent=accepted';\\n });\\n\\n gtag('consent', 'default', {\\n ad_storage: hasAccepted ? 'granted' : 'denied',\\n analytics_storage: hasAccepted ? 'granted' : 'denied',\\n ad_user_data: hasAccepted ? 'g",
-      "sourceFetchedAt": "2026-10-25T20:23:27.468Z"
+      "sourceFetchedAt": "2026-10-25T22:22:05.950Z"
     },
     {
       "name": "@hyperframes/engine",
@@ -24,7 +24,7 @@
       "url": "https://hyperframes.app/docs/5-packages/engine",
       "license": "Apache-2.0",
       "description": "@hyperframes/engine (self.__next_s=self.__next_s||[]).push([0,{\"children\":\"\\n window.dataLayer = window.dataLayer || [];\\n function gtag(){dataLayer.push(arguments);}\\n (function() {\\n var hasAccepted = document.cookie\\n .split('; ')\\n .some(function(cookie) {\\n return cookie === 'hyperflames_cookie_consent=accepted';\\n });\\n\\n gtag('consent', 'default', {\\n ad_storage: hasAccepted ? 'granted' : 'denied',\\n analytics_storage: hasAccepted ? 'granted' : 'denied',\\n ad_user_data: hasAccepted ? 'gra",
-      "sourceFetchedAt": "2026-10-25T20:23:27.760Z"
+      "sourceFetchedAt": "2026-10-25T22:22:06.254Z"
     },
     {
       "name": "@hyperframes/studio",
@@ -32,7 +32,7 @@
       "url": "https://hyperframes.app/docs/5-packages/studio",
       "license": "Apache-2.0",
       "description": "@hyperframes/studio (self.__next_s=self.__next_s||[]).push([0,{\"children\":\"\\n window.dataLayer = window.dataLayer || [];\\n function gtag(){dataLayer.push(arguments);}\\n (function() {\\n var hasAccepted = document.cookie\\n .split('; ')\\n .some(function(cookie) {\\n return cookie === 'hyperflames_cookie_consent=accepted';\\n });\\n\\n gtag('consent', 'default', {\\n ad_storage: hasAccepted ? 'granted' : 'denied',\\n analytics_storage: hasAccepted ? 'granted' : 'denied',\\n ad_user_data: hasAccepted ? 'gra",
-      "sourceFetchedAt": "2026-10-25T20:23:27.735Z"
+      "sourceFetchedAt": "2026-10-25T22:22:06.234Z"
     },
     {
       "name": "@hyperframes/core",
@@ -40,7 +40,7 @@
       "url": "https://hyperframes.app/docs/5-packages/core",
       "license": "Apache-2.0",
       "description": "@hyperframes/core (self.__next_s=self.__next_s||[]).push([0,{\"children\":\"\\n window.dataLayer = window.dataLayer || [];\\n function gtag(){dataLayer.push(arguments);}\\n (function() {\\n var hasAccepted = document.cookie\\n .split('; ')\\n .some(function(cookie) {\\n return cookie === 'hyperflames_cookie_consent=accepted';\\n });\\n\\n gtag('consent', 'default', {\\n ad_storage: hasAccepted ? 'granted' : 'denied',\\n analytics_storage: hasAccepted ? 'granted' : 'denied',\\n ad_user_data: hasAccepted ? 'grant",
-      "sourceFetchedAt": "2026-10-25T20:23:27.839Z"
+      "sourceFetchedAt": "2026-10-25T22:22:06.276Z"
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/zz41354899/SwiftClip/license?ref=1ab39033ea0aa254b80371dbaea902e7bb15fe62",
+  "fetchedAt": "2026-10-25T22:21:08.500Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/zz41354899/SwiftClip/1ab39033ea0aa254b80371dbaea902e7bb15fe62/LICENSE",
+      "commitSha": "1ab39033ea0aa254b80371dbaea902e7bb15fe62",
+      "licenseFetchedAt": "2026-10-25T22:21:08.500Z"
+    }
+  ]
+}

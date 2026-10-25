@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/snapcndev/snapcn/license?ref=8f328a649c7d7f847090d7ada82c1f841d3fb99a",
+  "fetchedAt": "2026-10-25T22:20:41.474Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/snapcndev/snapcn/8f328a649c7d7f847090d7ada82c1f841d3fb99a/LICENSE",
+      "commitSha": "8f328a649c7d7f847090d7ada82c1f841d3fb99a",
+      "licenseFetchedAt": "2026-10-25T22:20:41.474Z"
+    }
+  ]
+}

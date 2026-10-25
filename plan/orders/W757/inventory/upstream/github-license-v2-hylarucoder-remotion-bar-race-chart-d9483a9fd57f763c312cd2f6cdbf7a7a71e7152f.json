@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/hylarucoder/remotion-bar-race-chart/license?ref=d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f",
+  "fetchedAt": "2026-10-25T22:16:18.127Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://raw.githubusercontent.com/hylarucoder/remotion-bar-race-chart/d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f/package.json",
+      "commitSha": "d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f",
+      "licenseFetchedAt": "2026-10-25T22:16:18.127Z"
+    }
+  ]
+}

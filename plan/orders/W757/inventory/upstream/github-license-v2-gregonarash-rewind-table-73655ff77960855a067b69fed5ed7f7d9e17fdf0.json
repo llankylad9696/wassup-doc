@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/gregonarash/rewind-table/license?ref=73655ff77960855a067b69fed5ed7f7d9e17fdf0",
+  "fetchedAt": "2026-10-25T22:16:11.456Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/gregonarash/rewind-table/73655ff77960855a067b69fed5ed7f7d9e17fdf0/LICENSE.md",
+      "commitSha": "73655ff77960855a067b69fed5ed7f7d9e17fdf0",
+      "licenseFetchedAt": "2026-10-25T22:16:11.456Z"
+    }
+  ]
+}

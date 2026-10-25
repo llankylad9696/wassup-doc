@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/sambowenhughes/a-react-video-editor/license?ref=3f33e932aea87d0538c3b2365277206bc87afa4d",
+  "fetchedAt": "2026-10-25T22:20:31.732Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/sambowenhughes/a-react-video-editor/3f33e932aea87d0538c3b2365277206bc87afa4d/LICENSE.md",
+      "commitSha": "3f33e932aea87d0538c3b2365277206bc87afa4d",
+      "licenseFetchedAt": "2026-10-25T22:20:31.732Z"
+    }
+  ]
+}

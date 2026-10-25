@@ -133,6 +133,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/licence_grants.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/domain_strategies.json",
       "tier": "AUTO"
     },
@@ -2697,6 +2701,26 @@
       "id": "config-governance-wiring-census-allowlist",
       "statement": "build/config/wiring_census_allowlist.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/wiring_census_allowlist.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-licence-grants",
+      "statement": "build/config/licence_grants.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/licence_grants.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
           "kind": "gate",

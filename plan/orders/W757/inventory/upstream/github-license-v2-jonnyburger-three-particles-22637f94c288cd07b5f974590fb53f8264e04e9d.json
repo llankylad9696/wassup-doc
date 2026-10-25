@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/JonnyBurger/three-particles/license?ref=22637f94c288cd07b5f974590fb53f8264e04e9d",
+  "fetchedAt": "2026-10-25T22:15:10.082Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/JonnyBurger/three-particles/22637f94c288cd07b5f974590fb53f8264e04e9d/LICENSE.md",
+      "commitSha": "22637f94c288cd07b5f974590fb53f8264e04e9d",
+      "licenseFetchedAt": "2026-10-25T22:15:10.082Z"
+    }
+  ]
+}

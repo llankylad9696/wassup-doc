@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/glb-example/license?ref=27699f145bea5b7ea8523478dbbc6a5380bab42a",
+  "fetchedAt": "2026-10-25T22:18:13.860Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/glb-example/27699f145bea5b7ea8523478dbbc6a5380bab42a/LICENSE.md",
+      "commitSha": "27699f145bea5b7ea8523478dbbc6a5380bab42a",
+      "licenseFetchedAt": "2026-10-25T22:18:13.860Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/video-with-jump-cuts/license?ref=b9fa548dd4eafaf40ce924f9811e7161d6c43532",
+  "fetchedAt": "2026-10-25T22:20:28.824Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/video-with-jump-cuts/b9fa548dd4eafaf40ce924f9811e7161d6c43532/package.json",
+      "commitSha": "b9fa548dd4eafaf40ce924f9811e7161d6c43532",
+      "licenseFetchedAt": "2026-10-25T22:20:28.824Z"
+    }
+  ]
+}

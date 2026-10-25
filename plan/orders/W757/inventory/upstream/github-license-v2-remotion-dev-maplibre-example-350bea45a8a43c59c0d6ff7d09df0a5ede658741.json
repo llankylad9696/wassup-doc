@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/maplibre-example/license?ref=350bea45a8a43c59c0d6ff7d09df0a5ede658741",
+  "fetchedAt": "2026-10-25T22:18:39.930Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/maplibre-example/350bea45a8a43c59c0d6ff7d09df0a5ede658741/package.json",
+      "commitSha": "350bea45a8a43c59c0d6ff7d09df0a5ede658741",
+      "licenseFetchedAt": "2026-10-25T22:18:39.930Z"
+    }
+  ]
+}

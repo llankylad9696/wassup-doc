@@ -5,10 +5,12 @@ import {spawnSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {compareUpstreamToMap, makeMap} from "./ecosystem_census.mjs";
-import {sourceRecords} from "./lib/ecosystem_sources.mjs";
+import {classifyRepositoryLicenseText, nonInstallableReason, sourceRecords} from "./lib/ecosystem_sources.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const generatedAt = "2026-10-25T12:00:00.000Z";
+assert.equal(classifyRepositoryLicenseText("MIT License\nPermission is hereby granted, free of charge, to any person obtaining a copy.\nThe above copyright notice and this permission notice shall be included in all copies."), "MIT", "MIT LICENSE file text resolves to MIT");
+assert.equal(nonInstallableReason({ecosystem:"remotion", kind:"template", title:"Remotion Bits item", url:"https://remotion-bits.dev/items/example", repository:"https://github.com/av/remotion-bits"}), null, "a site listing with an identified source repository remains installable");
 const fixture = {
   generatedAt,
   sources:[{name:"fixture", url:"https://fixture.invalid/catalog.json", fetchedAt:generatedAt}],
@@ -21,7 +23,12 @@ const fixture = {
     title:"RenderComp Free", section:"Templates", license:"MIT", url:"https://github.com/RenderComp/free-remotion-templates",
     sourceFetchedAt:generatedAt,
     children:[{name:"KPI Counter", title:"KPI Counter", description:"An animated metric counter.", license:"MIT", url:"https://github.com/RenderComp/free-remotion-templates/tree/main/src/components/kpi-counter", sourceFetchedAt:generatedAt}],
-  }],
+  },
+    {name:"fixture-mit-repository", title:"Fixture MIT Repository", section:"Community", description:"Reusable transition sample.", tags:["transition"], license:"MIT", licenseEvidence:"https://github.com/fixture/mit-repository/blob/abc/LICENSE", url:"https://github.com/fixture/mit-repository", sourceFetchedAt:generatedAt},
+    {name:"fixture-no-license-repository", title:"Fixture No License Repository", section:"Community", description:"Reusable transition sample.", tags:["transition"], license:"NONE", licenseBasis:"NO-LICENCE (user risk accepted 2026-10-25)", licenseEvidence:"https://github.com/fixture/no-license/commit/abc (no LICENSE file or package.json)", url:"https://github.com/fixture/no-license", sourceFetchedAt:generatedAt},
+    {name:"fixture-nc-repository", title:"Fixture NC Repository", section:"Community", license:"CC-BY-NC-4.0", licenseEvidence:"https://github.com/fixture/nc-repository/blob/abc/LICENSE", url:"https://github.com/fixture/nc-repository", sourceFetchedAt:generatedAt},
+    {name:"fixture-saas-product", title:"Fixture SaaS Product", section:"Products", license:"UNKNOWN", url:"https://fixture-saas.invalid/", sourceFetchedAt:generatedAt},
+  ],
   remotionElements:[
     {name:"fixture-element", title:"Fixture Element", category:"Transitions", collection:"Remotion Elements", license:"Remotion license (terms apply)", url:"https://www.remotion.dev/elements/transitions/fixture-element", sourceFetchedAt:generatedAt},
   ],
@@ -44,12 +51,27 @@ assert.equal(find("hyperframes:component:light-sweep-pass")?.engineStatus, "INTE
 assert.equal(find("hyperframes:block:fixture-new-block")?.engineStatus, "INTAKE", "the open W751 registry intake names future registry items");
 assert.equal(find("remotion:package:remotion-bundler")?.engineStatus, "INTAKE", "W755 names the Remotion bundler package");
 assert.equal(find("remotion:package:remotion-fixture-unplanned")?.engineStatus, "GAP", "a known-license package absent from engine routes and open orders is a gap");
-assert.equal(find("remotion:package:remotion-fixture-unknown-license")?.engineStatus, "GAP-LICENCE", "unknown license fails closed");
-assert.equal(find("remotion:package:remotion-fixture-unlicensed")?.engineStatus, "GAP-LICENCE", "unlicensed packages fail closed");
+assert.equal(find("remotion:package:remotion-fixture-unknown-license")?.engineStatus, "GAP", "the Remotion grant clears official packages despite unknown registry metadata");
+assert.equal(find("remotion:package:remotion-fixture-unknown-license")?.licenceBasis, "remotion-free-license");
+assert.equal(find("remotion:package:remotion-fixture-unlicensed")?.engineStatus, "GAP", "the Remotion grant clears packages marked UNLICENSED in npm metadata");
+assert.equal(find("remotion:package:remotion-fixture-unlicensed")?.licenceBasis, "remotion-free-license");
 assert.equal(find("remotion:template:kpi-counter")?.engineStatus, "INTAKE", "a named third-party collection item inherits its collection intake order");
 assert.equal(find("remotion:template:kpi-counter")?.url, "https://github.com/RenderComp/free-remotion-templates/tree/main/src/components/kpi-counter", "individual library items retain their own URL");
-assert.equal(find("remotion:template:fixture-element")?.engineStatus, "INTAKE", "the open W755 order names the Remotion Elements collection");
-assert.ok(find("remotion:skill:remotion-maps"), "Remotion skills enter the map");
+assert.notEqual(find("remotion:template:fixture-element")?.engineStatus, "GAP-LICENCE", "official Remotion Elements under the Remotion license are cleared by the Free License grant");
+assert.equal(find("remotion:template:fixture-element")?.licenceBasis, "remotion-free-license");
+assert.equal(find("remotion:skill:remotion-maps")?.licenceBasis, "remotion-free-license", "the grant covers official Remotion skills");
+assert.equal(find("remotion:template:fixture-mit-repository")?.engineStatus, "INTAKE", "a permissive repository licence is cleared and follows existing intake rules");
+assert.equal(find("remotion:template:fixture-nc-repository")?.engineStatus, "GAP-LICENCE", "non-commercial repository terms remain blocked");
+assert.equal(find("remotion:template:fixture-no-license-repository")?.engineStatus, "GAP", "a no-licence repository is risk-accepted without changing its licence");
+assert.equal(find("remotion:template:fixture-no-license-repository")?.licence, "NONE");
+assert.equal(find("remotion:template:fixture-no-license-repository")?.licenceBasis, "NO-LICENCE (user risk accepted 2026-10-25)");
+assert.match(find("remotion:template:fixture-no-license-repository")?.licenceEvidence || "", /github\.com\/fixture\/no-license/);
+assert.equal(find("remotion:integration:fixture-saas-product")?.engineStatus, "NOT-INSTALLABLE", "SaaS rows are reclassified outside licence gaps");
+const mitIndex = map.capabilities.findIndex(row => row.id === "remotion:template:fixture-mit-repository");
+const noLicenseIndex = map.capabilities.findIndex(row => row.id === "remotion:template:fixture-no-license-repository");
+assert.equal(find("remotion:template:fixture-mit-repository")?.licenceSelectionPriority, 0);
+assert.equal(find("remotion:template:fixture-no-license-repository")?.licenceSelectionPriority, 1);
+assert.ok(mitIndex < noLicenseIndex, "licensed equivalent ranks ahead of accepted NONE for the same beat tags");
 
 const incompleteMap = {capabilities:map.capabilities.filter(row => row.id !== "hyperframes:block:fixture-new-block")};
 const missing = compareUpstreamToMap({sources:fixture, map:incompleteMap}).missing;

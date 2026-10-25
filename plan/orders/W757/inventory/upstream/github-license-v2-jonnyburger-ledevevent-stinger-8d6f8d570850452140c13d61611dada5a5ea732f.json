@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/JonnyBurger/ledevevent-stinger/license?ref=8d6f8d570850452140c13d61611dada5a5ea732f",
+  "fetchedAt": "2026-10-25T22:14:52.911Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/JonnyBurger/ledevevent-stinger/8d6f8d570850452140c13d61611dada5a5ea732f/package.json",
+      "commitSha": "8d6f8d570850452140c13d61611dada5a5ea732f",
+      "licenseFetchedAt": "2026-10-25T22:14:52.911Z"
+    }
+  ]
+}

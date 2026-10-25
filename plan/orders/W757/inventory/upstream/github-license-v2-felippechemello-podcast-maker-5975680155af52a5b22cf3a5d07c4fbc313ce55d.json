@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/FelippeChemello/podcast-maker/license?ref=5975680155af52a5b22cf3a5d07c4fbc313ce55d",
+  "fetchedAt": "2026-10-25T22:14:44.065Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/FelippeChemello/podcast-maker/5975680155af52a5b22cf3a5d07c4fbc313ce55d/LICENSE",
+      "commitSha": "5975680155af52a5b22cf3a5d07c4fbc313ce55d",
+      "licenseFetchedAt": "2026-10-25T22:14:44.065Z"
+    }
+  ]
+}

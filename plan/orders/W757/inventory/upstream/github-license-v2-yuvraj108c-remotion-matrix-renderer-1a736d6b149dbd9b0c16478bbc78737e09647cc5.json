@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/yuvraj108c/Remotion-Matrix-Renderer/license?ref=1a736d6b149dbd9b0c16478bbc78737e09647cc5",
+  "fetchedAt": "2026-10-25T22:21:07.457Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/yuvraj108c/Remotion-Matrix-Renderer/1a736d6b149dbd9b0c16478bbc78737e09647cc5/package.json",
+      "commitSha": "1a736d6b149dbd9b0c16478bbc78737e09647cc5",
+      "licenseFetchedAt": "2026-10-25T22:21:07.457Z"
+    }
+  ]
+}

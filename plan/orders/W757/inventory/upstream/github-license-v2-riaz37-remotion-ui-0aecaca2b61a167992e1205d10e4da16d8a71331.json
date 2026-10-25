@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/riaz37/remotion-ui/license?ref=0aecaca2b61a167992e1205d10e4da16d8a71331",
+  "fetchedAt": "2026-10-25T22:20:30.381Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/riaz37/remotion-ui/0aecaca2b61a167992e1205d10e4da16d8a71331/LICENSE",
+      "commitSha": "0aecaca2b61a167992e1205d10e4da16d8a71331",
+      "licenseFetchedAt": "2026-10-25T22:20:30.381Z"
+    }
+  ]
+}

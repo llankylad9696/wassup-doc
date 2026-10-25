@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-three/license?ref=fb33b614d8442a1d75a79b8355a35b31772ca4af",
+  "fetchedAt": "2026-10-25T22:20:00.680Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-three/fb33b614d8442a1d75a79b8355a35b31772ca4af/LICENSE.md",
+      "commitSha": "fb33b614d8442a1d75a79b8355a35b31772ca4af",
+      "licenseFetchedAt": "2026-10-25T22:20:00.680Z"
+    }
+  ]
+}

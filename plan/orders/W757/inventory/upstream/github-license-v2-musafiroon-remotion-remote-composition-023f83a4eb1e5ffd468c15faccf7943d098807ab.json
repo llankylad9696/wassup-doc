@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/musafiroon/remotion-remote-composition/license?ref=023f83a4eb1e5ffd468c15faccf7943d098807ab",
+  "fetchedAt": "2026-10-25T22:16:43.979Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/musafiroon/remotion-remote-composition/023f83a4eb1e5ffd468c15faccf7943d098807ab/LICENSE",
+      "commitSha": "023f83a4eb1e5ffd468c15faccf7943d098807ab",
+      "licenseFetchedAt": "2026-10-25T22:16:43.979Z"
+    }
+  ]
+}

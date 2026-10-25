@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-empty/license?ref=bad1be9984b08a9ee3f3eee1df98765caa04ca11",
+  "fetchedAt": "2026-10-25T22:19:14.874Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-empty/bad1be9984b08a9ee3f3eee1df98765caa04ca11/package.json",
+      "commitSha": "bad1be9984b08a9ee3f3eee1df98765caa04ca11",
+      "licenseFetchedAt": "2026-10-25T22:19:14.874Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/text-warping/license?ref=294d52daadc1b5e5b7e8d1771e9f2fa88687f773",
+  "fetchedAt": "2026-10-25T22:20:07.369Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/text-warping/294d52daadc1b5e5b7e8d1771e9f2fa88687f773/package.json",
+      "commitSha": "294d52daadc1b5e5b7e8d1771e9f2fa88687f773",
+      "licenseFetchedAt": "2026-10-25T22:20:07.369Z"
+    }
+  ]
+}

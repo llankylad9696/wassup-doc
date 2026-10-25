@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/remotion-three-gltf-example/license?ref=41c85116a099cebcf7b1c8e5a87911b477ca434f",
+  "fetchedAt": "2026-10-25T22:19:01.555Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/remotion-three-gltf-example/41c85116a099cebcf7b1c8e5a87911b477ca434f/LICENSE.md",
+      "commitSha": "41c85116a099cebcf7b1c8e5a87911b477ca434f",
+      "licenseFetchedAt": "2026-10-25T22:19:01.555Z"
+    }
+  ]
+}

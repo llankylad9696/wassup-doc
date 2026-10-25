@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/css-animation-play-state/license?ref=b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3",
+  "fetchedAt": "2026-10-25T22:17:43.289Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/css-animation-play-state/b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3/package.json",
+      "commitSha": "b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3",
+      "licenseFetchedAt": "2026-10-25T22:17:43.289Z"
+    }
+  ]
+}

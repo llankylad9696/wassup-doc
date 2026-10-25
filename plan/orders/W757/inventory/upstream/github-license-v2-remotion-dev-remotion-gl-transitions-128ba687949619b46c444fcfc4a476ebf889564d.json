@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/remotion-gl-transitions/license?ref=128ba687949619b46c444fcfc4a476ebf889564d",
+  "fetchedAt": "2026-10-25T22:19:00.344Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/remotion-gl-transitions/128ba687949619b46c444fcfc4a476ebf889564d/package.json",
+      "commitSha": "128ba687949619b46c444fcfc4a476ebf889564d",
+      "licenseFetchedAt": "2026-10-25T22:19:00.344Z"
+    }
+  ]
+}

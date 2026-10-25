@@ -11,6 +11,8 @@
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
   "build/config/wiring_census_allowlist.json",
+  // W757b: user licence grants (Remotion Free License) that clear ecosystem rows; static policy, user-approved.
+  "build/config/licence_grants.json",
   "build/tools/test_w753c_wiring_census.mjs",
   // The account registry resolver validates identity and cooldown paths for every Codex gate.
   "build/tools/lib/codex_accounts.mjs",

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/stoat-dev/example-remotion/license?ref=2a80048c73b331ab0d1456200b3eb05b6656b379",
+  "fetchedAt": "2026-10-25T22:20:48.208Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/stoat-dev/example-remotion/2a80048c73b331ab0d1456200b3eb05b6656b379/package.json",
+      "commitSha": "2a80048c73b331ab0d1456200b3eb05b6656b379",
+      "licenseFetchedAt": "2026-10-25T22:20:48.208Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/hylarucoder/remotion-physics/license?ref=e4e6295308cf87a1440e78904137b3622e1d6e92",
+  "fetchedAt": "2026-10-25T22:16:25.208Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/hylarucoder/remotion-physics/e4e6295308cf87a1440e78904137b3622e1d6e92/package.json",
+      "commitSha": "e4e6295308cf87a1440e78904137b3622e1d6e92",
+      "licenseFetchedAt": "2026-10-25T22:16:25.208Z"
+    }
+  ]
+}

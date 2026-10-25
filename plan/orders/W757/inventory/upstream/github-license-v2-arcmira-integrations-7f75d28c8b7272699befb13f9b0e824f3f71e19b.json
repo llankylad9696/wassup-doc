@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/arcmira/integrations/license?ref=7f75d28c8b7272699befb13f9b0e824f3f71e19b",
+  "fetchedAt": "2026-10-25T22:15:46.631Z",
+  "items": [
+    {
+      "license": "Apache-2.0",
+      "licenseEvidence": "https://raw.githubusercontent.com/arcmira/integrations/7f75d28c8b7272699befb13f9b0e824f3f71e19b/LICENSE",
+      "commitSha": "7f75d28c8b7272699befb13f9b0e824f3f71e19b",
+      "licenseFetchedAt": "2026-10-25T22:15:46.631Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/apsquared/datavids_public/license?ref=0889afd559320fc2f8e564cbbcee8cedcbcc9ee6",
+  "fetchedAt": "2026-10-25T22:15:45.837Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/apsquared/datavids_public/0889afd559320fc2f8e564cbbcee8cedcbcc9ee6/LICENSE",
+      "commitSha": "0889afd559320fc2f8e564cbbcee8cedcbcc9ee6",
+      "licenseFetchedAt": "2026-10-25T22:15:45.837Z"
+    }
+  ]
+}

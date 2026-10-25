@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "grants": [
+    {
+      "id": "remotion-free-license",
+      "holder": "individual",
+      "scope": "official Remotion packages (npm remotion, @remotion/*) and official remotion.dev skills",
+      "evidenceUrl": "https://www.remotion.dev/docs/license",
+      "decisionRef": "DECISIONS 2026-10-25 Remotion Free License covers every official Remotion package and skill",
+      "recheckWhen": "team grows beyond 3 people"
+    }
+  ]
+}

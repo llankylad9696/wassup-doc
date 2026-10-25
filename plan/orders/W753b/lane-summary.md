@@ -1,0 +1,3 @@
+Implemented and registered all eight provider adapters, added provider contracts and recorded probes, and wrote the [W753b report](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W753b/plan/orders/W753b/report.md>).
+
+All three acceptance suites pass: adapters **10/10**, router **12/12**, and P data values **8/8**. Seven live probes returned data; OECD returned HTTP 500. All eight sources remain disabled because the numeric sources and region geometry cannot yet pass the existing production routing gates, and Nominatim’s policy blocks unattended episode use. No commit was made.

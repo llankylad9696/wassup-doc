@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/marcusstenbeck/remotion-transition-series/license?ref=87cd4da2eadb33ed516eea138ed8b6d21dd627bd",
+  "fetchedAt": "2026-10-25T22:16:42.419Z",
+  "items": [
+    {
+      "license": "ISC",
+      "licenseEvidence": "https://raw.githubusercontent.com/marcusstenbeck/remotion-transition-series/87cd4da2eadb33ed516eea138ed8b6d21dd627bd/package.json",
+      "commitSha": "87cd4da2eadb33ed516eea138ed8b6d21dd627bd",
+      "licenseFetchedAt": "2026-10-25T22:16:42.419Z"
+    }
+  ]
+}

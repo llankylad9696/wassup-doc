@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/GroMarketing/remotion-qa/license?ref=dd246e9925e9e4e9a1643001340a67ccacc31b37",
+  "fetchedAt": "2026-10-25T22:14:46.269Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/GroMarketing/remotion-qa/dd246e9925e9e4e9a1643001340a67ccacc31b37/LICENSE",
+      "commitSha": "dd246e9925e9e4e9a1643001340a67ccacc31b37",
+      "licenseFetchedAt": "2026-10-25T22:14:46.269Z"
+    }
+  ]
+}

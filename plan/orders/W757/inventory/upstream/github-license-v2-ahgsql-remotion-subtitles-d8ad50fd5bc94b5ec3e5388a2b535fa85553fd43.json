@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/ahgsql/remotion-subtitles/license?ref=d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43",
+  "fetchedAt": "2026-10-25T22:15:38.137Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/ahgsql/remotion-subtitles/d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43/LICENSE",
+      "commitSha": "d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43",
+      "licenseFetchedAt": "2026-10-25T22:15:38.137Z"
+    }
+  ]
+}

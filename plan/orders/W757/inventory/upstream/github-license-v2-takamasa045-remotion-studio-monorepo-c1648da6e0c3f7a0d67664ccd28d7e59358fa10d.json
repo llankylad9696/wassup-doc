@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/Takamasa045/remotion-studio-monorepo/license?ref=c1648da6e0c3f7a0d67664ccd28d7e59358fa10d",
+  "fetchedAt": "2026-10-25T22:15:34.935Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/Takamasa045/remotion-studio-monorepo/c1648da6e0c3f7a0d67664ccd28d7e59358fa10d/LICENSE",
+      "commitSha": "c1648da6e0c3f7a0d67664ccd28d7e59358fa10d",
+      "licenseFetchedAt": "2026-10-25T22:15:34.935Z"
+    }
+  ]
+}

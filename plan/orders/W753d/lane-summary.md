@@ -1,0 +1,5 @@
+Implemented both adapters and the offline recorded-exchange test. Live probes passed for GeoNames and Sketchfab; Sketchfab’s download-info call returned two archives under the size limit, and **zero model bytes were downloaded**. The adapters follow the [GeoNames search and service docs](https://www.geonames.org/export/geonames-search.html) and [Sketchfab API and license docs](https://docs.sketchfab.com/data-api/v3/index.html), [download guide](https://sketchfab.com/developers/download-api/downloading-models), and [license guidance](https://www.sketchfab.com/blogs/community/refine-downloadable-model-searches-with-new-license-filters/), checked 2026-10-25.
+
+`node build/tools/test_w753d_keyed_adapters.mjs` passed, as did the credential scan. The exact registry, contract, router, gate-tier, and affected-test rows are in [report.md](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W753d/plan/orders/W753d/report.md). W753b owns those shared files, so they remain untouched here.
+
+All changed artifacts are new and untracked; `git diff --stat` is empty, and `git status` lists only the permitted adapter, test, report, and probe paths. No commit was made.

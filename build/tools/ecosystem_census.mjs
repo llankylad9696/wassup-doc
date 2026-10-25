@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {fetchEcosystemSources, sourceRecords, capabilityTagsFor, loadFixtureSources} from "./lib/ecosystem_sources.mjs";
+import {fetchEcosystemSources, sourceRecords, capabilityTagsFor, loadFixtureSources, nonInstallableReason} from "./lib/ecosystem_sources.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MAP_PATH = path.join(ROOT, "build/config/ecosystem_capability_map.json");
 const VALID_KINDS = new Set(["block", "component", "example", "template", "package", "integration", "effect", "helper", "cli-feature", "skill", "media-tool"]);
-const VALID_STATUSES = new Set(["INTEGRATED", "INTAKE", "GAP", "GAP-LICENCE"]);
+const VALID_STATUSES = new Set(["INTEGRATED", "INTAKE", "GAP", "GAP-LICENCE", "NOT-INSTALLABLE"]);
+const VALID_LICENSES = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "Unlicense", "CC0-1.0"]);
+const NO_LICENSE_BASIS = "NO-LICENCE (user risk accepted 2026-10-25)";
 const ORDER_PATHS = [
   "plan/orders/W751/W751.opus.md",
   "plan/orders/W753",
@@ -70,7 +72,15 @@ function statusInputs(root) {
   const treatmentFile = path.join(root, "build/config/treatment_registry.json");
   const treatments = fs.existsSync(treatmentFile) ? readJson(treatmentFile).treatments || [] : [];
   const treatmentIds = new Set(treatments.map(item => normalize(item.id)));
-  return {dependencies, code, orders, adoptedIds, treatmentIds};
+  const grantsFile = fs.existsSync(path.join(configDirectory, "licence_grants.json"))
+    ? readJson(path.join(configDirectory, "licence_grants.json")) : {grants:[]};
+  if (!Array.isArray(grantsFile.grants)) throw new Error("ecosystem-census-licence-grants-invalid");
+  for (const grant of grantsFile.grants) {
+    if (!grant.id || !grant.holder || !grant.scope || !grant.evidenceUrl || !grant.decisionRef || !grant.recheckWhen) {
+      throw new Error("ecosystem-census-licence-grant-row-incomplete");
+    }
+  }
+  return {dependencies, code, orders, adoptedIds, treatmentIds, grants:grantsFile.grants};
 }
 
 function tokenAppears(text, token) {
@@ -110,7 +120,23 @@ function licenseState(license) {
   const value = String(license || "UNKNOWN").trim();
   if (!value || /^(unknown|noassertion|none|not specified|not declared|unverified|unlicensed)$/i.test(value) || /unknown|no license|see license in/i.test(value)) return "unknown";
   if (/\b(?:NC|non.?commercial)\b/i.test(value)) return "incompatible";
-  return "known";
+  const terms = value.split(/\s+(?:AND|OR)\s+/i).map(term => term.trim());
+  return terms.length && terms.every(term => VALID_LICENSES.has(term)) ? "known" : "incompatible";
+}
+
+function grantFor(row, grants) {
+  return grants.find(grant => {
+    if (grant.id !== "remotion-free-license" || row.ecosystem !== "remotion") return false;
+    if (row.kind === "package") {
+      const name = String(row.packageName || row.name || row.title || "").trim();
+      return name === "remotion" || name.startsWith("@remotion/");
+    }
+    // Official Remotion items (user Free License, DECISIONS 2026-10-25): remotion.dev pages under the Remotion license and
+    // repositories of the remotion-dev organisation.
+    if (/^Remotion license/i.test(String(row.license || "")) && /https?:\/\/(?:www\.)?remotion\.dev\//i.test(String(row.url || ""))) return true;
+    if (/https?:\/\/github\.com\/remotion-dev\//i.test(String(row.repository || row.libraryRepository || row.url || ""))) return true;
+    return row.kind === "skill" && /https?:\/\/(?:www\.)?remotion\.dev\/docs\/ai\/skills/i.test(String(row.url || ""));
+  }) || null;
 }
 
 function orderNames(row, order) {
@@ -127,13 +153,18 @@ function orderNames(row, order) {
 }
 
 function deriveStatus(row, inputs) {
+  const reason = nonInstallableReason(row);
+  if (reason) return {engineStatus:"NOT-INSTALLABLE", engineRef:null, reason};
+  const grant = grantFor(row, inputs.grants);
+  const userRiskAccepted = (row.license === "NONE" || row.license === "UNLICENSED") && row.licenseBasis === NO_LICENSE_BASIS;
   const license = licenseState(row.license);
-  if (license !== "known") return {engineStatus:"GAP-LICENCE", engineRef:null};
+  if (!grant && !userRiskAccepted && license !== "known") return {engineStatus:"GAP-LICENCE", engineRef:null};
+  const clearedBasis = grant ? grant.id : userRiskAccepted ? NO_LICENSE_BASIS : null;
   const integrations = integrationSignals(row, inputs);
-  if (integrations.length) return {engineStatus:"INTEGRATED", engineRef:integrations[0]};
+  if (integrations.length) return {engineStatus:"INTEGRATED", engineRef:integrations[0], ...(clearedBasis ? {licenceBasis:clearedBasis} : {})};
   const intake = inputs.orders.find(order => orderNames(row, order));
-  if (intake) return {engineStatus:"INTAKE", engineRef:intake.path};
-  return {engineStatus:"GAP", engineRef:null};
+  if (intake) return {engineStatus:"INTAKE", engineRef:intake.path, ...(clearedBasis ? {licenceBasis:clearedBasis} : {})};
+  return {engineStatus:"GAP", engineRef:null, ...(clearedBasis ? {licenceBasis:clearedBasis} : {})};
 }
 
 function makeMap({sources, root = ROOT, generatedAt = new Date().toISOString()} = {}) {
@@ -161,17 +192,22 @@ function makeMap({sources, root = ROOT, generatedAt = new Date().toISOString()} 
     return {
       id, ecosystem:row.ecosystem, kind, title, url, licence:license,
       capabilityTags, engineStatus:status.engineStatus, engineRef:status.engineRef,
+      licenceSelectionPriority:status.engineStatus === "GAP-LICENCE" || status.engineStatus === "NOT-INSTALLABLE" ? 2 : license === "NONE" || license === "UNLICENSED" ? 1 : 0,
+      ...(status.licenceBasis ? {licenceBasis:status.licenceBasis} : {}),
+      ...(row.licenseEvidence || status.engineStatus === "GAP-LICENCE" ? {licenceEvidence:String(row.licenseEvidence || url)} : {}),
+      ...(status.reason ? {notInstallableReason:status.reason} : {}),
+      ...(row.repositoryCommit ? {repositoryCommit:String(row.repositoryCommit)} : {}),
       ...(row.parentTitle ? {parentTitle:row.parentTitle} : {}),
       ...(row.section ? {sourceSection:row.section} : {}),
       ...(row.description ? {description:String(row.description).trim()} : {}),
       sourceFetchedAt,
     };
-  }).sort((a,b) => a.ecosystem.localeCompare(b.ecosystem) || a.engineStatus.localeCompare(b.engineStatus) || a.id.localeCompare(b.id));
+  }).sort((a,b) => a.ecosystem.localeCompare(b.ecosystem) || a.capabilityTags.join("|").localeCompare(b.capabilityTags.join("|")) || a.licenceSelectionPriority-b.licenceSelectionPriority || a.engineStatus.localeCompare(b.engineStatus) || a.id.localeCompare(b.id));
   const ids = new Set();
   for (const row of capabilities) {
     if (!row.id || ids.has(row.id)) throw new Error(`ecosystem-census-duplicate-id: ${row.id}`);
     ids.add(row.id);
-    if (!VALID_STATUSES.has(row.engineStatus) || !Array.isArray(row.capabilityTags)) throw new Error(`ecosystem-census-row-invalid: ${row.id}`);
+    if (!VALID_STATUSES.has(row.engineStatus) || !Array.isArray(row.capabilityTags) || !Number.isInteger(row.licenceSelectionPriority)) throw new Error(`ecosystem-census-row-invalid: ${row.id}`);
   }
   return {schemaVersion:1, generatedAt, sourceCount:sources.sources?.length || 0, capabilityCount:capabilities.length, sources:sources.sources || [], capabilities};
 }
@@ -237,11 +273,13 @@ function printGapGroups(map) {
 function renderReport(map) {
   const counts = countStatuses(map);
   const gapRows = map.capabilities.filter(row => ["GAP", "GAP-LICENCE"].includes(row.engineStatus));
+  const licenceGapRows = map.capabilities.filter(row => row.engineStatus === "GAP-LICENCE");
+  const nonInstallableCount = map.capabilities.filter(row => row.engineStatus === "NOT-INSTALLABLE").length;
   const groups = gapGroups(map);
   const lines = [
-    "# W757 — HyperFrames + Remotion ecosystem census",
+    "# W757b — HyperFrames + Remotion ecosystem census",
     "",
-    `Live census generated ${map.generatedAt}. The map contains ${map.capabilityCount} capabilities; ${gapRows.length} unique rows are GAP or GAP-LICENCE. Gap rows appear under every applicable capability tag, so a row may repeat across groups. No genre or channel suitability judgments are included.`,
+    `Live census generated ${map.generatedAt}. The map contains ${map.capabilityCount} capabilities; ${gapRows.length} unique rows are GAP or GAP-LICENCE and ${nonInstallableCount} are NOT-INSTALLABLE. Gap rows appear under every applicable capability tag, so a row may repeat across groups.`,
     "",
     "## Sources",
     "",
@@ -249,17 +287,17 @@ function renderReport(map) {
     "|---|---|---:|---|",
     ...map.sources.map(source => `| ${source.name} | ${source.fetchedAt} | ${source.itemCount ?? "—"} | [source](${source.url}) |`),
     "",
-    "The fetched listings and HTTP validators are in `plan/orders/W757/inventory/upstream/`. The aggregate source records are in `plan/orders/W757/inventory/upstream/ecosystem_sources.json`. The census reuses ETag/Last-Modified snapshots; the HyperFrames CLI help and pinned registry listing are bound to the installed package version.",
+    "The W757 source inventory retains the upstream listing and HTTP validator snapshots under `plan/orders/W757/inventory/upstream/`. This W757b report and map retain the commit-bound licence evidence and exact repository URLs used for this census. The census reuses ETag/Last-Modified snapshots; the HyperFrames CLI help and pinned registry listing are bound to the installed package version.",
     "",
     "## Status counts by ecosystem",
     "",
-    "| Ecosystem | INTEGRATED | INTAKE | GAP | GAP-LICENCE | Total |",
-    "|---|---:|---:|---:|---:|---:|",
-    ...Object.entries(counts).sort(([a],[b])=>a.localeCompare(b)).map(([ecosystem, row]) => `| ${ecosystem} | ${row.INTEGRATED} | ${row.INTAKE} | ${row.GAP} | ${row["GAP-LICENCE"]} | ${Object.values(row).reduce((sum,count)=>sum+count,0)} |`),
+    "| Ecosystem | INTEGRATED | INTAKE | GAP | GAP-LICENCE | NOT-INSTALLABLE | Total |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+    ...Object.entries(counts).sort(([a],[b])=>a.localeCompare(b)).map(([ecosystem, row]) => `| ${ecosystem} | ${row.INTEGRATED} | ${row.INTAKE} | ${row.GAP} | ${row["GAP-LICENCE"]} | ${row["NOT-INSTALLABLE"]} | ${Object.values(row).reduce((sum,count)=>sum+count,0)} |`),
     "",
     "## Status derivation",
     "",
-    "INTEGRATED is set when the capability is referenced by a package dependency, the HyperFrames adopted/treatment catalog, or production engine tooling. INTAKE is set when an open W751/W753/W755/W756 order names the capability or its named collection. Unknown or non-commercial licence evidence takes precedence and yields GAP-LICENCE. Remaining known-licence capabilities are GAP. `engineRef` points to the matching implementation or intake order; GAP rows have a null `engineRef`.",
+    "INTEGRATED is set when the capability is referenced by a package dependency, the HyperFrames adopted/treatment catalog, or production engine tooling. INTAKE is set when an open W751/W753/W755/W756 order names the capability or its named collection. The Remotion Free License grant clears official `remotion`, `@remotion/*` packages and official Remotion skills. Allowed repository licences are MIT, MIT-0, ISC, BSD-2/3-Clause, Apache-2.0, Unlicense and CC0. A repository with no LICENSE file or package.json declaration is recorded as `NONE` with the dated user risk basis; it is never rewritten as MIT. Non-installable products, videos, and source-less websites do not count as licence gaps. Lower `licenceSelectionPriority` is preferred for equivalent beat needs, so a licensed row ranks ahead of accepted `NONE`.",
     "",
     "## GAP list grouped by capability",
     "",
@@ -271,10 +309,18 @@ function renderReport(map) {
     for (const row of group.rows) {
       const title = row.title.replaceAll("[", "\\[").replaceAll("]", "\\]");
       const target = row.url ? `[${title}](${row.url})` : title;
-      lines.push(`- ${target} — ${row.ecosystem}/${row.kind}; licence: ${row.licence}; id: \`${row.id}\`.`);
+      lines.push(`- ${target} — ${row.ecosystem}/${row.kind}; licence: ${row.licence}; evidence: ${row.licenceEvidence || row.url}; id: \`${row.id}\`.`);
     }
     lines.push("");
   }
+  lines.push("## Remaining GAP-LICENCE rows", "", `Unique rows: ${licenceGapRows.length}. Each row includes its upstream licence evidence.`, "", "| Capability | Licence | Evidence |", "|---|---|---|");
+  for (const row of licenceGapRows) {
+    const title = row.title.replaceAll("|", "\\|");
+    const evidenceUrl = row.licenceEvidence || row.url;
+    const evidence = evidenceUrl.startsWith("http") ? `[evidence](${evidenceUrl})` : evidenceUrl.replaceAll("|", "\\|");
+    lines.push(`| ${title} (${row.id}) | ${row.licence} | ${evidence} |`);
+  }
+  lines.push("");
   lines.push(
     "## Shared-file registration rows",
     "",
@@ -317,7 +363,7 @@ async function main(argv) {
   }
   const map = makeMap({sources, root:ROOT});
   writeJson(mapPath, map);
-  if (!fixtureArgument) fs.writeFileSync(path.join(ROOT, "plan/orders/W757/report.md"), renderReport(map));
+  if (!fixtureArgument) fs.writeFileSync(path.join(ROOT, "plan/orders/W757b/report.md"), renderReport(map));
   if (json) process.stdout.write(`${JSON.stringify({mapPath:path.relative(ROOT, mapPath), counts:countStatuses(map)}, null, 2)}\n`);
   else {
     printCounts(map);

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/fwextensions/remotion-time/license?ref=64253f12fc70b3c2b7b92c17873545602a1baf2f",
+  "fetchedAt": "2026-10-25T22:16:10.063Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/fwextensions/remotion-time/64253f12fc70b3c2b7b92c17873545602a1baf2f/LICENSE",
+      "commitSha": "64253f12fc70b3c2b7b92c17873545602a1baf2f",
+      "licenseFetchedAt": "2026-10-25T22:16:10.063Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-music-visualization/license?ref=6258878144059bb4064dae09c132e38e423ea03f",
+  "fetchedAt": "2026-10-25T22:19:29.585Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-music-visualization/6258878144059bb4064dae09c132e38e423ea03f/package.json",
+      "commitSha": "6258878144059bb4064dae09c132e38e423ea03f",
+      "licenseFetchedAt": "2026-10-25T22:19:29.585Z"
+    }
+  ]
+}

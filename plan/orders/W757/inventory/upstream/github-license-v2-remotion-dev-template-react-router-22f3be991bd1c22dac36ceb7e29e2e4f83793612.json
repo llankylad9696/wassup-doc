@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-react-router/license?ref=22f3be991bd1c22dac36ceb7e29e2e4f83793612",
+  "fetchedAt": "2026-10-25T22:19:44.541Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-react-router/22f3be991bd1c22dac36ceb7e29e2e4f83793612/package.json",
+      "commitSha": "22f3be991bd1c22dac36ceb7e29e2e4f83793612",
+      "licenseFetchedAt": "2026-10-25T22:19:44.541Z"
+    }
+  ]
+}

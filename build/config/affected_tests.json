@@ -3605,6 +3605,10 @@
       "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
     },
     {
+      "path": "build/config/licence_grants.json",
+      "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
+    },
+    {
       "path": "build/tools/test_w757_ecosystem_census.mjs",
       "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
     },

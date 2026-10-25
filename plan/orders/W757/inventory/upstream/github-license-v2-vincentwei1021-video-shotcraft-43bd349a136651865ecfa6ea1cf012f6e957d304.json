@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/Vincentwei1021/video-shotcraft/license?ref=43bd349a136651865ecfa6ea1cf012f6e957d304",
+  "fetchedAt": "2026-10-25T22:15:35.980Z",
+  "items": [
+    {
+      "license": "Apache-2.0",
+      "licenseEvidence": "https://raw.githubusercontent.com/Vincentwei1021/video-shotcraft/43bd349a136651865ecfa6ea1cf012f6e957d304/LICENSE",
+      "commitSha": "43bd349a136651865ecfa6ea1cf012f6e957d304",
+      "licenseFetchedAt": "2026-10-25T22:15:35.980Z"
+    }
+  ]
+}

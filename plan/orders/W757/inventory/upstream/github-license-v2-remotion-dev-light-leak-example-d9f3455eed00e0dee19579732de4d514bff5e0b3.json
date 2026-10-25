@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/light-leak-example/license?ref=d9f3455eed00e0dee19579732de4d514bff5e0b3",
+  "fetchedAt": "2026-10-25T22:18:26.997Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/light-leak-example/d9f3455eed00e0dee19579732de4d514bff5e0b3/package.json",
+      "commitSha": "d9f3455eed00e0dee19579732de4d514bff5e0b3",
+      "licenseFetchedAt": "2026-10-25T22:18:26.997Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/d3-example/license?ref=09f767a585c2c1099a5bb086a043de8909e7e8c7",
+  "fetchedAt": "2026-10-25T22:17:50.480Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/d3-example/09f767a585c2c1099a5bb086a043de8909e7e8c7/package.json",
+      "commitSha": "09f767a585c2c1099a5bb086a043de8909e7e8c7",
+      "licenseFetchedAt": "2026-10-25T22:17:50.480Z"
+    }
+  ]
+}

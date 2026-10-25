@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/KyleTryon/TikTokTextBox/license?ref=c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93",
+  "fetchedAt": "2026-10-25T22:15:32.365Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://raw.githubusercontent.com/KyleTryon/TikTokTextBox/c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93/package.json",
+      "commitSha": "c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93",
+      "licenseFetchedAt": "2026-10-25T22:15:32.365Z"
+    }
+  ]
+}

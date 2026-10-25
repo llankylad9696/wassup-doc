@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/sieve-community/auto-reel-edit/license?ref=010e3eb082e5c1f1aabd20b2024aff9bda72d82e",
+  "fetchedAt": "2026-10-25T22:20:39.549Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://github.com/sieve-community/auto-reel-edit/commit/010e3eb082e5c1f1aabd20b2024aff9bda72d82e (no LICENSE file or package.json)",
+      "commitSha": "010e3eb082e5c1f1aabd20b2024aff9bda72d82e",
+      "licenseFetchedAt": "2026-10-25T22:20:39.549Z"
+    }
+  ]
+}

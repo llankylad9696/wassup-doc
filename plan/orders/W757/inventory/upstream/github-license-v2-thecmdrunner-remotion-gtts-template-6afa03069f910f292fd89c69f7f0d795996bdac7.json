@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/thecmdrunner/remotion-gtts-template/license?ref=6afa03069f910f292fd89c69f7f0d795996bdac7",
+  "fetchedAt": "2026-10-25T22:21:01.013Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/thecmdrunner/remotion-gtts-template/6afa03069f910f292fd89c69f7f0d795996bdac7/package.json",
+      "commitSha": "6afa03069f910f292fd89c69f7f0d795996bdac7",
+      "licenseFetchedAt": "2026-10-25T22:21:01.013Z"
+    }
+  ]
+}

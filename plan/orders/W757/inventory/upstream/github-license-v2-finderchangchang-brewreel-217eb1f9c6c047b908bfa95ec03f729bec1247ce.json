@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/Finderchangchang/brewreel/license?ref=217eb1f9c6c047b908bfa95ec03f729bec1247ce",
+  "fetchedAt": "2026-10-25T22:14:45.147Z",
+  "items": [
+    {
+      "license": "Apache-2.0",
+      "licenseEvidence": "https://raw.githubusercontent.com/Finderchangchang/brewreel/217eb1f9c6c047b908bfa95ec03f729bec1247ce/LICENSE",
+      "commitSha": "217eb1f9c6c047b908bfa95ec03f729bec1247ce",
+      "licenseFetchedAt": "2026-10-25T22:14:45.147Z"
+    }
+  ]
+}

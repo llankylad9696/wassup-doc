@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/onion2k/a-roll/license?ref=5435d34a5964ae7c5c24b27d94e822649709ee35",
+  "fetchedAt": "2026-10-25T22:16:50.608Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/onion2k/a-roll/5435d34a5964ae7c5c24b27d94e822649709ee35/package.json",
+      "commitSha": "5435d34a5964ae7c5c24b27d94e822649709ee35",
+      "licenseFetchedAt": "2026-10-25T22:16:50.608Z"
+    }
+  ]
+}

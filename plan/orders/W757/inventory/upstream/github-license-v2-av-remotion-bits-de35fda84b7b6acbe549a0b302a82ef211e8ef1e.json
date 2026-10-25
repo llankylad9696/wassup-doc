@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/av/remotion-bits/license?ref=de35fda84b7b6acbe549a0b302a82ef211e8ef1e",
+  "fetchedAt": "2026-10-25T22:15:52.923Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/av/remotion-bits/de35fda84b7b6acbe549a0b302a82ef211e8ef1e/package.json",
+      "commitSha": "de35fda84b7b6acbe549a0b302a82ef211e8ef1e",
+      "licenseFetchedAt": "2026-10-25T22:15:52.923Z"
+    }
+  ]
+}

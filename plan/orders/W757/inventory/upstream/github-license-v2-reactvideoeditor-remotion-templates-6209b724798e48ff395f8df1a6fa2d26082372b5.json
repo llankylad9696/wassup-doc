@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/reactvideoeditor/remotion-templates/license?ref=6209b724798e48ff395f8df1a6fa2d26082372b5",
+  "fetchedAt": "2026-10-25T22:17:21.882Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://github.com/reactvideoeditor/remotion-templates/commit/6209b724798e48ff395f8df1a6fa2d26082372b5 (no LICENSE file or package.json)",
+      "commitSha": "6209b724798e48ff395f8df1a6fa2d26082372b5",
+      "licenseFetchedAt": "2026-10-25T22:17:21.882Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/JonnyBurger/spring-loaded/license?ref=ecbf75602ae0fa49f6896c9ffdf43f051c413df2",
+  "fetchedAt": "2026-10-25T22:15:07.851Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/JonnyBurger/spring-loaded/ecbf75602ae0fa49f6896c9ffdf43f051c413df2/package.json",
+      "commitSha": "ecbf75602ae0fa49f6896c9ffdf43f051c413df2",
+      "licenseFetchedAt": "2026-10-25T22:15:07.851Z"
+    }
+  ]
+}

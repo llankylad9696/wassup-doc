@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/openscript/remotion-devcontainer-template/license?ref=d351bda79200b1dd412749832284c196e2e671b0",
+  "fetchedAt": "2026-10-25T22:16:58.845Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/openscript/remotion-devcontainer-template/d351bda79200b1dd412749832284c196e2e671b0/package.json",
+      "commitSha": "d351bda79200b1dd412749832284c196e2e671b0",
+      "licenseFetchedAt": "2026-10-25T22:16:58.845Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/pskd73/remotion-animate-text/license?ref=d09d690823884b9f90eaa0beb77bedd4dae7bf15",
+  "fetchedAt": "2026-10-25T22:17:15.163Z",
+  "items": [
+    {
+      "license": "CUSTOM",
+      "licenseEvidence": "https://raw.githubusercontent.com/pskd73/remotion-animate-text/d09d690823884b9f90eaa0beb77bedd4dae7bf15/LICENSE.md",
+      "commitSha": "d09d690823884b9f90eaa0beb77bedd4dae7bf15",
+      "licenseFetchedAt": "2026-10-25T22:17:15.163Z"
+    }
+  ]
+}

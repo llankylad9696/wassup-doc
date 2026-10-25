@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/mapbox-example/license?ref=2421261addfbdf5b4255100f6df80eea901180ae",
+  "fetchedAt": "2026-10-25T22:18:33.484Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/mapbox-example/2421261addfbdf5b4255100f6df80eea901180ae/package.json",
+      "commitSha": "2421261addfbdf5b4255100f6df80eea901180ae",
+      "licenseFetchedAt": "2026-10-25T22:18:33.484Z"
+    }
+  ]
+}

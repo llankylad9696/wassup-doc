@@ -3,6 +3,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import crypto from "node:crypto";
+import {loadEnv, credential} from "./env.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const INVENTORY = path.join(ROOT, "plan/orders/W757/inventory");
@@ -156,9 +157,9 @@ function linkedLibrarySite(item) {
   return links.map(link => link.url).find(url => url && !githubRepo(url) && !/remotion\.dev\//i.test(url)) || null;
 }
 
-async function readHttp(url, {cache, key, parse, fetchImpl = fetch} = {}) {
+async function readHttp(url, {cache, key, parse, fetchImpl = fetch, headers:extraHeaders = {}} = {}) {
   const previous = cache[key];
-  const headers = {"user-agent":USER_AGENT, accept:"application/json, text/html, text/plain;q=0.9, */*;q=0.8"};
+  const headers = {"user-agent":USER_AGENT, accept:"application/json, text/html, text/plain;q=0.9, */*;q=0.8", ...extraHeaders};
   if (previous?.etag) headers["if-none-match"] = previous.etag;
   if (previous?.lastModified) headers["if-modified-since"] = previous.lastModified;
   const response = await fetchImpl(url, {headers, redirect:"follow"});
@@ -176,6 +177,177 @@ async function readHttp(url, {cache, key, parse, fetchImpl = fetch} = {}) {
   writeJson(snapshotPath, listing);
   cache[key] = {url, etag:listing.etag, lastModified:listing.lastModified, fetchedAt, contentSha256:listing.contentSha256, snapshotPath};
   return listing;
+}
+
+function githubHeaders(root) {
+  const env = {...loadEnv(root), ...process.env};
+  const token = credential(env, "GITHUB_TOKEN") || credential(env, "GH_TOKEN");
+  return token ? {authorization:`Bearer ${token}`} : {};
+}
+
+function cachedGithubRecord(upstreamRoot, key) {
+  const listing = readCachedListing(upstreamRoot, key);
+  return listing?.items?.[0] || null;
+}
+
+async function githubCommit(repo, {cache, fetchImpl = fetch, headers = {}, upstreamRoot = UPSTREAM} = {}) {
+  const key = `github-head-${slug(repo)}`;
+  try {
+    const listing = await readHttp(`https://api.github.com/repos/${repo}/commits?per_page=1`, {
+      cache, key, fetchImpl, headers,
+      parse:body => {
+        const rows = JSON.parse(body);
+        const sha = Array.isArray(rows) ? String(rows[0]?.sha || "") : "";
+        if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error(`ecosystem-source-github-commit-invalid: ${repo}`);
+        return [{sha}];
+      },
+    });
+    return {sha:listing.items[0].sha, fetchedAt:listing.fetchedAt, sourceUrl:listing.sourceUrl};
+  } catch (apiError) {
+    try {
+      const atom = await readHttp(`https://github.com/${repo}/commits.atom`, {
+        cache, key:`github-head-atom-${slug(repo)}`, fetchImpl,
+        parse:body => {
+          const match = body.match(/(?:Grit::Commit\/|\/commit\/)([a-f0-9]{40})/i);
+          if (!match) throw new Error(`ecosystem-source-github-commit-invalid: ${repo}`);
+          return [{sha:match[1]}];
+        },
+      });
+      return {sha:atom.items[0].sha, fetchedAt:atom.fetchedAt, sourceUrl:atom.sourceUrl};
+    } catch {
+      const snapshot = cachedGithubRecord(upstreamRoot, key) || cachedGithubRecord(upstreamRoot, `github-head-atom-${slug(repo)}`);
+      if (snapshot?.sha) return {...snapshot, fetchedAt:snapshot.fetchedAt || null, sourceUrl:snapshot.sourceUrl || `https://github.com/${repo}`};
+      throw apiError;
+    }
+  }
+}
+
+function normalizedSpdx(value) {
+  const license = String(value || "").trim().toUpperCase().replace(/_/g, "-").replace(/\s+/g, " ");
+  if (license === "BSD 2-CLAUSE" || license === "BSD-2-CLAUSE") return "BSD-2-Clause";
+  if (license === "BSD 3-CLAUSE" || license === "BSD-3-CLAUSE") return "BSD-3-Clause";
+  if (license === "CC0" || license === "CC0 1.0 UNIVERSAL" || license === "CC0-1.0") return "CC0-1.0";
+  if (license === "MIT NO ATTRIBUTION" || license === "MIT-0") return "MIT-0";
+  if (license === "APACHE 2.0" || license === "APACHE-2.0") return "Apache-2.0";
+  if (["MIT", "ISC", "UNLICENSE"].includes(license)) return license === "UNLICENSE" ? "Unlicense" : license;
+  return null;
+}
+
+function licenseFromText(text) {
+  const body = String(text || "");
+  const upper = body.toUpperCase();
+  if (/\bNON[ -]?COMMERCIAL\b|\bNC[- ]?4\.0\b|NOT BE USED FOR COMMERCIAL PURPOSES/.test(upper)) return "NON-COMMERCIAL";
+  if (/CC0 1\.0 UNIVERSAL|CREATIVE COMMONS ZERO/.test(upper)) return "CC0-1.0";
+  if (/THIS IS FREE AND UNENCUMBERED SOFTWARE|THE UNLICENSE/.test(upper)) return "Unlicense";
+  if (/APACHE LICENSE\s*\n\s*VERSION 2\.0|APACHE-2\.0/.test(upper)) return "Apache-2.0";
+  if (/MIT NO ATTRIBUTION|NO ATTRIBUTION IS REQUIRED/.test(upper)) return "MIT-0";
+  if (/PERMISSION IS HEREBY GRANTED, FREE OF CHARGE/.test(upper) && /THE ABOVE COPYRIGHT NOTICE AND THIS PERMISSION NOTICE/.test(upper)) return "MIT";
+  if (/PERMISSION TO USE, COPY, MODIFY, AND\/OR DISTRIBUTE/.test(upper)) return "ISC";
+  if (/REDISTRIBUTION AND USE IN SOURCE AND BINARY FORMS/.test(upper) && /NEITHER THE NAME/.test(upper)) return "BSD-3-Clause";
+  if (/REDISTRIBUTION AND USE IN SOURCE AND BINARY FORMS/.test(upper)) return "BSD-2-Clause";
+  return null;
+}
+
+export function classifyRepositoryLicenseText(text) {
+  return licenseFromText(text);
+}
+
+async function readRawAtCommit(repo, sha, relativePath, {fetchImpl = fetch} = {}) {
+  const encodedPath = relativePath.split("/").map(encodeURIComponent).join("/");
+  const url = `https://raw.githubusercontent.com/${repo}/${sha}/${encodedPath}`;
+  const response = await fetchImpl(url, {headers:{"user-agent":USER_AGENT}, redirect:"follow"});
+  if (response.status === 404) return {text:null, url};
+  if (!response.ok) throw new Error(`ecosystem-source-github-file-http-${response.status}: ${repo}/${relativePath}`);
+  return {text:await response.text(), url};
+}
+
+async function resolveGithubRepositoryLicense(repo, {cache, fetchImpl = fetch, headers = {}, upstreamRoot = UPSTREAM} = {}) {
+  const commit = await githubCommit(repo, {cache, fetchImpl, headers, upstreamRoot});
+  const commitKey = `github-license-v2-${slug(repo)}-${commit.sha}`;
+  const existing = cachedGithubRecord(upstreamRoot, commitKey);
+  if (existing) return existing;
+  const evidenceBase = `https://github.com/${repo}/commit/${commit.sha}`;
+  const licensePaths = ["LICENSE", "LICENSE.md", "LICENSE.txt", "license", "license.md", "license.txt", "LICENCE", "LICENCE.md", "LICENCE.txt", "licence", "licence.md", "licence.txt", "COPYING", "COPYING.md", "COPYING.LESSER", "LICENSE-MIT", "MIT-LICENSE", "UNLICENSE", "Unlicense"];
+  let record = null;
+  try {
+    const apiLicense = await readHttp(`https://api.github.com/repos/${repo}/license?ref=${commit.sha}`, {
+      cache, key:`github-license-api-v2-${slug(repo)}-${commit.sha}`, fetchImpl, headers,
+      parse:body => {
+        const value = JSON.parse(body);
+        return [{spdxId:String(value.license?.spdx_id || "NOASSERTION"), path:String(value.path || "LICENSE"), htmlUrl:String(value.html_url || "")}];
+      },
+    });
+    const item = apiLicense.items[0];
+    const spdx = normalizedSpdx(item.spdxId);
+    const state = spdx ? spdx : item.spdxId === "NOASSERTION" ? null : item.spdxId;
+    if (state) record = {license:state, licenseEvidence:item.htmlUrl || `${evidenceBase}/${item.path}`, commitSha:commit.sha, licenseFetchedAt:apiLicense.fetchedAt};
+    else {
+      const file = await readRawAtCommit(repo, commit.sha, item.path, {fetchImpl});
+      const parsed = licenseFromText(file.text);
+      record = {license:parsed || "CUSTOM", licenseEvidence:file.url, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+    }
+  } catch (error) {
+    const rateLimited = /ecosystem-source-http-(?:403|429)/i.test(String(error.message));
+    if (!rateLimited && !/ecosystem-source-http-404/i.test(String(error.message))) {
+      // Fall through to the immutable raw file checks below; a transient API failure is not evidence of no licence.
+    }
+  }
+  if (!record) {
+    let foundLicenseFile = false;
+    for (const fileName of licensePaths) {
+      const file = await readRawAtCommit(repo, commit.sha, fileName, {fetchImpl});
+      if (file.text === null) continue;
+      foundLicenseFile = true;
+      record = {license:licenseFromText(file.text) || "CUSTOM", licenseEvidence:file.url, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+      break;
+    }
+    if (!foundLicenseFile) {
+      const manifest = await readRawAtCommit(repo, commit.sha, "package.json", {fetchImpl});
+      if (manifest.text === null) {
+        record = {license:"NONE", licenseEvidence:`${evidenceBase} (no LICENSE file or package.json)`, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+      } else {
+        let declared = "";
+        try {
+          const pkg = JSON.parse(manifest.text);
+          declared = typeof pkg.license === "string" ? pkg.license : String(pkg.license?.type || "");
+        } catch {
+          record = {license:"UNKNOWN", licenseEvidence:`${manifest.url} (package.json is malformed)`, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+        }
+        if (!record) {
+          const seeFile = declared.match(/^SEE LICENSE IN\s+(.+)$/i)?.[1]?.trim();
+          if (seeFile) {
+            const file = await readRawAtCommit(repo, commit.sha, seeFile, {fetchImpl});
+            record = {license:licenseFromText(file.text) || "CUSTOM", licenseEvidence:file.url, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+          } else {
+            const normalized = normalizedSpdx(declared);
+            record = {license:normalized || (declared ? declared.toUpperCase() === "UNLICENSED" ? "UNLICENSED" : "CUSTOM" : "NONE"),
+              licenseEvidence:manifest.url, commitSha:commit.sha, licenseFetchedAt:new Date().toISOString()};
+          }
+        }
+      }
+    }
+  }
+  const listing = {sourceUrl:`https://api.github.com/repos/${repo}/license?ref=${commit.sha}`, fetchedAt:record.licenseFetchedAt, items:[record]};
+  writeJson(path.join(upstreamRoot, `${commitKey}.json`), listing);
+  cache[commitKey] = {url:listing.sourceUrl, fetchedAt:listing.fetchedAt, snapshotPath:path.join(upstreamRoot, `${commitKey}.json`)};
+  return record;
+}
+
+export function nonInstallableReason(row) {
+  if (row?.ecosystem !== "remotion") return null;
+  const section = String(row.section || "").toLowerCase();
+  const title = String(row.title || row.name || "").toLowerCase();
+  const url = String(row.url || row.sourceUrl || "").toLowerCase();
+  if (/products/.test(section)) return "Commercial product or SaaS listing; no reusable source package is listed.";
+  if (/youtu\.be|youtube\.com|loom\.com|vimeo\.com/.test(url)) return "Showcase or tutorial video; no installable source package is listed.";
+  if (/tutorials|blog posts|humans|see also/.test(section)) return "Editorial, people, support, or discovery page; no installable source package is listed.";
+  if (/remotion\.dev\/(?:docs\/|elements\/)/.test(url) || /(?:npmjs\.com|registry\.npmjs\.org)/.test(url)) return null;
+  if (row.repository || row.libraryRepository) return null;
+  if (/^https?:\/\/github\.com\//.test(url)) return null;
+  if (/remotion\.dev\/(?:experts|success-stories|discord)/.test(url)) return "Remotion community or success-story page; no installable source package is listed.";
+  if (/\b(?:paid|subscription|saas|software as a service)\b/.test(`${section} ${title}`)) return "Paid product or SaaS listing; no reusable source package is listed.";
+  if (url) return "Website listing without a source repository or installable package reference.";
+  return "No source repository or installable package reference is listed.";
 }
 
 async function fetchGithubTree(repo, {cache, fetchImpl = fetch} = {}) {
@@ -413,6 +585,7 @@ export async function fetchEcosystemSources({root = ROOT, now = new Date(), fetc
   fs.mkdirSync(upstreamRoot, {recursive:true});
   const cachePath = path.join(inventoryRoot, "http-cache.json");
   const cache = fs.existsSync(cachePath) ? readJson(cachePath) : {};
+  const ghHeaders = githubHeaders(root);
 
   const cliFile = path.join(root, "node_modules/hyperframes/bin/hyperframes.mjs");
   const cliPackage = path.join(root, "node_modules/hyperframes/package.json");
@@ -517,6 +690,37 @@ export async function fetchEcosystemSources({root = ROOT, now = new Date(), fetc
       item.licenseEvidence = `Library license/item listing could not be read: ${String(error.message).slice(0, 160)}`;
     }
   }
+  const repoNames = new Set();
+  const repositoryRows = [];
+  for (const parent of resourceRecords) {
+    const parentRepo = githubRepo(parent.repository || parent.libraryRepository || parent.url);
+    for (const row of [parent, ...(parent.children || [])]) {
+      if (row !== parent && !row.repository && !githubRepo(row.url) && parentRepo) row.repository = `https://github.com/${parentRepo}`;
+      repositoryRows.push(row);
+      const evidenceRow = {...row, ecosystem:"remotion", kind:resourceKind(row.section)};
+      if (nonInstallableReason(evidenceRow)) continue;
+      const repo = githubRepo(row.repository || row.libraryRepository || row.url) || parentRepo;
+      if (repo) repoNames.add(repo);
+    }
+  }
+  const repositoryLicences = new Map();
+  for (const repo of [...repoNames].sort()) {
+    try {
+      repositoryLicences.set(repo, await resolveGithubRepositoryLicense(repo, {cache, fetchImpl, headers:ghHeaders, upstreamRoot}));
+    } catch (error) {
+      repositoryLicences.set(repo, {license:"UNKNOWN", licenseEvidence:`https://github.com/${repo} (licence lookup unavailable: ${String(error.message).slice(0, 120)})`, licenseFetchedAt:new Date().toISOString()});
+    }
+  }
+  for (const row of repositoryRows) {
+    const repo = githubRepo(row.repository || row.libraryRepository || row.url);
+    const licence = repo ? repositoryLicences.get(repo) : null;
+    if (!licence) continue;
+    row.license = licence.license;
+    row.licenseEvidence = licence.licenseEvidence;
+    row.repositoryCommit = licence.commitSha || null;
+    if (licence.license === "NONE" || licence.license === "UNLICENSED") row.licenseBasis = "NO-LICENCE (user risk accepted 2026-10-25)";
+    else delete row.licenseBasis;
+  }
   for (const item of resourceRecords) {
     if (!item.license) {
       const explicit = item.sourceText.match(/\b(MIT-0|MIT|Apache-2\.0|MPL-2\.0|GPL-[0-9.]+|CC-BY(?:-SA)?-[0-9.]+|proprietary|commercial)\b/i)?.[1];
@@ -550,6 +754,7 @@ export async function fetchEcosystemSources({root = ROOT, now = new Date(), fetc
       row.libraryWebsiteUrl ? {name:`Library website ${row.title}`, url:row.libraryWebsiteUrl, fetchedAt:row.libraryWebsiteFetchedAt, itemCount:row.children?.length || 0} : null,
       row.libraryListingUrl ? {name:`Library listing ${row.title}`, url:row.libraryListingUrl, fetchedAt:row.libraryListingFetchedAt, itemCount:row.children?.length || 0} : null,
     ].filter(Boolean)),
+    ...[...repositoryLicences].map(([repo, row]) => ({name:`GitHub repository licence ${repo}`, url:row.licenseEvidence || `https://github.com/${repo}`, fetchedAt:row.licenseFetchedAt || now.toISOString(), commit:row.commitSha || null, itemCount:1})),
   ];
   const upstream = {
     generatedAt:now.toISOString(),

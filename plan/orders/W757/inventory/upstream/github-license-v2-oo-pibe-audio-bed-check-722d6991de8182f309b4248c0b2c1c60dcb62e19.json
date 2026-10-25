@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/oo-pibe/audio-bed-check/license?ref=722d6991de8182f309b4248c0b2c1c60dcb62e19",
+  "fetchedAt": "2026-10-25T22:16:52.158Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/oo-pibe/audio-bed-check/722d6991de8182f309b4248c0b2c1c60dcb62e19/LICENSE",
+      "commitSha": "722d6991de8182f309b4248c0b2c1c60dcb62e19",
+      "licenseFetchedAt": "2026-10-25T22:16:52.158Z"
+    }
+  ]
+}

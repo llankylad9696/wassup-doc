@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/kapishdima/remocn/license?ref=7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af",
+  "fetchedAt": "2026-10-25T22:16:27.090Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/kapishdima/remocn/7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af/LICENSE",
+      "commitSha": "7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af",
+      "licenseFetchedAt": "2026-10-25T22:16:27.090Z"
+    }
+  ]
+}

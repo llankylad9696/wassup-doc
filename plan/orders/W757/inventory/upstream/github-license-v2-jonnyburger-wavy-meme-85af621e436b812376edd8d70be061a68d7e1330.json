@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/JonnyBurger/wavy-meme/license?ref=85af621e436b812376edd8d70be061a68d7e1330",
+  "fetchedAt": "2026-10-25T22:15:16.656Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/JonnyBurger/wavy-meme/85af621e436b812376edd8d70be061a68d7e1330/package.json",
+      "commitSha": "85af621e436b812376edd8d70be061a68d7e1330",
+      "licenseFetchedAt": "2026-10-25T22:15:16.656Z"
+    }
+  ]
+}

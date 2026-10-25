@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/measure-item/license?ref=32865fae2fee802405c14262188be6f69afbf44a",
+  "fetchedAt": "2026-10-25T22:18:46.367Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/measure-item/32865fae2fee802405c14262188be6f69afbf44a/package.json",
+      "commitSha": "32865fae2fee802405c14262188be6f69afbf44a",
+      "licenseFetchedAt": "2026-10-25T22:18:46.367Z"
+    }
+  ]
+}

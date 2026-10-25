@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/pomber/stargazer/license?ref=503eb122e92aa5567002437455fe468abee36a88",
+  "fetchedAt": "2026-10-25T22:17:13.090Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/pomber/stargazer/503eb122e92aa5567002437455fe468abee36a88/package.json",
+      "commitSha": "503eb122e92aa5567002437455fe468abee36a88",
+      "licenseFetchedAt": "2026-10-25T22:17:13.090Z"
+    }
+  ]
+}

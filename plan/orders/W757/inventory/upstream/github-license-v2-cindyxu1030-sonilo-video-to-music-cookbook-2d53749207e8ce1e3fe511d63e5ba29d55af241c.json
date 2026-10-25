@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/cindyxu1030/sonilo-video-to-music-cookbook/license?ref=2d53749207e8ce1e3fe511d63e5ba29d55af241c",
+  "fetchedAt": "2026-10-25T22:15:54.138Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/cindyxu1030/sonilo-video-to-music-cookbook/2d53749207e8ce1e3fe511d63e5ba29d55af241c/LICENSE",
+      "commitSha": "2d53749207e8ce1e3fe511d63e5ba29d55af241c",
+      "licenseFetchedAt": "2026-10-25T22:15:54.138Z"
+    }
+  ]
+}

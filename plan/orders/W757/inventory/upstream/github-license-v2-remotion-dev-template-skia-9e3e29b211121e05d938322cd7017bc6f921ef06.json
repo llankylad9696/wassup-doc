@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-skia/license?ref=9e3e29b211121e05d938322cd7017bc6f921ef06",
+  "fetchedAt": "2026-10-25T22:19:51.684Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-skia/9e3e29b211121e05d938322cd7017bc6f921ef06/package.json",
+      "commitSha": "9e3e29b211121e05d938322cd7017bc6f921ef06",
+      "licenseFetchedAt": "2026-10-25T22:19:51.684Z"
+    }
+  ]
+}

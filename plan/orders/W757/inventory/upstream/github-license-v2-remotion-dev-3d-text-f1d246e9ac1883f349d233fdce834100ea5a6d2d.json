@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/3d-text/license?ref=f1d246e9ac1883f349d233fdce834100ea5a6d2d",
+  "fetchedAt": "2026-10-25T22:17:29.060Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/3d-text/f1d246e9ac1883f349d233fdce834100ea5a6d2d/package.json",
+      "commitSha": "f1d246e9ac1883f349d233fdce834100ea5a6d2d",
+      "licenseFetchedAt": "2026-10-25T22:17:29.060Z"
+    }
+  ]
+}

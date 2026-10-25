@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/degueba/onda/license?ref=3c814051269597b31fee1603bef7ccfb93d091b6",
+  "fetchedAt": "2026-10-25T22:16:01.393Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/degueba/onda/3c814051269597b31fee1603bef7ccfb93d091b6/LICENSE",
+      "commitSha": "3c814051269597b31fee1603bef7ccfb93d091b6",
+      "licenseFetchedAt": "2026-10-25T22:16:01.393Z"
+    }
+  ]
+}

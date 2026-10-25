@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/clearlysid/rustymotion/license?ref=7972ae4b4f2048c42573edb4336ed8a971a170c4",
+  "fetchedAt": "2026-10-25T22:16:00.446Z",
+  "items": [
+    {
+      "license": "NONE",
+      "licenseEvidence": "https://github.com/clearlysid/rustymotion/commit/7972ae4b4f2048c42573edb4336ed8a971a170c4 (no LICENSE file or package.json)",
+      "commitSha": "7972ae4b4f2048c42573edb4336ed8a971a170c4",
+      "licenseFetchedAt": "2026-10-25T22:16:00.446Z"
+    }
+  ]
+}

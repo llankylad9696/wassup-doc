@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/github-unwrapped-2021/license?ref=94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a",
+  "fetchedAt": "2026-10-25T22:18:05.157Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/github-unwrapped-2021/94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a/package.json",
+      "commitSha": "94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a",
+      "licenseFetchedAt": "2026-10-25T22:18:05.157Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/template-audiogram/license?ref=867ad8fa68573992a4775d8c0834a237e45f5b30",
+  "fetchedAt": "2026-10-25T22:19:08.004Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/remotion-dev/template-audiogram/867ad8fa68573992a4775d8c0834a237e45f5b30/package.json",
+      "commitSha": "867ad8fa68573992a4775d8c0834a237e45f5b30",
+      "licenseFetchedAt": "2026-10-25T22:19:08.004Z"
+    }
+  ]
+}

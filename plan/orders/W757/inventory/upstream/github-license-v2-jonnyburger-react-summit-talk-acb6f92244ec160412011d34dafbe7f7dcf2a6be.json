@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/JonnyBurger/react-summit-talk/license?ref=acb6f92244ec160412011d34dafbe7f7dcf2a6be",
+  "fetchedAt": "2026-10-25T22:15:00.278Z",
+  "items": [
+    {
+      "license": "UNLICENSED",
+      "licenseEvidence": "https://raw.githubusercontent.com/JonnyBurger/react-summit-talk/acb6f92244ec160412011d34dafbe7f7dcf2a6be/package.json",
+      "commitSha": "acb6f92244ec160412011d34dafbe7f7dcf2a6be",
+      "licenseFetchedAt": "2026-10-25T22:15:00.278Z"
+    }
+  ]
+}

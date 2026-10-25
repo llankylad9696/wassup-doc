@@ -179,409 +179,409 @@
     "url": "https://registry.npmjs.org/@remotion%2fanimated-emoji/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:33.691Z",
+    "fetchedAt": "2026-10-25T22:22:51.894Z",
     "contentSha256": "fe8ff49249e3f951567db4757cb51b0e122a389458f3c61176be093f107a9636",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animated-emoji.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animated-emoji.json"
   },
   "npm-remotion-animation-utils": {
     "url": "https://registry.npmjs.org/@remotion%2fanimation-utils/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:34.078Z",
+    "fetchedAt": "2026-10-25T22:22:52.271Z",
     "contentSha256": "ee65d7d0f305ef60b7cd2028fb12b03fefc749d6834993f937aef2c5d4f79cad",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animation-utils.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animation-utils.json"
   },
   "npm-remotion-bundler": {
     "url": "https://registry.npmjs.org/@remotion%2fbundler/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:34.564Z",
+    "fetchedAt": "2026-10-25T22:22:52.663Z",
     "contentSha256": "b5d315a426ca33c42dd794592851d9df3ed9817c578c2dd31c393592f2a2b8db",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-bundler.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-bundler.json"
   },
   "npm-remotion-captions": {
     "url": "https://registry.npmjs.org/@remotion%2fcaptions/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:34.961Z",
+    "fetchedAt": "2026-10-25T22:22:53.096Z",
     "contentSha256": "6ea55b3d5eb9b4fa46894d2fac064dc8a72c3dd40cea4fc60e45307a0d807d89",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-captions.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-captions.json"
   },
   "npm-remotion-cloudrun": {
     "url": "https://registry.npmjs.org/@remotion%2fcloudrun/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:35.460Z",
+    "fetchedAt": "2026-10-25T22:22:53.498Z",
     "contentSha256": "0f4444a4c34681716c2d331681656509c0d99ca2104ca101a6c7b61a7209ae01",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-cloudrun.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-cloudrun.json"
   },
   "npm-remotion-effects": {
     "url": "https://registry.npmjs.org/@remotion%2feffects/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:35.955Z",
+    "fetchedAt": "2026-10-25T22:22:53.893Z",
     "contentSha256": "0137f8b07b1abc0132fec4648e181fe5c52b418dae8c3a4895068afcd8f8988e",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-effects.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-effects.json"
   },
   "npm-remotion-elevenlabs": {
     "url": "https://registry.npmjs.org/@remotion%2felevenlabs/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:36.360Z",
+    "fetchedAt": "2026-10-25T22:22:54.286Z",
     "contentSha256": "b3c4369c10dd07246a0d593aac7fa09cdd9482b0695297ebbf6ada05f2f1026b",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-elevenlabs.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-elevenlabs.json"
   },
   "npm-remotion-enable-scss": {
     "url": "https://registry.npmjs.org/@remotion%2fenable-scss/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:36.777Z",
+    "fetchedAt": "2026-10-25T22:22:54.679Z",
     "contentSha256": "99132f3391a95254484183cfd3ed31273e5348ae51fda234f90238795cc1a8c7",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-enable-scss.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-enable-scss.json"
   },
   "npm-remotion-eslint-config": {
     "url": "https://registry.npmjs.org/@remotion%2feslint-config/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:37.217Z",
+    "fetchedAt": "2026-10-25T22:22:55.068Z",
     "contentSha256": "da6d636b22aea8e57d3e1b45e72378bed22a9329034428e0a1da9888a50cc6ce",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-config.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-config.json"
   },
   "npm-remotion-eslint-plugin": {
     "url": "https://registry.npmjs.org/@remotion%2feslint-plugin/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:37.709Z",
+    "fetchedAt": "2026-10-25T22:22:55.453Z",
     "contentSha256": "49270da34e238afe77edb030074f409a4098ca22d607371dcd5fd37d8406000d",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-plugin.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-plugin.json"
   },
   "npm-remotion-fonts": {
     "url": "https://registry.npmjs.org/@remotion%2ffonts/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:38.122Z",
+    "fetchedAt": "2026-10-25T22:22:55.853Z",
     "contentSha256": "d09d10ea1506bf3e16a22ca006a2b028a4000d1561449cabfa984a6ed0b08d3e",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-fonts.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-fonts.json"
   },
   "npm-remotion-gif": {
     "url": "https://registry.npmjs.org/@remotion%2fgif/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:38.598Z",
+    "fetchedAt": "2026-10-25T22:22:56.243Z",
     "contentSha256": "20d6fc6e4d1ddc70fc68b654c1fbbc24aab31e2f3853be2171f0495ba568d072",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gif.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gif.json"
   },
   "npm-remotion-google-fonts": {
     "url": "https://registry.npmjs.org/@remotion%2fgoogle-fonts/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:39.262Z",
+    "fetchedAt": "2026-10-25T22:22:56.769Z",
     "contentSha256": "5b35e1209e13755eaf967ef5e77cd40164bd3a83f57b084bb6a4c6b4ce4864d9",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-google-fonts.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-google-fonts.json"
   },
   "npm-remotion-gsap": {
     "url": "https://registry.npmjs.org/@remotion%2fgsap/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:39.719Z",
+    "fetchedAt": "2026-10-25T22:22:57.177Z",
     "contentSha256": "6b1c20f693074e08b1085779c6bc7d7bef3945407f2c66f682c5b4b6be3fcff9",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gsap.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gsap.json"
   },
   "npm-remotion-install-whisper-cpp": {
     "url": "https://registry.npmjs.org/@remotion%2finstall-whisper-cpp/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:40.196Z",
+    "fetchedAt": "2026-10-25T22:22:57.570Z",
     "contentSha256": "4f007a5c22993f61e7445bd3381c94f32e168f413e1577f3b1094b6b6766ed6b",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-install-whisper-cpp.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-install-whisper-cpp.json"
   },
   "npm-remotion-lambda": {
     "url": "https://registry.npmjs.org/@remotion%2flambda/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:40.618Z",
+    "fetchedAt": "2026-10-25T22:22:57.955Z",
     "contentSha256": "4acb23fcaa9ff69f7533fa021465c488f7cd0c4d19918f1d7944ebf0afd7b9a9",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lambda.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lambda.json"
   },
   "npm-remotion-layout-utils": {
     "url": "https://registry.npmjs.org/@remotion%2flayout-utils/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:41.027Z",
+    "fetchedAt": "2026-10-25T22:22:58.351Z",
     "contentSha256": "b4ce10461b9db8350ab4343d35e26f92d8ae93cf98c11ea7103f80b247853671",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-layout-utils.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-layout-utils.json"
   },
   "npm-remotion-licensing": {
     "url": "https://registry.npmjs.org/@remotion%2flicensing/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:41.467Z",
+    "fetchedAt": "2026-10-25T22:22:58.827Z",
     "contentSha256": "9c3f80ec26d6af4101b944b7625983b99e19186b1c0b80c311b24a8c0a377858",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-licensing.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-licensing.json"
   },
   "npm-remotion-lottie": {
     "url": "https://registry.npmjs.org/@remotion%2flottie/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:41.925Z",
+    "fetchedAt": "2026-10-25T22:22:59.212Z",
     "contentSha256": "a3cc8dc2ccdfb597cd1a77fcca17913ed2dae7682d5f18b578e9fb3e4eb32dc9",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lottie.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lottie.json"
   },
   "npm-remotion-mac-cursors": {
     "url": "https://registry.npmjs.org/@remotion%2fmac-cursors/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:42.347Z",
+    "fetchedAt": "2026-10-25T22:22:59.625Z",
     "contentSha256": "7ff26741af834e4f00ece5448ecc90d01a51ce2454bf5b940e0d6cf147bb2245",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-mac-cursors.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-mac-cursors.json"
   },
   "npm-remotion-media": {
     "url": "https://registry.npmjs.org/@remotion%2fmedia/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:42.738Z",
+    "fetchedAt": "2026-10-25T22:23:00.028Z",
     "contentSha256": "8186380d0f0efcd2881ca5f8df16f2e672a186692638c5ce750ecf870f627778",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media.json"
   },
   "npm-remotion-media-utils": {
     "url": "https://registry.npmjs.org/@remotion%2fmedia-utils/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:43.181Z",
+    "fetchedAt": "2026-10-25T22:23:00.430Z",
     "contentSha256": "fc3915b84e6e015b68021d444df08628a1dbecd49a2d31ad44ff5f097658a1ef",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-utils.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-utils.json"
   },
   "npm-remotion-motion-blur": {
     "url": "https://registry.npmjs.org/@remotion%2fmotion-blur/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:43.604Z",
+    "fetchedAt": "2026-10-25T22:23:00.835Z",
     "contentSha256": "25c659c440005cbf9cc5c3a14c34e7d10a7465d1fa6b75d2a9f464d6f714ed68",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-motion-blur.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-motion-blur.json"
   },
   "npm-remotion-noise": {
     "url": "https://registry.npmjs.org/@remotion%2fnoise/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:43.985Z",
+    "fetchedAt": "2026-10-25T22:23:01.251Z",
     "contentSha256": "50555fb0b1b421d0f6968006fbb249c74a765ff053fd871c137dcd71f3223f66",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-noise.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-noise.json"
   },
   "npm-remotion-openai-whisper": {
     "url": "https://registry.npmjs.org/@remotion%2fopenai-whisper/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:44.626Z",
+    "fetchedAt": "2026-10-25T22:23:01.635Z",
     "contentSha256": "30dd6f55a57487744e7fef6fb85d27e16ab71efe1d301b43bf346b03208aeeea",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-openai-whisper.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-openai-whisper.json"
   },
   "npm-remotion-paths": {
     "url": "https://registry.npmjs.org/@remotion%2fpaths/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:45.041Z",
+    "fetchedAt": "2026-10-25T22:23:02.010Z",
     "contentSha256": "0021a81ce80190ecb32c54cd4f4ce2c9e575cd603d4c2d3303cba65443147ea4",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-paths.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-paths.json"
   },
   "npm-remotion-player": {
     "url": "https://registry.npmjs.org/@remotion%2fplayer/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:45.440Z",
+    "fetchedAt": "2026-10-25T22:23:02.401Z",
     "contentSha256": "dae93718008fc7a7bb423c513fa9ba4120a847e6c3c86bef6decd0035423d381",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-player.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-player.json"
   },
   "npm-remotion-preload": {
     "url": "https://registry.npmjs.org/@remotion%2fpreload/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:45.929Z",
+    "fetchedAt": "2026-10-25T22:23:02.770Z",
     "contentSha256": "729b0834923037f4163b7bcb3cba229579d3076515defb784c9616ff7c19cf76",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-preload.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-preload.json"
   },
   "npm-remotion-renderer": {
     "url": "https://registry.npmjs.org/@remotion%2frenderer/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:46.320Z",
+    "fetchedAt": "2026-10-25T22:23:03.168Z",
     "contentSha256": "b2cf5e125a9042470301489e98bfeb55857af7fb13201d3dd63d1ce872d1849b",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-renderer.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-renderer.json"
   },
   "npm-remotion-rive": {
     "url": "https://registry.npmjs.org/@remotion%2frive/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:46.728Z",
+    "fetchedAt": "2026-10-25T22:23:03.583Z",
     "contentSha256": "677ee3161abc0c079e4f63f36dd62b98f277401e03fe57bb8598aab031a4a609",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rive.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rive.json"
   },
   "npm-remotion-rough-notation": {
     "url": "https://registry.npmjs.org/@remotion%2frough-notation/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:47.160Z",
+    "fetchedAt": "2026-10-25T22:23:04.034Z",
     "contentSha256": "41431f25f5e47246a327054907ea473949b99f3c1b62cf8fec55a2121556ab97",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rough-notation.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rough-notation.json"
   },
   "npm-remotion-rounded-text-box": {
     "url": "https://registry.npmjs.org/@remotion%2frounded-text-box/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:47.577Z",
+    "fetchedAt": "2026-10-25T22:23:04.440Z",
     "contentSha256": "6d3f92215bd4ed7e87f690332567e5f5403c8f59dd92bed972e09ea2264f2138",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rounded-text-box.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rounded-text-box.json"
   },
   "npm-remotion-sfx": {
     "url": "https://registry.npmjs.org/@remotion%2fsfx/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:48.024Z",
+    "fetchedAt": "2026-10-25T22:23:04.826Z",
     "contentSha256": "6c318323135a46e664266d477bf9f502fb47ca9a014429291103010826848862",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-sfx.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-sfx.json"
   },
   "npm-remotion-shapes": {
     "url": "https://registry.npmjs.org/@remotion%2fshapes/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:48.414Z",
+    "fetchedAt": "2026-10-25T22:23:05.217Z",
     "contentSha256": "f7cacc9a84d25ca9e15694b4fb3122c09b38fb7692af9371f7ea568913b6819b",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-shapes.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-shapes.json"
   },
   "npm-remotion-skia": {
     "url": "https://registry.npmjs.org/@remotion%2fskia/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:48.820Z",
+    "fetchedAt": "2026-10-25T22:23:05.607Z",
     "contentSha256": "4031c62de50778e47a2c7379b33c88ea34d0a741cb24a7fa329af8fa7a06ad30",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-skia.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-skia.json"
   },
   "npm-remotion-studio": {
     "url": "https://registry.npmjs.org/@remotion%2fstudio/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:49.252Z",
+    "fetchedAt": "2026-10-25T22:23:06.085Z",
     "contentSha256": "6b91ada980650171bd460996f131941753369c5eea673b821b4f44dd60d732c7",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio.json"
   },
   "npm-remotion-studio-protocol": {
     "url": "https://registry.npmjs.org/@remotion%2fstudio-protocol/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:49.691Z",
+    "fetchedAt": "2026-10-25T22:23:06.502Z",
     "contentSha256": "cb875705568d395fa57968f5eb73d13e3b270f623e8fe63b2f466fb8645de808",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio-protocol.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio-protocol.json"
   },
   "npm-remotion-tailwind": {
     "url": "https://registry.npmjs.org/@remotion%2ftailwind/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:50.117Z",
+    "fetchedAt": "2026-10-25T22:23:06.881Z",
     "contentSha256": "e46e3beb537e8dc4838f23ad584cbef18871f9fc1a49b171ab038079954e3009",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind.json"
   },
   "npm-remotion-tailwind-v4": {
     "url": "https://registry.npmjs.org/@remotion%2ftailwind-v4/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:50.587Z",
+    "fetchedAt": "2026-10-25T22:23:07.272Z",
     "contentSha256": "7fd1421d99d1263b83e303ea9987856b5ece0140a19c467d8e9472eedba6d589",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind-v4.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind-v4.json"
   },
   "npm-remotion-three": {
     "url": "https://registry.npmjs.org/@remotion%2fthree/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:50.996Z",
+    "fetchedAt": "2026-10-25T22:23:07.659Z",
     "contentSha256": "35ad61d7eca71ed58ab4548e133b45c0b67fd1b7663349a4fc12b5ea7b276671",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-three.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-three.json"
   },
   "npm-remotion-transitions": {
     "url": "https://registry.npmjs.org/@remotion%2ftransitions/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:51.678Z",
+    "fetchedAt": "2026-10-25T22:23:08.056Z",
     "contentSha256": "ed48e615f0ae73c8558bacaa1d5098045771354ddbfa39b43276e7c1ccb02a03",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-transitions.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-transitions.json"
   },
   "npm-remotion-vercel": {
     "url": "https://registry.npmjs.org/@remotion%2fvercel/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:52.087Z",
+    "fetchedAt": "2026-10-25T22:23:08.632Z",
     "contentSha256": "0c1212c17233e412ba4ea4e864eda1b9ac01ca23d240b9c72b5587bc388317b2",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-vercel.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-vercel.json"
   },
   "npm-remotion-video-matting": {
     "url": "https://registry.npmjs.org/@remotion%2fvideo-matting/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:52.456Z",
+    "fetchedAt": "2026-10-25T22:23:09.313Z",
     "contentSha256": "9a15afdcde9f8aaec605bcc1eef1886a9ec3dd5898ef465331effb35ae7ef869",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-video-matting.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-video-matting.json"
   },
   "npm-remotion-web-renderer": {
     "url": "https://registry.npmjs.org/@remotion%2fweb-renderer/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:52.846Z",
+    "fetchedAt": "2026-10-25T22:23:09.749Z",
     "contentSha256": "823ee10486e37ab46f012b7f411e98805da9d5ea4aa7dcbe324dfbacc6a99c8d",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-web-renderer.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-web-renderer.json"
   },
   "npm-remotion-whisper-web": {
     "url": "https://registry.npmjs.org/@remotion%2fwhisper-web/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:53.608Z",
+    "fetchedAt": "2026-10-25T22:23:10.145Z",
     "contentSha256": "eaf6b0136f58b4c0ea7bc999bbcc09be45b88f46bbe7a5be6c47c77b6a418526",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-web.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-web.json"
   },
   "npm-remotion-whisper-webgpu": {
     "url": "https://registry.npmjs.org/@remotion%2fwhisper-webgpu/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:53.987Z",
+    "fetchedAt": "2026-10-25T22:23:10.535Z",
     "contentSha256": "db4896a9f1aec5db1c8d9be25c558543341b0c1f37410b25d0f188e7513721ca",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-webgpu.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-webgpu.json"
   },
   "npm-remotion-zod-types": {
     "url": "https://registry.npmjs.org/@remotion%2fzod-types/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:54.391Z",
+    "fetchedAt": "2026-10-25T22:23:10.916Z",
     "contentSha256": "ee2ee0223f79ba26ddd79a77ea12cf7e88dcaec34bf733702ed5abf9982da942",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-zod-types.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-zod-types.json"
   },
   "npm-remotion-light-leaks": {
     "url": "https://registry.npmjs.org/@remotion%2flight-leaks/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:54.772Z",
+    "fetchedAt": "2026-10-25T22:23:11.358Z",
     "contentSha256": "e24d935d2c712baaef6a775e1c2ec211d941856b3be881843d782d8ff970b7f6",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-light-leaks.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-light-leaks.json"
   },
   "npm-remotion-media-parser": {
     "url": "https://registry.npmjs.org/@remotion%2fmedia-parser/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:55.196Z",
+    "fetchedAt": "2026-10-25T22:23:11.753Z",
     "contentSha256": "02cf8ba8b6bea680bc4cedc379d25b41e3793a2b3886b2c88f70ceb142044f6a",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-parser.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-parser.json"
   },
   "npm-remotion-starburst": {
     "url": "https://registry.npmjs.org/@remotion%2fstarburst/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:55.626Z",
+    "fetchedAt": "2026-10-25T22:23:12.151Z",
     "contentSha256": "b565431f4ed0e2c276197cd3f27427efcad8b5e8feaa6bac9cef9787b16cc1d5",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-starburst.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-starburst.json"
   },
   "npm-remotion-webcodecs": {
     "url": "https://registry.npmjs.org/@remotion%2fwebcodecs/latest",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:56.028Z",
+    "fetchedAt": "2026-10-25T22:23:12.524Z",
     "contentSha256": "82a9cfe43b46af248437b8e2d9a852e9b8b4efa6886cc640def0e60147fc2dc6",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-webcodecs.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-webcodecs.json"
   },
   "github-repo-remotion-dev-skills": {
     "url": "https://api.github.com/repos/remotion-dev/skills",
@@ -591,14 +591,14 @@
     "contentSha256": "0879e4c286ca3fd3803a542d0e12dcc936a77956a336203affb03842ef233141",
     "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-remotion-dev-skills.json"
   },
-  "updatedAt": "2026-10-25T20:23:25.060Z",
+  "updatedAt": "2026-10-25T22:22:02.782Z",
   "hyperframes-cli-docs-v3": {
     "url": "https://hyperframes.app/docs/5-packages/cli",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:26.685Z",
-    "contentSha256": "2b9bff4e23a3032fc7bd8bdbf639390f8eaf8976c90962042f9a0c29edb1cfe6",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-cli-docs-v3.json"
+    "fetchedAt": "2026-10-25T22:22:05.495Z",
+    "contentSha256": "79c3a062711969159f5b3d39b277c70f76d346990edfcefebe37bb9299e1ffba",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-cli-docs-v3.json"
   },
   "github-repo-heygen-com-hyperframes": {
     "url": "https://api.github.com/repos/heygen-com/hyperframes",
@@ -612,33 +612,33 @@
     "url": "https://hyperframes.app/docs/5-packages/producer",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:27.468Z",
-    "contentSha256": "cfd58810fee0414c662639c2af81f1f7beee661447e52ac38c725c0f75cdfa2e",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-producer.json"
+    "fetchedAt": "2026-10-25T22:22:05.950Z",
+    "contentSha256": "681e0631c10a9f62be4bac5d90b57ae449946f6ea9e60cedf0986d682bd457da",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-producer.json"
   },
   "hyperframes-package-hyperframes-studio": {
     "url": "https://hyperframes.app/docs/5-packages/studio",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:27.735Z",
-    "contentSha256": "dc16c818f3758ac2f57d88d3c26089fd3247c023ace5ff0c24b43a755df381cc",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-studio.json"
+    "fetchedAt": "2026-10-25T22:22:06.234Z",
+    "contentSha256": "e257f276c9fa2b21e604d42f555e773d7880a17195f5d8f2f20391ed8b2e960f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-studio.json"
   },
   "hyperframes-package-hyperframes-engine": {
     "url": "https://hyperframes.app/docs/5-packages/engine",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:27.760Z",
-    "contentSha256": "54dc6ce9466dd5e592b0d51ef69723e0610bd53e70ed34bbd7c5bc6e07196573",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-engine.json"
+    "fetchedAt": "2026-10-25T22:22:06.254Z",
+    "contentSha256": "6371092c71d4362bdaa7129cdea615d169d999d2b45612aba75ab41d26801777",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-engine.json"
   },
   "hyperframes-package-hyperframes-core": {
     "url": "https://hyperframes.app/docs/5-packages/core",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:27.839Z",
-    "contentSha256": "3b93039db2286bfadcf94cfc00a5189761ecabcf2146bad5d127d8fdf5f1f9c2",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-core.json"
+    "fetchedAt": "2026-10-25T22:22:06.276Z",
+    "contentSha256": "41dc3a69cb090ee0f7332d0e916ad9728e0c9c1d0b8736f7a85ca091cc09fd5f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-core.json"
   },
   "github-tree-v2-heygen-com-hyperframes": {
     "url": "https://api.github.com/repos/heygen-com/hyperframes/git/trees/HEAD?recursive=1",
@@ -668,9 +668,9 @@
     "url": "https://remotion-bits.dev/",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:29.290Z",
+    "fetchedAt": "2026-10-25T22:22:09.129Z",
     "contentSha256": "0a104cf5383c32eb5e35fc837ad4bf830c3c101e1e2f774cff8ed772feac63fa",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-remotion-bits-ready-made-blocks-to-use-for-you-and-your-agents.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\library-remotion-bits-ready-made-blocks-to-use-for-you-and-your-agents.json"
   },
   "github-repo-av-remotion-bits": {
     "url": "https://api.github.com/repos/av/remotion-bits",
@@ -850,11 +850,11 @@
   },
   "library-site-remocn": {
     "url": "https://remocn.dev/",
-    "etag": "\"cb41oqpfwh58nr\"",
+    "etag": "\"8wp1htc69h58v3\"",
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:31.162Z",
-    "contentSha256": "d2373f7f068714e6e2c01fae6cde3dd5192e5243cf8359c0fd7135a5f0cd2eef",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-remocn.json"
+    "fetchedAt": "2026-10-25T22:22:11.436Z",
+    "contentSha256": "961d45e0a5c0ec2366f7e1956cafe458061d8061e3ded85c7c3613423c38879c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\library-site-remocn.json"
   },
   "library-site-remotionui": {
     "url": "https://remotionui.com/",
@@ -868,16 +868,1069 @@
     "url": "https://remotion-bits.dev/",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:31.667Z",
+    "fetchedAt": "2026-10-25T22:22:12.351Z",
     "contentSha256": "0a104cf5383c32eb5e35fc837ad4bf830c3c101e1e2f774cff8ed772feac63fa",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-remotion-bits.json"
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\library-site-remotion-bits.json"
   },
   "library-site-snapcn": {
     "url": "https://snapcn.dev/",
     "etag": null,
     "lastModified": null,
-    "fetchedAt": "2026-10-25T20:23:32.752Z",
-    "contentSha256": "04eb32a0737af77699b1b42b00d42f9e842470688459b3fd8e02eaf19e03f88b",
-    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-snapcn.json"
+    "fetchedAt": "2026-10-25T22:22:14.489Z",
+    "contentSha256": "fa228f61d705850a00c076dd25291762b86e96ab7a4e21586cb93cbb55225fcd",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\library-site-snapcn.json"
+  },
+  "github-head-atom-felippechemello-remotion-tts-example": {
+    "url": "https://github.com/FelippeChemello/Remotion-TTS-Example/commits.atom",
+    "etag": "\"b82515aa052652bd0879ad909eb449ad\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:36.045Z",
+    "contentSha256": "4a10c3fb40bc5c0ab93541764b9499c73e54f43e26a90edbf8019ccea630c95a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-felippechemello-remotion-tts-example.json"
+  },
+  "github-license-v2-felippechemello-remotion-tts-example-7968cddc1f58908909fc3c62458bd7dc39a4185c": {
+    "url": "https://api.github.com/repos/FelippeChemello/Remotion-TTS-Example/license?ref=7968cddc1f58908909fc3c62458bd7dc39a4185c",
+    "fetchedAt": "2026-10-25T22:14:42.005Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-felippechemello-remotion-tts-example-7968cddc1f58908909fc3c62458bd7dc39a4185c.json"
+  },
+  "github-head-atom-felippechemello-podcast-maker": {
+    "url": "https://github.com/FelippeChemello/podcast-maker/commits.atom",
+    "etag": "\"3effc105a708e6e03d198a2da190316c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:43.576Z",
+    "contentSha256": "a64e253a983cfcd56fbbbf5cda42dd9147d585393118436be730fea632626f56",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-felippechemello-podcast-maker.json"
+  },
+  "github-license-v2-felippechemello-podcast-maker-5975680155af52a5b22cf3a5d07c4fbc313ce55d": {
+    "url": "https://api.github.com/repos/FelippeChemello/podcast-maker/license?ref=5975680155af52a5b22cf3a5d07c4fbc313ce55d",
+    "fetchedAt": "2026-10-25T22:14:44.065Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-felippechemello-podcast-maker-5975680155af52a5b22cf3a5d07c4fbc313ce55d.json"
+  },
+  "github-head-atom-finderchangchang-brewreel": {
+    "url": "https://github.com/Finderchangchang/brewreel/commits.atom",
+    "etag": "\"2b2d25c2fd9e1c7144f99de81e06b130\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:44.649Z",
+    "contentSha256": "e2b8302027bf25c295bdf210ccece924bafc10158f1921334c46cad4d7d39ea0",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-finderchangchang-brewreel.json"
+  },
+  "github-license-v2-finderchangchang-brewreel-217eb1f9c6c047b908bfa95ec03f729bec1247ce": {
+    "url": "https://api.github.com/repos/Finderchangchang/brewreel/license?ref=217eb1f9c6c047b908bfa95ec03f729bec1247ce",
+    "fetchedAt": "2026-10-25T22:14:45.147Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-finderchangchang-brewreel-217eb1f9c6c047b908bfa95ec03f729bec1247ce.json"
+  },
+  "github-head-atom-gromarketing-remotion-qa": {
+    "url": "https://github.com/GroMarketing/remotion-qa/commits.atom",
+    "etag": "\"7cab188cfdf0fe51edd94c20c45a8c5e\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:45.778Z",
+    "contentSha256": "729edf58b91493026454c578ba5069d7e4509795b2f72515a464b9ab1f7fef03",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-gromarketing-remotion-qa.json"
+  },
+  "github-license-v2-gromarketing-remotion-qa-dd246e9925e9e4e9a1643001340a67ccacc31b37": {
+    "url": "https://api.github.com/repos/GroMarketing/remotion-qa/license?ref=dd246e9925e9e4e9a1643001340a67ccacc31b37",
+    "fetchedAt": "2026-10-25T22:14:46.269Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-gromarketing-remotion-qa-dd246e9925e9e4e9a1643001340a67ccacc31b37.json"
+  },
+  "github-head-atom-jonnyburger-ledevevent-stinger": {
+    "url": "https://github.com/JonnyBurger/ledevevent-stinger/commits.atom",
+    "etag": "\"f8a1265f2662fb0d7855bec1c8265fb5\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:46.866Z",
+    "contentSha256": "3d8f7569988cfc96d22c54f98d73a53fd024ec953523a3fc726f7557a63492a3",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-jonnyburger-ledevevent-stinger.json"
+  },
+  "github-license-v2-jonnyburger-ledevevent-stinger-8d6f8d570850452140c13d61611dada5a5ea732f": {
+    "url": "https://api.github.com/repos/JonnyBurger/ledevevent-stinger/license?ref=8d6f8d570850452140c13d61611dada5a5ea732f",
+    "fetchedAt": "2026-10-25T22:14:52.911Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-jonnyburger-ledevevent-stinger-8d6f8d570850452140c13d61611dada5a5ea732f.json"
+  },
+  "github-head-atom-jonnyburger-react-summit-talk": {
+    "url": "https://github.com/JonnyBurger/react-summit-talk/commits.atom",
+    "etag": "\"e3130ae6e350e498fde2533646b6191c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:14:54.284Z",
+    "contentSha256": "bb0902309c9a29a741fd05c17afe7d38a67bf7b97417c7d7761495e8b4e7d5fb",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-jonnyburger-react-summit-talk.json"
+  },
+  "github-license-v2-jonnyburger-react-summit-talk-acb6f92244ec160412011d34dafbe7f7dcf2a6be": {
+    "url": "https://api.github.com/repos/JonnyBurger/react-summit-talk/license?ref=acb6f92244ec160412011d34dafbe7f7dcf2a6be",
+    "fetchedAt": "2026-10-25T22:15:00.278Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-jonnyburger-react-summit-talk-acb6f92244ec160412011d34dafbe7f7dcf2a6be.json"
+  },
+  "github-head-atom-jonnyburger-spring-loaded": {
+    "url": "https://github.com/JonnyBurger/spring-loaded/commits.atom",
+    "etag": "\"3a1c56e84f2b2063df5f373b0efc0645\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:01.842Z",
+    "contentSha256": "3e5e7906b0de8223e4f8c9598fd5d144aedf4fe8ff4d0b53a3a5e866981350d0",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-jonnyburger-spring-loaded.json"
+  },
+  "github-license-v2-jonnyburger-spring-loaded-ecbf75602ae0fa49f6896c9ffdf43f051c413df2": {
+    "url": "https://api.github.com/repos/JonnyBurger/spring-loaded/license?ref=ecbf75602ae0fa49f6896c9ffdf43f051c413df2",
+    "fetchedAt": "2026-10-25T22:15:07.851Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-jonnyburger-spring-loaded-ecbf75602ae0fa49f6896c9ffdf43f051c413df2.json"
+  },
+  "github-head-atom-jonnyburger-three-particles": {
+    "url": "https://github.com/JonnyBurger/three-particles/commits.atom",
+    "etag": "\"b54ba08656eb80f7dc5d96ba8143231b\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:09.270Z",
+    "contentSha256": "40632714d02661ae2442ff6be3aa4f229b6f4a89a9273aa95bbc843efd40e8a7",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-jonnyburger-three-particles.json"
+  },
+  "github-license-v2-jonnyburger-three-particles-22637f94c288cd07b5f974590fb53f8264e04e9d": {
+    "url": "https://api.github.com/repos/JonnyBurger/three-particles/license?ref=22637f94c288cd07b5f974590fb53f8264e04e9d",
+    "fetchedAt": "2026-10-25T22:15:10.082Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-jonnyburger-three-particles-22637f94c288cd07b5f974590fb53f8264e04e9d.json"
+  },
+  "github-head-atom-jonnyburger-wavy-meme": {
+    "url": "https://github.com/JonnyBurger/wavy-meme/commits.atom",
+    "etag": "\"8b68c2faba6a4616296f4c7198be8e5b\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:10.687Z",
+    "contentSha256": "97fc51784696cf7c1dd78ab38a4441fa7ef9c4bf8e59fc1c8eb278499da4ac7e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-jonnyburger-wavy-meme.json"
+  },
+  "github-license-v2-jonnyburger-wavy-meme-85af621e436b812376edd8d70be061a68d7e1330": {
+    "url": "https://api.github.com/repos/JonnyBurger/wavy-meme/license?ref=85af621e436b812376edd8d70be061a68d7e1330",
+    "fetchedAt": "2026-10-25T22:15:16.656Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-jonnyburger-wavy-meme-85af621e436b812376edd8d70be061a68d7e1330.json"
+  },
+  "github-head-atom-just-moh-it-mockoops": {
+    "url": "https://github.com/Just-Moh-it/Mockoops/commits.atom",
+    "etag": "\"9386dd7e965c86b00fa436939ee13cb9\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:17.755Z",
+    "contentSha256": "ccc7a3844eb630ccad7c1ccd5b627d742d380ed8b85bd9d9f9bc334d86029ea8",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-just-moh-it-mockoops.json"
+  },
+  "github-license-v2-just-moh-it-mockoops-3b96bf91bb7c3747a841dd9555bf2ceb91bf9d40": {
+    "url": "https://api.github.com/repos/Just-Moh-it/Mockoops/license?ref=3b96bf91bb7c3747a841dd9555bf2ceb91bf9d40",
+    "fetchedAt": "2026-10-25T22:15:18.238Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-just-moh-it-mockoops-3b96bf91bb7c3747a841dd9555bf2ceb91bf9d40.json"
+  },
+  "github-head-atom-kamigami55-product-hunt-today": {
+    "url": "https://github.com/Kamigami55/product-hunt-today/commits.atom",
+    "etag": "\"6673a90925204326805316073c919703\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:19.213Z",
+    "contentSha256": "cf869711c96ebc084c8a06fc34283be87037a571e121fb980df41a3c9d21c80c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-kamigami55-product-hunt-today.json"
+  },
+  "github-license-v2-kamigami55-product-hunt-today-d50c066d0dac5625e62edfe3e8b3e5e7bd159f10": {
+    "url": "https://api.github.com/repos/Kamigami55/product-hunt-today/license?ref=d50c066d0dac5625e62edfe3e8b3e5e7bd159f10",
+    "fetchedAt": "2026-10-25T22:15:25.252Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-kamigami55-product-hunt-today-d50c066d0dac5625e62edfe3e8b3e5e7bd159f10.json"
+  },
+  "github-head-atom-kyletryon-tiktoktextbox": {
+    "url": "https://github.com/KyleTryon/TikTokTextBox/commits.atom",
+    "etag": "\"9f97489d3cddaa95a0a8de24f4516502\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:26.377Z",
+    "contentSha256": "afe4b985e198b9b0c567d57ea07110fa33b16568960d80799157e8969f299121",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-kyletryon-tiktoktextbox.json"
+  },
+  "github-license-v2-kyletryon-tiktoktextbox-c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93": {
+    "url": "https://api.github.com/repos/KyleTryon/TikTokTextBox/license?ref=c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93",
+    "fetchedAt": "2026-10-25T22:15:32.365Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-kyletryon-tiktoktextbox-c2a9d0ada6baee858afc8a5378db6f4d8a8d4f93.json"
+  },
+  "github-head-atom-rendercomp-free-remotion-templates": {
+    "url": "https://github.com/RenderComp/free-remotion-templates/commits.atom",
+    "etag": "\"90b58b859c507930cdd03e8f3a6fe344\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:33.389Z",
+    "contentSha256": "2e6a535b2fa26ebab4908e6ffc6d0fa37b7994dc00fb3e72b1d9959aaee6ed5f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-rendercomp-free-remotion-templates.json"
+  },
+  "github-license-v2-rendercomp-free-remotion-templates-f648980e528defb7594e24c6447055f0540f340b": {
+    "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/license?ref=f648980e528defb7594e24c6447055f0540f340b",
+    "fetchedAt": "2026-10-25T22:15:33.873Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-rendercomp-free-remotion-templates-f648980e528defb7594e24c6447055f0540f340b.json"
+  },
+  "github-head-atom-takamasa045-remotion-studio-monorepo": {
+    "url": "https://github.com/Takamasa045/remotion-studio-monorepo/commits.atom",
+    "etag": "\"a4fe3a405c4ad284803553ff0bb064ca\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:34.451Z",
+    "contentSha256": "c9527ab462600ac01ab37fcc7e356f93524eb7d1ae09fe6e214d01a436dd593d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-takamasa045-remotion-studio-monorepo.json"
+  },
+  "github-license-v2-takamasa045-remotion-studio-monorepo-c1648da6e0c3f7a0d67664ccd28d7e59358fa10d": {
+    "url": "https://api.github.com/repos/Takamasa045/remotion-studio-monorepo/license?ref=c1648da6e0c3f7a0d67664ccd28d7e59358fa10d",
+    "fetchedAt": "2026-10-25T22:15:34.935Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-takamasa045-remotion-studio-monorepo-c1648da6e0c3f7a0d67664ccd28d7e59358fa10d.json"
+  },
+  "github-head-atom-vincentwei1021-video-shotcraft": {
+    "url": "https://github.com/Vincentwei1021/video-shotcraft/commits.atom",
+    "etag": "\"3d32c3f57bbb070198a6ab3dead3e00c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:35.500Z",
+    "contentSha256": "4cccd6ed600e5810bc4f43251bdeebfc02eb6805382b94de16853cf98c5d9d92",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-vincentwei1021-video-shotcraft.json"
+  },
+  "github-license-v2-vincentwei1021-video-shotcraft-43bd349a136651865ecfa6ea1cf012f6e957d304": {
+    "url": "https://api.github.com/repos/Vincentwei1021/video-shotcraft/license?ref=43bd349a136651865ecfa6ea1cf012f6e957d304",
+    "fetchedAt": "2026-10-25T22:15:35.980Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-vincentwei1021-video-shotcraft-43bd349a136651865ecfa6ea1cf012f6e957d304.json"
+  },
+  "github-head-atom-aeonfun-aeon": {
+    "url": "https://github.com/aeonfun/aeon/commits.atom",
+    "etag": "\"b2e635de58b134b9a14613aa9598b889\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:36.601Z",
+    "contentSha256": "41854b780a47e7fbd24f72d01aab8fd21915ae0602c6a4ecc0ea7e44cfec6d82",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-aeonfun-aeon.json"
+  },
+  "github-license-v2-aeonfun-aeon-6eddd851c65286db36b0524298dec3c16cd401a1": {
+    "url": "https://api.github.com/repos/aeonfun/aeon/license?ref=6eddd851c65286db36b0524298dec3c16cd401a1",
+    "fetchedAt": "2026-10-25T22:15:37.097Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-aeonfun-aeon-6eddd851c65286db36b0524298dec3c16cd401a1.json"
+  },
+  "github-head-atom-ahgsql-remotion-subtitles": {
+    "url": "https://github.com/ahgsql/remotion-subtitles/commits.atom",
+    "etag": "\"3ada625a4fdd7b957a987fac0a8f975d\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:37.655Z",
+    "contentSha256": "40d98825dd6e6525e73fb83378bd9faf392e171a6db8def52f5187847ed6566d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-ahgsql-remotion-subtitles.json"
+  },
+  "github-license-v2-ahgsql-remotion-subtitles-d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43": {
+    "url": "https://api.github.com/repos/ahgsql/remotion-subtitles/license?ref=d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43",
+    "fetchedAt": "2026-10-25T22:15:38.137Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-ahgsql-remotion-subtitles-d8ad50fd5bc94b5ec3e5388a2b535fa85553fd43.json"
+  },
+  "github-head-atom-alexfernandez803-remotion-globegl": {
+    "url": "https://github.com/alexfernandez803/remotion-globegl/commits.atom",
+    "etag": "\"842114fe556b04614a02cb3058a71d8c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:38.777Z",
+    "contentSha256": "327dd9137ad030daebd0abd65c6aea61c130a884a92a8086cb582934a6fd2fea",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-alexfernandez803-remotion-globegl.json"
+  },
+  "github-license-v2-alexfernandez803-remotion-globegl-b84842cb5df8b3be7fd548d3874cf775cbc542ea": {
+    "url": "https://api.github.com/repos/alexfernandez803/remotion-globegl/license?ref=b84842cb5df8b3be7fd548d3874cf775cbc542ea",
+    "fetchedAt": "2026-10-25T22:15:44.864Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-alexfernandez803-remotion-globegl-b84842cb5df8b3be7fd548d3874cf775cbc542ea.json"
+  },
+  "github-head-atom-apsquared-datavids-public": {
+    "url": "https://github.com/apsquared/datavids_public/commits.atom",
+    "etag": "\"4c806fc1a5a907dd1d18476e26a9eb2e\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:45.511Z",
+    "contentSha256": "4ac4a8e9a79aa952f604842af7997d242b38e149c04a55781bfc01e1bb1f15fd",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-apsquared-datavids-public.json"
+  },
+  "github-license-v2-apsquared-datavids-public-0889afd559320fc2f8e564cbbcee8cedcbcc9ee6": {
+    "url": "https://api.github.com/repos/apsquared/datavids_public/license?ref=0889afd559320fc2f8e564cbbcee8cedcbcc9ee6",
+    "fetchedAt": "2026-10-25T22:15:45.837Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-apsquared-datavids-public-0889afd559320fc2f8e564cbbcee8cedcbcc9ee6.json"
+  },
+  "github-head-atom-arcmira-integrations": {
+    "url": "https://github.com/arcmira/integrations/commits.atom",
+    "etag": "\"4053901fff78542e34da262e3211242d\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:46.279Z",
+    "contentSha256": "d14bed0ebc22edf66c364632c26f2db31a72c8bf2cb7bb0bef7d0a307c63b88c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-arcmira-integrations.json"
+  },
+  "github-license-v2-arcmira-integrations-7f75d28c8b7272699befb13f9b0e824f3f71e19b": {
+    "url": "https://api.github.com/repos/arcmira/integrations/license?ref=7f75d28c8b7272699befb13f9b0e824f3f71e19b",
+    "fetchedAt": "2026-10-25T22:15:46.631Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-arcmira-integrations-7f75d28c8b7272699befb13f9b0e824f3f71e19b.json"
+  },
+  "github-head-atom-av-remotion-bits": {
+    "url": "https://github.com/av/remotion-bits/commits.atom",
+    "etag": "\"5991a725d17ee84e6fa1b31b0dd0ac03\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:47.019Z",
+    "contentSha256": "1d9d06de54752d2377b0fbe27ef6a60d0f358e8c333823212b2895d31f8a8983",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-av-remotion-bits.json"
+  },
+  "github-license-v2-av-remotion-bits-de35fda84b7b6acbe549a0b302a82ef211e8ef1e": {
+    "url": "https://api.github.com/repos/av/remotion-bits/license?ref=de35fda84b7b6acbe549a0b302a82ef211e8ef1e",
+    "fetchedAt": "2026-10-25T22:15:52.923Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-av-remotion-bits-de35fda84b7b6acbe549a0b302a82ef211e8ef1e.json"
+  },
+  "github-head-atom-cindyxu1030-sonilo-video-to-music-cookbook": {
+    "url": "https://github.com/cindyxu1030/sonilo-video-to-music-cookbook/commits.atom",
+    "etag": "\"5bde3866bb2e13d60154329e20749091\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:53.805Z",
+    "contentSha256": "93e2d005b314828fcc58fd6c6ad001e021e4270f601470bdf790fb347d4b1240",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-cindyxu1030-sonilo-video-to-music-cookbook.json"
+  },
+  "github-license-v2-cindyxu1030-sonilo-video-to-music-cookbook-2d53749207e8ce1e3fe511d63e5ba29d55af241c": {
+    "url": "https://api.github.com/repos/cindyxu1030/sonilo-video-to-music-cookbook/license?ref=2d53749207e8ce1e3fe511d63e5ba29d55af241c",
+    "fetchedAt": "2026-10-25T22:15:54.138Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-cindyxu1030-sonilo-video-to-music-cookbook-2d53749207e8ce1e3fe511d63e5ba29d55af241c.json"
+  },
+  "github-head-atom-clearlysid-rustymotion": {
+    "url": "https://github.com/clearlysid/rustymotion/commits.atom",
+    "etag": "\"320be5c4731b392e8090b33c3bac0926\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:15:54.583Z",
+    "contentSha256": "0545825fc9a9435970e878c8b51fd5ef4962268438c0f146e5956e0aeff6cb5e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-clearlysid-rustymotion.json"
+  },
+  "github-license-v2-clearlysid-rustymotion-7972ae4b4f2048c42573edb4336ed8a971a170c4": {
+    "url": "https://api.github.com/repos/clearlysid/rustymotion/license?ref=7972ae4b4f2048c42573edb4336ed8a971a170c4",
+    "fetchedAt": "2026-10-25T22:16:00.446Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-clearlysid-rustymotion-7972ae4b4f2048c42573edb4336ed8a971a170c4.json"
+  },
+  "github-head-atom-degueba-onda": {
+    "url": "https://github.com/degueba/onda/commits.atom",
+    "etag": "\"d2bed720b5f77f75b456e26bdad0819f\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:01.065Z",
+    "contentSha256": "8dbfed3649e91d636234ee9f74feac3899d5e44af9169f748e5aa93539e11263",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-degueba-onda.json"
+  },
+  "github-license-v2-degueba-onda-3c814051269597b31fee1603bef7ccfb93d091b6": {
+    "url": "https://api.github.com/repos/degueba/onda/license?ref=3c814051269597b31fee1603bef7ccfb93d091b6",
+    "fetchedAt": "2026-10-25T22:16:01.393Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-degueba-onda-3c814051269597b31fee1603bef7ccfb93d091b6.json"
+  },
+  "github-head-atom-developk-remotion-quote-shorts": {
+    "url": "https://github.com/developk/remotion-quote-shorts/commits.atom",
+    "etag": "\"1d8890610f9a23a2abb97b71585f7131\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:01.832Z",
+    "contentSha256": "3daad125e44460bddb8266ddf567d3dbac481af2f920165231667645a50aeefd",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-developk-remotion-quote-shorts.json"
+  },
+  "github-license-v2-developk-remotion-quote-shorts-44b94effa578c0097b6ca4b282b93e188dce327a": {
+    "url": "https://api.github.com/repos/developk/remotion-quote-shorts/license?ref=44b94effa578c0097b6ca4b282b93e188dce327a",
+    "fetchedAt": "2026-10-25T22:16:02.185Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-developk-remotion-quote-shorts-44b94effa578c0097b6ca4b282b93e188dce327a.json"
+  },
+  "github-head-atom-florentpergoud-remotion-weather": {
+    "url": "https://github.com/florentpergoud/remotion-weather/commits.atom",
+    "etag": "\"ed727b548622e3e90461010930061676\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:02.597Z",
+    "contentSha256": "ed6d751b21cbbb1666d020622af4a663819a96a938bd9fb3feaf6d9a35e09a43",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-florentpergoud-remotion-weather.json"
+  },
+  "github-license-v2-florentpergoud-remotion-weather-3cba878172e2b3ec6696fc4ed413b48b66e20c49": {
+    "url": "https://api.github.com/repos/florentpergoud/remotion-weather/license?ref=3cba878172e2b3ec6696fc4ed413b48b66e20c49",
+    "fetchedAt": "2026-10-25T22:16:08.536Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-florentpergoud-remotion-weather-3cba878172e2b3ec6696fc4ed413b48b66e20c49.json"
+  },
+  "github-head-atom-fwextensions-remotion-time": {
+    "url": "https://github.com/fwextensions/remotion-time/commits.atom",
+    "etag": "\"c6aee7e7078ca34db5a3cc415f7b6ce4\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:09.571Z",
+    "contentSha256": "eab1882202fe58e95063acf12c28c4fe59b77fcbd1096b34d64b6f901ff9781d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-fwextensions-remotion-time.json"
+  },
+  "github-license-v2-fwextensions-remotion-time-64253f12fc70b3c2b7b92c17873545602a1baf2f": {
+    "url": "https://api.github.com/repos/fwextensions/remotion-time/license?ref=64253f12fc70b3c2b7b92c17873545602a1baf2f",
+    "fetchedAt": "2026-10-25T22:16:10.063Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-fwextensions-remotion-time-64253f12fc70b3c2b7b92c17873545602a1baf2f.json"
+  },
+  "github-head-atom-gregonarash-rewind-table": {
+    "url": "https://github.com/gregonarash/rewind-table/commits.atom",
+    "etag": "\"a31f014b5f8016a5f942fd915ca1107f\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:10.654Z",
+    "contentSha256": "22f6b32c883a82a668150124abbbdca9a287f3263aefdc2b9440163c9af502ba",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-gregonarash-rewind-table.json"
+  },
+  "github-license-v2-gregonarash-rewind-table-73655ff77960855a067b69fed5ed7f7d9e17fdf0": {
+    "url": "https://api.github.com/repos/gregonarash/rewind-table/license?ref=73655ff77960855a067b69fed5ed7f7d9e17fdf0",
+    "fetchedAt": "2026-10-25T22:16:11.456Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-gregonarash-rewind-table-73655ff77960855a067b69fed5ed7f7d9e17fdf0.json"
+  },
+  "github-head-atom-hylarucoder-remotion-bar-race-chart": {
+    "url": "https://github.com/hylarucoder/remotion-bar-race-chart/commits.atom",
+    "etag": "\"346014e0f0e55d77631be1cf565ae520\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:12.012Z",
+    "contentSha256": "ae8f0acffc5ca0b386f9759ba66e9b00016378f047147b526fcaea2fbbbfc76c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-hylarucoder-remotion-bar-race-chart.json"
+  },
+  "github-license-v2-hylarucoder-remotion-bar-race-chart-d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f": {
+    "url": "https://api.github.com/repos/hylarucoder/remotion-bar-race-chart/license?ref=d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f",
+    "fetchedAt": "2026-10-25T22:16:18.127Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-hylarucoder-remotion-bar-race-chart-d9483a9fd57f763c312cd2f6cdbf7a7a71e7152f.json"
+  },
+  "github-head-atom-hylarucoder-remotion-physics": {
+    "url": "https://github.com/hylarucoder/remotion-physics/commits.atom",
+    "etag": "\"0f9218108dc965759a65ee6d20fa6bbe\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:19.166Z",
+    "contentSha256": "ed896daa1f39f1a3261b1f6e6095213e08a8fb052e2bbfe5b9bbf930cd93a0de",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-hylarucoder-remotion-physics.json"
+  },
+  "github-license-v2-hylarucoder-remotion-physics-e4e6295308cf87a1440e78904137b3622e1d6e92": {
+    "url": "https://api.github.com/repos/hylarucoder/remotion-physics/license?ref=e4e6295308cf87a1440e78904137b3622e1d6e92",
+    "fetchedAt": "2026-10-25T22:16:25.208Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-hylarucoder-remotion-physics-e4e6295308cf87a1440e78904137b3622e1d6e92.json"
+  },
+  "github-head-atom-kapishdima-remocn": {
+    "url": "https://github.com/kapishdima/remocn/commits.atom",
+    "etag": "\"db4f1ec489109cd6d03537b6e2fbaca7\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:26.600Z",
+    "contentSha256": "c19105bedaeb696ef1339173c1590b76c7d9d4072a2572881297f0bed532828c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-kapishdima-remocn.json"
+  },
+  "github-license-v2-kapishdima-remocn-7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af": {
+    "url": "https://api.github.com/repos/kapishdima/remocn/license?ref=7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af",
+    "fetchedAt": "2026-10-25T22:16:27.090Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-kapishdima-remocn-7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af.json"
+  },
+  "github-head-atom-karelnagel-motionly": {
+    "url": "https://github.com/karelnagel/motionly/commits.atom",
+    "etag": "\"e9d606da354b22ec6703c1c80ea32dac\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:27.660Z",
+    "contentSha256": "e7f4b2579d62f14b753fb12963c6b08eb83cd95c90ab06673bff0e03a364e9c7",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-karelnagel-motionly.json"
+  },
+  "github-license-v2-karelnagel-motionly-e45efadc76eb613ac58bbda7b87eebdbaad4e991": {
+    "url": "https://api.github.com/repos/karelnagel/motionly/license?ref=e45efadc76eb613ac58bbda7b87eebdbaad4e991",
+    "fetchedAt": "2026-10-25T22:16:33.620Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-karelnagel-motionly-e45efadc76eb613ac58bbda7b87eebdbaad4e991.json"
+  },
+  "github-head-atom-lyonjs-social-video-generator": {
+    "url": "https://github.com/lyonjs/social-video-generator/commits.atom",
+    "etag": "\"077fd05a90d5bc11f2ab0862108c95bd\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:35.013Z",
+    "contentSha256": "b564d95d08895a298e6692d6ce1db2677f35158903eb6d7c56a4f1bd79611a0b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-lyonjs-social-video-generator.json"
+  },
+  "github-license-v2-lyonjs-social-video-generator-0216ef34c3a694de6214effb336cd5de794c9b85": {
+    "url": "https://api.github.com/repos/lyonjs/social-video-generator/license?ref=0216ef34c3a694de6214effb336cd5de794c9b85",
+    "fetchedAt": "2026-10-25T22:16:35.804Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-lyonjs-social-video-generator-0216ef34c3a694de6214effb336cd5de794c9b85.json"
+  },
+  "github-head-atom-marcusstenbeck-remotion-transition-series": {
+    "url": "https://github.com/marcusstenbeck/remotion-transition-series/commits.atom",
+    "etag": "\"0e7a9f19c86365a58ecf14dc50132273\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:36.434Z",
+    "contentSha256": "f90fe39e340894080dc7dadb10f1a059b9114383d65e4844929f96b44919eec1",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-marcusstenbeck-remotion-transition-series.json"
+  },
+  "github-license-v2-marcusstenbeck-remotion-transition-series-87cd4da2eadb33ed516eea138ed8b6d21dd627bd": {
+    "url": "https://api.github.com/repos/marcusstenbeck/remotion-transition-series/license?ref=87cd4da2eadb33ed516eea138ed8b6d21dd627bd",
+    "fetchedAt": "2026-10-25T22:16:42.419Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-marcusstenbeck-remotion-transition-series-87cd4da2eadb33ed516eea138ed8b6d21dd627bd.json"
+  },
+  "github-head-atom-musafiroon-remotion-remote-composition": {
+    "url": "https://github.com/musafiroon/remotion-remote-composition/commits.atom",
+    "etag": "\"aef0b47443b1615cef569b613682c576\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:43.472Z",
+    "contentSha256": "1e4bdae67d7ae9bec8838713fd67150fd38aa8a6668a587c29d8b36af16cb2ab",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-musafiroon-remotion-remote-composition.json"
+  },
+  "github-license-v2-musafiroon-remotion-remote-composition-023f83a4eb1e5ffd468c15faccf7943d098807ab": {
+    "url": "https://api.github.com/repos/musafiroon/remotion-remote-composition/license?ref=023f83a4eb1e5ffd468c15faccf7943d098807ab",
+    "fetchedAt": "2026-10-25T22:16:43.979Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-musafiroon-remotion-remote-composition-023f83a4eb1e5ffd468c15faccf7943d098807ab.json"
+  },
+  "github-head-atom-onion2k-a-roll": {
+    "url": "https://github.com/onion2k/a-roll/commits.atom",
+    "etag": "\"e0cf546c1b46bb42b218a89fad9ed81c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:44.559Z",
+    "contentSha256": "60b100e6d05c7be74e711c1d8ac784080ab78fb930f5fc8214fa1d0d54ffb9d2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-onion2k-a-roll.json"
+  },
+  "github-license-v2-onion2k-a-roll-5435d34a5964ae7c5c24b27d94e822649709ee35": {
+    "url": "https://api.github.com/repos/onion2k/a-roll/license?ref=5435d34a5964ae7c5c24b27d94e822649709ee35",
+    "fetchedAt": "2026-10-25T22:16:50.608Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-onion2k-a-roll-5435d34a5964ae7c5c24b27d94e822649709ee35.json"
+  },
+  "github-head-atom-oo-pibe-audio-bed-check": {
+    "url": "https://github.com/oo-pibe/audio-bed-check/commits.atom",
+    "etag": "\"56e173021b24f4c09a01d2afa03d4b40\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:51.662Z",
+    "contentSha256": "e0f9a21fcbc07a060d229125bb5e995bb3329471ff13c86980bbe7356d0542d0",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-oo-pibe-audio-bed-check.json"
+  },
+  "github-license-v2-oo-pibe-audio-bed-check-722d6991de8182f309b4248c0b2c1c60dcb62e19": {
+    "url": "https://api.github.com/repos/oo-pibe/audio-bed-check/license?ref=722d6991de8182f309b4248c0b2c1c60dcb62e19",
+    "fetchedAt": "2026-10-25T22:16:52.158Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-oo-pibe-audio-bed-check-722d6991de8182f309b4248c0b2c1c60dcb62e19.json"
+  },
+  "github-head-atom-openscript-remotion-devcontainer-template": {
+    "url": "https://github.com/openscript/remotion-devcontainer-template/commits.atom",
+    "etag": "\"fad12477fe376a24e79f3936b440a825\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:52.703Z",
+    "contentSha256": "824bdcbf60755061c40528f1605dfa70e94e18f3e816cf3ba82131c1d78b4d38",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-openscript-remotion-devcontainer-template.json"
+  },
+  "github-license-v2-openscript-remotion-devcontainer-template-d351bda79200b1dd412749832284c196e2e671b0": {
+    "url": "https://api.github.com/repos/openscript/remotion-devcontainer-template/license?ref=d351bda79200b1dd412749832284c196e2e671b0",
+    "fetchedAt": "2026-10-25T22:16:58.845Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-openscript-remotion-devcontainer-template-d351bda79200b1dd412749832284c196e2e671b0.json"
+  },
+  "github-head-atom-pomber-record-talk-with-remotion": {
+    "url": "https://github.com/pomber/record-talk-with-remotion/commits.atom",
+    "etag": "\"22f7cf935b2bbe90b8340a77271f61ab\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:16:59.837Z",
+    "contentSha256": "87c6ed126340123c677a2e1809fb3902bb8276949b03998d8fc9b9f920cd1982",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-pomber-record-talk-with-remotion.json"
+  },
+  "github-license-v2-pomber-record-talk-with-remotion-d2824b65ea7fd7320a2f74c7a3fccb434877b709": {
+    "url": "https://api.github.com/repos/pomber/record-talk-with-remotion/license?ref=d2824b65ea7fd7320a2f74c7a3fccb434877b709",
+    "fetchedAt": "2026-10-25T22:17:05.881Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-pomber-record-talk-with-remotion-d2824b65ea7fd7320a2f74c7a3fccb434877b709.json"
+  },
+  "github-head-atom-pomber-stargazer": {
+    "url": "https://github.com/pomber/stargazer/commits.atom",
+    "etag": "\"281bdf71a8a6ee75152a24331d2a1bcc\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:07.022Z",
+    "contentSha256": "75cae3e485484432ab865b69ed7ceb97a8a25f291b34abc4b67b351632010300",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-pomber-stargazer.json"
+  },
+  "github-license-v2-pomber-stargazer-503eb122e92aa5567002437455fe468abee36a88": {
+    "url": "https://api.github.com/repos/pomber/stargazer/license?ref=503eb122e92aa5567002437455fe468abee36a88",
+    "fetchedAt": "2026-10-25T22:17:13.090Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-pomber-stargazer-503eb122e92aa5567002437455fe468abee36a88.json"
+  },
+  "github-head-atom-pskd73-remotion-animate-text": {
+    "url": "https://github.com/pskd73/remotion-animate-text/commits.atom",
+    "etag": "\"5768827a5b7324651ce23b313355ce8c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:14.362Z",
+    "contentSha256": "4fd57d0bbf39056aa7a1421da8438bfbd4d594ff4e5365fca1209a10dd1ac56d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-pskd73-remotion-animate-text.json"
+  },
+  "github-license-v2-pskd73-remotion-animate-text-d09d690823884b9f90eaa0beb77bedd4dae7bf15": {
+    "url": "https://api.github.com/repos/pskd73/remotion-animate-text/license?ref=d09d690823884b9f90eaa0beb77bedd4dae7bf15",
+    "fetchedAt": "2026-10-25T22:17:15.163Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-pskd73-remotion-animate-text-d09d690823884b9f90eaa0beb77bedd4dae7bf15.json"
+  },
+  "github-head-atom-reactvideoeditor-remotion-templates": {
+    "url": "https://github.com/reactvideoeditor/remotion-templates/commits.atom",
+    "etag": "\"49decaa2f2e393b55bfd77213a8cfbae\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:15.719Z",
+    "contentSha256": "051fc10b7473e55c1093af3f13a6b52e939fb507681ac63c316c82cb86a65204",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-reactvideoeditor-remotion-templates.json"
+  },
+  "github-license-v2-reactvideoeditor-remotion-templates-6209b724798e48ff395f8df1a6fa2d26082372b5": {
+    "url": "https://api.github.com/repos/reactvideoeditor/remotion-templates/license?ref=6209b724798e48ff395f8df1a6fa2d26082372b5",
+    "fetchedAt": "2026-10-25T22:17:21.882Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-reactvideoeditor-remotion-templates-6209b724798e48ff395f8df1a6fa2d26082372b5.json"
+  },
+  "github-head-atom-remotion-dev-3d-text": {
+    "url": "https://github.com/remotion-dev/3d-text/commits.atom",
+    "etag": "\"d85e495ac023183660134d618ca07825\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:22.953Z",
+    "contentSha256": "404709a5e874713439da90224c77b3ed75d0054a72cb265a70d04df94f4f473f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-3d-text.json"
+  },
+  "github-license-v2-remotion-dev-3d-text-f1d246e9ac1883f349d233fdce834100ea5a6d2d": {
+    "url": "https://api.github.com/repos/remotion-dev/3d-text/license?ref=f1d246e9ac1883f349d233fdce834100ea5a6d2d",
+    "fetchedAt": "2026-10-25T22:17:29.060Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-3d-text-f1d246e9ac1883f349d233fdce834100ea5a6d2d.json"
+  },
+  "github-head-atom-remotion-dev-anime-example": {
+    "url": "https://github.com/remotion-dev/anime-example/commits.atom",
+    "etag": "\"c17bb75ba928839e36d3426a15263e5e\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:30.059Z",
+    "contentSha256": "7c0606c596e6ab096ecbd081f9d48b814a5679992ce34b8fa146005e0da8dc8a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-anime-example.json"
+  },
+  "github-license-v2-remotion-dev-anime-example-443a298e911ff4145d8e7c3adfe5df16a920a63d": {
+    "url": "https://api.github.com/repos/remotion-dev/anime-example/license?ref=443a298e911ff4145d8e7c3adfe5df16a920a63d",
+    "fetchedAt": "2026-10-25T22:17:36.100Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-anime-example-443a298e911ff4145d8e7c3adfe5df16a920a63d.json"
+  },
+  "github-head-atom-remotion-dev-css-animation-play-state": {
+    "url": "https://github.com/remotion-dev/css-animation-play-state/commits.atom",
+    "etag": "\"a7de04e88e6992f39e1817390fe18ae5\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:37.216Z",
+    "contentSha256": "ffac22c8abddcbf0a7594ab3b35a843c0d028512686c1441e28dd6c7ec5ba184",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-css-animation-play-state.json"
+  },
+  "github-license-v2-remotion-dev-css-animation-play-state-b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3": {
+    "url": "https://api.github.com/repos/remotion-dev/css-animation-play-state/license?ref=b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3",
+    "fetchedAt": "2026-10-25T22:17:43.289Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-css-animation-play-state-b39b2ed1d184f3e48d48cb1d3c5509ee8a9ca3b3.json"
+  },
+  "github-head-atom-remotion-dev-d3-example": {
+    "url": "https://github.com/remotion-dev/d3-example/commits.atom",
+    "etag": "\"3dee71ab5c8fc6be9bf72246df374090\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:44.354Z",
+    "contentSha256": "9c1a0ce52980e639044aa6de452c3344856d2ee1c617b0ec9c64a0aaf2d02625",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-d3-example.json"
+  },
+  "github-license-v2-remotion-dev-d3-example-09f767a585c2c1099a5bb086a043de8909e7e8c7": {
+    "url": "https://api.github.com/repos/remotion-dev/d3-example/license?ref=09f767a585c2c1099a5bb086a043de8909e7e8c7",
+    "fetchedAt": "2026-10-25T22:17:50.480Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-d3-example-09f767a585c2c1099a5bb086a043de8909e7e8c7.json"
+  },
+  "github-head-atom-remotion-dev-github-unwrapped": {
+    "url": "https://github.com/remotion-dev/github-unwrapped/commits.atom",
+    "etag": "\"419f09fc7eba9f7d820020903154b22a\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:51.632Z",
+    "contentSha256": "a8ce7d155a39af217a74bbc620bfb2b4604498817f3e6ca20a3d175e65a87409",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-github-unwrapped.json"
+  },
+  "github-license-v2-remotion-dev-github-unwrapped-ece8397df97eb8e0578f8825058da2bf650b1f7d": {
+    "url": "https://api.github.com/repos/remotion-dev/github-unwrapped/license?ref=ece8397df97eb8e0578f8825058da2bf650b1f7d",
+    "fetchedAt": "2026-10-25T22:17:57.739Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-github-unwrapped-ece8397df97eb8e0578f8825058da2bf650b1f7d.json"
+  },
+  "github-head-atom-remotion-dev-github-unwrapped-2021": {
+    "url": "https://github.com/remotion-dev/github-unwrapped-2021/commits.atom",
+    "etag": "\"723fec54f81c34bb0d5e48c4e8a9a15f\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:17:58.821Z",
+    "contentSha256": "2e7131054b6369dd9babc633b431661f0600d64a21f0b40b1fbcf03adccb30b2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-github-unwrapped-2021.json"
+  },
+  "github-license-v2-remotion-dev-github-unwrapped-2021-94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a": {
+    "url": "https://api.github.com/repos/remotion-dev/github-unwrapped-2021/license?ref=94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a",
+    "fetchedAt": "2026-10-25T22:18:05.157Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-github-unwrapped-2021-94c470c049aef2f6b24dd8dbf2168ae2ee7dd80a.json"
+  },
+  "github-head-atom-remotion-dev-github-unwrapped-2022": {
+    "url": "https://github.com/remotion-dev/github-unwrapped-2022/commits.atom",
+    "etag": "\"37b853b6e2d02b1a956de38f9a2dc853\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:06.445Z",
+    "contentSha256": "249a52a6bb5e9ad50d651b8ec424d0946ea3d93f2b0cb0bd08a838ca9427612f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-github-unwrapped-2022.json"
+  },
+  "github-license-v2-remotion-dev-github-unwrapped-2022-1297352b814d631fbc9d6338f30cbb55c7d967fd": {
+    "url": "https://api.github.com/repos/remotion-dev/github-unwrapped-2022/license?ref=1297352b814d631fbc9d6338f30cbb55c7d967fd",
+    "fetchedAt": "2026-10-25T22:18:12.644Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-github-unwrapped-2022-1297352b814d631fbc9d6338f30cbb55c7d967fd.json"
+  },
+  "github-head-atom-remotion-dev-glb-example": {
+    "url": "https://github.com/remotion-dev/glb-example/commits.atom",
+    "etag": "\"7591c217de5936cec705bfe69cc9ea67\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:13.202Z",
+    "contentSha256": "9342c5e105215a9488a5510bef0ddfbafef4b967bbd6ca4ea171ceb176dec660",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-glb-example.json"
+  },
+  "github-license-v2-remotion-dev-glb-example-27699f145bea5b7ea8523478dbbc6a5380bab42a": {
+    "url": "https://api.github.com/repos/remotion-dev/glb-example/license?ref=27699f145bea5b7ea8523478dbbc6a5380bab42a",
+    "fetchedAt": "2026-10-25T22:18:13.860Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-glb-example-27699f145bea5b7ea8523478dbbc6a5380bab42a.json"
+  },
+  "github-head-atom-remotion-dev-library-starter": {
+    "url": "https://github.com/remotion-dev/library-starter/commits.atom",
+    "etag": "\"a173d857cb7e88799e5cb416ef0205c2\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:14.266Z",
+    "contentSha256": "f123cd2304830c6658a7bfee71096d58efb25fec084b28fc27b6e19e834b1f70",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-library-starter.json"
+  },
+  "github-license-v2-remotion-dev-library-starter-c2fe3b8867b4f1dab484e5678a96eb0c181c35e2": {
+    "url": "https://api.github.com/repos/remotion-dev/library-starter/license?ref=c2fe3b8867b4f1dab484e5678a96eb0c181c35e2",
+    "fetchedAt": "2026-10-25T22:18:20.533Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-library-starter-c2fe3b8867b4f1dab484e5678a96eb0c181c35e2.json"
+  },
+  "github-head-atom-remotion-dev-light-leak-example": {
+    "url": "https://github.com/remotion-dev/light-leak-example/commits.atom",
+    "etag": "\"0c8c2b0d3fea8d516a81b59406f9b7d7\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:21.078Z",
+    "contentSha256": "dfe544518b750b4437b7c0ff3bcf739369d883cae93d26464590417e593020d8",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-light-leak-example.json"
+  },
+  "github-license-v2-remotion-dev-light-leak-example-d9f3455eed00e0dee19579732de4d514bff5e0b3": {
+    "url": "https://api.github.com/repos/remotion-dev/light-leak-example/license?ref=d9f3455eed00e0dee19579732de4d514bff5e0b3",
+    "fetchedAt": "2026-10-25T22:18:26.997Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-light-leak-example-d9f3455eed00e0dee19579732de4d514bff5e0b3.json"
+  },
+  "github-head-atom-remotion-dev-mapbox-example": {
+    "url": "https://github.com/remotion-dev/mapbox-example/commits.atom",
+    "etag": "\"61ab764640d0ca93db3890ce4e91f849\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:27.559Z",
+    "contentSha256": "f54b04863b75fe7a5fec8d3e82834fafd7f84baac7c5b2cc9d888172c7c6de72",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-mapbox-example.json"
+  },
+  "github-license-v2-remotion-dev-mapbox-example-2421261addfbdf5b4255100f6df80eea901180ae": {
+    "url": "https://api.github.com/repos/remotion-dev/mapbox-example/license?ref=2421261addfbdf5b4255100f6df80eea901180ae",
+    "fetchedAt": "2026-10-25T22:18:33.484Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-mapbox-example-2421261addfbdf5b4255100f6df80eea901180ae.json"
+  },
+  "github-head-atom-remotion-dev-maplibre-example": {
+    "url": "https://github.com/remotion-dev/maplibre-example/commits.atom",
+    "etag": "\"a61960b44453556d92102fe728798e84\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:34.023Z",
+    "contentSha256": "c12c783397c01811af8c3e4667ea8b4ee377619e3b7ee274798cb081bfee9e9f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-maplibre-example.json"
+  },
+  "github-license-v2-remotion-dev-maplibre-example-350bea45a8a43c59c0d6ff7d09df0a5ede658741": {
+    "url": "https://api.github.com/repos/remotion-dev/maplibre-example/license?ref=350bea45a8a43c59c0d6ff7d09df0a5ede658741",
+    "fetchedAt": "2026-10-25T22:18:39.930Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-maplibre-example-350bea45a8a43c59c0d6ff7d09df0a5ede658741.json"
+  },
+  "github-head-atom-remotion-dev-measure-item": {
+    "url": "https://github.com/remotion-dev/measure-item/commits.atom",
+    "etag": "\"c7717c56a9a67d8a6f4e9a14b5ada7a8\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:40.491Z",
+    "contentSha256": "3137a87c7823b74957f4a444c05b7d3337536db810433970188cd065d5a5af39",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-measure-item.json"
+  },
+  "github-license-v2-remotion-dev-measure-item-32865fae2fee802405c14262188be6f69afbf44a": {
+    "url": "https://api.github.com/repos/remotion-dev/measure-item/license?ref=32865fae2fee802405c14262188be6f69afbf44a",
+    "fetchedAt": "2026-10-25T22:18:46.367Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-measure-item-32865fae2fee802405c14262188be6f69afbf44a.json"
+  },
+  "github-head-atom-remotion-dev-morph-text": {
+    "url": "https://github.com/remotion-dev/morph-text/commits.atom",
+    "etag": "\"006d3ddec9bf4c7f03c44e641d3bf566\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:46.955Z",
+    "contentSha256": "86c8b9d84839b0156c7979d6850b217c3a67e5a776d13e7cfedcc287e98b9bf9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-morph-text.json"
+  },
+  "github-license-v2-remotion-dev-morph-text-3147490975e53ac0303b00218193025e15ad6f94": {
+    "url": "https://api.github.com/repos/remotion-dev/morph-text/license?ref=3147490975e53ac0303b00218193025e15ad6f94",
+    "fetchedAt": "2026-10-25T22:18:53.366Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-morph-text-3147490975e53ac0303b00218193025e15ad6f94.json"
+  },
+  "github-head-atom-remotion-dev-remotion-gl-transitions": {
+    "url": "https://github.com/remotion-dev/remotion-gl-transitions/commits.atom",
+    "etag": "\"b0c831ec24eab2971b9f41a523da1ea2\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:18:54.383Z",
+    "contentSha256": "367b3bc8ce5188bb7a2fcc47c81cc6c86644c4b1cbfc1868d904af8c791b241b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-remotion-gl-transitions.json"
+  },
+  "github-license-v2-remotion-dev-remotion-gl-transitions-128ba687949619b46c444fcfc4a476ebf889564d": {
+    "url": "https://api.github.com/repos/remotion-dev/remotion-gl-transitions/license?ref=128ba687949619b46c444fcfc4a476ebf889564d",
+    "fetchedAt": "2026-10-25T22:19:00.344Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-remotion-gl-transitions-128ba687949619b46c444fcfc4a476ebf889564d.json"
+  },
+  "github-head-atom-remotion-dev-remotion-three-gltf-example": {
+    "url": "https://github.com/remotion-dev/remotion-three-gltf-example/commits.atom",
+    "etag": "\"2a44012f0df0affd899cd471d522bf1b\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:00.914Z",
+    "contentSha256": "fb57f178c089e818411d083b380b59aa6a14d640e7ab64a7a0467b6fd06fdf56",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-remotion-three-gltf-example.json"
+  },
+  "github-license-v2-remotion-dev-remotion-three-gltf-example-41c85116a099cebcf7b1c8e5a87911b477ca434f": {
+    "url": "https://api.github.com/repos/remotion-dev/remotion-three-gltf-example/license?ref=41c85116a099cebcf7b1c8e5a87911b477ca434f",
+    "fetchedAt": "2026-10-25T22:19:01.555Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-remotion-three-gltf-example-41c85116a099cebcf7b1c8e5a87911b477ca434f.json"
+  },
+  "github-head-atom-remotion-dev-template-audiogram": {
+    "url": "https://github.com/remotion-dev/template-audiogram/commits.atom",
+    "etag": "\"3d689e75b057bab8a6ea2ef6e5daef7c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:01.934Z",
+    "contentSha256": "e3b1181432e99ad8bea8d335dece7c9890eca4b0617b1ea41cd9ca76963f682e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-audiogram.json"
+  },
+  "github-license-v2-remotion-dev-template-audiogram-867ad8fa68573992a4775d8c0834a237e45f5b30": {
+    "url": "https://api.github.com/repos/remotion-dev/template-audiogram/license?ref=867ad8fa68573992a4775d8c0834a237e45f5b30",
+    "fetchedAt": "2026-10-25T22:19:08.004Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-audiogram-867ad8fa68573992a4775d8c0834a237e45f5b30.json"
+  },
+  "github-head-atom-remotion-dev-template-empty": {
+    "url": "https://github.com/remotion-dev/template-empty/commits.atom",
+    "etag": "\"a365c82f443f6f7182405b9c1807b693\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:08.647Z",
+    "contentSha256": "4f83818acf07d3033102f2978b934c8b0d7d3ae68314108a4db86cf17baf87f1",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-empty.json"
+  },
+  "github-license-v2-remotion-dev-template-empty-bad1be9984b08a9ee3f3eee1df98765caa04ca11": {
+    "url": "https://api.github.com/repos/remotion-dev/template-empty/license?ref=bad1be9984b08a9ee3f3eee1df98765caa04ca11",
+    "fetchedAt": "2026-10-25T22:19:14.874Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-empty-bad1be9984b08a9ee3f3eee1df98765caa04ca11.json"
+  },
+  "github-head-atom-remotion-dev-template-helloworld": {
+    "url": "https://github.com/remotion-dev/template-helloworld/commits.atom",
+    "etag": "\"3640db076b42a3aa22667c5fd7403681\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:15.934Z",
+    "contentSha256": "2865c14da21a40791d0abc84f897ef1c003b315d14f53338f6b1ed9689294917",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-helloworld.json"
+  },
+  "github-license-v2-remotion-dev-template-helloworld-ef997c7c1587a34c37c6f2c1e529f941ccc2051f": {
+    "url": "https://api.github.com/repos/remotion-dev/template-helloworld/license?ref=ef997c7c1587a34c37c6f2c1e529f941ccc2051f",
+    "fetchedAt": "2026-10-25T22:19:22.304Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-helloworld-ef997c7c1587a34c37c6f2c1e529f941ccc2051f.json"
+  },
+  "github-head-atom-remotion-dev-template-music-visualization": {
+    "url": "https://github.com/remotion-dev/template-music-visualization/commits.atom",
+    "etag": "\"59c087e7251cb343d547d5bf7438800e\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:23.434Z",
+    "contentSha256": "baa7241952750c473955120d7ff3d804ff7f475460e969c0df84df13a9caf7ce",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-music-visualization.json"
+  },
+  "github-license-v2-remotion-dev-template-music-visualization-6258878144059bb4064dae09c132e38e423ea03f": {
+    "url": "https://api.github.com/repos/remotion-dev/template-music-visualization/license?ref=6258878144059bb4064dae09c132e38e423ea03f",
+    "fetchedAt": "2026-10-25T22:19:29.585Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-music-visualization-6258878144059bb4064dae09c132e38e423ea03f.json"
+  },
+  "github-head-atom-remotion-dev-template-next": {
+    "url": "https://github.com/remotion-dev/template-next/commits.atom",
+    "etag": "\"1f9f8ce73ccdbd37da44ac90b22ce5df\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:31.111Z",
+    "contentSha256": "94ae0b2ac3393f5aab8317b6cb7dbeab43dcd5a110fb6339e6241b514f5fdfd0",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-next.json"
+  },
+  "github-license-v2-remotion-dev-template-next-50033c3ba056a2c8345e46dcc366b064485e8245": {
+    "url": "https://api.github.com/repos/remotion-dev/template-next/license?ref=50033c3ba056a2c8345e46dcc366b064485e8245",
+    "fetchedAt": "2026-10-25T22:19:37.385Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-next-50033c3ba056a2c8345e46dcc366b064485e8245.json"
+  },
+  "github-head-atom-remotion-dev-template-react-router": {
+    "url": "https://github.com/remotion-dev/template-react-router/commits.atom",
+    "etag": "\"02ae7fb7575c3627b246cfe1015bf3af\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:38.394Z",
+    "contentSha256": "0268c567f4b758e493dc6cf4c9b6754d4a5f0ee79575c5da2c64c7bab1e5629f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-react-router.json"
+  },
+  "github-license-v2-remotion-dev-template-react-router-22f3be991bd1c22dac36ceb7e29e2e4f83793612": {
+    "url": "https://api.github.com/repos/remotion-dev/template-react-router/license?ref=22f3be991bd1c22dac36ceb7e29e2e4f83793612",
+    "fetchedAt": "2026-10-25T22:19:44.541Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-react-router-22f3be991bd1c22dac36ceb7e29e2e4f83793612.json"
+  },
+  "github-head-atom-remotion-dev-template-skia": {
+    "url": "https://github.com/remotion-dev/template-skia/commits.atom",
+    "etag": "\"6352a2ed3d2f71fb04fcb6d0bfc7d2d6\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:45.594Z",
+    "contentSha256": "e3265aed8af96d0cbc3867a4454a8b1e848afccc4af3d8c3761cd8d87610d3a9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-skia.json"
+  },
+  "github-license-v2-remotion-dev-template-skia-9e3e29b211121e05d938322cd7017bc6f921ef06": {
+    "url": "https://api.github.com/repos/remotion-dev/template-skia/license?ref=9e3e29b211121e05d938322cd7017bc6f921ef06",
+    "fetchedAt": "2026-10-25T22:19:51.684Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-skia-9e3e29b211121e05d938322cd7017bc6f921ef06.json"
+  },
+  "github-head-atom-remotion-dev-template-still": {
+    "url": "https://github.com/remotion-dev/template-still/commits.atom",
+    "etag": "\"9d74e3f92202cdd551ed217b5e253b23\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:52.772Z",
+    "contentSha256": "250173ae4e6238fbb4393092691eaa75cb7f56d81bb64f19fc004deedfa54e52",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-still.json"
+  },
+  "github-license-v2-remotion-dev-template-still-68f52c560a1293e343ac6206c62062339a55512e": {
+    "url": "https://api.github.com/repos/remotion-dev/template-still/license?ref=68f52c560a1293e343ac6206c62062339a55512e",
+    "fetchedAt": "2026-10-25T22:19:58.838Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-still-68f52c560a1293e343ac6206c62062339a55512e.json"
+  },
+  "github-head-atom-remotion-dev-template-three": {
+    "url": "https://github.com/remotion-dev/template-three/commits.atom",
+    "etag": "\"b32f67a86fe319d8a2317c2130791ed0\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:19:59.883Z",
+    "contentSha256": "1f930b4e366eae93b9cb5c7cf0902c7fa4f17a68069abb8a358f910f38f74a1b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-template-three.json"
+  },
+  "github-license-v2-remotion-dev-template-three-fb33b614d8442a1d75a79b8355a35b31772ca4af": {
+    "url": "https://api.github.com/repos/remotion-dev/template-three/license?ref=fb33b614d8442a1d75a79b8355a35b31772ca4af",
+    "fetchedAt": "2026-10-25T22:20:00.680Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-template-three-fb33b614d8442a1d75a79b8355a35b31772ca4af.json"
+  },
+  "github-head-atom-remotion-dev-text-warping": {
+    "url": "https://github.com/remotion-dev/text-warping/commits.atom",
+    "etag": "\"0170d8a8175228e71a6bf7702342a9fd\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:01.260Z",
+    "contentSha256": "38188ff5e669fbcf2a8ecd445319519b361c5827468a7a7ccf7fb4ca596be3d4",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-text-warping.json"
+  },
+  "github-license-v2-remotion-dev-text-warping-294d52daadc1b5e5b7e8d1771e9f2fa88687f773": {
+    "url": "https://api.github.com/repos/remotion-dev/text-warping/license?ref=294d52daadc1b5e5b7e8d1771e9f2fa88687f773",
+    "fetchedAt": "2026-10-25T22:20:07.369Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-text-warping-294d52daadc1b5e5b7e8d1771e9f2fa88687f773.json"
+  },
+  "github-head-atom-remotion-dev-tone-js-example": {
+    "url": "https://github.com/remotion-dev/tone-js-example/commits.atom",
+    "etag": "\"68f982aca3f00b895158089a1555f15a\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:08.412Z",
+    "contentSha256": "d038b5360ad2856b3d16e36b0d440ea499ac01767ee99e0d194b2e7fc84a8514",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-tone-js-example.json"
+  },
+  "github-license-v2-remotion-dev-tone-js-example-b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5": {
+    "url": "https://api.github.com/repos/remotion-dev/tone-js-example/license?ref=b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5",
+    "fetchedAt": "2026-10-25T22:20:14.528Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-tone-js-example-b98ef5d8b575f112b30e74e5ab76bc8ecf8cb9f5.json"
+  },
+  "github-head-atom-remotion-dev-typewriter": {
+    "url": "https://github.com/remotion-dev/typewriter/commits.atom",
+    "etag": "\"68bbe66fe132fc08c9b158157c7e1ce3\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:15.645Z",
+    "contentSha256": "3e4349d101c23f4c0b3f4323f49f93f7100c9cac3ea102e8332b9905b074e997",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-typewriter.json"
+  },
+  "github-license-v2-remotion-dev-typewriter-a31b60a83a723c75e30c8a69cf8b909157498140": {
+    "url": "https://api.github.com/repos/remotion-dev/typewriter/license?ref=a31b60a83a723c75e30c8a69cf8b909157498140",
+    "fetchedAt": "2026-10-25T22:20:21.736Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-typewriter-a31b60a83a723c75e30c8a69cf8b909157498140.json"
+  },
+  "github-head-atom-remotion-dev-video-with-jump-cuts": {
+    "url": "https://github.com/remotion-dev/video-with-jump-cuts/commits.atom",
+    "etag": "\"5feb360c20e715378260b3a609950610\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:22.752Z",
+    "contentSha256": "d2914d148d6067d1690a1c3869a4fab6467ec4e29109d37007c43f93adf06c29",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-remotion-dev-video-with-jump-cuts.json"
+  },
+  "github-license-v2-remotion-dev-video-with-jump-cuts-b9fa548dd4eafaf40ce924f9811e7161d6c43532": {
+    "url": "https://api.github.com/repos/remotion-dev/video-with-jump-cuts/license?ref=b9fa548dd4eafaf40ce924f9811e7161d6c43532",
+    "fetchedAt": "2026-10-25T22:20:28.824Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-remotion-dev-video-with-jump-cuts-b9fa548dd4eafaf40ce924f9811e7161d6c43532.json"
+  },
+  "github-head-atom-riaz37-remotion-ui": {
+    "url": "https://github.com/riaz37/remotion-ui/commits.atom",
+    "etag": "\"99c64528190ce192b2864a19506c0aa6\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:29.881Z",
+    "contentSha256": "5f85fec74cb1e4d99a3175e6022e20c5164689f7f78f368fb67d0c008f636b0f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-riaz37-remotion-ui.json"
+  },
+  "github-license-v2-riaz37-remotion-ui-0aecaca2b61a167992e1205d10e4da16d8a71331": {
+    "url": "https://api.github.com/repos/riaz37/remotion-ui/license?ref=0aecaca2b61a167992e1205d10e4da16d8a71331",
+    "fetchedAt": "2026-10-25T22:20:30.381Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-riaz37-remotion-ui-0aecaca2b61a167992e1205d10e4da16d8a71331.json"
+  },
+  "github-head-atom-sambowenhughes-a-react-video-editor": {
+    "url": "https://github.com/sambowenhughes/a-react-video-editor/commits.atom",
+    "etag": "\"0003e7aa14578de701acad089b2e4b9d\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:30.966Z",
+    "contentSha256": "c4f3556c6484584e896183e83ff12ff4e4588fb5207faef948be51b433cf024f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-sambowenhughes-a-react-video-editor.json"
+  },
+  "github-license-v2-sambowenhughes-a-react-video-editor-3f33e932aea87d0538c3b2365277206bc87afa4d": {
+    "url": "https://api.github.com/repos/sambowenhughes/a-react-video-editor/license?ref=3f33e932aea87d0538c3b2365277206bc87afa4d",
+    "fetchedAt": "2026-10-25T22:20:31.732Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-sambowenhughes-a-react-video-editor-3f33e932aea87d0538c3b2365277206bc87afa4d.json"
+  },
+  "github-head-atom-scotthavird-remotion-docker-template": {
+    "url": "https://github.com/scotthavird/remotion-docker-template/commits.atom",
+    "etag": "\"51ce6d18f270a3bb5a4c76b2872f831b\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:32.339Z",
+    "contentSha256": "898c13c987488016ddd0b139da9b9c61b03aa7385af693ed51ffb14e99c6e12a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-scotthavird-remotion-docker-template.json"
+  },
+  "github-license-v2-scotthavird-remotion-docker-template-581b45deef45bb27dacfae524aa81db1cf783fe0": {
+    "url": "https://api.github.com/repos/scotthavird/remotion-docker-template/license?ref=581b45deef45bb27dacfae524aa81db1cf783fe0",
+    "fetchedAt": "2026-10-25T22:20:32.823Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-scotthavird-remotion-docker-template-581b45deef45bb27dacfae524aa81db1cf783fe0.json"
+  },
+  "github-head-atom-sieve-community-auto-reel-edit": {
+    "url": "https://github.com/sieve-community/auto-reel-edit/commits.atom",
+    "etag": "\"37100b48643539ddb7fdea25a17e3fa1\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:33.481Z",
+    "contentSha256": "0936ac19ca6dbd0efc066f235dd613c7f2dcdd64eb51bd5d04288604399204f3",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-sieve-community-auto-reel-edit.json"
+  },
+  "github-license-v2-sieve-community-auto-reel-edit-010e3eb082e5c1f1aabd20b2024aff9bda72d82e": {
+    "url": "https://api.github.com/repos/sieve-community/auto-reel-edit/license?ref=010e3eb082e5c1f1aabd20b2024aff9bda72d82e",
+    "fetchedAt": "2026-10-25T22:20:39.549Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-sieve-community-auto-reel-edit-010e3eb082e5c1f1aabd20b2024aff9bda72d82e.json"
+  },
+  "github-head-atom-snapcndev-snapcn": {
+    "url": "https://github.com/snapcndev/snapcn/commits.atom",
+    "etag": "\"ea53ebdccc215d4ef7f0504a24992df5\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:40.976Z",
+    "contentSha256": "1571e5d1d57eda33b71a21835c415b1012f1265523acfe5c31a5209f1c20e9dc",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-snapcndev-snapcn.json"
+  },
+  "github-license-v2-snapcndev-snapcn-8f328a649c7d7f847090d7ada82c1f841d3fb99a": {
+    "url": "https://api.github.com/repos/snapcndev/snapcn/license?ref=8f328a649c7d7f847090d7ada82c1f841d3fb99a",
+    "fetchedAt": "2026-10-25T22:20:41.474Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-snapcndev-snapcn-8f328a649c7d7f847090d7ada82c1f841d3fb99a.json"
+  },
+  "github-head-atom-stoat-dev-example-remotion": {
+    "url": "https://github.com/stoat-dev/example-remotion/commits.atom",
+    "etag": "\"8148f955e6dace62d19456301a92c53f\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:42.025Z",
+    "contentSha256": "74b3f0c6813f0eab8481cb37287b70cc25297391d11f91928cc365da20384958",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-stoat-dev-example-remotion.json"
+  },
+  "github-license-v2-stoat-dev-example-remotion-2a80048c73b331ab0d1456200b3eb05b6656b379": {
+    "url": "https://api.github.com/repos/stoat-dev/example-remotion/license?ref=2a80048c73b331ab0d1456200b3eb05b6656b379",
+    "fetchedAt": "2026-10-25T22:20:48.208Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-stoat-dev-example-remotion-2a80048c73b331ab0d1456200b3eb05b6656b379.json"
+  },
+  "github-head-atom-storybynumbers-remotion-glitch-effect": {
+    "url": "https://github.com/storybynumbers/remotion-glitch-effect/commits.atom",
+    "etag": "\"d5373aea0a5b22a152c3f86a19a6d4e7\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:48.759Z",
+    "contentSha256": "7550fec51cff8dbc63bc2104a9b0b9708d370fd52ea0b57ce29a9eb125033548",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-storybynumbers-remotion-glitch-effect.json"
+  },
+  "github-license-v2-storybynumbers-remotion-glitch-effect-cbe7f50aad021922f043fd169c18f8b20c1a51fb": {
+    "url": "https://api.github.com/repos/storybynumbers/remotion-glitch-effect/license?ref=cbe7f50aad021922f043fd169c18f8b20c1a51fb",
+    "fetchedAt": "2026-10-25T22:20:54.590Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-storybynumbers-remotion-glitch-effect-cbe7f50aad021922f043fd169c18f8b20c1a51fb.json"
+  },
+  "github-head-atom-thecmdrunner-remotion-gtts-template": {
+    "url": "https://github.com/thecmdrunner/remotion-gtts-template/commits.atom",
+    "etag": "\"c09cf67cebcf472ecfab4c9218d6a0bd\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:20:55.174Z",
+    "contentSha256": "3577b7ffb2051287cb6a89d2fe084003d353c2e35f042442dcc199cfae6f6e10",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-thecmdrunner-remotion-gtts-template.json"
+  },
+  "github-license-v2-thecmdrunner-remotion-gtts-template-6afa03069f910f292fd89c69f7f0d795996bdac7": {
+    "url": "https://api.github.com/repos/thecmdrunner/remotion-gtts-template/license?ref=6afa03069f910f292fd89c69f7f0d795996bdac7",
+    "fetchedAt": "2026-10-25T22:21:01.013Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-thecmdrunner-remotion-gtts-template-6afa03069f910f292fd89c69f7f0d795996bdac7.json"
+  },
+  "github-head-atom-yuvraj108c-remotion-matrix-renderer": {
+    "url": "https://github.com/yuvraj108c/Remotion-Matrix-Renderer/commits.atom",
+    "etag": "\"fe059db0cc6100ddd76bb995a60631a6\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:21:01.626Z",
+    "contentSha256": "04a7834daad6115dc42a1de43d550bd2572a1a4f0a4cc4f4a763a73a0b8d015c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-yuvraj108c-remotion-matrix-renderer.json"
+  },
+  "github-license-v2-yuvraj108c-remotion-matrix-renderer-1a736d6b149dbd9b0c16478bbc78737e09647cc5": {
+    "url": "https://api.github.com/repos/yuvraj108c/Remotion-Matrix-Renderer/license?ref=1a736d6b149dbd9b0c16478bbc78737e09647cc5",
+    "fetchedAt": "2026-10-25T22:21:07.457Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-yuvraj108c-remotion-matrix-renderer-1a736d6b149dbd9b0c16478bbc78737e09647cc5.json"
+  },
+  "github-head-atom-zz41354899-swiftclip": {
+    "url": "https://github.com/zz41354899/SwiftClip/commits.atom",
+    "etag": "\"92ffca960f3fb36fcc15254f4bfdeb51\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T22:21:08.180Z",
+    "contentSha256": "663261eb9975b39cd76353115825c9ae8ebbfd7d43e846b868e40d47bf44c1bb",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-head-atom-zz41354899-swiftclip.json"
+  },
+  "github-license-v2-zz41354899-swiftclip-1ab39033ea0aa254b80371dbaea902e7bb15fe62": {
+    "url": "https://api.github.com/repos/zz41354899/SwiftClip/license?ref=1ab39033ea0aa254b80371dbaea902e7bb15fe62",
+    "fetchedAt": "2026-10-25T22:21:08.500Z",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757b\\plan\\orders\\W757\\inventory\\upstream\\github-license-v2-zz41354899-swiftclip-1ab39033ea0aa254b80371dbaea902e7bb15fe62.json"
   }
 }

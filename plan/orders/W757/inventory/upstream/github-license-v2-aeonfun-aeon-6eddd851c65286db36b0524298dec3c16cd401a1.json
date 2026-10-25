@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/aeonfun/aeon/license?ref=6eddd851c65286db36b0524298dec3c16cd401a1",
+  "fetchedAt": "2026-10-25T22:15:37.097Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/aeonfun/aeon/6eddd851c65286db36b0524298dec3c16cd401a1/LICENSE",
+      "commitSha": "6eddd851c65286db36b0524298dec3c16cd401a1",
+      "licenseFetchedAt": "2026-10-25T22:15:37.097Z"
+    }
+  ]
+}

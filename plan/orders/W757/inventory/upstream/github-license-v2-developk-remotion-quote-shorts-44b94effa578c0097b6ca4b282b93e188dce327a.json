@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://api.github.com/repos/developk/remotion-quote-shorts/license?ref=44b94effa578c0097b6ca4b282b93e188dce327a",
+  "fetchedAt": "2026-10-25T22:16:02.185Z",
+  "items": [
+    {
+      "license": "MIT",
+      "licenseEvidence": "https://raw.githubusercontent.com/developk/remotion-quote-shorts/44b94effa578c0097b6ca4b282b93e188dce327a/LICENSE",
+      "commitSha": "44b94effa578c0097b6ca4b282b93e188dce327a",
+      "licenseFetchedAt": "2026-10-25T22:16:02.185Z"
+    }
+  ]
+}
