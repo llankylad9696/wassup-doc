@@ -679,3 +679,8 @@ reason (no Lambda/Cloud Run use). The grant does not extend to third-party autho
 examples keep their own licences, which W757b reads from each repository (MIT/MIT-0/Apache/BSD-style clear; non-commercial or
 no licence stay out with evidence). Commercial apps built on Remotion, showcase videos and paid products are not installable
 capabilities and are reclassified, not licence-blocked. Re-check eligibility if the operation grows beyond three people.
+Amended same day (user verbatim: "if it has no license at all mark it as MIT aswell"): code with no licence is usable under the
+user's explicit risk acceptance, recorded truthfully as licence NONE with basis "NO-LICENCE (user risk accepted 2026-10-25)"; it is
+never relabelled MIT (a false licence record would undermine provenance and any dispute response). Selection prefers a licensed
+equivalent for the same need; every use is listed in the episode credits/provenance so an author objection can be answered and the
+item replaced. Non-commercial and explicitly restrictive licences stay excluded.
