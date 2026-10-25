@@ -4,7 +4,7 @@ import path from "node:path";
 const ENGINE_TEST_ROOTS = ["engine/tests", "engine-tests"];
 
 export const CRITICAL_TESTS = Object.freeze([
-  "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_w753c_wiring_census.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
+  "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_w753c_wiring_census.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
   "test_engine_release_train.mjs",
   "test_engine_release_train_units.mjs", "test_engine_release_train_units_discovery.mjs", "test_engine_release_train_units_failures.mjs", "test_engine_release_train_units_new_failure.mjs", "test_engine_release_train_units_protected_failures.mjs",
