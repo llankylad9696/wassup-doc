@@ -45,7 +45,24 @@ runEngineOnly(root, "lane_close sweep keeps worktrees with unmerged commits", ()
     fs.utimesSync(wt, old, old);
     const merged = spawnSync("bash", ["plan/tools/lane_close.sh", "--sweep"], {cwd: temp, encoding: "utf8", shell: false});
     assert.match(merged.stdout, /closed W999/, `sweep output: ${merged.stdout}${merged.stderr}`);
+    // A lane commit collected by cherry-pick (different sha, same patch) is integrated (W759, 2026-10-26).
+    const picked = path.join(temp, ".worktrees", "W998");
+    git(temp, "worktree", "add", "-q", "--detach", picked, "HEAD");
+    fs.writeFileSync(path.join(picked, "picked.txt"), "picked work\n");
+    git(picked, "add", "picked.txt");
+    git(picked, "-c", "user.email=t@example.test", "-c", "user.name=t", "commit", "-q", "-m", "picked lane commit");
+    git(temp, "-c", "user.email=t@example.test", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "main moves on");
+    for (const name of fs.readdirSync(picked)) if (name !== ".git") fs.utimesSync(path.join(picked, name), old, old);
+    fs.utimesSync(picked, old, old);
+    const unpicked = spawnSync("bash", ["plan/tools/lane_close.sh", "W998"], {cwd: temp, encoding: "utf8", shell: false});
+    assert.match(unpicked.stdout, /REFUSED W998/, `close output before cherry-pick: ${unpicked.stdout}${unpicked.stderr}`);
+    git(temp, "-c", "user.email=t@example.test", "-c", "user.name=t", "cherry-pick", git(picked, "rev-parse", "HEAD"));
+    for (const name of fs.readdirSync(picked)) if (name !== ".git") fs.utimesSync(path.join(picked, name), old, old);
+    fs.utimesSync(picked, old, old);
+    const pickedClose = spawnSync("bash", ["plan/tools/lane_close.sh", "W998"], {cwd: temp, encoding: "utf8", shell: false});
+    assert.match(pickedClose.stdout, /closed W998/, `close output after cherry-pick: ${pickedClose.stdout}${pickedClose.stderr}`);
   } finally {
+    spawnSync("git", ["worktree", "remove", "--force", path.join(temp, ".worktrees", "W998")], {cwd: temp, shell: false});
     spawnSync("git", ["worktree", "remove", "--force", path.join(temp, ".worktrees", "W999")], {cwd: temp, shell: false});
     fs.rmSync(temp, {recursive: true, force: true});
   }

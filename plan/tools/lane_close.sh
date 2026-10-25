@@ -17,7 +17,11 @@ integrated() { # 0 when the worktree's commits are on HEAD and every changed or 
   # Committed-but-uncollected lane work leaves a clean status, so the file check alone passed it and the sweep retired the
   # W684 worktree with its unmerged commits (2026-10-19). The worktree HEAD must already be an ancestor of HEAD.
   wt_head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)" || { echo "  worktree HEAD unreadable"; return 1; }
-  git merge-base --is-ancestor "$wt_head" HEAD 2>/dev/null || { echo "  commits not on HEAD: ${wt_head:0:12}"; return 1; }
+  # A collection that cherry-picked the lane commit (W759, 2026-10-26) is integrated when every lane commit is patch-equivalent on HEAD.
+  if ! git merge-base --is-ancestor "$wt_head" HEAD 2>/dev/null; then
+    git cherry HEAD "$wt_head" 2>/dev/null | grep -q '^+' && { echo "  commits not on HEAD: ${wt_head:0:12}"; return 1; }
+    [ "$(git cherry HEAD "$wt_head" 2>/dev/null | wc -l)" -gt 0 ] || { echo "  commits not on HEAD: ${wt_head:0:12}"; return 1; }
+  fi
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     # Machine-local live qualification evidence (written by live requalification runs, never lane deliverables) is not lane work

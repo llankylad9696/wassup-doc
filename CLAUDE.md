@@ -10,6 +10,11 @@ FINAL STRETCH (user 2026-10-20): plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md is the
 account switch read it (section 0 order) and work its first open step; apply its professional gate (section 2) to every decision;
 update its status table and a handoff UPDATE at every checkpoint. Storage-aware always (its section 3.3).
 
+VALIDATION EPISODE (user 2026-10-25/26; DECISIONS rows "Current EP001 is the engine validation episode" + canary): the current
+EP001 is a draft used to validate, fix and optimise EVERY stage (scripting included) on its assets: draft P04->P13, then A01-A05
+on the same topic, then a full A01->P13; fix each failure at its root; keep the per-stage scorecard; exit = one zero-intervention
+pass within budgets, captured as the permanent canary. Only then research the real EP001. Keep working through compaction; when
+the 5-hour limit runs out, wait for its reset and continue.
 
 Until EP001 is delivered, plan/ONE_SHOT_BUILD/MANDATE.md and DECISIONS.md (current decisions; anything conflicting is superseded) govern all work: complete inspection, complete gap map,
 frozen exact Luna orders (up to six parallel, disjoint write sets), full layered validation including live checks,
