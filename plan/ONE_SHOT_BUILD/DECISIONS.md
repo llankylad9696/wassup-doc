@@ -645,3 +645,25 @@ treatment history per channel (no signature sequence or treatment mix repeats ac
 repetitious-content policy targets near-identical templated videos). Brand consistency comes from the channel look (grade, type,
 palette, sound identity), not from a small fixed treatment list. W751 design item 7 is amended accordingly (the Titanic Works review
 removes preferItems and keeps only reasoned guardrails).
+
+## 2026-10-25 Designed cards are removed as a fill; the ladder ends at a generated image (user)
+
+User 2026-10-25 (verbatim): "let's completely remove designed cards if the catalogues from both tools can cover any gaps which i am
+sure they can". Decision: the visual fill ladder is real footage > real still + motion > qualified catalog segment (HyperFrames
+registry or Remotion library) carrying the beat's bound content > generated image. The engine-designed text card
+(emitDesignedCardSegment / the `text-card` fallback kind) is deleted as a fill path, not capped; a beat that reaches the end of the
+ladder gets a generated image, which always exists, so no card is ever needed. Data-bound engine scenes (chart, map, timeline kinds in
+designed_scene_kinds.json) are not cards: W758 rules on each one (REPLACE by a catalog equivalent or KEEP) on fixture evidence.
+Amends W755 decision 1 and the rule registry row visual-fill-priority. The W753c wiring census keeps the deleted path from returning.
+
+## 2026-10-25 Engine dependencies, catalogs, templates and skills update themselves through a gated pipeline (user)
+
+User 2026-10-25 (verbatim): "how was hyperframes out of date i thought you just setup so these tools update by themselves and we
+updated today if that isn't properly wired make sure it is even updates to catalogues templates etc". Root cause: maintenance_daily
+only refreshed the agent skills; for engine packages it wrote "proposal only; not auto-applied", and hyperframes_registry_watch is
+read-only with policy autoAdopt:false pinned to 0.8.67, so nothing ever applied an update (engine stayed 131 releases behind).
+Decision: a daily auto-adopt pipeline (W761) upgrades HyperFrames, the full Remotion package set and runtime deps to npm latest,
+installs new registry items and new MIT/MIT-0 Remotion library items, re-runs catalog qualification, fixture render regression and
+the affected tests in an isolated worktree, and on green commits and queues the change into the batch release train (lockfile
+stays pinned for determinism; nothing floats). Red results open an auto order with evidence instead of silently stopping. An
+in-flight episode keeps its adopted release until the next stage-boundary ship. Supersedes autoAdopt:false.
