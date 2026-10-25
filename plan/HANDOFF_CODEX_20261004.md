@@ -8130,3 +8130,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   W755a, W756, W757, W760 (+ requalification) -> ship -> P04 rerun (Sketchfab) -> P05 finalize (plateau stop) -> P06 -> P07...
 - Affected suite since 9579e3a30: PASS (load-flaky tests passed alone).
 - Lanes re-dispatch automatically at 21:46 (task b9079aasd). Bridge watch b1cv26ilx answers P05 Haiku fallbacks (none live now).
+
+## UPDATE 620 (2026-10-25 ~22:15 SAST) W754 + W757 collected; W762, W756b, W758a dispatched
+- Lanes re-dispatched 21:46 on Codex (b9079aasd). Collected: W754 9aeb3bada + bc7c72dad (P05 search-ahead, never-reviewed
+  first, page-chrome prefilter, plateau/time stop 3 beats/3 rounds/75 min, finalize rerun); W757 13a76b91d + bbd82f7e5
+  (ecosystem_capability_map.json: HyperFrames 66 integrated/414 intake/38 gap; Remotion 1/457/46 + 169 GAP-LICENCE; npm
+  census:ecosystem; wiring census now ignores derived data maps).
+- W756 stopped at owners outside its list (source_query_contract, provider_docs_audit, probe auth/bounds, model3d
+  materializer) and the token is invisible in lane worktrees; W756b continues in .worktrees/W756 (LANE_WORKTREE). The live W287
+  Sketchfab qualification runs in the main checkout after collection (director).
+- Running: W751a, W755a, W756b, W760, W762 (P05 cascade; after W754), W758a (overlap evidence, facts). Monitor bdx032r1v.
+- Channel still paused (director-hold-batchf). W761 waits for W760 + W751a.
