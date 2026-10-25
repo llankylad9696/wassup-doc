@@ -144,4 +144,15 @@ assert(!livePlanRoutes.includes("logo-dev") && !livePlanRoutes.includes("brandfe
 const sportsProviderRows = providerQueryJobs({id:"pexels"}, nonHistoryPlan.items[0], [{pass:1,role:"literal-subject",queries:["Sports drinks are marketed for hydration after exercise"]}]);
 assert(sportsProviderRows.every(row => row.query.split(/\s+/).length <= 3), "fetch_history_media caller uses short stock queries");
 
+// W741: NASA (Earth observation) may serve an aerial/water-level beat named only in its visual plan, without making the beat
+// scientific-space (which would reorder every provider for it).
+{
+  const lakeBeat={visualIntent:"Maintain a primary visual for this narrated beat",narrativeContext:"Reclamation reports the reservoir level.",queryContext:{activity:"",era:"2022",subject:"Lake Mead",places:["Lake Mead"],entities:["Lake Mead"]},visualRole:"location",
+    visualPlan:{idealShot:"Aerial view of Lake Mead with the pale bathtub ring on the canyon walls",subject:"Lake Mead today",era:{label:"present-day drought, 2022-2026"}}};
+  assert.equal(providerFitsContentClass("nasa",lakeBeat),true,"an aerial drought beat may ask NASA");
+  assert.notEqual(contentClassFor(lakeBeat),"scientific-space","the earth-view gate never reclassifies the beat");
+  assert.equal(providerFitsContentClass("nasa",{...lakeBeat,narrativeContext:"Crews placed concrete in columns.",visualPlan:{idealShot:"Workers pour concrete into a column form",subject:"concrete pour"}}),false,"a ground-level construction beat does not");
+  const adapters=fs.readFileSync(new URL("./lib/p_media_adapters.mjs",import.meta.url),"utf8");
+  assert.ok(adapters.includes("code:\"ROUTE_NOT_SELECTED\",reason:skip?.reason||\"not-selected\""),"a provider left out of a beat is recorded with the selector reason");
+}
 console.log("Sourcing query planner tests passed: seven recorded S12 examples, generic S09 niche, caller routing, compact digits and noise filtering.");

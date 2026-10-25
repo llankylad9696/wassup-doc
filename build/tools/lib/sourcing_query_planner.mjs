@@ -12,6 +12,10 @@ export const STOCK_PROVIDERS = new Set(["pexels", "pixabay", "unsplash", "openve
 const BRAND_PROVIDERS = new Set(["logo-dev", "brandfetch"]);
 const MODEL3D_PROVIDERS = new Set(["polyhaven"]);
 const NASA_INTENT = /\b(?:space|aerospace|rocket|astronaut|satellite|spacecraft|planet|mars|moon|lunar|orbit|launch|telescope|earth observation)\b/i;
+// W741 (EP001 2026-10-25): NASA also holds the Earth-observation record (Landsat/ISS views of reservoirs, drought, floods), so an
+// aerial or water-level beat may ask NASA (it could for 2 of 379 EP001 beats). Provider gate only: it never makes a beat
+// scientific-space, which would reorder every provider for it.
+const EARTH_VIEW_INTENT = /\b(?:aerial|from above|bird'?s[- ]eye|drought|reservoir|water levels?|lake levels?|shoreline|landsat|wildfire|flood(?:ing)?|hurricane|glacier|ice sheet)\b/i;
 const STOP = new Set(("a an and about after along across are as before behind between but by close cut during for from has have how in into is it its left of on or over return says show that the their them then these this through to under was were which while with where above at" ).split(/\s+/));
 const SHOT_NOISE = new Set(("camera reveal reveals pan pans zoom zooms closeup close-up wide shot shots frame frames cut card chapter editorial return pull pulls pulled push pushes tilt tilts dolly wider tighter widen widens establishing overlay overlays cards design designed layout graphic graphics" ).split(/\s+/));
 const SCRIPT_NOISE = new Set(("bargain dated contemporary upstream lowered hang hanging signing work works working" ).split(/\s+/));
@@ -24,7 +28,8 @@ const ORDINALS = Object.freeze({first:1, second:2, third:3, fourth:4, fifth:5, s
 const NUMBER_WORD = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)(?:[- ](?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|thirties|forties|fifties|sixties|seventies|eighties|nineties))*\b/gi;
 
 export function providerFitsContentClass(providerId, item = {}, {declaredProfile = null} = {}) {
-  const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
+  // W741: the beat's own visual plan (ideal shot, subject, era) is part of its intent; its claims alone never name an aerial view.
+  const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""} ${item.visualPlan?.idealShot || ""} ${item.visualPlan?.subject || ""} ${item.visualPlan?.era?.label || ""}`;
   const profiles = loadMediaProviderProfiles();
   // W535 DECISIONS: every provider needs its own capability profile - from provider_capabilities.json, or declared by the
   // caller on the provider entry (capabilityProfile). Config wins; neither is a typed failure.
@@ -37,7 +42,7 @@ export function providerFitsContentClass(providerId, item = {}, {declaredProfile
   }
   if (providerId === "nasa-3d") return item.mediaType === "model3d" && NASA_INTENT.test(intent);
   if (MODEL3D_PROVIDERS.has(providerId)) return item.mediaType === "model3d" || item.assetClass === "model3d" || /\b(?:hdr[ -]?i|texture|three[ -]?d|3d model|environment map)\b/i.test(intent);
-  if (["nasa", "nasa-svs"].includes(providerId) && !NASA_INTENT.test(intent)) return false;
+  if (["nasa", "nasa-svs"].includes(providerId) && !NASA_INTENT.test(intent) && !EARTH_VIEW_INTENT.test(intent)) return false;
   const itemClass = contentClassFor(item);
   if (itemClass === "historical") return profile.strengths.includes("historical") && !STOCK_PROVIDERS.has(providerId) && providerId !== "openverse";
   if (itemClass === "modern-generic") return profile.strengths.includes("modern-generic") && ["stock-api", "open-media-api"].includes(profile.tier);

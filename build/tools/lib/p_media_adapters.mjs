@@ -126,6 +126,8 @@ export async function planProviderSearch({context, requirements, fillProviders =
   const eligible = [];
   const skippedProviders=[];
   const skippedVariants=[];
+  // One route selection per beat (it re-read provider_registry.json once per beat per provider).
+  const routeCache=new Map(),routesFor=requirement=>{if(!routeCache.has(requirement))routeCache.set(requirement,selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds,fillProviders}));return routeCache.get(requirement);};
   let targetMovingFootage = false;
   try { targetMovingFootage = loadChannelTargetLock({root:context.root,profile:context.profile}).targets.minimumMovingFootageShare > 0; } catch {}
   for (const providerId of allProviderIds) {
@@ -143,8 +145,9 @@ export async function planProviderSearch({context, requirements, fillProviders =
       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
       const model3dView=supportsModel3dRequirement({root:context.root,requirement,provider,contract});
       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind)&&!model3dView)continue;
-      const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds,fillProviders}).selected;
-      if(!selected.some(row=>row.providerId===providerId)&&!model3dView)continue;
+      const routing=routesFor(requirement),selected=routing.selected;
+      // W741: a provider the route selector leaves out of this beat is recorded with the selector's reason, never dropped silently.
+      if(!selected.some(row=>row.providerId===providerId)&&!model3dView){const skip=routing.skipped.find(row=>row.providerId===providerId);skippedVariants.push({providerId,requirementId:requirement.opportunityId,code:"ROUTE_NOT_SELECTED",reason:skip?.reason||"not-selected",query:null});continue;}
       if(structuredContext){
         const capability=protectedContextByProvider[providerId];
         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
