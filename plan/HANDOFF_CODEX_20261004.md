@@ -7908,3 +7908,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   maplibre-gl 6.15.0; render regression with --gpu.
 - Live: P05 (W740) still running (~1 h in; Gemini 429 rotation). Background: affected tests vs d43bc8d5d (task bjfhk1pw3).
 - Next at reset: read P05 result; ship W741+W742 batch (ship_release.sh); apply junction test; W744 item 2; dependency release.
+
+## UPDATE 603 (2026-10-25 ~10:20 SAST) affected tests read, junction test in; quota 94% (5h) -> resume at 12:10 SAST reset
+- Affected tests vs d43bc8d5d: 360 pass, 2 fail. test_stale_state: registry list lacked stage-retry-store-archive (fixed).
+  test_w360_committed_provider_eligibility: fails only on the uncommitted live brandfetch receipt (rights/technical evidence
+  unobserved after a live refresh); the committed receipt passes, so no code regression. Daily maintenance should surface it.
+- 8c54693fb: W744 junction-safety test in test_maintenance.mjs (PASS) + stale-state test fix.
+- Live: P05 (W740) running since ~08:55 SAST (replenish prints P04_HOTPATH). Background: br30toeak prints the P05 result once;
+  b6ex3obn2 wakes at the 12:10 reset. Note: last rebind took 454 s (listing 332 s, archive 119 s) - measure again on the batch ship.
+- Next: read P05_DEMAND/P06 vs 0.55; ship W741+W742 batch (ship_release.sh); W744 item 2; dependency release (HyperFrames 0.8.196 etc.).
