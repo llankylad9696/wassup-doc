@@ -8020,3 +8020,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Live before ship: P05 (ade6aa1) 650 assets logged in 10 min, units 30/min at t=26m.
 - ship_20261025d -> plan/orders/W449/ship_20261025d_runner.out; monitor b4c69gxh0. After adoption: watch concurrencyLimit in
   llm_spend rows (p05-luna-*), asset_log growth, P05_POOL/COVERAGE, then P06 vs 0.55.
+
+## UPDATE 613 (2026-10-25 ~16:20 SAST) P05 (347c7a0) exited without result; hotfix ship e running
+- Ship d adopted 14:28; rebind P01-P04; P05 12:44Z-13:36Z (52 min, peak RSS 8.8 GB) exited 0 with NO result.json -> supervisor
+  STAGE_PROCESS_EXITED_WITHOUT_RESULT, pause-checkpoint, then RETRY_CLASSIFICATION_HELD (nonretryable on unchanged engine).
+  Cause class: event loop drained while the producer awaited a promise nothing could settle. Also AIMD per-call latency rule had
+  collapsed Luna limits to ~1.6-2.4/account (calls 2-5/min at the end).
+- a503b1949: Luna slot release wakes every waiter + timer-backed waits (5 s recheck); latency AIMD on rolling median of 10 vs best
+  median, never below perAccount on latency; p_stage_runtime races produce against beforeExit -> typed TRANSPORT_FAILURE (bounded
+  backoff retry, resumes from cache). Root promise NOT proven: other suspect is createP05RelevanceCoordinator (a group flushes only
+  when every pair arrived; a pair blocked on a cross-group candidateGate could deadlock). If EVENT_LOOP_DRAINED recurs, inspect that.
+- ship_20261025e -> plan/orders/W449/ship_20261025e_runner.out (monitor bajonbi76). New engine identity clears the held retry.
+- Quota 16:00: 5h 14%, weekly 15% (fresh window). Next: adoption -> P05 rerun -> watch concurrencyLimit -> P06 vs 0.55.
