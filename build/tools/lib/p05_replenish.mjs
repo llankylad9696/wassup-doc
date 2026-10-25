@@ -1,10 +1,36 @@
 import {mixPriority} from "./p04_demand.mjs";
-import {requirementAnchorNames} from "./coverage_sections.mjs";
+import {requirementAnchorNames, coverageClassOf} from "./coverage_sections.mjs";
+import {claimLevelOf} from "./p03_visual_plan.mjs";
 
 const idOf = row => row?.opportunityId || row?.requirementId || row?.id;
 const lookup = (source, id) => source instanceof Map ? source.get(id) : source?.[id];
 const stepKey = ({requirementId, providerId, queryVariantId, page}) => `${requirementId}\0${providerId}\0${queryVariantId}\0${page}`;
 const queryOf = value => value?.queryVariant || value;
+
+export function p05StarvationRank(requirement, finished = new Map()) {
+  if (!requirement || coverageClassOf(requirement) === "designed") return null;
+  const entries = lookup(finished, idOf(requirement)) || [];
+  const judged = entries.filter(entry => entry?.unit?.status === "COMPLETE" && entry.unit.reviewed?.check);
+  if (!judged.length) return 0;
+  return judged.some(entry => entry.unit.reviewed.check.decision === "ELIGIBLE_FOR_EDITORIAL_REVIEW") ? 2 : 1;
+}
+
+export function orderP05StarvedRequirements(requirements = [], finished = new Map()) {
+  return requirements.map((requirement, index) => ({requirement, index, rank:p05StarvationRank(requirement, finished)}))
+    .sort((a, b) => (a.rank ?? 3) - (b.rank ?? 3) || a.index - b.index)
+    .map(row => row.requirement);
+}
+
+export function orderP05WavePairs(wave = [], requirements = [], finished = new Map()) {
+  const existingPriority = new Map([...requirements]
+    .sort((a, b) => (claimLevelOf(a) === "abstract") - (claimLevelOf(b) === "abstract"))
+    .map((requirement, index) => [idOf(requirement), index]));
+  return [...wave].sort((a, b) => {
+    const starvation = (p05StarvationRank(a.requirement, finished) ?? 3) - (p05StarvationRank(b.requirement, finished) ?? 3);
+    return starvation || (existingPriority.get(idOf(a.requirement)) ?? Number.MAX_SAFE_INTEGER) -
+      (existingPriority.get(idOf(b.requirement)) ?? Number.MAX_SAFE_INTEGER);
+  });
+}
 
 export function measuredAcceptRate(stats, providerId, contentClass, {prior = 0, weight = 0} = {}) {
   const row = stats?.get(`${providerId}\0${contentClass}`) || {reviewed:0, accepted:0};
@@ -14,13 +40,15 @@ export function measuredAcceptRate(stats, providerId, contentClass, {prior = 0, 
   return denominator > 0 ? (accepted + prior * weight) / denominator : 0;
 }
 
-export function orderOpenBeats({states = [], requirementsById = new Map(), mix = {slotKinds:new Map(),shortfalls:{}}, attemptedCount = new Map()} = {}) {
+export function orderOpenBeats({states = [], requirementsById = new Map(), mix = {slotKinds:new Map(),shortfalls:{}}, attemptedCount = new Map(), finished = new Map()} = {}) {
   return [...states].sort((a, b) => {
     const aId = idOf(a), bId = idOf(b), aRequirement = lookup(requirementsById, aId), bRequirement = lookup(requirementsById, bId);
+    const rank = value => p05StarvationRank(value, finished) ?? 3;
+    const starvation = rank(aRequirement) - rank(bRequirement);
     const aMix = mixPriority(aRequirement, a, mix) > 0 ? 0 : 1;
     const bMix = mixPriority(bRequirement, b, mix) > 0 ? 0 : 1;
     const requiredness = value => value === "essential" || value === "required" ? 0 : value === "optional" ? 1 : 2;
-    return aMix - bMix || requiredness(aRequirement?.requiredness) - requiredness(bRequirement?.requiredness) ||
+    return starvation || aMix - bMix || requiredness(aRequirement?.requiredness) - requiredness(bRequirement?.requiredness) ||
       (lookup(attemptedCount, aId) || 0) - (lookup(attemptedCount, bId) || 0) ||
       (a.accepted || 0) - (b.accepted || 0) || String(aId).localeCompare(String(bId));
   }).map(idOf);

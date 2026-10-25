@@ -2,7 +2,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
-import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
+import {buildCandidateCheckContext,buildRejectionLedger,buildUncertaintyLedger,runCandidateChecks} from "./lib/candidate_checks.mjs";
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import fs from "node:fs";
 import {buildCoverageSections,coverageClassOf} from "./lib/coverage_sections.mjs";
@@ -20,7 +20,8 @@ import {discoverMotionOptions,shortlistMotionOptions,p04Model3dCandidateMatchesE
 import {loadP04DemandConfig,orderDemandQueries,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 import {contentClassFor} from "./lib/sourcing_query_planner.mjs";
 import {p03PlannerFields} from "./lib/p_provider_requests.mjs";
-import {anchorOverlap,nextSearchSteps,orderOpenBeats,measuredAcceptRate,providerCoverage,coverageLine} from "./lib/p05_replenish.mjs";
+import {anchorOverlap,nextSearchSteps,orderOpenBeats,orderP05StarvedRequirements,orderP05WavePairs,measuredAcceptRate,providerCoverage,coverageLine} from "./lib/p05_replenish.mjs";
+import {runP05CandidatePrefiltered,validateP05PrefilterConfig} from "./lib/p05_candidate_prefilter.mjs";
 export {checkpointPair,TRANSPORT_FAILURE,ROUTE_DRIFT} from "./lib/p05_pair.mjs";
 import {stagePauseRequested,stagePauseError} from "./lib/autopilot_drain.mjs";
 import {P05_ASSET_LOG_TASK,P05_PLACEMENT_TASK,P05_ASSET_LOG_SCHEMA,P05_PLACEMENT_SCHEMA,createAssetLogStore,assetLogKey,buildPoolIndex,rankPool,candidateText,buildAssetLogRequest,parseAssetLogAnswer,logFromJudgeCaption,buildPlacementRequest,parsePlacementAnswer,createSemaphore,imageMimeOf} from "./lib/p05_pool.mjs";
@@ -52,6 +53,75 @@ function candidateFitsRequirement(candidate,requirement,queryMediaType){
   return true;
 }
 export const p05DispatchAllowed=(root,budget,replay=false)=>!stagePauseRequested(root)&&(replay||!budget.expired());
+export function createP05SearchAhead({enabled=false,maxInFlight=1,canStart=()=>true,prepareNext}={}){
+  if(typeof enabled!=="boolean"||!Number.isSafeInteger(maxInFlight)||maxInFlight<1||enabled&&maxInFlight!==1||typeof canStart!=="function"||enabled&&typeof prepareNext!=="function")
+    throw new TypeError("P05 search-ahead config or services are malformed");
+  let pending=null;
+  return {
+    async waitForNextSearch(){
+      if(!pending)return false;
+      const current=pending,result=await current;
+      if(pending===current)pending=null;
+      if(result.failed)throw result.error;
+      return true;
+    },
+    async runWave(wave,run){
+      const wavePromise=Promise.resolve(run(wave));
+      if(enabled&&!pending&&canStart()){
+        const excludeRequirementIds=new Set(wave.map(pair=>requirementId(pair.requirement)).filter(Boolean));
+        // Resolve into a result object immediately so a fast failure cannot become an unhandled rejection while the wave runs.
+        pending=Promise.resolve().then(()=>prepareNext({excludeRequirementIds})).then(()=>({failed:false}),error=>({failed:true,error}));
+      }
+      try{return await wavePromise;}catch(error){if(pending)await pending;throw error;}
+    }
+  };
+}
+
+export function validateP05StopConfig(config){
+  if(!config||!Number.isSafeInteger(config.windowRounds)||config.windowRounds<1||
+    !Number.isSafeInteger(config.minNewMetBeats)||config.minNewMetBeats<1||
+    !Number.isSafeInteger(config.maxMinutes)||config.maxMinutes<1)
+    throw new TypeError("P05 stop config is malformed");
+  return config;
+}
+
+export function createP05StopTracker({config,initialMet=0,startedAt=Date.now(),now=Date.now}={}){
+  validateP05StopConfig(config);
+  if(!Number.isSafeInteger(initialMet)||initialMet<0||!Number.isFinite(startedAt)||typeof now!=="function")
+    throw new TypeError("P05 stop tracker inputs are malformed");
+  const counts=[initialMet],maxMs=config.maxMinutes*60_000;
+  let rounds=0,latestMet=initialMet,stopped=null;
+  const elapsed=()=>Math.max(0,now()-startedAt);
+  const timeStop=()=>{
+    if(stopped)return stopped;
+    const elapsedMs=elapsed();
+    if(elapsedMs>=maxMs)stopped={reason:"time",met:latestMet,startMet:initialMet,newMet:latestMet-initialMet,rounds,windowRounds:config.windowRounds,elapsedMs};
+    return stopped;
+  };
+  return {
+    checkTime(){return timeStop();},
+    record(met,completedRounds=1){
+      if(!Number.isSafeInteger(met)||met<0||!Number.isSafeInteger(completedRounds)||completedRounds<0)
+        throw new TypeError("P05 stop observation is malformed");
+      latestMet=met;
+      if(timeStop())return stopped;
+      for(let index=0;index<completedRounds;index++){counts.push(met);rounds++;}
+      if(rounds>=config.windowRounds){
+        const startMet=counts[counts.length-config.windowRounds-1],newMet=met-startMet;
+        if(newMet<config.minNewMetBeats)stopped={reason:"plateau",met,startMet,newMet,rounds,windowRounds:config.windowRounds,elapsedMs:elapsed()};
+      }
+      return stopped;
+    }
+  };
+}
+
+export function buildP05PrefilterUnit(context,pair,rejection){
+  const requirement=pair.requirement,checkContext=buildCandidateCheckContext({requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||requirement.relevanceRubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
+  const reason=`${rejection.code}: ${rejection.reason}`;
+  const check=runCandidateChecks({candidate:pair.candidate,requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"REJECT",reason}});
+  check.decision="REJECT";
+  return {status:"COMPLETE",cause:{code:rejection.code,reason:rejection.reason},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
+}
 export async function produceP05(context){
   const pausePending=()=>!p05DispatchAllowed(context.root,budget,true);
   const pauseAtBoundary=()=>{const error=stagePauseError(context.root);if(error)throw error;};
@@ -70,6 +140,9 @@ export async function produceP05(context){
   const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[],observations=[],reviews=[];
   const sourceMaterializations=structuredClone(readPArtifact({context,stageId:"P04",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
   const config=loadP05DemandConfig(context.root);config.memory=readP05DemandMemory(context.root);
+  validateP05PrefilterConfig(config.prefilter);
+  if(typeof config.searchAhead?.enabled!=="boolean"||!Number.isSafeInteger(config.searchAhead?.maxInFlight)||config.searchAhead.maxInFlight<1||config.searchAhead.enabled&&config.searchAhead.maxInFlight!==1)throw new TypeError("P05 search-ahead config is malformed");
+  validateP05StopConfig(config.stop);
   const wall=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/duration_budgets.json"),"utf8")).stages?.P05?.budgetMs;
   if(!Number.isSafeInteger(wall)||wall<1)throw new TypeError("P05 wall budget is missing");
   const finished=new Map();
@@ -90,7 +163,7 @@ export async function produceP05(context){
   // W710 part B: sections and coverage classes decide when a beat needs no more judging (designed beats never search footage).
   const coverage=buildCoverageSections(requirements);
   for(const [id,rows] of queues)queues.set(id,orderP05Options(rows,{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly}));
-  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,searchSteps=0,newCandidates=0,shared=0;
+  let reused=0,checked=0,contentDeferred=0,transportRequeued=0,transportDeferred=0,capabilityDeferred=0,checkOutcomes=0,rounds=0,roundsAwaitingJudgement=0,searchSteps=0,newCandidates=0,shared=0;
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
   // Options are re-ranked by measured provider yield as judgements land (p05_demand.json yieldTiers; untested providers sit at the prior).
   const orderOptions=()=>({...{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly},yieldTiers:config.yieldTiers?.floors,yieldOf:(candidate,requirement)=>measuredAcceptRate(stats,candidate.providerId,contentClassForRequirement(requirement),{prior:config.replenish?.priorAcceptRate||0,weight:config.replenish?.priorWeight||0})});
@@ -175,7 +248,9 @@ export async function produceP05(context){
         if(pausePending()){pair.dispatched=false;coordinator.complete(pair);return;}
         if(!replay&&budget.expired()){pair.dispatched=false;coordinator.complete(pair);return;}
         const fairUse=isFallbackRightsBasis(pair.candidate.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;
-        try{const unit=await checkpointPair(pairContext,pair,fairUse);results.set(pair,unit);}finally{coordinator.complete(pair);}
+        try{const unit=await runP05CandidatePrefiltered({candidate:pair.candidate,config:config.prefilter,
+          onReject:rejection=>buildP05PrefilterUnit(context,pair,rejection),
+          onCandidate:()=>checkpointPair(pairContext,pair,fairUse)});results.set(pair,unit);}finally{coordinator.complete(pair);}
       }));
       const failed=pairResults.find(row=>row.status==="rejected");if(failed)throw failed.reason;
     })));
@@ -187,7 +262,7 @@ export async function produceP05(context){
   // W679 design: a beat whose queue holds no unreviewed option gets its next search step immediately (not after every other beat's
   // queue is exhausted); the final empty-wave call replenishes every open beat.
   const starved=id=>!(queues.get(id)||[]).some(pair=>!pair.dispatched&&(!fallbackOnly||!isFallbackRightsBasis(pair.candidate.rights?.license)));
-  const replenish=async({starvedOnly=false}={})=>{
+  const replenish=async({starvedOnly=false,excludeRequirementIds=new Set()}={})=>{
     pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     if(!searchPlan){
       const planSearch=context.services?.p05SearchPlan??planProviderSearch;
@@ -211,10 +286,10 @@ export async function produceP05(context){
     }
     const states=p05CoverageStates(requirements,finished,config,coverage);
     const acceptedFrontier=frontierForAccepted(),mix=projectP04VisualMix(requirements,acceptedFrontier,targets);
-    const openStates=states.filter(state=>(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
+    const openStates=states.filter(state=>!excludeRequirementIds.has(state.requirementId)&&(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
     if(!openStates.length)return false;
     const attemptedCount=new Map();for(const key of attempted){const id=key.split("\0",1)[0];attemptedCount.set(id,(attemptedCount.get(id)||0)+1);}
-    const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount});
+    const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount,finished});
     const orderedStages=orderMixDrivenStages(searchStages,requirements,states,mix);
     const plannedSteps=nextSearchSteps({order,stages:orderedStages,attempted,stats,contentClassOf:id=>contentClassForRequirement(reqById.get(id)),config});
     if(!plannedSteps.length)return false;
@@ -258,6 +333,7 @@ export async function produceP05(context){
         for(const option of ledger.options){if(target.options.some(row=>row.candidateId===option.candidateId))continue;target.options.push(option);const candidate=candidateById.get(option.candidateId),requirement=reqById.get(ledger.requirementId);if(!candidate||!requirement)throw Object.assign(new Error("replenished option references a missing candidate or requirement"),{code:"STALE_CHECKPOINT"});const key=`${option.candidateId}\0${ledger.requirementId}`;if(pairs.has(key))continue;const pair={candidate,requirement,dispatched:false};pairs.set(key,pair);const queue=queues.get(ledger.requirementId)||[];queue.push(pair);queues.set(ledger.requirementId,queueOrder(queue,orderOptions()));}
       }
     }
+    roundsAwaitingJudgement++;
     return true;
   };
   // W742 pool-first (lib/p05_pool.mjs; user 2026-10-25 "gather all relevant media and THEN place into beats"): every asset in the bin is
@@ -324,11 +400,11 @@ export async function produceP05(context){
     const queue=queues.get(targetId)||[];queue.unshift(pooledPair);queues.set(targetId,queueOrder(queue,orderOptions()));return true;
   };
   // A beat is placed again only when the bin has grown since its last placement, at most maxPlacementsPerBeat times.
-  const placeFromPool=async({starvedOnly=false}={})=>{
+  const placeFromPool=async({starvedOnly=false,excludeRequirementIds=new Set()}={})=>{
     if(!poolEnabled||!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     const states=p05CoverageStates(requirements,finished,config,coverage),mix=projectP04VisualMix(requirements,frontierForAccepted(),targets);
     const bin=candidateRecords.filter(poolEligible),binSize=bin.length,byId=new Map(bin.map(candidate=>[candidate.candidateId,candidate]));
-    const open=states.filter(state=>{if(state.met&&!(mixPriority(reqById.get(state.requirementId),state,mix)>0))return false;if(starvedOnly&&!starved(state.requirementId))return false;const prior=placedAt.get(state.requirementId);return !prior||prior.binSize!==binSize&&prior.rounds<poolConfig.maxPlacementsPerBeat;});
+    const open=states.filter(state=>{if(excludeRequirementIds.has(state.requirementId))return false;if(state.met&&!(mixPriority(reqById.get(state.requirementId),state,mix)>0))return false;if(starvedOnly&&!starved(state.requirementId))return false;const prior=placedAt.get(state.requirementId);return !prior||prior.binSize!==binSize&&prior.rounds<poolConfig.maxPlacementsPerBeat;});
     if(!open.length)return false;
     const index=buildPoolIndex(bin.map(candidate=>({candidateId:candidate.candidateId,mediaType:candidate.mediaType,text:candidateText(candidate,{evidence:recordEvidence.get(candidate.candidateId),log:logByCandidate.get(candidate.candidateId)})})));
     const pairedFor=new Map();for(const pair of pairs.values()){const id=requirementId(pair.requirement);if(!pairedFor.has(id))pairedFor.set(id,new Set());pairedFor.get(id).add(pair.candidate.candidateId);}
@@ -362,6 +438,16 @@ export async function produceP05(context){
     })));
     return placed>0;
   };
+  let searchAheadAllowed=true;
+  const searchAhead=createP05SearchAhead({
+    ...config.searchAhead,
+    canStart:()=>searchAheadAllowed&&p05DispatchAllowed(context.root,budget)&&!budget.expired(),
+    prepareNext:async({excludeRequirementIds})=>{
+      await placeFromPool({starvedOnly:true,excludeRequirementIds});
+      pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
+      return replenish({starvedOnly:true,excludeRequirementIds});
+    }
+  });
   try{
   // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
   // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
@@ -373,16 +459,29 @@ export async function produceP05(context){
   // W742: the editor pass runs over every open beat before the first new wave, so placed bin assets (queued first) are judged before
   // a beat spends judge calls on its own weaker search options.
   await placeFromPool();
+  const metCount=()=>p05CoverageStates(requirements,finished,config,coverage).filter(state=>state.met).length;
+  const stopTracker=createP05StopTracker({config:config.stop,initialMet:metCount(),startedAt:(context.services?.p05LoopClock||Date.now)(),now:context.services?.p05LoopClock||Date.now});
+  let stopState=null;
+  const logStop=state=>console.log(`P05_STOP reason=${state.reason} met=${state.met} startMet=${state.startMet} newMet=${state.newMet} rounds=${state.rounds} windowRounds=${state.windowRounds} elapsedMinutes=${(state.elapsedMs/60000).toFixed(2)}`);
   for(let fallback=false;;){
+    const searchedAhead=await searchAhead.waitForNextSearch();
+    stopState=stopState||stopTracker.checkTime();
+    if(stopState){logStop(stopState);break;}
     pauseAtBoundary();
     if(!p05DispatchAllowed(context.root,budget))break;
     if(budget.expired())break;
-    if(!fallback){await placeFromPool({starvedOnly:true});await replenish({starvedOnly:true});}
+    if(!fallback&&!searchedAhead){await placeFromPool({starvedOnly:true});await replenish({starvedOnly:true});}
+    stopState=stopState||stopTracker.checkTime();
+    if(stopState){logStop(stopState);break;}
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
     for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
-    const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback||!fallbackOnly,coverage});
+    const selectionRequirements=orderP05StarvedRequirements(requirements,finished);
+    const wave=orderP05WavePairs(selectP05Wave({requirements:selectionRequirements,queues,finished,config,allowFallback:fallback||!fallbackOnly,coverage}),selectionRequirements,finished);
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await placeFromPool())continue;if(await replenish())continue;fallback=true;continue;}break;}
-    await runWave(wave);
+    const roundsForWave=roundsAwaitingJudgement;roundsAwaitingJudgement=0;
+    searchAheadAllowed=!fallback;
+    await searchAhead.runWave(wave,runWave);
+    stopState=roundsForWave?stopTracker.record(metCount(),roundsForWave):stopTracker.checkTime();
   }
   budget.save();
   pauseAtBoundary();
