@@ -7813,3 +7813,10 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   monitor bnolq01jp). W736 lock guard live.
 - NEXT: adoption -> REBIND_TIMING line (expect listings=1) -> P01-P04 -> P05: compare avg in-flight / ok-per-min vs 6.9 / ~27 ->
   P05 end -> P06 vs 0.55. Read rate_limit_events messages at the next wave.
+
+## UPDATE 596 (2026-10-25 03:15 SAST) batch adopted; rebind 682 s -> 287 s; P05 demand-limited on W739
+- Ship SHIP_EXIT 0 (release cdb7e68, watcher 16904). REBIND_TIMING totalMs 286,504, listings 1 (242 s cold scan of 74k unit rows;
+  W726 item 6 partition would remove it). P01-P04 replay 02:41-02:56; P05 started 02:57 (budget 4 h -> ends ~06:57 unless met).
+- P05 at t=14m: cache replay 1,885 units (189 eligible), then judge err=0, 2.2 in flight = demand-limited; worker at 2.6 cores
+  (materialization/scene sheets). The judge is no longer the constraint; the per-key 429 waves now log Google's message (W737).
+- NEXT: watch P05 to its end; at the end read its wall-clock profile (next limiter) and rate_limit_events messages; then P06 vs 0.55.
