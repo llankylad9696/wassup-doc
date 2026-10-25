@@ -10,6 +10,8 @@
 // this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
+  "build/config/wiring_census_allowlist.json",
+  "build/tools/test_w753c_wiring_census.mjs",
   // The account registry resolver validates identity and cooldown paths for every Codex gate.
   "build/tools/lib/codex_accounts.mjs",
   "build/tools/test_codex_accounts.mjs",
@@ -642,7 +644,6 @@ export const GATE_FILES_HARDCODED = [
   "build/config/skill_freshness.json",
   "build/config/spatial_sources.json",
   "build/config/spatial_visual_policy.json",
-  "build/config/supervisor_side_lane.json",
   "build/config/channel_profiles.json",
   "build/config/treatment_fit_policy.json",
   "build/config/staleness_reconciliation.json",
@@ -928,7 +929,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/p06_inventory_gate.mjs",
   "build/tools/lib/p_media_adapters.mjs",
   "build/tools/lib/p05_pair_checks.mjs",
-  "build/tools/lib/p_editorial_adapters.mjs",
   "build/tools/test_p07_p11_pipeline.mjs",
   "build/tools/p00_bind_qualify.mjs",
   "build/tools/p01_script_evidence.mjs",
@@ -1048,10 +1048,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/sot_plan.mjs",
   "build/tools/lib/transcript_match.mjs",
   "build/tools/lib/sot_extract.mjs",
-  "build/tools/lib/voice_isolation.mjs",
   "build/tools/lib/sot_voice_isolate.py",
-  "build/tools/lib/sot_captions.mjs",
-  "build/tools/lib/sot_safety.mjs",
   "build/tools/lib/media_enhance.mjs",
   "build/tools/test_sot_phase_a.mjs",
   "build/tools/lib/clip_credits.mjs",

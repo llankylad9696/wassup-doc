@@ -3609,6 +3609,10 @@
       "tests": ["build/tools/test_w757_ecosystem_census.mjs"]
     },
     {
+      "path": "build/tools/test_w753c_wiring_census.mjs",
+      "tests": ["build/tools/test_w753c_wiring_census.mjs"]
+    },
+    {
       "path": "build/tools/test_w754_p05_search_ahead.mjs",
       "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
     },

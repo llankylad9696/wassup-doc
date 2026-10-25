@@ -129,7 +129,15 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/wiring_census_allowlist.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/domain_strategies.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/ecosystem_capability_map.json",
       "tier": "AUTO"
     },
     {
@@ -338,10 +346,6 @@
     },
     {
       "file": "build/config/spatial_visual_policy.json",
-      "tier": "HARDCODED"
-    },
-    {
-      "file": "build/config/supervisor_side_lane.json",
       "tier": "HARDCODED"
     },
     {
@@ -2670,6 +2674,46 @@
       "configTier": "HARDCODED"
     },
     {
+      "id": "config-governance-ecosystem-capability-map",
+      "statement": "build/config/ecosystem_capability_map.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/ecosystem_capability_map.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-wiring-census-allowlist",
+      "statement": "build/config/wiring_census_allowlist.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/wiring_census_allowlist.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
       "id": "config-governance-domain-strategies",
       "statement": "build/config/domain_strategies.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/domain_strategies.json: \"schemaVersion\": 1,",
@@ -3908,31 +3952,6 @@
           "file": "build/tools/test_provider_qualification_release.mjs",
           "symbol": "qualification expiry",
           "assertion": "test(\"qualification expiry is fixed to the original observation and fails closed at the boundary\",()=>{"
-        }
-      ],
-      "status": "enforced",
-      "configTier": "HARDCODED"
-    },
-    {
-      "id": "config-governance-supervisor-side-lane",
-      "statement": "build/config/supervisor_side_lane.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
-      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/supervisor_side_lane.json: \"schemaVersion\": 1,",
-      "enforcement": [
-        {
-          "kind": "gate",
-          "file": "build/tools/lib/gate_integrity.mjs",
-          "symbol": "GATE_FILES_HARDCODED"
-        },
-        {
-          "kind": "validator",
-          "file": "build/tools/lib/supervisor_side_lane.mjs",
-          "symbol": "supervisor_side_lane.json"
-        },
-        {
-          "kind": "test",
-          "file": "build/tools/test_rule_registry.mjs",
-          "symbol": "assertConfigTierCoverage",
-          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
       ],
       "status": "enforced",
