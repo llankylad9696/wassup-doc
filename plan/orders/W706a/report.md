@@ -1,0 +1,3 @@
+The report is at [plan/orders/W706a/report.md](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W706a/plan/orders/W706a/report.md).
+
+The requested ship d/e/f/g logs, preship log, and wall-clock review JSONs are absent from this checkout, so per-test timings and rerun causes are marked unavailable rather than inferred. The report uses retained handoff facts and source citations. No tests were run; `git status` shows only the requested untracked report directory, with no tracked-file changes.
