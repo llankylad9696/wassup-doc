@@ -667,3 +667,15 @@ installs new registry items and new MIT/MIT-0 Remotion library items, re-runs ca
 the affected tests in an isolated worktree, and on green commits and queues the change into the batch release train (lockfile
 stays pinned for determinism; nothing floats). Red results open an auto order with evidence instead of silently stopping. An
 in-flight episode keeps its adopted release until the next stage-boundary ship. Supersedes autoAdopt:false.
+
+## 2026-10-25 Remotion Free License covers every official Remotion package and skill (user)
+
+User 2026-10-25 (verbatim): "ignore the remotion licenses you can integrate them all i have license allowance because i am using
+it as this ... an individual, whether for personal or commercial use ... I am on a free license so all is license unblocked".
+Decision: the user is an individual on the Remotion Free License, which permits commercial use. Every official Remotion package
+(remotion, @remotion/*, including those marked "SEE LICENSE IN LICENSE.md" or "UNLICENSED" in npm metadata, which is the Remotion
+License) and every official Remotion agent skill is licence-cleared for engine use. Cloud deploy packages stay out for a different
+reason (no Lambda/Cloud Run use). The grant does not extend to third-party authors' code: community templates, components and
+examples keep their own licences, which W757b reads from each repository (MIT/MIT-0/Apache/BSD-style clear; non-commercial or
+no licence stay out with evidence). Commercial apps built on Remotion, showcase videos and paid products are not installable
+capabilities and are reclassified, not licence-blocked. Re-check eligibility if the operation grows beyond three people.
