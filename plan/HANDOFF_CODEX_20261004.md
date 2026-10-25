@@ -7942,3 +7942,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   route) left open on the guard.
 - Live: EP001 P05 (W740) still running since ~08:55 (watcher pid 27436). Background br in this session waits for the P05/P06 lines.
 - Next: P05/P06 result -> ship W741+W742+W744 batch (ship_release.sh) -> dependency release (W744 item 4).
+
+## UPDATE 606 (2026-10-25 ~11:20 SAST) W745 link review written; dependency regression baseline running; pulse re-armed
+- W745 (plan/orders/W745/W745.opus.md): review of the user's links; 5 proposed orders (P06->script anchor feedback, semantic
+  pre-rank before the judge, query fallback ladder, Coverr provider, packaging traffic target) await the user's pick. Reddit
+  threads unreadable here (blocked); user asked to paste them.
+- Pulse: was NOT armed after the account switch; re-armed (stage_pulse --follow, 30 min monitor, re-arm on expiry). P05 at
+  t=123m: judge 25.7/min, err 17 in window, demand-limited, units 37/min, no ALERT.
+- W744 item 4 prep: worktree .worktrees/W744d (detached at 759d72b56, package.json bumped: hyperframes 0.8.196, puppeteer-core
+  25.16.0, undici 8.12.3, maplibre-gl 6.15.0; npm install NOT run yet). Baseline render_treatment_fixture --pixel-only --fast on
+  0.8.67 running; frames copied to the session scratchpad hfreg/base. FIXTURE_ROOT is one fixed %TEMP% path: run the candidate
+  render only after the baseline finishes.
