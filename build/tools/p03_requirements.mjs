@@ -18,6 +18,7 @@ import {loadChannelTargetLock} from "./lib/p00_context.mjs";
 import {loadTreatmentCategories} from "./lib/media_role_policy.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {loadPlatformCompliance} from "./lib/platform_compliance.mjs";
+import {tagSpatialRequirements} from "./lib/p_spatial_routing.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -916,6 +917,7 @@ export async function produceP03(context){
   if(planClients){const planned=await attachVisualPlans({context,requirements:set.requirements,alignment,client:planClients.opusClient});assertVisualPlanCapacity(planned.failedBeats);set.requirements=planned.requirements;if(planned.failedBeats.length)console.error(`P03 visual plan: ${planned.planned}/${set.requirements.length} rows planned; beats without a plan keep beat context: ${JSON.stringify(planned.failedBeats).slice(0,600)}`);}
   // W619: every requirement states its claim level (from its visual plan; no plan -> literal).
   set.requirements=set.requirements.map(row=>({...row,claimLevel:claimLevelForPlan(row.visualPlan)}));
+  set.requirements=tagSpatialRequirements(set.requirements,{root:context.root});
   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
   if(!coverage.complete||coverage.beatIds.length!==scriptPackage.beats.length)throw Object.assign(new Error("base visual requirement coverage is incomplete"),{code:"COVERAGE_BLOCK"});
