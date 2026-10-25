@@ -684,3 +684,14 @@ user's explicit risk acceptance, recorded truthfully as licence NONE with basis 
 never relabelled MIT (a false licence record would undermine provenance and any dispute response). Selection prefers a licensed
 equivalent for the same need; every use is listed in the episode credits/provenance so an author objection can be answered and the
 item replaced. Non-commercial and explicitly restrictive licences stay excluded.
+
+## 2026-10-25 Every video gets an edit rhythm plan; graphics are budgeted, placed and paced like broadcast TV (user)
+
+User 2026-10-25 (verbatim): "make sure all the lower thirds overlays motion graphics etc are paced properly placed properly not
+overwhelming not too much just how a good tv show would ... across videos projects channels niches ... like for titanic works how
+a top documentary would but also optimized for youtube viewers". Decision (W763): P07 starts with an Opus EditRhythmPlanV1
+(intensity curve, hero beats at story peaks, rest windows, graphics budget, hook plan) derived from the channel's measured
+competitor standards, its domain strategy and the audience brief; allocation and catalog selection must fit it; P10 enforces
+engine-wide layer invariants (one text graphic plus captions, one animated overlay outside hero beats, read-time floors, first-
+introduction lower thirds, safe areas, spacing, rest after heavy, stillness before climax) and fails closed; P12 adds a pacing
+rubric with targeted section repair. No channel-specific numbers are hard-coded; every budget is derived and sourced.
