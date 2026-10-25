@@ -573,3 +573,14 @@ max(config, ceil(planned providers / steps per round) + 2). Next in the same ord
 where a beat with unasked planned providers can never be reported options-exhausted, reduced query variants instead of dropped ones,
 collection-first harvest, usgs/noaa adapter repair (loc.gov now serves API clients a Cloudflare challenge; never bypassed), and the
 unit-store partition. 0.55 is unchanged.
+
+## 2026-10-25 P05 sources pool-first: bin -> log -> place -> verify -> pickups (W742; user: "gather all relevant media and THEN place into beats")
+Supersedes beat-planned P05 judging. EP001 P05: 4,603 candidates in the bin, 1,643 ever judged, 5,448 (candidate, beat) judgements,
+114 of 379 beats never had a candidate checked, and "hoover dam" was sent to DPLA 91 times (once per beat), each copy's results seen only
+by the beat that asked. Rule: every bin asset is logged once from its provider preview (route p05-asset-log, 8 per call; a P05 verdict
+caption seeds the log); open beats are placed from the WHOLE bin a coverage section (<= 8 beats) at a time by a text-only editor pass
+(route p05-placement) over the union of each beat's prefilter top 80 (<= 160 logged assets); the existing pair judge verifies every
+placement, so neither the log nor the editor can accept; a beat is placed again only when the bin has grown (<= 3 times); search runs
+only for beats still starved (pickups, W741 coverage contract), and a provider request another beat already sent is not sent again.
+Prefilter recall of accepted EP001 pairs (judge captions as log): 0.52 at 40, 0.66 at 80, 0.79 at 150, so the editor pass makes the
+choice. Live check 2026-10-25: 7 previews logged in 14 s, placement answer in 7 s. 0.55 unchanged.

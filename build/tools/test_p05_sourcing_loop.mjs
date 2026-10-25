@@ -73,7 +73,7 @@ function fixtureCapability(profileId){
 function installConfigs(root,channelTargets){
   const configDir=path.join(root,"build/config");fs.mkdirSync(configDir,{recursive:true});
   for(const name of ["p05_demand.json","p04_demand.json","duration_budgets.json","provider_capabilities.json","media_review_policy.json","channel_target_locks.json"])fs.copyFileSync(path.join(repo,"build/config",name),path.join(configDir,name));
-  const p05=JSON.parse(fs.readFileSync(path.join(configDir,"p05_demand.json"),"utf8"));p05.spareAccepted=0;p05.replenish={...p05.replenish,maxStepsPerRound:1,maxRoundsPerBeat:6,shareMaxBeats:3};fs.writeFileSync(path.join(configDir,"p05_demand.json"),JSON.stringify(p05));
+  const p05=JSON.parse(fs.readFileSync(path.join(configDir,"p05_demand.json"),"utf8"));p05.spareAccepted=0;p05.replenish={...p05.replenish,maxStepsPerRound:1,maxRoundsPerBeat:6,shareMaxBeats:3};if(!channelTargets.pool)p05.pool={...p05.pool,enabled:false};fs.writeFileSync(path.join(configDir,"p05_demand.json"),JSON.stringify(p05));
   const p04=JSON.parse(fs.readFileSync(path.join(configDir,"p04_demand.json"),"utf8"));p04.maxPagesPerQuery=1;fs.writeFileSync(path.join(configDir,"p04_demand.json"),JSON.stringify(p04));
   const duration=JSON.parse(fs.readFileSync(path.join(configDir,"duration_budgets.json"),"utf8"));duration.stages.P05.budgetMs=channelTargets.wallMs||60000;fs.writeFileSync(path.join(configDir,"duration_budgets.json"),JSON.stringify(duration));
   const capabilities=JSON.parse(fs.readFileSync(path.join(configDir,"provider_capabilities.json"),"utf8"));
@@ -109,14 +109,15 @@ function seedArtifacts(root,context,requirements,{seedDecision="REJECT",seedMedi
 }
 const set=(kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId:episode,runId,kind,items});
 
-async function runFixture({requirements,seedMediaType="image",extraSeeds={},judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null,checksOutage=false}={}){
+async function runFixture({requirements,seedMediaType="image",extraSeeds={},judgeDecision=()=>"REJECT",searchRowsFor,profileId="fixture-default",channelId="fixture-default",wallMs=60000,wallClock=null,checksOutage=false,pool=false,poolTransport=null,onDispatch=null}={}){
   const root=makeTestTempDir("p05-sourcing-loop-"),cap=fixtureCapability(profileId);
   try{
-    installConfigs(root,{wallMs,profiles:{[channelId]:channelId==="mix-floor"?0.8:channelId==="mix-met"?0:0}});
+    installConfigs(root,{wallMs,pool,profiles:{[channelId]:channelId==="mix-floor"?0.8:channelId==="mix-met"?0:0}});
     cap.profile.channelId=channelId;cap.profile.channel_id=channelId;
     const context={root,episode,runId,jobId:"job-w683-fixture",stageId:"P05",paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")},profile:cap.profile,channelProfile:cap.profile,capabilitySnapshot:cap.snapshot,
-      policy:{productionLunaTransport:{policyHash:"fixture"}},services:{...(wallClock?{p05WallClock:wallClock}:{}),p05SearchPlan:async()=>({providers:{},queryRows:searchRowsFor(requirements)}),
+      policy:{productionLunaTransport:{policyHash:"fixture"}},services:{...(wallClock?{p05WallClock:wallClock}:{}),...(poolTransport?{p05PoolTransport:poolTransport}:{}),p05SearchPlan:async()=>({providers:{},queryRows:searchRowsFor(requirements)}),
         p05SearchDispatch:async({queries})=>{
+          if(onDispatch)onDispatch(queries);
           // The real frontier refuses a repeated query identity (EP001 P05 2026-10-22): every dispatch carries each query once.
           const identities=queries.map(value=>{const query=value.queryVariant||value;return `${query.requirementId} ${query.providerId} ${query.canonicalKey}`;});
           assert.equal(new Set(identities).size,identities.length,"P05 dispatched a query identity twice");
@@ -271,3 +272,33 @@ console.log("P05 sourcing loop tests passed");
   assert.ok(source.includes("console.log(coverageLine(providerCov));"),"P05 prints its coverage line");
 }
 console.log("P05 W741 coverage tests passed");
+// W742 pool-first: a beat is placed from the WHOLE bin (here another beat's seed), the judge verifies the placement, and a provider
+// request another beat already sent is not sent again.
+{
+  const {P05_PLACEMENT_TASK}=await import("./lib/p05_pool.mjs");
+  const beatsPool=[requirement(21,{place:"Black Canyon"}),requirement(22,{place:"Lake Mead"})];
+  const calls=[];
+  const poolTransport=async(task,input)=>{
+    calls.push(task);assert.equal(task,P05_PLACEMENT_TASK,"no preview, so no asset-log call");
+    const body=JSON.parse(input.userText.split("\n")[0]),pick=body.assets.find(row=>String(row.name||"").includes("seed beat 21"));
+    assert.ok(pick,"the other beat's seed is in the bin the editor pass sees");
+    return {text:JSON.stringify({placements:body.beats.map(row=>({beat:row.beat,assets:[pick.asset]}))})};
+  };
+  const result=await runFixture({requirements:beatsPool,pool:true,poolTransport,searchRowsFor:rows=>planRows(rows),
+    judgeDecision:({candidate,requirement:current})=>candidate.candidateId==="seed-beat-21"&&current.opportunityId===beatsPool[1].opportunityId?"ELIGIBLE_FOR_EDITORIAL_REVIEW":"REJECT"});
+  const checks=result.outputs.find(row=>row.role==="checks").payload.items;
+  assert.ok(calls.length>=1,"the editor pass ran");
+  assert.ok(checks.some(row=>row.candidateId==="seed-beat-21"&&row.requirementId===beatsPool[1].opportunityId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"),"the placed bin asset is verified and accepted for the beat whose own search never found it");
+  const demand=result.outputs.find(row=>row.role==="demand").payload;
+  assert.equal(demand.requirements.find(row=>row.requirementId===beatsPool[1].opportunityId).met,true);
+}
+{
+  const beatsSame=[requirement(31,{place:"Hoover Dam"}),requirement(32,{place:"Hoover Dam"})];
+  const sent=[];
+  const sameRows=rows=>rows.flatMap(req=>[{queryVariant:{requirementId:req.opportunityId,providerId:"fixture-seed",variantId:`seed-query-${req.beatId}`,queryKind:"literal",query:`seed ${req.beatId}`},resolvedRequest:{mediaType:"image"}},
+    {queryVariant:{requirementId:req.opportunityId,providerId:"fixture-good",variantId:`search-image-${req.beatId}`,queryKind:"literal",query:"image hoover dam"},resolvedRequest:{mediaType:"image",nativeQuery:{providerId:"fixture-good",query:"hoover dam",params:{q:"hoover dam"}}}}]);
+  await runFixture({requirements:beatsSame,pool:true,poolTransport:async(task,input)=>({text:JSON.stringify({placements:[]})}),searchRowsFor:sameRows,judgeDecision:()=>"REJECT",
+    onDispatch:queries=>{for(const value of queries){const query=value.queryVariant||value;if(query.providerId==="fixture-good")sent.push(query.requirementId);}}});
+  assert.equal(sent.length,1,"the identical provider request is sent once for the two beats, not once per beat");
+}
+console.log("P05 W742 pool tests passed");

@@ -628,6 +628,33 @@
       },
       "rule": "W602: P05 first-pass visual judge (Google request format; 76/80, 0 false accepts on the W566C set). Haiku confirms its accepts. Thinking high (user 2026-10-15); maxTokens 48000 = the largest request that fits Google outputTokenLimit 65536 (models API 2026-10-15) with the 35% admission headroom; it covers thinking tokens."
     },
+    "p05-asset-log": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [],
+      "requiresVision": true,
+      "maxTokens": 32000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "googleRequestFormat": {
+        "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+        "thinkingLevel": "high"
+      },
+      "rule": "W742: P05 asset log - one description per bin asset from its provider preview, 8 per request; never decides acceptance (the P05 judge verifies every placed pair)."
+    },
+    "p05-placement": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [],
+      "requiresVision": false,
+      "maxTokens": 32000,
+      "mayAccept": false,
+      "allowModelFallback": false,
+      "googleRequestFormat": {
+        "thinkingLevel": "high"
+      },
+      "rule": "W742: P05 placement - text-only editor pass that proposes logged bin assets for a section of open beats; never decides acceptance (the P05 judge verifies every proposal)."
+    },
     "p05-gemini-tiebreak": {
       "provider": "gemini",
       "model": "gemini-3.8-flash",

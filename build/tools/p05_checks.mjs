@@ -22,6 +22,7 @@ import {p03PlannerFields} from "./lib/p_provider_requests.mjs";
 import {anchorOverlap,nextSearchSteps,orderOpenBeats,measuredAcceptRate,providerCoverage,coverageLine} from "./lib/p05_replenish.mjs";
 export {checkpointPair,TRANSPORT_FAILURE,ROUTE_DRIFT} from "./lib/p05_pair.mjs";
 import {stagePauseRequested,stagePauseError} from "./lib/autopilot_drain.mjs";
+import {P05_ASSET_LOG_TASK,P05_PLACEMENT_TASK,P05_ASSET_LOG_SCHEMA,P05_PLACEMENT_SCHEMA,createAssetLogStore,assetLogKey,buildPoolIndex,rankPool,candidateText,buildAssetLogRequest,parseAssetLogAnswer,logFromJudgeCaption,buildPlacementRequest,parsePlacementAnswer,createSemaphore,imageMimeOf} from "./lib/p05_pool.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
@@ -92,7 +93,9 @@ export async function produceP05(context){
   const stats=new Map(),attempted=new Set();attempted.seedCounts=new Map();attempted.roundCounts=new Map();
   // Options are re-ranked by measured provider yield as judgements land (p05_demand.json yieldTiers; untested providers sit at the prior).
   const orderOptions=()=>({...{capabilities:context.capabilitySnapshot,targets,metadataBands:config.metadataBands,fallbackLast:fallbackOnly},yieldTiers:config.yieldTiers?.floors,yieldOf:(candidate,requirement)=>measuredAcceptRate(stats,candidate.providerId,contentClassForRequirement(requirement),{prior:config.replenish?.priorAcceptRate||0,weight:config.replenish?.priorWeight||0})});
-  let searchPlan=null,searchStages=null;
+  let searchPlan=null,searchStages=null,planRowByVariant=new Map();const fetchedRequests=new Set();
+  const poolConfig=config.pool||{},poolEnabled=poolConfig.enabled===true;
+  const fetchKey=(id,providerId,queryVariantId,page)=>{const row=planRowByVariant.get(`${id}\0${providerId}\0${queryVariantId}`),query=row?.queryVariant||row;if(!row)return null;return `${providerId}\0${sha(row.resolvedRequest?.nativeQuery||{query:query.query,filters:query.filters||[]})}\0${page}`;};
   const addRateEvidence=(pair,unit)=>{if(unit.status==="DEFERRED")return;const contentClass=contentClassForRequirement(pair.requirement),key=`${pair.candidate.providerId}\0${contentClass}`,row=stats.get(key)||{reviewed:0,accepted:0};row.reviewed++;if(unit.reviewed?.check?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")row.accepted++;stats.set(key,row);};
   const frontierForAccepted=()=>{
     const acceptedCandidatesLedger=new Map(),acceptedQueries=new Map(),acceptedRecords=new Map();
@@ -147,6 +150,7 @@ export async function produceP05(context){
     checked++;if(unit.reused)reused++;if(unit.status==="DEFERRED"&&candidateContentCodes.has(unit.cause?.code))contentDeferred++;
     const list=finished.get(pair.requirement.opportunityId)||[];list.push({pair,unit});finished.set(pair.requirement.opportunityId,list);
     const reviewed=unit.reviewed;
+    seedLog(pair.candidate,reviewed?.check?.visualAssessment?.caption);
     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
     if(reviewed.fairUseDenied||unit.status==="DEFERRED"||closedBeforeContent(unit)){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);return;}
     let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates,...(reviewed.checkedCandidate.perceptualFingerprint?{perceptualFingerprint:reviewed.checkedCandidate.perceptualFingerprint}:{})};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)||sha(prior.perceptualFingerprint||null)!==sha(measured.perceptualFingerprint||null)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);const judgeReceipt=reviewed.relevanceReceipt?{...reviewed.relevanceReceipt,candidateHash:`sha256:${reviewed.check.candidateHash}`}:null;if(judgeReceipt)lunaCalls.push(judgeReceipt);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);
@@ -189,6 +193,7 @@ export async function produceP05(context){
       searchPlan=await planSearch({context,requirements});
       const capabilities=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/provider_capabilities.json"),"utf8"));
       searchStages=orderDemandQueries(requirements,searchPlan.queryRows,capabilities,loadP04DemandConfig(context.root));
+      planRowByVariant=new Map(searchPlan.queryRows.map(row=>{const query=row?.queryVariant||row;return [`${query.requirementId}\0${query.providerId}\0${query.variantId}`,row];}));
       const pagesByQuery=new Map();
       for(const stage of searchStages)for(const value of stage.queries||[]){const query=value?.queryVariant||value,key=`${query.requirementId}\0${query.providerId}\0${query.variantId}`,pages=pagesByQuery.get(key)||new Set();pages.add(stage.page);pagesByQuery.set(key,pages);}
       const ledgerByQuery=new Map();
@@ -198,6 +203,7 @@ export async function produceP05(context){
         while(remaining.length&&pageIndex<pages.length){let rowIndex=remaining.findIndex(row=>row.cursor===cursor);if(rowIndex<0)rowIndex=0;const [row]=remaining.splice(rowIndex,1),page=pages[pageIndex++];
           const requirementId=row.requirementId,attemptKey=`${requirementId}\0${row.providerId}\0${row.queryVariantId}\0${page}`;
           if(!attempted.has(attemptKey)){attempted.add(attemptKey);attempted.seedCounts.set(requirementId,(attempted.seedCounts.get(requirementId)||0)+1);}
+          if(poolEnabled&&row.status==="completed"){const fetched=fetchKey(requirementId,row.providerId,row.queryVariantId,page);if(fetched)fetchedRequests.add(fetched);}
           cursor=row.nextCursor;
         }
       }
@@ -209,8 +215,14 @@ export async function produceP05(context){
     const attemptedCount=new Map();for(const key of attempted){const id=key.split("\0",1)[0];attemptedCount.set(id,(attemptedCount.get(id)||0)+1);}
     const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount});
     const orderedStages=orderMixDrivenStages(searchStages,requirements,states,mix);
-    const steps=nextSearchSteps({order,stages:orderedStages,attempted,stats,contentClassOf:id=>contentClassForRequirement(reqById.get(id)),config});
-    if(!steps.length)return false;
+    const plannedSteps=nextSearchSteps({order,stages:orderedStages,attempted,stats,contentClassOf:id=>contentClassForRequirement(reqById.get(id)),config});
+    if(!plannedSteps.length)return false;
+    // W742: a provider request another beat already sent is not sent again - its results are in the bin, and placement offers the bin
+    // to every beat (EP001 2026-10-25: "hoover dam" was sent to DPLA 91 times, once per beat). It counts as asked for coverage (W741).
+    const steps=[];let pooledNow=0;
+    for(const step of plannedSteps){const key=poolEnabled?fetchKey(step.requirementId,step.providerId,step.queryVariantId,step.page):null;if(key&&fetchedRequests.has(key)){attempted.add(`${step.requirementId}\0${step.providerId}\0${step.queryVariantId}\0${step.page}`);pooledNow++;continue;}if(key){fetchedRequests.add(key);step.fetchKey=key;}steps.push(step);}
+    poolStats.pooledSteps+=pooledNow;
+    if(!steps.length)return pooledNow>0;
     pauseAtBoundary();if(!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     for(const step of steps)attempted.add(`${step.requirementId}\0${step.providerId}\0${step.queryVariantId}\0${step.page}`);
     for(const id of new Set(steps.map(step=>step.requirementId)))attempted.roundCounts.set(id,(attempted.roundCounts.get(id)||0)+1);
@@ -225,6 +237,7 @@ export async function produceP05(context){
       result=await dispatchSearch({context,plan:searchPlan,queries,pagesPerQuery:Math.max(...steps.map(step=>step.page)),allowQuery:value=>{const query=value?.queryVariant||value;return allow.has(`${query.requirementId}\0${query.providerId}\0${query.variantId}`)&&p05DispatchAllowed(context.root,budget);}});
     }catch(error){budget.save();throw error;}
     budget.save();pauseAtBoundary();
+    for(const step of steps)if(step.fetchKey&&!(result?.queryLedger||[]).some(row=>row.status==="completed"&&row.requirementId===step.requirementId&&row.providerId===step.providerId&&row.queryVariantId===step.queryVariantId))fetchedRequests.delete(step.fetchKey);
     const incomingQueries=result?.queryLedger||[],incomingCandidatesLedger=result?.candidateLedger||[],incomingRecords=(result?.candidateRecords||[]).map(reprojectCandidateRights);
     for(const row of result?.recordEvidence||[])if(!recordEvidence.has(row.candidateId))recordEvidence.set(row.candidateId,row);
     mergeLedgerRows(queryLedger,incomingQueries,row=>`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,"P05 query-ledger row");
@@ -246,6 +259,96 @@ export async function produceP05(context){
     }
     return true;
   };
+  // W742 pool-first (lib/p05_pool.mjs; user 2026-10-25 "gather all relevant media and THEN place into beats"): every asset in the bin is
+  // logged once, an editor pass places logged assets on open beats from the WHOLE bin a coverage section at a time, the pair judge
+  // verifies only those placements, and search runs only for beats the bin cannot fill. EP001 P05 2026-10-25: 4,603 candidates, 1,643
+  // judged, 114 of 379 beats never had a candidate checked, because a beat only saw its own search results.
+  const poolStats={cachedLogs:0,seeded:0,logged:0,logCalls:0,logFailures:0,placementCalls:0,placementFailures:0,proposed:0,placedPairs:0,pooledSteps:0};
+  const assetLogs=createAssetLogStore({root:context.root,episode:context.episode}),logByCandidate=new Map(),logAttempts=new Map(),placedAt=new Map();
+  if(poolEnabled)for(const name of ["logBatchSize","logConcurrency","placementConcurrency","logMaxPreviewBytes","maxPlacementsPerBeat","beatsPerPlacement","prefilterPerBeat","candidatesPerPlacement","proposalsPerBeat"])if(!Number.isSafeInteger(poolConfig[name])||poolConfig[name]<1)throw new TypeError(`P05 pool config ${name} is malformed`);
+  const previewOf=candidate=>candidate?.fieldStates?.thumbnailUrl==="VALUE"&&/^https?:\/\//i.test(String(candidate.thumbnailUrl||""))?String(candidate.thumbnailUrl).replace(/^http:\/\//i,"https://"):null;
+  const poolEligible=candidate=>candidate?.rights?.status==="KNOWN"&&!["audio","music","sfx"].includes(String(candidate.mediaType||""));
+  function seedLog(candidate,caption){if(!poolEnabled||!candidate||logByCandidate.has(candidate.candidateId))return;const log=logFromJudgeCaption(caption);if(log){logByCandidate.set(candidate.candidateId,log);poolStats.seeded++;}}
+  if(poolEnabled)for(const candidate of candidateRecords){const row=assetLogs.read(assetLogKey(candidate,previewOf(candidate)));if(row){logByCandidate.set(candidate.candidateId,row.log);poolStats.cachedLogs++;}}
+  const logGate=poolEnabled?createSemaphore(poolConfig.logConcurrency):null,placeGate=poolEnabled?createSemaphore(poolConfig.placementConcurrency):null;
+  const runPoolTask=(task,input)=>context.services?.p05PoolTransport?context.services.p05PoolTransport(task,input):import("./lib/llm_client.mjs").then(module=>module.runLlmTask(context.root,task,input));
+  const routeConfigError=error=>error?.code==="route-config-invalid"||error?.errorClass==="route-config-invalid";
+  const fetchThumb=async candidate=>{
+    const url=previewOf(candidate),work=path.resolve(context.root,"videos",context.episode,"_work",context.runId,"asset_log");fs.mkdirSync(work,{recursive:true});
+    const file=path.join(work,`${crypto.createHash("sha256").update(`${candidate.candidateId}\0${url}`).digest("hex")}.img`);
+    if(!fs.existsSync(file)){const downloader=context.services?.downloadMedia||(await import("./lib/p_production_media_services.mjs")).createProductionMediaServices({context}).downloadMedia;
+      await hostLimit({...candidate,directUrl:url,sourceUrl:url},()=>downloader(url,`${file}.part`,{maxBytes:poolConfig.logMaxPreviewBytes,timeoutMs:60000,expectedKind:"image"}));fs.renameSync(`${file}.part`,file);}
+    const bytes=fs.readFileSync(file),mimeType=imageMimeOf(bytes);return mimeType?{mimeType,base64:bytes.toString("base64")}:null;
+  };
+  // One description per asset from its provider preview (batched); a failed fetch or answer is retried once in a later placement.
+  const logAssets=async candidates=>{
+    const todo=[...new Map(candidates.filter(candidate=>poolEligible(candidate)&&!logByCandidate.has(candidate.candidateId)&&previewOf(candidate)&&(logAttempts.get(candidate.candidateId)||0)<2).map(candidate=>[candidate.candidateId,candidate])).values()];
+    const batches=[];for(let i=0;i<todo.length;i+=poolConfig.logBatchSize)batches.push(todo.slice(i,i+poolConfig.logBatchSize));
+    await Promise.all(batches.map(batch=>logGate(async()=>{
+      if(pausePending()||budget.expired())return;
+      const items=[];for(const candidate of batch){logAttempts.set(candidate.candidateId,(logAttempts.get(candidate.candidateId)||0)+1);try{const image=await fetchThumb(candidate);if(image)items.push({candidate,...image});}catch{}}
+      if(!items.length)return;
+      const request=buildAssetLogRequest(items);let response=null;
+      try{response=await runPoolTask(P05_ASSET_LOG_TASK,{episode:context.episode,systemText:request.systemText,userText:request.userText,media:request.media,jsonMode:true,responseJsonSchema:P05_ASSET_LOG_SCHEMA,transmissionPurpose:"candidate-review",disableCache:true});}catch(error){if(routeConfigError(error))throw error;}
+      if(routeConfigError(response))throw Object.assign(new Error(`P05 asset log route is invalid: ${response.reason||""}`),{code:"route-config-invalid"});
+      poolStats.logCalls++;
+      if(typeof response?.text!=="string"){poolStats.logFailures++;return;}
+      parseAssetLogAnswer({text:response.text,count:items.length}).forEach((log,i)=>{if(!log)return;const candidate=items[i].candidate;logByCandidate.set(candidate.candidateId,log);assetLogs.write(assetLogKey(candidate,previewOf(candidate)),{candidateId:candidate.candidateId,log,requestId:response.routeProvenance?.requestId||null,loggedAt:new Date().toISOString()});poolStats.logged++;});
+    })));
+  };
+  // A placed asset becomes a pair for the beat through its own search provenance (the shareAccepted rebinding), so P05 artifacts keep
+  // one provider row behind every option.
+  const bindPoolPair=(candidate,target,sourceRows)=>{
+    const targetId=requirementId(target),key=`${candidate.candidateId}\0${targetId}`;if(pairs.has(key))return false;
+    const sourceCandidateRow=sourceRows.get(candidate.candidateId);if(!sourceCandidateRow)return false;
+    const sourceQueryRow=queryLedger.find(row=>row.requirementId===sourceCandidateRow.requirementId&&row.providerId===sourceCandidateRow.providerId&&row.queryVariantId===sourceCandidateRow.queryVariantId&&row.pageKey===sourceCandidateRow.pageKey&&row.status==="completed");
+    if(!sourceQueryRow||!candidateFitsRequirement(candidate,target,sourceQueryRow.mediaType))return false;
+    const discovered=discoverMotionOptions({requirements:[target],providerFrontier:{runId:context.runId,queryLedger:[{...sourceQueryRow,requirementId:targetId}],candidateLedger:[{...sourceCandidateRow,requirementId:targetId}],candidateRecords:[candidate]},channelProfile:profile,capabilitySnapshot:context.capabilitySnapshot});
+    const option=discovered.motionOptionLedgers[0]?.options.find(row=>row.candidateId===candidate.candidateId);if(!option)return false;
+    let ledger=optionLedgerById.get(targetId);if(!ledger){ledger={runId:context.runId,requirementId:targetId,options:[]};optionLedgers.push(ledger);optionLedgerById.set(targetId,ledger);}
+    if(ledger.options.some(row=>row.candidateId===option.candidateId))return false;
+    ledger.options.push(option);const pooledPair={candidate,requirement:target,dispatched:false,shared:true,pooled:true};pairs.set(key,pooledPair);
+    const queue=queues.get(targetId)||[];queue.unshift(pooledPair);queues.set(targetId,queueOrder(queue,orderOptions()));return true;
+  };
+  // A beat is placed again only when the bin has grown since its last placement, at most maxPlacementsPerBeat times.
+  const placeFromPool=async({starvedOnly=false}={})=>{
+    if(!poolEnabled||!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
+    const states=p05CoverageStates(requirements,finished,config,coverage),mix=projectP04VisualMix(requirements,frontierForAccepted(),targets);
+    const bin=candidateRecords.filter(poolEligible),binSize=bin.length,byId=new Map(bin.map(candidate=>[candidate.candidateId,candidate]));
+    const open=states.filter(state=>{if(state.met&&!(mixPriority(reqById.get(state.requirementId),state,mix)>0))return false;if(starvedOnly&&!starved(state.requirementId))return false;const prior=placedAt.get(state.requirementId);return !prior||prior.binSize!==binSize&&prior.rounds<poolConfig.maxPlacementsPerBeat;});
+    if(!open.length)return false;
+    const index=buildPoolIndex(bin.map(candidate=>({candidateId:candidate.candidateId,mediaType:candidate.mediaType,text:candidateText(candidate,{evidence:recordEvidence.get(candidate.candidateId),log:logByCandidate.get(candidate.candidateId)})})));
+    const pairedFor=new Map();for(const pair of pairs.values()){const id=requirementId(pair.requirement);if(!pairedFor.has(id))pairedFor.set(id,new Set());pairedFor.get(id).add(pair.candidate.candidateId);}
+    const sourceRows=new Map();for(const row of candidateLedger)if(row.status==="completed")for(const id of row.candidateIds||[])if(!sourceRows.has(id))sourceRows.set(id,row);
+    // Beats of one coverage section are placed together: an editor works a scene at a time, so shots spread and continue.
+    const groups=new Map();for(const state of open){const sectionId=coverage.sectionOf.get(state.requirementId)?.sectionId||state.requirementId;if(!groups.has(sectionId))groups.set(sectionId,[]);groups.get(sectionId).push(state);}
+    const batches=[];for(const rows of groups.values())for(let i=0;i<rows.length;i+=poolConfig.beatsPerPlacement)batches.push(rows.slice(i,i+poolConfig.beatsPerPlacement));
+    let placed=0;
+    await Promise.all(batches.map(batch=>placeGate(async()=>{
+      if(pausePending()||budget.expired())return;
+      const beats=batch.map(state=>({requirement:reqById.get(state.requirementId),wantsFootage:Number(state.footageNeeded)>Number(state.footage),exclude:pairedFor.get(state.requirementId)||new Set()}));
+      for(const beat of beats){const id=requirementId(beat.requirement),prior=placedAt.get(id);placedAt.set(id,{rounds:(prior?.rounds||0)+1,binSize});}
+      const ranked=new Map(beats.map(beat=>[requirementId(beat.requirement),rankPool({requirement:beat.requirement,index,exclude:beat.exclude,limit:poolConfig.prefilterPerBeat,wantsFootage:beat.wantsFootage})]));
+      const scored=new Map();for(const rows of ranked.values())for(const row of rows)scored.set(row.candidateId,Math.max(scored.get(row.candidateId)||0,row.score));
+      const chosen=[...scored].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,poolConfig.candidatesPerPlacement).map(([id])=>byId.get(id)).filter(Boolean);
+      if(!chosen.length)return;
+      await logAssets(chosen);
+      if(pausePending()||budget.expired())return;
+      const assets=chosen.map(candidate=>({candidateId:candidate.candidateId,mediaType:candidate.mediaType,log:logByCandidate.get(candidate.candidateId)||null,name:candidateText(candidate,{evidence:recordEvidence.get(candidate.candidateId)}).slice(0,160)}));
+      const request=buildPlacementRequest({beats,assets,perBeat:poolConfig.proposalsPerBeat});let response=null;
+      try{response=await runPoolTask(P05_PLACEMENT_TASK,{episode:context.episode,systemText:request.systemText,userText:request.userText,jsonMode:true,responseJsonSchema:P05_PLACEMENT_SCHEMA,disableCache:true});}catch(error){if(routeConfigError(error))throw error;}
+      if(routeConfigError(response))throw Object.assign(new Error(`P05 placement route is invalid: ${response.reason||""}`),{code:"route-config-invalid"});
+      poolStats.placementCalls++;
+      const parsed=typeof response?.text==="string"?parsePlacementAnswer({text:response.text,beats,assets,perBeat:poolConfig.proposalsPerBeat}):{ok:false};
+      // No editor answer: the prefilter's best logged assets still go to the judge (it verifies every pair), so the bin keeps serving.
+      if(!parsed.ok)poolStats.placementFailures++;
+      for(const beat of beats){
+        const id=requirementId(beat.requirement),ids=parsed.ok?parsed.placements.get(id)||[]:(ranked.get(id)||[]).map(row=>row.candidateId).filter(candidateId=>logByCandidate.has(candidateId)).slice(0,poolConfig.proposalsPerBeat);
+        for(const candidateId of ids){poolStats.proposed++;const candidate=byId.get(candidateId);if(candidate&&bindPoolPair(candidate,beat.requirement,sourceRows)){placed++;poolStats.placedPairs++;}}
+      }
+    })));
+    return placed>0;
+  };
   try{
   // Project completed open-rights checkpoints before selecting any new wave. Revalidation and current-run
   // materialization are still owned by checkpointPair; a missing or altered cache cannot count as accepted.
@@ -258,11 +361,11 @@ export async function produceP05(context){
     pauseAtBoundary();
     if(!p05DispatchAllowed(context.root,budget))break;
     if(budget.expired())break;
-    if(!fallback)await replenish({starvedOnly:true});
+    if(!fallback){await placeFromPool({starvedOnly:true});await replenish({starvedOnly:true});}
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
     for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
     const wave=selectP05Wave({requirements,queues,finished,config,allowFallback:fallback||!fallbackOnly,coverage});
-    if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await replenish())continue;fallback=true;continue;}break;}
+    if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await placeFromPool())continue;if(await replenish())continue;fallback=true;continue;}break;}
     await runWave(wave);
   }
   budget.save();
@@ -290,6 +393,7 @@ export async function produceP05(context){
   // W712: a context beat's rejected pair on a section shot that is admissible for it becomes an auditable borrowed ELIGIBLE record.
   const borrow=applySectionBorrows({checks,requirements,coverage}),finalChecks=borrow.checks;
   console.log(`P05_SECTION_BORROW pairs=${borrow.borrowed.length} beats=${new Set(borrow.borrowed.map(row=>row.requirementId)).size} refused=${Object.entries(borrow.refused).map(([reason,count])=>`${reason}:${count}`).sort().join(",")||"none"}`);
+  console.log(poolEnabled?`P05_POOL bin=${candidateRecords.filter(poolEligible).length} logs=${logByCandidate.size} cachedLogs=${poolStats.cachedLogs} seeded=${poolStats.seeded} logged=${poolStats.logged} logCalls=${poolStats.logCalls} logFailures=${poolStats.logFailures} placementCalls=${poolStats.placementCalls} placementFailures=${poolStats.placementFailures} proposed=${poolStats.proposed} placedPairs=${poolStats.placedPairs} pooledSteps=${poolStats.pooledSteps}`:"P05_POOL disabled");
   const candidateHash=sha(candidateRecords),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});
   const uncertainties=buildUncertaintyLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});

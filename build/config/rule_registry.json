@@ -7406,6 +7406,25 @@
       "status": "enforced"
     },
     {
+      "id": "p05-pool-first-placement",
+      "statement": "P05 sources pool-first: every bin asset is logged once (one description per asset from its provider preview), open beats are placed from the whole bin a coverage section at a time by an editor pass, the pair judge verifies every placement (logs and placements never accept), search runs only for beats the bin cannot fill, and a provider request another beat already sent is not sent again (W742).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 sources pool-first (W742)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/p05_checks.mjs",
+          "symbol": "placeFromPool"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_sourcing_loop.mjs",
+          "symbol": "placeFromPool",
+          "assertion": "assert.equal(sent.length,1,\"the identical provider request is sent once for the two beats, not once per beat\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ship-stale-release-lock-cleared",
       "statement": "A release-worktree index.lock left by a git killed during preship never fails the release: before the release git steps the ship removes a regular-file lock older than 120 s (logged SHIP_STALE_LOCK) and leaves a younger lock or a link untouched.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A killed preship git never fails the release (W736)",
